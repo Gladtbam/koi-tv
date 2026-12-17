@@ -16,3 +16,6 @@ data class LoginKey(val server: ServerInfo) : NavKey
 
 @Serializable
 data object HomeKey : NavKey
+
+@Serializable
+data class ItemDetailKey(val itemId: String) : NavKey

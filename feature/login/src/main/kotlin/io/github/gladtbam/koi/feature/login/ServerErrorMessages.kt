@@ -13,5 +13,7 @@ internal fun ServerError.messageRes(): Int = when (this) {
     ServerError.INVALID_CREDENTIALS -> R.string.login_error_invalid_credentials
     ServerError.QUICK_CONNECT_DISABLED -> R.string.login_error_quick_connect_disabled
     ServerError.SESSION_EXPIRED -> R.string.login_error_session_expired
+    // 登录页不会读条目，不会遇到
+    ServerError.ITEM_NOT_FOUND -> R.string.login_error_unknown
     ServerError.UNKNOWN -> R.string.login_error_unknown
 }

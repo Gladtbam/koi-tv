@@ -50,13 +50,22 @@ data class MediaItem(
     val id: String,
     val type: MediaType,
     val name: String,
+    /** 单集和季所属的剧集。 */
+    val seriesId: String? = null,
     val seriesName: String? = null,
+    /** 单集所属的季。 */
+    val seasonId: String? = null,
+    /** 单集或季的季号；特别篇是 0。 */
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
     val productionYear: Int? = null,
     val runTimeMillis: Long? = null,
+    /** 简介。列表请求一般不带，只有单集列表会带上。 */
+    val overview: String? = null,
     /** 播放进度，0 到 1；没开始看时为 null。 */
     val progress: Float? = null,
+    /** 上次看到的位置；没开始看时为 null。 */
+    val resumePositionMillis: Long? = null,
     val played: Boolean = false,
     /** 剧集或季里还没看的集数。 */
     val unplayedCount: Int? = null,

@@ -42,7 +42,7 @@ sealed interface ServerResult<out T> {
     data class Failure(val error: ServerError) : ServerResult<Nothing>
 }
 
-/** 连接或登录失败的原因，界面按它显示提示。 */
+/** 请求服务器失败的原因，界面按它显示提示。 */
 enum class ServerError {
     /** 输入的不是合法地址。 */
     INVALID_ADDRESS,
@@ -67,6 +67,9 @@ enum class ServerError {
 
     /** 登录已失效：令牌被撤销或过期，需要重新登录。 */
     SESSION_EXPIRED,
+
+    /** 条目不存在，可能已经从服务器上删除。 */
+    ITEM_NOT_FOUND,
 
     UNKNOWN,
 }

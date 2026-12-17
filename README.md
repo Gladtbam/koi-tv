@@ -22,9 +22,11 @@
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
 | `core:data` | 本地存储：登录会话 |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
+| `core:ui` | 各页面共用的界面：媒体卡片、背景图、焦点记忆、音轨和字幕的文字 |
+| `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
 | `feature:login` | 连接服务器和登录页面 |
-| `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库 |
+| `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情 |
 | `player:engine` | Media3 播放引擎、设备档位 |
 | `build-logic` | Gradle 约定插件 |
 

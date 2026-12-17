@@ -35,6 +35,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
+    implementation(projects.feature.detail)
     implementation(projects.feature.home)
     implementation(projects.feature.login)
     implementation(projects.player.engine)

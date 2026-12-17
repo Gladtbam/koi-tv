@@ -1,15 +1,25 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.VideoRangeType
 
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90
@@ -24,19 +34,106 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         id = id.toString(),
         type = type.toMediaType(),
         name = name.orEmpty(),
+        seriesId = seriesId?.toString(),
         seriesName = seriesName,
-        seasonNumber = parentIndexNumber.takeIf { type == BaseItemKind.EPISODE },
+        seasonId = seasonId?.toString().takeIf { type == BaseItemKind.EPISODE },
+        seasonNumber = when (type) {
+            BaseItemKind.EPISODE -> parentIndexNumber
+            BaseItemKind.SEASON -> indexNumber
+            else -> null
+        },
         episodeNumber = indexNumber.takeIf { type == BaseItemKind.EPISODE },
         productionYear = productionYear,
         runTimeMillis = runTimeTicks?.div(TICKS_PER_MILLISECOND),
+        overview = overview?.takeIf { it.isNotBlank() },
         progress = userData?.playedPercentage
             ?.takeIf { position > 0 }
             ?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
+        resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
         played = userData?.played == true,
         unplayedCount = userData?.unplayedItemCount?.takeIf { type == BaseItemKind.SERIES || type == BaseItemKind.SEASON },
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
     )
+}
+
+internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
+    item = toMediaItem(baseUrl),
+    originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != name },
+    overview = overview?.takeIf { it.isNotBlank() },
+    genres = genres.orEmpty(),
+    officialRating = officialRating?.takeIf { it.isNotBlank() },
+    communityRating = communityRating,
+    endYear = endDate?.year,
+    continuing = status.equals("Continuing", ignoreCase = true),
+    backdrop = image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
+        ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0),
+    versions = mediaSources.orEmpty().map { it.toMediaVersion() },
+)
+
+internal fun MediaSourceInfo.toMediaVersion(): MediaVersion {
+    val streams = mediaStreams.orEmpty()
+    return MediaVersion(
+        id = id.orEmpty(),
+        name = name.orEmpty(),
+        container = container,
+        sizeBytes = size,
+        bitrate = bitrate,
+        video = streams.firstOrNull { it.type == MediaStreamType.VIDEO }?.toVideoStream(),
+        audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }.map { it.toAudioTrack() },
+        subtitleTracks = streams.filter { it.type == MediaStreamType.SUBTITLE }.map { it.toSubtitleTrack() },
+        defaultAudioIndex = defaultAudioStreamIndex,
+        // Jellyfin 用 -1 表示默认不开字幕
+        defaultSubtitleIndex = defaultSubtitleStreamIndex?.takeIf { it >= 0 },
+    )
+}
+
+private fun MediaStream.toVideoStream() = VideoStream(
+    codec = codec,
+    profile = profile,
+    width = width,
+    height = height,
+    bitDepth = bitDepth,
+    frameRate = realFrameRate,
+    dynamicRange = videoRangeType.toDynamicRange(),
+)
+
+private fun MediaStream.toAudioTrack() = AudioTrack(
+    index = index,
+    codec = codec,
+    profile = profile,
+    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
+    title = title?.takeIf { it.isNotBlank() },
+    channels = channels,
+    isDefault = isDefault,
+)
+
+private fun MediaStream.toSubtitleTrack() = SubtitleTrack(
+    index = index,
+    codec = codec,
+    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
+    title = title?.takeIf { it.isNotBlank() },
+    isDefault = isDefault,
+    isForced = isForced,
+    isExternal = isExternal,
+    isHearingImpaired = isHearingImpaired,
+)
+
+internal fun VideoRangeType?.toDynamicRange(): DynamicRange = when (this) {
+    VideoRangeType.SDR -> DynamicRange.SDR
+    VideoRangeType.HDR10 -> DynamicRange.HDR10
+    VideoRangeType.HDR10_PLUS -> DynamicRange.HDR10_PLUS
+    VideoRangeType.HLG -> DynamicRange.HLG
+    VideoRangeType.DOVI -> DynamicRange.DOLBY_VISION
+    // 增强层（EL）的基础层也是 HDR10
+    VideoRangeType.DOVI_WITH_HDR10,
+    VideoRangeType.DOVI_WITH_HDR10_PLUS,
+    VideoRangeType.DOVI_WITH_EL,
+    VideoRangeType.DOVI_WITH_ELHDR10_PLUS,
+    -> DynamicRange.DOLBY_VISION_HDR10
+    VideoRangeType.DOVI_WITH_HLG -> DynamicRange.DOLBY_VISION_HLG
+    VideoRangeType.DOVI_WITH_SDR -> DynamicRange.DOLBY_VISION_SDR
+    VideoRangeType.DOVI_INVALID, VideoRangeType.UNKNOWN, null -> DynamicRange.UNKNOWN
 }
 
 internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLibrary(

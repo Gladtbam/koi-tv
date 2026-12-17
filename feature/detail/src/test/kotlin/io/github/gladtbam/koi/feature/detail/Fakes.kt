@@ -1,0 +1,114 @@
+package io.github.gladtbam.koi.feature.detail
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SubtitleTrack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+val testSession = Session(
+    server = ServerInfo(
+        id = "server-1",
+        name = "家里的 NAS",
+        version = "12.0.0",
+        type = ServerType.JELLYFIN,
+        baseUrl = "http://192.168.1.10:8096",
+    ),
+    userId = "user-1",
+    userName = "小明",
+    accessToken = "token-1",
+)
+
+fun audio(index: Int, isDefault: Boolean = false) = AudioTrack(
+    index = index, codec = "aac", profile = null, language = "jpn", title = null, channels = 2, isDefault = isDefault,
+)
+
+fun subtitle(index: Int) = SubtitleTrack(
+    index = index, codec = "ass", language = "chi", title = null,
+    isDefault = false, isForced = false, isExternal = false, isHearingImpaired = false,
+)
+
+fun version(
+    id: String,
+    audio: List<AudioTrack> = listOf(audio(1), audio(2)),
+    subtitles: List<SubtitleTrack> = listOf(subtitle(3), subtitle(4)),
+    defaultAudio: Int? = 2,
+    defaultSubtitle: Int? = 4,
+) = MediaVersion(
+    id = id, name = id, container = "mkv", sizeBytes = null, bitrate = null, video = null,
+    audioTracks = audio, subtitleTracks = subtitles, defaultAudioIndex = defaultAudio, defaultSubtitleIndex = defaultSubtitle,
+)
+
+fun detail(item: MediaItem, versions: List<MediaVersion> = emptyList()) = ItemDetail(
+    item = item, originalTitle = null, overview = null, genres = emptyList(), officialRating = null,
+    communityRating = null, endYear = null, continuing = false, backdrop = null, versions = versions,
+)
+
+fun season(id: String, number: Int) =
+    MediaItem(id = id, type = MediaType.SEASON, name = "第 $number 季", seriesId = "series", seasonNumber = number)
+
+fun episode(id: String, seasonId: String, resume: Long? = null) = MediaItem(
+    id = id, type = MediaType.EPISODE, name = "集 $id", seriesId = "series", seasonId = seasonId,
+    seasonNumber = 1, episodeNumber = 1, resumePositionMillis = resume,
+)
+
+class FakeMediaLibraryService : MediaLibraryService {
+    val details = mutableMapOf<String, ServerResult<ItemDetail>>()
+    var seasons: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+    var nextUp: ServerResult<MediaItem?> = ServerResult.Success(null)
+    val episodes = mutableMapOf<String, ServerResult<List<MediaItem>>>()
+    val episodesRequested = mutableListOf<String>()
+
+    override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
+        error("详情页用不到")
+
+    override suspend fun itemDetail(session: Session, itemId: String) =
+        details[itemId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+
+    override suspend fun seasons(session: Session, seriesId: String) = seasons
+    override suspend fun seriesNextUp(session: Session, seriesId: String) = nextUp
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> {
+        episodesRequested += seasonId
+        return episodes[seasonId] ?: ServerResult.Success(emptyList())
+    }
+}
+
+class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {
+    override val activeSession = MutableStateFlow(initial)
+    override suspend fun setActive(session: Session) {
+        activeSession.value = session
+    }
+
+    override suspend fun clearActive() {
+        activeSession.value = null
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+    override fun finished(description: Description) = Dispatchers.resetMain()
+}

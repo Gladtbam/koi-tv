@@ -19,4 +19,16 @@ interface MediaLibraryService {
 
     /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
     suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>
+
+    /** 一个条目的完整信息。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
+    suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail>
+
+    /** 剧集的所有季，按季号排列，不含服务器标记为缺失的季。 */
+    suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>>
+
+    /** 一季的所有单集，带简介，不含缺失的集。 */
+    suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>>
+
+    /** 这部剧接下来该看的一集，包括看了一半的；没有时为 null。 */
+    suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?>
 }

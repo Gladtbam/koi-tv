@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -17,6 +18,7 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
 
 @Singleton
@@ -77,13 +79,67 @@ class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
     }
 
-    /** 已登录后的请求：401 表示令牌失效，404 表示条目不存在。 */
-    private suspend fun <T> call(session: Session, block: suspend (ApiClient) -> ServerResult<T>): ServerResult<T> =
-        withContext(Dispatchers.IO) {
-            callJellyfin(TAG, unauthorized = ServerError.SESSION_EXPIRED, notFound = ServerError.UNKNOWN) {
-                block(client(session))
-            }
+    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            // 单个条目的接口默认返回全部字段，包括版本、音轨和字幕
+            val item = api.libraryApi.getItem(itemId = UUID.fromString(itemId), userId = session.userUuid).content
+            ServerResult.Success(item.toItemDetail(session.server.baseUrl))
         }
+
+    override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.showApi.getSeasons(
+                seriesId = UUID.fromString(seriesId),
+                userId = session.userUuid,
+                isMissing = false,
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+            ).content
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.showApi.getEpisodes(
+                seriesId = UUID.fromString(seriesId),
+                userId = session.userUuid,
+                seasonId = UUID.fromString(seasonId),
+                fields = listOf(ItemFields.OVERVIEW),
+                isMissing = false,
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+            ).content
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
+    override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> =
+        call(session) { api ->
+            val result = api.showApi.getNextUp(
+                userId = session.userUuid,
+                seriesId = UUID.fromString(seriesId),
+                limit = 1,
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+                enableTotalRecordCount = false,
+                enableResumable = true,
+                enableRewatching = false,
+            ).content
+            ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
+        }
+
+    /** 已登录后的请求：401 表示令牌失效。 */
+    private suspend fun <T> call(
+        session: Session,
+        notFound: ServerError = ServerError.UNKNOWN,
+        block: suspend (ApiClient) -> ServerResult<T>,
+    ): ServerResult<T> = withContext(Dispatchers.IO) {
+        callJellyfin(TAG, unauthorized = ServerError.SESSION_EXPIRED, notFound = notFound) {
+            block(client(session))
+        }
+    }
 
     /** 同一个会话复用一个客户端；换了账号或令牌就新建一个。 */
     @Synchronized

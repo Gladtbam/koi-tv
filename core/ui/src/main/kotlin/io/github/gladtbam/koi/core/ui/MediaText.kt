@@ -1,0 +1,94 @@
+package io.github.gladtbam.koi.core.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.SubtitleTrack
+import java.util.Locale
+
+/** 单集编号，比如“第 1 季第 3 集”；没有集号时为 null。 */
+@Composable
+@ReadOnlyComposable
+fun episodeCode(item: MediaItem): String? {
+    val season = item.seasonNumber
+    val episode = item.episodeNumber ?: return null
+    return if (season != null) {
+        stringResource(R.string.ui_episode_code, season, episode)
+    } else {
+        stringResource(R.string.ui_episode_number, episode)
+    }
+}
+
+/** 片长，比如“1 小时 58 分钟”“24 分钟”。 */
+@Composable
+@ReadOnlyComposable
+fun durationText(millis: Long): String {
+    val totalMinutes = (millis / 60_000).coerceAtLeast(1)
+    val hours = (totalMinutes / 60).toInt()
+    val minutes = (totalMinutes % 60).toInt()
+    return when {
+        hours > 0 && minutes > 0 -> stringResource(R.string.ui_duration_hours_minutes, hours, minutes)
+        hours > 0 -> stringResource(R.string.ui_duration_hours, hours)
+        else -> stringResource(R.string.ui_duration_minutes, minutes)
+    }
+}
+
+/** 播放位置，比如 12:34、1:02:03。 */
+fun positionText(millis: Long): String {
+    val totalSeconds = millis / 1000
+    val hours = totalSeconds / 3600
+    val minutes = totalSeconds % 3600 / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
+}
+
+/** 音轨或字幕在列表里的两行文字。 */
+data class TrackText(val headline: String, val supporting: String?)
+
+/** 有标题用标题，没有就用语言名；第二行是语言、格式和各种标记。 */
+@Composable
+fun audioTrackText(track: AudioTrack): TrackText {
+    val language = languageName(track.language)
+    val default = stringResource(R.string.ui_track_default)
+    return TrackText(
+        headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
+        supporting = listOfNotNull(
+            language.takeIf { track.title != null },
+            audioFormatLabel(track.codec, track.profile),
+            channelsLabel(track.channels),
+            default.takeIf { track.isDefault },
+        ).joinToString(" · ").ifEmpty { null },
+    )
+}
+
+@Composable
+fun subtitleTrackText(track: SubtitleTrack): TrackText {
+    val language = languageName(track.language)
+    val default = stringResource(R.string.ui_track_default)
+    val forced = stringResource(R.string.ui_track_forced)
+    val external = stringResource(R.string.ui_track_external)
+    val hearingImpaired = stringResource(R.string.ui_track_hearing_impaired)
+    return TrackText(
+        headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
+        supporting = listOfNotNull(
+            language.takeIf { track.title != null },
+            subtitleFormatLabel(track.codec),
+            default.takeIf { track.isDefault },
+            forced.takeIf { track.isForced },
+            external.takeIf { track.isExternal },
+            hearingImpaired.takeIf { track.isHearingImpaired },
+        ).joinToString(" · ").ifEmpty { null },
+    )
+}
+
+@Composable
+@ReadOnlyComposable
+private fun languageName(code: String?): String? =
+    languageDisplayName(code, LocalConfiguration.current.locales[0])

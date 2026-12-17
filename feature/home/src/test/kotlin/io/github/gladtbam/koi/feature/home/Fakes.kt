@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -60,6 +61,12 @@ class FakeMediaLibraryService : MediaLibraryService {
         latestRequested += library.id
         return latest[library.id] ?: ServerResult.Success(emptyList())
     }
+
+    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = error("首页用不到")
+    override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("首页用不到")
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
+        error("首页用不到")
+    override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("首页用不到")
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

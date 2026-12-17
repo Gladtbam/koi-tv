@@ -21,10 +21,12 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
+import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.navigation.HomeKey
+import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 
@@ -45,6 +47,21 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     } else {
         // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净
         KoiNavigation(root = root)
+    }
+}
+
+/**
+ * 打开条目详情。这个条目已经在返回栈里时退回到那一页，而不是再开一页：
+ * 比如剧集 → 单集 → 前往剧集，按返回键不会在两页之间来回绕。
+ * 同一个页面在返回栈里出现两次也会让页面状态互相覆盖。
+ */
+private fun MutableList<NavKey>.openItem(itemId: String) {
+    val key = ItemDetailKey(itemId)
+    val existing = indexOf(key)
+    if (existing < 0) {
+        add(key)
+    } else {
+        while (lastIndex > existing) removeAt(lastIndex)
     }
 }
 
@@ -77,8 +94,16 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<LoginKey> { key -> LoginScreen(server = key.server) }
             entry<HomeKey> {
-                // 详情页和媒体库页还没做，点击先不响应
-                HomeScreen(onItemClick = {}, onLibraryClick = {})
+                // 媒体库页还没做，点击先不响应
+                HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = {})
+            }
+            entry<ItemDetailKey> { key ->
+                DetailScreen(
+                    itemId = key.itemId,
+                    // 播放器还没做，点击先不响应
+                    onPlay = {},
+                    onOpenItem = { backStack.openItem(it) },
+                )
             }
         },
     )

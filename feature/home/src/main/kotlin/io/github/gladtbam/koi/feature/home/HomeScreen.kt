@@ -1,29 +1,21 @@
 package io.github.gladtbam.koi.feature.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -38,7 +30,16 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.LibraryCard
+import io.github.gladtbam.koi.core.ui.PosterCard
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.StatusAction
+import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.R as UiR
 
 @Composable
 fun HomeScreen(
@@ -72,12 +73,12 @@ internal fun HomeScreenContent(
             HomeContent.Loading -> StatusMessage(text = stringResource(R.string.home_loading))
             HomeContent.Empty -> StatusMessage(
                 text = stringResource(R.string.home_empty),
-                primaryAction = stringResource(logoutLabel(uiState.loggingOut)) to onLogout,
+                primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
             )
             is HomeContent.Error -> StatusMessage(
-                text = stringResource(content.error.messageRes()),
-                primaryAction = stringResource(R.string.home_retry) to onRetry,
-                secondaryAction = stringResource(logoutLabel(uiState.loggingOut)) to onLogout,
+                text = stringResource(content.error.loadErrorMessage()),
+                primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
+                secondaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
             )
             is HomeContent.Rows -> HomeRows(
                 uiState = uiState,
@@ -98,12 +99,9 @@ private fun HomeRows(
     onLibraryClick: (MediaLibrary) -> Unit,
     onLogout: () -> Unit,
 ) {
-    val firstCardFocus = remember { FocusRequester() }
-    // 进入首页时焦点放在第一张卡片上，而不是顶部的按钮；卡片在下一帧排版后才存在
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        firstCardFocus.requestFocus()
-    }
+    // 第一次进入时焦点在第一张卡片上，而不是顶部的按钮；从详情页返回时回到原来那张卡片
+    val focusMemory = rememberFocusMemory()
+    RestoreFocusEffect(focusMemory, rows)
 
     LazyColumn(
         contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
@@ -115,15 +113,18 @@ private fun HomeRows(
                 serverName = uiState.serverName,
                 loggingOut = uiState.loggingOut,
                 onLogout = onLogout,
+                modifier = Modifier.restorableFocus(focusMemory, key = "logout"),
             )
         }
-        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
-            val focusFirst = if (index == 0) firstCardFocus else null
+        itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
             when (row) {
                 is HomeRow.Items -> CardRow(title = row.title.text()) {
                     itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
-                        val cardModifier = focusFirst.takeIf { itemIndex == 0 }
-                            ?.let { Modifier.focusRequester(it) } ?: Modifier
+                        val cardModifier = Modifier.restorableFocus(
+                            memory = focusMemory,
+                            key = "${row.key}/${item.id}",
+                            isDefault = rowIndex == 0 && itemIndex == 0,
+                        )
                         when (row.style) {
                             CardStyle.POSTER -> PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
                             CardStyle.THUMB -> ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
@@ -132,9 +133,15 @@ private fun HomeRows(
                 }
                 is HomeRow.Libraries -> CardRow(title = stringResource(R.string.home_row_libraries)) {
                     itemsIndexed(row.libraries, key = { _, library -> library.id }) { itemIndex, library ->
-                        val cardModifier = focusFirst.takeIf { itemIndex == 0 }
-                            ?.let { Modifier.focusRequester(it) } ?: Modifier
-                        LibraryCard(library, onClick = { onLibraryClick(library) }, modifier = cardModifier)
+                        LibraryCard(
+                            library,
+                            onClick = { onLibraryClick(library) },
+                            modifier = Modifier.restorableFocus(
+                                memory = focusMemory,
+                                key = "${row.key}/${library.id}",
+                                isDefault = rowIndex == 0 && itemIndex == 0,
+                            ),
+                        )
                     }
                 }
             }
@@ -143,7 +150,13 @@ private fun HomeRows(
 }
 
 @Composable
-private fun HomeHeader(userName: String, serverName: String, loggingOut: Boolean, onLogout: () -> Unit) {
+private fun HomeHeader(
+    userName: String,
+    serverName: String,
+    loggingOut: Boolean,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -159,7 +172,7 @@ private fun HomeHeader(userName: String, serverName: String, loggingOut: Boolean
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Button(onClick = onLogout) {
+        Button(onClick = onLogout, modifier = modifier) {
             Text(text = stringResource(logoutLabel(loggingOut)))
         }
     }
@@ -187,39 +200,6 @@ private fun CardRow(title: String, content: androidx.compose.foundation.lazy.Laz
 }
 
 @Composable
-private fun StatusMessage(
-    text: String,
-    primaryAction: Pair<String, () -> Unit>? = null,
-    secondaryAction: Pair<String, () -> Unit>? = null,
-) {
-    val primaryFocus = remember { FocusRequester() }
-    if (primaryAction != null) {
-        LaunchedEffect(Unit) { primaryFocus.requestFocus() }
-    }
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.widthIn(max = 560.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                primaryAction?.let { (label, action) ->
-                    Button(onClick = action, modifier = Modifier.focusRequester(primaryFocus)) { Text(label) }
-                }
-                secondaryAction?.let { (label, action) ->
-                    Button(onClick = action) { Text(label) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun RowTitle.text(): String = when (this) {
     RowTitle.ContinueWatching -> stringResource(R.string.home_row_continue_watching)
     RowTitle.NextUp -> stringResource(R.string.home_row_next_up)
@@ -228,12 +208,6 @@ private fun RowTitle.text(): String = when (this) {
 
 private fun logoutLabel(loggingOut: Boolean): Int =
     if (loggingOut) R.string.home_logging_out else R.string.home_logout
-
-private fun ServerError.messageRes(): Int = when (this) {
-    ServerError.UNREACHABLE -> R.string.home_error_unreachable
-    ServerError.SECURE_CONNECTION_FAILED -> R.string.home_error_secure_connection
-    else -> R.string.home_error_unknown
-}
 
 @Preview(device = "id:tv_1080p")
 @Composable

@@ -1,9 +1,10 @@
-package io.github.gladtbam.koi.feature.home
+package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,15 +39,16 @@ import io.github.gladtbam.koi.core.model.MediaType
 /*
  * 卡片尺寸按 1080p 电视（约 960dp 宽）设计：一行大约露出 6 张海报或 4 张横版卡片。
  */
-internal val PosterWidth = 128.dp
-internal val PosterHeight = 192.dp
-internal val ThumbWidth = 224.dp
-internal val ThumbHeight = 126.dp
+val PosterWidth = 128.dp
+val PosterHeight = 192.dp
+val ThumbWidth = 224.dp
+val ThumbHeight = 126.dp
 
 private val CardShape = RoundedCornerShape(8.dp)
 
+/** 竖版海报卡片：电影、剧集。 */
 @Composable
-internal fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     CardWithCaption(
         width = PosterWidth,
         height = PosterHeight,
@@ -57,14 +59,15 @@ internal fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier
     ) {
         MediaImage(image = item.poster, fallbackText = item.cardTitle())
         item.unplayedCount?.takeIf { it > 0 }?.let { count ->
-            CountBadge(count = count, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+            Badge(text = count.toString(), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
+/** 横版卡片：继续观看、接下来、家庭视频。 */
 @Composable
-internal fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     CardWithCaption(
         width = ThumbWidth,
         height = ThumbHeight,
@@ -78,8 +81,30 @@ internal fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier 
     }
 }
 
+/** 剧集页里的单集卡片：标题是集名，不重复剧名。 */
 @Composable
-internal fun LibraryCard(library: MediaLibrary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val number = item.episodeNumber?.let { stringResource(R.string.ui_episode_number, it) }
+    val runtime = item.runTimeMillis?.let { durationText(it) }
+    CardWithCaption(
+        width = ThumbWidth,
+        height = ThumbHeight,
+        title = item.name.ifBlank { number.orEmpty() },
+        subtitle = listOfNotNull(number, runtime).joinToString(" · ").ifEmpty { null },
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        MediaImage(image = item.thumb, fallbackText = item.name)
+        if (item.played) {
+            Badge(text = stringResource(R.string.ui_played), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+        }
+        item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+    }
+}
+
+/** 媒体库卡片。 */
+@Composable
+fun LibraryCard(library: MediaLibrary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     CardWithCaption(
         width = ThumbWidth,
         height = ThumbHeight,
@@ -101,7 +126,7 @@ private fun CardWithCaption(
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    image: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+    image: @Composable BoxScope.() -> Unit,
 ) {
     Column(modifier = Modifier.width(width), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Card(
@@ -180,9 +205,9 @@ private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
+private fun Badge(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = count.toString(),
+        text = text,
         modifier = modifier
             .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -192,7 +217,6 @@ private fun CountBadge(count: Int, modifier: Modifier = Modifier) {
 }
 
 /** 卡片标题：单集显示剧名，其他显示自己的名字。 */
-@Composable
 private fun MediaItem.cardTitle(): String =
     if (type == MediaType.EPISODE) seriesName ?: name else name
 
@@ -200,16 +224,10 @@ private fun MediaItem.cardTitle(): String =
 @Composable
 private fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
     if (type != MediaType.EPISODE) return productionYear?.toString()
-    val season = seasonNumber
-    val episode = episodeNumber
-    val code = when {
-        season != null && episode != null -> stringResource(R.string.home_episode_code, season, episode)
-        episode != null -> stringResource(R.string.home_episode_number, episode)
-        else -> null
-    }
+    val code = episodeCode(this)
     return when {
         !includeEpisodeName -> code
         code == null -> name
-        else -> stringResource(R.string.home_episode_with_name, code, name)
+        else -> stringResource(R.string.ui_joined_with_dot, code, name)
     }
 }

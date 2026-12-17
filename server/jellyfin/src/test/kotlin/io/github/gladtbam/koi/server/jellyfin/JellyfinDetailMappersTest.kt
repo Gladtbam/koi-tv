@@ -1,0 +1,178 @@
+package io.github.gladtbam.koi.server.jellyfin
+
+import io.github.gladtbam.koi.core.model.DynamicRange
+import java.util.UUID
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaSourceType
+import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.UserItemDataDto
+import org.jellyfin.sdk.model.api.VideoRangeType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JellyfinDetailMappersTest {
+
+    private val baseUrl = "http://192.168.1.10:8096"
+    private val movieId = UUID.fromString("00000000-0000-0000-0000-000000000010")
+    private val seriesId = UUID.fromString("00000000-0000-0000-0000-000000000020")
+    private val seasonId = UUID.fromString("00000000-0000-0000-0000-000000000030")
+
+    private fun stream(
+        type: MediaStreamType,
+        index: Int,
+        codec: String? = null,
+        language: String? = null,
+        title: String? = null,
+        isDefault: Boolean = false,
+        isExternal: Boolean = false,
+        videoRangeType: VideoRangeType? = null,
+    ) = MediaStream(
+        type = type,
+        index = index,
+        codec = codec,
+        language = language,
+        title = title,
+        isDefault = isDefault,
+        isForced = false,
+        isHearingImpaired = false,
+        isOriginal = false,
+        isExternal = isExternal,
+        isInterlaced = false,
+        isTextSubtitleStream = type == MediaStreamType.SUBTITLE,
+        supportsExternalStream = false,
+        width = 3840.takeIf { type == MediaStreamType.VIDEO },
+        height = 2160.takeIf { type == MediaStreamType.VIDEO },
+        bitDepth = 10.takeIf { type == MediaStreamType.VIDEO },
+        channels = 6.takeIf { type == MediaStreamType.AUDIO },
+        videoRangeType = videoRangeType ?: VideoRangeType.UNKNOWN,
+    )
+
+    private fun source(defaultSubtitle: Int?) = MediaSourceInfo(
+        protocol = MediaProtocol.FILE,
+        type = MediaSourceType.DEFAULT,
+        id = "source-1",
+        name = "4K",
+        container = "mkv",
+        isRemote = false,
+        readAtNativeFramerate = false,
+        ignoreDts = false,
+        ignoreIndex = false,
+        genPtsInput = false,
+        supportsTranscoding = true,
+        supportsDirectStream = true,
+        supportsDirectPlay = true,
+        isInfiniteStream = false,
+        useMostCompatibleTranscodingProfile = false,
+        requiresOpening = false,
+        requiresClosing = false,
+        requiresLooping = false,
+        supportsProbing = true,
+        hasSegments = false,
+        transcodingSubProtocol = MediaStreamProtocol.HTTP,
+        mediaStreams = listOf(
+            stream(MediaStreamType.VIDEO, 0, codec = "hevc", videoRangeType = VideoRangeType.DOVI_WITH_HDR10),
+            stream(MediaStreamType.AUDIO, 1, codec = "truehd", language = "jpn", isDefault = true),
+            stream(MediaStreamType.AUDIO, 2, codec = "aac", language = "und"),
+            stream(MediaStreamType.SUBTITLE, 3, codec = "ass", language = "chi", title = "简体中文"),
+            stream(MediaStreamType.SUBTITLE, 4, codec = "subrip", language = "eng", isExternal = true),
+        ),
+        defaultAudioStreamIndex = 1,
+        defaultSubtitleStreamIndex = defaultSubtitle,
+    )
+
+    @Test
+    fun `版本里按类型拆出视频、音轨和字幕`() {
+        val version = source(defaultSubtitle = 3).toMediaVersion()
+
+        assertEquals("source-1", version.id)
+        assertEquals(DynamicRange.DOLBY_VISION_HDR10, version.video?.dynamicRange)
+        assertEquals(10, version.video?.bitDepth)
+        assertEquals(listOf(1, 2), version.audioTracks.map { it.index })
+        assertEquals(listOf(3, 4), version.subtitleTracks.map { it.index })
+        assertEquals(1, version.defaultAudioIndex)
+        assertEquals(3, version.defaultSubtitleIndex)
+        // und 表示语言未定，当作没有
+        assertNull(version.audioTracks[1].language)
+        assertEquals("简体中文", version.subtitleTracks[0].title)
+        assertTrue(version.subtitleTracks[1].isExternal)
+    }
+
+    @Test
+    fun `服务器默认不开字幕时默认字幕为空`() {
+        assertNull(source(defaultSubtitle = -1).toMediaVersion().defaultSubtitleIndex)
+    }
+
+    @Test
+    fun `详情带上简介、类型和版本，背景图找不到自己的就用上级的`() {
+        val detail = BaseItemDto(
+            id = movieId,
+            type = BaseItemKind.EPISODE,
+            name = "出发",
+            originalTitle = "出发",
+            overview = "  ",
+            genres = listOf("动画"),
+            seriesId = seriesId,
+            seasonId = seasonId,
+            parentIndexNumber = 1,
+            indexNumber = 2,
+            parentBackdropItemId = seriesId,
+            parentBackdropImageTags = listOf("series-backdrop"),
+            mediaSources = listOf(source(defaultSubtitle = 3)),
+            userData = UserItemDataDto(
+                playedPercentage = 50.0,
+                playbackPositionTicks = 12 * 60 * 1000 * 10_000L,
+                playCount = 0,
+                isFavorite = false,
+                played = false,
+                key = "key",
+                itemId = movieId,
+            ),
+        ).toItemDetail(baseUrl)
+
+        // 原名和名称相同、简介只有空白时都不显示
+        assertNull(detail.originalTitle)
+        assertNull(detail.overview)
+        assertEquals(listOf("动画"), detail.genres)
+        assertEquals(seriesId.toString(), detail.item.seriesId)
+        assertEquals(seasonId.toString(), detail.item.seasonId)
+        assertEquals(12 * 60 * 1000L, detail.item.resumePositionMillis)
+        assertEquals(
+            "$baseUrl/Items/$seriesId/Images/${ImageType.BACKDROP.serialName}/0?tag=series-backdrop&quality=90",
+            detail.backdrop?.url,
+        )
+        assertEquals(1, detail.versions.size)
+    }
+
+    @Test
+    fun `季的季号来自它自己的序号`() {
+        val season = BaseItemDto(id = seasonId, type = BaseItemKind.SEASON, name = "第 2 季", indexNumber = 2)
+            .toMediaItem(baseUrl)
+        assertEquals(2, season.seasonNumber)
+        assertNull(season.episodeNumber)
+    }
+
+    @Test
+    fun `连载中的剧集标记为连载`() {
+        val series = BaseItemDto(id = seriesId, type = BaseItemKind.SERIES, name = "某部剧", status = "Continuing")
+            .toItemDetail(baseUrl)
+        assertTrue(series.continuing)
+        assertTrue(series.versions.isEmpty())
+    }
+
+    @Test
+    fun `杜比视界按兼容层归类`() {
+        assertEquals(DynamicRange.DOLBY_VISION, VideoRangeType.DOVI.toDynamicRange())
+        assertEquals(DynamicRange.DOLBY_VISION_HDR10, VideoRangeType.DOVI_WITH_EL.toDynamicRange())
+        assertEquals(DynamicRange.DOLBY_VISION_HLG, VideoRangeType.DOVI_WITH_HLG.toDynamicRange())
+        assertEquals(DynamicRange.UNKNOWN, VideoRangeType.DOVI_INVALID.toDynamicRange())
+        assertEquals(DynamicRange.UNKNOWN, null.toDynamicRange())
+    }
+}

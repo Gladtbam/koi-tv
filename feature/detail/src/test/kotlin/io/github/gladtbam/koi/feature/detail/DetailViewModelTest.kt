@@ -1,0 +1,202 @@
+package io.github.gladtbam.koi.feature.detail
+
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+
+class DetailViewModelTest {
+
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val service = FakeMediaLibraryService()
+    private val sessions = FakeSessionRepository()
+
+    private fun viewModel(itemId: String) = DetailViewModel(itemId, sessions, service)
+
+    private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
+
+    private fun DetailViewModel.playable() = uiState.value as DetailUiState.Playable
+    private fun DetailViewModel.series() = uiState.value as DetailUiState.Series
+
+    // ---- 可播放的条目 ----
+
+    @Test
+    fun `音轨和字幕默认用服务器选的`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val state = viewModel("movie").playable()
+        assertEquals(2, state.audioIndex)
+        assertEquals(4, state.subtitleIndex)
+    }
+
+    @Test
+    fun `服务器没选音轨时用文件里标为默认的，再没有就第一条`() {
+        assertEquals(2, version("a", audio = listOf(audio(1), audio(2, isDefault = true)), defaultAudio = null).initialAudio())
+        assertEquals(1, version("b", defaultAudio = null).initialAudio())
+        // 服务器给的序号不在这个版本里时不用它
+        assertEquals(1, version("c", defaultAudio = 9).initialAudio())
+    }
+
+    @Test
+    fun `服务器说默认不开字幕就不开`() {
+        assertNull(version("a", defaultSubtitle = null).initialSubtitle())
+        assertNull(version("b", defaultSubtitle = 9).initialSubtitle())
+    }
+
+    @Test
+    fun `换版本时音轨和字幕回到那个版本的默认选择`() = runTest {
+        val other = version("1080p", audio = listOf(audio(5)), subtitles = listOf(subtitle(6)), defaultAudio = 5, defaultSubtitle = null)
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"), other)))
+        val viewModel = viewModel("movie")
+        viewModel.selectSubtitle(3)
+
+        viewModel.selectVersion(1)
+
+        val state = viewModel.playable()
+        assertEquals(1, state.versionIndex)
+        assertEquals(5, state.audioIndex)
+        assertNull(state.subtitleIndex)
+    }
+
+    @Test
+    fun `继续播放从上次的位置开始，带上选中的版本和轨道`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        viewModel.selectAudio(1)
+
+        assertEquals(
+            PlaybackRequest(itemId = "movie", mediaSourceId = "4k", startPositionMillis = 754_000, audioStreamIndex = 1, subtitleStreamIndex = 4),
+            viewModel.playRequest(fromStart = false),
+        )
+    }
+
+    @Test
+    fun `从头播放从零开始，关掉的字幕用约定的值表示`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        viewModel.selectSubtitle(null)
+
+        val request = viewModel.playRequest(fromStart = true)
+
+        assertEquals(0L, request?.startPositionMillis)
+        assertEquals(PlaybackRequest.SUBTITLES_OFF, request?.subtitleStreamIndex)
+    }
+
+    @Test
+    fun `没有可播放版本的条目不能播放`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie))
+        assertNull(viewModel("movie").playRequest(fromStart = true))
+    }
+
+    // ---- 剧集 ----
+
+    private val series = MediaItem(id = "series", type = MediaType.SERIES, name = "某部剧")
+
+    @Test
+    fun `剧集默认选中接下来该看的那一集所在的季`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s0", 0), season("s1", 1), season("s2", 2)))
+        service.nextUp = ServerResult.Success(episode("e5", seasonId = "s2", resume = 60_000))
+        service.episodes["s2"] = ServerResult.Success(listOf(episode("e4", "s2"), episode("e5", "s2")))
+
+        val viewModel = viewModel("series")
+
+        val state = viewModel.series()
+        assertEquals("s2", state.selectedSeasonId)
+        assertEquals(EpisodeList.Loaded(listOf(episode("e4", "s2"), episode("e5", "s2"))), state.episodes)
+        assertEquals(
+            PlaybackRequest(itemId = "e5", startPositionMillis = 60_000),
+            viewModel.seriesPlayRequest(),
+        )
+    }
+
+    @Test
+    fun `没看过的剧从第一个正片季开始，主按钮播放第一集`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s0", 0), season("s1", 1)))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1"), episode("e2", "s1")))
+
+        val state = viewModel("series").series()
+
+        assertEquals("s1", state.selectedSeasonId)
+        assertEquals("e1", state.playTarget?.id)
+    }
+
+    @Test
+    fun `从某一季进来时显示所属剧集并选中这一季`() = runTest {
+        service.details["s2"] = ServerResult.Success(detail(season("s2", 2)))
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
+        service.nextUp = ServerResult.Success(episode("e1", seasonId = "s1"))
+
+        val state = viewModel("s2").series()
+
+        assertEquals("series", state.detail.item.id)
+        assertEquals("s2", state.selectedSeasonId)
+    }
+
+    @Test
+    fun `换季时加载那一季的单集，主按钮不跟着变`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1")))
+        service.episodes["s2"] = ServerResult.Success(listOf(episode("e9", "s2")))
+        val viewModel = viewModel("series")
+
+        viewModel.selectSeason("s2")
+
+        val state = viewModel.series()
+        assertEquals(EpisodeList.Loaded(listOf(episode("e9", "s2"))), state.episodes)
+        assertEquals("e1", state.playTarget?.id)
+        assertEquals(listOf("s1", "s2"), service.episodesRequested)
+    }
+
+    @Test
+    fun `一季读取失败时只有那一部分显示失败，重试后恢复`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        service.episodes["s1"] = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel("series")
+        assertEquals(EpisodeList.Failed, viewModel.series().episodes)
+
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1")))
+        viewModel.retryEpisodes()
+
+        assertEquals(EpisodeList.Loaded(listOf(episode("e1", "s1"))), viewModel.series().episodes)
+    }
+
+    // ---- 失败 ----
+
+    @Test
+    fun `条目不存在时显示错误，重试成功后显示内容`() = runTest {
+        val viewModel = viewModel("movie")
+        assertEquals(DetailUiState.Error(ServerError.ITEM_NOT_FOUND), viewModel.uiState.value)
+
+        service.details["movie"] = ServerResult.Success(detail(movie))
+        viewModel.retry()
+        assertEquals("movie", viewModel.playable().detail.item.id)
+    }
+
+    @Test
+    fun `令牌失效时删掉本地会话`() = runTest {
+        service.details["movie"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        viewModel("movie")
+        assertNull(sessions.activeSession.value)
+    }
+
+    @Test
+    fun `读取单集时令牌失效也删掉本地会话`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        service.episodes["s1"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        viewModel("series")
+        assertNull(sessions.activeSession.value)
+    }
+}

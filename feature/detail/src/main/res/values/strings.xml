@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_loading">正在加载…</string>
+
+    <!-- 按钮 -->
+    <string name="detail_play">播放</string>
+    <string name="detail_resume_from">从 %1$s 继续</string>
+    <string name="detail_restart">从头播放</string>
+    <string name="detail_go_to_series">前往剧集</string>
+    <string name="detail_play_episode">播放 %1$s</string>
+    <string name="detail_resume_episode">继续 %1$s</string>
+
+    <!-- 基本信息 -->
+    <string name="detail_rating">评分 %1$.1f</string>
+    <string name="detail_years_range">%1$d–%2$d</string>
+    <string name="detail_continuing">连载中</string>
+    <string name="detail_styled_subtitles">%1$s 字幕</string>
+
+    <!-- 版本、音轨、字幕 -->
+    <string name="detail_versions">版本</string>
+    <string name="detail_audio">音轨</string>
+    <string name="detail_subtitles">字幕</string>
+    <string name="detail_subtitles_off">关闭字幕</string>
+    <string name="detail_no_subtitles">这个版本没有字幕</string>
+
+    <!-- 剧集 -->
+    <string name="detail_episodes_loading">正在加载这一季…</string>
+    <string name="detail_episodes_failed">这一季读取失败。</string>
+    <string name="detail_no_episodes">这一季没有可以播放的集。</string>
+</resources>
