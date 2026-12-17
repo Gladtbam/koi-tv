@@ -15,17 +15,28 @@ data object ServerSelectKey : NavKey
 @Serializable
 data class LoginKey(val server: ServerInfo) : NavKey
 
+/**
+ * 首页，也是登录后返回栈的起点。带上账号（会话的 key）：切换账号后是另一个键，
+ * 旧账号的页面和它们的 ViewModel 会全部清掉，不会把上一个账号的内容带过来。
+ */
 @Serializable
-data object HomeKey : NavKey
+data class HomeKey(val account: String) : NavKey
+
+@Serializable
+data object SettingsKey : NavKey
 
 @Serializable
 data class ItemDetailKey(val itemId: String) : NavKey
 
-/** 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。 */
+/**
+ * 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。
+ * [topLevel] 为 true 的是媒体库本身，页面左边有导航；合集、文件夹里面的下一层没有。
+ */
 @Serializable
 data class LibraryKey(
     val parentId: String,
     val name: String,
     val kind: BrowseKind,
     val landscape: Boolean = false,
+    val topLevel: Boolean = false,
 ) : NavKey

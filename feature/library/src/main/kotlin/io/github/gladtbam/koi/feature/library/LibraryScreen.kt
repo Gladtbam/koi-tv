@@ -238,7 +238,10 @@ private fun ItemGrid(
     LazyVerticalGrid(
         columns = GridCells.FixedSize(if (landscape) ThumbWidth else PosterWidth),
         state = gridState,
-        modifier = Modifier.fillMaxSize(),
+        // 从左侧导航回来时回到原来那张卡片
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRestorer(),
         // 上方留出空间，卡片获得焦点放大时不会被裁掉
         contentPadding = PaddingValues(
             start = KoiDimens.SafeAreaHorizontal,

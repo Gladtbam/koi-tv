@@ -1,0 +1,63 @@
+package io.github.gladtbam.koi.feature.settings
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class SettingsViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val authenticator = FakeServerAuthenticator()
+
+    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator)
+
+    @Test
+    fun `列出所有账号并标出当前账号`() {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
+        val accounts = viewModel(repository).uiState.value.accounts
+        assertEquals(listOf("小明", "小红"), accounts.map { it.userName })
+        assertEquals(listOf(false, true), accounts.map { it.isActive })
+    }
+
+    @Test
+    fun `选另一个账号就切换过去`() {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
+        viewModel(repository).switchTo(xiaoming.key)
+        assertEquals(xiaoming.key, repository.activeKey)
+    }
+
+    @Test
+    fun `退出当前账号后改用最近登录的另一个账号`() {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong, xiaogang), active = xiaohong)
+        viewModel(repository).signOut()
+        assertEquals(listOf(xiaohong.key), authenticator.loggedOut)
+        assertEquals(listOf(xiaoming.key, xiaogang.key), repository.savedKeys)
+        assertEquals(xiaogang.key, repository.activeKey)
+    }
+
+    @Test
+    fun `退出唯一的账号后回到未登录`() {
+        val repository = FakeSessionRepository(listOf(xiaoming), active = xiaoming)
+        val viewModel = viewModel(repository)
+        viewModel.signOut()
+        assertNull(repository.activeKey)
+        assertTrue(repository.savedKeys.isEmpty())
+        assertTrue(viewModel.uiState.value.signingOut)
+    }
+
+    @Test
+    fun `正在退出时不能切换账号`() {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
+        val viewModel = viewModel(repository)
+        viewModel.signOut()
+        viewModel.switchTo(xiaohong.key)
+        // 退出后已经改用小明，退出过程中再选小红不会生效
+        assertEquals(xiaoming.key, repository.activeKey)
+        assertFalse(repository.savedKeys.contains(xiaohong.key))
+    }
+}

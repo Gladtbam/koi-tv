@@ -1,0 +1,251 @@
+package io.github.gladtbam.koi.feature.settings
+
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Button
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import kotlinx.coroutines.delay
+
+/** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
+private val ContentMaxWidth = 720.dp
+
+/** [appVersion] 是应用的版本名，由 app 模块传进来。 */
+@Composable
+fun SettingsScreen(
+    appVersion: String,
+    onAddAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    SettingsContent(
+        uiState = uiState,
+        appVersion = appVersion,
+        onSwitchAccount = viewModel::switchTo,
+        onAddAccount = onAddAccount,
+        onSignOut = viewModel::signOut,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun SettingsContent(
+    uiState: SettingsUiState,
+    appVersion: String,
+    onSwitchAccount: (String) -> Unit,
+    onAddAccount: () -> Unit,
+    onSignOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
+    val focusMemory = rememberFocusMemory()
+    RestoreFocusEffect(focusMemory, uiState.activeAccount?.key)
+
+    Surface(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            // 从左侧导航回来时回到原来的控件
+            modifier = Modifier
+                .focusMemoryContainer(focusMemory)
+                .focusRestorer(),
+            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text(text = stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+            }
+            item { SectionTitle(stringResource(R.string.settings_accounts)) }
+            items(uiState.accounts, key = { it.key }) { account ->
+                AccountRow(
+                    account = account,
+                    onClick = { if (!account.isActive) onSwitchAccount(account.key) },
+                    modifier = Modifier.restorableFocus(focusMemory, key = account.key, isDefault = account.isActive),
+                )
+            }
+            item {
+                AccountActions(
+                    focusMemory = focusMemory,
+                    signingOut = uiState.signingOut,
+                    canSignOut = uiState.activeAccount != null,
+                    onAddAccount = onAddAccount,
+                    onSignOut = onSignOut,
+                )
+            }
+            item { SectionTitle(stringResource(R.string.settings_about)) }
+            item { InfoRow(label = stringResource(R.string.settings_app_version), value = appVersion) }
+            uiState.activeAccount?.let { account ->
+                item {
+                    InfoRow(
+                        label = stringResource(R.string.settings_server),
+                        value = stringResource(
+                            R.string.settings_server_detail,
+                            account.serverName,
+                            account.serverType.label(),
+                            account.serverVersion,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 添加账号和退出当前账号。从上面的账号列表按下键先到“添加账号”，不会一下落到退出上；
+ * 退出要按两次：第一次只把按钮换成确认的文字，焦点离开或过几秒后恢复原样。
+ */
+@Composable
+private fun AccountActions(
+    focusMemory: FocusMemory,
+    signingOut: Boolean,
+    canSignOut: Boolean,
+    onAddAccount: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val addAccount = remember { FocusRequester() }
+    var confirming by remember { mutableStateOf(false) }
+    LaunchedEffect(confirming) {
+        if (confirming) {
+            delay(SIGN_OUT_CONFIRM_MS)
+            confirming = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .focusRestorer(addAccount)
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Button(
+            onClick = onAddAccount,
+            enabled = !signingOut,
+            modifier = Modifier
+                .focusRequester(addAccount)
+                .restorableFocus(focusMemory, key = "add"),
+        ) {
+            Text(stringResource(R.string.settings_add_account))
+        }
+        Button(
+            onClick = { if (confirming) onSignOut() else confirming = true },
+            enabled = !signingOut && canSignOut,
+            modifier = Modifier
+                .restorableFocus(focusMemory, key = "signOut")
+                .onFocusChanged { if (!it.isFocused) confirming = false },
+        ) {
+            val label = when {
+                signingOut -> R.string.settings_signing_out
+                confirming -> R.string.settings_sign_out_confirm
+                else -> R.string.settings_sign_out
+            }
+            Text(stringResource(label))
+        }
+    }
+}
+
+/** 按了一次“退出当前账号”后，等第二次确认的时间。 */
+private const val SIGN_OUT_CONFIRM_MS = 5_000L
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        selected = account.isActive,
+        onClick = onClick,
+        modifier = modifier.widthIn(max = ContentMaxWidth),
+        leadingContent = { KoiIcon(icon = KoiIcons.Account, contentDescription = null, filled = account.isActive) },
+        headlineContent = { Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                text = stringResource(R.string.settings_account_server, account.serverName, account.serverAddress),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = if (account.isActive) {
+            { Text(stringResource(R.string.settings_account_current)) }
+        } else {
+            null
+        },
+    )
+}
+
+/** 只读的一行：左边说明，右边内容。不能获得焦点。 */
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Column(modifier = Modifier.widthIn(max = ContentMaxWidth).padding(vertical = 4.dp)) {
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** 服务器类型的名字是产品名，不翻译。 */
+private fun ServerType.label(): String = when (this) {
+    ServerType.JELLYFIN -> "Jellyfin"
+    ServerType.EMBY -> "Emby"
+}
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun SettingsPreview() {
+    KoiTheme {
+        SettingsContent(
+            uiState = SettingsUiState(
+                accounts = listOf(
+                    AccountItem("s/1", "小明", "家里的服务器", "http://192.168.1.10:8096", ServerType.JELLYFIN, "12.4.0", true),
+                    AccountItem("s/2", "小红", "家里的服务器", "http://192.168.1.10:8096", ServerType.JELLYFIN, "12.4.0", false),
+                ),
+            ),
+            appVersion = "0.1.0",
+            onSwitchAccount = {},
+            onAddAccount = {},
+            onSignOut = {},
+        )
+    }
+}

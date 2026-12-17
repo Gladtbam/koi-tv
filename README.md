@@ -18,22 +18,24 @@
 
 | 模块 | 内容 |
 |---|---|
-| `app` | 应用入口、导航、依赖注入、图片加载 |
+| `app` | 应用入口、导航（首页、媒体库和设置左边的导航栏）、依赖注入、图片加载 |
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
-| `core:data` | 本地存储：登录会话；应用内事件（播放结束） |
+| `core:data` | 本地存储：登录会话（可以保存多个账号）；应用内事件（播放结束） |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
+| `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
 | `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它 |
 | `core:ui` | 各页面共用的界面：媒体卡片、背景图、焦点记忆、音轨和字幕的列表项与文字 |
 | `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
 | `feature:library` | 媒体库页：分页浏览媒体库、合集和文件夹，按名称、添加时间或年份排序 |
 | `feature:login` | 连接服务器和登录页面 |
-| `feature:player` | 播放页：遥控器操作、控制栏、字幕和音轨面板、进度报告 |
+| `feature:player` | 播放页：遥控器操作、控制栏、字幕和音轨面板、进度报告、自动播放下一集 |
+| `feature:settings` | 设置页：切换、添加和退出账号，版本信息 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
 | `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时用内置的 Noto Sans CJK，并按字幕语言选简繁日字形 |
 | `build-logic` | Gradle 约定插件 |
 
-计划随版本加入：`core:icons`（Material Symbols）、`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。
+计划随版本加入：`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。
 
 ## 路线
 
@@ -59,5 +61,7 @@
 [GPL-3.0-or-later](LICENSE)。
 
 内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。
+
+界面图标取自 Google 的 [Material Symbols](https://github.com/google/material-design-icons)，使用 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)，改动见 [ICONS.md](core/icons/ICONS.md)。
 
 当前的启动图标和桌面横幅是临时设计。

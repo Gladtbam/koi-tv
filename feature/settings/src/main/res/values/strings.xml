@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">设置</string>
+    <string name="settings_accounts">账号</string>
+    <string name="settings_account_current">当前使用</string>
+    <string name="settings_account_server">%1$s·%2$s</string>
+    <string name="settings_add_account">添加账号</string>
+    <string name="settings_sign_out">退出当前账号</string>
+    <string name="settings_sign_out_confirm">再按一次退出</string>
+    <string name="settings_signing_out">正在退出…</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_app_version">Koi 版本</string>
+    <string name="settings_server">服务器</string>
+    <string name="settings_server_detail">%1$s·%2$s %3$s</string>
+</resources>

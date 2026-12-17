@@ -82,6 +82,7 @@ class FakeMediaLibraryService : MediaLibraryService {
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {
     override val activeSession = MutableStateFlow(initial)
+    override val sessions = MutableStateFlow(emptyList<Session>())
 
     override suspend fun setActive(session: Session) {
         activeSession.value = session
@@ -90,6 +91,10 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
     override suspend fun clearActive() {
         activeSession.value = null
     }
+
+    override suspend fun switchTo(key: String) = error("测试里用不到")
+
+    override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -3,15 +3,27 @@ package io.github.gladtbam.koi.core.data
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.Flow
 
-/** 保存登录会话，应用重启后不用重新登录。 */
+/** 保存登录会话，应用重启后不用重新登录。可以保存多个账号，同一时间只用其中一个。 */
 interface SessionRepository {
 
     /** 当前使用的会话；没有登录时为 null。 */
     val activeSession: Flow<Session?>
 
+    /** 保存的所有会话，按登录的先后。 */
+    val sessions: Flow<List<Session>>
+
     /** 保存会话并设为当前会话。同一服务器上同一用户的旧会话会被替换。 */
     suspend fun setActive(session: Session)
 
-    /** 删除当前会话（退出登录）。 */
+    /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
+    suspend fun switchTo(key: String)
+
+    /** 删除当前会话（令牌失效时用），回到未登录状态。 */
     suspend fun clearActive()
+
+    /**
+     * 删除会话 [key]。删的是当前会话时改用 [next]，[next] 为 null 或不存在时回到未登录状态。
+     * 删除和切换一次写完，中间不会出现短暂的未登录状态。
+     */
+    suspend fun remove(key: String, next: String? = null)
 }

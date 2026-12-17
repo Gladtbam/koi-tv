@@ -97,7 +97,6 @@ internal fun HomeScreenContent(
                 rows = content.rows,
                 onItemClick = onItemClick,
                 onLibraryClick = onLibraryClick,
-                onLogout = onLogout,
             )
         }
     }
@@ -109,9 +108,8 @@ private fun HomeRows(
     rows: List<HomeRow>,
     onItemClick: (MediaItem) -> Unit,
     onLibraryClick: (MediaLibrary) -> Unit,
-    onLogout: () -> Unit,
 ) {
-    // 第一次进入时焦点在第一张卡片上，而不是顶部的按钮；从详情页返回时回到原来那张卡片
+    // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
@@ -125,19 +123,16 @@ private fun HomeRows(
     }
 
     LazyColumn(
-        modifier = Modifier.focusMemoryContainer(focusMemory),
+        // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
+        modifier = Modifier
+            .focusMemoryContainer(focusMemory)
+            .focusRestorer(),
         state = listState,
         contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = HEADER_KEY) {
-            HomeHeader(
-                userName = uiState.userName,
-                serverName = uiState.serverName,
-                loggingOut = uiState.loggingOut,
-                onLogout = onLogout,
-                modifier = Modifier.restorableFocus(focusMemory, key = "logout"),
-            )
+            HomeHeader(userName = uiState.userName, serverName = uiState.serverName)
         }
         itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
             when (row) {
@@ -216,31 +211,20 @@ private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
 private const val LAYOUT_WAIT_MS = 500L
 
 @Composable
-private fun HomeHeader(
-    userName: String,
-    serverName: String,
-    loggingOut: Boolean,
-    onLogout: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
+private fun HomeHeader(userName: String, serverName: String) {
+    // 换账号、退出登录在设置页
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = KoiDimens.SafeAreaHorizontal)
             .padding(top = KoiDimens.SafeAreaVertical),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.home_user_at_server, userName, serverName),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Button(onClick = onLogout, modifier = modifier) {
-            Text(text = stringResource(logoutLabel(loggingOut)))
-        }
+        Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = stringResource(R.string.home_user_at_server, userName, serverName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

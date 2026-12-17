@@ -2,4 +2,6 @@
 <resources>
     <!-- 所有语言都叫 Koi，不翻译 -->
     <string name="app_name" translatable="false">Koi</string>
+    <string name="nav_home">首页</string>
+    <string name="nav_settings">设置</string>
 </resources>

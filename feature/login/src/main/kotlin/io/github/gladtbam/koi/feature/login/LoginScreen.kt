@@ -34,16 +34,25 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 
-/** 登录：左边用户名和密码，右边快速连接代码。 */
+/**
+ * 登录：左边用户名和密码，右边快速连接代码。
+ *
+ * 登录成功后会话保存好时调用 [onSignedIn]，参数是会话的 key。换了账号时应用自己会切到新账号的首页；
+ * 登录的就是当前账号时页面不会变，要靠这个回调退出登录流程。
+ */
 @Composable
 fun LoginScreen(
     server: ServerInfo,
     modifier: Modifier = Modifier,
+    onSignedIn: (account: String) -> Unit = {},
     viewModel: LoginViewModel = hiltViewModel<LoginViewModel, LoginViewModel.Factory>(
         creationCallback = { factory -> factory.create(server) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.savedAccount) {
+        uiState.savedAccount?.let(onSignedIn)
+    }
     LoginContent(
         server = server,
         uiState = uiState,

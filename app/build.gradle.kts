@@ -44,12 +44,14 @@ android {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
+    implementation(projects.core.icons)
     implementation(projects.core.model)
     implementation(projects.feature.detail)
     implementation(projects.feature.home)
     implementation(projects.feature.library)
     implementation(projects.feature.login)
     implementation(projects.feature.player)
+    implementation(projects.feature.settings)
     implementation(projects.player.engine)
     implementation(projects.server.jellyfin)
 

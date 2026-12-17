@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +22,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
+import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -33,11 +35,13 @@ import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
+import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
+import io.github.gladtbam.koi.navigation.SettingsKey
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
 private const val TRANSITION_MILLIS = 150
@@ -45,16 +49,17 @@ private const val TRANSITION_MILLIS = 150
 @Composable
 fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
-    val root: NavKey? = when (authState) {
-        AuthState.LOADING -> null
-        AuthState.LOGGED_OUT -> ServerSelectKey
-        AuthState.LOGGED_IN -> HomeKey
+    val root: NavKey? = when (val state = authState) {
+        AuthState.Loading -> null
+        AuthState.LoggedOut -> ServerSelectKey
+        is AuthState.LoggedIn -> HomeKey(state.account)
     }
     if (root == null) {
         // 读取会话只要几十毫秒，先显示空白背景，避免闪一下登录页
         Surface(modifier = Modifier.fillMaxSize()) {}
     } else {
-        // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净
+        // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净。
+        // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
         KoiNavigation(root = root)
     }
 }
@@ -74,10 +79,22 @@ private fun MutableList<NavKey>.openItem(itemId: String) {
     }
 }
 
-/** 打开媒体库页。Koi 浏览不了的媒体库首页不会列出来，这里再防一次。 */
+/**
+ * 打开媒体库页。媒体库和设置都是首页上面一层：从哪里打开都先退回首页再打开，
+ * 按返回键回到首页，而不是在几个媒体库之间往回翻。
+ * Koi 浏览不了的媒体库不会列出来，这里再防一次。
+ */
 private fun MutableList<NavKey>.openLibrary(library: MediaLibrary) {
     val kind = library.type.browseKind ?: return
-    add(LibraryKey(library.id, library.name, kind, landscape = library.type.prefersLandscapeCards))
+    openTopLevel(LibraryKey(library.id, library.name, kind, library.type.prefersLandscapeCards, topLevel = true))
+}
+
+/** 退回到起点（首页），再打开 [key]；[key] 为 null 时就停在首页。 */
+private fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
+    Snapshot.withMutableSnapshot {
+        while (size > 1) removeAt(lastIndex)
+        if (key != null) add(key)
+    }
 }
 
 /** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
@@ -93,6 +110,27 @@ private fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIte
 private fun KoiNavigation(root: NavKey) {
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
+    val currentRoot by rememberUpdatedState(root)
+    // 导航里的媒体库整个应用共用一份，不跟着页面走
+    val navigationViewModel: NavigationViewModel = hiltViewModel()
+    val libraries by navigationViewModel.libraries.collectAsStateWithLifecycle()
+
+    @Composable
+    fun WithDrawer(selected: TopLevel, content: @Composable () -> Unit) {
+        KoiDrawerScaffold(
+            selected = selected,
+            libraries = libraries,
+            onSelect = { target ->
+                when (target) {
+                    TopLevel.Home -> backStack.openTopLevel(null)
+                    TopLevel.Settings -> backStack.openTopLevel(SettingsKey)
+                    is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
+                }
+            },
+            onOpen = navigationViewModel::reloadIfEmpty,
+            content = content,
+        )
+    }
 
     // 登录或退出登录后整个返回栈换成新的起点，按返回键不会回到登录页或已退出的页面
     LaunchedEffect(root) {
@@ -117,18 +155,38 @@ private fun KoiNavigation(root: NavKey) {
             entry<ServerSelectKey> {
                 ServerSelectScreen(onServerConnected = { server -> backStack.add(LoginKey(server)) })
             }
-            entry<LoginKey> { key -> LoginScreen(server = key.server) }
+            entry<LoginKey> { key ->
+                LoginScreen(
+                    server = key.server,
+                    onSignedIn = { account ->
+                        // 添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置
+                        if (currentRoot == HomeKey(account)) {
+                            backStack.removeAll { it is ServerSelectKey || it is LoginKey }
+                        }
+                    },
+                )
+            }
             entry<HomeKey> {
-                HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = { backStack.openLibrary(it) })
+                WithDrawer(TopLevel.Home) {
+                    HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = { backStack.openLibrary(it) })
+                }
             }
             entry<LibraryKey> { key ->
-                LibraryScreen(
-                    parentId = key.parentId,
-                    kind = key.kind,
-                    title = key.name,
-                    landscape = key.landscape,
-                    onItemClick = { backStack.openLibraryItem(key, it) },
-                )
+                val screen = @Composable {
+                    LibraryScreen(
+                        parentId = key.parentId,
+                        kind = key.kind,
+                        title = key.name,
+                        landscape = key.landscape,
+                        onItemClick = { backStack.openLibraryItem(key, it) },
+                    )
+                }
+                if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
+            }
+            entry<SettingsKey> {
+                WithDrawer(TopLevel.Settings) {
+                    SettingsScreen(appVersion = BuildConfig.VERSION_NAME, onAddAccount = { backStack.add(ServerSelectKey) })
+                }
             }
             entry<ItemDetailKey> { key ->
                 DetailScreen(

@@ -1,0 +1,167 @@
+package io.github.gladtbam.koi.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.DrawerValue
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.ModalNavigationDrawer
+import androidx.tv.material3.NavigationDrawerItem
+import androidx.tv.material3.NavigationDrawerScope
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import androidx.tv.material3.rememberDrawerState
+import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaLibrary
+
+/** 左侧导航能去的地方。 */
+sealed interface TopLevel {
+    data object Home : TopLevel
+
+    /** 媒体库 [id]。 */
+    data class Library(val id: String) : TopLevel
+
+    data object Settings : TopLevel
+}
+
+/**
+ * 带左侧导航的页面：首页、媒体库和设置。
+ *
+ * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
+ * 焦点移进来时先落在当前页面那一项上；在当前页面那一项上按确认键，焦点回到页面上原来的控件。
+ */
+@Composable
+fun KoiDrawerScaffold(
+    selected: TopLevel,
+    libraries: List<MediaLibrary>,
+    onSelect: (TopLevel) -> Unit,
+    onOpen: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val selectedItem = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val select: (TopLevel) -> Unit = { target ->
+        if (target == selected) focusManager.moveFocus(FocusDirection.Right) else onSelect(target)
+    }
+    // 收起时导航那一列露出的是这里的背景，和页面一样
+    Surface(modifier = Modifier.fillMaxSize()) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = { value ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .background(if (value == DrawerValue.Open) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .padding(start = DrawerPaddingStart, end = 8.dp)
+                        .padding(vertical = KoiDimens.SafeAreaVertical)
+                        .onFocusChanged { if (it.hasFocus) onOpen() }
+                        .focusRestorer(selectedItem)
+                        .focusGroup()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    fun Modifier.selectedFocus(isSelected: Boolean) =
+                        if (isSelected) focusRequester(selectedItem) else this
+
+                    DrawerItem(
+                        icon = KoiIcons.Home,
+                        label = stringResource(R.string.nav_home),
+                        selected = selected == TopLevel.Home,
+                        onClick = { select(TopLevel.Home) },
+                        modifier = Modifier.selectedFocus(selected == TopLevel.Home),
+                    )
+                    libraries.forEach { library ->
+                        val isSelected = selected == TopLevel.Library(library.id)
+                        DrawerItem(
+                            icon = library.type.icon(),
+                            label = library.name,
+                            selected = isSelected,
+                            onClick = { select(TopLevel.Library(library.id)) },
+                            modifier = Modifier.selectedFocus(isSelected),
+                        )
+                    }
+                    DrawerItem(
+                        icon = KoiIcons.Settings,
+                        label = stringResource(R.string.nav_settings),
+                        selected = selected == TopLevel.Settings,
+                        onClick = { select(TopLevel.Settings) },
+                        modifier = Modifier.selectedFocus(selected == TopLevel.Settings),
+                    )
+                }
+            },
+        ) {
+            // 抽屉是盖在页面上的，页面要自己让出收起时那一列。
+            // 从导航回到页面时焦点回到原来的控件，而不是展开的抽屉右边最近的那个
+            Box(
+                modifier = Modifier
+                    .padding(start = ContentInset)
+                    .focusRestorer()
+                    .focusGroup(),
+            ) { content() }
+        }
+    }
+}
+
+@Composable
+private fun NavigationDrawerScope.DrawerItem(
+    icon: KoiIcons,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    NavigationDrawerItem(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        leadingContent = {
+            // 收起时看不到文字，读屏要靠图标的说明
+            KoiIcon(icon = icon, contentDescription = if (hasFocus) null else label, filled = selected)
+        },
+    ) {
+        Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * 收起时图标的左边缘对齐电视安全区：导航项收起时宽 56dp，图标居中，左右各留 16dp。
+ */
+private val DrawerPaddingStart = KoiDimens.SafeAreaHorizontal - 16.dp
+
+/**
+ * 页面整体右移的距离。页面自己还有安全区的边距，加起来内容从 112dp 开始，
+ * 和收起时导航项的右边缘（88dp）隔开 24dp。
+ */
+private val ContentInset = 64.dp
+
+private fun LibraryType.icon(): KoiIcons = when (this) {
+    LibraryType.MOVIES -> KoiIcons.Movie
+    LibraryType.TV_SHOWS -> KoiIcons.Tv
+    LibraryType.COLLECTIONS -> KoiIcons.VideoLibrary
+    else -> KoiIcons.Folder
+}

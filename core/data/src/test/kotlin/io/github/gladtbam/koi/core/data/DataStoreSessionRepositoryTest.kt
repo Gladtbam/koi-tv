@@ -80,6 +80,64 @@ class DataStoreSessionRepositoryTest {
         assertEquals(session, repository(backgroundScope).activeSession.first())
     }
 
+    private val other = Session(server, userId = "user-2", userName = "小红", accessToken = "token-3")
+
+    @Test
+    fun `可以保存多个账号并在其间切换`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        assertEquals(listOf(session, other), repository.sessions.first())
+        assertEquals(other, repository.activeSession.first())
+
+        repository.switchTo(session.key)
+        assertEquals(session, repository.activeSession.first())
+
+        // 没保存过的账号不能切换过去
+        repository.switchTo("server-1/nobody")
+        assertEquals(session, repository.activeSession.first())
+    }
+
+    @Test
+    fun `删除当前账号时改用指定的账号`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        repository.remove(other.key, next = session.key)
+        assertEquals(listOf(session), repository.sessions.first())
+        assertEquals(session, repository.activeSession.first())
+    }
+
+    @Test
+    fun `删除当前账号且没有指定下一个时回到未登录`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        repository.remove(other.key)
+        assertNull(repository.activeSession.first())
+        assertEquals(listOf(session), repository.sessions.first())
+    }
+
+    @Test
+    fun `删除其他账号不影响当前账号`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        repository.remove(session.key, next = "server-1/nobody")
+        assertEquals(other, repository.activeSession.first())
+        assertEquals(listOf(other), repository.sessions.first())
+    }
+
+    @Test
+    fun `令牌失效时只删当前账号`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        repository.clearActive()
+        assertNull(repository.activeSession.first())
+        assertEquals(listOf(session), repository.sessions.first())
+    }
+
     @Test(expected = CorruptionException::class)
     fun `文件内容损坏时报告损坏而不是崩溃`() = runTest {
         StoredSessionsSerializer.readFrom("不是 JSON".byteInputStream())

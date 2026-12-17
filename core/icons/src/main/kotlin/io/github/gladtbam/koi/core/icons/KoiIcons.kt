@@ -1,0 +1,43 @@
+package io.github.gladtbam.koi.core.icons
+
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
+
+/**
+ * Koi 用到的 Material Symbols 图标，每个都有描边和填充两版：
+ * 平时用描边版，获得焦点或选中时换填充版（直接换图，不做动画）。来源见模块里的 ICONS.md。
+ */
+enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val filled: Int) {
+    Search(R.drawable.ic_search, R.drawable.ic_search_filled),
+    Home(R.drawable.ic_home, R.drawable.ic_home_filled),
+    Movie(R.drawable.ic_movie, R.drawable.ic_movie_filled),
+    Tv(R.drawable.ic_tv, R.drawable.ic_tv_filled),
+    VideoLibrary(R.drawable.ic_video_library, R.drawable.ic_video_library_filled),
+    Folder(R.drawable.ic_folder, R.drawable.ic_folder_filled),
+    Settings(R.drawable.ic_settings, R.drawable.ic_settings_filled),
+    Account(R.drawable.ic_account_circle, R.drawable.ic_account_circle_filled),
+}
+
+/**
+ * 显示一个图标。只有图标、没有文字的按钮必须给 [contentDescription]；旁边已有文字说明时传 null。
+ */
+@Composable
+fun KoiIcon(
+    icon: KoiIcons,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    tint: Color = LocalContentColor.current,
+) {
+    Icon(
+        painter = painterResource(if (filled) icon.filled else icon.outlined),
+        contentDescription = contentDescription,
+        modifier = modifier,
+        tint = tint,
+    )
+}

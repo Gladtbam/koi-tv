@@ -1,0 +1,91 @@
+package io.github.gladtbam.koi.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerType
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** 设置页里的一个已保存账号。 */
+data class AccountItem(
+    val key: String,
+    val userName: String,
+    val serverName: String,
+    val serverAddress: String,
+    val serverType: ServerType,
+    val serverVersion: String,
+    val isActive: Boolean,
+)
+
+data class SettingsUiState(
+    /** 按登录的先后，当前账号也在里面。 */
+    val accounts: List<AccountItem> = emptyList(),
+    val signingOut: Boolean = false,
+) {
+    val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
+}
+
+/**
+ * 设置页：已保存的账号（切换、退出当前账号）。
+ *
+ * 切换和退出都只改会话，应用会随之回到新账号的首页（或登录流程），这个页面也就关了。
+ */
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    private val authenticator: ServerAuthenticator,
+) : ViewModel() {
+
+    private val signingOut = MutableStateFlow(false)
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        sessionRepository.sessions,
+        sessionRepository.activeSession,
+        signingOut,
+    ) { sessions, active, signingOut ->
+        SettingsUiState(
+            accounts = sessions.map { session ->
+                AccountItem(
+                    key = session.key,
+                    userName = session.userName,
+                    serverName = session.server.name,
+                    serverAddress = session.server.baseUrl,
+                    serverType = session.server.type,
+                    serverVersion = session.server.version,
+                    isActive = session.key == active?.key,
+                )
+            },
+            signingOut = signingOut,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+
+    fun switchTo(key: String) {
+        if (signingOut.value) return
+        viewModelScope.launch { sessionRepository.switchTo(key) }
+    }
+
+    /**
+     * 退出当前账号：先让服务器作废令牌，再删掉本地会话。
+     * 还有别的账号时改用最近登录的那个，没有就回到登录流程。
+     */
+    fun signOut() {
+        if (signingOut.value) return
+        signingOut.value = true
+        viewModelScope.launch {
+            val current = sessionRepository.activeSession.first() ?: return@launch
+            // 服务器连不上也照样退出，logout 自己有超时
+            authenticator.logout(current)
+            val next = sessionRepository.sessions.first().lastOrNull { it.key != current.key }
+            sessionRepository.remove(current.key, next = next?.key)
+        }
+    }
+}

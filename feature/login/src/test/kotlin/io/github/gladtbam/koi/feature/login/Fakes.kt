@@ -58,6 +58,7 @@ class FakeServerAuthenticator : ServerAuthenticator {
 
 class FakeSessionRepository : SessionRepository {
     override val activeSession = MutableStateFlow<Session?>(null)
+    override val sessions = MutableStateFlow(emptyList<Session>())
 
     override suspend fun setActive(session: Session) {
         activeSession.value = session
@@ -66,6 +67,10 @@ class FakeSessionRepository : SessionRepository {
     override suspend fun clearActive() {
         activeSession.value = null
     }
+
+    override suspend fun switchTo(key: String) = error("测试里用不到")
+
+    override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }
 
 /** 让 viewModelScope 使用测试调度器，虚拟时间由 runTest 控制。 */

@@ -25,6 +25,8 @@ data class LoginUiState(
     val signingIn: Boolean = false,
     val error: ServerError? = null,
     val signedIn: Boolean = false,
+    /** 登录成功并保存好的会话的 key。 */
+    val savedAccount: String? = null,
 )
 
 sealed interface QuickConnectUi {
@@ -105,6 +107,7 @@ class LoginViewModel @AssistedInject constructor(
         if (_uiState.value.signedIn) return
         _uiState.update { it.copy(signedIn = true) }
         sessionRepository.setActive(session)
+        _uiState.update { it.copy(savedAccount = session.key) }
         // 另一种方式不用再等了；如果是当前协程自己，保存已经完成，取消没有影响
         quickConnectJob?.cancel()
         signInJob?.cancel()

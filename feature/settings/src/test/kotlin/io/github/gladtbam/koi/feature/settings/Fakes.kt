@@ -1,0 +1,94 @@
+package io.github.gladtbam.koi.feature.settings
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+private val server = ServerInfo(
+    id = "server-1",
+    name = "家里的 NAS",
+    version = "12.0.0",
+    type = ServerType.JELLYFIN,
+    baseUrl = "http://192.168.1.10:8096",
+)
+
+val xiaoming = Session(server, userId = "user-1", userName = "小明", accessToken = "token-1")
+val xiaohong = Session(server, userId = "user-2", userName = "小红", accessToken = "token-2")
+val xiaogang = Session(server, userId = "user-3", userName = "小刚", accessToken = "token-3")
+
+/** 和真的仓库一样能保存多个账号，规则照 DataStoreSessionRepository。 */
+class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRepository {
+    private val state = MutableStateFlow(saved to active?.key)
+
+    override val sessions: Flow<List<Session>> = state.map { it.first }
+
+    override val activeSession: Flow<Session?> = state.map { (list, key) -> list.firstOrNull { it.key == key } }
+
+    val activeKey: String? get() = state.value.second
+    val savedKeys: List<String> get() = state.value.first.map { it.key }
+
+    override suspend fun setActive(session: Session) {
+        val (list, _) = state.value
+        state.value = (list.filterNot { it.key == session.key } + session) to session.key
+    }
+
+    override suspend fun switchTo(key: String) {
+        val (list, active) = state.value
+        state.value = list to (if (list.any { it.key == key }) key else active)
+    }
+
+    override suspend fun clearActive() {
+        val (list, active) = state.value
+        state.value = list.filterNot { it.key == active } to null
+    }
+
+    override suspend fun remove(key: String, next: String?) {
+        val (list, active) = state.value
+        val remaining = list.filterNot { it.key == key }
+        val newActive = when {
+            active != key -> active
+            remaining.any { it.key == next } -> next
+            else -> null
+        }
+        state.value = remaining to newActive
+    }
+}
+
+class FakeServerAuthenticator : ServerAuthenticator {
+    val loggedOut = mutableListOf<String>()
+
+    override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
+    override suspend fun connect(address: String): ServerResult<ServerInfo> = error("测试里用不到")
+    override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
+        error("测试里用不到")
+    override suspend fun isQuickConnectEnabled(server: ServerInfo) = false
+    override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = emptyFlow()
+    override suspend fun logout(session: Session) {
+        loggedOut += session.key
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+    override fun finished(description: Description) = Dispatchers.resetMain()
+}
