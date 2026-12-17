@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_play">播放</string>
+    <string name="player_pause">暂停</string>
+    <string name="player_tracks">字幕和音轨</string>
+    <string name="player_subtitles">字幕</string>
+    <string name="player_subtitles_off">关闭字幕</string>
+    <string name="player_audio">音轨</string>
+    <string name="player_track_unavailable">暂不支持</string>
+    <string name="player_exit_hint">再按一次返回键退出播放</string>
+    <string name="player_back">返回</string>
+
+    <string name="player_error_no_media">这个条目没有可以播放的文件。</string>
+    <string name="player_error_network">读取视频时网络出错，请检查和服务器的连接。</string>
+    <string name="player_error_file">无法读取这个文件，可能是不支持的格式，或者文件已损坏。</string>
+    <string name="player_error_decoder">这台设备解码不了这个视频。以后的版本会支持由服务器转码后播放。</string>
+    <string name="player_error_audio_output">音频输出出错。</string>
+    <string name="player_error_unknown">播放出错了。</string>
+    <string name="player_error_code">错误代码：%1$s</string>
+</resources>

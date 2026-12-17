@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -25,6 +26,7 @@ import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
+import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LoginKey
@@ -68,6 +70,7 @@ private fun MutableList<NavKey>.openItem(itemId: String) {
 @Composable
 private fun KoiNavigation(root: NavKey) {
     val backStack = rememberNavBackStack(root)
+    val context = LocalContext.current
 
     // 登录或退出登录后整个返回栈换成新的起点，按返回键不会回到登录页或已退出的页面
     LaunchedEffect(root) {
@@ -100,8 +103,7 @@ private fun KoiNavigation(root: NavKey) {
             entry<ItemDetailKey> { key ->
                 DetailScreen(
                     itemId = key.itemId,
-                    // 播放器还没做，点击先不响应
-                    onPlay = {},
+                    onPlay = { request -> context.startActivity(PlayerActivity.intent(context, request)) },
                     onOpenItem = { backStack.openItem(it) },
                 )
             }

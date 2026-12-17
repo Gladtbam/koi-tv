@@ -1,0 +1,63 @@
+package io.github.gladtbam.koi.feature.player
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/**
+ * 独立的播放页。和浏览页分开，播放时浏览页可以释放图片缓存，以后也方便被其他应用当作外部播放器调用。
+ */
+@AndroidEntryPoint
+class PlayerActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val request = intent.getStringExtra(EXTRA_REQUEST)?.let(::decode)
+        if (request == null) {
+            finish()
+            return
+        }
+        setContent {
+            KoiTheme {
+                val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
+                    creationCallback = { factory -> factory.create(request) },
+                )
+                PlayerScreen(viewModel = viewModel, onExit = ::finish)
+            }
+        }
+    }
+
+    /**
+     * 离开播放页（按主页键、切到别的应用）就结束播放。
+     * 低端盒子的硬件解码器很少，留在后台会占着它；进度会照常报告给服务器。
+     */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) finish()
+    }
+
+    private fun decode(json: String): PlaybackRequest? =
+        try {
+            Json.decodeFromString<PlaybackRequest>(json)
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+    companion object {
+        private const val EXTRA_REQUEST = "io.github.gladtbam.koi.extra.PLAYBACK_REQUEST"
+
+        fun intent(context: Context, request: PlaybackRequest): Intent =
+            Intent(context, PlayerActivity::class.java)
+                .putExtra(EXTRA_REQUEST, Json.encodeToString(request))
+    }
+}

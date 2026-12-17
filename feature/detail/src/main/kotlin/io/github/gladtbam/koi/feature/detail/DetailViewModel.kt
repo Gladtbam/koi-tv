@@ -6,6 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -15,6 +16,8 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.initialAudio
+import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -64,6 +67,7 @@ class DetailViewModel @AssistedInject constructor(
     @Assisted private val itemId: String,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
+    playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -79,6 +83,9 @@ class DetailViewModel @AssistedInject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            playbackEvents.playbackStopped.collect { refreshQuietly() }
+        }
     }
 
     fun retry() = load()
@@ -164,6 +171,56 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * 播放结束后在后台刷新进度：不显示加载中，保留当前选的版本、音轨、字幕和季；
+     * 读取失败就保留现在的内容。
+     */
+    private fun refreshQuietly() {
+        if (loadJob?.isActive == true) return
+        val current = _uiState.value
+        loadJob = viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            when (current) {
+                is DetailUiState.Playable -> {
+                    val result = libraryService.itemDetail(session, current.detail.item.id)
+                    if (result.isSessionExpired()) {
+                        sessionRepository.clearActive()
+                        return@launch
+                    }
+                    val detail = (result as? ServerResult.Success)?.value ?: return@launch
+                    updatePlayable { it.withDetail(detail) }
+                }
+                is DetailUiState.Series -> {
+                    val seriesId = current.detail.item.id
+                    val nextUp = libraryService.seriesNextUp(session, seriesId)
+                    if (nextUp.isSessionExpired()) {
+                        sessionRepository.clearActive()
+                        return@launch
+                    }
+                    val target = (nextUp as? ServerResult.Success)?.value
+                    _uiState.update { state ->
+                        if (state is DetailUiState.Series) state.copy(playTarget = target ?: state.playTarget) else state
+                    }
+                    current.selectedSeasonId?.let { loadEpisodes(seriesId, it, quiet = true) }
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择。 */
+    private fun DetailUiState.Playable.withDetail(detail: ItemDetail): DetailUiState.Playable {
+        val index = detail.versions.indexOfFirst { it.id == version?.id }
+        if (index >= 0) return copy(detail = detail, versionIndex = index)
+        val first = detail.versions.firstOrNull()
+        return copy(
+            detail = detail,
+            versionIndex = 0,
+            audioIndex = first?.initialAudio(),
+            subtitleIndex = first?.initialSubtitle(),
+        )
+    }
+
     private suspend fun loadSeries(session: Session, detail: ItemDetail, preferredSeasonId: String?) {
         val seriesId = detail.item.id
         val (seasonsResult, nextUpResult) = coroutineScope {
@@ -192,7 +249,8 @@ class DetailViewModel @AssistedInject constructor(
         if (selected != null) loadEpisodes(seriesId, selected)
     }
 
-    private fun loadEpisodes(seriesId: String, seasonId: String) {
+    /** [quiet] 为 true 时读取失败保留原来的单集列表。 */
+    private fun loadEpisodes(seriesId: String, seasonId: String, quiet: Boolean = false) {
         episodesJob?.cancel()
         episodesJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
@@ -209,7 +267,7 @@ class DetailViewModel @AssistedInject constructor(
                         // 没有接下来该看的一集时，主按钮播放最先加载的那一季的第一集
                         playTarget = state.playTarget ?: result.value.firstOrNull(),
                     )
-                    is ServerResult.Failure -> state.copy(episodes = EpisodeList.Failed)
+                    is ServerResult.Failure -> if (quiet) state else state.copy(episodes = EpisodeList.Failed)
                 }
             }
         }
@@ -235,13 +293,3 @@ class DetailViewModel @AssistedInject constructor(
         _uiState.update { if (it is DetailUiState.Playable) transform(it) else it }
     }
 }
-
-/** 默认音轨：服务器按用户语言偏好选的那条，没有就用文件里标为默认的，再没有就第一条。 */
-internal fun MediaVersion.initialAudio(): Int? =
-    defaultAudioIndex?.takeIf { index -> audioTracks.any { it.index == index } }
-        ?: audioTracks.firstOrNull { it.isDefault }?.index
-        ?: audioTracks.firstOrNull()?.index
-
-/** 默认字幕：服务器按用户字幕设置选的那条；服务器说不开就不开。 */
-internal fun MediaVersion.initialSubtitle(): Int? =
-    defaultSubtitleIndex?.takeIf { index -> subtitleTracks.any { it.index == index } }

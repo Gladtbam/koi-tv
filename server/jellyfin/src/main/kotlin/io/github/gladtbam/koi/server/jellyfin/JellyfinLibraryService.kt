@@ -10,9 +10,6 @@ import io.github.gladtbam.koi.core.model.Session
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
@@ -22,11 +19,9 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
 
 @Singleton
-class JellyfinLibraryService @Inject constructor(
-    private val jellyfin: Jellyfin,
+internal class JellyfinLibraryService @Inject constructor(
+    private val clients: JellyfinClients,
 ) : MediaLibraryService {
-
-    private var cachedClient: Pair<Session, ApiClient>? = null
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) { api ->
         val views = api.userViewApi.getUserViews(userId = session.userUuid, includeHidden = false).content
@@ -130,24 +125,11 @@ class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
         }
 
-    /** 已登录后的请求：401 表示令牌失效。 */
     private suspend fun <T> call(
         session: Session,
         notFound: ServerError = ServerError.UNKNOWN,
         block: suspend (ApiClient) -> ServerResult<T>,
-    ): ServerResult<T> = withContext(Dispatchers.IO) {
-        callJellyfin(TAG, unauthorized = ServerError.SESSION_EXPIRED, notFound = notFound) {
-            block(client(session))
-        }
-    }
-
-    /** 同一个会话复用一个客户端；换了账号或令牌就新建一个。 */
-    @Synchronized
-    private fun client(session: Session): ApiClient {
-        cachedClient?.let { (cachedSession, client) -> if (cachedSession == session) return client }
-        return jellyfin.createApi(baseUrl = session.server.baseUrl, accessToken = session.accessToken)
-            .also { cachedClient = session to it }
-    }
+    ): ServerResult<T> = clients.call(session, TAG, notFound, block)
 
     private val Session.userUuid: UUID get() = UUID.fromString(userId)
 

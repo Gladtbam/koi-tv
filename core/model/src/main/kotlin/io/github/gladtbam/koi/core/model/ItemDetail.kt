@@ -60,6 +60,16 @@ enum class DynamicRange {
     UNKNOWN,
 }
 
+/** 默认音轨：服务器按用户语言偏好选的那条，没有就用文件里标为默认的，再没有就第一条。 */
+fun MediaVersion.initialAudio(): Int? =
+    defaultAudioIndex?.takeIf { index -> audioTracks.any { it.index == index } }
+        ?: audioTracks.firstOrNull { it.isDefault }?.index
+        ?: audioTracks.firstOrNull()?.index
+
+/** 默认字幕：服务器按用户字幕设置选的那条；服务器说不开就不开。 */
+fun MediaVersion.initialSubtitle(): Int? =
+    defaultSubtitleIndex?.takeIf { index -> subtitleTracks.any { it.index == index } }
+
 /** 音轨。[index] 是文件里所有流的统一序号，播放时用它指定音轨。 */
 data class AudioTrack(
     val index: Int,

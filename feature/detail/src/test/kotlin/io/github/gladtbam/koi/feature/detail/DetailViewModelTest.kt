@@ -1,10 +1,13 @@
 package io.github.gladtbam.koi.feature.detail
 
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.initialAudio
+import io.github.gladtbam.koi.core.model.initialSubtitle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,7 +22,9 @@ class DetailViewModelTest {
     private val service = FakeMediaLibraryService()
     private val sessions = FakeSessionRepository()
 
-    private fun viewModel(itemId: String) = DetailViewModel(itemId, sessions, service)
+    private val playbackEvents = PlaybackEvents()
+
+    private fun viewModel(itemId: String) = DetailViewModel(itemId, sessions, service, playbackEvents)
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -95,6 +100,33 @@ class DetailViewModelTest {
         assertNull(viewModel("movie").playRequest(fromStart = true))
     }
 
+    @Test
+    fun `播放结束后在后台刷新进度，保留选中的轨道`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        viewModel.selectSubtitle(3)
+
+        service.details["movie"] = ServerResult.Success(
+            detail(movie.copy(resumePositionMillis = 1_200_000), listOf(version("4k"))),
+        )
+        playbackEvents.onPlaybackStopped("movie")
+
+        val state = viewModel.playable()
+        assertEquals(1_200_000L, state.detail.item.resumePositionMillis)
+        assertEquals(3, state.subtitleIndex)
+    }
+
+    @Test
+    fun `后台刷新失败时保留原来的内容`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+
+        service.details["movie"] = ServerResult.Failure(ServerError.UNREACHABLE)
+        playbackEvents.onPlaybackStopped("movie")
+
+        assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
+    }
+
     // ---- 剧集 ----
 
     private val series = MediaItem(id = "series", type = MediaType.SERIES, name = "某部剧")
@@ -114,6 +146,27 @@ class DetailViewModelTest {
         assertEquals(
             PlaybackRequest(itemId = "e5", startPositionMillis = 60_000),
             viewModel.seriesPlayRequest(),
+        )
+    }
+
+    @Test
+    fun `看完一集后主按钮换到下一集，季不跟着跳`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
+        service.nextUp = ServerResult.Success(episode("e1", seasonId = "s1"))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1"), episode("e2", "s1")))
+        val viewModel = viewModel("series")
+
+        service.nextUp = ServerResult.Success(episode("e3", seasonId = "s2"))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1", resume = 30_000), episode("e2", "s1")))
+        playbackEvents.onPlaybackStopped("e1")
+
+        val state = viewModel.series()
+        assertEquals("e3", state.playTarget?.id)
+        assertEquals("s1", state.selectedSeasonId)
+        assertEquals(
+            EpisodeList.Loaded(listOf(episode("e1", "s1", resume = 30_000), episode("e2", "s1"))),
+            state.episodes,
         )
     }
 

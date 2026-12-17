@@ -66,7 +66,7 @@ fun RestoreFocusEffect(memory: FocusMemory, key: Any?) {
 }
 
 /** 没挂到任何控件上的请求器会抛异常，当作请求失败。 */
-private fun FocusRequester.tryRequestFocus(): Boolean =
+fun FocusRequester.tryRequestFocus(): Boolean =
     try {
         requestFocus()
     } catch (_: IllegalStateException) {

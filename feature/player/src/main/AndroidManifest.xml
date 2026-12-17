@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+          播放时电视可能切换分辨率、刷新率或 HDR 模式，遥控器也可能被识别成键盘，
+          这些都不能让页面重建、打断播放。
+        -->
+        <activity
+            android:name="io.github.gladtbam.koi.feature.player.PlayerActivity"
+            android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false" />
+    </application>
+
+</manifest>

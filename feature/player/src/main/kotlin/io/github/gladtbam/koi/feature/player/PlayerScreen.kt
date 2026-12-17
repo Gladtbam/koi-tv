@@ -1,0 +1,403 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.OptIn
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.text.Cue
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
+import androidx.media3.ui.compose.PlayerSurface
+import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
+import androidx.media3.ui.compose.modifiers.resizeWithContentScale
+import androidx.media3.ui.compose.state.rememberPresentationState
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.StatusAction
+import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import kotlinx.coroutines.delay
+import io.github.gladtbam.koi.core.ui.R as UiR
+
+/** 播放中一段时间没操作就收起控制栏。 */
+private const val CONTROLS_TIMEOUT_MS = 5_000L
+
+/** 快进快退停下来这么久之后才真正跳转，连按几下只跳一次。 */
+private const val SCRUB_COMMIT_DELAY_MS = 700L
+
+/** 第一次按返回键后，这段时间内再按一次才退出。 */
+private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
+
+@Composable
+fun PlayerScreen(
+    viewModel: PlayerViewModel,
+    onExit: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val player by viewModel.player.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state) {
+        if (state == PlayerUiState.Finished) onExit()
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
+        player?.let { VideoLayer(it) }
+        when (val current = state) {
+            PlayerUiState.Loading -> {
+                BackHandler(onBack = onExit)
+                Spinner(Modifier.align(Alignment.Center))
+            }
+            is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
+            is PlayerUiState.Ready -> player?.let {
+                PlaybackContent(
+                    state = current,
+                    player = it,
+                    onSelectAudio = viewModel::selectAudio,
+                    onSelectSubtitle = viewModel::selectSubtitle,
+                    onRetry = viewModel::retry,
+                    onExit = onExit,
+                )
+            }
+            PlayerUiState.Finished -> Unit
+        }
+    }
+}
+
+/** 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上。 */
+@OptIn(UnstableApi::class)
+@Composable
+private fun BoxScope.VideoLayer(player: Player) {
+    val presentationState = rememberPresentationState(player)
+    Box(
+        modifier = Modifier
+            .align(Alignment.Center)
+            .resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp),
+    ) {
+        // SurfaceView 让视频直接交给硬件合成，不经过界面绘制，低端设备上最省
+        PlayerSurface(player = player, modifier = Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+        if (presentationState.coverSurface) {
+            Box(Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground))
+        }
+        SubtitleLayer(player = player, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Media3 自带的字幕渲染。ASS 只能显示基本样式，之后换成 libass。
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun SubtitleLayer(player: Player, modifier: Modifier = Modifier) {
+    var cues by remember(player) { mutableStateOf<List<Cue>>(player.currentCues.cues) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                cues = cueGroup.cues
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    val colors = KoiTheme.colors
+    AndroidView(
+        factory = { context ->
+            SubtitleView(context).apply {
+                setApplyEmbeddedStyles(true)
+                setApplyEmbeddedFontSizes(true)
+                setStyle(
+                    CaptionStyleCompat(
+                        colors.subtitleText.toArgb(),
+                        Color.Transparent.toArgb(),
+                        Color.Transparent.toArgb(),
+                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                        colors.subtitleEdge.toArgb(),
+                        null,
+                    ),
+                )
+            }
+        },
+        update = { it.setCues(cues) },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun BoxScope.PlaybackContent(
+    state: PlayerUiState.Ready,
+    player: Player,
+    onSelectAudio: (Int) -> Unit,
+    onSelectSubtitle: (Int?) -> Unit,
+    onRetry: () -> Unit,
+    onExit: () -> Unit,
+) {
+    var controlsVisible by remember { mutableStateOf(false) }
+    var panelVisible by remember { mutableStateOf(false) }
+    var scrubTarget by remember { mutableStateOf<Long?>(null) }
+    var exitArmed by remember { mutableStateOf(false) }
+    // 每次按键加一，用来重新计算收起控制栏的时间
+    var interactions by remember { mutableIntStateOf(0) }
+    val rootFocus = remember { FocusRequester() }
+    val seekBarFocus = remember { FocusRequester() }
+
+    KeepScreenOn(state.isPlaying)
+
+    fun scrub(forward: Boolean, repeatCount: Int) {
+        val step = SeekSteps.stepMillis(repeatCount) ?: return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
+        scrubTarget = SeekSteps.target(scrubTarget ?: player.currentPosition, step, forward, duration)
+        controlsVisible = true
+    }
+
+    fun commitScrub() {
+        scrubTarget?.let(player::seekTo)
+        scrubTarget = null
+    }
+
+    fun togglePlay() {
+        if (player.isPlaying) {
+            player.pause()
+        } else {
+            player.play()
+        }
+    }
+
+    fun onMediaKey(event: KeyEvent): Boolean {
+        val handled = when (event.key) {
+            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind, Key.MediaStop -> true
+            else -> false
+        }
+        if (!handled || event.type != KeyEventType.KeyDown) return handled
+        val repeatCount = event.nativeKeyEvent.repeatCount
+        when (event.key) {
+            Key.MediaPlayPause -> if (repeatCount == 0) togglePlay()
+            Key.MediaPlay -> player.play()
+            Key.MediaPause -> player.pause()
+            Key.MediaFastForward -> scrub(forward = true, repeatCount)
+            Key.MediaRewind -> scrub(forward = false, repeatCount)
+            Key.MediaStop -> onExit()
+        }
+        return true
+    }
+
+    LaunchedEffect(scrubTarget) {
+        if (scrubTarget != null) {
+            delay(SCRUB_COMMIT_DELAY_MS)
+            commitScrub()
+        }
+    }
+    LaunchedEffect(controlsVisible, state.isPlaying, scrubTarget, interactions) {
+        if (controlsVisible && state.isPlaying && scrubTarget == null) {
+            delay(CONTROLS_TIMEOUT_MS)
+            controlsVisible = false
+        }
+    }
+    LaunchedEffect(exitArmed) {
+        if (exitArmed) {
+            delay(EXIT_CONFIRM_WINDOW_MS)
+            exitArmed = false
+        }
+    }
+    LaunchedEffect(controlsVisible, panelVisible, state.error) {
+        // 等一帧，让控件先挂上焦点请求器
+        withFrameNanos { }
+        when {
+            state.error != null -> Unit
+            controlsVisible -> seekBarFocus.tryRequestFocus()
+            !panelVisible -> rootFocus.tryRequestFocus()
+        }
+    }
+
+    BackHandler {
+        when {
+            state.error != null -> onExit()
+            panelVisible -> panelVisible = false
+            scrubTarget != null -> scrubTarget = null
+            controlsVisible -> controlsVisible = false
+            exitArmed -> onExit()
+            else -> exitArmed = true
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRequester(rootFocus)
+            .onPreviewKeyEvent { event ->
+                interactions++
+                state.error == null && onMediaKey(event)
+            }
+            .onKeyEvent { event ->
+                // 控制栏和面板收起时，方向键和确认键由这里处理
+                if (controlsVisible || panelVisible || state.error != null) return@onKeyEvent false
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        togglePlay()
+                        controlsVisible = true
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        scrub(forward = false, event.nativeKeyEvent.repeatCount)
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        scrub(forward = true, event.nativeKeyEvent.repeatCount)
+                        true
+                    }
+                    Key.DirectionUp -> {
+                        controlsVisible = true
+                        true
+                    }
+                    Key.DirectionDown -> {
+                        panelVisible = true
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .focusable(),
+    ) {
+        if (controlsVisible && !panelVisible) {
+            PlayerControls(
+                state = state,
+                player = player,
+                scrubTarget = scrubTarget,
+                seekBarFocus = seekBarFocus,
+                onScrub = ::scrub,
+                onSeekBarCenter = { if (scrubTarget != null) commitScrub() else togglePlay() },
+                onTogglePlay = ::togglePlay,
+                onOpenTracks = {
+                    controlsVisible = false
+                    panelVisible = true
+                },
+            )
+        }
+        if (state.isBuffering && state.error == null) {
+            Spinner(Modifier.align(Alignment.Center))
+        }
+        if (panelVisible) {
+            TrackPanel(
+                state = state,
+                onSelectAudio = onSelectAudio,
+                onSelectSubtitle = onSelectSubtitle,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+        }
+        if (exitArmed) {
+            Text(
+                text = stringResource(R.string.player_exit_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp)
+                    .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+            )
+        }
+        state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
+    }
+}
+
+@Composable
+private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> Unit) {
+    val message = when (error) {
+        is PlayerError.Load -> stringResource(error.error.loadErrorMessage())
+        PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
+        is PlayerError.Playback -> stringResource(error.kind.messageRes()) + "\n" +
+            stringResource(R.string.player_error_code, error.codeName)
+    }
+    StatusMessage(
+        text = message,
+        modifier = Modifier.background(KoiTheme.colors.playerScrim),
+        primaryAction = if (error == PlayerError.NoMedia) null else StatusAction(stringResource(UiR.string.ui_retry), onRetry),
+        secondaryAction = StatusAction(stringResource(R.string.player_back), onExit),
+    )
+}
+
+private fun PlaybackErrorKind.messageRes(): Int = when (this) {
+    PlaybackErrorKind.NETWORK -> R.string.player_error_network
+    PlaybackErrorKind.FILE -> R.string.player_error_file
+    PlaybackErrorKind.DECODER -> R.string.player_error_decoder
+    PlaybackErrorKind.AUDIO_OUTPUT -> R.string.player_error_audio_output
+    PlaybackErrorKind.UNKNOWN -> R.string.player_error_unknown
+}
+
+/** 播放时不让电视进入屏保或息屏；暂停后恢复系统设置。 */
+@Composable
+private fun KeepScreenOn(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/** 加载和缓冲时的转圈。角度只在绘制时读取，转动时不会触发重组。 */
+@Composable
+private fun Spinner(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "spinner")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_000, easing = LinearEasing)),
+        label = "angle",
+    )
+    val color = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier = modifier.size(48.dp)) {
+        drawArc(
+            color = color,
+            startAngle = angle,
+            sweepAngle = 270f,
+            useCenter = false,
+            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}

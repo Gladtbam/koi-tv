@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -19,7 +20,9 @@ class HomeViewModelTest {
     private val sessions = FakeSessionRepository()
     private val authenticator = FakeServerAuthenticator()
 
-    private fun viewModel() = HomeViewModel(sessions, service, authenticator)
+    private val playbackEvents = PlaybackEvents()
+
+    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents)
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows
@@ -64,6 +67,20 @@ class HomeViewModelTest {
         service.libraries = ServerResult.Success(listOf(movies))
         viewModel.refresh()
         assertTrue(viewModel.uiState.value.content is HomeContent.Rows)
+    }
+
+    @Test
+    fun `播放结束后在后台刷新，失败时保留原来的内容`() = runTest {
+        val viewModel = viewModel()
+        assertTrue(viewModel.rows().none { it.key == "resume" })
+
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        playbackEvents.onPlaybackStopped("r1")
+        assertEquals("resume", viewModel.rows().first().key)
+
+        service.libraries = ServerResult.Failure(ServerError.UNREACHABLE)
+        playbackEvents.onPlaybackStopped("r1")
+        assertEquals("resume", viewModel.rows().first().key)
     }
 
     @Test

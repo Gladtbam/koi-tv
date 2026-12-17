@@ -38,6 +38,7 @@ dependencies {
     implementation(projects.feature.detail)
     implementation(projects.feature.home)
     implementation(projects.feature.login)
+    implementation(projects.feature.player)
     implementation(projects.player.engine)
     implementation(projects.server.jellyfin)
 

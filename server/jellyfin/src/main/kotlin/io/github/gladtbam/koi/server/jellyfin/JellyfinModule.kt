@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 
 @Module
@@ -17,4 +18,7 @@ internal abstract class JellyfinModule {
 
     @Binds
     abstract fun mediaLibraryService(impl: JellyfinLibraryService): MediaLibraryService
+
+    @Binds
+    abstract fun playbackService(impl: JellyfinPlaybackService): PlaybackService
 }

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -77,12 +78,14 @@ enum class CardStyle {
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
+ * 播放结束后在后台刷新，让“继续观看”和进度条跟上。
  */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val authenticator: ServerAuthenticator,
+    playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -92,9 +95,15 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            playbackEvents.playbackStopped.collect { refresh(quiet = true) }
+        }
     }
 
-    fun refresh() {
+    fun refresh() = refresh(quiet = false)
+
+    /** [quiet] 为 true 时是后台刷新：已经有内容的话，读取失败也保留原来的内容，不显示错误。 */
+    private fun refresh(quiet: Boolean) {
         if (_uiState.value.loggingOut) return
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -109,7 +118,10 @@ class HomeViewModel @Inject constructor(
             }
             when (val loaded = load(session)) {
                 null -> sessionRepository.clearActive()
-                else -> _uiState.update { it.copy(content = loaded) }
+                else -> _uiState.update {
+                    val keep = quiet && loaded is HomeContent.Error && it.content is HomeContent.Rows
+                    if (keep) it else it.copy(content = loaded)
+                }
             }
         }
     }
