@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.detail
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -49,6 +53,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -89,7 +94,7 @@ fun DetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
             DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading))
             is DetailUiState.Error -> StatusMessage(
@@ -97,7 +102,9 @@ fun DetailScreen(
                 primaryAction = StatusAction(stringResource(UiR.string.ui_retry), viewModel::retry),
             )
             is DetailUiState.Playable -> {
-                RestoreFocusEffect(focusMemory, state.detail.item.id)
+                // 播放回来后按钮可能变了（比如从头播放后进度被清掉，“从头播放”按钮没了），
+                // 焦点所在的按钮消失时重新恢复焦点；焦点还在页面上时 RestoreFocusEffect 不会动它
+                RestoreFocusEffect(focusMemory, state.detail.item.id to (state.detail.item.resumePositionMillis != null))
                 PlayableContent(
                     state = state,
                     focusMemory = focusMemory,
@@ -140,27 +147,38 @@ private fun PlayableContent(
     val detail = state.detail
     val item = detail.item
     val version = state.version
+    val playFocus = remember { FocusRequester() }
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(detail.backdrop)
         DetailList {
             item(key = "info") {
-                InfoSection(detail = detail, mediaBadges = mediaBadges(state)) {
+                InfoSection(
+                    detail = detail,
+                    mediaBadges = mediaBadges(state),
+                    buttonsEntry = if (version != null) playFocus else FocusRequester.Default,
+                ) {
                     if (version != null) {
+                        // 播放回来后这里会从“播放”变成“从 X 继续”。用同一个按钮只换文字，焦点才会留在这个按钮上
                         val resume = item.resumePositionMillis
+                        Button(
+                            onClick = { onPlay(resume == null) },
+                            modifier = Modifier
+                                .focusRequester(playFocus)
+                                .restorableFocus(focusMemory, "play", isDefault = true),
+                        ) {
+                            Text(
+                                if (resume != null) {
+                                    stringResource(R.string.detail_resume_from, positionText(resume))
+                                } else {
+                                    stringResource(R.string.detail_play)
+                                },
+                            )
+                        }
                         if (resume != null) {
-                            Button(
-                                onClick = { onPlay(false) },
-                                modifier = Modifier.restorableFocus(focusMemory, "resume", isDefault = true),
-                            ) { Text(stringResource(R.string.detail_resume_from, positionText(resume))) }
                             Button(
                                 onClick = { onPlay(true) },
                                 modifier = Modifier.restorableFocus(focusMemory, "restart"),
                             ) { Text(stringResource(R.string.detail_restart)) }
-                        } else {
-                            Button(
-                                onClick = { onPlay(true) },
-                                modifier = Modifier.restorableFocus(focusMemory, "play", isDefault = true),
-                            ) { Text(stringResource(R.string.detail_play)) }
                         }
                     }
                     val seriesId = item.seriesId
@@ -280,7 +298,7 @@ private fun SeriesContent(
         Backdrop(detail.backdrop)
         DetailList {
             item(key = "info") {
-                InfoSection(detail = detail, mediaBadges = emptyList()) {
+                InfoSection(detail = detail, mediaBadges = emptyList(), buttonsEntry = FocusRequester.Default) {
                     if (target != null) {
                         val code = episodeCode(target) ?: target.name
                         val label = if (target.resumePositionMillis != null) {
@@ -421,6 +439,8 @@ private fun DetailList(content: LazyListScope.() -> Unit) {
 private fun InfoSection(
     detail: ItemDetail,
     mediaBadges: List<String>,
+    /** 从下面移上来时焦点先到这个按钮，之后回到上次停留的按钮。 */
+    buttonsEntry: FocusRequester,
     buttons: @Composable () -> Unit,
 ) {
     val item = detail.item
@@ -462,8 +482,13 @@ private fun InfoSection(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // 不加的话，从下面的列表按上键会落到离得最近的按钮（常常是“前往剧集”），而不是“播放”。
+        // focusRestorer 只设置焦点属性，要配一个 focusGroup 才生效（LazyRow 自带，Row 没有）
         Row(
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .focusRestorer(buttonsEntry)
+                .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) { buttons() }
     }

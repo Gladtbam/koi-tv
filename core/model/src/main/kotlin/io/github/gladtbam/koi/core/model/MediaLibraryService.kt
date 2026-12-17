@@ -29,6 +29,6 @@ interface MediaLibraryService {
     /** 一季的所有单集，带简介，不含缺失的集。 */
     suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>>
 
-    /** 这部剧接下来该看的一集，包括看了一半的；没有时为 null。 */
+    /** 这部剧接下来该看的一集：最近看的那集没看完就是它，否则是看完的集之后的下一集；没有时为 null。 */
     suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?>
 }

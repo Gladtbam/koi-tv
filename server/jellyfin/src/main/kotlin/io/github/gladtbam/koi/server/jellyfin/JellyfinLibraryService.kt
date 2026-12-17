@@ -14,8 +14,11 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
 
 @Singleton
@@ -111,6 +114,23 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> =
         call(session) { api ->
+            // Jellyfin 的“接下来”只按看完的集往后推：一集都没看完时总是第一集，
+            // 哪怕刚看了一半第 2 季第 11 集。所以先看最近一次看的是哪一集，没看完就接着看它
+            val lastPlayed = api.libraryApi.getItems(
+                userId = session.userUuid,
+                parentId = UUID.fromString(seriesId),
+                recursive = true,
+                includeItemTypes = listOf(BaseItemKind.EPISODE),
+                sortBy = listOf(ItemSortBy.DATE_PLAYED),
+                sortOrder = listOf(SortOrder.DESCENDING),
+                limit = 1,
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+                enableTotalRecordCount = false,
+            ).content.items.firstOrNull()?.toMediaItem(session.server.baseUrl)
+            if (lastPlayed?.resumePositionMillis != null) return@call ServerResult.Success(lastPlayed)
+
             val result = api.showApi.getNextUp(
                 userId = session.userUuid,
                 seriesId = UUID.fromString(seriesId),
