@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  播放引擎会大量使用 Media3 标为 @UnstableApi 的接口（自定义 MediaSource、渲染器、缓冲控制等），
+  按 Media3 文档的建议在整个模块统一放行。只放行 UnstableApi，其他实验性 API 仍然要逐处声明。
+  升级 Media3 时留意这些接口的变化。
+-->
+<lint>
+    <issue id="UnsafeOptInUsageError">
+        <ignore regexp="\(markerClass = androidx\.media3\.common\.util\.UnstableApi\.class\)" />
+    </issue>
+</lint>

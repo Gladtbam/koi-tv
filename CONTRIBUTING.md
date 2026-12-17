@@ -1,0 +1,88 @@
+# 参与开发
+
+## 环境
+
+- JDK 21（运行 Gradle 用；代码编译目标为 Java 17）
+- Android SDK：platform `android-37.0`、build-tools `37.0.0`
+- 在 `local.properties` 里写上 `sdk.dir=<SDK 路径>`，或设置环境变量 `ANDROID_HOME`
+
+常用命令：
+
+```bash
+./gradlew assembleDebug
+```
+
+```bash
+./gradlew testDebugUnitTest lintDebug
+```
+
+## 分支
+
+- `main` 保持随时可构建，不直接在上面开发。
+- 新分支按 `<类型>/<简短英文描述>` 命名，例如 `feat/libass-overlay`、`fix/focus-loss`，类型与下面的提交类型一致。
+
+## 提交信息
+
+遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v1.0.0/)，**描述使用中文**。
+
+```
+<类型>(<范围>): <中文描述>
+
+<正文，可选，中文>
+
+<脚注，可选>
+```
+
+### 规则
+
+| 项 | 要求 |
+|---|---|
+| 类型 | 小写，只能是下表中的一种 |
+| 范围 | 可选，小写，用模块或领域名，见下文 |
+| 描述 | 必须包含中文；说明做了什么，不加句号 |
+| 标题长度 | 不超过 72 个字符 |
+| 破坏性变更 | 类型后加 `!`，或在脚注写 `BREAKING CHANGE: <中文说明>` |
+| 正文 | 可选，与标题空一行，说明为什么这样改 |
+
+### 类型
+
+| 类型 | 用途 |
+|---|---|
+| `feat` | 新功能 |
+| `fix` | 修复缺陷 |
+| `perf` | 性能优化 |
+| `refactor` | 重构（不改变行为） |
+| `style` | 代码格式（不改变逻辑） |
+| `test` | 测试 |
+| `docs` | 文档 |
+| `build` | 构建系统、依赖 |
+| `ci` | 持续集成配置 |
+| `chore` | 其他杂项 |
+| `revert` | 回滚先前的提交 |
+
+### 常用范围
+
+`app`、`model`、`designsystem`、`player`、`subtitle`、`ffmpeg`、`jellyfin`、`emby`、`build-logic`、`deps`。多级可以用斜杠，例如 `server/jellyfin`。
+
+### 示例
+
+```
+feat(player): 按设备档位设置缓冲上限
+fix(jellyfin): 修复令牌过期后不会重新登录
+perf(subtitle): 预渲染队列改为按帧时间戳驱动
+build(deps): 升级 Media3 到 1.11.1
+docs: 补充构建环境说明
+feat(jellyfin)!: 移除旧版登录方式
+```
+
+### 自动检查
+
+- **本地**：克隆后执行一次下面的命令，`commit-msg` 钩子会在每次提交时检查。
+
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+
+- **CI**：Pull Request 中的每个提交都会用同一个脚本（`scripts/check-commit-msg.sh`）检查。
+
+Git 自动生成的 `Merge …`、`Revert "…"` 以及 `fixup!`/`squash!` 临时提交不做检查。

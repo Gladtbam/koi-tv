@@ -1,0 +1,53 @@
+# Koi
+
+面向 Android TV 的 Jellyfin / Emby 播放器，目标是在中低端设备上也能逐帧准确地渲染 ASS 字幕。
+
+*An Android TV player for Jellyfin and Emby, built to render ASS subtitles frame-accurately even on low-end devices.*
+
+> 项目处于早期开发阶段，还不能使用。
+
+## 目标
+
+- **ASS 字幕**：libass 渲染到视频上方的独立图层，与视频逐帧同步；视频始终走硬解直出，字幕再重也不拖慢视频。
+- **低端设备**：Android 8.0 起步，按设备档位调整缓冲、字幕分辨率和界面动画。
+- **字体**：内置 Noto Sans CJK；字幕缺字体时自动替代，按字幕语言选择简体、繁体或日文字形。
+- **格式**：Media3 硬解为主，FFmpeg 负责容器解析、音频软解和兜底视频软解。
+- **服务器**：优先直连播放，服务器从不烧录字幕。先支持 Jellyfin，之后支持 Emby。
+
+## 模块
+
+| 模块 | 内容 |
+|---|---|
+| `app` | 应用入口、页面、依赖注入 |
+| `core:model` | 统一数据模型（纯 Kotlin） |
+| `core:designsystem` | 主题、配色、字号 |
+| `server:jellyfin` | Jellyfin 适配 |
+| `player:engine` | Media3 播放引擎、设备档位 |
+| `build-logic` | Gradle 约定插件 |
+
+计划随版本加入：`core:icons`（Material Symbols）、`player:subtitle`（libass 字幕层）、`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。
+
+## 路线
+
+| 版本 | 内容 |
+|---|---|
+| v0.1 | Jellyfin 直连播放、libass 字幕、内置 Noto 字体、外挂与内嵌 ASS |
+| v0.2 | 逐帧同步、预渲染与分级降级、缺字体替代 |
+| v0.3 | FFmpeg 音频软解与透传、Hi10P 软解 |
+| v0.4 | FFmpeg 解析 MKV（附件字体、MKS 字幕） |
+
+## 构建
+
+需要 JDK 21 和 Android SDK（platform `android-37.0`、build-tools `37.0.0`）。
+
+```bash
+./gradlew assembleDebug
+```
+
+参与开发请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，其中有提交信息规范。
+
+## 许可证
+
+[GPL-3.0-or-later](LICENSE)。
+
+当前的启动图标和桌面横幅是临时设计。

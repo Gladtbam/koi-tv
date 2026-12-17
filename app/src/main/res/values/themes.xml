@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 界面全部由 Compose 绘制，这里只负责启动时的窗口背景，避免白屏闪烁 -->
+    <style name="Theme.Koi" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/koi_background</item>
+    </style>
+</resources>

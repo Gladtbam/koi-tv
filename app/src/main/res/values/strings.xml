@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 所有语言都叫 Koi，不翻译 -->
+    <string name="app_name" translatable="false">Koi</string>
+</resources>
