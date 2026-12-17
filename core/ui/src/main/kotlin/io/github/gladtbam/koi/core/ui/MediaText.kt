@@ -64,7 +64,7 @@ fun audioTrackText(track: AudioTrack): TrackText {
             audioFormatLabel(track.codec, track.profile),
             channelsLabel(track.channels),
             default.takeIf { track.isDefault },
-        ).joinToString(" · ").ifEmpty { null },
+        ).joinToString("·").ifEmpty { null },
     )
 }
 
@@ -84,7 +84,7 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
             forced.takeIf { track.isForced },
             external.takeIf { track.isExternal },
             hearingImpaired.takeIf { track.isHearingImpaired },
-        ).joinToString(" · ").ifEmpty { null },
+        ).joinToString("·").ifEmpty { null },
     )
 }
 

@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(libs.androidx.tv.material)
+    implementation(projects.core.fonts)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
 

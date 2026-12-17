@@ -88,7 +88,7 @@ internal fun PlayerControls(
             )
             if (isEpisode) {
                 Text(
-                    text = listOfNotNull(episodeCode(item), item.name).joinToString(" · "),
+                    text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

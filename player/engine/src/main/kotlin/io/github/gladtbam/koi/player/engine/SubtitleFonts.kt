@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import android.content.Context
 import android.system.Os
 import android.util.Log
+import io.github.gladtbam.koi.core.fonts.BundledFonts
 import java.io.File
 import java.io.IOException
 
@@ -20,7 +21,7 @@ internal object SubtitleFonts {
     private const val ENV_FONTCONFIG_FILE = "FONTCONFIG_FILE"
 
     /** 在安装包里不压缩存放，才能直接拿到长度。 */
-    private const val BUNDLED_FONT_ASSET = "fonts/NotoSansCJK-Regular.ttc"
+    private const val BUNDLED_FONT_ASSET = BundledFonts.NOTO_SANS_CJK_ASSET
 
     /** 系统字体目录。Android 10 起有些设备把一部分字体放在 /product/fonts。 */
     private val SYSTEM_FONT_DIRS = listOf("/system/fonts", "/product/fonts")

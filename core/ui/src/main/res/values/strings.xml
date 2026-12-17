@@ -3,7 +3,7 @@
     <!-- 单集编号 -->
     <string name="ui_episode_code">第 %1$d 季第 %2$d 集</string>
     <string name="ui_episode_number">第 %1$d 集</string>
-    <string name="ui_joined_with_dot">%1$s · %2$s</string>
+    <string name="ui_joined_with_dot">%1$s·%2$s</string>
     <string name="ui_played">已看</string>
 
     <!-- 时长 -->

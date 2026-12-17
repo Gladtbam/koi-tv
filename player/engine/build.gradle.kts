@@ -8,6 +8,7 @@ android {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.core.fonts)
     api(libs.media3.exoplayer)
     implementation(libs.ass.media)
 

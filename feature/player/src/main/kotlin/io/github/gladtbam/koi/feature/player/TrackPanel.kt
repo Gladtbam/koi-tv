@@ -103,7 +103,7 @@ private fun OptionItem(
         supporting = if (available) {
             text.supporting
         } else {
-            listOfNotNull(text.supporting, unavailableLabel).joinToString(" · ")
+            listOfNotNull(text.supporting, unavailableLabel).joinToString("·")
         },
         selected = selected,
         onClick = onClick,

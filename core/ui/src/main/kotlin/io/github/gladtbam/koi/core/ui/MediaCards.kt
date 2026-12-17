@@ -90,7 +90,7 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
         width = ThumbWidth,
         height = ThumbHeight,
         title = item.name.ifBlank { number.orEmpty() },
-        subtitle = listOfNotNull(number, runtime).joinToString(" · ").ifEmpty { null },
+        subtitle = listOfNotNull(number, runtime).joinToString("·").ifEmpty { null },
         onClick = onClick,
         modifier = modifier,
     ) {

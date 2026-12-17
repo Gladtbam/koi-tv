@@ -69,6 +69,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -185,7 +186,8 @@ private fun SubtitleLayer(playback: KoiPlayback, modifier: Modifier = Modifier) 
                             Color.Transparent.toArgb(),
                             CaptionStyleCompat.EDGE_TYPE_OUTLINE,
                             colors.subtitleEdge.toArgb(),
-                            null,
+                            // 和界面、ASS 缺字体时用的是同一个内置字体
+                            BundledFonts.notoSansCjk(context),
                         ),
                     )
                     // 加在 Media3 自己的字幕输出后面，盖在它上面

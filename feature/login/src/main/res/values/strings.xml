@@ -15,7 +15,7 @@
 
     <!-- 登录 -->
     <string name="login_title">登录到 %1$s</string>
-    <string name="login_server_summary">%1$s · Jellyfin %2$s</string>
+    <string name="login_server_summary">%1$s·Jellyfin %2$s</string>
     <string name="login_password_title">用户名和密码</string>
     <string name="login_username_label">用户名</string>
     <string name="login_password_label">密码</string>

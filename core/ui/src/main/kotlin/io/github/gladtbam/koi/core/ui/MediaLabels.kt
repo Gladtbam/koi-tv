@@ -29,8 +29,8 @@ fun dynamicRangeLabel(range: DynamicRange): String? = when (range) {
     DynamicRange.HDR10_PLUS -> "HDR10+"
     DynamicRange.HLG -> "HLG"
     DynamicRange.DOLBY_VISION, DynamicRange.DOLBY_VISION_SDR -> "DV"
-    DynamicRange.DOLBY_VISION_HDR10 -> "DV · HDR10"
-    DynamicRange.DOLBY_VISION_HLG -> "DV · HLG"
+    DynamicRange.DOLBY_VISION_HDR10 -> "DV·HDR10"
+    DynamicRange.DOLBY_VISION_HLG -> "DV·HLG"
     DynamicRange.SDR, DynamicRange.UNKNOWN -> null
 }
 

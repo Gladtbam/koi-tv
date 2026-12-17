@@ -22,6 +22,7 @@
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
 | `core:data` | 本地存储：登录会话；应用内事件（播放结束） |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
+| `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它 |
 | `core:ui` | 各页面共用的界面：媒体卡片、背景图、焦点记忆、音轨和字幕的列表项与文字 |
 | `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
@@ -56,6 +57,6 @@
 
 [GPL-3.0-or-later](LICENSE)。
 
-内置的字幕字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](player/engine/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。
+内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。
 
 当前的启动图标和桌面横幅是临时设计。
