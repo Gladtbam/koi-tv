@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.ui
 
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.VideoStream
+import java.util.IllformedLocaleException
 import java.util.Locale
 import java.util.MissingResourceException
 
@@ -101,19 +102,38 @@ fun isStyledSubtitle(codec: String?): Boolean =
     codec.equals("ass", ignoreCase = true) || codec.equals("ssa", ignoreCase = true)
 
 /**
- * 把媒体文件里的语言代码转成 [displayLocale] 下的语言名，比如 jpn → 日语。
+ * 把媒体文件里的语言代码转成 [displayLocale] 下的语言名，比如 jpn → 日语，zh-TW → 中文（台湾）。
  * Jellyfin 用 ISO 639-2，其中有一批 B 类代码（chi、ger、fre 等）和 Java 认识的 T 类代码不同，单独对照。
+ * 外挂字幕的语言来自文件名，常带文字或地区（zh-Hant、zh-TW、pt-BR），也一起显示。
  * 认不出的代码原样返回。
  */
 fun languageDisplayName(code: String?, displayLocale: Locale): String? {
     val normalized = code?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
-    val twoLetter = when (normalized.length) {
-        2 -> normalized
-        3 -> BIBLIOGRAPHIC_CODES[normalized] ?: TERMINOLOGY_CODES[normalized]
+    val subtags = normalized.split('-', '_')
+    val primary = subtags.first()
+    val twoLetter = when (primary.length) {
+        2 -> primary
+        3 -> BIBLIOGRAPHIC_CODES[primary] ?: TERMINOLOGY_CODES[primary]
         else -> null
     } ?: return code
-    val name = Locale.forLanguageTag(twoLetter).getDisplayLanguage(displayLocale)
-    return name.takeIf { it.isNotBlank() && it != twoLetter } ?: code
+    val language = Locale.forLanguageTag(twoLetter)
+    val name = language.getDisplayLanguage(displayLocale)
+    if (name.isBlank() || name == twoLetter) return code
+    return withScriptAndRegion(language, subtags.drop(1))?.getDisplayName(displayLocale) ?: name
+}
+
+/** 加上文字（4 个字母）和地区（2 个字母或 3 个数字）；其他子标签不管。都没有时返回 null。 */
+private fun withScriptAndRegion(language: Locale, subtags: List<String>): Locale? {
+    val script = subtags.firstOrNull { it.length == 4 && it.all(Char::isLetter) }
+    val region = subtags.firstOrNull {
+        (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit))
+    }
+    if (script == null && region == null) return null
+    return try {
+        Locale.Builder().setLocale(language).setScript(script).setRegion(region).build()
+    } catch (_: IllformedLocaleException) {
+        null
+    }
 }
 
 /** ISO 639-2 的 B 类代码，对应的两字母代码。 */

@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaLabelsTest {
@@ -31,7 +32,29 @@ class MediaLabelsTest {
     }
 
     @Test
+    fun `带文字或地区的语言代码一起显示`() {
+        assertEquals("Chinese (Taiwan)", languageDisplayName("zh-tw", Locale.ENGLISH))
+        assertEquals("Chinese (Traditional)", languageDisplayName("zh-Hant", Locale.ENGLISH))
+        assertEquals("Chinese (Simplified)", languageDisplayName("zh-hans", Locale.ENGLISH))
+        assertEquals("Chinese (China)", languageDisplayName("zh_CN", Locale.ENGLISH))
+        assertEquals("Chinese (Taiwan)", languageDisplayName("chi-TW", Locale.ENGLISH))
+        assertEquals("Chinese (Traditional, Taiwan)", languageDisplayName("zh-Hant-TW", Locale.ENGLISH))
+        assertEquals("Portuguese (Brazil)", languageDisplayName("pt-BR", Locale.ENGLISH))
+        assertEquals("Spanish (Latin America)", languageDisplayName("es-419", Locale.ENGLISH))
+        // 括号的写法 JVM 和 Android 不一样，只看内容
+        val taiwan = languageDisplayName("zh-tw", Locale.SIMPLIFIED_CHINESE)!!
+        assertTrue(taiwan, taiwan.startsWith("中文") && "台湾" in taiwan)
+    }
+
+    @Test
+    fun `看不懂的子标签不显示`() {
+        assertEquals("Chinese", languageDisplayName("zh-yue", Locale.ENGLISH))
+        assertEquals("Japanese", languageDisplayName("ja-x-fansub", Locale.ENGLISH))
+    }
+
+    @Test
     fun `认不出的语言代码原样返回，空代码返回空`() {
+        assertEquals("xyz-tw", languageDisplayName("xyz-tw", Locale.ENGLISH))
         assertEquals("xyz", languageDisplayName("xyz", Locale.ENGLISH))
         assertNull(languageDisplayName(" ", Locale.ENGLISH))
         assertNull(languageDisplayName(null, Locale.ENGLISH))
