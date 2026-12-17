@@ -11,6 +11,8 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import io.github.gladtbam.koi.core.fonts.BundledFonts
+import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssMkvSupport
@@ -24,11 +26,16 @@ class KoiPlayerFactory(
     private val deviceTier: DeviceTier,
 ) {
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
-    fun warmUp() = SubtitleFonts.ensureConfigured(context)
+    fun warmUp() {
+        SubtitleFonts.prepare(context)
+    }
 
-    /** [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。 */
-    fun create(httpHeaders: Map<String, String> = emptyMap()): KoiPlayback {
-        SubtitleFonts.ensureConfigured(context)
+    /**
+     * [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。
+     * [subtitleVariant] 是 ASS 字幕缺字体时用的字形，按开始播放时选中的字幕定；null 时按系统语言。
+     */
+    fun create(httpHeaders: Map<String, String> = emptyMap(), subtitleVariant: CjkVariant? = null): KoiPlayback {
+        SubtitleFonts.ensureConfigured(context, subtitleVariant ?: BundledFonts.defaultVariant(context))
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；libass 在自己的线程上画字幕
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
         val assParserFactory = AssSubtitleParserFactory(assHandler)

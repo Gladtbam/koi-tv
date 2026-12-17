@@ -6,33 +6,39 @@ import org.junit.Test
 
 class BundledFontsTest {
 
-    private fun face(tag: String) = BundledFonts.cjkFaceIndex(Locale.forLanguageTag(tag))
+    private fun face(tag: String) = BundledFonts.variantFor(Locale.forLanguageTag(tag))
+
+    @Test
+    fun `字形顺序和字体文件里的一致`() {
+        assertEquals(listOf(0, 1, 2, 3, 4), CjkVariant.entries.map { it.faceIndex })
+        assertEquals("Noto Sans CJK TC", CjkVariant.TC.familyName)
+    }
 
     @Test
     fun `简体中文用简体字形`() {
-        assertEquals(2, face("zh-CN"))
-        assertEquals(2, face("zh-Hans"))
-        assertEquals(2, face("zh"))
+        assertEquals(CjkVariant.SC, face("zh-CN"))
+        assertEquals(CjkVariant.SC, face("zh-Hans"))
+        assertEquals(CjkVariant.SC, face("zh"))
     }
 
     @Test
     fun `繁体中文按地区选台湾或香港字形`() {
-        assertEquals(3, face("zh-TW"))
-        assertEquals(3, face("zh-Hant"))
-        assertEquals(3, face("zh-MO"))
-        assertEquals(4, face("zh-HK"))
-        assertEquals(4, face("zh-Hant-HK"))
+        assertEquals(CjkVariant.TC, face("zh-TW"))
+        assertEquals(CjkVariant.TC, face("zh-Hant"))
+        assertEquals(CjkVariant.TC, face("zh-MO"))
+        assertEquals(CjkVariant.HK, face("zh-HK"))
+        assertEquals(CjkVariant.HK, face("zh-Hant-HK"))
     }
 
     @Test
     fun `日文和韩文用各自的字形`() {
-        assertEquals(0, face("ja-JP"))
-        assertEquals(1, face("ko-KR"))
+        assertEquals(CjkVariant.JP, face("ja-JP"))
+        assertEquals(CjkVariant.KR, face("ko-KR"))
     }
 
     @Test
     fun `其他语言用简体字形`() {
-        assertEquals(2, face("en-US"))
-        assertEquals(2, face("fr"))
+        assertEquals(CjkVariant.SC, face("en-US"))
+        assertEquals(CjkVariant.SC, face("fr"))
     }
 }

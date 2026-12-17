@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
+import io.github.gladtbam.koi.player.engine.cjkVariant
 import io.github.gladtbam.koi.player.engine.mimeType
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
@@ -214,7 +215,9 @@ class PlayerViewModel @AssistedInject constructor(
     private fun startPlayer(source: PlaybackSource, itemId: String, positionMillis: Long) {
         trackMatch = TrackMatch(emptyMap(), emptyMap())
         initialTracksApplied = false
-        val playback = playerFactory.create(source.headers)
+        // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
+        val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
+        val playback = playerFactory.create(source.headers, subtitleVariant)
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)

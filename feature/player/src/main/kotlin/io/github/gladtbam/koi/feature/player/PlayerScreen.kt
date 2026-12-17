@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
+import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -107,7 +109,7 @@ fun PlayerScreen(
     // 播放页不在 Surface 里，文字默认是黑色，在这里统一设成浅色
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
-            playback?.let { VideoLayer(it) }
+            playback?.let { VideoLayer(it, subtitleVariant = (state as? PlayerUiState.Ready)?.subtitleVariant()) }
             when (val current = state) {
                 PlayerUiState.Loading -> {
                     BackHandler(onBack = onExit)
@@ -136,7 +138,7 @@ fun PlayerScreen(
 /** 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上。 */
 @OptIn(UnstableApi::class)
 @Composable
-private fun BoxScope.VideoLayer(playback: KoiPlayback) {
+private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?) {
     val player = playback.player
     val presentationState = rememberPresentationState(player)
     Box(
@@ -149,17 +151,19 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback) {
         if (presentationState.coverSurface) {
             Box(Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground))
         }
-        SubtitleLayer(playback = playback, modifier = Modifier.fillMaxSize())
+        SubtitleLayer(playback = playback, subtitleVariant = subtitleVariant, modifier = Modifier.fillMaxSize())
     }
 }
 
 /**
  * 字幕层。ASS 由 libass 画在上面的叠加层里；SRT、WebVTT 和图形字幕还是 Media3 自己渲染，
  * 选中 ASS 时 Media3 这边没有内容。
+ *
+ * Media3 画的文字字幕按 [subtitleVariant] 选简繁日字形，换字幕时跟着换。
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SubtitleLayer(playback: KoiPlayback, modifier: Modifier = Modifier) {
+private fun SubtitleLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?, modifier: Modifier = Modifier) {
     val player = playback.player
     var cues by remember(player) { mutableStateOf<List<Cue>>(player.currentCues.cues) }
     DisposableEffect(player) {
@@ -172,31 +176,34 @@ private fun SubtitleLayer(playback: KoiPlayback, modifier: Modifier = Modifier) 
         onDispose { player.removeListener(listener) }
     }
     val colors = KoiTheme.colors
+    val context = LocalContext.current
+    val captionStyle = remember(subtitleVariant, colors) {
+        CaptionStyleCompat(
+            colors.subtitleText.toArgb(),
+            Color.Transparent.toArgb(),
+            Color.Transparent.toArgb(),
+            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+            colors.subtitleEdge.toArgb(),
+            // 和界面、ASS 缺字体时用的是同一个内置字体
+            BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant(context)),
+        )
+    }
     // 换了一次播放就重新建 View，libass 的叠加层绑定的是创建时的那次播放
     key(playback) {
+        val subtitleView = remember {
+            SubtitleView(context).apply {
+                setApplyEmbeddedStyles(true)
+                setApplyEmbeddedFontSizes(true)
+                // 加在 Media3 自己的字幕输出后面，盖在它上面
+                addView(
+                    playback.createAssSubtitleView(context),
+                    FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+                )
+            }
+        }
+        LaunchedEffect(subtitleView, captionStyle) { subtitleView.setStyle(captionStyle) }
         AndroidView(
-            factory = { context ->
-                SubtitleView(context).apply {
-                    setApplyEmbeddedStyles(true)
-                    setApplyEmbeddedFontSizes(true)
-                    setStyle(
-                        CaptionStyleCompat(
-                            colors.subtitleText.toArgb(),
-                            Color.Transparent.toArgb(),
-                            Color.Transparent.toArgb(),
-                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                            colors.subtitleEdge.toArgb(),
-                            // 和界面、ASS 缺字体时用的是同一个内置字体
-                            BundledFonts.notoSansCjk(context),
-                        ),
-                    )
-                    // 加在 Media3 自己的字幕输出后面，盖在它上面
-                    addView(
-                        playback.createAssSubtitleView(context),
-                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
-                    )
-                }
-            },
+            factory = { subtitleView },
             update = { it.setCues(cues) },
             modifier = modifier,
         )

@@ -4,6 +4,7 @@ import android.content.Context
 import android.system.Os
 import android.util.Log
 import io.github.gladtbam.koi.core.fonts.BundledFonts
+import io.github.gladtbam.koi.core.fonts.CjkVariant
 import java.io.File
 import java.io.IOException
 
@@ -14,6 +15,9 @@ import java.io.IOException
  * 字幕指定的字体找不到时，用随应用打包的 Noto Sans CJK，各设备显示一致。fontconfig 只能按路径读字体，
  * 读不了安装包里的文件，所以先把它复制到缓存目录：存储不足时系统可以清掉，下次播放前再复制。
  * 系统里自带的 Noto Sans CJK 版本各不相同，不用。
+ *
+ * libass 只在创建渲染器时读一次配置，同一次播放里所有 ASS 字幕共用这个渲染器，
+ * 所以字形按创建播放器时选中的字幕定，播放中换字幕不变。
  */
 internal object SubtitleFonts {
 
@@ -30,27 +34,21 @@ internal object SubtitleFonts {
     private const val SYSTEM_DUPLICATE_FONTS = "NotoSansCJK*"
 
     /**
-     * 字幕指定的字体找不到时依次尝试。都在内置的字体文件里，简体排在前面；按字幕语言选简繁日字形是之后的事。
      * 内置字体复制失败时（比如存储满了）用系统字体，Droid Sans Fallback 是没有 Noto CJK 的精简系统里的中文字体。
      */
-    private val FALLBACK_FAMILIES = listOf(
-        "Noto Sans CJK SC",
-        "Noto Sans CJK TC",
-        "Noto Sans CJK JP",
-        "Noto Sans CJK KR",
-        "Droid Sans Fallback",
-        "Roboto",
-    )
+    private val SYSTEM_FALLBACK_FAMILIES = listOf("Droid Sans Fallback", "Roboto")
 
     private const val COPY_BUFFER_BYTES = 256 * 1024
 
     private var environmentSet = false
 
-    /**
-     * 每次创建播放器前调用，libass 创建渲染器时才读配置。内置字体第一次要复制约 19 MB，
-     * 应用启动时先在后台线程调用一次，免得卡住第一次播放。
-     */
-    fun ensureConfigured(context: Context) = synchronized(this) {
+    /** 先把内置字体复制好。第一次要复制约 19 MB，应用启动时在后台线程调用，免得卡住第一次播放。 */
+    fun prepare(context: Context) = synchronized(this) {
+        copyBundledFont(context, File(context.cacheDir, "fonts"))
+    }
+
+    /** 每次创建播放器前调用，libass 创建渲染器时才读配置。字幕指定的字体找不到时用 [variant] 的字形。 */
+    fun ensureConfigured(context: Context, variant: CjkVariant) = synchronized(this) {
         try {
             val bundledDir = File(context.cacheDir, "fonts")
             val hasBundledFont = copyBundledFont(context, bundledDir)
@@ -60,7 +58,7 @@ internal object SubtitleFonts {
                 fontDirs = listOfNotNull(bundledDir.path.takeIf { hasBundledFont }) +
                     SYSTEM_FONT_DIRS + userFontDir.path,
                 cacheDir = File(context.cacheDir, "fontconfig").apply { mkdirs() }.path,
-                fallbackFamilies = FALLBACK_FAMILIES,
+                fallbackFamilies = fallbackFamilies(variant),
                 rejectGlobs = if (hasBundledFont) SYSTEM_FONT_DIRS.map { "$it/$SYSTEM_DUPLICATE_FONTS" } else emptyList(),
             )
             val config = File(context.noBackupFilesDir, "fonts.conf")
@@ -75,6 +73,10 @@ internal object SubtitleFonts {
             Log.w(TAG, "fontconfig 配置失败", e)
         }
     }
+
+    /** 选中的字形排第一。每种字形都包含全部中日韩文字，后面几种基本用不上。 */
+    fun fallbackFamilies(variant: CjkVariant): List<String> =
+        (listOf(variant) + CjkVariant.entries.filter { it != variant }).map { it.familyName } + SYSTEM_FALLBACK_FAMILIES
 
     /** 复制失败时返回 false，改用系统字体。 */
     private fun copyBundledFont(context: Context, dir: File): Boolean {

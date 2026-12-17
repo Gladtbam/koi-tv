@@ -1,11 +1,13 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
+import io.github.gladtbam.koi.player.engine.cjkVariant
 
 sealed interface PlayerUiState {
     data object Loading : PlayerUiState
@@ -42,6 +44,10 @@ internal fun hasNoPlayableAudio(options: List<AudioOption>): Boolean =
 data class AudioOption(val track: AudioTrack, val available: Boolean)
 
 data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
+
+/** 当前字幕该用的地区字形；没有字幕或判断不出来时为 null。 */
+internal fun PlayerUiState.Ready.subtitleVariant(): CjkVariant? =
+    subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track?.cjkVariant()
 
 sealed interface PlayerError {
     data class Load(val error: ServerError) : PlayerError

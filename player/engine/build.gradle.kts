@@ -8,7 +8,8 @@ android {
 
 dependencies {
     api(projects.core.model)
-    implementation(projects.core.fonts)
+    // 公开接口里用到字形类型
+    api(projects.core.fonts)
     api(libs.media3.exoplayer)
     implementation(libs.ass.media)
 

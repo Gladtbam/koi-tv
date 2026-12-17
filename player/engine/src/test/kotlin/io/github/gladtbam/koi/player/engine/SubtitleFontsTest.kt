@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import io.github.gladtbam.koi.core.fonts.CjkVariant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +27,14 @@ class SubtitleFontsTest {
         val tc = config.indexOf("<family>Noto Sans CJK TC</family>")
         assertTrue(config.contains("<family>sans-serif</family>"))
         assertTrue(sc in 0 until tc)
+    }
+
+    @Test
+    fun `选中的字形排在最前面`() {
+        val families = SubtitleFonts.fallbackFamilies(CjkVariant.TC)
+        assertEquals("Noto Sans CJK TC", families.first())
+        assertEquals(CjkVariant.entries.size, families.count { it.startsWith("Noto Sans CJK") })
+        assertEquals(listOf("Droid Sans Fallback", "Roboto"), families.takeLast(2))
     }
 
     @Test
