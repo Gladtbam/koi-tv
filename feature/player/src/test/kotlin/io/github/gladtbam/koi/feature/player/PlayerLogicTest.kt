@@ -7,7 +7,9 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerLogicTest {
@@ -58,6 +60,13 @@ class PlayerLogicTest {
         assertEquals(listOf(false, true), subtitleOptions(version, match).map { it.available })
         assertEquals(1, selectedAudio(match))
         assertEquals(5, selectedSubtitle(match))
+    }
+
+    @Test
+    fun `音轨全都播放不了时才算没有声音`() {
+        assertFalse(hasNoPlayableAudio(emptyList()))
+        assertFalse(hasNoPlayableAudio(listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = true))))
+        assertTrue(hasNoPlayableAudio(listOf(AudioOption(audio(1), available = false), AudioOption(audio(2), available = false))))
     }
 
     private fun audio(index: Int) =

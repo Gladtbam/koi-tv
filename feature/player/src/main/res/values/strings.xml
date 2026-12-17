@@ -9,6 +9,7 @@
     <string name="player_track_unavailable">暂不支持</string>
     <string name="player_exit_hint">再按一次返回键退出播放</string>
     <string name="player_back">返回</string>
+    <string name="player_no_audio">这台设备解码不了这个视频的音轨，现在播放没有声音。</string>
 
     <string name="player_error_no_media">这个条目没有可以播放的文件。</string>
     <string name="player_error_network">读取视频时网络出错，请检查和服务器的连接。</string>

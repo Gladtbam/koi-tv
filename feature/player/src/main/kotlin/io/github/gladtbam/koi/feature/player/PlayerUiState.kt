@@ -31,6 +31,13 @@ sealed interface PlayerUiState {
     data object Finished : PlayerUiState
 }
 
+/**
+ * 文件里有音轨，但一条都播放不了（比如设备不能解码 E-AC-3），这时只有画面没有声音。
+ * 还没读到轨道信息时为 false。
+ */
+internal fun hasNoPlayableAudio(options: List<AudioOption>): Boolean =
+    options.isNotEmpty() && options.none { it.available }
+
 /** 轨道面板里的一条音轨。[available] 为 false 表示播放器读不到或设备不能解码。 */
 data class AudioOption(val track: AudioTrack, val available: Boolean)
 

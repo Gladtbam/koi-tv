@@ -10,20 +10,25 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,14 +62,17 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 播放中一段时间没操作就收起控制栏。 */
@@ -75,6 +83,9 @@ private const val SCRUB_COMMIT_DELAY_MS = 700L
 
 /** 第一次按返回键后，这段时间内再按一次才退出。 */
 private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
+
+/** 没有能播放的音轨时，开始播放后提示这么久。 */
+private const val NO_AUDIO_NOTICE_MS = 8_000L
 
 @Composable
 fun PlayerScreen(
@@ -88,25 +99,28 @@ fun PlayerScreen(
         if (state == PlayerUiState.Finished) onExit()
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
-        player?.let { VideoLayer(it) }
-        when (val current = state) {
-            PlayerUiState.Loading -> {
-                BackHandler(onBack = onExit)
-                Spinner(Modifier.align(Alignment.Center))
+    // 播放页不在 Surface 里，文字默认是黑色，在这里统一设成浅色
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
+            player?.let { VideoLayer(it) }
+            when (val current = state) {
+                PlayerUiState.Loading -> {
+                    BackHandler(onBack = onExit)
+                    Spinner(Modifier.align(Alignment.Center))
+                }
+                is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
+                is PlayerUiState.Ready -> player?.let {
+                    PlaybackContent(
+                        state = current,
+                        player = it,
+                        onSelectAudio = viewModel::selectAudio,
+                        onSelectSubtitle = viewModel::selectSubtitle,
+                        onRetry = viewModel::retry,
+                        onExit = onExit,
+                    )
+                }
+                PlayerUiState.Finished -> Unit
             }
-            is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
-            is PlayerUiState.Ready -> player?.let {
-                PlaybackContent(
-                    state = current,
-                    player = it,
-                    onSelectAudio = viewModel::selectAudio,
-                    onSelectSubtitle = viewModel::selectSubtitle,
-                    onRetry = viewModel::retry,
-                    onExit = onExit,
-                )
-            }
-            PlayerUiState.Finished -> Unit
         }
     }
 }
@@ -182,6 +196,7 @@ private fun BoxScope.PlaybackContent(
     var panelVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
+    var noAudioNotice by remember { mutableStateOf(false) }
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
@@ -239,6 +254,17 @@ private fun BoxScope.PlaybackContent(
             controlsVisible = false
         }
     }
+    // 音轨都解不了码时播放器照样播放画面，只是没有声音，要告诉用户。
+    // 轨道信息在加载时就有了，等画面真正动起来再开始计时，免得提示在加载画面上就过去了
+    val currentState by rememberUpdatedState(state)
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            currentState.isPlaying && !currentState.isBuffering && hasNoPlayableAudio(currentState.audioOptions)
+        }.first { it }
+        noAudioNotice = true
+        delay(NO_AUDIO_NOTICE_MS)
+        noAudioNotice = false
+    }
     LaunchedEffect(exitArmed) {
         if (exitArmed) {
             delay(EXIT_CONFIRM_WINDOW_MS)
@@ -255,7 +281,7 @@ private fun BoxScope.PlaybackContent(
         }
     }
 
-    BackHandler {
+    fun onBack() {
         when {
             state.error != null -> onExit()
             panelVisible -> panelVisible = false
@@ -266,13 +292,23 @@ private fun BoxScope.PlaybackContent(
         }
     }
 
+    BackHandler(onBack = ::onBack)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 interactions++
-                state.error == null && onMediaKey(event)
+                when {
+                    // 面板和控制栏都在这个能获得焦点的容器里。Compose 把返回键当作“焦点移出这一组”，
+                    // 焦点在面板里时第一次返回只会把焦点交给这个容器，BackHandler 收不到，所以先在这里接住
+                    event.key == Key.Back -> {
+                        if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
+                        true
+                    }
+                    else -> state.error == null && onMediaKey(event)
+                }
             }
             .onKeyEvent { event ->
                 // 控制栏和面板收起时，方向键和确认键由这里处理
@@ -331,19 +367,31 @@ private fun BoxScope.PlaybackContent(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
-        if (exitArmed) {
-            Text(
-                text = stringResource(R.string.player_exit_hint),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp)
-                    .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-            )
+        // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
+        if (!controlsVisible && !panelVisible && (exitArmed || noAudioNotice)) {
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
+                if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
+            }
         }
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
     }
+}
+
+/** 浮在画面上的一句提示。 */
+@Composable
+private fun PlayerHint(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = modifier
+            .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+    )
 }
 
 @Composable
