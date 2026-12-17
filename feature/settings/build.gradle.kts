@@ -8,6 +8,36 @@ android {
     namespace = "io.github.gladtbam.koi.feature.settings"
 }
 
+/**
+ * 把仓库根目录的 LICENSE（GPL-3.0 全文）作为 licenses/gpl-3.0.txt 放进 assets，许可证页里显示。
+ * 从构建时复制，仓库里只留一份。
+ */
+abstract class CopyKoiLicense : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val license: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDirectory.file("licenses/gpl-3.0.txt").get().asFile
+        target.parentFile.mkdirs()
+        license.get().asFile.copyTo(target, overwrite = true)
+    }
+}
+
+val copyKoiLicense = tasks.register<CopyKoiLicense>("copyKoiLicense") {
+    license.set(layout.settingsDirectory.file("LICENSE"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyKoiLicense, CopyKoiLicense::outputDirectory)
+    }
+}
+
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)

@@ -31,7 +31,7 @@
 | `feature:login` | 连接服务器和登录页面 |
 | `feature:player` | 播放页：遥控器操作、控制栏、字幕和音轨面板、进度报告、自动播放下一集 |
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示 |
-| `feature:settings` | 设置页：切换、添加和退出账号，版本信息 |
+| `feature:settings` | 设置页：切换、添加和退出账号，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
 | `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时用内置的 Noto Sans CJK，并按字幕语言选简繁日字形 |
 | `build-logic` | Gradle 约定插件 |
@@ -60,6 +60,8 @@
 ## 许可证
 
 [GPL-3.0-or-later](LICENSE)。
+
+随 Koi 分发的开源组件和它们的许可证原文可以在应用的“设置 → 开源许可”里查看，原文的来源见 [feature/settings/LICENSES.md](feature/settings/LICENSES.md)。
 
 内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。
 

@@ -45,13 +45,14 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import kotlinx.coroutines.delay
 
 /** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
-private val ContentMaxWidth = 720.dp
+internal val ContentMaxWidth = 720.dp
 
 /** [appVersion] 是应用的版本名，由 app 模块传进来。 */
 @Composable
 fun SettingsScreen(
     appVersion: String,
     onAddAccount: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -62,6 +63,7 @@ fun SettingsScreen(
         onSwitchAccount = viewModel::switchTo,
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
+        onOpenLicenses = onOpenLicenses,
         modifier = modifier,
     )
 }
@@ -73,6 +75,7 @@ internal fun SettingsContent(
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
@@ -122,6 +125,18 @@ internal fun SettingsContent(
                         ),
                     )
                 }
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenLicenses,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "licenses"),
+                    headlineContent = { Text(stringResource(R.string.settings_licenses)) },
+                    supportingContent = { Text(stringResource(R.string.settings_licenses_detail)) },
+                )
             }
         }
     }
@@ -246,6 +261,7 @@ private fun SettingsPreview() {
             onSwitchAccount = {},
             onAddAccount = {},
             onSignOut = {},
+            onOpenLicenses = {},
         )
     }
 }

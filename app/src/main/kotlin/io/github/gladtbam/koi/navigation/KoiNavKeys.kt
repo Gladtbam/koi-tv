@@ -28,6 +28,14 @@ data object SearchKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
+/** 开源许可列表，从设置页打开。 */
+@Serializable
+data object LicensesKey : NavKey
+
+/** 一项开源许可的原文，[id] 是许可证列表里的那一项。 */
+@Serializable
+data class LicenseKey(val id: String) : NavKey
+
 @Serializable
 data class ItemDetailKey(val itemId: String) : NavKey
 

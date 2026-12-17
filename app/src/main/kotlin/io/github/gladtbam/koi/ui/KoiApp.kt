@@ -37,9 +37,13 @@ import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
+import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
+import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
+import io.github.gladtbam.koi.navigation.LicenseKey
+import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -202,8 +206,18 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {
-                    SettingsScreen(appVersion = BuildConfig.VERSION_NAME, onAddAccount = { backStack.add(ServerSelectKey) })
+                    SettingsScreen(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        onAddAccount = { backStack.add(ServerSelectKey) },
+                        onOpenLicenses = { backStack.add(LicensesKey) },
+                    )
                 }
+            }
+            entry<LicensesKey> {
+                LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })
+            }
+            entry<LicenseKey> { key ->
+                LicenseTextScreen(id = key.id)
             }
             entry<ItemDetailKey> { key ->
                 DetailScreen(

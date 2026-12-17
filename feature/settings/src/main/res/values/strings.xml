@@ -12,4 +12,19 @@
     <string name="settings_app_version">Koi 版本</string>
     <string name="settings_server">服务器</string>
     <string name="settings_server_detail">%1$s·%2$s %3$s</string>
+    <string name="settings_licenses">开源许可</string>
+    <string name="settings_licenses_detail">Koi 使用的开源组件和它们的许可证</string>
+
+    <string name="licenses_title">开源许可</string>
+    <string name="licenses_intro">Koi 是自由软件，以 GPL-3.0-or-later 发布。下面是随 Koi 分发的开源组件和它们的许可证，选一项查看许可证原文。</string>
+    <string name="licenses_meta_with_source">%1$s·源代码：%2$s</string>
+    <string name="licenses_includes">包括：%1$s</string>
+    <string name="licenses_list_separator">、</string>
+    <string name="licenses_scroll_hint">按上下键滚动，按返回键回到列表</string>
+    <string name="licenses_not_found">找不到这一项许可证。</string>
+    <string name="licenses_load_error">读不出这份许可证原文。</string>
+    <string name="licenses_note_libass_android">FreeType、HarfBuzz、GNU FriBidi、Fontconfig、Expat 和 libunibreak 都编译在 libass-android 的 libass.so 里，它们的源代码和构建脚本见 libass-android 的仓库。</string>
+    <string name="licenses_note_freetype" translatable="false">Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.</string>
+    <string name="licenses_note_lgpl3">LGPL-3.0 是在 GPL-3.0 之上附加的许可，GPL-3.0 全文见“Koi”一项。</string>
+    <string name="licenses_note_public_suffix">随 OkHttp 附带的公共后缀列表。</string>
 </resources>
