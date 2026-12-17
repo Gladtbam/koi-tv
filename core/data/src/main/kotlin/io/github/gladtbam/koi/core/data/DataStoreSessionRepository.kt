@@ -1,0 +1,72 @@
+package io.github.gladtbam.koi.core.data
+
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.Session
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/**
+ * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
+ *
+ * 令牌以明文保存，靠的是应用私有目录和关闭备份（见 app 的清单和数据提取规则）。
+ * 现在只有一个当前会话，但存成列表，以后加多账号切换不用改格式。
+ */
+internal class DataStoreSessionRepository(
+    private val dataStore: DataStore<StoredSessions>,
+) : SessionRepository {
+
+    override val activeSession: Flow<Session?> = dataStore.data
+        .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
+        .distinctUntilChanged()
+
+    override suspend fun setActive(session: Session) {
+        dataStore.updateData { stored ->
+            StoredSessions(
+                sessions = stored.sessions.filterNot { it.key == session.key } + session,
+                activeKey = session.key,
+            )
+        }
+    }
+
+    override suspend fun clearActive() {
+        dataStore.updateData { stored ->
+            StoredSessions(
+                sessions = stored.sessions.filterNot { it.key == stored.activeKey },
+                activeKey = null,
+            )
+        }
+    }
+}
+
+@Serializable
+internal data class StoredSessions(
+    val sessions: List<Session> = emptyList(),
+    val activeKey: String? = null,
+)
+
+internal object StoredSessionsSerializer : Serializer<StoredSessions> {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override val defaultValue: StoredSessions = StoredSessions()
+
+    override suspend fun readFrom(input: InputStream): StoredSessions = try {
+        json.decodeFromString(StoredSessions.serializer(), input.readBytes().decodeToString())
+    } catch (e: SerializationException) {
+        throw CorruptionException("无法解析保存的会话", e)
+    } catch (e: IllegalArgumentException) {
+        throw CorruptionException("无法解析保存的会话", e)
+    }
+
+    override suspend fun writeTo(t: StoredSessions, output: OutputStream) {
+        output.write(json.encodeToString(StoredSessions.serializer(), t).encodeToByteArray())
+    }
+}

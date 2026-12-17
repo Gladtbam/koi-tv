@@ -2,4 +2,13 @@
 <resources>
     <!-- 所有语言都叫 Koi，不翻译 -->
     <string name="app_name" translatable="false">Koi</string>
+
+    <!-- 首页（占位） -->
+    <string name="home_signed_in_as">已登录：%1$s @ %2$s</string>
+    <string name="home_build_info">%1$s · 设备档位：%2$s</string>
+    <string name="home_logout">退出登录</string>
+    <string name="home_logging_out">正在退出…</string>
+    <string name="device_tier_high">高</string>
+    <string name="device_tier_mid">中</string>
+    <string name="device_tier_low">低</string>
 </resources>

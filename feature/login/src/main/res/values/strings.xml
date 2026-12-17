@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 选择服务器 -->
+    <string name="login_server_title">连接服务器</string>
+    <string name="login_server_subtitle">选择局域网中的 Jellyfin 服务器，或者手动输入地址。</string>
+    <string name="login_discovered_title">局域网中的服务器</string>
+    <string name="login_discovering">正在搜索…</string>
+    <string name="login_discovered_none">没有找到服务器。服务器可能关闭了自动发现，可以在右边手动输入地址。</string>
+    <string name="login_discover_again">重新搜索</string>
+    <string name="login_manual_title">手动输入</string>
+    <string name="login_address_label">服务器地址</string>
+    <string name="login_address_placeholder">例如 192.168.1.10:8096</string>
+    <string name="login_connect">连接</string>
+    <string name="login_connecting">正在连接…</string>
+
+    <!-- 登录 -->
+    <string name="login_title">登录到 %1$s</string>
+    <string name="login_server_summary">%1$s · Jellyfin %2$s</string>
+    <string name="login_password_title">用户名和密码</string>
+    <string name="login_username_label">用户名</string>
+    <string name="login_password_label">密码</string>
+    <string name="login_sign_in">登录</string>
+    <string name="login_signing_in">正在登录…</string>
+    <string name="login_quick_connect_title">快速连接</string>
+    <string name="login_quick_connect_loading">正在获取快速连接代码…</string>
+    <string name="login_quick_connect_hint">在已登录的手机或电脑上打开 Jellyfin，从用户菜单进入“快速连接”，输入下面的代码：</string>
+    <string name="login_quick_connect_unavailable">这台服务器没有开启快速连接，请用用户名和密码登录。</string>
+    <string name="login_quick_connect_retry">重试</string>
+
+    <!-- 失败原因 -->
+    <string name="login_error_invalid_address">地址格式不对，请输入类似 192.168.1.10:8096 的地址。</string>
+    <string name="login_error_unreachable">连不上这个地址。请检查地址和端口，确认服务器已经启动，并且和电视在同一个网络。</string>
+    <string name="login_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
+    <string name="login_error_not_a_server">这个地址上没有找到 Jellyfin 服务器。</string>
+    <string name="login_error_unsupported_version">服务器版本太旧，请升级 Jellyfin 后再试。</string>
+    <string name="login_error_invalid_credentials">用户名或密码错误。</string>
+    <string name="login_error_quick_connect_disabled">这台服务器没有开启快速连接。</string>
+    <string name="login_error_unknown">出现未知错误，请稍后再试。</string>
+</resources>

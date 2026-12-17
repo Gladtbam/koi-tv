@@ -1,0 +1,179 @@
+package io.github.gladtbam.koi.feature.login
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+
+/** 登录：左边用户名和密码，右边快速连接代码。 */
+@Composable
+fun LoginScreen(
+    server: ServerInfo,
+    modifier: Modifier = Modifier,
+    viewModel: LoginViewModel = hiltViewModel<LoginViewModel, LoginViewModel.Factory>(
+        creationCallback = { factory -> factory.create(server) },
+    ),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LoginContent(
+        server = server,
+        uiState = uiState,
+        onSignIn = viewModel::signIn,
+        onRetryQuickConnect = viewModel::startQuickConnect,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun LoginContent(
+    server: ServerInfo,
+    uiState: LoginUiState,
+    onSignIn: (username: String, password: String) -> Unit,
+    onRetryQuickConnect: () -> Unit,
+    modifier: Modifier = Modifier,
+    username: TextFieldState = rememberTextFieldState(),
+    password: TextFieldState = rememberTextFieldState(),
+) {
+    val usernameFocus = remember { FocusRequester() }
+    val submit: () -> Unit = {
+        if (username.text.isBlank()) {
+            usernameFocus.requestFocus()
+        } else {
+            onSignIn(username.text.toString(), password.text.toString())
+        }
+    }
+
+    LaunchedEffect(Unit) { usernameFocus.requestFocus() }
+
+    Surface(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = KoiDimens.SafeAreaHorizontal,
+                vertical = KoiDimens.SafeAreaVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.login_title, server.name),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                text = stringResource(R.string.login_server_summary, server.baseUrl, server.version),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.login_password_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    KoiTextField(
+                        state = username,
+                        label = stringResource(R.string.login_username_label),
+                        modifier = Modifier.focusRequester(usernameFocus),
+                    )
+                    KoiTextField(
+                        state = password,
+                        label = stringResource(R.string.login_password_label),
+                        secure = true,
+                        imeAction = ImeAction.Done,
+                        onImeAction = submit,
+                    )
+                    Button(onClick = submit) {
+                        Text(
+                            text = stringResource(
+                                if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
+                            ),
+                        )
+                    }
+                    uiState.error?.let { ErrorText(it) }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.login_quick_connect_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    QuickConnectPanel(state = uiState.quickConnect, onRetry = onRetryQuickConnect)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickConnectPanel(state: QuickConnectUi, onRetry: () -> Unit) {
+    when (state) {
+        QuickConnectUi.Loading -> HintText(stringResource(R.string.login_quick_connect_loading))
+        QuickConnectUi.Unavailable -> HintText(stringResource(R.string.login_quick_connect_unavailable))
+        is QuickConnectUi.Code -> {
+            HintText(stringResource(R.string.login_quick_connect_hint))
+            Text(
+                text = state.code,
+                style = MaterialTheme.typography.headlineLarge.copy(letterSpacing = 0.3.em),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        is QuickConnectUi.Failed -> {
+            ErrorText(state.error)
+            Button(onClick = onRetry) {
+                Text(text = stringResource(R.string.login_quick_connect_retry))
+            }
+        }
+    }
+}
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun LoginPreview() {
+    KoiTheme {
+        LoginContent(
+            server = ServerInfo(
+                id = "1",
+                name = "家里的 NAS",
+                version = "12.0.0",
+                type = ServerType.JELLYFIN,
+                baseUrl = "http://192.168.1.10:8096",
+            ),
+            uiState = LoginUiState(
+                quickConnect = QuickConnectUi.Code("482913"),
+                error = ServerError.INVALID_CREDENTIALS,
+            ),
+            onSignIn = { _, _ -> },
+            onRetryQuickConnect = {},
+        )
+    }
+}

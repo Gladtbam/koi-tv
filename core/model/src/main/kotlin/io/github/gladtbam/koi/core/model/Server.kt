@@ -1,18 +1,30 @@
 package io.github.gladtbam.koi.core.model
 
+import kotlinx.serialization.Serializable
+
 /** 媒体服务器类型。两家接口已分叉，各用一套适配器。 */
+@Serializable
 enum class ServerType {
     JELLYFIN,
     EMBY,
 }
 
 /** 统一的服务器信息，来自服务器的公开信息接口。 */
+@Serializable
 data class ServerInfo(
     val id: String,
     val name: String,
     val version: String,
     val type: ServerType,
+    /** 实际连通的地址，已补全协议和端口，例如 `http://192.168.1.10:8096`。 */
     val baseUrl: String,
+)
+
+/** 局域网里自动发现的服务器。还没连接过，只知道名字和地址。 */
+data class DiscoveredServer(
+    val id: String,
+    val name: String,
+    val address: String,
 )
 
 /** 播放方式，按优先级排列：能直连就不转封装，能转封装就不转码。 */
