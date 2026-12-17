@@ -5,6 +5,7 @@ build/
 
 # 本机配置
 local.properties
+.claude/
 
 # IDE
 .idea/
