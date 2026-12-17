@@ -10,17 +10,31 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.AssHandlerConfig
+import io.github.peerless2012.ass.media.kt.withAssMkvSupport
+import io.github.peerless2012.ass.media.kt.withAssSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.type.AssRenderType
 
-/** 按设备档位创建 ExoPlayer。 */
+/** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
 class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
 ) {
     /** [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。 */
-    fun create(httpHeaders: Map<String, String> = emptyMap()): ExoPlayer {
+    fun create(httpHeaders: Map<String, String> = emptyMap()): KoiPlayback {
+        SubtitleFonts.ensureConfigured(context)
+        // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；libass 在自己的线程上画字幕
+        val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
+        val assParserFactory = AssSubtitleParserFactory(assHandler)
+
         val renderersFactory = DefaultRenderersFactory(context)
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
+            // 加一个把播放位置交给 libass 的渲染器
+            .withAssSupport(assHandler)
 
         val httpDataSource = DefaultHttpDataSource.Factory()
             .setUserAgent(Util.getUserAgent(context, USER_AGENT_NAME))
@@ -31,11 +45,15 @@ class KoiPlayerFactory(
             .setReadTimeoutMs(READ_TIMEOUT_MS)
         // 外层再包一层，本地文件和 content:// 地址也能播
         val dataSource = DefaultDataSource.Factory(context, httpDataSource)
+        // MKV 里的 ASS 字幕和附件字体交给 libass；外挂的 ASS 字幕也由它解析
+        val extractorsFactory = DefaultExtractorsFactory().withAssMkvSupport(assParserFactory, assHandler)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSource, extractorsFactory)
+            .setSubtitleParserFactory(assParserFactory)
 
-        return ExoPlayer.Builder(context)
+        val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setLoadControl(loadControl())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+            .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -47,6 +65,18 @@ class KoiPlayerFactory(
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
+        assHandler.init(player)
+        return KoiPlayback(player, assHandler)
+    }
+
+    /**
+     * libass 的位图缓存默认 128 MB，对 1–2 GB 内存的盒子太大。
+     * 渲染分辨率也按档位封顶，画面再大由 GPU 放大，几乎不花时间。
+     */
+    private fun assConfig(): AssHandlerConfig = when (deviceTier) {
+        DeviceTier.HIGH -> AssHandlerConfig(cacheSize = 128, maxRenderPixels = PIXELS_1080P)
+        DeviceTier.MID -> AssHandlerConfig(cacheSize = 64, maxRenderPixels = PIXELS_1080P)
+        DeviceTier.LOW -> AssHandlerConfig(cacheSize = 32, maxRenderPixels = PIXELS_720P)
     }
 
     /** 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。 */
@@ -68,5 +98,7 @@ class KoiPlayerFactory(
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 30_000
         const val SEEK_INCREMENT_MS = 10_000L
+        const val PIXELS_1080P = 1920 * 1080
+        const val PIXELS_720P = 1280 * 720
     }
 }

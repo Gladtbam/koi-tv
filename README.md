@@ -28,10 +28,10 @@
 | `feature:login` | 连接服务器和登录页面 |
 | `feature:player` | 播放页：遥控器操作、控制栏、字幕和音轨面板、进度报告 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字体由 fontconfig 从系统字体里找 |
 | `build-logic` | Gradle 约定插件 |
 
-计划随版本加入：`core:icons`（Material Symbols）、`player:subtitle`（libass 字幕层）、`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。
+计划随版本加入：`core:icons`（Material Symbols）、`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。
 
 ## 路线
 

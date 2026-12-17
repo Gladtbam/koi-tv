@@ -9,6 +9,7 @@ android {
 dependencies {
     api(projects.core.model)
     api(libs.media3.exoplayer)
+    implementation(libs.ass.media)
 
     testImplementation(libs.junit)
 }

@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
@@ -73,14 +74,16 @@ class PlayerViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow<PlayerUiState>(PlayerUiState.Loading)
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
-    private val _player = MutableStateFlow<Player?>(null)
+    private val _playback = MutableStateFlow<KoiPlayback?>(null)
 
     /** 开始播放前为 null。 */
-    val player: StateFlow<Player?> = _player.asStateFlow()
+    val playback: StateFlow<KoiPlayback?> = _playback.asStateFlow()
 
-    private var exoPlayer: ExoPlayer? = null
+    private val exoPlayer: ExoPlayer? get() = _playback.value?.player
     private var session: Session? = null
     private var version: MediaVersion? = null
+    private var source: PlaybackSource? = null
+    private var itemId: String? = null
 
     /** 一次播放的标识，开始、进度和结束报告都带上它。 */
     private val playSessionId = UUID.randomUUID().toString()
@@ -129,15 +132,26 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     fun retry() {
-        val player = exoPlayer
-        if (player == null) {
+        val old = _playback.value
+        val source = source
+        val itemId = itemId
+        if (old == null || source == null || itemId == null) {
             load()
             return
         }
+        // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
+        // 会再加载一份，旧的不释放。换一个新的播放器，从出错的位置接着播
+        val position = old.player.currentPosition
+        if (initialTracksApplied) {
+            (_uiState.value as? PlayerUiState.Ready)?.let {
+                wantedAudio = it.selectedAudio
+                wantedSubtitle = it.selectedSubtitle
+            }
+        }
+        old.player.removeListener(listener)
+        old.release()
         updateReady { it.copy(error = null, isBuffering = true) }
-        // 出错后重新准备会从出错的位置接着播
-        player.prepare()
-        player.play()
+        startPlayer(source, itemId, position)
     }
 
     fun selectAudio(index: Int) = applyAudio(index)
@@ -180,13 +194,9 @@ class PlayerViewModel @AssistedInject constructor(
         }
 
         val source = playbackService.directPlaySource(session, detail.item.id, version)
-        val player = playerFactory.create(source.headers)
-        player.addListener(listener)
-        player.setMediaItem(source.toMedia3Item(detail.item.id), request.startPositionMillis)
-        player.prepare()
-        player.playWhenReady = true
-        exoPlayer = player
-        _player.value = player
+        this.source = source
+        this.itemId = detail.item.id
+        startPlayer(source, detail.item.id, request.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
             audioOptions = audioOptions(version, trackMatch),
@@ -195,9 +205,22 @@ class PlayerViewModel @AssistedInject constructor(
         progressJob = viewModelScope.launch {
             while (isActive) {
                 delay(PROGRESS_INTERVAL_MS)
-                if (started && player.isPlaying) report(PlaybackService::reportProgress)
+                if (started && exoPlayer?.isPlaying == true) report(PlaybackService::reportProgress)
             }
         }
+    }
+
+    /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
+    private fun startPlayer(source: PlaybackSource, itemId: String, positionMillis: Long) {
+        trackMatch = TrackMatch(emptyMap(), emptyMap())
+        initialTracksApplied = false
+        val playback = playerFactory.create(source.headers)
+        val player = playback.player
+        player.addListener(listener)
+        player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
+        player.prepare()
+        player.playWhenReady = true
+        _playback.value = playback
     }
 
     private fun PlaybackSource.toMedia3Item(itemId: String): Media3Item {
@@ -302,7 +325,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         progressJob?.cancel()
-        val player = exoPlayer ?: return
+        val playback = _playback.value ?: return
+        val player = playback.player
         // 播完时报告片长，服务器据此标记为已看
         val position = if (player.playbackState == Player.STATE_ENDED && player.duration != C.TIME_UNSET) {
             player.duration
@@ -311,9 +335,8 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val report = currentReport(position, isPaused = true)
         player.removeListener(listener)
-        player.release()
-        exoPlayer = null
-        _player.value = null
+        playback.release()
+        _playback.value = null
 
         val session = session
         if (started && session != null && report != null) {

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.LinearEasing
@@ -23,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +73,7 @@ import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -93,7 +96,8 @@ fun PlayerScreen(
     onExit: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val player by viewModel.player.collectAsStateWithLifecycle()
+    val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val player = playback?.player
 
     LaunchedEffect(state) {
         if (state == PlayerUiState.Finished) onExit()
@@ -102,7 +106,7 @@ fun PlayerScreen(
     // 播放页不在 Surface 里，文字默认是黑色，在这里统一设成浅色
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
-            player?.let { VideoLayer(it) }
+            playback?.let { VideoLayer(it) }
             when (val current = state) {
                 PlayerUiState.Loading -> {
                     BackHandler(onBack = onExit)
@@ -110,14 +114,17 @@ fun PlayerScreen(
                 }
                 is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
                 is PlayerUiState.Ready -> player?.let {
-                    PlaybackContent(
-                        state = current,
-                        player = it,
-                        onSelectAudio = viewModel::selectAudio,
-                        onSelectSubtitle = viewModel::selectSubtitle,
-                        onRetry = viewModel::retry,
-                        onExit = onExit,
-                    )
+                    // 重试会换一个播放器，界面状态跟着重来
+                    key(it) {
+                        PlaybackContent(
+                            state = current,
+                            player = it,
+                            onSelectAudio = viewModel::selectAudio,
+                            onSelectSubtitle = viewModel::selectSubtitle,
+                            onRetry = viewModel::retry,
+                            onExit = onExit,
+                        )
+                    }
                 }
                 PlayerUiState.Finished -> Unit
             }
@@ -128,7 +135,8 @@ fun PlayerScreen(
 /** 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上。 */
 @OptIn(UnstableApi::class)
 @Composable
-private fun BoxScope.VideoLayer(player: Player) {
+private fun BoxScope.VideoLayer(playback: KoiPlayback) {
+    val player = playback.player
     val presentationState = rememberPresentationState(player)
     Box(
         modifier = Modifier
@@ -140,16 +148,18 @@ private fun BoxScope.VideoLayer(player: Player) {
         if (presentationState.coverSurface) {
             Box(Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground))
         }
-        SubtitleLayer(player = player, modifier = Modifier.fillMaxSize())
+        SubtitleLayer(playback = playback, modifier = Modifier.fillMaxSize())
     }
 }
 
 /**
- * Media3 自带的字幕渲染。ASS 只能显示基本样式，之后换成 libass。
+ * 字幕层。ASS 由 libass 画在上面的叠加层里；SRT、WebVTT 和图形字幕还是 Media3 自己渲染，
+ * 选中 ASS 时 Media3 这边没有内容。
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SubtitleLayer(player: Player, modifier: Modifier = Modifier) {
+private fun SubtitleLayer(playback: KoiPlayback, modifier: Modifier = Modifier) {
+    val player = playback.player
     var cues by remember(player) { mutableStateOf<List<Cue>>(player.currentCues.cues) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -161,26 +171,34 @@ private fun SubtitleLayer(player: Player, modifier: Modifier = Modifier) {
         onDispose { player.removeListener(listener) }
     }
     val colors = KoiTheme.colors
-    AndroidView(
-        factory = { context ->
-            SubtitleView(context).apply {
-                setApplyEmbeddedStyles(true)
-                setApplyEmbeddedFontSizes(true)
-                setStyle(
-                    CaptionStyleCompat(
-                        colors.subtitleText.toArgb(),
-                        Color.Transparent.toArgb(),
-                        Color.Transparent.toArgb(),
-                        CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                        colors.subtitleEdge.toArgb(),
-                        null,
-                    ),
-                )
-            }
-        },
-        update = { it.setCues(cues) },
-        modifier = modifier,
-    )
+    // 换了一次播放就重新建 View，libass 的叠加层绑定的是创建时的那次播放
+    key(playback) {
+        AndroidView(
+            factory = { context ->
+                SubtitleView(context).apply {
+                    setApplyEmbeddedStyles(true)
+                    setApplyEmbeddedFontSizes(true)
+                    setStyle(
+                        CaptionStyleCompat(
+                            colors.subtitleText.toArgb(),
+                            Color.Transparent.toArgb(),
+                            Color.Transparent.toArgb(),
+                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                            colors.subtitleEdge.toArgb(),
+                            null,
+                        ),
+                    )
+                    // 加在 Media3 自己的字幕输出后面，盖在它上面
+                    addView(
+                        playback.createAssSubtitleView(context),
+                        FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
+                    )
+                }
+            },
+            update = { it.setCues(cues) },
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable

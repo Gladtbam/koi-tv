@@ -12,6 +12,11 @@ android {
         applicationId = "io.github.gladtbam.koi"
         versionCode = 1
         versionName = "0.1.0-dev"
+
+        // 电视盒子只有 ARM，很多低端盒子还是 32 位系统；不打包 x86 的原生库
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     buildFeatures {

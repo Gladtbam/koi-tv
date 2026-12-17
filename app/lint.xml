@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Koi 只面向 ARM 的电视盒子，安装包里只放 armeabi-v7a 和 arm64-v8a 的原生库（见 build.gradle.kts 的 abiFilters），
+  不支持 x86 的 ChromeOS 设备。
+-->
+<lint>
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+</lint>
