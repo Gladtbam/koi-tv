@@ -40,6 +40,9 @@ class HomeViewModelTest {
             listOf("resume", "libraries", "latest-movies", "latest-shows"),
             viewModel.rows().map { it.key },
         )
+        // 音乐库 Koi 浏览不了，“我的媒体库”里不列
+        val libraries = viewModel.rows().filterIsInstance<HomeRow.Libraries>().single().libraries
+        assertEquals(listOf(movies.id, shows.id), libraries.map { it.id })
         assertEquals("小明", viewModel.uiState.value.userName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
     }

@@ -32,6 +32,10 @@ enum class LibraryType {
     /** 是否是视频库。Koi 是视频播放器，首页只为视频库显示“最近添加”。 */
     val isVideo: Boolean
         get() = this == MOVIES || this == TV_SHOWS || this == HOME_VIDEOS || this == MUSIC_VIDEOS || this == MIXED
+
+    /** 家庭视频、音乐视频一般没有海报，卡片用横版。 */
+    val prefersLandscapeCards: Boolean
+        get() = this == HOME_VIDEOS || this == MUSIC_VIDEOS
 }
 
 /**

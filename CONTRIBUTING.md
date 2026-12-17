@@ -62,7 +62,7 @@
 
 ### 常用范围
 
-`app`、`model`、`data`、`designsystem`、`ui`、`detail`、`home`、`login`、`player`、`subtitle`、`ffmpeg`、`jellyfin`、`emby`、`build-logic`、`deps`。多级可以用斜杠，例如 `server/jellyfin`。
+`app`、`model`、`data`、`designsystem`、`ui`、`detail`、`home`、`library`、`login`、`player`、`subtitle`、`ffmpeg`、`jellyfin`、`emby`、`build-logic`、`deps`。多级可以用斜杠，例如 `server/jellyfin`。
 
 ### 示例
 

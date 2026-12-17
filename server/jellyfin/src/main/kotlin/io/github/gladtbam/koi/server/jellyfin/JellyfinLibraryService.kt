@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -59,6 +62,54 @@ internal class JellyfinLibraryService @Inject constructor(
         ).content
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
+
+    override suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
+        val itemTypes = when (kind) {
+            BrowseKind.MOVIES -> listOf(BaseItemKind.MOVIE)
+            BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
+            BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
+            BrowseKind.FOLDER -> null
+        }
+        val (sortBy, sortOrder) = sortFields(kind, sort)
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            parentId = UUID.fromString(parentId),
+            recursive = itemTypes != null,
+            includeItemTypes = itemTypes,
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+            startIndex = startIndex,
+            limit = limit,
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+            enableTotalRecordCount = true,
+        ).content
+        ServerResult.Success(
+            ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
+        )
+    }
+
+    /** 排序字段和各自的方向。名称相同时再按名称排，翻页时顺序才稳定。 */
+    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<List<ItemSortBy>, List<SortOrder>> =
+        when (sort) {
+            BrowseSort.NAME -> listOf(ItemSortBy.SORT_NAME) to listOf(SortOrder.ASCENDING)
+            BrowseSort.DATE_ADDED -> {
+                // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
+                val added = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.DATE_LAST_CONTENT_ADDED else ItemSortBy.DATE_CREATED
+                listOf(added, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+            }
+            BrowseSort.YEAR ->
+                listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+        }
 
     override suspend fun latestItems(
         session: Session,

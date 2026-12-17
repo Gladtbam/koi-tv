@@ -1,0 +1,47 @@
+package io.github.gladtbam.koi.core.model
+
+import kotlinx.serialization.Serializable
+
+/** 媒体库页列出哪些内容。 */
+@Serializable
+enum class BrowseKind {
+    /** 电影库：库里所有电影，不管放在哪个文件夹。 */
+    MOVIES,
+
+    /** 剧集库：库里所有剧集。 */
+    TV_SHOWS,
+
+    /** 合集库：所有合集。 */
+    COLLECTIONS,
+
+    /** 按文件夹浏览：混合内容库、家庭视频库，以及合集和文件夹里的内容。 */
+    FOLDER,
+}
+
+/** 媒体库页的排序方式。 */
+@Serializable
+enum class BrowseSort {
+    /** 按名称，从 A 到 Z。 */
+    NAME,
+
+    /** 最近添加的在前；剧集按最近一次加入新集的时间。 */
+    DATE_ADDED,
+
+    /** 年份新的在前。 */
+    YEAR,
+}
+
+/** 媒体库页的一页内容。[totalCount] 是全部内容的数量，用来判断还有没有下一页。 */
+data class ItemPage(val items: List<MediaItem>, val totalCount: Int)
+
+/** 这类媒体库在媒体库页里怎么列出内容；Koi 不支持的类型（音乐、图书、照片等）为 null。 */
+val LibraryType.browseKind: BrowseKind?
+    get() = when (this) {
+        LibraryType.MOVIES -> BrowseKind.MOVIES
+        LibraryType.TV_SHOWS -> BrowseKind.TV_SHOWS
+        LibraryType.COLLECTIONS -> BrowseKind.COLLECTIONS
+        LibraryType.HOME_VIDEOS, LibraryType.MUSIC_VIDEOS, LibraryType.MIXED -> BrowseKind.FOLDER
+        LibraryType.MUSIC, LibraryType.BOOKS, LibraryType.PHOTOS, LibraryType.LIVE_TV, LibraryType.PLAYLISTS,
+        LibraryType.OTHER,
+        -> null
+    }

@@ -2,7 +2,10 @@ package io.github.gladtbam.koi.feature.detail
 
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -82,6 +85,15 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         error("详情页用不到")
+
+    override suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage> = error("详情页用不到")
 
     override suspend fun itemDetail(session: Session, itemId: String) =
         details[itemId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)

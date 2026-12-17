@@ -22,13 +22,20 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
+import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
+import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 
@@ -67,6 +74,21 @@ private fun MutableList<NavKey>.openItem(itemId: String) {
     }
 }
 
+/** 打开媒体库页。Koi 浏览不了的媒体库首页不会列出来，这里再防一次。 */
+private fun MutableList<NavKey>.openLibrary(library: MediaLibrary) {
+    val kind = library.type.browseKind ?: return
+    add(LibraryKey(library.id, library.name, kind, landscape = library.type.prefersLandscapeCards))
+}
+
+/** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
+private fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaItem) {
+    if (item.type == MediaType.FOLDER) {
+        add(LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape))
+    } else {
+        openItem(item.id)
+    }
+}
+
 @Composable
 private fun KoiNavigation(root: NavKey) {
     val backStack = rememberNavBackStack(root)
@@ -97,8 +119,16 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<LoginKey> { key -> LoginScreen(server = key.server) }
             entry<HomeKey> {
-                // 媒体库页还没做，点击先不响应
-                HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = {})
+                HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = { backStack.openLibrary(it) })
+            }
+            entry<LibraryKey> { key ->
+                LibraryScreen(
+                    parentId = key.parentId,
+                    kind = key.kind,
+                    title = key.name,
+                    landscape = key.landscape,
+                    onItemClick = { backStack.openLibraryItem(key, it) },
+                )
             }
             entry<ItemDetailKey> { key ->
                 DetailScreen(

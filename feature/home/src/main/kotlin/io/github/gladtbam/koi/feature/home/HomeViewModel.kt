@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.browseKind
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -75,6 +76,7 @@ enum class CardStyle {
 
 /**
  * 首页按顺序显示：继续观看、接下来、我的媒体库，以及每个视频库最近添加的内容。
+ * “我的媒体库”只列 Koi 能浏览的媒体库，音乐、图书、照片这些不列。
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
@@ -172,7 +174,8 @@ class HomeViewModel @Inject constructor(
             buildList {
                 addItemsRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, resume)
                 addItemsRow("next-up", RowTitle.NextUp, CardStyle.THUMB, nextUp)
-                add(HomeRow.Libraries(libraries))
+                val browsable = libraries.filter { it.type.browseKind != null }
+                if (browsable.isNotEmpty()) add(HomeRow.Libraries(browsable))
                 for ((library, result) in latest) {
                     addItemsRow("latest-${library.id}", RowTitle.Latest(library.name), library.type.latestStyle, result)
                 }
@@ -191,12 +194,8 @@ class HomeViewModel @Inject constructor(
         if (items.isNotEmpty()) add(HomeRow.Items(key, title, style, items))
     }
 
-    /** 家庭视频、音乐视频一般没有海报，用横版卡片。 */
     private val LibraryType.latestStyle: CardStyle
-        get() = when (this) {
-            LibraryType.HOME_VIDEOS, LibraryType.MUSIC_VIDEOS -> CardStyle.THUMB
-            else -> CardStyle.POSTER
-        }
+        get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER
 
     private companion object {
         const val RESUME_LIMIT = 12

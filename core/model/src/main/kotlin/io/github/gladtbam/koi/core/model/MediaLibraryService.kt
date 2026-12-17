@@ -17,6 +17,19 @@ interface MediaLibraryService {
     /** 正在追的剧接下来该看的一集。不含已经看了一半的集，它们在 [resumeItems] 里。 */
     suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
+    /**
+     * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出的条目，按 [sort] 排序，
+     * 从第 [startIndex] 项开始取最多 [limit] 项。[parentId] 不存在时返回 [ServerError.ITEM_NOT_FOUND]。
+     */
+    suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage>
+
     /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
     suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>
 

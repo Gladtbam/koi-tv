@@ -1,8 +1,11 @@
 package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -61,6 +64,15 @@ class FakeMediaLibraryService : MediaLibraryService {
         latestRequested += library.id
         return latest[library.id] ?: ServerResult.Success(emptyList())
     }
+
+    override suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage> = error("首页用不到")
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = error("首页用不到")
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("首页用不到")
