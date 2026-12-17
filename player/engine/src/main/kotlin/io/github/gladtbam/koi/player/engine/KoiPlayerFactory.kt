@@ -23,6 +23,9 @@ class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
 ) {
+    /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
+    fun warmUp() = SubtitleFonts.ensureConfigured(context)
+
     /** [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。 */
     fun create(httpHeaders: Map<String, String> = emptyMap()): KoiPlayback {
         SubtitleFonts.ensureConfigured(context)

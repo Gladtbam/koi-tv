@@ -23,6 +23,11 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        // 内置字体不压缩：能直接拿到文件长度，以后界面也能从安装包里直接映射，不占内存
+        noCompress += "ttc"
+    }
+
     buildTypes {
         debug {
             // 调试版可以和正式版同时装在一台设备上

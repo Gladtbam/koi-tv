@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +26,23 @@ class SubtitleFontsTest {
         val tc = config.indexOf("<family>Noto Sans CJK TC</family>")
         assertTrue(config.contains("<family>sans-serif</family>"))
         assertTrue(sc in 0 until tc)
+    }
+
+    @Test
+    fun `有内置字体时不用系统里重复的字体`() {
+        val withReject = SubtitleFonts.buildConfig(
+            fontDirs = listOf("/cache/fonts", "/system/fonts"),
+            cacheDir = "/cache/fontconfig",
+            fallbackFamilies = listOf("Noto Sans CJK SC"),
+            rejectGlobs = listOf("/system/fonts/NotoSansCJK*"),
+        )
+        assertTrue(withReject.contains("<rejectfont>\n      <glob>/system/fonts/NotoSansCJK*</glob>"))
+        assertTrue(withReject.indexOf("<dir>/cache/fonts</dir>") < withReject.indexOf("<dir>/system/fonts</dir>"))
+    }
+
+    @Test
+    fun `没有要排除的字体时不写 selectfont`() {
+        assertFalse(config.contains("<selectfont>"))
     }
 
     @Test

@@ -5,15 +5,33 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
+import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
+import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class KoiApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var deviceTier: DeviceTier
+
+    @Inject
+    lateinit var playerFactory: KoiPlayerFactory
+
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
+    override fun onCreate() {
+        super.onCreate()
+        // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
+        applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
+    }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
     override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier)
