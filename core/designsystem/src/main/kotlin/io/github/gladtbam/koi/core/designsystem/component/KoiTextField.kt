@@ -1,5 +1,9 @@
 package io.github.gladtbam.koi.core.designsystem.component
 
+import android.view.InputDevice
+import android.view.KeyEvent as NativeKeyEvent
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,11 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,13 +44,29 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
 private val FieldShape = RoundedCornerShape(8.dp)
-private val ConfirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+private val EnterKeys = setOf(Key.Enter, Key.NumPadEnter)
+
+/**
+ * 遥控器的确认键：方向键中间的确认键，或者有的遥控器发的回车键。
+ * 实体键盘和输入法发来的回车不算，交给输入框当作键盘上的完成、搜索键处理。
+ */
+private fun KeyEvent.isRemoteConfirm(): Boolean = when (key) {
+    Key.DirectionCenter -> true
+    in EnterKeys -> {
+        val native = nativeKeyEvent
+        val fromSoftKeyboard = native.flags and NativeKeyEvent.FLAG_SOFT_KEYBOARD != 0
+        val fromFullKeyboard = native.device?.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+        !fromSoftKeyboard && !fromFullKeyboard
+    }
+    else -> false
+}
 
 /**
  * 适合遥控器操作的单行输入框。
  *
  * 焦点移进来时不弹键盘，按确认键才弹，免得用方向键经过时键盘反复弹出。
- * [onImeAction] 为空时，键盘上的“下一项”按默认行为把焦点移到下一个控件。
+ * [onImeAction] 为空时，键盘上的“下一项”按默认行为把焦点移到下一个控件；
+ * 不为空时执行完它就收起键盘。
  */
 @Composable
 fun KoiTextField(
@@ -60,7 +81,7 @@ fun KoiTextField(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
-    val keyboard = LocalSoftwareKeyboardController.current
+    val keyboard = rememberSoftKeyboard()
     val colors = MaterialTheme.colorScheme
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
 
@@ -70,7 +91,12 @@ fun KoiTextField(
         autoCorrectEnabled = false,
         showKeyboardOnFocus = false,
     )
-    val actionHandler = onImeAction?.let { action -> KeyboardActionHandler { action() } }
+    val actionHandler = onImeAction?.let { action ->
+        KeyboardActionHandler {
+            action()
+            keyboard.hide()
+        }
+    }
     val decorator = TextFieldDecorator { innerTextField ->
         Box {
             if (placeholder != null && state.text.isEmpty()) {
@@ -82,8 +108,8 @@ fun KoiTextField(
     val fieldModifier = Modifier
         .fillMaxWidth()
         .onPreviewKeyEvent { event ->
-            if (event.key !in ConfirmKeys) return@onPreviewKeyEvent false
-            if (event.type == KeyEventType.KeyUp) keyboard?.show()
+            if (!event.isRemoteConfirm()) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyUp) keyboard.show()
             true
         }
 
@@ -126,6 +152,31 @@ fun KoiTextField(
             }
         }
     }
+}
+
+/**
+ * 直接通过系统的输入法服务弹出、收起键盘。
+ *
+ * BasicTextField(TextFieldState) 的输入会话不经过 LocalSoftwareKeyboardController，
+ * 调它的 show() 什么也不会发生（点按输入框能弹出，是输入框自己重开了会话）。
+ * 输入框获得焦点时输入会话已经连到这个 View 上，这里请求显示的就是它的键盘。
+ */
+private class SoftKeyboard(private val view: View) {
+    private val inputMethodManager = view.context.getSystemService(InputMethodManager::class.java)
+
+    fun show() {
+        inputMethodManager?.showSoftInput(view, 0)
+    }
+
+    fun hide() {
+        inputMethodManager?.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+}
+
+@Composable
+private fun rememberSoftKeyboard(): SoftKeyboard {
+    val view = LocalView.current
+    return remember(view) { SoftKeyboard(view) }
 }
 
 @Preview(device = "id:tv_1080p")
