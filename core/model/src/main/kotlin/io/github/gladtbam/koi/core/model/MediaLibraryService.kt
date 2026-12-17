@@ -50,4 +50,12 @@ interface MediaLibraryService {
      * 已经是最后一集时为 null。
      */
     suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?>
+
+    /** 所有媒体库里名称和 [query] 匹配的 [category] 条目，最多 [limit] 项，按服务器给的顺序。 */
+    suspend fun search(
+        session: Session,
+        query: String,
+        category: SearchCategory,
+        limit: Int,
+    ): ServerResult<List<MediaItem>>
 }

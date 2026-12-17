@@ -35,11 +35,13 @@ import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
+import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LoginKey
+import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 
@@ -80,7 +82,7 @@ private fun MutableList<NavKey>.openItem(itemId: String) {
 }
 
 /**
- * 打开媒体库页。媒体库和设置都是首页上面一层：从哪里打开都先退回首页再打开，
+ * 打开媒体库页。搜索、媒体库和设置都是首页上面一层：从哪里打开都先退回首页再打开，
  * 按返回键回到首页，而不是在几个媒体库之间往回翻。
  * Koi 浏览不了的媒体库不会列出来，这里再防一次。
  */
@@ -94,6 +96,15 @@ private fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
     Snapshot.withMutableSnapshot {
         while (size > 1) removeAt(lastIndex)
         if (key != null) add(key)
+    }
+}
+
+/** 搜索结果里点了一项：合集进媒体库页，其他的打开详情。 */
+private fun MutableList<NavKey>.openSearchResult(item: MediaItem) {
+    if (item.type == MediaType.FOLDER) {
+        add(LibraryKey(item.id, item.name, BrowseKind.FOLDER))
+    } else {
+        openItem(item.id)
     }
 }
 
@@ -122,6 +133,7 @@ private fun KoiNavigation(root: NavKey) {
             libraries = libraries,
             onSelect = { target ->
                 when (target) {
+                    TopLevel.Search -> backStack.openTopLevel(SearchKey)
                     TopLevel.Home -> backStack.openTopLevel(null)
                     TopLevel.Settings -> backStack.openTopLevel(SettingsKey)
                     is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
@@ -182,6 +194,11 @@ private fun KoiNavigation(root: NavKey) {
                     )
                 }
                 if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
+            }
+            entry<SearchKey> {
+                WithDrawer(TopLevel.Search) {
+                    SearchScreen(onItemClick = { backStack.openSearchResult(it) })
+                }
             }
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {

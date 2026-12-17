@@ -40,6 +40,8 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 
 /** 左侧导航能去的地方。 */
 sealed interface TopLevel {
+    data object Search : TopLevel
+
     data object Home : TopLevel
 
     /** 媒体库 [id]。 */
@@ -49,7 +51,7 @@ sealed interface TopLevel {
 }
 
 /**
- * 带左侧导航的页面：首页、媒体库和设置。
+ * 带左侧导航的页面：搜索、首页、媒体库和设置。
  *
  * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
  * 焦点移进来时先落在当前页面那一项上；在当前页面那一项上按确认键，焦点回到页面上原来的控件。
@@ -88,6 +90,13 @@ fun KoiDrawerScaffold(
                     fun Modifier.selectedFocus(isSelected: Boolean) =
                         if (isSelected) focusRequester(selectedItem) else this
 
+                    DrawerItem(
+                        icon = KoiIcons.Search,
+                        label = stringResource(R.string.nav_search),
+                        selected = selected == TopLevel.Search,
+                        onClick = { select(TopLevel.Search) },
+                        modifier = Modifier.selectedFocus(selected == TopLevel.Search),
+                    )
                     DrawerItem(
                         icon = KoiIcons.Home,
                         label = stringResource(R.string.nav_home),

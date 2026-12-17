@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -213,6 +214,34 @@ internal class JellyfinLibraryService @Inject constructor(
             ).content
             ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
         }
+
+    override suspend fun search(
+        session: Session,
+        query: String,
+        category: SearchCategory,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = call(session) { api ->
+        val itemTypes = when (category) {
+            SearchCategory.MOVIES -> listOf(BaseItemKind.MOVIE)
+            SearchCategory.SERIES -> listOf(BaseItemKind.SERIES)
+            SearchCategory.EPISODES -> listOf(BaseItemKind.EPISODE)
+            SearchCategory.VIDEOS -> listOf(BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO)
+            SearchCategory.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
+        }
+        // 不指定排序：带搜索词时服务器按匹配程度排，完全匹配的在前
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            searchTerm = query,
+            includeItemTypes = itemTypes,
+            recursive = true,
+            limit = limit,
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
 
     private suspend fun <T> call(
         session: Session,

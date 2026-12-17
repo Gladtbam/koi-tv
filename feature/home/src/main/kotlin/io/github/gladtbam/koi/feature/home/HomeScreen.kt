@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -39,8 +38,10 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.LibraryCard
 import io.github.gladtbam.koi.core.ui.PosterCard
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -51,7 +52,6 @@ import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import io.github.gladtbam.koi.core.ui.R as UiR
 
 @Composable
 fun HomeScreen(
@@ -224,27 +224,6 @@ private fun HomeHeader(userName: String, serverName: String) {
             text = stringResource(R.string.home_user_at_server, userName, serverName),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** 一行卡片。离开这一行再回来时，焦点回到上次停留的卡片。 */
-@Composable
-private fun CardRow(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = title,
-            modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRestorer(),
-            // 上下留出空间，卡片获得焦点放大时不会被裁掉
-            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
         )
     }
 }

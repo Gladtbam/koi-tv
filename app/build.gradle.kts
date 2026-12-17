@@ -51,6 +51,7 @@ dependencies {
     implementation(projects.feature.library)
     implementation(projects.feature.login)
     implementation(projects.feature.player)
+    implementation(projects.feature.search)
     implementation(projects.feature.settings)
     implementation(projects.player.engine)
     implementation(projects.server.jellyfin)

@@ -1,0 +1,113 @@
+package io.github.gladtbam.koi.feature.search
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.ItemPage
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+val testSession = Session(
+    server = ServerInfo(
+        id = "server-1",
+        name = "家里的 NAS",
+        version = "12.0.0",
+        type = ServerType.JELLYFIN,
+        baseUrl = "http://192.168.1.10:8096",
+    ),
+    userId = "user-1",
+    userName = "小明",
+    accessToken = "token-1",
+)
+
+fun item(id: String, type: MediaType = MediaType.MOVIE) = MediaItem(id = id, type = type, name = "条目 $id")
+
+class FakeSessionRepository(session: Session?) : SessionRepository {
+    private val active = MutableStateFlow(session)
+    override val activeSession: Flow<Session?> = active
+    override val sessions: Flow<List<Session>> = active.map { listOfNotNull(it) }
+    override suspend fun setActive(session: Session) {
+        active.value = session
+    }
+    override suspend fun switchTo(key: String) = error("测试里用不到")
+    override suspend fun clearActive() {
+        active.value = null
+    }
+    override suspend fun remove(key: String, next: String?) = error("测试里用不到")
+
+    val isLoggedIn: Boolean get() = active.value != null
+}
+
+/**
+ * 按搜索词和分类返回 [results] 里的结果，没有的返回空列表；[failures] 里有的分类返回失败。
+ * 每次请求记在 [requests] 里。
+ */
+class FakeMediaLibraryService : MediaLibraryService {
+    val results = mutableMapOf<Pair<String, SearchCategory>, List<MediaItem>>()
+    val failures = mutableMapOf<SearchCategory, ServerError>()
+    val requests = mutableListOf<Pair<String, SearchCategory>>()
+
+    override suspend fun search(
+        session: Session,
+        query: String,
+        category: SearchCategory,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> {
+        requests += query to category
+        failures[category]?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(results[query to category].orEmpty())
+    }
+
+    /** 搜过的词，按顺序，每个词只记一次。 */
+    val searchedQueries: List<String> get() = requests.map { it.first }.distinct()
+
+    override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("搜索页用不到")
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
+        error("搜索页用不到")
+    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
+    override suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage> = error("搜索页用不到")
+    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
+        error("搜索页用不到")
+    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = error("搜索页用不到")
+    override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("搜索页用不到")
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
+        error("搜索页用不到")
+    override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("搜索页用不到")
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("搜索页用不到")
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+    override fun finished(description: Description) = Dispatchers.resetMain()
+}

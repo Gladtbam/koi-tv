@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -78,6 +79,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("媒体库页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("媒体库页用不到")
+    override suspend fun search(
+        session: Session,
+        query: String,
+        category: SearchCategory,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = error("媒体库页用不到")
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {
