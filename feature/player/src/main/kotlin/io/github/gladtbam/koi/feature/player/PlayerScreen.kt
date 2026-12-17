@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +50,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -65,6 +68,7 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import androidx.tv.material3.Button
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -74,6 +78,7 @@ import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
@@ -125,6 +130,7 @@ fun PlayerScreen(
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onRetry = viewModel::retry,
+                            onPlayNext = viewModel::playNext,
                             onExit = onExit,
                         )
                     }
@@ -217,6 +223,7 @@ private fun BoxScope.PlaybackContent(
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
     onRetry: () -> Unit,
+    onPlayNext: () -> Unit,
     onExit: () -> Unit,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
@@ -228,6 +235,8 @@ private fun BoxScope.PlaybackContent(
     var interactions by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
+    val playNextFocus = remember { FocusRequester() }
+    val showingUpNext = state.upNext != null
 
     KeepScreenOn(state.isPlaying)
 
@@ -298,11 +307,21 @@ private fun BoxScope.PlaybackContent(
             exitArmed = false
         }
     }
-    LaunchedEffect(controlsVisible, panelVisible, state.error) {
+    // 一集播完要播下一集时收起控制栏和面板，只留下一集的提示
+    LaunchedEffect(showingUpNext) {
+        if (showingUpNext) {
+            controlsVisible = false
+            panelVisible = false
+            scrubTarget = null
+            exitArmed = false
+        }
+    }
+    LaunchedEffect(controlsVisible, panelVisible, state.error, showingUpNext) {
         // 等一帧，让控件先挂上焦点请求器
         withFrameNanos { }
         when {
             state.error != null -> Unit
+            showingUpNext -> playNextFocus.tryRequestFocus()
             controlsVisible -> seekBarFocus.tryRequestFocus()
             !panelVisible -> rootFocus.tryRequestFocus()
         }
@@ -310,7 +329,7 @@ private fun BoxScope.PlaybackContent(
 
     fun onBack() {
         when {
-            state.error != null -> onExit()
+            state.error != null || showingUpNext -> onExit()
             panelVisible -> panelVisible = false
             scrubTarget != null -> scrubTarget = null
             controlsVisible -> controlsVisible = false
@@ -334,12 +353,12 @@ private fun BoxScope.PlaybackContent(
                         if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
                         true
                     }
-                    else -> state.error == null && onMediaKey(event)
+                    else -> state.error == null && !showingUpNext && onMediaKey(event)
                 }
             }
             .onKeyEvent { event ->
                 // 控制栏和面板收起时，方向键和确认键由这里处理
-                if (controlsVisible || panelVisible || state.error != null) return@onKeyEvent false
+                if (controlsVisible || panelVisible || state.error != null || showingUpNext) return@onKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -405,7 +424,57 @@ private fun BoxScope.PlaybackContent(
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
             }
         }
+        state.upNext?.let {
+            UpNextPanel(
+                upNext = it,
+                playNowFocus = playNextFocus,
+                onPlayNow = onPlayNext,
+                onExit = onExit,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
+        }
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
+    }
+}
+
+/** 一集播完后的倒数：下一集是哪一集，马上播或者退出。 */
+@Composable
+private fun UpNextPanel(
+    upNext: UpNext,
+    playNowFocus: FocusRequester,
+    onPlayNow: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val episode = upNext.episode
+    Column(
+        modifier = modifier
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
+            .widthIn(max = 520.dp)
+            .background(KoiTheme.colors.playerPanel, RoundedCornerShape(12.dp))
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.player_up_next_countdown, upNext.secondsLeft),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = listOfNotNull(episodeCode(episode), episode.name.takeIf { it.isNotBlank() }).joinToString("·"),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(onClick = onPlayNow, modifier = Modifier.focusRequester(playNowFocus)) {
+                Text(stringResource(R.string.player_play_now))
+            }
+            Button(onClick = onExit) { Text(stringResource(R.string.player_back)) }
+        }
     }
 }
 

@@ -17,7 +17,9 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -52,6 +54,7 @@ import androidx.media3.common.MediaItem as Media3Item
 
 /**
  * 播放一个条目：从服务器直接拉原文件，按请求选好音轨和字幕，并向服务器报告播放进度。
+ * 剧集的一集播完后倒数几秒自动播放下一集，音轨和字幕照着这一集的选。
  *
  * 播放器跟着 ViewModel 走，页面重建时不会中断；退出时在应用级作用域里报告播放结束，
  * 页面已经关闭也能报告完。
@@ -86,8 +89,17 @@ class PlayerViewModel @AssistedInject constructor(
     private var source: PlaybackSource? = null
     private var itemId: String? = null
 
-    /** 一次播放的标识，开始、进度和结束报告都带上它。 */
-    private val playSessionId = UUID.randomUUID().toString()
+    /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
+    private var target: PlaybackRequest = request
+    private var carry: TrackPreference? = null
+
+    /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
+    private var playSessionId = UUID.randomUUID().toString()
+
+    /** 这一集之后的一集，开始播放时就去找好；不是剧集或者已经是最后一集时为 null。 */
+    private var nextEpisode: MediaItem? = null
+    private var nextEpisodeJob: Job? = null
+    private var upNextJob: Job? = null
 
     /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
     private var started = false
@@ -107,7 +119,7 @@ class PlayerViewModel @AssistedInject constructor(
                     started = true
                     report(PlaybackService::reportStart)
                 }
-                Player.STATE_ENDED -> _uiState.value = PlayerUiState.Finished
+                Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
             }
         }
@@ -129,7 +141,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     init {
-        load()
+        load(request, carry = null)
     }
 
     fun retry() {
@@ -137,7 +149,7 @@ class PlayerViewModel @AssistedInject constructor(
         val source = source
         val itemId = itemId
         if (old == null || source == null || itemId == null) {
-            load()
+            load(target, carry)
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
@@ -160,7 +172,21 @@ class PlayerViewModel @AssistedInject constructor(
     /** [index] 为 null 时关闭字幕。 */
     fun selectSubtitle(index: Int?) = applySubtitle(index)
 
-    private fun load() {
+    /** 立即播放下一集，不等倒数。 */
+    fun playNext() {
+        val next = nextEpisode ?: return
+        upNextJob?.cancel()
+        upNextJob = null
+        val carry = currentTrackPreference()
+        // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
+        releaseCurrent()
+        load(PlaybackRequest(itemId = next.id, startPositionMillis = next.resumePositionMillis ?: 0), carry)
+    }
+
+    /** [carry] 是上一集用的音轨和字幕，[target] 没有指定时照着选。 */
+    private fun load(target: PlaybackRequest, carry: TrackPreference?) {
+        this.target = target
+        this.carry = carry
         _uiState.value = PlayerUiState.Loading
         viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -168,8 +194,8 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
                 return@launch
             }
-            when (val result = libraryService.itemDetail(session, request.itemId)) {
-                is ServerResult.Success -> start(session, result.value)
+            when (val result = libraryService.itemDetail(session, target.itemId)) {
+                is ServerResult.Success -> start(session, result.value, target, carry)
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     expireSession()
                 } else {
@@ -179,17 +205,21 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    private fun start(session: Session, detail: ItemDetail) {
-        val version = detail.versions.firstOrNull { it.id == request.mediaSourceId } ?: detail.versions.firstOrNull()
+    private fun start(session: Session, detail: ItemDetail, target: PlaybackRequest, carry: TrackPreference?) {
+        val version = detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull()
         if (version == null) {
             _uiState.value = PlayerUiState.Failed(PlayerError.NoMedia)
             return
         }
         this.session = session
         this.version = version
-        wantedAudio = request.audioStreamIndex ?: version.initialAudio()
-        wantedSubtitle = when (val index = request.subtitleStreamIndex) {
-            null -> version.initialSubtitle()
+        wantedAudio = target.audioStreamIndex ?: carry?.audioIn(version) ?: version.initialAudio()
+        wantedSubtitle = when (val index = target.subtitleStreamIndex) {
+            null -> when (val choice = carry?.subtitleIn(version)) {
+                SubtitleChoice.Off -> null
+                is SubtitleChoice.Track -> choice.index
+                SubtitleChoice.Default, null -> version.initialSubtitle()
+            }
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
@@ -197,18 +227,67 @@ class PlayerViewModel @AssistedInject constructor(
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         this.source = source
         this.itemId = detail.item.id
-        startPlayer(source, detail.item.id, request.startPositionMillis)
+        playSessionId = UUID.randomUUID().toString()
+        startPlayer(source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
             audioOptions = audioOptions(version, trackMatch),
             subtitleOptions = subtitleOptions(version, trackMatch),
         )
-        progressJob = viewModelScope.launch {
-            while (isActive) {
-                delay(PROGRESS_INTERVAL_MS)
-                if (started && exoPlayer?.isPlaying == true) report(PlaybackService::reportProgress)
+        findNextEpisode(session, detail.item)
+        if (progressJob == null) {
+            progressJob = viewModelScope.launch {
+                while (isActive) {
+                    delay(PROGRESS_INTERVAL_MS)
+                    if (started && exoPlayer?.isPlaying == true) report(PlaybackService::reportProgress)
+                }
             }
         }
+    }
+
+    /** 找不到下一集（出错、令牌失效）时当作没有下一集，播完就退出；令牌失效由播放请求去发现。 */
+    private fun findNextEpisode(session: Session, item: MediaItem) {
+        nextEpisodeJob?.cancel()
+        nextEpisode = null
+        val seriesId = item.seriesId
+        if (item.type != MediaType.EPISODE || seriesId == null) return
+        nextEpisodeJob = viewModelScope.launch {
+            nextEpisode = (libraryService.nextEpisode(session, seriesId, item.id) as? ServerResult.Success)?.value
+        }
+    }
+
+    /** 播完了：有下一集就倒数后自动播放，没有就退出。 */
+    private fun onEnded() {
+        if (_uiState.value !is PlayerUiState.Ready) {
+            _uiState.value = PlayerUiState.Finished
+            return
+        }
+        if (upNextJob?.isActive == true) return
+        upNextJob = viewModelScope.launch {
+            // 片子很短或者服务器慢时，播完了可能还没找到下一集，等它找完
+            nextEpisodeJob?.join()
+            val next = nextEpisode
+            if (next == null) {
+                _uiState.value = PlayerUiState.Finished
+                return@launch
+            }
+            for (seconds in UP_NEXT_COUNTDOWN_SECONDS downTo 1) {
+                updateReady { it.copy(upNext = UpNext(next, seconds)) }
+                delay(1_000)
+            }
+            playNext()
+        }
+    }
+
+    /** 这一集最后用的音轨和字幕。 */
+    private fun currentTrackPreference(): TrackPreference? {
+        val version = version ?: return null
+        val ready = _uiState.value as? PlayerUiState.Ready ?: return null
+        return TrackPreference(
+            audio = version.audioTracks.firstOrNull { it.index == ready.selectedAudio },
+            subtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle },
+            subtitlesOff = ready.selectedSubtitle == null && version.subtitleTracks.isNotEmpty(),
+        )
     }
 
     /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
@@ -302,9 +381,10 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun currentReport(positionMillis: Long, isPaused: Boolean): PlaybackReport? {
         val version = version ?: return null
+        val itemId = itemId ?: return null
         val ready = _uiState.value as? PlayerUiState.Ready
         return PlaybackReport(
-            itemId = request.itemId,
+            itemId = itemId,
             mediaSourceId = version.id,
             playSessionId = playSessionId,
             positionMillis = positionMillis,
@@ -328,6 +408,11 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         progressJob?.cancel()
+        releaseCurrent()
+    }
+
+    /** 结束这一集：放掉播放器，在应用级作用域里报告播放结束，页面关了也能报告完。 */
+    private fun releaseCurrent() {
         val playback = _playback.value ?: return
         val player = playback.player
         // 播完时报告片长，服务器据此标记为已看
@@ -342,10 +427,12 @@ class PlayerViewModel @AssistedInject constructor(
         _playback.value = null
 
         val session = session
-        if (started && session != null && report != null) {
+        val wasStarted = started
+        started = false
+        if (wasStarted && session != null && report != null) {
             applicationScope.launch {
                 playbackService.reportStopped(session, report)
-                playbackEvents.onPlaybackStopped(request.itemId)
+                playbackEvents.onPlaybackStopped(report.itemId)
             }
         }
     }
@@ -353,6 +440,9 @@ class PlayerViewModel @AssistedInject constructor(
     private companion object {
         /** Jellyfin 网页端也是大约 10 秒报告一次。 */
         const val PROGRESS_INTERVAL_MS = 10_000L
+
+        /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
+        const val UP_NEXT_COUNTDOWN_SECONDS = 10
         const val HTTP_UNAUTHORIZED = 401
     }
 }

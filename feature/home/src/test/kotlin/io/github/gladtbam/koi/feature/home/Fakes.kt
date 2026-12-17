@@ -78,6 +78,8 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("首页用不到")
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
         error("首页用不到")
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("首页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("首页用不到")
 }
 

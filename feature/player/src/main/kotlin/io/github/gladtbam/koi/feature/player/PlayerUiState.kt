@@ -27,6 +27,8 @@ sealed interface PlayerUiState {
         val selectedSubtitle: Int? = null,
         /** 播放中出错；可以从出错的位置重试。 */
         val error: PlayerError? = null,
+        /** 这一集播完了，正在倒数自动播放下一集。 */
+        val upNext: UpNext? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -48,6 +50,9 @@ data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
 /** 当前字幕该用的地区字形；没有字幕或判断不出来时为 null。 */
 internal fun PlayerUiState.Ready.subtitleVariant(): CjkVariant? =
     subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track?.cjkVariant()
+
+/** [secondsLeft] 秒后自动播放下一集 [episode]。 */
+data class UpNext(val episode: MediaItem, val secondsLeft: Int)
 
 sealed interface PlayerError {
     data class Load(val error: ServerError) : PlayerError

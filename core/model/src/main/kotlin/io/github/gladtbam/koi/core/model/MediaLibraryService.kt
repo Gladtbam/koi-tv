@@ -44,4 +44,10 @@ interface MediaLibraryService {
 
     /** 这部剧接下来该看的一集：最近看的那集没看完就是它，否则是看完的集之后的下一集；没有时为 null。 */
     suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?>
+
+    /**
+     * 剧集 [seriesId] 里 [episodeId] 之后的一集，按服务器排的顺序（跨季；特别篇放在服务器排的位置）。
+     * 已经是最后一集时为 null。
+     */
+    suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?>
 }

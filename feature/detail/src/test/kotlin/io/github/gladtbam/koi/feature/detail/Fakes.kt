@@ -99,6 +99,8 @@ class FakeMediaLibraryService : MediaLibraryService {
         details[itemId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
 
     override suspend fun seasons(session: Session, seriesId: String) = seasons
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("详情页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String) = nextUp
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> {
         episodesRequested += seasonId
