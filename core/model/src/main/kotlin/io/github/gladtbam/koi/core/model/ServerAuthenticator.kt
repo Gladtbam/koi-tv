@@ -1,0 +1,79 @@
+package io.github.gladtbam.koi.core.model
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * 连接和登录服务器。
+ *
+ * 界面只依赖这个接口，Jellyfin 和以后的 Emby 各自实现一份。
+ */
+interface ServerAuthenticator {
+
+    /** 在局域网里广播查找服务器，每找到一台就发出一次，搜索结束后 Flow 完成。 */
+    fun discoverLocalServers(): Flow<DiscoveredServer>
+
+    /** 按用户输入的地址找到可用的服务器。地址可以省略协议和端口。 */
+    suspend fun connect(address: String): ServerResult<ServerInfo>
+
+    /** 用用户名和密码登录。密码可以为空。 */
+    suspend fun authenticateByName(
+        server: ServerInfo,
+        username: String,
+        password: String,
+    ): ServerResult<Session>
+
+    /** 服务器是否开启了快速连接。查询失败时按未开启处理。 */
+    suspend fun isQuickConnectEnabled(server: ServerInfo): Boolean
+
+    /**
+     * 发起快速连接，等用户在另一台已登录的设备上批准。
+     *
+     * 代码过期后自动换新代码继续等，直到授权成功或失败；不再需要时取消收集即可。
+     */
+    fun quickConnect(server: ServerInfo): Flow<QuickConnectState>
+
+    /** 通知服务器注销这个会话，让令牌失效。网络不通时直接放弃，不抛异常。 */
+    suspend fun logout(session: Session)
+}
+
+/** 调用服务器接口的结果。失败时只带界面需要的原因，不带异常。 */
+sealed interface ServerResult<out T> {
+    data class Success<T>(val value: T) : ServerResult<T>
+    data class Failure(val error: ServerError) : ServerResult<Nothing>
+}
+
+/** 连接或登录失败的原因，界面按它显示提示。 */
+enum class ServerError {
+    /** 输入的不是合法地址。 */
+    INVALID_ADDRESS,
+
+    /** 连不上：地址写错、服务器没启动或网络不通。 */
+    UNREACHABLE,
+
+    /** HTTPS 证书无法验证。 */
+    SECURE_CONNECTION_FAILED,
+
+    /** 地址能访问，但不是支持的媒体服务器。 */
+    NOT_A_SERVER,
+
+    /** 服务器版本太旧，客户端不支持。 */
+    UNSUPPORTED_VERSION,
+
+    /** 用户名或密码错误。 */
+    INVALID_CREDENTIALS,
+
+    /** 服务器没有开启快速连接。 */
+    QUICK_CONNECT_DISABLED,
+
+    UNKNOWN,
+}
+
+/** 快速连接的进度。 */
+sealed interface QuickConnectState {
+    /** 等用户在另一台设备上输入这个代码。代码过期后会发出新代码。 */
+    data class WaitingForApproval(val code: String) : QuickConnectState
+
+    data class Authorized(val session: Session) : QuickConnectState
+
+    data class Failed(val error: ServerError) : QuickConnectState
+}

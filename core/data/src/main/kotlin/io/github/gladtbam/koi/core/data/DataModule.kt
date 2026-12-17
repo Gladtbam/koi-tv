@@ -1,0 +1,29 @@
+package io.github.gladtbam.koi.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.dataStoreFile
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DataModule {
+
+    @Provides
+    @Singleton
+    fun sessionRepository(@ApplicationContext context: Context): SessionRepository =
+        DataStoreSessionRepository(
+            DataStoreFactory.create(
+                serializer = StoredSessionsSerializer,
+                // 文件损坏时当作没有登录，不让应用启动崩溃
+                corruptionHandler = ReplaceFileCorruptionHandler { StoredSessions() },
+                produceFile = { context.dataStoreFile("sessions.json") },
+            ),
+        )
+}

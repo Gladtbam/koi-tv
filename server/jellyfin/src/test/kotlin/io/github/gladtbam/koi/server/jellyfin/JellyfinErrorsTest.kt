@@ -1,0 +1,72 @@
+package io.github.gladtbam.koi.server.jellyfin
+
+import io.github.gladtbam.koi.core.model.ServerError
+import java.io.IOException
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.exception.SecureConnectionException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
+import org.jellyfin.sdk.discovery.RecommendedServerIssue
+import org.jellyfin.sdk.model.ServerVersion
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class JellyfinErrorsTest {
+
+    @Test
+    fun `登录时 401 表示密码错误`() {
+        assertEquals(ServerError.INVALID_CREDENTIALS, InvalidStatusException(401).toServerError())
+    }
+
+    @Test
+    fun `发起快速连接时 401 表示功能没开启`() {
+        assertEquals(
+            ServerError.QUICK_CONNECT_DISABLED,
+            InvalidStatusException(401).toServerError(unauthorized = ServerError.QUICK_CONNECT_DISABLED),
+        )
+    }
+
+    @Test
+    fun `网络层错误算作连不上`() {
+        assertEquals(ServerError.UNREACHABLE, TimeoutException().toServerError())
+        assertEquals(ServerError.UNREACHABLE, ApiClientException("连接被拒绝", IOException()).toServerError())
+    }
+
+    @Test
+    fun `证书错误单独提示`() {
+        assertEquals(ServerError.SECURE_CONNECTION_FAILED, SecureConnectionException().toServerError())
+    }
+
+    @Test
+    fun `有候选地址连上了服务器时优先报告它的问题`() {
+        val issues = listOf(
+            RecommendedServerIssue.ServerUnreachable(TimeoutException()),
+            RecommendedServerIssue.UnsupportedServerVersion(ServerVersion(10, 8, 0)),
+            RecommendedServerIssue.SecureConnectionFailed(SecureConnectionException()),
+        )
+        assertEquals(ServerError.UNSUPPORTED_VERSION, issues.toServerError())
+    }
+
+    @Test
+    fun `其他网站的地址算作不是服务器`() {
+        val issues = listOf(
+            RecommendedServerIssue.ServerUnreachable(TimeoutException()),
+            RecommendedServerIssue.InvalidProductName("Emby Server"),
+        )
+        assertEquals(ServerError.NOT_A_SERVER, issues.toServerError())
+    }
+
+    @Test
+    fun `所有候选地址都连不上`() {
+        val issues = listOf(
+            RecommendedServerIssue.ServerUnreachable(TimeoutException()),
+            RecommendedServerIssue.MissingSystemInfo(ApiClientException("连接被拒绝", IOException())),
+        )
+        assertEquals(ServerError.UNREACHABLE, issues.toServerError())
+    }
+
+    @Test
+    fun `没有任何候选地址时算作连不上`() {
+        assertEquals(ServerError.UNREACHABLE, emptyList<RecommendedServerIssue>().toServerError())
+    }
+}

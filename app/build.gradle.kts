@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.koi.android.application)
     alias(libs.plugins.koi.android.compose)
     alias(libs.plugins.koi.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -31,11 +32,22 @@ android {
 }
 
 dependencies {
+    implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
+    implementation(projects.feature.login)
     implementation(projects.player.engine)
     implementation(projects.server.jellyfin)
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.kotlinx.serialization.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

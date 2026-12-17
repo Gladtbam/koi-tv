@@ -9,9 +9,19 @@ import org.jellyfin.sdk.model.ClientInfo
 object KoiJellyfin {
     const val CLIENT_NAME = "Koi"
 
-    fun create(context: Context, appVersion: String): Jellyfin = createJellyfin {
-        clientInfo = ClientInfo(name = CLIENT_NAME, version = appVersion)
-        // 传入 Context 后，SDK 会自动生成设备名和设备 ID
-        this.context = context.applicationContext
+    /*
+     * SDK 用 kotlin-logging 打日志，它在 Android 上默认交给 slf4j。应用里没有 slf4j，
+     * 不设这个开关的话，SDK 第一次打日志就会因为找不到类而崩溃。
+     * 必须在 kotlin-logging 第一次被用到之前设置，所以放在创建 SDK 之前。
+     */
+    private const val ANDROID_NATIVE_LOGGING = "kotlin-logging-to-android-native"
+
+    fun create(context: Context, appVersion: String): Jellyfin {
+        System.setProperty(ANDROID_NATIVE_LOGGING, "true")
+        return createJellyfin {
+            clientInfo = ClientInfo(name = CLIENT_NAME, version = appVersion)
+            // 传入 Context 后，SDK 会自动生成设备名和设备 ID
+            this.context = context.applicationContext
+        }
     }
 }
