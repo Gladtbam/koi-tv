@@ -1,0 +1,76 @@
+package io.github.gladtbam.koi.core.model
+
+/** 媒体条目的类型，只区分界面上需要区别对待的几种。 */
+enum class MediaType {
+    MOVIE,
+    SERIES,
+    SEASON,
+    EPISODE,
+    VIDEO,
+    FOLDER,
+    OTHER,
+}
+
+/** 媒体库的内容类型。 */
+enum class LibraryType {
+    MOVIES,
+    TV_SHOWS,
+    HOME_VIDEOS,
+    MUSIC_VIDEOS,
+
+    /** 没有指定类型的混合内容库。 */
+    MIXED,
+    MUSIC,
+    BOOKS,
+    PHOTOS,
+    LIVE_TV,
+    PLAYLISTS,
+    COLLECTIONS,
+    OTHER,
+    ;
+
+    /** 是否是视频库。Koi 是视频播放器，首页只为视频库显示“最近添加”。 */
+    val isVideo: Boolean
+        get() = this == MOVIES || this == TV_SHOWS || this == HOME_VIDEOS || this == MUSIC_VIDEOS || this == MIXED
+}
+
+/**
+ * 服务器上的一张图片。
+ *
+ * [url] 不带尺寸参数，图片加载层会按实际显示尺寸补上 `maxWidth`，让服务器只传刚好够用的分辨率。
+ */
+data class ItemImage(
+    val url: String,
+    /** 图片还没加载出来时显示的模糊预览。 */
+    val blurHash: String?,
+)
+
+/** 媒体库里的一个条目：电影、剧集、季、单集或视频。 */
+data class MediaItem(
+    val id: String,
+    val type: MediaType,
+    val name: String,
+    val seriesName: String? = null,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val productionYear: Int? = null,
+    val runTimeMillis: Long? = null,
+    /** 播放进度，0 到 1；没开始看时为 null。 */
+    val progress: Float? = null,
+    val played: Boolean = false,
+    /** 剧集或季里还没看的集数。 */
+    val unplayedCount: Int? = null,
+    /** 竖版海报，2:3。 */
+    val poster: ItemImage? = null,
+    /** 横版缩略图，16:9。 */
+    val thumb: ItemImage? = null,
+)
+
+/** 用户可以访问的一个媒体库。 */
+data class MediaLibrary(
+    val id: String,
+    val name: String,
+    val type: LibraryType,
+    /** 媒体库封面，一般是 16:9。 */
+    val image: ItemImage?,
+)

@@ -21,23 +21,18 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
+import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
-import io.github.gladtbam.koi.player.engine.DeviceTier
-import io.github.gladtbam.koi.ui.home.HomeScreen
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
 private const val TRANSITION_MILLIS = 150
 
 @Composable
-fun KoiApp(
-    versionName: String,
-    deviceTier: DeviceTier,
-    viewModel: MainViewModel = hiltViewModel(),
-) {
+fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val root: NavKey? = when (authState) {
         AuthState.LOADING -> null
@@ -49,12 +44,12 @@ fun KoiApp(
         Surface(modifier = Modifier.fillMaxSize()) {}
     } else {
         // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净
-        KoiNavigation(root = root, versionName = versionName, deviceTier = deviceTier)
+        KoiNavigation(root = root)
     }
 }
 
 @Composable
-private fun KoiNavigation(root: NavKey, versionName: String, deviceTier: DeviceTier) {
+private fun KoiNavigation(root: NavKey) {
     val backStack = rememberNavBackStack(root)
 
     // 登录或退出登录后整个返回栈换成新的起点，按返回键不会回到登录页或已退出的页面
@@ -81,7 +76,10 @@ private fun KoiNavigation(root: NavKey, versionName: String, deviceTier: DeviceT
                 ServerSelectScreen(onServerConnected = { server -> backStack.add(LoginKey(server)) })
             }
             entry<LoginKey> { key -> LoginScreen(server = key.server) }
-            entry<HomeKey> { HomeScreen(versionName = versionName, deviceTier = deviceTier) }
+            entry<HomeKey> {
+                // 详情页和媒体库页还没做，点击先不响应
+                HomeScreen(onItemClick = {}, onLibraryClick = {})
+            }
         },
     )
 }

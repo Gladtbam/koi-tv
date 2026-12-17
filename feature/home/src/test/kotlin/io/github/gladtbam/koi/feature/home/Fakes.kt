@@ -1,0 +1,96 @@
+package io.github.gladtbam.koi.feature.home
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+val testSession = Session(
+    server = ServerInfo(
+        id = "server-1",
+        name = "家里的 NAS",
+        version = "12.0.0",
+        type = ServerType.JELLYFIN,
+        baseUrl = "http://192.168.1.10:8096",
+    ),
+    userId = "user-1",
+    userName = "小明",
+    accessToken = "token-1",
+)
+
+val movies = MediaLibrary(id = "movies", name = "电影", type = LibraryType.MOVIES, image = null)
+val shows = MediaLibrary(id = "shows", name = "动画", type = LibraryType.TV_SHOWS, image = null)
+val music = MediaLibrary(id = "music", name = "音乐", type = LibraryType.MUSIC, image = null)
+
+fun item(id: String, type: MediaType = MediaType.MOVIE) = MediaItem(id = id, type = type, name = "条目 $id")
+
+class FakeMediaLibraryService : MediaLibraryService {
+    var libraries: ServerResult<List<MediaLibrary>> = ServerResult.Success(listOf(movies, shows))
+    var resume: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+    var nextUp: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+    val latest = mutableMapOf<String, ServerResult<List<MediaItem>>>()
+
+    /** 请求过“最近添加”的媒体库。 */
+    val latestRequested = mutableListOf<String>()
+
+    override suspend fun libraries(session: Session) = libraries
+    override suspend fun resumeItems(session: Session, limit: Int) = resume
+    override suspend fun nextUp(session: Session, limit: Int) = nextUp
+    override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> {
+        latestRequested += library.id
+        return latest[library.id] ?: ServerResult.Success(emptyList())
+    }
+}
+
+class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {
+    override val activeSession = MutableStateFlow(initial)
+    override suspend fun setActive(session: Session) {
+        activeSession.value = session
+    }
+
+    override suspend fun clearActive() {
+        activeSession.value = null
+    }
+}
+
+class FakeServerAuthenticator : ServerAuthenticator {
+    val loggedOut = mutableListOf<Session>()
+
+    override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
+    override suspend fun connect(address: String): ServerResult<ServerInfo> = error("首页用不到")
+    override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
+        error("首页用不到")
+    override suspend fun isQuickConnectEnabled(server: ServerInfo) = false
+    override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = emptyFlow()
+    override suspend fun logout(session: Session) {
+        loggedOut += session
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MainDispatcherRule(
+    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
+) : TestWatcher() {
+    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
+    override fun finished(description: Description) = Dispatchers.resetMain()
+}

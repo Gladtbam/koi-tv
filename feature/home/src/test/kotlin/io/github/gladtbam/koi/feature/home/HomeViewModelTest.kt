@@ -1,0 +1,104 @@
+package io.github.gladtbam.koi.feature.home
+
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class HomeViewModelTest {
+
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val service = FakeMediaLibraryService()
+    private val sessions = FakeSessionRepository()
+    private val authenticator = FakeServerAuthenticator()
+
+    private fun viewModel() = HomeViewModel(sessions, service, authenticator)
+
+    private fun HomeViewModel.rows(): List<HomeRow> =
+        (uiState.value.content as HomeContent.Rows).rows
+
+    @Test
+    fun `按固定顺序排列各行，空的行不显示`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.libraries = ServerResult.Success(listOf(movies, shows, music))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
+
+        val viewModel = viewModel()
+
+        assertEquals(
+            listOf("resume", "libraries", "latest-movies", "latest-shows"),
+            viewModel.rows().map { it.key },
+        )
+        assertEquals("小明", viewModel.uiState.value.userName)
+        assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
+    }
+
+    @Test
+    fun `只为视频库请求最近添加`() = runTest {
+        service.libraries = ServerResult.Success(listOf(movies, music))
+        viewModel()
+        assertEquals(listOf(movies.id), service.latestRequested)
+    }
+
+    @Test
+    fun `同一行里重复的条目只保留一个`() = runTest {
+        service.nextUp = ServerResult.Success(listOf(item("e1"), item("e1"), item("e2")))
+        val row = viewModel().rows().first() as HomeRow.Items
+        assertEquals(listOf("e1", "e2"), row.items.map { it.id })
+    }
+
+    @Test
+    fun `媒体库读取失败时整页显示错误，重试成功后显示内容`() = runTest {
+        service.libraries = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel()
+        assertEquals(HomeContent.Error(ServerError.UNREACHABLE), viewModel.uiState.value.content)
+
+        service.libraries = ServerResult.Success(listOf(movies))
+        viewModel.refresh()
+        assertTrue(viewModel.uiState.value.content is HomeContent.Rows)
+    }
+
+    @Test
+    fun `其他行读取失败时只是不显示那一行`() = runTest {
+        service.resume = ServerResult.Failure(ServerError.UNREACHABLE)
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        assertEquals(listOf("libraries", "latest-movies"), viewModel().rows().map { it.key })
+    }
+
+    @Test
+    fun `没有媒体库时显示空状态`() = runTest {
+        service.libraries = ServerResult.Success(emptyList())
+        assertEquals(HomeContent.Empty, viewModel().uiState.value.content)
+    }
+
+    @Test
+    fun `令牌失效时删掉本地会话`() = runTest {
+        service.nextUp = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        viewModel()
+        assertNull(sessions.activeSession.value)
+    }
+
+    @Test
+    fun `读取媒体库时发现令牌失效也删掉本地会话`() = runTest {
+        service.libraries = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        viewModel()
+        assertNull(sessions.activeSession.value)
+    }
+
+    @Test
+    fun `退出登录时通知服务器并删掉本地会话`() = runTest {
+        val viewModel = viewModel()
+        viewModel.logout()
+        assertEquals(listOf(testSession), authenticator.loggedOut)
+        assertNull(sessions.activeSession.value)
+        assertTrue(viewModel.uiState.value.loggingOut)
+    }
+}

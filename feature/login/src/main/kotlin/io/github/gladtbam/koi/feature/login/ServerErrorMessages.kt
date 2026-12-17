@@ -12,5 +12,6 @@ internal fun ServerError.messageRes(): Int = when (this) {
     ServerError.UNSUPPORTED_VERSION -> R.string.login_error_unsupported_version
     ServerError.INVALID_CREDENTIALS -> R.string.login_error_invalid_credentials
     ServerError.QUICK_CONNECT_DISABLED -> R.string.login_error_quick_connect_disabled
+    ServerError.SESSION_EXPIRED -> R.string.login_error_session_expired
     ServerError.UNKNOWN -> R.string.login_error_unknown
 }

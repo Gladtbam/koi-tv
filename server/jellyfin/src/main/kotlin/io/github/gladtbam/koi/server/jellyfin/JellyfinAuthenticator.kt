@@ -11,7 +11,6 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -48,18 +47,18 @@ class JellyfinAuthenticator @Inject constructor(
             .flowOn(Dispatchers.IO)
 
     override suspend fun connect(address: String): ServerResult<ServerInfo> = withContext(Dispatchers.IO) {
-        callServer {
+        callJellyfin(TAG) {
             val candidates = jellyfin.discovery.getRecommendedServers(address.trim())
             // 无法解析的地址不会抛异常，只是得不到任何候选地址
-            if (candidates.isEmpty()) return@callServer ServerResult.Failure(ServerError.INVALID_ADDRESS)
+            if (candidates.isEmpty()) return@callJellyfin ServerResult.Failure(ServerError.INVALID_ADDRESS)
             // SDK 会把地址补全成多个候选（http/https、默认端口），选评分最高、响应最快的
             val best = candidates
                 .filter { it.score != RecommendedServerInfoScore.BAD }
                 .minWithOrNull(compareBy({ it.score.ordinal }, { it.responseTime }))
-                ?: return@callServer ServerResult.Failure(candidates.flatMap { it.issues }.toServerError())
+                ?: return@callJellyfin ServerResult.Failure(candidates.flatMap { it.issues }.toServerError())
 
             val systemInfo = best.systemInfo.getOrNull()
-                ?: return@callServer ServerResult.Failure(ServerError.NOT_A_SERVER)
+                ?: return@callJellyfin ServerResult.Failure(ServerError.NOT_A_SERVER)
             ServerResult.Success(
                 ServerInfo(
                     id = systemInfo.id ?: best.address,
@@ -77,7 +76,7 @@ class JellyfinAuthenticator @Inject constructor(
         username: String,
         password: String,
     ): ServerResult<Session> = withContext(Dispatchers.IO) {
-        callServer {
+        callJellyfin(TAG) {
             val api = jellyfin.createApi(baseUrl = server.baseUrl)
             val result = api.authenticationApi.authenticateUserByName(username, password).content
             ServerResult.Success(result.toSession(server))
@@ -142,20 +141,6 @@ class JellyfinAuthenticator @Inject constructor(
                 }
             }
         }
-    }
-
-    /** 把 SDK 抛出的异常换成界面能显示的原因，取消协程的异常照常抛出。 */
-    private inline fun <T> callServer(block: () -> ServerResult<T>): ServerResult<T> = try {
-        block()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ApiClientException) {
-        Log.w(TAG, "调用 Jellyfin 接口失败", e)
-        ServerResult.Failure(e.toServerError())
-    } catch (e: IllegalStateException) {
-        // 服务器返回的数据缺字段
-        Log.w(TAG, "Jellyfin 返回的数据不完整", e)
-        ServerResult.Failure(ServerError.UNKNOWN)
     }
 
     private companion object {

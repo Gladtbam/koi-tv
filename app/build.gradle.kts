@@ -35,6 +35,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
+    implementation(projects.feature.home)
     implementation(projects.feature.login)
     implementation(projects.player.engine)
     implementation(projects.server.jellyfin)
@@ -46,6 +47,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.serialization.core)
 
     testImplementation(libs.junit)

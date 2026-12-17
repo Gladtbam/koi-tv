@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import kotlin.coroutines.cancellation.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -9,16 +12,44 @@ import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.discovery.RecommendedServerIssue
 
 /**
+ * 调用 Jellyfin 接口，把 SDK 抛出的异常换成界面能显示的失败原因。取消协程的异常照常抛出。
+ *
+ * 参数含义同 [toServerError]。
+ */
+internal inline fun <T> callJellyfin(
+    tag: String,
+    unauthorized: ServerError = ServerError.INVALID_CREDENTIALS,
+    notFound: ServerError = ServerError.NOT_A_SERVER,
+    block: () -> ServerResult<T>,
+): ServerResult<T> = try {
+    block()
+} catch (e: CancellationException) {
+    // CancellationException 是 IllegalStateException 的子类，必须先单独放行
+    throw e
+} catch (e: ApiClientException) {
+    Log.w(tag, "调用 Jellyfin 接口失败", e)
+    ServerResult.Failure(e.toServerError(unauthorized, notFound))
+} catch (e: IllegalStateException) {
+    // 服务器返回的数据缺少必需的字段
+    Log.w(tag, "Jellyfin 返回的数据不完整", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
+}
+
+/**
  * 把接口异常换成失败原因。
  *
- * @param unauthorized 服务器返回 401 时的含义：登录时是密码错误，发起快速连接时是功能没开启。
+ * @param unauthorized 服务器返回 401 时的含义：登录时是密码错误，发起快速连接时是功能没开启，
+ *   已登录后的请求是令牌失效。
+ * @param notFound 服务器返回 404 时的含义：连接服务器时说明这个地址上不是 Jellyfin，
+ *   已登录后的请求一般是条目不存在。
  */
 internal fun ApiClientException.toServerError(
     unauthorized: ServerError = ServerError.INVALID_CREDENTIALS,
+    notFound: ServerError = ServerError.NOT_A_SERVER,
 ): ServerError = when (this) {
     is InvalidStatusException -> when (status) {
         401 -> unauthorized
-        404 -> ServerError.NOT_A_SERVER
+        404 -> notFound
         else -> ServerError.UNKNOWN
     }
     is SecureConnectionException -> ServerError.SECURE_CONNECTION_FAILED

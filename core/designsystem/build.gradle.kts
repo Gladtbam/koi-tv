@@ -11,4 +11,6 @@ dependencies {
     api(libs.androidx.tv.material)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
+
+    testImplementation(libs.junit)
 }

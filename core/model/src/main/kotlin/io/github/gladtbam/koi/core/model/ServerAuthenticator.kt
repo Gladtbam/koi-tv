@@ -65,6 +65,9 @@ enum class ServerError {
     /** 服务器没有开启快速连接。 */
     QUICK_CONNECT_DISABLED,
 
+    /** 登录已失效：令牌被撤销或过期，需要重新登录。 */
+    SESSION_EXPIRED,
+
     UNKNOWN,
 }
 

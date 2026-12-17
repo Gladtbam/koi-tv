@@ -1,0 +1,61 @@
+package io.github.gladtbam.koi.image
+
+import android.content.Context
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.map.Mapper
+import coil3.memory.MemoryCache
+import coil3.request.Options
+import coil3.request.allowRgb565
+import coil3.request.crossfade
+import coil3.size.pxOrElse
+import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.player.engine.DeviceTier
+import okio.Path.Companion.toOkioPath
+
+/** 电视存储空间小，图片缓存设个上限。 */
+private const val DISK_CACHE_BYTES = 100L * 1024 * 1024
+
+/** 拿不到显示尺寸时向服务器要的宽度。 */
+private const val FALLBACK_WIDTH_PX = 480
+
+/** 全应用共用的图片加载器，缓存大小和画质按设备档位调整。 */
+internal object KoiImageLoader {
+
+    fun create(context: Context, tier: DeviceTier): ImageLoader = ImageLoader.Builder(context)
+        .components { add(ItemImageMapper()) }
+        .memoryCache {
+            MemoryCache.Builder()
+                .maxSizePercent(context, tier.memoryCachePercent)
+                .build()
+        }
+        .diskCache {
+            DiskCache.Builder()
+                .directory(context.cacheDir.resolve("image_cache").toOkioPath())
+                .maxSizeBytes(DISK_CACHE_BYTES)
+                .build()
+        }
+        // 低档设备不做淡入动画，用 RGB565 解码，图片占用的内存减半
+        .crossfade(tier != DeviceTier.LOW)
+        .allowRgb565(tier == DeviceTier.LOW)
+        .build()
+
+    /** 占应用可用内存的比例。 */
+    private val DeviceTier.memoryCachePercent: Double
+        get() = when (this) {
+            DeviceTier.HIGH -> 0.25
+            DeviceTier.MID -> 0.2
+            DeviceTier.LOW -> 0.15
+        }
+}
+
+/** 按图片实际显示的宽度向服务器要图，服务器缩小后再传，省流量也省解码内存。 */
+internal class ItemImageMapper : Mapper<ItemImage, String> {
+    override fun map(data: ItemImage, options: Options): String =
+        sizedImageUrl(data.url, options.size.width.pxOrElse { FALLBACK_WIDTH_PX })
+}
+
+internal fun sizedImageUrl(url: String, maxWidthPx: Int): String {
+    val separator = if ('?' in url) '&' else '?'
+    return "$url${separator}maxWidth=$maxWidthPx"
+}

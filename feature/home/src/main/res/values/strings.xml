@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title" translatable="false">Koi</string>
+    <string name="home_user_at_server">%1$s · %2$s</string>
+    <string name="home_logout">退出登录</string>
+    <string name="home_logging_out">正在退出…</string>
+
+    <!-- 内容行 -->
+    <string name="home_row_continue_watching">继续观看</string>
+    <string name="home_row_next_up">接下来</string>
+    <string name="home_row_libraries">我的媒体库</string>
+    <string name="home_row_latest">最近添加 · %1$s</string>
+
+    <!-- 卡片 -->
+    <string name="home_episode_code">第 %1$d 季第 %2$d 集</string>
+    <string name="home_episode_number">第 %1$d 集</string>
+    <string name="home_episode_with_name">%1$s · %2$s</string>
+
+    <!-- 状态 -->
+    <string name="home_loading">正在加载…</string>
+    <string name="home_empty">这台服务器上还没有你能访问的媒体库。</string>
+    <string name="home_retry">重试</string>
+    <string name="home_error_unreachable">连不上服务器。请检查网络，或者确认服务器还在运行。</string>
+    <string name="home_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
+    <string name="home_error_unknown">加载失败，请稍后再试。</string>
+</resources>

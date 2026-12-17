@@ -5,21 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.ui.KoiApp
-import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject
-    lateinit var deviceTier: DeviceTier
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             KoiTheme {
-                KoiApp(versionName = BuildConfig.VERSION_NAME, deviceTier = deviceTier)
+                KoiApp()
             }
         }
     }
