@@ -8,10 +8,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -36,9 +45,12 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.gladtbam.koi.core.ui.R as UiR
 
 @Composable
@@ -101,13 +113,24 @@ private fun HomeRows(
 ) {
     // 第一次进入时焦点在第一张卡片上，而不是顶部的按钮；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
-    RestoreFocusEffect(focusMemory, rows)
+    val listState = rememberLazyListState()
+    val anchor = rememberListAnchor(listState)
+    RestoreFocusEffect(focusMemory, rows) {
+        val index = when (val key = anchor.entryKey) {
+            null -> -1
+            HEADER_KEY -> 0
+            else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + 1 }
+        }
+        listState.scrollBackTo(index, anchor.entryOffset)
+    }
 
     LazyColumn(
+        modifier = Modifier.focusMemoryContainer(focusMemory),
+        state = listState,
         contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "header") {
+        item(key = HEADER_KEY) {
             HomeHeader(
                 userName = uiState.userName,
                 serverName = uiState.serverName,
@@ -148,6 +171,49 @@ private fun HomeRows(
         }
     }
 }
+
+private const val HEADER_KEY = "header"
+
+/** 离开首页时列表最上面那一项的 key 和偏移，[entryKey] 是这次进入页面时读到的值。 */
+private class ListAnchor(val entryKey: String?, val entryOffset: Int)
+
+/**
+ * 按 key 记住列表的位置。LazyListState 离开页面时只按序号保存位置：
+ * 离开期间上面多了几行（比如播放后多出“继续观看”），回来就会停在别的行上，
+ * 记住的卡片不在屏幕上，焦点也恢复不了。
+ */
+@Composable
+private fun rememberListAnchor(listState: LazyListState): ListAnchor {
+    var key by rememberSaveable { mutableStateOf<String?>(null) }
+    var offset by rememberSaveable { mutableIntStateOf(0) }
+    // 先读出进入时的值，之后滚动会更新保存的值
+    val anchor = remember { ListAnchor(key, offset) }
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val index = listState.firstVisibleItemIndex
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.key to
+                listState.firstVisibleItemScrollOffset
+        }.collect { (visibleKey, visibleOffset) ->
+            if (visibleKey is String) {
+                key = visibleKey
+                offset = visibleOffset
+            }
+        }
+    }
+    return anchor
+}
+
+/** 滚回 [index] 那一项，等它排好版再返回；[index] 小于 0 或已经在那里时不动。 */
+private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
+    if (index < 0 || (firstVisibleItemIndex == index && firstVisibleItemScrollOffset == offset)) return
+    scrollToItem(index, offset)
+    withTimeoutOrNull(LAYOUT_WAIT_MS) {
+        snapshotFlow { layoutInfo.visibleItemsInfo.any { it.index == index } }.first { it }
+    }
+}
+
+/** 滚动后最多等这么久让列表排好版。 */
+private const val LAYOUT_WAIT_MS = 500L
 
 @Composable
 private fun HomeHeader(

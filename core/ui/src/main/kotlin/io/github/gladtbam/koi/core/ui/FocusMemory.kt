@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -18,14 +20,21 @@ import androidx.compose.ui.focus.onFocusChanged
  * 第一次进入页面，或者那个控件已经不在了，焦点放到默认控件上。
  *
  * 用法：可以获得焦点的控件加上 [restorableFocus]，内容显示出来后调用 [RestoreFocusEffect]。
+ * 页面的外层容器加上 [focusMemoryContainer]，内容刷新时焦点还在页面上就不去动它。
  */
 @Stable
 class FocusMemory internal constructor(private val saved: MutableState<String?>) {
 
     /** 这次进入页面时要恢复的控件。进入时就定下来，之后焦点移动不改变它，免得焦点请求器在控件之间来回挂。 */
-    internal val restoreKey: String? = saved.value
+    val restoreKey: String? = saved.value
     internal val restoreRequester = FocusRequester()
     internal val defaultRequester = FocusRequester()
+
+    /** 这次进入页面后已经恢复过一次焦点。 */
+    internal var restored = false
+
+    /** 焦点在页面的外层容器里；页面没有用 [focusMemoryContainer] 时一直是 false。 */
+    internal var containerHasFocus = false
 
     internal fun onFocused(key: String) {
         saved.value = key
@@ -55,13 +64,26 @@ fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolea
         .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
         .onFocusChanged { if (it.isFocused) memory.onFocused(key) }
 
-/** 内容显示出来后恢复焦点。[key] 变化时再恢复一次，比如重新加载后内容换了一批。 */
+/** 标出页面的外层容器，让 [RestoreFocusEffect] 知道焦点是否还在页面上。 */
+fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
+    onFocusChanged { memory.containerHasFocus = it.hasFocus }
+
+/**
+ * 内容显示出来后恢复焦点。[key] 变化时（比如重新加载后内容换了一批）再恢复一次，
+ * 但焦点还在页面上时不动，免得用户正在看的地方被抢走焦点。
+ *
+ * 记住的控件在滚动列表里、还没显示出来时请求不到焦点，[beforeRestore] 先把它滚到屏幕上。
+ */
 @Composable
-fun RestoreFocusEffect(memory: FocusMemory, key: Any?) {
+fun RestoreFocusEffect(memory: FocusMemory, key: Any?, beforeRestore: suspend () -> Unit = {}) {
+    val currentBeforeRestore by rememberUpdatedState(beforeRestore)
     LaunchedEffect(memory, key) {
+        if (memory.restored && memory.containerHasFocus) return@LaunchedEffect
+        currentBeforeRestore()
         // 等一帧，让控件先排好版、挂上焦点请求器
         withFrameNanos { }
         memory.restore()
+        memory.restored = true
     }
 }
 
