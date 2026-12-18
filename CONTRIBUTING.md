@@ -22,6 +22,29 @@
 ./gradlew assembleRelease
 ```
 
+## 正式版签名
+
+正式版的签名信息从本机读取，不进仓库。每一项先找环境变量，再找 `local.properties`：
+
+| `local.properties` | 环境变量 | 说明 |
+| --- | --- | --- |
+| `koi.signing.storeFile` | `KOI_SIGNING_STORE_FILE` | 密钥库路径，可以用 `~/` 开头 |
+| `koi.signing.storePassword` | `KOI_SIGNING_STORE_PASSWORD` | 密钥库密码 |
+| `koi.signing.keyAlias` | `KOI_SIGNING_KEY_ALIAS` | 可选，默认 `koi` |
+| `koi.signing.keyPassword` | `KOI_SIGNING_KEY_PASSWORD` | 可选，默认和密钥库密码相同（PKCS12 密钥库就是这样） |
+
+- 一项都没配时，正式版照常构建，但不签名，输出 `app-release-unsigned.apk`。CI 就是这种情况。
+- 配了密钥库路径和密码时，输出签好名的 `app-release.apk`。
+- 只配了一部分，或者密钥库文件不存在时，构建直接报错，免得打出没签名的包还以为签过了。
+
+`local.properties` 和 `*.jks` 都已被 `.gitignore` 排除，但密码是明文存在 `local.properties` 里的；不想这样的话就只用环境变量。
+
+检查签名用的证书：
+
+```bash
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
 ## 调试字幕渲染
 
 调试版每 10 秒在日志里写一次 ASS 字幕层的统计：上屏和漏掉的帧数、libass 每帧的耗时、提交时离视频帧上屏还剩多少时间，以及当前的降级档位和预渲染队列。降级档位变化时也会写一条。

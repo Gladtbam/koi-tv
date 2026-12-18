@@ -1,8 +1,47 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.koi.android.application)
     alias(libs.plugins.koi.android.compose)
     alias(libs.plugins.koi.hilt)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/** 正式版的签名信息，见 CONTRIBUTING.md 的「正式版签名」。 */
+class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String)
+
+/**
+ * 每一项先找环境变量 `KOI_SIGNING_*`，再找本机 `local.properties` 里的 `koi.signing.*`。
+ * 一项都没有时返回 null，正式版不签名（CI 就是这样）；只配了一部分或密钥库文件不存在时直接报错，
+ * 免得以为签了名、实际打出来的是没签名的包。
+ */
+val releaseSigning: ReleaseSigning? = run {
+    val localProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+        .asText.orNull
+        ?.let { text -> Properties().apply { load(text.reader()) } }
+
+    fun value(key: String, env: String): String? =
+        (providers.environmentVariable(env).orNull ?: localProperties?.getProperty("koi.signing.$key"))
+            ?.trim()?.takeIf { it.isNotEmpty() }
+
+    val storePath = value("storeFile", "KOI_SIGNING_STORE_FILE")
+    val storePassword = value("storePassword", "KOI_SIGNING_STORE_PASSWORD")
+    val keyAlias = value("keyAlias", "KOI_SIGNING_KEY_ALIAS")
+    val keyPassword = value("keyPassword", "KOI_SIGNING_KEY_PASSWORD")
+    if (listOf(storePath, storePassword, keyAlias, keyPassword).all { it == null }) return@run null
+
+    if (storePath == null || storePassword == null) {
+        throw GradleException(
+            "正式版签名只配置了一部分：至少要有 koi.signing.storeFile 和 koi.signing.storePassword" +
+                "（或环境变量 KOI_SIGNING_STORE_FILE、KOI_SIGNING_STORE_PASSWORD）",
+        )
+    }
+    val home = providers.systemProperty("user.home").get()
+    val storeFile = rootProject.file(if (storePath.startsWith("~/")) home + storePath.drop(1) else storePath)
+    if (!storeFile.isFile) throw GradleException("找不到正式版签名用的密钥库：$storeFile")
+
+    // PKCS12 密钥库的密钥和密钥库共用一个密码，别名默认是 keytool 生成时用的 koi
+    ReleaseSigning(storeFile, storePassword, keyAlias ?: "koi", keyPassword ?: storePassword)
 }
 
 android {
@@ -28,6 +67,17 @@ android {
         noCompress += "ttc"
     }
 
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = releaseSigning.storeFile
+                storePassword = releaseSigning.storePassword
+                keyAlias = releaseSigning.keyAlias
+                keyPassword = releaseSigning.keyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // 调试版可以和正式版同时装在一台设备上
@@ -37,6 +87,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 }
