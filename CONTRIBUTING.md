@@ -45,6 +45,30 @@
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
+## 发版
+
+发版由 `.github/workflows/release.yml` 完成，推 `v*` 标签时触发：
+
+1. 在 `app/build.gradle.kts` 里改好 `versionCode`（加一）和 `versionName`，提交到 `main`。
+2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.1.0"` 对应 `v0.1.0`，对不上时工作流会直接失败。
+
+   ```bash
+   git tag -s v0.1.0 -m "Koi v0.1.0"
+   ```
+
+   ```bash
+   git push origin v0.1.0
+   ```
+
+3. 工作流构建签名的正式版，核对签名证书的指纹，然后建一个 Release 草稿，附上 `koi-v0.1.0.apk` 和它的 SHA-256。检查无误后在 GitHub 上手动发布。
+
+签名密钥存在仓库的 `release` 环境里，这个环境只允许 `v*` 标签使用，日常 CI 和 PR 拿不到：
+
+| Secret | 内容 |
+| --- | --- |
+| `KOI_SIGNING_KEYSTORE_BASE64` | 密钥库文件的 base64 |
+| `KOI_SIGNING_STORE_PASSWORD` | 密钥库密码 |
+
 ## 调试字幕渲染
 
 调试版每 10 秒在日志里写一次 ASS 字幕层的统计：上屏和漏掉的帧数、libass 每帧的耗时、提交时离视频帧上屏还剩多少时间，以及当前的降级档位和预渲染队列。降级档位变化时也会写一条。
