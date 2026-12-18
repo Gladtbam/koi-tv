@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.feature.library
 
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -38,33 +41,80 @@ val testSession = Session(
     accessToken = "token-1",
 )
 
-fun item(id: String, type: MediaType = MediaType.MOVIE) = MediaItem(id = id, type = type, name = "条目 $id")
+fun item(id: String, type: MediaType = MediaType.MOVIE, name: String = "条目 $id") = MediaItem(id = id, type = type, name = name)
 
 /** 一次 browse 请求的参数。 */
-data class BrowseRequest(val parentId: String, val kind: BrowseKind, val sort: BrowseSort, val startIndex: Int, val limit: Int)
+data class BrowseRequest(
+    val parentId: String,
+    val kind: BrowseKind,
+    val sort: BrowseSort,
+    val startIndex: Int,
+    val limit: Int,
+    val filter: BrowseFilter = BrowseFilter(),
+)
+
+/** 测试里的首字母：拉丁字母取大写，其他都归到 #，不用 ICU。 */
+fun testInitial(name: String): Char = name.firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#'
+
+/** 直接在当前线程建跳转栏。 */
+class DirectJumpIndexBuilder : JumpIndexBuilder() {
+    override suspend fun build(names: List<BrowseName>): JumpIndex = buildJumpIndex(names, ::testInitial)
+}
 
 /**
  * 媒体库里有 [items] 这些条目，按请求的位置切出一页返回；[failures] 里有结果时先用它代替。
- * [reportedTotal] 不为 null 时用它当作服务器报的总数。
+ * [reportedTotal] 不为 null 时用它当作服务器报的总数。[filtered] 里有这个筛选条件时用它代替 [items]。
  */
 class FakeMediaLibraryService : MediaLibraryService {
     var items: List<MediaItem> = emptyList()
+    val filtered = mutableMapOf<BrowseFilter, List<MediaItem>>()
     var reportedTotal: Int? = null
     val failures = ArrayDeque<ServerError>()
     val requests = mutableListOf<BrowseRequest>()
+
+    /** 不为 null 时 [browseNames] 返回它代替 [items] 的名称，模拟名单和内容对不上。 */
+    var names: List<BrowseName>? = null
+    var namesFailure: ServerError? = null
+    val nameRequests = mutableListOf<Pair<BrowseSort, BrowseFilter>>()
+
+    var genreList: List<Genre> = emptyList()
+    val genreFailures = ArrayDeque<ServerError>()
+    var genreRequests = 0
+
+    private fun itemsFor(filter: BrowseFilter) = filtered[filter] ?: items
 
     override suspend fun browse(
         session: Session,
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage> {
-        requests += BrowseRequest(parentId, kind, sort, startIndex, limit)
+        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter)
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
-        val page = items.drop(startIndex).take(limit)
-        return ServerResult.Success(ItemPage(page, reportedTotal ?: items.size))
+        val source = itemsFor(filter)
+        val page = source.drop(startIndex).take(limit)
+        return ServerResult.Success(ItemPage(page, reportedTotal ?: source.size))
+    }
+
+    override suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>> {
+        nameRequests += sort to filter
+        namesFailure?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) })
+    }
+
+    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> {
+        genreRequests++
+        genreFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(genreList)
     }
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("媒体库页用不到")

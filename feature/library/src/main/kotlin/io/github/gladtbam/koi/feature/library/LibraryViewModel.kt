@@ -8,12 +8,15 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import kotlinx.coroutines.Job
@@ -26,39 +29,62 @@ import kotlinx.coroutines.launch
 
 data class LibraryUiState(
     val sort: BrowseSort = BrowseSort.NAME,
+    val filter: BrowseFilter = BrowseFilter(),
+    /** 能按哪些类型筛选，按名称排好。还没读到、读取失败或者这类媒体库不按类型筛选时为 null。 */
+    val genres: List<Genre>? = null,
+    /** 字母跳转栏。只在按名称排序、内容够多时有。 */
+    val jumpIndex: JumpIndex? = null,
+    /** 字母跳转后要把焦点放上去的条目，焦点放好后清掉。 */
+    val jumpFocus: JumpFocus? = null,
     val content: LibraryContent = LibraryContent.Loading,
 )
+
+/** 字母跳转后要获得焦点的条目。[serial] 每次跳转都不同，连着跳到同一项也会再放一次焦点。 */
+data class JumpFocus(val itemId: String, val serial: Int)
 
 sealed interface LibraryContent {
     data object Loading : LibraryContent
 
-    /** 媒体库里没有 Koi 能打开的内容。 */
+    /** 媒体库里没有 Koi 能打开的内容，或者没有符合筛选条件的内容。 */
     data object Empty : LibraryContent
 
     data class Error(val error: ServerError) : LibraryContent
 
+    /**
+     * 服务器列表里从第 [startIndex] 项到第 [nextIndex] 项之前的内容。一般从头开始；
+     * 跳到后面的字母时从那一段开始读，往回滚时再读前面的。
+     */
     data class Items(
         val items: List<MediaItem>,
         /** 服务器上一共有多少项。 */
         val totalCount: Int,
+        /** 已经显示的内容从服务器列表的第几项开始。 */
+        val startIndex: Int = 0,
         /**
          * 已经从服务器读到第几项，下一页从这里开始。
-         * 读到的条目里 Koi 打不开的（音乐、图片等）不显示，所以可能比 [items] 的数量多。
+         * 读到的条目里 Koi 打不开的（音乐、图片等）不显示，所以可能比 [startIndex] 加上 [items] 的数量多。
          */
         val nextIndex: Int,
         val loadingMore: Boolean = false,
         /** 读下一页失败了；要用户点重试才再读，免得一直失败一直请求。 */
         val loadMoreFailed: Boolean = false,
+        val loadingEarlier: Boolean = false,
+        /** 读前面一页失败了，同样要用户点重试。 */
+        val loadEarlierFailed: Boolean = false,
     ) : LibraryContent {
         val hasMore: Boolean get() = nextIndex < totalCount
+        val hasEarlier: Boolean get() = startIndex > 0
     }
 }
 
+/** 这类媒体库能不能按类型筛选：电影库和剧集库的类型才有意义，按文件夹浏览时一层里的类型和整个库的对不上。 */
+internal val BrowseKind.hasGenreFilter: Boolean get() = this == BrowseKind.MOVIES || this == BrowseKind.TV_SHOWS
+
 /**
- * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序。
+ * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序、按看没看过和类型筛选，按名称排序时可以按首字母跳转。
  *
- * 快滚到底时读下一页。播放结束后在后台重新读一遍已经显示的内容，让进度和未看集数跟上；
- * 读取失败就保留原来的内容。令牌失效时删掉本地会话，应用随之回到登录流程。
+ * 快滚到底时读下一页，跳到后面的字母后往回滚时读前一页。播放结束后在后台重新读一遍已经显示的内容，
+ * 让进度和未看集数跟上；读取失败就保留原来的内容。令牌失效时删掉本地会话，应用随之回到登录流程。
  */
 @HiltViewModel(assistedFactory = LibraryViewModel.Factory::class)
 class LibraryViewModel @AssistedInject constructor(
@@ -67,6 +93,7 @@ class LibraryViewModel @AssistedInject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     playbackEvents: PlaybackEvents,
+    private val jumpIndexBuilder: JumpIndexBuilder,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -77,11 +104,15 @@ class LibraryViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow(LibraryUiState())
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
-    /** 同一时间只有一个请求：换排序会取消正在读的那一页。 */
+    /** 同一时间只读一段内容：换排序、换筛选或跳转会取消正在读的那一页。 */
     private var loadJob: Job? = null
+    private var namesJob: Job? = null
+    private var genresJob: Job? = null
+    private var jumpSerial = 0
 
     init {
         load()
+        loadGenres()
         viewModelScope.launch {
             playbackEvents.playbackStopped.collect { refreshQuietly() }
         }
@@ -93,6 +124,18 @@ class LibraryViewModel @AssistedInject constructor(
         if (sort == _uiState.value.sort) return
         _uiState.update { it.copy(sort = sort) }
         load()
+    }
+
+    fun selectPlayed(played: PlayedFilter) = setFilter(_uiState.value.filter.copy(played = played))
+
+    /** [genreId] 为 null 时不按类型筛选。 */
+    fun selectGenre(genreId: String?) = setFilter(_uiState.value.filter.copy(genreId = genreId))
+
+    fun clearFilter() = setFilter(BrowseFilter())
+
+    /** 打开筛选面板时调用：类型上次没读到就再读一次。 */
+    fun onFilterPanelOpened() {
+        if (_uiState.value.genres == null) loadGenres()
     }
 
     /** 快滚到底时调用。正在读、已经读完或者上次读失败时不动。 */
@@ -108,16 +151,76 @@ class LibraryViewModel @AssistedInject constructor(
         fetchNextPage(content)
     }
 
+    /** 快滚到顶、前面还有没读的内容时调用。正在读或者上次读失败时不动。 */
+    fun loadEarlier() {
+        val content = _uiState.value.content as? LibraryContent.Items ?: return
+        if (content.loadEarlierFailed) return
+        fetchEarlierPage(content)
+    }
+
+    /** 前一页读取失败后，用户点了重试。 */
+    fun retryLoadEarlier() {
+        val content = _uiState.value.content as? LibraryContent.Items ?: return
+        fetchEarlierPage(content)
+    }
+
+    /**
+     * 跳到 [letter] 开头的第一项。已经读到时直接把焦点放过去；没读到时从那一页开始重新读一段，
+     * 不把前面的全读一遍，上千项的媒体库跳到后面也只读一两页。
+     */
+    fun jumpTo(letter: Char) {
+        val target = _uiState.value.jumpIndex?.targets?.get(letter) ?: return
+        val content = _uiState.value.content as? LibraryContent.Items
+        if (content != null && content.items.any { it.id == target.itemId }) {
+            _uiState.update { it.copy(jumpFocus = JumpFocus(target.itemId, ++jumpSerial)) }
+            return
+        }
+        // 从整页的位置开始读：一页的数量是一行卡片数的整数倍，往回读前一页时卡片还在原来那一列
+        val start = target.serverIndex / PAGE_SIZE * PAGE_SIZE
+        fetchWindow(start, JUMP_WINDOW, focusItemId = target.itemId)
+    }
+
+    /** 跳转后焦点已经放到目标条目上。 */
+    fun onJumpFocused() {
+        _uiState.update { it.copy(jumpFocus = null) }
+    }
+
+    private fun setFilter(filter: BrowseFilter) {
+        if (filter == _uiState.value.filter) return
+        _uiState.update { it.copy(filter = filter) }
+        load()
+    }
+
+    /** 从头读第一页；按名称排序时顺带读一遍全部名称，给字母跳转栏用。 */
     private fun load() {
+        _uiState.update { it.copy(content = LibraryContent.Loading, jumpIndex = null, jumpFocus = null) }
+        loadNames()
+        fetchWindow(0, PAGE_SIZE, focusItemId = null)
+    }
+
+    /** 读服务器列表里从 [start] 开始的 [limit] 项，替换掉现在显示的内容。 */
+    private fun fetchWindow(start: Int, limit: Int, focusItemId: String?) {
         loadJob?.cancel()
         val sort = _uiState.value.sort
-        _uiState.update { it.copy(content = LibraryContent.Loading) }
+        val filter = _uiState.value.filter
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            when (val result = libraryService.browse(session, parentId, kind, sort, 0, PAGE_SIZE)) {
-                is ServerResult.Success -> _uiState.update { it.copy(content = result.value.toContent()) }
+            when (val result = libraryService.browse(session, parentId, kind, sort, filter, start, limit)) {
+                is ServerResult.Success -> {
+                    // 跳转时服务器上的内容变少了、这一段是空的：从头再读
+                    if (start > 0 && result.value.items.isEmpty()) {
+                        fetchWindow(0, PAGE_SIZE, focusItemId = null)
+                        return@launch
+                    }
+                    _uiState.update { state ->
+                        state.copy(
+                            content = result.value.toContent(start),
+                            jumpFocus = focusItemId?.let { JumpFocus(it, ++jumpSerial) },
+                        )
+                    }
+                }
                 is ServerResult.Failure -> onFailure(result.error) {
-                    _uiState.update { it.copy(content = LibraryContent.Error(result.error)) }
+                    _uiState.update { it.copy(content = LibraryContent.Error(result.error), jumpFocus = null) }
                 }
             }
         }
@@ -126,11 +229,12 @@ class LibraryViewModel @AssistedInject constructor(
     private fun fetchNextPage(content: LibraryContent.Items) {
         if (!content.hasMore || content.loadingMore || loadJob?.isActive == true) return
         val sort = _uiState.value.sort
+        val filter = _uiState.value.filter
         val start = content.nextIndex
         updateItems { it.copy(loadingMore = true, loadMoreFailed = false) }
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            when (val result = libraryService.browse(session, parentId, kind, sort, start, PAGE_SIZE)) {
+            when (val result = libraryService.browse(session, parentId, kind, sort, filter, start, PAGE_SIZE)) {
                 is ServerResult.Success -> _uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.append(result.value, start).orEmpty())
@@ -142,18 +246,43 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    /** 重新读一遍已经显示的内容，替换掉原来的；读取失败时什么都不改。 */
+    private fun fetchEarlierPage(content: LibraryContent.Items) {
+        if (!content.hasEarlier || content.loadingEarlier || loadJob?.isActive == true) return
+        val sort = _uiState.value.sort
+        val filter = _uiState.value.filter
+        val start = maxOf(0, content.startIndex - PAGE_SIZE)
+        val limit = content.startIndex - start
+        updateItems { it.copy(loadingEarlier = true, loadEarlierFailed = false) }
+        loadJob = viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            when (val result = libraryService.browse(session, parentId, kind, sort, filter, start, limit)) {
+                is ServerResult.Success -> _uiState.update { state ->
+                    val current = state.content as? LibraryContent.Items ?: return@update state
+                    state.copy(content = current.prepend(result.value, start))
+                }
+                is ServerResult.Failure -> onFailure(result.error) {
+                    updateItems { it.copy(loadingEarlier = false, loadEarlierFailed = true) }
+                }
+            }
+        }
+    }
+
+    /** 重新读一遍已经显示的那一段，替换掉原来的；读取失败时什么都不改。 */
     private fun refreshQuietly() {
         if (loadJob?.isActive == true) return
         val content = _uiState.value.content as? LibraryContent.Items ?: return
         val sort = _uiState.value.sort
+        val filter = _uiState.value.filter
+        // 按看没看过筛选时，看完的可能不再符合条件，字母跳转的名单也要跟着更新
+        if (filter.played != PlayedFilter.ALL) loadNames()
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            val limit = maxOf(content.nextIndex, PAGE_SIZE)
-            when (val result = libraryService.browse(session, parentId, kind, sort, 0, limit)) {
+            val start = content.startIndex
+            val limit = maxOf(content.nextIndex - start, PAGE_SIZE)
+            when (val result = libraryService.browse(session, parentId, kind, sort, filter, start, limit)) {
                 is ServerResult.Success -> _uiState.update { state ->
-                    if (state.sort == sort && state.content is LibraryContent.Items) {
-                        state.copy(content = result.value.toContent())
+                    if (state.sort == sort && state.filter == filter && state.content is LibraryContent.Items) {
+                        state.copy(content = result.value.toContent(start))
                     } else {
                         state
                     }
@@ -163,17 +292,47 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    private fun ItemPage.toContent(): LibraryContent =
-        LibraryContent.Items(
+    /** 按名称排序时读全部名称，建字母跳转栏；读不到就不显示跳转栏，不影响浏览。 */
+    private fun loadNames() {
+        namesJob?.cancel()
+        val sort = _uiState.value.sort
+        val filter = _uiState.value.filter
+        if (sort != BrowseSort.NAME) return
+        namesJob = viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            val result = libraryService.browseNames(session, parentId, kind, sort, filter)
+            if (result !is ServerResult.Success) return@launch
+            val names = result.value
+            val index = jumpIndexBuilder.build(names).takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
+            _uiState.update { state ->
+                if (state.sort == sort && state.filter == filter) state.copy(jumpIndex = index) else state
+            }
+        }
+    }
+
+    private fun loadGenres() {
+        if (!kind.hasGenreFilter || genresJob?.isActive == true) return
+        genresJob = viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            val result = libraryService.genres(session, parentId, kind)
+            if (result is ServerResult.Success) _uiState.update { it.copy(genres = result.value) }
+        }
+    }
+
+    private fun ItemPage.toContent(start: Int): LibraryContent {
+        val received = start + items.size
+        return LibraryContent.Items(
             items = items.filter { it.canOpen }.distinctBy { it.id },
             // 一项都没读到时以读到的为准：服务器给的总数不对，也不会一直请求下一页
-            totalCount = if (items.isEmpty()) 0 else totalCount,
-            nextIndex = items.size,
+            totalCount = if (items.isEmpty()) received else totalCount,
+            startIndex = start,
+            nextIndex = received,
         ).orEmpty()
+    }
 
-    /** 全部读完了还是没有能打开的内容，就当作空的媒体库。 */
+    /** 前后都读完了还是没有能打开的内容，就当作空的媒体库。 */
     private fun LibraryContent.Items.orEmpty(): LibraryContent =
-        if (items.isEmpty() && !hasMore) LibraryContent.Empty else this
+        if (items.isEmpty() && !hasMore && !hasEarlier) LibraryContent.Empty else this
 
     private fun LibraryContent.Items.append(page: ItemPage, start: Int): LibraryContent.Items {
         val received = start + page.items.size
@@ -185,6 +344,18 @@ class LibraryViewModel @AssistedInject constructor(
             nextIndex = received,
             loadingMore = false,
             loadMoreFailed = false,
+        )
+    }
+
+    private fun LibraryContent.Items.prepend(page: ItemPage, start: Int): LibraryContent.Items {
+        // 已经显示的条目不动，焦点和滚动位置才不会跳；前一页里和它们重复的去掉
+        val shown = items.mapTo(HashSet()) { it.id }
+        val earlier = page.items.filter { it.canOpen && it.id !in shown }.distinctBy { it.id }
+        return copy(
+            items = earlier + items,
+            startIndex = start,
+            loadingEarlier = false,
+            loadEarlierFailed = false,
         )
     }
 
@@ -201,8 +372,14 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     private companion object {
-        /** 一页 10 行海报。 */
+        /** 一页 10 行海报。60 是 1 到 6 的公倍数，一行几张卡片都能整行整行地读。 */
         const val PAGE_SIZE = 60
+
+        /** 跳转时读两页：目标在第一页里，后面至少还有一页，滚动不会马上又要读。 */
+        const val JUMP_WINDOW = PAGE_SIZE * 2
+
+        /** 少于这么多项时不显示跳转栏，大约 5 行海报，滚一滚就到了。 */
+        const val MIN_JUMP_ITEMS = 30
     }
 }
 

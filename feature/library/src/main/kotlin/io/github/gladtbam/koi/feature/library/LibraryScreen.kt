@@ -2,27 +2,47 @@ package io.github.gladtbam.koi.feature.library
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -37,10 +57,13 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterWidth
@@ -53,16 +76,40 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import kotlinx.coroutines.launch
 import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 卡片之间的间距。海报 128dp 加 16dp 间距，1080p 电视上一行正好 6 张。 */
 private val CardGap = 16.dp
 
-/** 离最后一项还有这么多项时开始读下一页，大约 3 行海报。 */
+/** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。 */
+private val JumpBarEndPadding = 16.dp
+
+/** 离最后一项（或第一项）还有这么多项时开始读下一页（或前一页），大约 3 行海报。 */
 private const val LOAD_AHEAD = 18
 
+/** 媒体库页上的操作，交给 [LibraryScreenContent]。 */
+@Stable
+internal class LibraryActions(
+    val onItemClick: (MediaItem) -> Unit,
+    val onSelectSort: (BrowseSort) -> Unit,
+    val onSelectPlayed: (PlayedFilter) -> Unit,
+    val onSelectGenre: (String?) -> Unit,
+    val onClearFilter: () -> Unit,
+    val onFilterPanelOpened: () -> Unit,
+    val onRetry: () -> Unit,
+    val onLoadMore: () -> Unit,
+    val onRetryLoadMore: () -> Unit,
+    val onLoadEarlier: () -> Unit,
+    val onRetryLoadEarlier: () -> Unit,
+    val onJump: (Char) -> Unit,
+    val onJumpFocused: () -> Unit,
+)
+
 /**
- * 媒体库页。顶部是标题、数量和排序，下面是卡片网格；合集和文件夹点进去是下一层媒体库页。
+ * 媒体库页。顶部是标题、数量、排序和筛选，下面是卡片网格，按名称排序时右边有字母跳转栏；
+ * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。
  */
@@ -79,16 +126,29 @@ fun LibraryScreen(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val actions = remember(viewModel, onItemClick) {
+        LibraryActions(
+            onItemClick = onItemClick,
+            onSelectSort = viewModel::selectSort,
+            onSelectPlayed = viewModel::selectPlayed,
+            onSelectGenre = viewModel::selectGenre,
+            onClearFilter = viewModel::clearFilter,
+            onFilterPanelOpened = viewModel::onFilterPanelOpened,
+            onRetry = viewModel::retry,
+            onLoadMore = viewModel::loadMore,
+            onRetryLoadMore = viewModel::retryLoadMore,
+            onLoadEarlier = viewModel::loadEarlier,
+            onRetryLoadEarlier = viewModel::retryLoadEarlier,
+            onJump = viewModel::jumpTo,
+            onJumpFocused = viewModel::onJumpFocused,
+        )
+    }
     LibraryScreenContent(
         uiState = uiState,
         kind = kind,
         title = title,
         landscape = landscape,
-        onItemClick = onItemClick,
-        onSelectSort = viewModel::selectSort,
-        onRetry = viewModel::retry,
-        onLoadMore = viewModel::loadMore,
-        onRetryLoadMore = viewModel::retryLoadMore,
+        actions = actions,
         modifier = modifier,
     )
 }
@@ -99,56 +159,114 @@ internal fun LibraryScreenContent(
     kind: BrowseKind,
     title: String,
     landscape: Boolean,
-    onItemClick: (MediaItem) -> Unit,
-    onSelectSort: (BrowseSort) -> Unit,
-    onRetry: () -> Unit,
-    onLoadMore: () -> Unit,
-    onRetryLoadMore: () -> Unit,
+    actions: LibraryActions,
     modifier: Modifier = Modifier,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
-    // 每种排序各记各的滚动位置：换了排序从头开始，从详情页返回时回到原来的位置
-    val gridState = key(uiState.sort) { rememberLazyGridState() }
+    // 每种排序和筛选各记各的滚动位置：换了从头开始，从详情页返回时回到原来的位置
+    val gridState = key(uiState.sort, uiState.filter) { rememberLazyGridState() }
     val content = uiState.content
+    var filterOpen by rememberSaveable { mutableStateOf(false) }
+    val filterChipFocus = remember { FocusRequester() }
+    // 焦点所在的卡片，用来在跳转栏上标出当前字母
+    // 换了排序或筛选，原来焦点所在的卡片不在这批内容里了，跳转栏先不高亮字母
+    var focusedItemId by remember(uiState.sort, uiState.filter) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
+
     if (content is LibraryContent.Items || content == LibraryContent.Empty) {
         // 换排序时焦点在排序按钮上，内容换了也不去动它
         RestoreFocusEffect(focusMemory, key = uiState.sort) {
-            val items = (content as? LibraryContent.Items)?.items.orEmpty()
-            val index = items.indexOfFirst { itemFocusKey(it) == focusMemory.restoreKey }
+            val items = content as? LibraryContent.Items ?: return@RestoreFocusEffect
+            val id = focusMemory.restoreKey?.removePrefix(ITEM_FOCUS_PREFIX) ?: return@RestoreFocusEffect
+            val index = items.gridIndexOf(id)
             if (index >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
                 gridState.scrollToItem(index)
             }
         }
     }
 
+    fun closeFilter() {
+        filterOpen = false
+        // 筛完没有内容时，焦点交给“清除筛选”按钮；否则回到筛选按钮
+        if (!filterEmpty) {
+            scope.launch {
+                withFrameNanos { }
+                filterChipFocus.tryRequestFocus()
+            }
+        }
+    }
+
     Surface(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.focusMemoryContainer(focusMemory)) {
-            LibraryHeader(
-                title = title,
-                totalCount = (content as? LibraryContent.Items)?.totalCount,
-                kind = kind,
-                sort = uiState.sort,
-                // 没有内容时焦点放在排序按钮上，不然遥控器按什么都没反应
-                sortIsDefault = content == LibraryContent.Empty,
-                focusMemory = focusMemory,
-                onSelectSort = onSelectSort,
-            )
-            when (content) {
-                LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
-                LibraryContent.Empty -> StatusMessage(text = stringResource(R.string.library_empty))
-                is LibraryContent.Error -> StatusMessage(
-                    text = stringResource(content.error.loadErrorMessage()),
-                    primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
-                )
-                is LibraryContent.Items -> ItemGrid(
-                    content = content,
-                    landscape = landscape,
-                    gridState = gridState,
+        Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
+            Column {
+                LibraryHeader(
+                    title = title,
+                    totalCount = (content as? LibraryContent.Items)?.totalCount,
+                    kind = kind,
+                    sort = uiState.sort,
+                    filter = uiState.filter,
+                    genres = uiState.genres,
+                    // 没有内容时焦点放在排序按钮上，不然遥控器按什么都没反应
+                    sortIsDefault = content == LibraryContent.Empty,
                     focusMemory = focusMemory,
-                    onItemClick = onItemClick,
-                    onLoadMore = onLoadMore,
-                    onRetryLoadMore = onRetryLoadMore,
+                    filterChipFocus = filterChipFocus,
+                    onSelectSort = actions.onSelectSort,
+                    onOpenFilter = {
+                        filterOpen = true
+                        actions.onFilterPanelOpened()
+                    },
+                )
+                when (content) {
+                    LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
+                    LibraryContent.Empty -> if (uiState.filter.isActive) {
+                        StatusMessage(
+                            text = stringResource(R.string.library_filter_empty),
+                            // 面板开着时不放按钮，免得按钮抢走面板里的焦点
+                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear), actions.onClearFilter)
+                                .takeUnless { filterOpen },
+                        )
+                    } else {
+                        StatusMessage(text = stringResource(R.string.library_empty))
+                    }
+                    is LibraryContent.Error -> StatusMessage(
+                        text = stringResource(content.error.loadErrorMessage()),
+                        primaryAction = StatusAction(stringResource(UiR.string.ui_retry), actions.onRetry),
+                    )
+                    is LibraryContent.Items -> Box(modifier = Modifier.fillMaxSize()) {
+                        ItemGrid(
+                            content = content,
+                            landscape = landscape,
+                            gridState = gridState,
+                            focusMemory = focusMemory,
+                            jumpFocus = uiState.jumpFocus,
+                            onItemFocused = { focusedItemId = it },
+                            actions = actions,
+                        )
+                        val jumpIndex = uiState.jumpIndex
+                        if (jumpIndex != null && uiState.sort == BrowseSort.NAME) {
+                            JumpBar(
+                                index = jumpIndex,
+                                currentLetter = jumpIndex.letterOf(focusedItemId),
+                                onJump = actions.onJump,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = JumpBarEndPadding, top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
+                            )
+                        }
+                    }
+                }
+            }
+            if (filterOpen) {
+                FilterPanel(
+                    kind = kind,
+                    filter = uiState.filter,
+                    genres = uiState.genres,
+                    onSelectPlayed = actions.onSelectPlayed,
+                    onSelectGenre = actions.onSelectGenre,
+                    onClose = ::closeFilter,
+                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
         }
@@ -162,9 +280,13 @@ private fun LibraryHeader(
     totalCount: Int?,
     kind: BrowseKind,
     sort: BrowseSort,
+    filter: BrowseFilter,
+    genres: List<Genre>?,
     sortIsDefault: Boolean,
     focusMemory: FocusMemory,
+    filterChipFocus: FocusRequester,
     onSelectSort: (BrowseSort) -> Unit,
+    onOpenFilter: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -188,12 +310,13 @@ private fun LibraryHeader(
                 )
             }
         }
-        // 从网格按上键回到排序时，回到上次选的那个按钮
+        // 从网格按上键回到这一排时，回到上次选的那个按钮
         Row(
             modifier = Modifier
                 .focusRestorer()
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             for (option in BrowseSort.entries) {
                 FilterChip(
@@ -206,8 +329,38 @@ private fun LibraryHeader(
                     ),
                 ) { Text(stringResource(option.label(kind))) }
             }
+            // 排序和筛选之间多空一点，看得出是两组
+            Spacer(modifier = Modifier.width(8.dp))
+            FilterChip(
+                selected = filter.isActive,
+                onClick = onOpenFilter,
+                modifier = Modifier
+                    .focusRequester(filterChipFocus)
+                    // 排序这一行的最后一个按钮，按右键不往下跑到跳转栏
+                    .focusProperties { right = FocusRequester.Cancel }
+                    .restorableFocus(memory = focusMemory, key = "filter"),
+            ) {
+                Text(
+                    text = filterSummary(kind, filter, genres),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
+}
+
+/** 筛选按钮上的字：没筛选时是“筛选”，筛选了就写出条件，比如“未看完 · 喜剧”。 */
+@Composable
+private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, genres: List<Genre>?): String {
+    if (!filter.isActive) return stringResource(R.string.library_filter)
+    val parts = buildList {
+        if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
+        filter.genreId?.let { id ->
+            add(genres?.firstOrNull { it.id == id }?.name ?: stringResource(R.string.library_filter_genre))
+        }
+    }
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -216,32 +369,69 @@ private fun ItemGrid(
     landscape: Boolean,
     gridState: LazyGridState,
     focusMemory: FocusMemory,
-    onItemClick: (MediaItem) -> Unit,
-    onLoadMore: () -> Unit,
-    onRetryLoadMore: () -> Unit,
+    jumpFocus: JumpFocus?,
+    onItemFocused: (String) -> Unit,
+    actions: LibraryActions,
 ) {
-    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+    val currentContent by rememberUpdatedState(content)
+    val currentActions by rememberUpdatedState(actions)
+    // 网格状态按排序和筛选各一份，跟着它换：换了以后原来那张卡片不在这批内容里了
+    var focusedItemId by remember(gridState) { mutableStateOf<String?>(null) }
+    val lastFocusedRequester = remember { FocusRequester() }
     // 数量变了也要再看一次：读完一页还停在末尾附近时接着读
     LaunchedEffect(gridState) {
         snapshotFlow {
-            val layout = gridState.layoutInfo
-            (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
-        }.collect { (lastVisible, total) ->
-            if (total > 0 && lastVisible >= total - LOAD_AHEAD) currentOnLoadMore()
+            val visible = gridState.layoutInfo.visibleItemsInfo
+            Triple(visible.firstOrNull()?.index ?: -1, visible.lastOrNull()?.index ?: -1, gridState.layoutInfo.totalItemsCount)
+        }.collect { (firstVisible, lastVisible, total) ->
+            if (total > 0 && lastVisible >= total - LOAD_AHEAD) currentActions.onLoadMore()
+            if (firstVisible in 0 until LOAD_AHEAD && currentContent.hasEarlier) currentActions.onLoadEarlier()
         }
     }
     // 读到的一页全是打不开的条目时网格是空的，滚动触发不了，直接接着读
     if (content.items.isEmpty()) {
-        LaunchedEffect(content.nextIndex) { currentOnLoadMore() }
+        LaunchedEffect(content.nextIndex, content.startIndex) {
+            if (content.hasMore) currentActions.onLoadMore() else currentActions.onLoadEarlier()
+        }
+    }
+    // 字母跳转后，把目标滚到最上面一行，焦点放上去
+    val jumpRequester = remember { FocusRequester() }
+    if (jumpFocus != null) {
+        LaunchedEffect(jumpFocus) {
+            val index = currentContent.gridIndexOf(jumpFocus.itemId)
+            if (index >= 0) {
+                gridState.scrollToItem(index)
+                withFrameNanos { }
+                jumpRequester.tryRequestFocus()
+            }
+            currentActions.onJumpFocused()
+        }
     }
 
     LazyVerticalGrid(
         columns = GridCells.FixedSize(if (landscape) ThumbWidth else PosterWidth),
         state = gridState,
-        // 从左侧导航回来时回到原来那张卡片
         modifier = Modifier
             .fillMaxSize()
-            .focusRestorer(),
+            // 从左侧导航、跳转栏或排序按钮按方向键移回来时，回到原来那张卡片。不用 focusRestorer：
+            // 代码直接请求某张卡片的焦点（字母跳转、从详情页返回）它也会改到原来那张
+            .focusProperties {
+                onEnter = {
+                    if (requestedFocusDirection != FocusDirection.Enter) lastFocusedRequester.tryRequestFocus()
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                // 跳到后面以后，前面的内容还在读：焦点停在第一行，不让它跑到上面的排序按钮去
+                if (event.key != Key.DirectionUp || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val shown = currentContent
+                if (!shown.hasEarlier || shown.loadEarlierFailed) return@onPreviewKeyEvent false
+                val visible = gridState.layoutInfo.visibleItemsInfo
+                val firstRow = visible.firstOrNull { it.key == shown.items.firstOrNull()?.id }?.row
+                val focusedRow = visible.firstOrNull { it.key == focusedItemId }?.row
+                if (firstRow == null || focusedRow != firstRow) return@onPreviewKeyEvent false
+                currentActions.onLoadEarlier()
+                true
+            },
         // 上方留出空间，卡片获得焦点放大时不会被裁掉
         contentPadding = PaddingValues(
             start = KoiDimens.SafeAreaHorizontal,
@@ -252,29 +442,52 @@ private fun ItemGrid(
         horizontalArrangement = Arrangement.spacedBy(CardGap),
         verticalArrangement = Arrangement.spacedBy(CardGap),
     ) {
-        itemsIndexed(content.items, key = { _, item -> item.id }) { index, item ->
-            val cardModifier = Modifier.restorableFocus(
-                memory = focusMemory,
-                key = itemFocusKey(item),
-                isDefault = index == 0,
-            )
+        if (content.showsEarlierRow) {
+            item(key = EARLIER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                LoadStatusRow(
+                    failed = content.loadEarlierFailed,
+                    failedText = stringResource(R.string.library_load_earlier_failed),
+                    onRetry = actions.onRetryLoadEarlier,
+                )
+            }
+        }
+        items(content.items, key = { it.id }) { item ->
+            val cardModifier = Modifier
+                .restorableFocus(
+                    memory = focusMemory,
+                    key = ITEM_FOCUS_PREFIX + item.id,
+                    // 从头显示时焦点默认在第一张卡片上；跳到后面时由跳转放焦点
+                    isDefault = !content.hasEarlier && item.id == content.items.first().id,
+                )
+                .then(if (item.id == jumpFocus?.itemId) Modifier.focusRequester(jumpRequester) else Modifier)
+                .then(if (item.id == focusedItemId) Modifier.focusRequester(lastFocusedRequester) else Modifier)
+                .onFocusChanged {
+                    if (it.isFocused) {
+                        focusedItemId = item.id
+                        onItemFocused(item.id)
+                    }
+                }
             if (landscape) {
-                ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                ThumbCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier)
             } else {
-                PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                PosterCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier)
             }
         }
         if (content.loadingMore || content.loadMoreFailed) {
             item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }) {
-                LoadMoreFooter(failed = content.loadMoreFailed, onRetry = onRetryLoadMore)
+                LoadStatusRow(
+                    failed = content.loadMoreFailed,
+                    failedText = stringResource(R.string.library_load_more_failed),
+                    onRetry = actions.onRetryLoadMore,
+                )
             }
         }
     }
 }
 
-/** 网格最后一行：正在读下一页，或者读失败时的重试按钮。 */
+/** 网格首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮。 */
 @Composable
-private fun LoadMoreFooter(failed: Boolean, onRetry: () -> Unit) {
+private fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -283,7 +496,7 @@ private fun LoadMoreFooter(failed: Boolean, onRetry: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (failed) {
-            Text(text = stringResource(R.string.library_load_more_failed), style = MaterialTheme.typography.bodyMedium)
+            Text(text = failedText, style = MaterialTheme.typography.bodyMedium)
             Button(onClick = onRetry) { Text(stringResource(UiR.string.ui_retry)) }
         } else {
             Text(
@@ -295,9 +508,18 @@ private fun LoadMoreFooter(failed: Boolean, onRetry: () -> Unit) {
     }
 }
 
+private const val EARLIER_KEY = "earlier"
 private const val FOOTER_KEY = "footer"
+private const val ITEM_FOCUS_PREFIX = "item/"
 
-private fun itemFocusKey(item: MediaItem) = "item/${item.id}"
+/** 网格最上面有没有“前面的内容”那一行。 */
+private val LibraryContent.Items.showsEarlierRow: Boolean get() = loadingEarlier || loadEarlierFailed
+
+/** 条目在网格里的位置，算上最上面那一行；不在这一段里时是 -1。 */
+private fun LibraryContent.Items.gridIndexOf(itemId: String): Int {
+    val index = items.indexOfFirst { it.id == itemId }
+    return if (index < 0) -1 else index + if (showsEarlierRow) 1 else 0
+}
 
 private fun BrowseSort.label(kind: BrowseKind): Int = when (this) {
     BrowseSort.NAME -> R.string.library_sort_name
@@ -321,16 +543,27 @@ private fun LibraryPreview() {
     KoiTheme {
         LibraryScreenContent(
             uiState = LibraryUiState(
+                filter = BrowseFilter(played = PlayedFilter.UNPLAYED),
                 content = LibraryContent.Items(items = items, totalCount = 120, nextIndex = items.size),
             ),
             kind = BrowseKind.MOVIES,
             title = "电影",
             landscape = false,
-            onItemClick = {},
-            onSelectSort = {},
-            onRetry = {},
-            onLoadMore = {},
-            onRetryLoadMore = {},
+            actions = LibraryActions(
+                onItemClick = {},
+                onSelectSort = {},
+                onSelectPlayed = {},
+                onSelectGenre = {},
+                onClearFilter = {},
+                onFilterPanelOpened = {},
+                onRetry = {},
+                onLoadMore = {},
+                onRetryLoadMore = {},
+                onLoadEarlier = {},
+                onRetryLoadEarlier = {},
+                onJump = {},
+                onJumpFocused = {},
+            ),
         )
     }
 }

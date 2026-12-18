@@ -4,7 +4,10 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -117,9 +120,21 @@ internal class RoutingMediaLibraryService @Inject constructor(
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
-    ): ServerResult<ItemPage> = of(session).browse(session, parentId, kind, sort, startIndex, limit)
+    ): ServerResult<ItemPage> = of(session).browse(session, parentId, kind, sort, filter, startIndex, limit)
+
+    override suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>> = of(session).browseNames(session, parentId, kind, sort, filter)
+
+    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+        of(session).genres(session, parentId, kind)
 
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         of(session).latestItems(session, library, limit)

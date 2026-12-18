@@ -31,6 +31,30 @@ enum class BrowseSort {
     YEAR,
 }
 
+/** 按看没看过筛选。剧集看完了所有集才算看过。 */
+enum class PlayedFilter {
+    ALL,
+    UNPLAYED,
+    PLAYED,
+}
+
+/** 媒体库页的筛选条件。[genreId] 为 null 时不按类型筛选。 */
+data class BrowseFilter(
+    val played: PlayedFilter = PlayedFilter.ALL,
+    val genreId: String? = null,
+) {
+    val isActive: Boolean get() = played != PlayedFilter.ALL || genreId != null
+}
+
+/** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */
+data class Genre(val id: String, val name: String)
+
+/**
+ * 媒体库页里一项的名称，按和 [MediaLibraryService.browse] 一样的排序和筛选列出全部，用来做字母跳转。
+ * [sortName] 是服务器排序用的名称，比如 Jellyfin 可能存成拼音；服务器没给时为 null。
+ */
+data class BrowseName(val id: String, val type: MediaType, val name: String, val sortName: String?)
+
 /** 媒体库页的一页内容。[totalCount] 是全部内容的数量，用来判断还有没有下一页。 */
 data class ItemPage(val items: List<MediaItem>, val totalCount: Int)
 

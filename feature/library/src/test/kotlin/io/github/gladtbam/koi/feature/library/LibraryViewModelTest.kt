@@ -1,13 +1,17 @@
 package io.github.gladtbam.koi.feature.library
 
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,7 +27,7 @@ class LibraryViewModelTest {
     private val playbackEvents = PlaybackEvents()
 
     private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES) =
-        LibraryViewModel("lib-1", kind, sessions, service, playbackEvents)
+        LibraryViewModel("lib-1", kind, sessions, service, playbackEvents, DirectJumpIndexBuilder())
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 
@@ -172,5 +176,217 @@ class LibraryViewModelTest {
         service.failures += ServerError.UNREACHABLE
         playbackEvents.onPlaybackStopped("m1")
         assertEquals("new", viewModel.items().items.first().id)
+    }
+
+    // ---- 筛选 ----
+
+    @Test
+    fun `筛选后从头重读，同样的条件不动`() = runTest {
+        service.items = movies(150)
+        val viewModel = viewModel()
+        viewModel.loadMore()
+
+        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
+        assertEquals(unplayed, viewModel.uiState.value.filter)
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60, unplayed), service.requests.last())
+
+        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        assertEquals(3, service.requests.size)
+
+        viewModel.selectGenre("g1")
+        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, "g1"), service.requests.last().filter)
+
+        viewModel.clearFilter()
+        assertEquals(BrowseFilter(), service.requests.last().filter)
+        assertEquals(5, service.requests.size)
+    }
+
+    @Test
+    fun `筛选后没有内容时显示为空`() = runTest {
+        service.items = movies(10)
+        service.filtered[BrowseFilter(played = PlayedFilter.PLAYED)] = emptyList()
+        val viewModel = viewModel()
+
+        viewModel.selectPlayed(PlayedFilter.PLAYED)
+        assertEquals(LibraryContent.Empty, viewModel.uiState.value.content)
+
+        viewModel.clearFilter()
+        assertEquals(10, viewModel.items().items.size)
+    }
+
+    @Test
+    fun `电影库和剧集库读类型，按文件夹浏览不读`() = runTest {
+        service.genreList = listOf(Genre("g1", "喜剧"), Genre("g2", "动作"))
+        assertEquals(service.genreList, viewModel(BrowseKind.TV_SHOWS).uiState.value.genres)
+        assertEquals(1, service.genreRequests)
+
+        assertNull(viewModel(BrowseKind.FOLDER).uiState.value.genres)
+        assertEquals(1, service.genreRequests)
+    }
+
+    @Test
+    fun `类型读取失败时，打开筛选面板再读一次`() = runTest {
+        service.genreList = listOf(Genre("g1", "喜剧"))
+        service.genreFailures += ServerError.UNREACHABLE
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.genres)
+
+        viewModel.onFilterPanelOpened()
+        assertEquals(service.genreList, viewModel.uiState.value.genres)
+
+        viewModel.onFilterPanelOpened()
+        assertEquals(2, service.genreRequests)
+    }
+
+    // ---- 字母跳转 ----
+
+    /** 50 个 A 开头、50 个 B 开头、50 个 C 开头的条目，已经按名称排好。 */
+    private fun lettered() = listOf('A', 'B', 'C').flatMap { letter ->
+        (1..50).map { item("$letter$it", name = "$letter-$it") }
+    }
+
+    @Test
+    fun `按名称排序时建跳转栏，换成别的排序就没有`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+
+        val index = viewModel.uiState.value.jumpIndex
+        assertNotNull(index)
+        assertEquals(listOf('A', 'B', 'C'), index!!.targets.keys.toList())
+        assertEquals(JumpTarget("B1", 50), index.targets['B'])
+        assertEquals(listOf(BrowseSort.NAME to BrowseFilter()), service.nameRequests)
+
+        viewModel.selectSort(BrowseSort.YEAR)
+        assertNull(viewModel.uiState.value.jumpIndex)
+        assertEquals(1, service.nameRequests.size)
+
+        viewModel.selectSort(BrowseSort.NAME)
+        assertNotNull(viewModel.uiState.value.jumpIndex)
+    }
+
+    @Test
+    fun `内容太少、只有一个字母或者名单读不到时没有跳转栏`() = runTest {
+        service.items = lettered().take(20) + lettered().drop(50).take(5)
+        assertNull(viewModel().uiState.value.jumpIndex)
+
+        service.items = lettered().take(50)
+        assertNull(viewModel().uiState.value.jumpIndex)
+
+        service.items = lettered()
+        service.namesFailure = ServerError.UNREACHABLE
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.jumpIndex)
+        assertEquals(60, viewModel.items().items.size)
+    }
+
+    @Test
+    fun `跳到已经读到的字母时只放焦点，不重新读`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+
+        viewModel.jumpTo('B')
+        assertEquals("B1", viewModel.uiState.value.jumpFocus?.itemId)
+        assertEquals(1, service.requests.size)
+
+        viewModel.onJumpFocused()
+        assertNull(viewModel.uiState.value.jumpFocus)
+
+        // 连着跳到同一项也要再放一次焦点
+        viewModel.jumpTo('B')
+        val again = viewModel.uiState.value.jumpFocus
+        viewModel.onJumpFocused()
+        viewModel.jumpTo('B')
+        assertTrue(viewModel.uiState.value.jumpFocus!!.serial != again!!.serial)
+    }
+
+    @Test
+    fun `跳到没读到的字母时从它所在的那一页开始读两页`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+
+        viewModel.jumpTo('C')
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 60, 120), service.requests.last())
+        val content = viewModel.items()
+        assertEquals(60, content.startIndex)
+        assertEquals("B11", content.items.first().id)
+        assertEquals(90, content.items.size)
+        assertTrue(content.hasEarlier)
+        assertFalse(content.hasMore)
+        assertEquals("C1", viewModel.uiState.value.jumpFocus?.itemId)
+    }
+
+    @Test
+    fun `往回滚时读前一页，接在前面`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        viewModel.jumpTo('C')
+
+        viewModel.loadEarlier()
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60), service.requests.last())
+        val content = viewModel.items()
+        assertEquals(0, content.startIndex)
+        assertEquals(150, content.items.size)
+        assertEquals(lettered().map { it.id }, content.items.map { it.id })
+        assertFalse(content.hasEarlier)
+
+        viewModel.loadEarlier()
+        assertEquals(3, service.requests.size)
+    }
+
+    @Test
+    fun `前一页读取失败后不自动重读，点重试才读`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        viewModel.jumpTo('C')
+        service.failures += ServerError.UNREACHABLE
+
+        viewModel.loadEarlier()
+        assertTrue(viewModel.items().loadEarlierFailed)
+        assertEquals(60, viewModel.items().startIndex)
+
+        viewModel.loadEarlier()
+        assertEquals(3, service.requests.size)
+
+        viewModel.retryLoadEarlier()
+        assertFalse(viewModel.items().loadEarlierFailed)
+        assertEquals(0, viewModel.items().startIndex)
+    }
+
+    @Test
+    fun `跳转时那一段已经没有内容了，就从头读`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+
+        service.items = lettered().take(40)
+        viewModel.jumpTo('C')
+        assertEquals(listOf(0, 60, 0), service.requests.map { it.startIndex })
+        assertEquals(0, viewModel.items().startIndex)
+        assertNull(viewModel.uiState.value.jumpFocus)
+    }
+
+    @Test
+    fun `跳到后面以后，播放结束只重读显示的那一段`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        viewModel.jumpTo('C')
+
+        playbackEvents.onPlaybackStopped("C1")
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 60, 90), service.requests.last())
+        assertEquals(60, viewModel.items().startIndex)
+        assertEquals(90, viewModel.items().items.size)
+    }
+
+    @Test
+    fun `按看没看过筛选时，播放结束后跳转栏的名单也重读`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        playbackEvents.onPlaybackStopped("A1")
+        assertEquals(1, service.nameRequests.size)
+
+        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        assertEquals(2, service.nameRequests.size)
+        playbackEvents.onPlaybackStopped("A1")
+        assertEquals(3, service.nameRequests.size)
     }
 }

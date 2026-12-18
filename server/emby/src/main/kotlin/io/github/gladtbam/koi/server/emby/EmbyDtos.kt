@@ -64,6 +64,8 @@ internal data class BaseItemDto(
     val id: String = "",
     val name: String? = null,
     val originalTitle: String? = null,
+    /** 排序用的名称，请求里要带 Fields=SortName 才有。 */
+    val sortName: String? = null,
     val type: String? = null,
     val collectionType: String? = null,
     val seriesId: String? = null,

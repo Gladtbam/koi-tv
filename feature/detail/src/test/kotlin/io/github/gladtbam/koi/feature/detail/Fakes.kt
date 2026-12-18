@@ -7,6 +7,9 @@ import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.BrowseName
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -96,9 +99,21 @@ class FakeMediaLibraryService : MediaLibraryService {
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage> = error("详情页用不到")
+
+    override suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>> = error("详情页用不到")
+
+    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+        error("详情页用不到")
 
     override suspend fun itemDetail(session: Session, itemId: String) =
         details[itemId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)

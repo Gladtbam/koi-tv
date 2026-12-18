@@ -18,7 +18,7 @@ interface MediaLibraryService {
     suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
     /**
-     * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出的条目，按 [sort] 排序，
+     * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出、符合 [filter] 的条目，按 [sort] 排序，
      * 从第 [startIndex] 项开始取最多 [limit] 项。[parentId] 不存在时返回 [ServerError.ITEM_NOT_FOUND]。
      */
     suspend fun browse(
@@ -26,9 +26,25 @@ interface MediaLibraryService {
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage>
+
+    /**
+     * 和 [browse] 同样的条件列出全部条目的名称，顺序也一样，第 i 项就是 [browse] 从 0 数的第 i 项。
+     * 只带名称，不带图片和观看记录，用来做字母跳转。
+     */
+    suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>>
+
+    /** 媒体库 [parentId] 里按 [kind] 列出的条目用到的类型，按名称排序。 */
+    suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>>
 
     /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
     suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>

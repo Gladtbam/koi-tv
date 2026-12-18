@@ -1,13 +1,17 @@
 package io.github.gladtbam.koi.server.emby
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -62,33 +66,84 @@ internal class EmbyLibraryService @Inject constructor(
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
-        val itemTypes = when (kind) {
-            BrowseKind.MOVIES -> "Movie"
-            BrowseKind.TV_SHOWS -> "Series"
-            BrowseKind.COLLECTIONS -> "BoxSet"
-            BrowseKind.FOLDER -> null
-        }
-        val (sortBy, sortOrder) = sortFields(kind, sort)
         val result = items(
             session,
             "/Users/${encode(session.userId)}/Items",
-            CARD_QUERY + mapOf(
-                "ParentId" to parentId,
-                "Recursive" to (itemTypes != null),
-                "IncludeItemTypes" to itemTypes,
-                "SortBy" to sortBy,
-                "SortOrder" to sortOrder,
-                "StartIndex" to startIndex,
-                "Limit" to limit,
-            ),
+            CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf("StartIndex" to startIndex, "Limit" to limit),
         )
         ServerResult.Success(
             ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
         )
+    }
+
+    override suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            browseQuery(parentId, kind, sort, filter) + mapOf(
+                "Fields" to "SortName",
+                "EnableImages" to false,
+                "EnableUserData" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) })
+    }
+
+    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Genres",
+                mapOf(
+                    "UserId" to session.userId,
+                    "ParentId" to parentId,
+                    "IncludeItemTypes" to kind.itemTypes(),
+                    "Recursive" to true,
+                    "SortBy" to "SortName",
+                    "SortOrder" to "Ascending",
+                    "EnableImages" to false,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id, it) } })
+        }
+
+    /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
+    private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {
+        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
+        val itemTypes = kind.itemTypes()
+        val (sortBy, sortOrder) = sortFields(kind, sort)
+        return mapOf(
+            "ParentId" to parentId,
+            "Recursive" to (itemTypes != null),
+            "IncludeItemTypes" to itemTypes,
+            "Filters" to when (filter.played) {
+                PlayedFilter.ALL -> null
+                PlayedFilter.UNPLAYED -> "IsUnplayed"
+                PlayedFilter.PLAYED -> "IsPlayed"
+            },
+            "GenreIds" to filter.genreId,
+            "SortBy" to sortBy,
+            "SortOrder" to sortOrder,
+        )
+    }
+
+    private fun BrowseKind.itemTypes(): String? = when (this) {
+        BrowseKind.MOVIES -> "Movie"
+        BrowseKind.TV_SHOWS -> "Series"
+        BrowseKind.COLLECTIONS -> "BoxSet"
+        BrowseKind.FOLDER -> null
     }
 
     /** 排序字段和方向。Emby 的方向对所有字段都一样，名称只用来让同一时间加入的条目顺序稳定。 */

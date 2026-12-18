@@ -1,12 +1,16 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -15,12 +19,14 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
+import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
@@ -69,24 +75,20 @@ internal class JellyfinLibraryService @Inject constructor(
         parentId: String,
         kind: BrowseKind,
         sort: BrowseSort,
+        filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
-        val itemTypes = when (kind) {
-            BrowseKind.MOVIES -> listOf(BaseItemKind.MOVIE)
-            BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
-            BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
-            BrowseKind.FOLDER -> null
-        }
-        val (sortBy, sortOrder) = sortFields(kind, sort)
+        val query = browseQuery(kind, sort, filter)
         val result = api.libraryApi.getItems(
             userId = session.userUuid,
             parentId = UUID.fromString(parentId),
-            recursive = itemTypes != null,
-            includeItemTypes = itemTypes,
-            sortBy = sortBy,
-            sortOrder = sortOrder,
+            recursive = query.recursive,
+            includeItemTypes = query.itemTypes,
+            filters = query.filters,
+            genreIds = query.genreIds,
+            sortBy = query.sortBy,
+            sortOrder = query.sortOrder,
             startIndex = startIndex,
             limit = limit,
             enableUserData = true,
@@ -97,6 +99,82 @@ internal class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(
             ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
         )
+    }
+
+    override suspend fun browseNames(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        filter: BrowseFilter,
+    ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val query = browseQuery(kind, sort, filter)
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            parentId = UUID.fromString(parentId),
+            recursive = query.recursive,
+            includeItemTypes = query.itemTypes,
+            filters = query.filters,
+            genreIds = query.genreIds,
+            sortBy = query.sortBy,
+            sortOrder = query.sortOrder,
+            fields = listOf(ItemFields.SORT_NAME),
+            enableImages = false,
+            enableUserData = false,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(
+            result.items.map { BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
+        )
+    }
+
+    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.genreApi.getGenres(
+                userId = session.userUuid,
+                parentId = UUID.fromString(parentId),
+                includeItemTypes = kind.itemTypes(),
+                sortBy = listOf(ItemSortBy.SORT_NAME),
+                sortOrder = listOf(SortOrder.ASCENDING),
+                enableImages = false,
+                enableTotalRecordCount = false,
+            ).content
+            ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id.toString(), it) } })
+        }
+
+    /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
+    private class BrowseQuery(
+        val itemTypes: List<BaseItemKind>?,
+        val recursive: Boolean,
+        val filters: List<ItemFilter>?,
+        val genreIds: List<UUID>?,
+        val sortBy: List<ItemSortBy>,
+        val sortOrder: List<SortOrder>,
+    )
+
+    private fun browseQuery(kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): BrowseQuery {
+        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
+        val itemTypes = kind.itemTypes()
+        val (sortBy, sortOrder) = sortFields(kind, sort)
+        return BrowseQuery(
+            itemTypes = itemTypes,
+            recursive = itemTypes != null,
+            filters = when (filter.played) {
+                PlayedFilter.ALL -> null
+                PlayedFilter.UNPLAYED -> listOf(ItemFilter.IS_UNPLAYED)
+                PlayedFilter.PLAYED -> listOf(ItemFilter.IS_PLAYED)
+            },
+            genreIds = filter.genreId?.let { listOf(UUID.fromString(it)) },
+            sortBy = sortBy,
+            sortOrder = sortOrder,
+        )
+    }
+
+    private fun BrowseKind.itemTypes(): List<BaseItemKind>? = when (this) {
+        BrowseKind.MOVIES -> listOf(BaseItemKind.MOVIE)
+        BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
+        BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
+        BrowseKind.FOLDER -> null
     }
 
     /** 排序字段和各自的方向。名称相同时再按名称排，翻页时顺序才稳定。 */
