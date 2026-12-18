@@ -155,6 +155,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         of(session).nextEpisode(session, seriesId, episodeId)
 
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        of(session).previousEpisode(session, seriesId, episodeId)
+
     override suspend fun search(
         session: Session,
         query: String,

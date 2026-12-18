@@ -202,6 +202,12 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
     image = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
 
+/** [ids] 里 [current] 前面的一个；[current] 是第一个或者不在里面时为 null。 */
+internal fun <T> itemBefore(ids: List<T>, current: T): T? {
+    val index = ids.indexOf(current)
+    return if (index > 0) ids[index - 1] else null
+}
+
 /** 这类条目在搜索页上归到哪一类；搜索页不列的类型为 null。 */
 internal fun BaseItemKind.toSearchCategory(): SearchCategory? = when (this) {
     BaseItemKind.MOVIE -> SearchCategory.MOVIES

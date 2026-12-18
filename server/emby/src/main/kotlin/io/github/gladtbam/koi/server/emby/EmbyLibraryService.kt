@@ -242,6 +242,23 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
         }
 
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            // 服务器只能从某一集往后列，往前找要列出整部剧的单集：不带图片和观看状态，再单独取前一集
+            val all = items(
+                session,
+                "/Shows/${encode(seriesId)}/Episodes",
+                mapOf("UserId" to session.userId, "EnableImages" to false, "EnableUserData" to false),
+            )
+            val previousId = playableBefore(all.items, episodeId)?.id ?: return@call ServerResult.Success(null)
+            val result = items(
+                session,
+                "/Users/${encode(session.userId)}/Items",
+                CARD_QUERY + mapOf("Ids" to previousId, "EnableTotalRecordCount" to false),
+            )
+            ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
+        }
+
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = call(session) {
         // “接下来”只按看完的集往后推，刚看了一半的那集不算。先看最近一次看的是哪一集，没看完就接着看它
         val lastPlayed = items(

@@ -261,6 +261,30 @@ internal class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
         }
 
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val current = UUID.fromString(episodeId)
+            // 服务器只能从某一集往后列，往前找要列出整部剧的单集：只要 id，不带图片和观看状态，再单独取前一集
+            val all = api.showApi.getEpisodes(
+                seriesId = UUID.fromString(seriesId),
+                userId = session.userUuid,
+                isMissing = false,
+                enableImages = false,
+                enableUserData = false,
+            ).content
+            val previousId = itemBefore(all.items.map { it.id }, current)
+                ?: return@call ServerResult.Success(null)
+            val result = api.libraryApi.getItems(
+                userId = session.userUuid,
+                ids = listOf(previousId),
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+                enableTotalRecordCount = false,
+            ).content
+            ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
+        }
+
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> =
         call(session) { api ->
             // Jellyfin 的“接下来”只按看完的集往后推：一集都没看完时总是第一集，

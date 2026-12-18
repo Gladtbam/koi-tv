@@ -139,4 +139,13 @@ class JellyfinMappersTest {
         assertEquals(LibraryType.TV_SHOWS, library.type)
         assertEquals("http://192.168.1.10:8096/Items/$seriesId/Images/Primary?tag=lib&quality=90", library.image?.url)
     }
+
+    @Test
+    fun `前一个条目，第一个和找不到的没有`() {
+        val ids = listOf("a", "b", "c")
+
+        assertEquals("b", itemBefore(ids, "c"))
+        assertNull(itemBefore(ids, "a"))
+        assertNull(itemBefore(ids, "z"))
+    }
 }

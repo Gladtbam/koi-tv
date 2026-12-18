@@ -138,6 +138,9 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("搜索页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("搜索页用不到")
+
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("搜索页用不到")
 }
 
 /** 直接在当前线程算缩写，测试里不切线程。名称用拉丁字母写，缩写取每个词的首字母。 */

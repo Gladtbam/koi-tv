@@ -196,4 +196,18 @@ class EmbyMappersTest {
         assertTrue(BaseItemDto(id = "1", locationType = "Virtual").isVirtual)
         assertTrue(!BaseItemDto(id = "1", locationType = "FileSystem").isVirtual)
     }
+
+    @Test
+    fun `上一集跳过没有文件的集，第一集和找不到的集没有上一集`() {
+        val episodes = listOf(
+            BaseItemDto(id = "1"),
+            BaseItemDto(id = "2", locationType = "Virtual"),
+            BaseItemDto(id = "3"),
+        )
+
+        assertEquals("1", playableBefore(episodes, "3")?.id)
+        assertNull(playableBefore(episodes, "1"))
+        assertNull(playableBefore(episodes, "9"))
+        assertNull(playableBefore(listOf(BaseItemDto(id = "2", locationType = "Virtual"), BaseItemDto(id = "3")), "3"))
+    }
 }

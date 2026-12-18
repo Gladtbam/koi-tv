@@ -33,6 +33,13 @@ private const val TYPE_VIDEO = "Video"
 /** 服务器按剧集资料补出来、实际没有文件的集和季。 */
 internal val BaseItemDto.isVirtual: Boolean get() = locationType.equals("Virtual", ignoreCase = true)
 
+/** 按顺序排好的单集 [episodes] 里，[episodeId] 前面最近的一个有文件的集；没有时为 null。 */
+internal fun playableBefore(episodes: List<BaseItemDto>, episodeId: String): BaseItemDto? {
+    val index = episodes.indexOfFirst { it.id == episodeId }
+    if (index <= 0) return null
+    return episodes.subList(0, index).lastOrNull { !it.isVirtual }
+}
+
 internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
     val position = userData?.playbackPositionTicks ?: 0L
     return MediaItem(

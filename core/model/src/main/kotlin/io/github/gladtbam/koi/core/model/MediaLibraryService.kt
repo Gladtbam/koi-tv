@@ -67,6 +67,12 @@ interface MediaLibraryService {
      */
     suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?>
 
+    /**
+     * 剧集 [seriesId] 里 [episodeId] 之前的一集，顺序和 [nextEpisode] 一样（跨季，跳过没有文件的集）。
+     * 已经是第一集时为 null。
+     */
+    suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?>
+
     /** 所有媒体库里名称和 [query] 匹配的 [category] 条目，最多 [limit] 项，按服务器给的顺序。 */
     suspend fun search(
         session: Session,

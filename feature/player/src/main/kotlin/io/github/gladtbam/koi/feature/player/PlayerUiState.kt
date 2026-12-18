@@ -59,6 +59,8 @@ sealed interface PlayerUiState {
         val qualityOptions: List<StreamQuality> = listOf(StreamQuality.AUTO),
         /** 服务器拒绝过转码时为 false，这时限制画质的选项选不了。 */
         val transcodeAllowed: Boolean = true,
+        /** 按频道键没切成上一集、下一集时的提示，过一会儿自己消失。 */
+        val episodeNotice: EpisodeNotice? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -201,3 +203,12 @@ internal fun subtitleOptions(version: MediaVersion, match: TrackMatch): List<Sub
 internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstOrNull { it.value.selected }?.key
 
 internal fun selectedSubtitle(match: TrackMatch): Int? = match.subtitles.entries.firstOrNull { it.value.selected }?.key
+
+/** 按频道键切换剧集没有切成的原因。 */
+enum class EpisodeNotice {
+    NO_NEXT,
+    NO_PREVIOUS,
+
+    /** 找上一集、下一集时服务器出错。 */
+    LOOKUP_FAILED,
+}

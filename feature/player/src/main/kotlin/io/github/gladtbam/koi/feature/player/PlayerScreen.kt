@@ -147,6 +147,8 @@ fun PlayerScreen(
                             onSelectQuality = viewModel::selectQuality,
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
+                            onNextEpisode = viewModel::playNextEpisode,
+                            onPreviousEpisode = viewModel::playPreviousEpisode,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
                             onSkip = viewModel::skip,
                             loadThumbnail = viewModel::thumbnail,
@@ -283,6 +285,8 @@ private fun BoxScope.PlaybackContent(
     onSelectQuality: (StreamQuality) -> Unit,
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
+    onNextEpisode: () -> Unit,
+    onPreviousEpisode: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
     onSkip: (MediaSegment) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
@@ -343,6 +347,24 @@ private fun BoxScope.PlaybackContent(
         } else {
             player.play()
         }
+    }
+
+    /** 数字键跳到片长的几成，频道键切换上一集、下一集。打开面板时不管，面板里没有用到它们的地方。 */
+    fun onNumberOrChannelKey(event: KeyEvent): Boolean {
+        val digit = RemoteKeys.digit(event.key)
+        val channel = event.key == Key.ChannelUp || event.key == Key.ChannelDown
+        if ((digit == null && !channel) || panelVisible) return false
+        if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return true
+        when {
+            digit != null -> RemoteKeys.seekTarget(player.duration, digit)?.let { target ->
+                scrubTarget = null
+                player.seekTo(target)
+                controlsVisible = true
+            }
+            event.key == Key.ChannelUp -> onNextEpisode()
+            else -> onPreviousEpisode()
+        }
+        return true
     }
 
     fun onMediaKey(event: KeyEvent): Boolean {
@@ -471,7 +493,7 @@ private fun BoxScope.PlaybackContent(
                         if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
                         true
                     }
-                    else -> state.error == null && !showingUpNext && onMediaKey(event)
+                    else -> state.error == null && !showingUpNext && (onNumberOrChannelKey(event) || onMediaKey(event))
                 }
             }
             .onKeyEvent { event ->
@@ -576,7 +598,8 @@ private fun BoxScope.PlaybackContent(
             null -> Unit
         }
         // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
-        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice)) {
+        val episodeNotice = state.episodeNotice
+        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice || episodeNotice != null)) {
             Column(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -584,6 +607,7 @@ private fun BoxScope.PlaybackContent(
             ) {
                 if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
+                if (episodeNotice != null) PlayerHint(stringResource(episodeNotice.message()))
             }
         }
         val prompt = promptSegment
@@ -676,6 +700,12 @@ private fun UpNextPanel(
 }
 
 /** 浮在画面上的一句提示。 */
+private fun EpisodeNotice.message(): Int = when (this) {
+    EpisodeNotice.NO_NEXT -> R.string.player_no_next_episode
+    EpisodeNotice.NO_PREVIOUS -> R.string.player_no_previous_episode
+    EpisodeNotice.LOOKUP_FAILED -> R.string.player_episode_lookup_failed
+}
+
 @Composable
 private fun PlayerHint(text: String, modifier: Modifier = Modifier) {
     Text(

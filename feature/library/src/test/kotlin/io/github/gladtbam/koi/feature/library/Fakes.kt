@@ -129,6 +129,9 @@ class FakeMediaLibraryService : MediaLibraryService {
         error("媒体库页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("媒体库页用不到")
+
+    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("媒体库页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("媒体库页用不到")
     override suspend fun search(
         session: Session,

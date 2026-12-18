@@ -144,6 +144,13 @@ class PlayerViewModel @AssistedInject constructor(
     private var nextEpisodeJob: Job? = null
     private var upNextJob: Job? = null
 
+    /** 找下一集时服务器出错；按频道键时据此提示，不说成已经是最后一集。 */
+    private var nextEpisodeFailed = false
+
+    /** 按频道键切换剧集；切换中再按不重复找。 */
+    private var episodeSwitchJob: Job? = null
+    private var episodeNoticeJob: Job? = null
+
     /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
     private var started = false
     private var trackMatch = TrackMatch(emptyMap(), emptyMap())
@@ -337,13 +344,64 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 立即播放下一集，不等倒数。 */
     fun playNext() {
-        val next = nextEpisode ?: return
+        nextEpisode?.let(::playEpisode)
+    }
+
+    /** 遥控器的频道 +：播放下一集。还在找下一集时等它找完；没有下一集时提示。不是剧集时什么都不做。 */
+    fun playNextEpisode() {
+        if (currentEpisode() == null || episodeSwitchJob?.isActive == true) return
+        episodeSwitchJob = viewModelScope.launch {
+            nextEpisodeJob?.join()
+            val next = nextEpisode
+            when {
+                next != null -> playEpisode(next)
+                nextEpisodeFailed -> showEpisodeNotice(EpisodeNotice.LOOKUP_FAILED)
+                else -> showEpisodeNotice(EpisodeNotice.NO_NEXT)
+            }
+        }
+    }
+
+    /** 遥控器的频道 −：播放上一集，顺序和下一集一样（跨季）。已经是第一集时提示。不是剧集时什么都不做。 */
+    fun playPreviousEpisode() {
+        val (episode, seriesId) = currentEpisode() ?: return
+        val session = session ?: return
+        if (episodeSwitchJob?.isActive == true) return
+        episodeSwitchJob = viewModelScope.launch {
+            when (val result = libraryService.previousEpisode(session, seriesId, episode.id)) {
+                is ServerResult.Success -> result.value?.let(::playEpisode) ?: showEpisodeNotice(EpisodeNotice.NO_PREVIOUS)
+                is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
+                    expireSession()
+                } else {
+                    showEpisodeNotice(EpisodeNotice.LOOKUP_FAILED)
+                }
+            }
+        }
+    }
+
+    /** 正在播的单集和它所属的剧；不是剧集时为 null。 */
+    private fun currentEpisode(): Pair<MediaItem, String>? {
+        val item = (_uiState.value as? PlayerUiState.Ready)?.item ?: return null
+        val seriesId = item.seriesId
+        return if (item.type == MediaType.EPISODE && seriesId != null) item to seriesId else null
+    }
+
+    /** 换成播 [episode]，从它上次看到的地方开始，音轨和字幕照着这一集选。 */
+    private fun playEpisode(episode: MediaItem) {
         upNextJob?.cancel()
         upNextJob = null
         val carry = currentTrackPreference()
         // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
         releaseCurrent()
-        load(PlaybackRequest(itemId = next.id, startPositionMillis = next.resumePositionMillis ?: 0), carry)
+        load(PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0), carry)
+    }
+
+    private fun showEpisodeNotice(notice: EpisodeNotice) {
+        episodeNoticeJob?.cancel()
+        updateReady { it.copy(episodeNotice = notice) }
+        episodeNoticeJob = viewModelScope.launch {
+            delay(EPISODE_NOTICE_MS)
+            updateReady { it.copy(episodeNotice = null) }
+        }
     }
 
     /** [carry] 是上一集用的音轨和字幕，[target] 没有指定时照着选。 */
@@ -609,10 +667,13 @@ class PlayerViewModel @AssistedInject constructor(
     private fun findNextEpisode(session: Session, item: MediaItem) {
         nextEpisodeJob?.cancel()
         nextEpisode = null
+        nextEpisodeFailed = false
         val seriesId = item.seriesId
         if (item.type != MediaType.EPISODE || seriesId == null) return
         nextEpisodeJob = viewModelScope.launch {
-            nextEpisode = (libraryService.nextEpisode(session, seriesId, item.id) as? ServerResult.Success)?.value
+            val result = libraryService.nextEpisode(session, seriesId, item.id)
+            nextEpisode = (result as? ServerResult.Success)?.value
+            nextEpisodeFailed = result is ServerResult.Failure
         }
     }
 
@@ -863,6 +924,9 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
         const val UP_NEXT_COUNTDOWN_SECONDS = 10
+
+        /** 按频道键没切成时，提示显示这么久。 */
+        const val EPISODE_NOTICE_MS = 3_000L
 
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val SKIP_TO_END_TOLERANCE_MS = 5_000L
