@@ -10,7 +10,7 @@
 
 - **ASS 字幕**：libass 渲染到视频上方的独立图层，与视频逐帧同步；视频始终走硬解直出，字幕再重也不拖慢视频。
 - **低端设备**：Android 8.0 起步，按设备档位调整缓冲、字幕分辨率和界面动画。
-- **字体**：内置 Noto Sans CJK；字幕缺字体时自动替代，按字幕语言选择简体、繁体或日文字形。
+- **字体**：内置 Noto Sans CJK；字幕缺字体时按字体名的风格替代（宋体、明朝体等用系统自带的 Noto Serif CJK，其余用内置的黑体），按字幕语言选择简体、繁体或日文字形。
 - **格式**：Media3 硬解为主，FFmpeg 负责容器解析、音频软解和兜底视频软解。
 - **服务器**：优先直连播放，服务器从不烧录字幕。先支持 Jellyfin，之后支持 Emby。
 
@@ -33,7 +33,7 @@
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示 |
 | `feature:settings` | 设置页：切换、添加和退出账号，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时用内置的 Noto Sans CJK，并按字幕语言选简繁日字形 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
 | `build-logic` | Gradle 约定插件 |
 
 计划随版本加入：`player:ffmpeg`（FFmpeg 原生库）、`server:emby`。

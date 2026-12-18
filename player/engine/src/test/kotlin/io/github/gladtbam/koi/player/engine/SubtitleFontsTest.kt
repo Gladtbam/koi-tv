@@ -61,6 +61,80 @@ class SubtitleFontsTest {
     }
 
     @Test
+    fun `每种字形都排一遍，首选的在最前面，港繁和台繁互为备用`() {
+        CjkVariant.entries.forEach { variant ->
+            val order = SubtitleFonts.variantOrder(variant)
+            assertEquals(variant, order.first())
+            assertEquals(CjkVariant.entries.toSet(), order.toSet())
+            assertEquals(CjkVariant.entries.size, order.size)
+        }
+        assertEquals(CjkVariant.TC, SubtitleFonts.variantOrder(CjkVariant.HK)[1])
+        assertEquals(CjkVariant.HK, SubtitleFonts.variantOrder(CjkVariant.TC)[1])
+    }
+
+    @Test
+    fun `衬线字体用 Noto Serif CJK，最后是西文的 Noto Serif`() {
+        assertEquals(
+            listOf(
+                "Noto Serif CJK HK", "Noto Serif CJK TC", "Noto Serif CJK SC", "Noto Serif CJK JP", "Noto Serif CJK KR",
+                "Noto Serif",
+            ),
+            SubtitleFonts.serifFamilies(CjkVariant.HK),
+        )
+    }
+
+    private val substitutionConfig = SubtitleFonts.buildConfig(
+        fontDirs = listOf("/system/fonts"),
+        cacheDir = "/cache",
+        fallbackFamilies = listOf("Noto Sans CJK SC"),
+        serifFamilies = listOf("Noto Serif CJK SC", "Noto Serif"),
+        monospaceFamilies = listOf("Droid Sans Mono"),
+    )
+
+    /** 每条替代规则：(关键词, 排除的词, 加上的字体)。 */
+    private fun substitutionRules(config: String): List<Triple<String, String?, List<String>>> =
+        Regex("<match target=\"pattern\">(.*?)</match>", RegexOption.DOT_MATCHES_ALL).findAll(config).map { match ->
+            val body = match.groupValues[1]
+            val keyword = Regex("compare=\"contains\"><string>(.*?)</string>").find(body)!!.groupValues[1]
+            val exclude = Regex("compare=\"not_contains\"><string>(.*?)</string>").find(body)?.groupValues?.get(1)
+            val families = Regex("<edit[^>]*>(.*?)</edit>", RegexOption.DOT_MATCHES_ALL).find(body)!!.groupValues[1]
+                .let { edit -> Regex("<string>(.*?)</string>").findAll(edit).map { it.groupValues[1] }.toList() }
+            Triple(keyword, exclude, families)
+        }.toList()
+
+    @Test
+    fun `名字像衬线字体的缺失字体换成衬线字体，名字里有 Sans 的不算`() {
+        val serifRules = substitutionRules(substitutionConfig).filter { it.third.first() == "Noto Serif CJK SC" }
+        assertEquals(listOf("serif") + SubtitleFonts.SERIF_KEYWORDS, serifRules.map { it.first })
+        serifRules.forEach { (_, exclude, families) ->
+            assertEquals("sans", exclude)
+            assertEquals(listOf("Noto Serif CJK SC", "Noto Serif"), families)
+        }
+        listOf("宋", "明朝", "Mincho", "楷", "Ming", "바탕", "Times").forEach { assertTrue(it in SubtitleFonts.SERIF_KEYWORDS) }
+    }
+
+    @Test
+    fun `加上的替代字体名不会再被别的衬线规则匹配到`() {
+        // 否则替代字体会被重复加很多次
+        val added = listOf("Noto Serif") + CjkVariant.entries.map { "Noto Serif CJK ${it.name}" } + "Droid Sans Mono"
+        (SubtitleFonts.SERIF_KEYWORDS + SubtitleFonts.MONOSPACE_KEYWORDS).forEach { keyword ->
+            added.forEach { family -> assertFalse("$keyword 匹配到 $family", family.contains(keyword, ignoreCase = true)) }
+        }
+    }
+
+    @Test
+    fun `等宽字体换成系统的等宽字体`() {
+        val monoRules = substitutionRules(substitutionConfig).filter { it.third == listOf("Droid Sans Mono") }
+        assertEquals(SubtitleFonts.MONOSPACE_KEYWORDS, monoRules.map { it.first })
+        monoRules.forEach { assertEquals(null, it.second) }
+    }
+
+    @Test
+    fun `没有替代字体时不写替代规则`() {
+        assertFalse(config.contains("<match"))
+    }
+
+    @Test
     fun `生成的是完整的 fontconfig 文档`() {
         val lines = config.trim().lines()
         assertEquals("<fontconfig>", lines[2])
