@@ -16,7 +16,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * 独立的播放页。和浏览页分开，播放时浏览页可以释放图片缓存，以后也方便被其他应用当作外部播放器调用。
+ * 独立的播放页。和浏览页分开，播放时浏览页可以释放图片缓存。
  */
 @AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
