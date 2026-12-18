@@ -14,17 +14,25 @@ class KoiPlayback internal constructor(
     private val subtitlePrerenderConfig: SubtitlePrerenderConfig,
     private val logSubtitleStats: Boolean,
     private val subtitleDebugLoadFile: File?,
+    fontLog: AssFontLog?,
+    deviceTier: DeviceTier,
 ) {
+    private val overlayStats = OverlayFrameStats()
+
+    /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
+    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier)
+
     /**
      * 叠在视频上的 ASS 字幕层，每次调用都新建一个，同一时间只能有一个在界面上。
      * 要放在和视频画面一样大的位置：libass 按这个 View 的尺寸排版，字幕的位置和大小才和画面对得上。
      * 字幕按每一帧视频的时间戳提前渲染，和这一帧在同一次屏幕刷新时显示；设备跟不上时自动降低字幕的分辨率和动画帧率。
      */
     fun createAssSubtitleView(context: Context): View =
-        AssOverlayView(context, player, assHandler, subtitlePrerenderConfig, logSubtitleStats, subtitleDebugLoadFile)
+        AssOverlayView(context, player, assHandler, subtitlePrerenderConfig, overlayStats, logSubtitleStats, subtitleDebugLoadFile)
 
     fun release() {
         fontLoader.cancel()
+        diagnostics.release()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
         assHandler.release()

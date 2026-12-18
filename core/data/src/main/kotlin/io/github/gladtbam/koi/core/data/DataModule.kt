@@ -26,4 +26,16 @@ internal object DataModule {
                 produceFile = { context.dataStoreFile("sessions.json") },
             ),
         )
+
+    @Provides
+    @Singleton
+    fun playbackSettingsRepository(@ApplicationContext context: Context): PlaybackSettingsRepository =
+        DataStorePlaybackSettingsRepository(
+            DataStoreFactory.create(
+                serializer = PlaybackSettingsSerializer,
+                // 文件损坏时恢复默认设置
+                corruptionHandler = ReplaceFileCorruptionHandler { PlaybackSettings() },
+                produceFile = { context.dataStoreFile("playback_settings.json") },
+            ),
+        )
 }

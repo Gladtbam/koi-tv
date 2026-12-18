@@ -1,0 +1,56 @@
+package io.github.gladtbam.koi.core.data
+
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.Serializer
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+/** 播放相关的设置。新加的项要给默认值，旧版本存下的文件才读得出来。 */
+@Serializable
+data class PlaybackSettings(
+    /** 开始播放前按片源的帧率切换屏幕刷新率，24p 的片子在 60 Hz 屏幕上不会一顿一顿的。 */
+    val autoFrameRate: Boolean = true,
+)
+
+interface PlaybackSettingsRepository {
+    val settings: Flow<PlaybackSettings>
+
+    suspend fun setAutoFrameRate(enabled: Boolean)
+}
+
+/** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
+internal class DataStorePlaybackSettingsRepository(
+    private val dataStore: DataStore<PlaybackSettings>,
+) : PlaybackSettingsRepository {
+
+    override val settings: Flow<PlaybackSettings> = dataStore.data.distinctUntilChanged()
+
+    override suspend fun setAutoFrameRate(enabled: Boolean) {
+        dataStore.updateData { it.copy(autoFrameRate = enabled) }
+    }
+}
+
+internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    override val defaultValue: PlaybackSettings = PlaybackSettings()
+
+    override suspend fun readFrom(input: InputStream): PlaybackSettings = try {
+        json.decodeFromString(PlaybackSettings.serializer(), input.readBytes().decodeToString())
+    } catch (e: SerializationException) {
+        throw CorruptionException("无法解析保存的播放设置", e)
+    } catch (e: IllegalArgumentException) {
+        throw CorruptionException("无法解析保存的播放设置", e)
+    }
+
+    override suspend fun writeTo(t: PlaybackSettings, output: OutputStream) {
+        output.write(json.encodeToString(PlaybackSettings.serializer(), t).encodeToByteArray())
+    }
+}

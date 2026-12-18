@@ -14,7 +14,18 @@ class SettingsViewModelTest {
 
     private val authenticator = FakeServerAuthenticator()
 
-    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator)
+    private val playbackSettings = FakePlaybackSettingsRepository()
+
+    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings)
+
+    @Test
+    fun `自动切换刷新率默认打开，关掉后保存下来`() {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertTrue(viewModel.uiState.value.autoFrameRate)
+        viewModel.setAutoFrameRate(false)
+        assertFalse(playbackSettings.current.autoFrameRate)
+        assertFalse(viewModel.uiState.value.autoFrameRate)
+    }
 
     @Test
     fun `列出所有账号并标出当前账号`() {

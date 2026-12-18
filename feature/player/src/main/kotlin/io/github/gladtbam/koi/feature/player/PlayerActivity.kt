@@ -5,10 +5,13 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -17,6 +20,8 @@ import kotlinx.serialization.json.Json
  */
 @AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
+
+    private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +35,12 @@ class PlayerActivity : ComponentActivity() {
                 val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
                     creationCallback = { factory -> factory.create(request) },
                 )
+                // 换刷新率要用这个页面的窗口，在这里处理。换下一集时上一次还没换完的不再等
+                LaunchedEffect(viewModel) {
+                    viewModel.displayModeRequest.filterNotNull().collectLatest { request ->
+                        request.complete(displayModeSwitcher.switchFor(request.frameRate))
+                    }
+                }
                 PlayerScreen(viewModel = viewModel, onExit = ::finish)
             }
         }

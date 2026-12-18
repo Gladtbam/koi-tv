@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.cjkVariant
+import kotlinx.coroutines.CompletableDeferred
 
 sealed interface PlayerUiState {
     data object Loading : PlayerUiState
@@ -33,6 +34,13 @@ sealed interface PlayerUiState {
         val upNext: UpNext? = null,
         /** 播的是服务器转出来的流；直接播放原文件时为 null。 */
         val serverStream: ServerStreamInfo? = null,
+        /** 服务器给的片源帧率；不知道时为 null。 */
+        val contentFrameRate: Float? = null,
+        /** 开始播放前按片源帧率切换屏幕刷新率的结果。 */
+        val frameRateSwitch: FrameRateSwitch = FrameRateSwitch.Disabled,
+        /** 正在播放的版本（原文件），播放信息里显示。 */
+        val version: MediaVersion? = null,
+        val diagnosticsUpload: DiagnosticsUpload = DiagnosticsUpload.Idle,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -54,6 +62,53 @@ data class AudioOption(val track: AudioTrack, val available: Boolean, val viaSer
 
 /** 服务器转出来的流：[method] 是转码还是只转封装，[reason] 是原文件为什么不能直接播放。 */
 data class ServerStreamInfo(val method: PlayMethod, val reason: TranscodeReason)
+
+/** 把诊断报告传到服务器日志的进度。 */
+sealed interface DiagnosticsUpload {
+    data object Idle : DiagnosticsUpload
+
+    data object Uploading : DiagnosticsUpload
+
+    /** [fileName] 是服务器上的日志文件名。 */
+    data class Done(val fileName: String) : DiagnosticsUpload
+
+    data class Failed(val error: ServerError) : DiagnosticsUpload
+}
+
+/** 开始播放前按片源帧率切换屏幕刷新率的结果，播放信息里显示。 */
+sealed interface FrameRateSwitch {
+    /** 设置里关掉了。 */
+    data object Disabled : FrameRateSwitch
+
+    /** 服务器没给片源帧率。 */
+    data object UnknownFrameRate : FrameRateSwitch
+
+    /** 正在切换。 */
+    data object Pending : FrameRateSwitch
+
+    /** 现在的刷新率已经合适。 */
+    data object AlreadyMatching : FrameRateSwitch
+
+    /** 屏幕没有合适的刷新率（只换刷新率，不换分辨率）。 */
+    data object NoMatchingMode : FrameRateSwitch
+
+    data class Switched(val refreshRate: Float) : FrameRateSwitch
+
+    /** 请求换到 [refreshRate] 了，屏幕一直没换过去（有的盒子不支持）；播放页没回应时为 null。 */
+    data class NotApplied(val refreshRate: Float?) : FrameRateSwitch
+}
+
+/**
+ * 开始播放前请播放页换屏幕刷新率。播放页换好（或判断不用换、换不了）后调用 [complete]。
+ * 每次请求是一个新对象，连着两集帧率一样也会再收到。
+ */
+class DisplayModeRequest(val frameRate: Float) {
+    internal val result = CompletableDeferred<FrameRateSwitch>()
+
+    fun complete(result: FrameRateSwitch) {
+        this.result.complete(result)
+    }
+}
 
 data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
 

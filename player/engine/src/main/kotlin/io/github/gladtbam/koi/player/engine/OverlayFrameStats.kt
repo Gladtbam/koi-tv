@@ -4,8 +4,12 @@ import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.atomic.AtomicInteger
 
+/** 字幕层从开始播放起提交的帧数、其中晚于视频的、没能赶上视频的。 */
+internal class FrameTotals(val presented: Int, val late: Int, val missed: Int)
+
 /**
- * 字幕层的统计。调试版定期写进日志，用来检查同步效果、调降级阈值。
+ * 字幕层的统计。调试版定期写进日志，用来检查同步效果、调降级阈值；播放信息里显示总数和降级档位。
+ * 一次播放一份，字幕层重建（比如窗口重建）时接着累计。
  *
  * 显示线程、预渲染线程和播放线程都会写，方法都加锁；调用频率是每帧几次，锁的开销可以忽略。
  */
@@ -42,6 +46,13 @@ internal class OverlayFrameStats {
     private var mispredicted = 0
     private val stale = AtomicInteger()
     private var lastLogMs = SystemClock.elapsedRealtime()
+
+    /** 现在的降级档位，见 [SubtitleLevelController]。预渲染线程写，主线程读。 */
+    @Volatile
+    var level: Int = 0
+
+    @Synchronized
+    fun totals() = FrameTotals(presented = presented, late = late, missed = missed)
 
     /** libass 画一帧（连同上传纹理）花的时间。[isUrgent] 表示是显示线程等着要的，不是提前画的。 */
     @Synchronized

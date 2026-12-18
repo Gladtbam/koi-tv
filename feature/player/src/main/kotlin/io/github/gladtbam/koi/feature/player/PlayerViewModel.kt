@@ -16,6 +16,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -58,6 +59,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.media3.common.MediaItem as Media3Item
 
 /**
@@ -75,6 +77,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playbackService: PlaybackService,
     private val playerFactory: KoiPlayerFactory,
     private val playbackEvents: PlaybackEvents,
+    private val playbackSettings: PlaybackSettingsRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -90,6 +93,15 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 开始播放前为 null。 */
     val playback: StateFlow<KoiPlayback?> = _playback.asStateFlow()
+
+    private val _displayModeRequest = MutableStateFlow<DisplayModeRequest?>(null)
+
+    /** 开始播放前要播放页切换的屏幕刷新率，见 [DisplayModeRequest]。 */
+    val displayModeRequest: StateFlow<DisplayModeRequest?> = _displayModeRequest.asStateFlow()
+
+    /** 等屏幕切换刷新率时先不开始播放，播放器照样加载。 */
+    private var holdForDisplay = false
+    private var displayModeJob: Job? = null
 
     private val exoPlayer: ExoPlayer? get() = _playback.value?.player
     private var session: Session? = null
@@ -202,6 +214,21 @@ class PlayerViewModel @AssistedInject constructor(
     /** [index] 为 null 时关闭字幕。 */
     fun selectSubtitle(index: Int?) = applySubtitle(index)
 
+    /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
+    fun uploadDiagnostics(report: String) {
+        val session = session ?: return
+        val ready = _uiState.value as? PlayerUiState.Ready ?: return
+        if (ready.diagnosticsUpload == DiagnosticsUpload.Uploading) return
+        updateReady { it.copy(diagnosticsUpload = DiagnosticsUpload.Uploading) }
+        viewModelScope.launch {
+            val upload = when (val result = playbackService.uploadDiagnostics(session, report)) {
+                is ServerResult.Success -> DiagnosticsUpload.Done(result.value)
+                is ServerResult.Failure -> DiagnosticsUpload.Failed(result.error)
+            }
+            updateReady { it.copy(diagnosticsUpload = upload) }
+        }
+    }
+
     /** 立即播放下一集，不等倒数。 */
     fun playNext() {
         val next = nextEpisode ?: return
@@ -273,13 +300,25 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
         useSource(choice)
+        val autoFrameRate = playbackSettings.settings.first().autoFrameRate
+        val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
+        displayModeJob?.cancel()
+        holdForDisplay = autoFrameRate && frameRate != null
         startPlayer(choice.source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
             audioOptions = audioOptions(version, trackMatch, isServerStream, transcodeError == null),
             subtitleOptions = subtitleOptions(version, trackMatch),
             serverStream = serverStreamInfo(choice),
+            contentFrameRate = frameRate,
+            version = version,
+            frameRateSwitch = when {
+                !autoFrameRate -> FrameRateSwitch.Disabled
+                frameRate == null -> FrameRateSwitch.UnknownFrameRate
+                else -> FrameRateSwitch.Pending
+            },
         )
+        if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
         findNextEpisode(session, detail.item)
         if (progressJob == null) {
             progressJob = viewModelScope.launch {
@@ -288,6 +327,22 @@ class PlayerViewModel @AssistedInject constructor(
                     if (started && exoPlayer?.isPlaying == true) report(PlaybackService::reportProgress)
                 }
             }
+        }
+    }
+
+    /**
+     * 请播放页把屏幕刷新率换成适合 [frameRate] 的，换好（或者不用换、换不了）再开始播放。
+     * 换刷新率时电视要黑屏一两秒，这期间播放器照样加载，不会白等。播放页一直没回应时也照常开始。
+     */
+    private fun switchDisplayMode(frameRate: Float) {
+        val request = DisplayModeRequest(frameRate)
+        displayModeJob = viewModelScope.launch {
+            _displayModeRequest.value = request
+            val result = withTimeoutOrNull(DISPLAY_MODE_TIMEOUT_MS) { request.result.await() }
+                ?: FrameRateSwitch.NotApplied(refreshRate = null)
+            holdForDisplay = false
+            updateReady { it.copy(frameRateSwitch = result) }
+            exoPlayer?.playWhenReady = true
         }
     }
 
@@ -418,7 +473,7 @@ class PlayerViewModel @AssistedInject constructor(
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
         player.prepare()
-        player.playWhenReady = true
+        player.playWhenReady = !holdForDisplay
         _playback.value = playback
     }
 
@@ -608,6 +663,9 @@ class PlayerViewModel @AssistedInject constructor(
     private companion object {
         /** Jellyfin 网页端也是大约 10 秒报告一次。 */
         const val PROGRESS_INTERVAL_MS = 10_000L
+
+        /** 播放页切换刷新率最多等这么久（等系统换好约 5 秒，再等电视出画面）。 */
+        const val DISPLAY_MODE_TIMEOUT_MS = 8_000L
 
         /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
         const val UP_NEXT_COUNTDOWN_SECONDS = 10

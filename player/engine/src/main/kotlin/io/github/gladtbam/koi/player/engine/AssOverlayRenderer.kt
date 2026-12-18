@@ -34,6 +34,7 @@ internal class AssOverlayRenderer(
     private val assHandler: AssHandler,
     private val surface: Surface,
     private val config: SubtitlePrerenderConfig,
+    private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
 ) : HandlerThread("KoiAssOverlay", Process.THREAD_PRIORITY_DISPLAY), Handler.Callback {
@@ -49,8 +50,6 @@ internal class AssOverlayRenderer(
 
     @Volatile
     private var bufferedPositionUs = C.TIME_UNSET
-
-    private val stats = OverlayFrameStats()
 
     private var eglDisplay: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT

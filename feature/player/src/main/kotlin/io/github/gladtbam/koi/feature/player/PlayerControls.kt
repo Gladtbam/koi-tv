@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -68,6 +69,7 @@ internal fun PlayerControls(
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
     onOpenTracks: () -> Unit,
+    onOpenInfo: () -> Unit,
 ) {
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
     val duration = progress.durationMs.takeIf { it > 0 }
@@ -145,6 +147,9 @@ internal fun PlayerControls(
                     Button(onClick = onOpenTracks) {
                         Text(stringResource(R.string.player_tracks))
                     }
+                    Button(onClick = onOpenInfo) {
+                        Text(stringResource(R.string.player_info))
+                    }
                 }
             }
         }
@@ -203,14 +208,15 @@ private fun serverStreamText(info: ServerStreamInfo): String {
     val method = stringResource(
         if (info.method == PlayMethod.TRANSCODE) R.string.player_server_transcode else R.string.player_server_remux,
     )
-    val reason = stringResource(
-        when (info.reason) {
-            TranscodeReason.CONTAINER -> R.string.player_transcode_reason_container
-            TranscodeReason.VIDEO -> R.string.player_transcode_reason_video
-            TranscodeReason.AUDIO -> R.string.player_transcode_reason_audio
-            TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
-            TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
-        },
-    )
-    return "$method·$reason"
+    return "$method·${stringResource(info.reason.textRes())}"
+}
+
+/** 为什么要服务器转码。 */
+@StringRes
+internal fun TranscodeReason.textRes(): Int = when (this) {
+    TranscodeReason.CONTAINER -> R.string.player_transcode_reason_container
+    TranscodeReason.VIDEO -> R.string.player_transcode_reason_video
+    TranscodeReason.AUDIO -> R.string.player_transcode_reason_audio
+    TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
+    TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
 }

@@ -31,6 +31,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -63,6 +64,7 @@ fun SettingsScreen(
         onSwitchAccount = viewModel::switchTo,
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
+        onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
     )
@@ -75,6 +77,7 @@ internal fun SettingsContent(
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
+    onAutoFrameRateChange: (Boolean) -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -109,6 +112,20 @@ internal fun SettingsContent(
                     canSignOut = uiState.activeAccount != null,
                     onAddAccount = onAddAccount,
                     onSignOut = onSignOut,
+                )
+            }
+            item { SectionTitle(stringResource(R.string.settings_playback)) }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onAutoFrameRateChange(!uiState.autoFrameRate) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "autoFrameRate"),
+                    headlineContent = { Text(stringResource(R.string.settings_auto_frame_rate)) },
+                    supportingContent = { Text(stringResource(R.string.settings_auto_frame_rate_detail)) },
+                    // 整行可以按，开关只是显示状态
+                    trailingContent = { Switch(checked = uiState.autoFrameRate, onCheckedChange = null) },
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_about)) }
@@ -261,6 +278,7 @@ private fun SettingsPreview() {
             onSwitchAccount = {},
             onAddAccount = {},
             onSignOut = {},
+            onAutoFrameRateChange = {},
             onOpenLicenses = {},
         )
     }

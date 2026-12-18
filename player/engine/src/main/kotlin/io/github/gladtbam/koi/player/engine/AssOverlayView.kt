@@ -27,6 +27,7 @@ internal class AssOverlayView(
     private val player: ExoPlayer,
     private val assHandler: AssHandler,
     private val prerenderConfig: SubtitlePrerenderConfig,
+    private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
 ) : SurfaceView(context), SurfaceHolder.Callback {
@@ -87,7 +88,7 @@ internal class AssOverlayView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, logStats, debugLoadFile)
+        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, stats, logStats, debugLoadFile)
             .also { it.start() }
         publishBufferedPosition()
     }

@@ -56,6 +56,11 @@ internal class AssPrerenderer(
     private val queue = SubtitleFrameQueue<SubtitleFrame>()
     private val estimator = FrameIntervalEstimator()
     private val levels = SubtitleLevelController()
+
+    init {
+        // 字幕层重建时从原样开始
+        stats.level = levels.level
+    }
     private var running = true
 
     /** 清空队列时加一。正在画的那帧画完发现变了，就作废。 */
@@ -309,6 +314,7 @@ internal class AssPrerenderer(
     }
 
     private fun onLevelChangedLocked() {
+        stats.level = levels.level
         if (logLevels) Log.d(TAG, "Subtitle level -> ${levels.level} (scale=${levels.scale}, halfRate=${levels.halfRate})")
     }
 

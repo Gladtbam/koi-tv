@@ -77,6 +77,9 @@ enum class ServerError {
     /** 服务器转不出设备能播的格式，或者同时转码的数量到了上限。 */
     TRANSCODE_UNAVAILABLE,
 
+    /** 服务器关闭了客户端上传日志。 */
+    CLIENT_LOG_DISABLED,
+
     UNKNOWN,
 }
 

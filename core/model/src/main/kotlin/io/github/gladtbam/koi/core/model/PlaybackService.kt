@@ -26,6 +26,12 @@ interface PlaybackService {
 
     suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit>
 
+    /**
+     * 把诊断报告（纯文本）传到服务器的日志里，返回服务器上的文件名，管理员在服务器的日志页面能看到。
+     * 服务器关闭了客户端上传日志时返回 [ServerError.CLIENT_LOG_DISABLED]。
+     */
+    suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String>
+
     suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit>
 
     suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit>

@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
@@ -30,12 +32,14 @@ data class SettingsUiState(
     /** 按登录的先后，当前账号也在里面。 */
     val accounts: List<AccountItem> = emptyList(),
     val signingOut: Boolean = false,
+    /** 开始播放前按片源帧率切换屏幕刷新率。 */
+    val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
 
 /**
- * 设置页：已保存的账号（切换、退出当前账号）。
+ * 设置页：已保存的账号（切换、退出当前账号）和播放设置。
  *
  * 切换和退出都只改会话，应用会随之回到新账号的首页（或登录流程），这个页面也就关了。
  */
@@ -43,6 +47,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val authenticator: ServerAuthenticator,
+    private val playbackSettings: PlaybackSettingsRepository,
 ) : ViewModel() {
 
     private val signingOut = MutableStateFlow(false)
@@ -51,7 +56,8 @@ class SettingsViewModel @Inject constructor(
         sessionRepository.sessions,
         sessionRepository.activeSession,
         signingOut,
-    ) { sessions, active, signingOut ->
+        playbackSettings.settings,
+    ) { sessions, active, signingOut, settings ->
         SettingsUiState(
             accounts = sessions.map { session ->
                 AccountItem(
@@ -65,8 +71,13 @@ class SettingsViewModel @Inject constructor(
                 )
             },
             signingOut = signingOut,
+            autoFrameRate = settings.autoFrameRate,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+
+    fun setAutoFrameRate(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
+    }
 
     fun switchTo(key: String) {
         if (signingOut.value) return

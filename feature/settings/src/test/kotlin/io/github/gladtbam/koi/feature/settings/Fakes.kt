@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
@@ -68,6 +70,18 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
             else -> null
         }
         state.value = remaining to newActive
+    }
+}
+
+class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSettings()) : PlaybackSettingsRepository {
+    private val state = MutableStateFlow(initial)
+
+    override val settings: Flow<PlaybackSettings> = state
+
+    val current: PlaybackSettings get() = state.value
+
+    override suspend fun setAutoFrameRate(enabled: Boolean) {
+        state.value = state.value.copy(autoFrameRate = enabled)
     }
 }
 

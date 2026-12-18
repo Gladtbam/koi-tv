@@ -85,6 +85,7 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
+import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -124,16 +125,18 @@ fun PlayerScreen(
                     Spinner(Modifier.align(Alignment.Center))
                 }
                 is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
-                is PlayerUiState.Ready -> player?.let {
+                is PlayerUiState.Ready -> playback?.let {
                     // 重试会换一个播放器，界面状态跟着重来
                     key(it) {
                         PlaybackContent(
                             state = current,
-                            player = it,
+                            player = it.player,
+                            diagnostics = it.diagnostics,
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
+                            onUploadDiagnostics = viewModel::uploadDiagnostics,
                             onExit = onExit,
                         )
                     }
@@ -260,14 +263,17 @@ private fun SubtitleLayer(
 private fun BoxScope.PlaybackContent(
     state: PlayerUiState.Ready,
     player: Player,
+    diagnostics: PlaybackDiagnostics,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
+    onUploadDiagnostics: (String) -> Unit,
     onExit: () -> Unit,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
     var panelVisible by remember { mutableStateOf(false) }
+    var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
     var noAudioNotice by remember { mutableStateOf(false) }
@@ -302,7 +308,7 @@ private fun BoxScope.PlaybackContent(
 
     fun onMediaKey(event: KeyEvent): Boolean {
         val handled = when (event.key) {
-            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind, Key.MediaStop -> true
+            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind, Key.MediaStop, Key.Info -> true
             else -> false
         }
         if (!handled || event.type != KeyEventType.KeyDown) return handled
@@ -314,6 +320,14 @@ private fun BoxScope.PlaybackContent(
             Key.MediaFastForward -> scrub(forward = true, repeatCount)
             Key.MediaRewind -> scrub(forward = false, repeatCount)
             Key.MediaStop -> onExit()
+            // 遥控器上的信息键打开或收起播放信息
+            Key.Info -> if (repeatCount == 0) {
+                infoVisible = !infoVisible
+                if (infoVisible) {
+                    controlsVisible = false
+                    panelVisible = false
+                }
+            }
         }
         return true
     }
@@ -352,18 +366,19 @@ private fun BoxScope.PlaybackContent(
         if (showingUpNext) {
             controlsVisible = false
             panelVisible = false
+            infoVisible = false
             scrubTarget = null
             exitArmed = false
         }
     }
-    LaunchedEffect(controlsVisible, panelVisible, state.error, showingUpNext) {
+    LaunchedEffect(controlsVisible, panelVisible, infoVisible, state.error, showingUpNext) {
         // 等一帧，让控件先挂上焦点请求器
         withFrameNanos { }
         when {
             state.error != null -> Unit
             showingUpNext -> playNextFocus.tryRequestFocus()
             controlsVisible -> seekBarFocus.tryRequestFocus()
-            !panelVisible -> rootFocus.tryRequestFocus()
+            !panelVisible && !infoVisible -> rootFocus.tryRequestFocus()
         }
     }
 
@@ -371,6 +386,7 @@ private fun BoxScope.PlaybackContent(
         when {
             state.error != null || showingUpNext -> onExit()
             panelVisible -> panelVisible = false
+            infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
             controlsVisible -> controlsVisible = false
             exitArmed -> onExit()
@@ -398,7 +414,7 @@ private fun BoxScope.PlaybackContent(
             }
             .onKeyEvent { event ->
                 // 控制栏和面板收起时，方向键和确认键由这里处理
-                if (controlsVisible || panelVisible || state.error != null || showingUpNext) return@onKeyEvent false
+                if (controlsVisible || panelVisible || infoVisible || state.error != null || showingUpNext) return@onKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
@@ -440,10 +456,22 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panelVisible = true
                 },
+                onOpenInfo = {
+                    controlsVisible = false
+                    infoVisible = true
+                },
             )
         }
         if (state.isBuffering && state.error == null) {
             Spinner(Modifier.align(Alignment.Center))
+        }
+        if (infoVisible) {
+            PlaybackInfoPanel(
+                state = state,
+                diagnostics = diagnostics,
+                onUpload = onUploadDiagnostics,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
         }
         if (panelVisible) {
             TrackPanel(
@@ -454,7 +482,7 @@ private fun BoxScope.PlaybackContent(
             )
         }
         // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
-        if (!controlsVisible && !panelVisible && (exitArmed || noAudioNotice)) {
+        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice)) {
             Column(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical),
                 horizontalAlignment = Alignment.CenterHorizontally,

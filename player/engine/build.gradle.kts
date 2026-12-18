@@ -4,6 +4,25 @@ plugins {
 
 android {
     namespace = "io.github.gladtbam.koi.player.engine"
+
+    defaultConfig {
+        // 和 app 的 abiFilters 一致
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    // libkoiass.so：记下 libass 选字体的结果，见 src/main/cpp
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
+    lint {
+        // Koi 面向 ARM 的电视盒子，和 app 一样不编 x86
+        disable += "ChromeOsAbiSupport"
+    }
 }
 
 dependencies {

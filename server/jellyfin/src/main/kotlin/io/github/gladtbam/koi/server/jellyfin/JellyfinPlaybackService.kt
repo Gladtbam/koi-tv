@@ -17,8 +17,11 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.jellyfin.sdk.api.client.HttpMethod
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.extensions.post
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.model.api.ClientLogDocumentResponseDto
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
@@ -75,6 +78,18 @@ internal class JellyfinPlaybackService @Inject constructor(
                 queryParameters = mapOf("deviceId" to api.deviceInfo.id, "playSessionId" to playSessionId),
             )
             ServerResult.Success(Unit)
+        }
+
+    override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
+        clients.call(session, TAG) { api ->
+            try {
+                // SDK 1.9 没有封装这个接口；字符串请求体按 text/plain 发送
+                val document = api.post<ClientLogDocumentResponseDto>("/ClientLog/Document", requestBody = report).content
+                ServerResult.Success(document.fileName)
+            } catch (e: InvalidStatusException) {
+                // 服务器设置里关掉了“允许客户端上传日志”
+                if (e.status == HTTP_FORBIDDEN) ServerResult.Failure(ServerError.CLIENT_LOG_DISABLED) else throw e
+            }
         }
 
     override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> =
@@ -136,6 +151,7 @@ internal class JellyfinPlaybackService @Inject constructor(
 
     private companion object {
         const val TAG = "JellyfinPlaybackService"
+        const val HTTP_FORBIDDEN = 403
     }
 }
 

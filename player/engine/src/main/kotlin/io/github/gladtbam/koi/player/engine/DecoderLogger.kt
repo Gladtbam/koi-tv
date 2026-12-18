@@ -82,15 +82,8 @@ internal object DecoderLogger : AnalyticsListener {
     }
 
     /** 送进 AudioTrack 的格式：PCM 说明是解码后的声音，其余是直通。 */
-    private fun encodingName(encoding: Int): String = when (encoding) {
-        C.ENCODING_PCM_16BIT -> "PCM 16-bit"
-        C.ENCODING_PCM_FLOAT -> "PCM float"
-        C.ENCODING_AC3 -> "passthrough AC-3"
-        C.ENCODING_E_AC3 -> "passthrough E-AC-3"
-        C.ENCODING_E_AC3_JOC -> "passthrough E-AC-3 JOC"
-        C.ENCODING_DTS -> "passthrough DTS"
-        C.ENCODING_DTS_HD -> "passthrough DTS-HD"
-        C.ENCODING_DOLBY_TRUEHD -> "passthrough TrueHD"
-        else -> "encoding $encoding"
+    private fun encodingName(encoding: Int): String {
+        val name = MediaLabels.audioEncoding(encoding)
+        return if (Util.isEncodingLinearPcm(encoding)) name else "passthrough $name"
     }
 }

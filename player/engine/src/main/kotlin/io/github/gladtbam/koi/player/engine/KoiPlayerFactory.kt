@@ -64,6 +64,9 @@ class KoiPlayerFactory(
         SubtitleFonts.ensureConfigured(context, subtitleVariant ?: BundledFonts.defaultVariant(context))
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
+        // 换上 Koi 的 libass 消息回调，记下选字体的结果，播放信息里列出替代字体。要在渲染字幕之前装好，
+        // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
+        val fontLog = AssFontLog.install(assHandler.ass)
         val assParserFactory = AssSubtitleParserFactory(assHandler)
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
@@ -115,6 +118,8 @@ class KoiPlayerFactory(
             logSubtitleStats = isDebuggable,
             // 调试版可以模拟慢设备：往这个文件里写一个毫秒数，字幕每帧额外花这么久
             subtitleDebugLoadFile = if (isDebuggable) File(context.filesDir, DEBUG_SUBTITLE_LOAD_FILE) else null,
+            fontLog = fontLog,
+            deviceTier = deviceTier,
         )
     }
 

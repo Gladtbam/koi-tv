@@ -1,0 +1,383 @@
+package io.github.gladtbam.koi.feature.player
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Resources
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.player.engine.AudioDecoding
+import io.github.gladtbam.koi.player.engine.AudioDiagnostics
+import io.github.gladtbam.koi.player.engine.DecoderInfo
+import io.github.gladtbam.koi.player.engine.DecoderKind
+import io.github.gladtbam.koi.player.engine.DeviceTier
+import io.github.gladtbam.koi.player.engine.DiagnosticsSnapshot
+import io.github.gladtbam.koi.player.engine.FontSubstitution
+import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
+import io.github.gladtbam.koi.player.engine.SubtitleDiagnostics
+import io.github.gladtbam.koi.player.engine.SubtitleRenderer
+import io.github.gladtbam.koi.player.engine.VideoDiagnostics
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.delay
+
+private val PanelWidth = 640.dp
+
+/** 浮层上最多列出几个用了替代字体的字体，其余的写在诊断报告里。 */
+private const val PANEL_FONT_ROWS = 3
+
+/** 浮层打开时多久刷新一次。 */
+private const val REFRESH_MS = 1_000L
+
+/**
+ * 左侧的播放信息：播放方式、解码器、音频输出、字幕渲染和替代字体、屏幕刷新率、设备。
+ * 打开时每秒刷新一次；可以把这些信息作为诊断报告传到服务器的日志里。返回键收起。
+ */
+@Composable
+internal fun PlaybackInfoPanel(
+    state: PlayerUiState.Ready,
+    diagnostics: PlaybackDiagnostics,
+    onUpload: (report: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val resources = LocalResources.current
+    val text = remember(resources, context) { PlaybackInfoText(resources, appVersion(context)) }
+    var snapshot by remember(diagnostics) { mutableStateOf(diagnostics.snapshot()) }
+    var screen by remember { mutableStateOf(view.display?.mode?.toSpec()) }
+    LaunchedEffect(diagnostics) {
+        while (true) {
+            delay(REFRESH_MS)
+            snapshot = diagnostics.snapshot()
+            screen = view.display?.mode?.toSpec()
+        }
+    }
+    val uploadFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        uploadFocus.tryRequestFocus()
+    }
+    val sections = text.sections(state, snapshot, screen, maxFontRows = PANEL_FONT_ROWS)
+    val item = state.item
+    val itemName = if (item.type == MediaType.EPISODE && item.seriesName != null) {
+        listOfNotNull(item.seriesName, episodeCode(item), item.name).joinToString(" ")
+    } else {
+        item.name
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(PanelWidth)
+            .background(KoiTheme.colors.playerPanel)
+            .padding(horizontal = 24.dp, vertical = KoiDimens.SafeAreaVertical),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(text = stringResource(R.string.player_info), style = MaterialTheme.typography.titleLarge)
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            // 左边是片子本身，右边是字幕、显示和设备
+            sections.chunked((sections.size + 1) / 2).forEach { column ->
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    column.forEach { InfoBlock(it) }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // 上传中也不禁用按钮：禁用后焦点会跑出浮层，重复按由 ViewModel 忽略
+            Button(
+                onClick = { onUpload(text.report(state, itemName, diagnostics.snapshot(), screen)) },
+                modifier = Modifier.focusRequester(uploadFocus),
+            ) {
+                Text(stringResource(R.string.player_info_upload))
+            }
+            uploadStatus(state.diagnosticsUpload)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoBlock(section: InfoSection) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = section.title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        section.rows.forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = row.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(56.dp),
+                )
+                Text(text = row.value, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun uploadStatus(upload: DiagnosticsUpload): String? = when (upload) {
+    DiagnosticsUpload.Idle -> null
+    DiagnosticsUpload.Uploading -> stringResource(R.string.player_info_uploading)
+    is DiagnosticsUpload.Done -> stringResource(R.string.player_info_uploaded, upload.fileName)
+    is DiagnosticsUpload.Failed -> stringResource(
+        if (upload.error == ServerError.CLIENT_LOG_DISABLED) R.string.player_info_upload_disabled else R.string.player_info_upload_failed,
+    )
+}
+
+private fun appVersion(context: Context): String = try {
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, 0)
+    }
+    info.versionName.orEmpty()
+} catch (_: PackageManager.NameNotFoundException) {
+    ""
+}
+
+/** 把播放信息排成浮层和诊断报告里的文字。 */
+internal class PlaybackInfoText(private val resources: Resources, private val appVersion: String) {
+
+    private fun s(id: Int, vararg args: Any): String = resources.getString(id, *args)
+
+    /** [maxFontRows] 限制列出的替代字体数，null 时全部列出。 */
+    fun sections(
+        state: PlayerUiState.Ready,
+        snapshot: DiagnosticsSnapshot,
+        screen: DisplayModeSpec?,
+        maxFontRows: Int?,
+    ): List<InfoSection> = listOf(
+        InfoSection(s(R.string.player_info_section_playback), playbackRows(state, snapshot)),
+        InfoSection(s(R.string.player_info_section_video), videoRows(snapshot.video)),
+        InfoSection(s(R.string.player_info_section_audio), audioRows(snapshot.audio)),
+        InfoSection(s(R.string.player_info_section_subtitle), subtitleRows(snapshot, maxFontRows)),
+        InfoSection(s(R.string.player_info_section_display), displayRows(state, screen)),
+        InfoSection(s(R.string.player_info_section_device), deviceRows(snapshot.deviceTier)),
+    )
+
+    /** 诊断报告：时间、条目，再加上全部播放信息（替代字体全部列出）。 */
+    fun report(state: PlayerUiState.Ready, itemName: String, snapshot: DiagnosticsSnapshot, screen: DisplayModeSpec?): String {
+        val header = listOf(
+            InfoRow(s(R.string.player_info_report_time), DateFormat.getDateTimeInstance().format(Date())),
+            InfoRow(s(R.string.player_info_report_item), itemName),
+            InfoRow(s(R.string.player_info_report_item_id), state.item.id),
+        )
+        return PlaybackInfoFormat.report(
+            title = s(R.string.player_info_report_title),
+            header = header,
+            sections = sections(state, snapshot, screen, maxFontRows = null),
+        )
+    }
+
+    private fun playbackRows(state: PlayerUiState.Ready, snapshot: DiagnosticsSnapshot): List<InfoRow> = listOfNotNull(
+        InfoRow(s(R.string.player_info_method), methodText(state.serverStream)),
+        state.version?.let { InfoRow(s(R.string.player_info_file), fileText(it)) },
+        InfoRow(s(R.string.player_info_buffer), s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt())),
+    )
+
+    private fun methodText(stream: ServerStreamInfo?): String {
+        if (stream == null) return s(R.string.player_info_direct_play)
+        val method = s(if (stream.method == PlayMethod.TRANSCODE) R.string.player_server_transcode else R.string.player_server_remux)
+        return "$method·${s(stream.reason.textRes())}"
+    }
+
+    private fun fileText(version: MediaVersion): String = listOfNotNull(
+        version.container?.uppercase(),
+        version.sizeBytes?.let(PlaybackInfoFormat::size),
+        version.bitrate?.let(PlaybackInfoFormat::bitrate),
+    ).joinToString(" · ").ifEmpty { s(R.string.player_info_unknown) }
+
+    private fun videoRows(video: VideoDiagnostics?): List<InfoRow> {
+        if (video == null) return listOf(InfoRow(s(R.string.player_info_format), s(R.string.player_info_preparing)))
+        val format = listOfNotNull(
+            video.codec,
+            "${video.width}×${video.height}",
+            video.bitDepth?.let { s(R.string.player_info_bit_depth, it) },
+            video.frameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" },
+            video.hdr,
+        ).joinToString(" · ")
+        return listOf(
+            InfoRow(s(R.string.player_info_format), format),
+            InfoRow(s(R.string.player_info_decoder), video.decoder?.let(::decoderText) ?: s(R.string.player_info_preparing)),
+            InfoRow(s(R.string.player_info_dropped), s(R.string.player_info_dropped_value, video.droppedFrames, video.renderedFrames)),
+        )
+    }
+
+    private fun audioRows(audio: AudioDiagnostics?): List<InfoRow> {
+        if (audio == null) return listOf(InfoRow(s(R.string.player_info_format), s(R.string.player_info_preparing)))
+        val format = listOfNotNull(
+            audio.codec,
+            audio.channels?.let(::channelsText),
+            audio.sampleRate?.let(PlaybackInfoFormat::sampleRate),
+        ).joinToString(" · ")
+        val decoding = when (val decoding = audio.decoding) {
+            AudioDecoding.Passthrough -> s(R.string.player_info_passthrough)
+            AudioDecoding.NotNeeded -> s(R.string.player_info_no_decoding)
+            is AudioDecoding.Decoder -> decoderText(decoding.info)
+            AudioDecoding.Unknown -> s(R.string.player_info_preparing)
+        }
+        val output = audio.output?.let {
+            if (it.passthrough) {
+                s(R.string.player_info_passthrough_output, it.encoding)
+            } else {
+                listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).joinToString(" · ")
+            }
+        } ?: s(R.string.player_info_preparing)
+        return listOf(
+            InfoRow(s(R.string.player_info_format), format),
+            InfoRow(s(R.string.player_info_decoder), decoding),
+            InfoRow(s(R.string.player_info_output), output),
+        )
+    }
+
+    private fun subtitleRows(snapshot: DiagnosticsSnapshot, maxFontRows: Int?): List<InfoRow> {
+        val subtitle = snapshot.subtitle
+        val rows = mutableListOf<InfoRow>()
+        rows += InfoRow(s(R.string.player_info_format), subtitle?.let(::subtitleText) ?: s(R.string.player_info_subtitle_off))
+        if (subtitle?.renderer == SubtitleRenderer.LIBASS) {
+            rows += InfoRow(s(R.string.player_info_level), levelText(subtitle.level))
+            rows += InfoRow(
+                s(R.string.player_info_frames),
+                s(R.string.player_info_frames_value, subtitle.presentedFrames, subtitle.lateFrames, subtitle.missedFrames),
+            )
+        }
+        val fonts = snapshot.fontSubstitutions
+        // 替代字体只和 libass 有关；之前显示过 ASS 字幕、现在换成别的，也照样列出用过的
+        if (subtitle?.renderer == SubtitleRenderer.LIBASS || !fonts.isNullOrEmpty()) rows += fontRows(fonts, maxFontRows)
+        return rows
+    }
+
+    private fun subtitleText(subtitle: SubtitleDiagnostics): String = s(
+        if (subtitle.renderer == SubtitleRenderer.LIBASS) R.string.player_info_renderer_libass else R.string.player_info_renderer_media3,
+        subtitle.format,
+    )
+
+    private fun levelText(level: Int): String = s(
+        when (level) {
+            0 -> R.string.player_info_level_0
+            1 -> R.string.player_info_level_1
+            else -> R.string.player_info_level_2
+        },
+    )
+
+    private fun fontRows(fonts: List<FontSubstitution>?, maxRows: Int?): List<InfoRow> {
+        val label = s(R.string.player_info_fonts)
+        if (fonts == null) return listOf(InfoRow(label, s(R.string.player_info_fonts_unknown)))
+        if (fonts.isEmpty()) return listOf(InfoRow(label, s(R.string.player_info_fonts_all_found)))
+        val lines = fonts.flatMap(::fontLines)
+        val shown = if (maxRows != null && lines.size > maxRows) lines.take(maxRows - 1) else lines
+        val more = lines.size - shown.size
+        return (shown + listOfNotNull(more.takeIf { it > 0 }?.let { s(R.string.player_info_fonts_more, it) }))
+            .mapIndexed { index, line -> InfoRow(if (index == 0) label else "", line) }
+    }
+
+    private fun fontLines(font: FontSubstitution): List<String> = listOfNotNull(
+        font.substitutes.takeIf { it.isNotEmpty() }?.let { substitutes ->
+            s(
+                if (font.partial) R.string.player_info_font_partial else R.string.player_info_font_substituted,
+                font.requested,
+                substitutes.joinToString("、"),
+            )
+        },
+        font.missingGlyphs.takeIf { it > 0 }?.let { s(R.string.player_info_font_missing_glyphs, font.requested, it) },
+    )
+
+    private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?): List<InfoRow> = listOf(
+        InfoRow(
+            s(R.string.player_info_screen),
+            screen?.let { "${it.width}×${it.height} · ${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz" }
+                ?: s(R.string.player_info_unknown),
+        ),
+        InfoRow(
+            s(R.string.player_info_content_frame_rate),
+            state.contentFrameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" } ?: s(R.string.player_info_unknown),
+        ),
+        InfoRow(s(R.string.player_info_refresh_rate), frameRateSwitchText(state.frameRateSwitch)),
+    )
+
+    private fun frameRateSwitchText(switch: FrameRateSwitch): String = when (switch) {
+        FrameRateSwitch.Disabled -> s(R.string.player_info_frame_rate_disabled)
+        FrameRateSwitch.UnknownFrameRate -> s(R.string.player_info_frame_rate_unknown)
+        FrameRateSwitch.Pending -> s(R.string.player_info_frame_rate_pending)
+        FrameRateSwitch.AlreadyMatching -> s(R.string.player_info_frame_rate_matching)
+        FrameRateSwitch.NoMatchingMode -> s(R.string.player_info_frame_rate_no_mode)
+        is FrameRateSwitch.Switched -> s(R.string.player_info_frame_rate_switched, PlaybackInfoFormat.frameRate(switch.refreshRate))
+        is FrameRateSwitch.NotApplied -> switch.refreshRate
+            ?.let { s(R.string.player_info_frame_rate_not_applied, PlaybackInfoFormat.frameRate(it)) }
+            ?: s(R.string.player_info_frame_rate_no_response)
+    }
+
+    private fun deviceRows(tier: DeviceTier): List<InfoRow> = listOf(
+        InfoRow(s(R.string.player_info_model), "${Build.MANUFACTURER} ${Build.MODEL}"),
+        InfoRow(s(R.string.player_info_system), s(R.string.player_info_system_value, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)),
+        InfoRow(
+            s(R.string.player_info_tier),
+            s(
+                when (tier) {
+                    DeviceTier.HIGH -> R.string.player_info_tier_high
+                    DeviceTier.MID -> R.string.player_info_tier_mid
+                    DeviceTier.LOW -> R.string.player_info_tier_low
+                },
+            ),
+        ),
+        InfoRow(s(R.string.player_info_app_version), appVersion),
+    )
+
+    private fun decoderText(decoder: DecoderInfo): String = s(
+        when (decoder.kind) {
+            DecoderKind.HARDWARE -> R.string.player_info_decoder_hardware
+            DecoderKind.SOFTWARE -> R.string.player_info_decoder_software
+            DecoderKind.FFMPEG -> R.string.player_info_decoder_ffmpeg
+        },
+        decoder.name,
+    )
+
+    private fun channelsText(channels: Int): String = PlaybackInfoFormat.channelLayout(channels) ?: when (channels) {
+        1 -> s(R.string.player_info_mono)
+        2 -> s(R.string.player_info_stereo)
+        else -> s(R.string.player_info_channels, channels)
+    }
+}
