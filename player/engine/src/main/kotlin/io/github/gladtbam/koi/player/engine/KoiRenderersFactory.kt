@@ -1,0 +1,46 @@
+package io.github.gladtbam.koi.player.engine
+
+import android.content.Context
+import android.os.Handler
+import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+
+/**
+ * 音频按这个顺序处理：
+ * 1. 直通：HDMI 或光纤另一端的功放、电视能解 AC-3、E-AC-3、DTS、TrueHD 时，原样送过去；
+ * 2. 设备自带的解码器；
+ * 3. 前两样都不行，或片源超出设备解码器的能力（比如声道数、采样率）时，用 FFmpeg 软解。
+ *
+ * 1 和 2 都由 Media3 的 MediaCodecAudioRenderer 负责，FFmpeg 排在它后面。
+ * 选轨时同一条音轨两边都能处理的话，选排在前面的；只有 FFmpeg 能完整处理时才用 FFmpeg。
+ */
+internal class KoiRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        // 不让 Media3 按类名反射加载扩展：FFmpeg 由下面直接加，混淆后也不会丢
+        super.buildAudioRenderers(
+            context,
+            EXTENSION_RENDERER_MODE_OFF,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out,
+        )
+        // 和设备解码器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
+        out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
+    }
+}

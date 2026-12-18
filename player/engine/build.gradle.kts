@@ -11,6 +11,7 @@ dependencies {
     // 公开接口里用到字形类型
     api(projects.core.fonts)
     api(libs.media3.exoplayer)
+    implementation(projects.player.ffmpeg)
     implementation(libs.ass.media)
     implementation(libs.ass.kt)
 

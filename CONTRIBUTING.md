@@ -4,7 +4,13 @@
 
 - JDK 21（运行 Gradle 用；代码编译目标为 Java 17）
 - Android SDK：platform `android-37.0`、build-tools `37.0.0`
+- NDK `28.2.13676358`（r28c）和 CMake `3.31.6`：没装的话 Gradle 第一次构建时会自动从 SDK 下载
 - 在 `local.properties` 里写上 `sdk.dir=<SDK 路径>`，或设置环境变量 `ANDROID_HOME`
+- 编译 FFmpeg 要用 bash、make、curl 和 tar，所以目前只支持在 macOS 和 Linux 上构建
+
+`player:ffmpeg` 第一次构建时会从 ffmpeg.org 下载 FFmpeg 源码，核对 SHA-256 后编译成静态库，约一分钟。
+结果放进 Gradle 构建缓存，以后只有 [build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)、NDK 版本或 minSdk 变了才重新编译。
+FFmpeg 的版本和开启的解码器都写在这个脚本里。
 
 常用命令：
 
@@ -87,6 +93,16 @@ adb shell "run-as io.github.gladtbam.koi.debug sh -c 'mkdir -p files/debug && ec
 
 ```bash
 adb shell run-as io.github.gladtbam.koi.debug rm files/debug/subtitle-extra-ms
+```
+
+## 调试音频解码
+
+调试版会在日志里写出每条音轨能不能播、选上的音轨、用的解码器和送进 AudioTrack 的格式。
+解码器名字以 `ffmpeg` 开头说明是 FFmpeg 软解，`c2.`、`OMX.` 开头是设备自带的解码器；
+输出格式是 `passthrough …` 说明是直通，这时不经过解码器。
+
+```bash
+adb logcat -s KoiDecoders
 ```
 
 ## 分支

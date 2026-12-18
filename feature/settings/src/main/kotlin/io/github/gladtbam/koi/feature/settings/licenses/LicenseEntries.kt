@@ -23,7 +23,7 @@ internal data class LicenseEntry(
 
 private const val APACHE_2 = "licenses/apache-2.0.txt"
 
-/** 按重要程度排：Koi 自己，字幕渲染相关的原生库，服务器 SDK，其余的库，最后是字体和图标。 */
+/** 按重要程度排：Koi 自己，字幕渲染和音视频解码用的原生库，服务器 SDK，其余的库，最后是字体和图标。 */
 internal val LicenseEntries: List<LicenseEntry> = listOf(
     LicenseEntry(
         id = "koi",
@@ -90,6 +90,15 @@ internal val LicenseEntries: List<LicenseEntry> = listOf(
         license = "Zlib",
         asset = "licenses/libunibreak.txt",
         source = "github.com/adah1972/libunibreak",
+    ),
+    LicenseEntry(
+        id = "ffmpeg",
+        name = "FFmpeg",
+        license = "LGPL-2.1-or-later",
+        asset = "licenses/lgpl-2.1.txt",
+        source = "ffmpeg.org",
+        includes = listOf("libavcodec", "libavutil", "libswresample"),
+        note = R.string.licenses_note_ffmpeg,
     ),
     LicenseEntry(
         id = "libcxx",

@@ -25,6 +25,7 @@
     <string name="licenses_load_error">读不出这份许可证原文。</string>
     <string name="licenses_note_libass_android">FreeType、HarfBuzz、GNU FriBidi、Fontconfig、Expat 和 libunibreak 都编译在 libass-android 的 libass.so 里，它们的源代码和构建脚本见 libass-android 的仓库。</string>
     <string name="licenses_note_freetype" translatable="false">Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.</string>
+    <string name="licenses_note_ffmpeg">FFmpeg 9.1，源代码未经修改，按 LGPL 编译（没有启用 GPL 部分），静态链接在 libffmpegJNI.so 里。源代码见 ffmpeg.org，编译脚本是 Koi 仓库的 player/ffmpeg/build-ffmpeg.sh。</string>
     <string name="licenses_note_lgpl3">LGPL-3.0 是在 GPL-3.0 之上附加的许可，GPL-3.0 全文见“Koi”一项。</string>
     <string name="licenses_note_public_suffix">随 OkHttp 附带的公共后缀列表。</string>
 </resources>

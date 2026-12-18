@@ -8,7 +8,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -45,7 +44,8 @@ class KoiPlayerFactory(
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
         val assParserFactory = AssSubtitleParserFactory(assHandler)
 
-        val renderersFactory = DefaultRenderersFactory(context)
+        // 音频能直通就直通，设备解不了时用 FFmpeg
+        val renderersFactory = KoiRenderersFactory(context)
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
             // 加一个把播放位置交给 libass 的渲染器
@@ -81,6 +81,7 @@ class KoiPlayerFactory(
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
         assHandler.init(player)
+        if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
         return KoiPlayback(
             player = player,
             assHandler = assHandler,

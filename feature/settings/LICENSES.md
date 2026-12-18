@@ -11,7 +11,7 @@
 | `libass-android.txt` | libass-android | peerless2012/libass-android `LICENSE`，`v0.6.0-rc01` |
 | `freetype.txt` | FreeType 2.14.3 | freetype/freetype `docs/FTL.TXT`，提交 `0a0221a` |
 | `harfbuzz.txt` | HarfBuzz | harfbuzz/harfbuzz `COPYING`，提交 `36cb489` |
-| `lgpl-2.1.txt` | GNU FriBidi | fribidi/fribidi `COPYING`，提交 `68162ba` |
+| `lgpl-2.1.txt` | GNU FriBidi、FFmpeg | fribidi/fribidi `COPYING`，提交 `68162ba`。和 FFmpeg 9.1 的 `COPYING.LGPLv2.1` 逐词相同，只是换行不同 |
 | `fontconfig.txt` | Fontconfig | gitlab.freedesktop.org fontconfig/fontconfig `COPYING`，提交 `0f23672` |
 | `expat.txt` | Expat | libexpat/libexpat `expat/COPYING`，提交 `12cf0b1` |
 | `libunibreak.txt` | libunibreak | adah1972/libunibreak `LICENCE`，提交 `3ce4bfa` |
@@ -26,10 +26,17 @@ Noto Sans CJK 的 OFL 原文在 core:fonts 的 `assets/fonts/NotoSansCJK-LICENSE
 原生库的提交是 libass-android `v0.6.0-rc01` 引用的 peerless2012/libass-cmake（`bb90da1`）里各子模块的版本。
 FreeType 许可要求在文档里注明使用了 FreeType，这句话放在 FreeType 一项的说明里，年份按所用版本发布的年份写。
 
+FFmpeg 里 `libavcodec/jfdctfst.c`、`jfdctint_template.c`、`jrevdct.c` 来自 libjpeg，用到它们就要在文档里注明 IJG。
+现在只编了音频解码器，这三个文件虽然编进了 `libavcodec.a`，但没有链接进 `libffmpegJNI.so`。
+增加解码器（尤其是视频解码器）后，用 NDK 的 `llvm-nm` 查一遍
+`player/ffmpeg/build/intermediates/cxx/*/*/obj/*/libffmpegJNI.so` 里有没有 `ff_j_rev_dct`、`ff_jpeg_fdct_islow`、`ff_fdct_ifast`，
+有的话要在 FFmpeg 一项的说明里加上 IJG 的署名。
+
 ## 依赖变了以后
 
 升级或增减依赖后，对照一遍这两处，补上新组件、删掉不再分发的：
 
 - `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` 列出的 Java/Kotlin 库，
   许可证看各自 POM 里的 `<licenses>`；
-- 正式版 APK 里 `lib/` 下的原生库。libass-android 升级时，要按它新引用的 libass-cmake 版本更新上表的提交和原文。
+- 正式版 APK 里 `lib/` 下的原生库。libass-android 升级时，要按它新引用的 libass-cmake 版本更新上表的提交和原文；
+  FFmpeg 升级时，改 `player/ffmpeg/build-ffmpeg.sh` 里的版本，同时改 FFmpeg 一项说明里的版本号。
