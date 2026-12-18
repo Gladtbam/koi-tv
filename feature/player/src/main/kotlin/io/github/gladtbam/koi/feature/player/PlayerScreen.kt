@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,10 +51,12 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -141,12 +144,17 @@ fun PlayerScreen(
     }
 }
 
-/** 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上。 */
+/**
+ * 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上；
+ * 只有 16:9 高清画布的图形字幕铺在整个屏幕上，见 [BitmapSubtitleLayout]。
+ */
 @OptIn(UnstableApi::class)
 @Composable
 private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?) {
     val player = playback.player
     val presentationState = rememberPresentationState(player)
+    val cues by rememberCues(player)
+    val (fullFrameCues, videoCues) = remember(cues) { cues.partition { it.isOnFullFrameCanvas() } }
     Box(
         modifier = Modifier
             .align(Alignment.Center)
@@ -157,8 +165,44 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
         if (presentationState.coverSurface) {
             Box(Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground))
         }
-        SubtitleLayer(playback = playback, subtitleVariant = subtitleVariant, modifier = Modifier.fillMaxSize())
+        SubtitleLayer(
+            playback = playback,
+            cues = videoCues,
+            subtitleVariant = subtitleVariant,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
+    // 画在视频那一层后面：libass 字幕层在窗口上挖的洞只清掉画在它之前的内容
+    FullFrameBitmapSubtitles(cues = fullFrameCues, modifier = Modifier.fillMaxSize())
+}
+
+@Composable
+private fun rememberCues(player: Player): State<List<Cue>> {
+    val cues = remember(player) { mutableStateOf<List<Cue>>(player.currentCues.cues) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onCues(cueGroup: CueGroup) {
+                cues.value = cueGroup.cues
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+    return cues
+}
+
+/** 16:9 高清画布的图形字幕，画布按比例铺在整个屏幕上，见 [BitmapSubtitleLayout]。 */
+@OptIn(UnstableApi::class)
+@Composable
+private fun FullFrameBitmapSubtitles(cues: List<Cue>, modifier: Modifier = Modifier) {
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    AndroidView(
+        factory = { SubtitleView(it) },
+        update = { view ->
+            view.setCues(if (size == IntSize.Zero) emptyList() else cues.map { it.fittedToFullFrame(size.width, size.height) })
+        },
+        modifier = modifier.onSizeChanged { size = it },
+    )
 }
 
 /**
@@ -169,18 +213,12 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun SubtitleLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?, modifier: Modifier = Modifier) {
-    val player = playback.player
-    var cues by remember(player) { mutableStateOf<List<Cue>>(player.currentCues.cues) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onCues(cueGroup: CueGroup) {
-                cues = cueGroup.cues
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
+private fun SubtitleLayer(
+    playback: KoiPlayback,
+    cues: List<Cue>,
+    subtitleVariant: CjkVariant?,
+    modifier: Modifier = Modifier,
+) {
     val colors = KoiTheme.colors
     val context = LocalContext.current
     val captionStyle = remember(subtitleVariant, colors) {
