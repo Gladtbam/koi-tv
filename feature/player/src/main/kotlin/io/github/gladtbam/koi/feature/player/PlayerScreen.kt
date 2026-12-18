@@ -200,9 +200,11 @@ private fun SubtitleLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?, m
             SubtitleView(context).apply {
                 setApplyEmbeddedStyles(true)
                 setApplyEmbeddedFontSizes(true)
-                // 加在 Media3 自己的字幕输出后面，盖在它上面
+                // libass 的字幕层是窗口下面的独立 Surface，叠放顺序和 View 的先后无关。但它在窗口上挖洞，
+                // 会清掉画在它之前的内容，所以要放在第一个：Media3 自己画的 SRT、PGS 字幕画在它后面才看得见
                 addView(
                     playback.createAssSubtitleView(context),
+                    0,
                     FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT),
                 )
             }
