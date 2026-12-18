@@ -5,6 +5,7 @@ import android.system.Os
 import android.util.Log
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.fonts.FontDirs
 import java.io.File
 import java.io.IOException
 
@@ -22,6 +23,9 @@ import java.io.IOException
  *
  * libass 只在创建渲染器时读一次配置，同一次播放里所有 ASS 字幕共用这个渲染器，
  * 所以字形按创建播放器时选中的字幕定，播放中换字幕不变。
+ *
+ * 用户导入的字体（[FontDirs.imported]）和当前服务器的后备字体（[FontDirs.fallback]）也在 fontconfig 的字体文件夹里，
+ * 字幕指定的字体正好在这里面时就用原字体，不用替代。
  */
 internal object SubtitleFonts {
 
@@ -79,16 +83,17 @@ internal object SubtitleFonts {
         copyBundledFont(context, File(context.cacheDir, "fonts"))
     }
 
-    /** 每次创建播放器前调用，libass 创建渲染器时才读配置。字幕指定的字体找不到时用 [variant] 的字形。 */
-    fun ensureConfigured(context: Context, variant: CjkVariant) = synchronized(this) {
+    /**
+     * 每次创建播放器前调用，libass 创建渲染器时才读配置。字幕指定的字体找不到时用 [variant] 的字形。
+     * [fallbackFontDir] 是当前服务器的后备字体文件夹，没有时为 null。
+     */
+    fun ensureConfigured(context: Context, variant: CjkVariant, fallbackFontDir: File? = null) = synchronized(this) {
         try {
             val bundledDir = File(context.cacheDir, "fonts")
             val hasBundledFont = copyBundledFont(context, bundledDir)
-            // 用户以后导入的字体放在这里
-            val userFontDir = File(context.filesDir, "fonts")
             val text = buildConfig(
                 fontDirs = listOfNotNull(bundledDir.path.takeIf { hasBundledFont }) +
-                    SYSTEM_FONT_DIRS + userFontDir.path,
+                    SYSTEM_FONT_DIRS + FontDirs.imported(context).path + listOfNotNull(fallbackFontDir?.path),
                 cacheDir = File(context.cacheDir, "fontconfig").apply { mkdirs() }.path,
                 fallbackFamilies = fallbackFamilies(variant),
                 rejectGlobs = if (hasBundledFont) SYSTEM_FONT_DIRS.map { "$it/$SYSTEM_DUPLICATE_FONTS" } else emptyList(),

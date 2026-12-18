@@ -28,6 +28,10 @@ data object SearchKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
+/** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
+@Serializable
+data object FontsKey : NavKey
+
 /** 开源许可列表，从设置页打开。 */
 @Serializable
 data object LicensesKey : NavKey

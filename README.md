@@ -10,7 +10,7 @@
 
 - **ASS 字幕**：libass 渲染到视频上方的独立图层，与视频逐帧同步；视频能硬解就硬解直出，字幕再重也不拖慢视频。
 - **低端设备**：Android 8.0 起步，按设备档位调整缓冲、字幕分辨率和界面动画。
-- **字体**：内置 Noto Sans CJK；字幕缺字体时按字体名的风格替代（宋体、明朝体等用系统自带的 Noto Serif CJK，其余用内置的黑体），按字幕语言选择简体、繁体或日文字形。
+- **字体**：内置 Noto Sans CJK；字幕缺字体时按字体名的风格替代（宋体、明朝体等用系统自带的 Noto Serif CJK，其余用内置的黑体），按字幕语言选择简体、繁体或日文字形。可以用手机或电脑的浏览器在局域网里把字体传到电视上，也会同步 Jellyfin 服务器配置的后备字体。
 - **格式**：Media3 硬解为主，FFmpeg 负责容器解析、音频软解和兜底视频软解。
 - **服务器**：支持 Jellyfin 和 Emby（4.8 起），优先直连播放，服务器从不烧录字幕。
 
@@ -20,10 +20,10 @@
 |---|---|
 | `app` | 应用入口、导航（首页、媒体库和设置左边的导航栏）、依赖注入（按会话的服务器类型选用 Jellyfin 或 Emby）、图片加载 |
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
-| `core:data` | 本地存储：登录会话（可以保存多个账号）；应用内事件（播放结束） |
+| `core:data` | 本地存储：登录会话（可以保存多个账号）；应用内事件（播放结束）；导入的字体、局域网上传字体、同步服务器后备字体 |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
 | `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
-| `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它 |
+| `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体和后备字体的文件夹、读字体名 |
 | `core:ui` | 各页面共用的界面：媒体卡片和卡片行、背景图、焦点记忆、音轨和字幕的列表项与文字 |
 | `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
@@ -31,7 +31,7 @@
 | `feature:login` | 连接服务器和登录页面 |
 | `feature:player` | 播放页：遥控器操作、控制栏、字幕和音轨面板、进度报告、自动播放下一集 |
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示 |
-| `feature:settings` | 设置页：切换、添加和退出账号，版本信息，开源许可和许可证原文 |
+| `feature:settings` | 设置页：切换、添加和退出账号，字幕字体，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告 |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；没有快速连接和日志上传 |
 | `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频能硬解就硬解、解不了时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |

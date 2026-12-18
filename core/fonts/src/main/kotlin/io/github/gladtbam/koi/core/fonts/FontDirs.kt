@@ -1,0 +1,33 @@
+package io.github.gladtbam.koi.core.fonts
+
+import android.content.Context
+import java.io.File
+
+/**
+ * 字幕字体放在哪些文件夹。libass 每次创建播放器时让 fontconfig 扫描这些文件夹，按字体名找字体。
+ *
+ * 往文件夹里放字体时，先写到同一个分区上的 [staging] 再改名放进去：fontconfig 可能正在扫描，
+ * 不能让它读到写了一半的文件。
+ */
+object FontDirs {
+
+    /** 用户导入的字体。放在应用的数据目录，系统清理缓存时不会删掉。 */
+    fun imported(context: Context): File = File(context.filesDir, "fonts")
+
+    /** 从服务器同步的后备字体，每台服务器一个文件夹。系统存储不足时可以清掉，下次再同步。 */
+    fun fallback(context: Context, serverId: String): File = fallbackDir(fallbackRoot(context), serverId)
+
+    /** [root] 是 [fallbackRoot]。 */
+    fun fallbackDir(root: File, serverId: String): File = File(root, safeName(serverId))
+
+    /** 所有服务器的后备字体文件夹都在这里面。 */
+    fun fallbackRoot(context: Context): File = File(context.cacheDir, "fallback-fonts")
+
+    /** 写了一半的文件放在这里，写完再改名放进 [dir]。要和 [dir] 在同一个分区上，改名才不用复制。 */
+    fun staging(dir: File): File = File(dir.parentFile, ".staging")
+
+    /** 文件夹名只留字母、数字和 `-_.`，服务器 ID 一般本来就是这样。 */
+    internal fun safeName(name: String): String =
+        name.map { if (it.isLetterOrDigit() || it in "-_.") it else '_' }.joinToString("").ifEmpty { "_" }
+            .let { if (it == "." || it == "..") "_" else it }
+}

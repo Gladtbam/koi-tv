@@ -8,22 +8,26 @@ import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
-import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.RemoteFile
+import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.net.URLEncoder
+import java.time.ZoneOffset
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.jellyfin.sdk.api.client.HttpMethod
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
-import org.jellyfin.sdk.api.client.extensions.post
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
+import org.jellyfin.sdk.api.client.extensions.post
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.trickPlayApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.api.ClientLogDocumentResponseDto
@@ -32,6 +36,7 @@ import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.DlnaProfileType
 import org.jellyfin.sdk.model.api.EncodingContext
+import org.jellyfin.sdk.model.api.FontFile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -39,16 +44,16 @@ import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.api.PlaybackOrder
+import org.jellyfin.sdk.model.api.PlaybackProgressInfo
+import org.jellyfin.sdk.model.api.PlaybackStartInfo
+import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.ProfileCondition
 import org.jellyfin.sdk.model.api.ProfileConditionType
 import org.jellyfin.sdk.model.api.ProfileConditionValue
+import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.TranscodeSeekInfo
 import org.jellyfin.sdk.model.api.TranscodingProfile
-import org.jellyfin.sdk.model.api.PlaybackProgressInfo
-import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
-import org.jellyfin.sdk.model.api.PlaybackStopInfo
-import org.jellyfin.sdk.model.api.RepeatMode
 
 /** Jellyfin 的时长单位是 100 纳秒。 */
 private const val TICKS_PER_MILLISECOND = 10_000L
@@ -92,6 +97,14 @@ internal class JellyfinPlaybackService @Inject constructor(
             // 没有 Policy 的服务器（不该出现）当作允许，真转不了时服务器会拒绝
             ServerResult.Success(api.userApi.getCurrentUser().content.policy?.enableVideoPlaybackTranscoding ?: true)
         }
+
+    override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> =
+        clients.call(session, TAG) { api ->
+            ServerResult.Success(api.subtitleApi.getFallbackFontList().content.mapNotNull { it.toRemoteFont() })
+        }
+
+    override fun fallbackFontFile(session: Session, name: String): RemoteFile =
+        fallbackFontFile(session.server.baseUrl, name, clients.authorizationHeader(session))
 
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         clients.call(session, TAG) { api ->
@@ -210,6 +223,18 @@ private fun KoiPlayMethod.toJellyfin(): PlayMethod = when (this) {
     KoiPlayMethod.DIRECT_STREAM -> PlayMethod.DIRECT_STREAM
     KoiPlayMethod.TRANSCODE -> PlayMethod.TRANSCODE
 }
+
+/** 服务器给的修改时间是 UTC。 */
+internal fun FontFile.toRemoteFont(): RemoteFont? {
+    val name = name?.takeIf { it.isNotBlank() } ?: return null
+    return RemoteFont(name, size, dateModified.toInstant(ZoneOffset.UTC).toEpochMilli())
+}
+
+/** 令牌放在请求头里。文件名按路径的一段编码，空格是 %20。 */
+internal fun fallbackFontFile(baseUrl: String, name: String, authorization: String): RemoteFile = RemoteFile(
+    url = "${baseUrl.trimEnd('/')}/FallbackFont/Fonts/${URLEncoder.encode(name, "UTF-8").replace("+", "%20")}",
+    headers = mapOf("Authorization" to authorization),
+)
 
 internal fun directPlaySource(
     baseUrl: String,

@@ -8,6 +8,8 @@ import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.RemoteFile
+import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -112,6 +114,13 @@ internal class EmbyPlaybackService @Inject constructor(
         // 没有 Policy 时当作允许，真转不了时服务器会拒绝
         ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy?.enableVideoPlaybackTranscoding ?: true)
     }
+
+    /** Emby 没有后备字体。 */
+    override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> =
+        ServerResult.Failure(ServerError.NOT_SUPPORTED)
+
+    override fun fallbackFontFile(session: Session, name: String): RemoteFile =
+        throw UnsupportedOperationException("Emby 没有后备字体")
 
     /** Emby 把片头片尾标在章节里；没有 Emby Premiere 的服务器不会检测片头，这时是空列表。 */
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =

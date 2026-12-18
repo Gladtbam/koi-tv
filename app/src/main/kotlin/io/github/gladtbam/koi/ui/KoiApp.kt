@@ -37,12 +37,14 @@ import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
+import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
+import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.SearchKey
@@ -209,9 +211,13 @@ private fun KoiNavigation(root: NavKey) {
                     SettingsScreen(
                         appVersion = BuildConfig.VERSION_NAME,
                         onAddAccount = { backStack.add(ServerSelectKey) },
+                        onOpenFonts = { backStack.add(FontsKey) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                     )
                 }
+            }
+            entry<FontsKey> {
+                FontsScreen()
             }
             entry<LicensesKey> {
                 LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })

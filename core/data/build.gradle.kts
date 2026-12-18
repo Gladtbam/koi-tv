@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "io.github.gladtbam.koi.core.data"
+    // 单元测试里 android.util.Log 这类调用什么都不做，不报错
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {
     api(projects.core.model)
+    api(projects.core.fonts)
 
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)

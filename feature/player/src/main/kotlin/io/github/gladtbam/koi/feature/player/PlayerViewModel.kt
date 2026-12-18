@@ -661,7 +661,7 @@ class PlayerViewModel @AssistedInject constructor(
         initialTracksApplied = false
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
-        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts, carriedFonts)
+        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts, carriedFonts, session?.server?.id)
         playback.subtitleDelayMillis = subtitleDelayMillis
         val player = playback.player
         player.addListener(listener)

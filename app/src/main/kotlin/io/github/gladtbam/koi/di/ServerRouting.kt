@@ -18,6 +18,8 @@ import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.RemoteFile
+import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
@@ -163,6 +165,10 @@ internal class RoutingPlaybackService @Inject constructor(
     ): ServerResult<PlaybackSource> = of(session).transcodeSource(session, itemId, version, request)
 
     override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = of(session).canTranscodeVideo(session)
+
+    override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> = of(session).fallbackFonts(session)
+
+    override fun fallbackFontFile(session: Session, name: String): RemoteFile = of(session).fallbackFontFile(session, name)
 
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
         of(session).stopTranscode(session, playSessionId)

@@ -27,6 +27,15 @@ interface PlaybackService {
      */
     suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean>
 
+    /**
+     * 服务器的后备字体：管理员在服务器上指定的字体文件夹，客户端下载后给字幕用。
+     * 服务器没开启这个功能时是空列表；Emby 没有这个功能，返回 [ServerError.NOT_SUPPORTED]。
+     */
+    suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>>
+
+    /** 下载后备字体 [name]（[RemoteFont.name]）用的地址和请求头。 */
+    fun fallbackFontFile(session: Session, name: String): RemoteFile
+
     /** 停掉服务器上这次播放的转码。报告播放结束时服务器也会停，这是没报告开始就退出时用的。 */
     suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit>
 
@@ -127,3 +136,11 @@ data class PlaybackReport(
     val subtitleStreamIndex: Int?,
     val playMethod: PlayMethod = PlayMethod.DIRECT_PLAY,
 )
+
+/** 服务器上的一个后备字体文件。[name] 是文件名，[modifiedMillis] 是服务器上的修改时间。 */
+data class RemoteFont(val name: String, val sizeBytes: Long, val modifiedMillis: Long?)
+
+/** 要带请求头下载的文件。请求头里有登录令牌，不能出现在日志里。 */
+class RemoteFile(val url: String, val headers: Map<String, String>) {
+    override fun toString(): String = "RemoteFile(url=$url)"
+}

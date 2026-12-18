@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -24,6 +25,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var playerFactory: KoiPlayerFactory
 
     @Inject
+    lateinit var fallbackFonts: FallbackFonts
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -31,6 +35,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
+        // Jellyfin 服务器配置的后备字体，换账号时也同步
+        fallbackFonts.start(applicationScope)
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成

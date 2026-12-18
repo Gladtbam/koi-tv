@@ -56,6 +56,7 @@ internal val ContentMaxWidth = 720.dp
 fun SettingsScreen(
     appVersion: String,
     onAddAccount: () -> Unit,
+    onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -69,6 +70,7 @@ fun SettingsScreen(
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onDefaultQualityChange = viewModel::setDefaultQuality,
+        onOpenFonts = onOpenFonts,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
     )
@@ -83,6 +85,7 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
+    onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -143,6 +146,18 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "quality/${quality.name}"),
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenFonts,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "fonts"),
+                    headlineContent = { Text(stringResource(R.string.settings_fonts)) },
+                    supportingContent = { Text(stringResource(R.string.settings_fonts_detail)) },
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_about)) }
@@ -233,7 +248,7 @@ private fun AccountActions(
 private const val SIGN_OUT_CONFIRM_MS = 5_000L
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(top = 24.dp, bottom = 4.dp),
@@ -304,6 +319,7 @@ private fun SettingsPreview() {
             onSignOut = {},
             onAutoFrameRateChange = {},
             onDefaultQualityChange = {},
+            onOpenFonts = {},
             onOpenLicenses = {},
         )
     }
