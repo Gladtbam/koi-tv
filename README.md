@@ -46,8 +46,8 @@
 | v0.1 | Jellyfin 直连播放、libass 字幕、内置 Noto 字体、外挂与内嵌 ASS |
 | v0.2 | 逐帧同步、预渲染与分级降级、缺字体替代 |
 | v0.3 | FFmpeg 音频软解与透传、Hi10P 软解 |
-| v0.4 | 图形字幕：MKV 里 zlib 压缩的 PGS、VobSub |
-| 以后 | 按需用 FFmpeg 解析容器（外挂 MKS、外挂 PGS 等） |
+| v0.4 | 图形字幕：MKV 里 zlib 压缩的 PGS、VobSub；外挂 MKS 字幕（连同里面的字体） |
+| 以后 | 按需用 FFmpeg 解析容器（外挂 PGS 等） |
 
 ## 构建
 

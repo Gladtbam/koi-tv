@@ -1,12 +1,14 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.util.Log
+import androidx.media3.common.Format
 import androidx.media3.common.ParserException
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.text.SubtitleExtractor
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
@@ -21,10 +23,13 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
  * 这里只处理图形字幕（PGS、VobSub、DVB）：Media3 原样转发它们的样本，解压后再交给字幕解析器就行。
  * 文字字幕、音视频在读取时会被 Media3 改写（加时间头、转换 NAL 长度等），压缩了也没法在外面解，
  * 保持 Media3 原来的处理。
+ *
+ * 也用来读外挂的 MKS 字幕，这时 [externalSubtitle] 是这条外挂字幕预先声明的轨道格式，见 [ExternalSubtitleOutput]。
  */
 internal class KoiMatroskaExtractor(
     subtitleParserFactory: AssSubtitleParserFactory,
     assHandler: AssHandler,
+    private val externalSubtitle: Format? = null,
 ) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
 
     /** 要解压的轨道号。 */
@@ -81,14 +86,22 @@ internal class KoiMatroskaExtractor(
 
     private fun wrapOutput() {
         val field = AssMatroskaExtractor.extractorOutput
-        val current = field.get(this) as ExtractorOutput
-        if (current !is ZlibExtractorOutput) field.set(this, ZlibExtractorOutput(current, zlibTracks))
+        var output = field.get(this) as ExtractorOutput
+        if (output is ZlibExtractorOutput) return
+        // 外挂字幕的轨道换成预先声明的那条，要包在 libass 那层外面：libass 按轨道 ID 认字幕轨，得看到换过的 ID
+        externalSubtitle?.let { declared ->
+            Log.i(TAG, "External subtitle ${declared.id} is Matroska")
+            output = ExternalSubtitleOutput(output, SubtitleExtractor.TRACK_ID, declared)
+        }
+        field.set(this, ZlibExtractorOutput(output, zlibTracks))
     }
 
     private fun unwrapOutput() {
         val field = AssMatroskaExtractor.extractorOutput
-        val current = field.get(this)
-        if (current is ZlibExtractorOutput) field.set(this, current.delegate)
+        var output = field.get(this)
+        if (output is ZlibExtractorOutput) output = output.delegate
+        if (output is ExternalSubtitleOutput) output = output.delegate
+        field.set(this, output)
     }
 
     /** 给要解压的轨道换上 [ZlibTrackOutput]。 */
