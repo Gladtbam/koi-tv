@@ -23,6 +23,8 @@ android {
         // Koi 面向 ARM 的电视盒子，和 app 一样不编 x86
         disable += "ChromeOsAbiSupport"
     }
+    // 单元测试里 android.util.Log 这类调用什么都不做，不报错
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

@@ -41,6 +41,7 @@ internal class KoiMediaSourceFactory(
     extractorsFactory: ExtractorsFactory,
     private val subtitleParserFactory: AssSubtitleParserFactory,
     private val assHandler: AssHandler,
+    private val fonts: PlaybackFonts,
     private val beforeSubtitleLoad: () -> Unit = {},
 ) : MediaSource.Factory {
 
@@ -84,7 +85,7 @@ internal class KoiMediaSourceFactory(
             // 在读字幕的线程上调用，还没建任何 libass 字幕轨
             beforeSubtitleLoad()
             arrayOf(
-                KoiMatroskaExtractor(subtitleParserFactory, assHandler, externalSubtitle = declared),
+                KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, externalSubtitle = declared),
                 SupExtractor(declared) { addEmptyAssTrackIfDeclaredAss(format, declared) },
                 TextSubtitleExtractor(format, subtitleParserFactory),
             )

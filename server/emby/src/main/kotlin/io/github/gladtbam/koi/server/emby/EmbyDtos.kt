@@ -39,7 +39,11 @@ internal data class AuthenticationResultDto(
 )
 
 @Serializable
-internal data class UserDto(val id: String? = null, val name: String? = null)
+internal data class UserDto(val id: String? = null, val name: String? = null, val policy: UserPolicyDto? = null)
+
+/** 只取用到的权限。 */
+@Serializable
+internal data class UserPolicyDto(val enableVideoPlaybackTranscoding: Boolean = true)
 
 /** 局域网发现时服务器的回复。 */
 @Serializable

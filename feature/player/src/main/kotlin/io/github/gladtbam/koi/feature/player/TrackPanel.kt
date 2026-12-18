@@ -169,7 +169,7 @@ private fun SubtitleDelayItem(delayMillis: Long, onChange: (Long) -> Unit) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,

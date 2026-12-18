@@ -162,6 +162,8 @@ internal class RoutingPlaybackService @Inject constructor(
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource> = of(session).transcodeSource(session, itemId, version, request)
 
+    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = of(session).canTranscodeVideo(session)
+
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
         of(session).stopTranscode(session, playSessionId)
 

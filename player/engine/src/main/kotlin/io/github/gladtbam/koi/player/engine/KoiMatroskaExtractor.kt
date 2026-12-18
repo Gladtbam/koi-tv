@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import android.util.Log
 import androidx.media3.common.Format
 import androidx.media3.common.ParserException
+import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
@@ -25,12 +26,19 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
  * 保持 Media3 原来的处理。
  *
  * 也用来读外挂的 MKS 字幕，这时 [externalSubtitle] 是这条外挂字幕预先声明的轨道格式，见 [ExternalSubtitleOutput]。
+ *
+ * 附件字体由这里读出来交给 [fonts]（和父类的判断一样），不走父类：[PlaybackFonts] 要留下它们，换播放器时用。
  */
 internal class KoiMatroskaExtractor(
     subtitleParserFactory: AssSubtitleParserFactory,
     assHandler: AssHandler,
+    private val fonts: PlaybackFonts,
     private val externalSubtitle: Format? = null,
 ) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
+
+    private var attachmentName: String? = null
+    private var attachmentMime: String? = null
+    private var attachmentData: ByteArray? = null
 
     /** 要解压的轨道号。 */
     private val zlibTracks = HashSet<Int>()
@@ -45,6 +53,10 @@ internal class KoiMatroskaExtractor(
         // 父类在 EBML 头这里把输出换成 libass 的包装，要在它外面再包一层。跳回文件开头时会再读一次 EBML 头，
         // 先拆掉自己这层，父类才认得出它已经包过，不会重复包装
         if (id == ID_EBML) unwrapOutput()
+        if (id == ID_ATTACHED_FILE) {
+            clearAttachment()
+            return
+        }
         super.startMasterElement(id, contentPosition, contentSize)
         when (id) {
             ID_EBML -> wrapOutput()
@@ -69,7 +81,29 @@ internal class KoiMatroskaExtractor(
         super.integerElement(id, value)
     }
 
+    override fun stringElement(id: Int, value: String) {
+        when (id) {
+            ID_FILE_NAME -> attachmentName = value
+            ID_FILE_MIME_TYPE -> attachmentMime = value
+            else -> super.stringElement(id, value)
+        }
+    }
+
+    override fun binaryElement(id: Int, contentSize: Int, input: ExtractorInput) {
+        if (id != ID_FILE_DATA) {
+            super.binaryElement(id, contentSize, input)
+            return
+        }
+        val data = ByteArray(contentSize)
+        input.readFully(data, 0, contentSize)
+        attachmentData = data
+    }
+
     override fun endMasterElement(id: Int) {
+        if (id == ID_ATTACHED_FILE) {
+            addAttachmentIfFont()
+            return
+        }
         if (id == ID_TRACK_ENTRY && currentTrackZlib) {
             val track = getCurrentTrack(id)
             if (track.codecId in BITMAP_SUBTITLE_CODECS) {
@@ -82,6 +116,27 @@ internal class KoiMatroskaExtractor(
             }
         }
         super.endMasterElement(id)
+    }
+
+    /** 按 Matroska 规范认字体，和 libass-android 一样：看 MIME 类型，泛泛的二进制类型再看扩展名。 */
+    private fun addAttachmentIfFont() {
+        val name = attachmentName
+        val mime = attachmentMime
+        val data = attachmentData
+        clearAttachment()
+        if (name == null || mime == null || data == null) {
+            Log.w(TAG, "Attachment without a name, MIME type or data, skipped")
+            return
+        }
+        val isFont = mime in fontMimeTypes ||
+            (mime == "application/octet-stream" && fontExtensions.any { name.lowercase().endsWith(it) })
+        if (isFont) fonts.add(name, data)
+    }
+
+    private fun clearAttachment() {
+        attachmentName = null
+        attachmentMime = null
+        attachmentData = null
     }
 
     private fun wrapOutput() {
@@ -134,6 +189,7 @@ internal class KoiMatroskaExtractor(
         fun extractorsFactory(
             subtitleParserFactory: AssSubtitleParserFactory,
             assHandler: AssHandler,
+            fonts: PlaybackFonts,
         ): ExtractorsFactory {
             val defaults = DefaultExtractorsFactory()
             return ExtractorsFactory {
@@ -141,7 +197,7 @@ internal class KoiMatroskaExtractor(
                     // 顺序不能变：Media3 按这个顺序试探文件格式
                     for (index in extractors.indices) {
                         if (extractors[index] is MatroskaExtractor) {
-                            extractors[index] = KoiMatroskaExtractor(subtitleParserFactory, assHandler)
+                            extractors[index] = KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts)
                         }
                     }
                 }

@@ -169,6 +169,17 @@ class EmbyPlaybackTest {
     }
 
     @Test
+    fun `从用户信息里读出能不能转码视频，没写时当作能`() {
+        val denied = EmbyJson.decodeFromString(
+            UserDto.serializer(),
+            """{"Id":"u1","Policy":{"IsAdministrator":false,"EnableVideoPlaybackTranscoding":false}}""",
+        )
+        assertEquals(false, denied.policy?.enableVideoPlaybackTranscoding)
+        val unknown = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1","Policy":{}}""")
+        assertEquals(true, unknown.policy?.enableVideoPlaybackTranscoding)
+    }
+
+    @Test
     fun `去掉地址里各种写法的令牌参数`() {
         assertEquals("/a?b=1&c=2", withoutToken("/a?api_key=x&b=1&ApiKey=y&c=2&X-Emby-Token=z"))
         assertEquals("/a", withoutToken("/a?api_key=x"))

@@ -17,6 +17,8 @@
     <string name="ui_track_forced">强制</string>
     <string name="ui_track_external">外挂</string>
     <string name="ui_track_hearing_impaired">听障</string>
+    <string name="ui_quality_auto">原画</string>
+    <string name="ui_quality_limit">%1$dp · %2$s Mbps</string>
 
     <!-- 读取失败 -->
     <string name="ui_retry">重试</string>

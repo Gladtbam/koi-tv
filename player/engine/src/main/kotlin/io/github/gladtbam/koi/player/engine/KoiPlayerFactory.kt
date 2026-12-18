@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
@@ -35,16 +36,20 @@ class KoiPlayerFactory(
      * 原文件为什么不能直接播放；能直接播放时为 null。[audioIndex] 是要听的音轨。
      * 要查询设备的解码器，第一次几十到上百毫秒，不要在主线程调用。
      */
-    fun directPlayReason(version: MediaVersion, audioIndex: Int?): TranscodeReason? =
-        DirectPlayCheck.reason(version, audioIndex, decoderSupport)
+    fun directPlayReason(
+        version: MediaVersion,
+        audioIndex: Int?,
+        quality: StreamQuality = StreamQuality.AUTO,
+    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, decoderSupport, quality)
 
-    /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio] 见 [DirectPlayCheck.transcodeRequest]。 */
+    /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
         version: MediaVersion,
         audioIndex: Int?,
         failedVideo: Boolean = false,
         failedAudio: Boolean = false,
-    ): TranscodeRequest = DirectPlayCheck.transcodeRequest(version, audioIndex, decoderSupport, failedVideo, failedAudio)
+        quality: StreamQuality = StreamQuality.AUTO,
+    ): TranscodeRequest = DirectPlayCheck.transcodeRequest(version, audioIndex, decoderSupport, failedVideo, failedAudio, quality)
 
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
     fun warmUp() {
@@ -55,11 +60,13 @@ class KoiPlayerFactory(
      * [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。
      * [subtitleVariant] 是 ASS 字幕缺字体时用的字形，按开始播放时选中的字幕定；null 时按系统语言。
      * [fonts] 是服务器转码时单独取的字体，字幕开始读之前下载好交给 libass；直接播放时字体从文件里读，不用给。
+     * 同一个片子换播放方式时，[carriedFonts] 给上一个播放器的 [KoiPlayback.loadedFonts]，[fonts] 里对得上的就不用再下载。
      */
     fun create(
         httpHeaders: Map<String, String> = emptyMap(),
         subtitleVariant: CjkVariant? = null,
         fonts: List<FontAttachment> = emptyList(),
+        carriedFonts: List<LoadedFont> = emptyList(),
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(context, subtitleVariant ?: BundledFonts.defaultVariant(context))
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
@@ -81,16 +88,19 @@ class KoiPlayerFactory(
         val dataSource = DefaultDataSource.Factory(context, httpDataSource(httpHeaders, READ_TIMEOUT_MS))
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = DefaultDataSource.Factory(context, httpDataSource(httpHeaders, SUBTITLE_READ_TIMEOUT_MS))
-        val fontLoader = SubtitleFontLoader(subtitleDataSource, fonts, assHandler).also { it.start() }
+        val playbackFonts = PlaybackFonts(assHandler::addFont)
+        val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
+            .also { it.start() }
         // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，
         // 服务器返回的是 MKS 时连同里面的字体
-        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler)
+        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler, playbackFonts)
         val mediaSourceFactory = KoiMediaSourceFactory(
             videoDataSourceFactory = dataSource,
             subtitleDataSourceFactory = subtitleDataSource,
             extractorsFactory = extractorsFactory,
             subtitleParserFactory = assParserFactory,
             assHandler = assHandler,
+            fonts = playbackFonts,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
         )
 
@@ -115,6 +125,7 @@ class KoiPlayerFactory(
             player = player,
             assHandler = assHandler,
             fontLoader = fontLoader,
+            playbackFonts = playbackFonts,
             subtitlePrerenderConfig = SubtitlePrerenderConfig.forTier(deviceTier),
             logSubtitleStats = isDebuggable,
             // 调试版可以模拟慢设备：往这个文件里写一个毫秒数，字幕每帧额外花这么久

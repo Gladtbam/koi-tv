@@ -6,45 +6,90 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
 import io.github.gladtbam.koi.core.model.FontAttachment
-import io.github.peerless2012.ass.media.AssHandler
 import java.io.IOException
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.min
 
 /**
- * 服务器转码时，片子里的字体不在流里，要单独下载交给 libass。
+ * 服务器转码时，片子里的字体不在流里，要单独交给 libass。
  *
- * 字体要在 libass 建第一条 ASS 字幕轨之前交进去，否则用不上，所以字幕开始读之前先调用 [awaitLoaded] 等它下载完。
- * 服务器第一次取附件要先读一遍整个文件，可能要十几秒；等太久就不等了，字幕先用替代字体显示。
+ * 字体要在 libass 建第一条 ASS 字幕轨之前交进去：libass 选过一次字体后就记住结果，之后再来的字体用不上。
+ * 所以字幕开始读之前先调用 [awaitLoaded] 等它们，到那时才一起交给 libass。不能早交：播放器设置播放内容时
+ * libass-android 会清掉还没建字幕轨时收到的字体。
+ *
+ * 换播放器之前的那个播放器交过的字体（[carried]）按文件名对上的直接用，其余的从服务器下载，几个一起下。
+ * 服务器第一次取附件要先读一遍整个文件，可能要十几秒到一两分钟；等太久就不等了，字幕先用替代字体显示，
+ * 之后下载完的字体马上交给 libass，还没选过字体的样式能用上。
  */
 internal class SubtitleFontLoader(
-    private val dataSourceFactory: DataSource.Factory,
     private val fonts: List<FontAttachment>,
-    private val assHandler: AssHandler,
+    private val carried: List<LoadedFont>,
+    private val playbackFonts: PlaybackFonts,
+    /** 下载一个字体，在下载线程上调用；失败时抛出 [IOException]。 */
+    private val download: (url: String) -> ByteArray,
 ) {
     private val loaded = CountDownLatch(1)
 
     @Volatile
     private var cancelled = false
 
+    /** 还没交给 libass 的字体；[delivering] 之后直接交。 */
+    private val waiting = ArrayList<Pair<String, ByteArray>>()
+    private var delivering = false
+
     fun start() {
-        if (fonts.isEmpty()) {
+        val carriedByName = carried.associateBy { it.fileName }
+        val missing = ConcurrentLinkedQueue<IndexedValue<FontAttachment>>()
+        fonts.forEachIndexed { index, font ->
+            val have = font.fileName?.let(carriedByName::get)
+            if (have != null) receive(have.fileName, have.bytes) else missing += IndexedValue(index, font)
+        }
+        if (carried.isNotEmpty() && fonts.isNotEmpty()) Log.i(TAG, "${fonts.size - missing.size} 个字体用上一个播放器的，下载 ${missing.size} 个")
+        val workers = min(MAX_PARALLEL_DOWNLOADS, missing.size)
+        if (workers == 0) {
             loaded.countDown()
             return
         }
-        Thread({
-            try {
-                fonts.forEachIndexed { index, font -> if (!cancelled) load(font, index) }
-            } finally {
-                loaded.countDown()
-            }
-        }, THREAD_NAME).start()
+        val running = AtomicInteger(workers)
+        repeat(workers) { worker ->
+            Thread({
+                try {
+                    while (!cancelled) {
+                        val (index, font) = missing.poll() ?: break
+                        load(font, index)
+                    }
+                } finally {
+                    if (running.decrementAndGet() == 0) loaded.countDown()
+                }
+            }, "$THREAD_NAME-$worker").start()
+        }
     }
 
     /** 在读字幕的线程上调用。 */
     fun awaitLoaded() {
-        if (!loaded.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            Log.w(TAG, "字体 ${TIMEOUT_SECONDS}s 内没下载完，先不等了")
+        if (!awaitLoaded(TIMEOUT_MS)) Log.w(TAG, "字体 ${TIMEOUT_MS / 1000}s 内没下载完，先不等了")
+    }
+
+    /**
+     * 等字体都准备好（下载失败的跳过），最多等 [timeoutMillis]，然后把准备好的交给 libass；之后到的直接交。
+     * 都准备好了返回 true。
+     */
+    internal fun awaitLoaded(timeoutMillis: Long): Boolean {
+        val done = loaded.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        synchronized(waiting) {
+            delivering = true
+            for ((name, bytes) in waiting) playbackFonts.add(name, bytes)
+            waiting.clear()
+        }
+        return done
+    }
+
+    private fun receive(fileName: String, bytes: ByteArray) {
+        synchronized(waiting) {
+            if (delivering) playbackFonts.add(fileName, bytes) else waiting += fileName to bytes
         }
     }
 
@@ -53,31 +98,42 @@ internal class SubtitleFontLoader(
     }
 
     private fun load(font: FontAttachment, index: Int) {
-        val dataSource = dataSourceFactory.createDataSource()
-        try {
-            dataSource.open(DataSpec(Uri.parse(font.url)))
-            val bytes = DataSourceUtil.readToEnd(dataSource)
-            if (bytes.size > MAX_FONT_BYTES) {
-                Log.w(TAG, "字体 ${font.fileName} 有 ${bytes.size} 字节，太大，跳过")
-                return
-            }
-            if (!cancelled) assHandler.addFont(font.fileName ?: "font-$index", bytes)
+        val bytes = try {
+            download(font.url)
         } catch (e: IOException) {
             Log.w(TAG, "字体 ${font.fileName} 下载失败", e)
-        } finally {
-            try {
-                dataSource.close()
-            } catch (_: IOException) {
-            }
+            return
         }
+        if (bytes.size > MAX_FONT_BYTES) {
+            Log.w(TAG, "字体 ${font.fileName} 有 ${bytes.size} 字节，太大，跳过")
+            return
+        }
+        if (!cancelled) receive(font.fileName ?: "font-$index", bytes)
     }
 
-    private companion object {
-        const val TAG = "SubtitleFontLoader"
-        const val THREAD_NAME = "Koi:SubtitleFonts"
-        const val TIMEOUT_SECONDS = 60L
+    companion object {
+        private const val TAG = "SubtitleFontLoader"
+        private const val THREAD_NAME = "Koi:SubtitleFonts"
+        private const val TIMEOUT_MS = 60_000L
+
+        /** 服务器取附件时要读文件，同时下太多反而拖慢它；三个一起已经比一个一个下快很多。 */
+        const val MAX_PARALLEL_DOWNLOADS = 3
 
         /** 完整的中日韩字体也就二三十 MB，再大多半不是字体。 */
-        const val MAX_FONT_BYTES = 64 * 1024 * 1024
+        private const val MAX_FONT_BYTES = 64 * 1024 * 1024
+
+        /** 用 [dataSourceFactory] 下载，请求时带上它的请求头（登录令牌）。 */
+        fun downloader(dataSourceFactory: DataSource.Factory): (String) -> ByteArray = { url ->
+            val dataSource = dataSourceFactory.createDataSource()
+            try {
+                dataSource.open(DataSpec(Uri.parse(url)))
+                DataSourceUtil.readToEnd(dataSource)
+            } finally {
+                try {
+                    dataSource.close()
+                } catch (_: IOException) {
+                }
+            }
+        }
     }
 }

@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.StreamQuality
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -42,6 +43,18 @@ class DataStorePlaybackSettingsRepositoryTest {
 
         val second = Job()
         assertFalse(repository(CoroutineScope(coroutineContext + second)).settings.first().autoFrameRate)
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun defaultQualityIsSavedAndOlderFilesReadAsAuto() = runTest {
+        assertEquals(StreamQuality.AUTO, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).defaultQuality)
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).setDefaultQuality(StreamQuality.P720_3M)
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(StreamQuality.P720_3M, repository(CoroutineScope(coroutineContext + second)).settings.first().defaultQuality)
         second.cancelAndJoin()
     }
 

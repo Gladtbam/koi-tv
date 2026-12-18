@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
@@ -52,6 +53,12 @@ sealed interface PlayerUiState {
         val trickplay: TrickplayInfo? = null,
         /** 字幕相对视频的延迟，正数让字幕晚出现。 */
         val subtitleDelayMillis: Long = 0,
+        /** 选的画质。 */
+        val quality: StreamQuality = StreamQuality.AUTO,
+        /** 可选的画质，见 [qualityOptions]；只有 [StreamQuality.AUTO] 时不显示画质按钮。 */
+        val qualityOptions: List<StreamQuality> = listOf(StreamQuality.AUTO),
+        /** 服务器拒绝过转码时为 false，这时限制画质的选项选不了。 */
+        val transcodeAllowed: Boolean = true,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */

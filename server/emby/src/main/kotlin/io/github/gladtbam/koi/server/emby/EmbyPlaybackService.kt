@@ -107,6 +107,12 @@ internal class EmbyPlaybackService @Inject constructor(
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
         ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
+    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = callEmby(TAG) {
+        val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}", session.accessToken)
+        // 没有 Policy 时当作允许，真转不了时服务器会拒绝
+        ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy?.enableVideoPlaybackTranscoding ?: true)
+    }
+
     /** Emby 把片头片尾标在章节里；没有 Emby Premiere 的服务器不会检测片头，这时是空列表。 */
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {

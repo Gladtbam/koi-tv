@@ -25,6 +25,7 @@ import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.trickPlayApi
+import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.api.ClientLogDocumentResponseDto
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
@@ -84,6 +85,12 @@ internal class JellyfinPlaybackService @Inject constructor(
                 queryParameters = mapOf("deviceId" to api.deviceInfo.id, "playSessionId" to playSessionId),
             )
             ServerResult.Success(Unit)
+        }
+
+    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> =
+        clients.call(session, TAG) { api ->
+            // 没有 Policy 的服务器（不该出现）当作允许，真转不了时服务器会拒绝
+            ServerResult.Success(api.userApi.getCurrentUser().content.policy?.enableVideoPlaybackTranscoding ?: true)
         }
 
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =

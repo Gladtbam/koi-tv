@@ -89,6 +89,7 @@ internal fun PlayerControls(
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
     onOpenTracks: () -> Unit,
+    onOpenQuality: () -> Unit,
     onOpenInfo: () -> Unit,
     onOpenChapters: () -> Unit,
     activeSegment: MediaSegment?,
@@ -190,6 +191,11 @@ internal fun PlayerControls(
                     }
                     Button(onClick = onOpenTracks) {
                         Text(stringResource(R.string.player_tracks))
+                    }
+                    if (state.qualityOptions.size > 1) {
+                        Button(onClick = onOpenQuality) {
+                            Text(stringResource(R.string.player_quality))
+                        }
                     }
                     if (state.chapters.isNotEmpty()) {
                         Button(onClick = onOpenChapters) {
@@ -374,4 +380,5 @@ internal fun TranscodeReason.textRes(): Int = when (this) {
     TranscodeReason.AUDIO -> R.string.player_transcode_reason_audio
     TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
     TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
+    TranscodeReason.QUALITY -> R.string.player_transcode_reason_quality
 }

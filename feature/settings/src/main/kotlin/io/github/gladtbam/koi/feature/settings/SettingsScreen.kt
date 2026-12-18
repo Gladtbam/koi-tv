@@ -38,11 +38,14 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.streamQualityText
 import kotlinx.coroutines.delay
 
 /** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
@@ -65,6 +68,7 @@ fun SettingsScreen(
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
+        onDefaultQualityChange = viewModel::setDefaultQuality,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
     )
@@ -78,6 +82,7 @@ internal fun SettingsContent(
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
+    onDefaultQualityChange: (StreamQuality) -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,6 +131,18 @@ internal fun SettingsContent(
                     supportingContent = { Text(stringResource(R.string.settings_auto_frame_rate_detail)) },
                     // 整行可以按，开关只是显示状态
                     trailingContent = { Switch(checked = uiState.autoFrameRate, onCheckedChange = null) },
+                )
+            }
+            item { SubsectionTitle(stringResource(R.string.settings_default_quality), stringResource(R.string.settings_default_quality_detail)) }
+            items(StreamQuality.entries, key = { "quality/${it.name}" }) { quality ->
+                TrackListItem(
+                    headline = streamQualityText(quality),
+                    supporting = null,
+                    selected = quality == uiState.defaultQuality,
+                    onClick = { onDefaultQualityChange(quality) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "quality/${quality.name}"),
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_about)) }
@@ -225,6 +242,19 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** 一节里的小标题，下面是一组选项。 */
+@Composable
+private fun SubsectionTitle(title: String, detail: String) {
+    Column(modifier = Modifier.widthIn(max = ContentMaxWidth).padding(start = 16.dp, top = 12.dp, bottom = 4.dp)) {
+        Text(text = title, style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ListItem(
@@ -273,6 +303,7 @@ private fun SettingsPreview() {
             onAddAccount = {},
             onSignOut = {},
             onAutoFrameRateChange = {},
+            onDefaultQualityChange = {},
             onOpenLicenses = {},
         )
     }

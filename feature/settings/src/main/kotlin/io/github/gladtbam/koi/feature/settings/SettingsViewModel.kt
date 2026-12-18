@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.StreamQuality
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,6 +35,8 @@ data class SettingsUiState(
     val signingOut: Boolean = false,
     /** 开始播放前按片源帧率切换屏幕刷新率。 */
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
+    /** 开始播放时用的画质。 */
+    val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -72,11 +75,16 @@ class SettingsViewModel @Inject constructor(
             },
             signingOut = signingOut,
             autoFrameRate = settings.autoFrameRate,
+            defaultQuality = settings.defaultQuality,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
     fun setAutoFrameRate(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
+    }
+
+    fun setDefaultQuality(quality: StreamQuality) {
+        viewModelScope.launch { playbackSettings.setDefaultQuality(quality) }
     }
 
     fun switchTo(key: String) {

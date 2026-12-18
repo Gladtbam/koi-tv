@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import java.util.Locale
 
@@ -92,3 +93,14 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
 @ReadOnlyComposable
 private fun languageName(code: String?): String? =
     languageDisplayName(code, LocalConfiguration.current.locales[0])
+
+/** 画质的名字：原画，或者“1080p · 20 Mbps”这样的上限。 */
+@Composable
+fun streamQualityText(quality: StreamQuality): String {
+    val height = quality.maxHeight
+    val bitrate = quality.maxBitrate
+    if (height == null || bitrate == null) return stringResource(R.string.ui_quality_auto)
+    val mbps = bitrate / 1_000_000.0
+    val number = if (mbps % 1.0 == 0.0) mbps.toInt().toString() else String.format(Locale.ROOT, "%.1f", mbps)
+    return stringResource(R.string.ui_quality_limit, height, number)
+}

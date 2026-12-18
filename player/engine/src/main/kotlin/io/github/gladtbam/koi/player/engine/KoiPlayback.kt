@@ -11,6 +11,7 @@ class KoiPlayback internal constructor(
     val player: ExoPlayer,
     private val assHandler: AssHandler,
     private val fontLoader: SubtitleFontLoader,
+    private val playbackFonts: PlaybackFonts,
     private val subtitlePrerenderConfig: SubtitlePrerenderConfig,
     private val logSubtitleStats: Boolean,
     private val subtitleDebugLoadFile: File?,
@@ -47,8 +48,15 @@ class KoiPlayback internal constructor(
         get() = subtitleDelay.delayUs / 1000
         set(value) = subtitleDelay.set(value * 1000)
 
+    /**
+     * 交给过 libass 的字体（片子里的附件，或者转码时下载的），同一个片子换播放器时交给 [KoiPlayerFactory.create]，
+     * 不用再下载。要在 [release] 之前取。
+     */
+    fun loadedFonts(): List<LoadedFont> = playbackFonts.snapshot()
+
     fun release() {
         fontLoader.cancel()
+        playbackFonts.clear()
         diagnostics.release()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()

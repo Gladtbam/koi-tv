@@ -41,11 +41,14 @@ import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import io.github.gladtbam.koi.player.engine.LoadedFont
 import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
@@ -60,6 +63,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -157,6 +161,20 @@ class PlayerViewModel @AssistedInject constructor(
     /** 正在换播放方式（换成转码、转码时换音轨）。 */
     private var switchJob: Job? = null
 
+    /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
+    private var quality: StreamQuality? = null
+
+    /**
+     * 服务器是否允许这个账号转码视频：不允许时不给选画质，设置里的默认画质也不用。
+     * 第一次播放时问服务器，之后几集沿用；没问到（服务器出错）时为 null，当作允许，真转不了时服务器会拒绝。
+     */
+    private var canTranscode: Boolean? = null
+    private val currentQuality: StreamQuality
+        get() = if (canTranscode == false) StreamQuality.AUTO else quality ?: StreamQuality.AUTO
+
+    private fun qualityOptions(version: MediaVersion): List<StreamQuality> =
+        if (canTranscode == false) emptyList() else version.qualityOptions()
+
     /** 这一集的拖动预览缩略图；服务器没生成时为 null。 */
     private var thumbnails: TrickplayThumbnails? = null
     private var segmentsJob: Job? = null
@@ -232,6 +250,30 @@ class PlayerViewModel @AssistedInject constructor(
             applyAudio(index)
         } else if (index != selectedAudio(trackMatch) && transcodeError == null) {
             switchSource(index)
+        }
+    }
+
+    /**
+     * 换画质，从当前位置接着播。原来直接播放、换了以后也不超过上限时不用换播放器；
+     * 服务器不肯转码时退回原来的画质并提示。
+     */
+    fun selectQuality(quality: StreamQuality) {
+        val previous = currentQuality
+        val version = version ?: return
+        if (quality == previous) return
+        this.quality = quality
+        updateReady { it.copy(quality = quality) }
+        val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
+        viewModelScope.launch {
+            if (!isServerStream && decodeFailure == null) {
+                val reason = withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audio, quality) }
+                if (reason == null) return@launch
+            }
+            switchSource(audio) { error ->
+                this@PlayerViewModel.quality = previous
+                updateReady { it.copy(quality = previous) }
+                showTranscodeError(error)
+            }
         }
     }
 
@@ -316,8 +358,13 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
                 return@launch
             }
+            // 和取条目详情同时问，不耽误开始播放
+            val permission = if (canTranscode == null) async { playbackService.canTranscodeVideo(session) } else null
             when (val result = libraryService.itemDetail(session, target.itemId)) {
-                is ServerResult.Success -> start(session, result.value, target, carry)
+                is ServerResult.Success -> {
+                    (permission?.await() as? ServerResult.Success)?.let { canTranscode = it.value }
+                    start(session, result.value, target, carry)
+                }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     expireSession()
                 } else {
@@ -364,6 +411,8 @@ class PlayerViewModel @AssistedInject constructor(
         this.itemId = detail.item.id
         decodeFailure = null
         transcodeError = null
+        val settings = playbackSettings.settings.first()
+        if (quality == null) quality = settings.defaultQuality
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
             is SourceChoice.Failed -> when (result.error) {
@@ -373,6 +422,7 @@ class PlayerViewModel @AssistedInject constructor(
                 }
                 // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
                 else -> {
+                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) canTranscode = false
                     transcodeError = result.error
                     SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
                 }
@@ -386,7 +436,7 @@ class PlayerViewModel @AssistedInject constructor(
                 (playbackService.trickplayTile(session, detail.item.id, version.id, info.width, index) as? ServerResult.Success)?.value
             }
         }
-        val autoFrameRate = playbackSettings.settings.first().autoFrameRate
+        val autoFrameRate = settings.autoFrameRate
         val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
         displayModeJob?.cancel()
         holdForDisplay = autoFrameRate && frameRate != null
@@ -403,6 +453,9 @@ class PlayerViewModel @AssistedInject constructor(
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
+            quality = currentQuality,
+            qualityOptions = qualityOptions(version),
+            transcodeAllowed = transcodeError == null,
             frameRateSwitch = when {
                 !autoFrameRate -> FrameRateSwitch.Disabled
                 frameRate == null -> FrameRateSwitch.UnknownFrameRate
@@ -447,11 +500,17 @@ class PlayerViewModel @AssistedInject constructor(
         val reason = if (failure != null) {
             TranscodeReason.PLAYBACK_FAILED
         } else {
-            withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audioIndex) }
+            withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audioIndex, currentQuality) }
         }
         if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
         val request = withContext(Dispatchers.Default) {
-            playerFactory.transcodeRequest(version, audioIndex, failedVideo = failure?.video == true, failedAudio = failure?.audio == true)
+            playerFactory.transcodeRequest(
+                version,
+                audioIndex,
+                failedVideo = failure?.video == true,
+                failedAudio = failure?.audio == true,
+                quality = currentQuality,
+            )
         }
         return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {
             is ServerResult.Success -> SourceChoice.Ready(result.value, reason)
@@ -478,6 +537,8 @@ class PlayerViewModel @AssistedInject constructor(
         val itemId = itemId ?: return
         val position = exoPlayer?.currentPosition ?: target.startPositionMillis
         val subtitle = if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedSubtitle else wantedSubtitle
+        // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
+        val carriedFonts = _playback.value?.loadedFonts().orEmpty()
         updateReady { it.copy(isBuffering = true) }
         switchJob?.cancel()
         switchJob = viewModelScope.launch {
@@ -487,7 +548,7 @@ class PlayerViewModel @AssistedInject constructor(
                     wantedAudio = audioIndex
                     wantedSubtitle = subtitle
                     useSource(result)
-                    startPlayer(result.source, itemId, position)
+                    startPlayer(result.source, itemId, position, carriedFonts)
                     updateReady { it.copy(error = null, serverStream = serverStreamInfo(result)) }
                 }
                 is SourceChoice.Failed -> {
@@ -495,8 +556,14 @@ class PlayerViewModel @AssistedInject constructor(
                         expireSession()
                     } else {
                         transcodeError = result.error
+                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) canTranscode = false
                         updateReady {
-                            it.copy(isBuffering = false, audioOptions = audioOptions(version, trackMatch, isServerStream, false))
+                            it.copy(
+                                isBuffering = false,
+                                audioOptions = audioOptions(version, trackMatch, isServerStream, false),
+                                qualityOptions = qualityOptions(version),
+                                transcodeAllowed = false,
+                            )
                         }
                         onFailure(result.error)
                     }
@@ -584,12 +651,17 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
-    private fun startPlayer(source: PlaybackSource, itemId: String, positionMillis: Long) {
+    private fun startPlayer(
+        source: PlaybackSource,
+        itemId: String,
+        positionMillis: Long,
+        carriedFonts: List<LoadedFont> = emptyList(),
+    ) {
         trackMatch = TrackMatch(emptyMap(), emptyMap())
         initialTracksApplied = false
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
-        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts)
+        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts, carriedFonts)
         playback.subtitleDelayMillis = subtitleDelayMillis
         val player = playback.player
         player.addListener(listener)

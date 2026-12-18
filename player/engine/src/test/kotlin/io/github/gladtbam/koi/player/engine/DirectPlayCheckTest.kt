@@ -3,7 +3,9 @@ package io.github.gladtbam.koi.player.engine
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.qualityOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,9 +32,12 @@ class DirectPlayCheckTest {
         videoCodec: String = "hevc",
         bitDepth: Int = 8,
         audio: List<AudioTrack> = listOf(audio(1, "flac")),
+        width: Int = 1920,
+        height: Int = 1080,
+        bitrate: Int? = null,
     ) = MediaVersion(
-        id = "v", name = "v", container = container, sizeBytes = null, bitrate = null,
-        video = VideoStream(videoCodec, profile = null, width = 1920, height = 1080, bitDepth = bitDepth, frameRate = 23.976f, dynamicRange = DynamicRange.SDR),
+        id = "v", name = "v", container = container, sizeBytes = null, bitrate = bitrate,
+        video = VideoStream(videoCodec, profile = null, width = width, height = height, bitDepth = bitDepth, frameRate = 23.976f, dynamicRange = DynamicRange.SDR),
         audioTracks = audio, subtitleTracks = emptyList(), defaultAudioIndex = 1, defaultSubtitleIndex = null,
     )
 
@@ -99,5 +104,43 @@ class DirectPlayCheckTest {
         val request = DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "dts", channels = 6, external = true))), 1, support)
 
         assertFalse("dts" in request.audioCodecs)
+    }
+
+    @Test
+    fun `原文件超过选的画质时转码，没超过时照样直接播放`() {
+        val big = version(bitrate = 12_000_000)
+        assertNull(DirectPlayCheck.reason(big, 1, support, StreamQuality.P1080_20M))
+        assertEquals(TranscodeReason.QUALITY, DirectPlayCheck.reason(big, 1, support, StreamQuality.P1080_10M))
+        // 设备的原因优先
+        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(bitDepth = 10, bitrate = 1), 1, support, StreamQuality.P720_3M))
+        // 码率不知道时交给服务器
+        assertEquals(TranscodeReason.QUALITY, DirectPlayCheck.reason(version(), 1, support, StreamQuality.P1080_20M))
+        // 1920x800 的宽银幕片也算 1080p 以内
+        assertNull(DirectPlayCheck.reason(version(height = 800, bitrate = 8_000_000), 1, support, StreamQuality.P1080_10M))
+    }
+
+    @Test
+    fun `限了画质时尺寸和码率不超过它，无损音轨转成有损的`() {
+        val request = DirectPlayCheck.transcodeRequest(
+            version(videoCodec = "h264", audio = listOf(audio(1, "truehd", channels = 8))), 1, support, quality = StreamQuality.P720_3M,
+        )
+        assertEquals(1280, request.maxWidth)
+        assertEquals(720, request.maxHeight)
+        assertEquals(3_000_000, request.maxBitrate)
+        assertEquals(listOf("h264"), request.videoCodecs)
+        assertEquals(listOf("ac3", "eac3", "aac", "opus"), request.audioCodecs)
+
+        val lossy = DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "aac"))), 1, support, quality = StreamQuality.P720_3M)
+        assertTrue("aac" in lossy.audioCodecs)
+        assertFalse("flac" in lossy.audioCodecs)
+    }
+
+    @Test
+    fun `只列出会比原文件低的画质`() {
+        assertEquals(StreamQuality.entries, version().qualityOptions())
+        assertEquals(
+            listOf(StreamQuality.AUTO, StreamQuality.P720_3M, StreamQuality.P480_1M5),
+            version(width = 1280, height = 720, bitrate = 4_000_000).qualityOptions(),
+        )
     }
 }

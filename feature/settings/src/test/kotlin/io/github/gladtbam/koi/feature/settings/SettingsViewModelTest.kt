@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.model.StreamQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,6 +26,15 @@ class SettingsViewModelTest {
         viewModel.setAutoFrameRate(false)
         assertFalse(playbackSettings.current.autoFrameRate)
         assertFalse(viewModel.uiState.value.autoFrameRate)
+    }
+
+    @Test
+    fun `默认画质是原画，选了以后保存下来`() {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertEquals(StreamQuality.AUTO, viewModel.uiState.value.defaultQuality)
+        viewModel.setDefaultQuality(StreamQuality.P1080_10M)
+        assertEquals(StreamQuality.P1080_10M, playbackSettings.current.defaultQuality)
+        assertEquals(StreamQuality.P1080_10M, viewModel.uiState.value.defaultQuality)
     }
 
     @Test

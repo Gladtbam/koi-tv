@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +83,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setAutoFrameRate(enabled: Boolean) {
         state.value = state.value.copy(autoFrameRate = enabled)
+    }
+
+    override suspend fun setDefaultQuality(quality: StreamQuality) {
+        state.value = state.value.copy(defaultQuality = quality)
     }
 }
 

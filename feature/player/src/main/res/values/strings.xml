@@ -19,6 +19,11 @@
     <string name="player_transcode_reason_audio">设备解不了这条音轨</string>
     <string name="player_transcode_reason_external_audio">外挂音轨</string>
     <string name="player_transcode_reason_playback_failed">直接播放时解码出错</string>
+    <string name="player_transcode_reason_quality">按选的画质</string>
+    <string name="player_quality">画质</string>
+    <string name="player_quality_auto_note">设备能解就直接播放原文件</string>
+    <string name="player_quality_limit_note">原文件超过时由服务器转码</string>
+    <string name="player_quality_unavailable">服务器不能转码</string>
     <string name="player_exit_hint">再按一次返回键退出播放</string>
     <string name="player_back">返回</string>
     <string name="player_up_next_countdown">%1$d 秒后播放下一集</string>

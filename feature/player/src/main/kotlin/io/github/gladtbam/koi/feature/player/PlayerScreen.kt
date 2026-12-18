@@ -86,6 +86,7 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import kotlinx.coroutines.delay
@@ -143,6 +144,7 @@ fun PlayerScreen(
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onSubtitleDelayChange = viewModel::setSubtitleDelay,
+                            onSelectQuality = viewModel::selectQuality,
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
@@ -278,6 +280,7 @@ private fun BoxScope.PlaybackContent(
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
+    onSelectQuality: (StreamQuality) -> Unit,
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
@@ -289,9 +292,14 @@ private fun BoxScope.PlaybackContent(
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
     var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
-    // 右侧面板：字幕和音轨，或者章节；同时只开一个
+    // 右侧面板：字幕和音轨、画质，或者章节；同时只开一个
     var panel by remember { mutableStateOf<SidePanel?>(null) }
     val panelVisible = panel != null
+    // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
+    val canPickQuality = state.qualityOptions.size > 1
+    LaunchedEffect(canPickQuality) {
+        if (!canPickQuality && panel == SidePanel.Quality) panel = null
+    }
     var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
@@ -515,6 +523,10 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panel = SidePanel.Tracks
                 },
+                onOpenQuality = {
+                    controlsVisible = false
+                    panel = SidePanel.Quality
+                },
                 onOpenInfo = {
                     controlsVisible = false
                     infoVisible = true
@@ -545,6 +557,11 @@ private fun BoxScope.PlaybackContent(
                 onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
                 onSubtitleDelayChange = onSubtitleDelayChange,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+            SidePanel.Quality -> QualityPanel(
+                state = state,
+                onSelect = onSelectQuality,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
             SidePanel.Chapters -> ChapterPanel(
@@ -592,7 +609,7 @@ private fun BoxScope.PlaybackContent(
 }
 
 /** 播放页右侧的面板。 */
-private enum class SidePanel { Tracks, Chapters }
+private enum class SidePanel { Tracks, Quality, Chapters }
 
 /** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
 @Composable

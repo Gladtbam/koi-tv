@@ -11,6 +11,8 @@
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源的帧率切换，24 帧的电影和动画播放更流畅。切换时电视可能黑屏一两秒</string>
+    <string name="settings_default_quality">默认画质</string>
+    <string name="settings_default_quality_detail">开始播放时用的画质，播放中可以在“画质”里换。原文件超过选的画质时由服务器转码，网络慢或在外面看时用</string>
     <string name="settings_about">关于</string>
     <string name="settings_app_version">Koi 版本</string>
     <string name="settings_server">服务器</string>

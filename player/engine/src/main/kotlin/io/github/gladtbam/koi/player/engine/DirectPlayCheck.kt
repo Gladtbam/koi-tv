@@ -4,6 +4,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.Locale
@@ -24,6 +25,9 @@ enum class TranscodeReason {
 
     /** 直接播放时解码出错，换成转码再试。 */
     PLAYBACK_FAILED,
+
+    /** 原文件超过了选的画质。 */
+    QUALITY,
 }
 
 /** 设备能解码什么。真实设备查 MediaCodec 和 Koi 的 FFmpeg，测试里用假的。 */
@@ -45,13 +49,19 @@ interface DecoderSupport {
  */
 object DirectPlayCheck {
 
-    /** 直接播放不了的原因；能直接播放时为 null。 */
-    fun reason(version: MediaVersion, audioIndex: Int?, support: DecoderSupport): TranscodeReason? {
+    /** 直接播放不了的原因；能直接播放时为 null。设备的原因优先，都没问题时再看是否超过了选的画质 [quality]。 */
+    fun reason(
+        version: MediaVersion,
+        audioIndex: Int?,
+        support: DecoderSupport,
+        quality: StreamQuality = StreamQuality.AUTO,
+    ): TranscodeReason? {
         if (!containerSupported(version.container)) return TranscodeReason.CONTAINER
         version.video?.let { if (!support.canDecodeVideo(it)) return TranscodeReason.VIDEO }
-        val audio = version.audioTracks.firstOrNull { it.index == audioIndex } ?: return null
-        if (audio.isExternal) return TranscodeReason.EXTERNAL_AUDIO
-        if (!support.canDecodeAudio(audio.codec)) return TranscodeReason.AUDIO
+        val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
+        if (audio?.isExternal == true) return TranscodeReason.EXTERNAL_AUDIO
+        if (audio != null && !support.canDecodeAudio(audio.codec)) return TranscodeReason.AUDIO
+        if (!quality.fits(version)) return TranscodeReason.QUALITY
         return null
     }
 
@@ -60,6 +70,9 @@ object DirectPlayCheck {
      * 视频转成 H.264，所有设备都能硬解；音频超过两声道时转成 AC-3，保留环绕声，FFmpeg 解起来也不费力。
      *
      * [failedVideo]、[failedAudio] 是直接播放时解码出错的那一路，这一路即使格式没问题也要转码。
+     *
+     * 选了画质上限 [quality] 时，尺寸和码率都不超过它；视频码率没超过时服务器仍会原样转发。
+     * 无损音轨（TrueHD、FLAC、DTS 这些）动辄几 Mbps，会把视频的码率挤没，这时不原样转发，转成有损的。
      */
     fun transcodeRequest(
         version: MediaVersion,
@@ -67,24 +80,28 @@ object DirectPlayCheck {
         support: DecoderSupport,
         failedVideo: Boolean = false,
         failedAudio: Boolean = false,
+        quality: StreamQuality = StreamQuality.AUTO,
     ): TranscodeRequest {
+        val limited = quality != StreamQuality.AUTO
         val video = version.video
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
         val videoCopy = video != null && !failedVideo && support.canDecodeVideo(video)
-        val audioCopy = audio != null && !failedAudio && !audio.isExternal && support.canDecodeAudio(audio.codec)
+        val audioCodec = audio?.codec?.lowercase(Locale.ROOT)
+        val audioCopy = audio != null && !failedAudio && !audio.isExternal && support.canDecodeAudio(audio.codec) &&
+            (!limited || audioCodec in LOSSY_AUDIO_CODECS)
         val surround = (audio?.channels ?: 2) > 2
-        val audioTargets = if (surround) SURROUND_AUDIO_CODECS else STEREO_AUDIO_CODECS
-        val width = support.maxTranscodeWidth
-        val height = support.maxTranscodeHeight
+        val audioTargets = (if (surround) SURROUND_AUDIO_CODECS else STEREO_AUDIO_CODECS)
+            .filter { !limited || it in LOSSY_AUDIO_CODECS }
+        val width = minOf(support.maxTranscodeWidth, quality.maxWidth ?: Int.MAX_VALUE)
+        val height = minOf(support.maxTranscodeHeight, quality.maxHeight ?: Int.MAX_VALUE)
         return TranscodeRequest(
             audioIndex = audioIndex,
             videoCodecs = (listOf(TRANSCODE_VIDEO_CODEC) + listOfNotNull(video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT)))
                 .distinct(),
-            audioCodecs = (audioTargets + listOfNotNull(audio?.codec?.takeIf { audioCopy }?.lowercase(Locale.ROOT)))
-                .distinct(),
+            audioCodecs = (audioTargets + listOfNotNull(audioCodec?.takeIf { audioCopy })).distinct(),
             maxWidth = width,
             maxHeight = height,
-            maxBitrate = maxBitrate(width, height),
+            maxBitrate = minOf(maxBitrate(width, height), quality.maxBitrate ?: Int.MAX_VALUE),
             maxAudioChannels = MAX_AUDIO_CHANNELS,
             allowVideoCopy = !failedVideo,
             allowAudioCopy = !failedAudio,
@@ -119,6 +136,9 @@ object DirectPlayCheck {
     private const val TRANSCODE_VIDEO_CODEC = "h264"
     private val STEREO_AUDIO_CODECS = listOf("aac", "mp3", "ac3", "eac3", "opus", "flac")
     private val SURROUND_AUDIO_CODECS = listOf("ac3", "eac3", "aac", "opus", "flac")
+
+    /** 限了画质时可以原样转发的音频：码率最多几百 kbps。 */
+    private val LOSSY_AUDIO_CODECS = setOf("aac", "ac3", "eac3", "mp3", "mp2", "opus", "vorbis")
     private const val MAX_AUDIO_CHANNELS = 6
 }
 

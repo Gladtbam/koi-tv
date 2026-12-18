@@ -21,6 +21,12 @@ interface PlaybackService {
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource>
 
+    /**
+     * 服务器是否允许这个账号转码视频（管理员在用户设置里的“允许视频转码”）。降低画质要转码视频，
+     * 不允许时不给选画质。只换封装、只转音频不算。
+     */
+    suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean>
+
     /** 停掉服务器上这次播放的转码。报告播放结束时服务器也会停，这是没报告开始就退出时用的。 */
     suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit>
 
