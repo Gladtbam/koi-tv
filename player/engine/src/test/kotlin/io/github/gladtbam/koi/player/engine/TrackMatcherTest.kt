@@ -46,6 +46,47 @@ class TrackMatcherTest {
     }
 
     @Test
+    fun `播放器列出的顺序和文件不同时按轨道号对应`() {
+        // 冰海战记 S2E1：文件里依次是 FLAC、TrueHD、AC-3、AAC（轨道号 2–5），播放器列成了 2、5、3、4
+        val match = TrackMatcher.match(
+            version(
+                audio = listOf(audio(1, "jpn"), audio(2, "eng"), audio(3, "eng"), audio(4, "eng")),
+                subtitles = emptyList(),
+            ),
+            listOf(
+                track(0, PlayerTrack.Type.AUDIO, "ja", id = "2"),
+                track(1, PlayerTrack.Type.AUDIO, "en", id = "5"),
+                track(2, PlayerTrack.Type.AUDIO, "en", id = "3"),
+                track(3, PlayerTrack.Type.AUDIO, "en", id = "4"),
+            ),
+        )
+
+        assertEquals(mapOf(1 to 0, 2 to 2, 3 to 3, 4 to 1), match.audio.mapValues { it.value.groupIndex })
+    }
+
+    @Test
+    fun `轨道号带来源序号也能排序`() {
+        val ordered = TrackMatcher.inFileOrder(
+            listOf(
+                track(0, PlayerTrack.Type.TEXT, "zh", id = "0:12"),
+                track(1, PlayerTrack.Type.TEXT, "en", id = "0:9"),
+            ),
+        )
+
+        assertEquals(listOf(1, 0), ordered.map { it.groupIndex })
+    }
+
+    @Test
+    fun `轨道号读不出来时保持播放器的顺序`() {
+        val tracks = listOf(
+            track(0, PlayerTrack.Type.AUDIO, "ja", id = "1/257"),
+            track(1, PlayerTrack.Type.AUDIO, "en", id = "1/256"),
+        )
+
+        assertEquals(tracks, TrackMatcher.inFileOrder(tracks))
+    }
+
+    @Test
     fun `播放器跳过了一条轨道时用语言对齐`() {
         // 服务器有三条字幕，播放器不认识中间那条英文字幕
         val match = TrackMatcher.match(

@@ -27,7 +27,8 @@ data class TrackMatch(
  * 把服务器列出的轨道和播放器读出的轨道对上。
  *
  * 外挂字幕是我们自己加进播放器的，用 [externalSubtitleId] 做标记，按标记对应。
- * 文件里的轨道没有共同的编号，按同类轨道的先后顺序对应：服务器和播放器都按文件里的顺序列出。
+ * 文件里的轨道没有共同的编号，按同类轨道在文件里的先后顺序对应：服务器按文件顺序列出，
+ * 播放器的轨道先按 [inFileOrder] 排好。
  * 播放器会跳过它不认识的轨道，所以两边数量不同时，再用语言确认，跳过对不上的。
  */
 object TrackMatcher {
@@ -38,7 +39,7 @@ object TrackMatcher {
     fun externalSubtitleId(index: Int): String = "$EXTERNAL_SUBTITLE_PREFIX$index"
 
     fun match(version: MediaVersion, tracks: List<PlayerTrack>): TrackMatch {
-        val playerAudio = tracks.filter { it.type == PlayerTrack.Type.AUDIO }
+        val playerAudio = inFileOrder(tracks.filter { it.type == PlayerTrack.Type.AUDIO })
         val (playerExternal, playerEmbedded) = tracks
             .filter { it.type == PlayerTrack.Type.TEXT }
             .partition { externalIndex(it.formatId) != null }
@@ -46,7 +47,7 @@ object TrackMatcher {
         val audio = align(version.audioTracks.map { it.index to it.language }, playerAudio)
         val embedded = align(
             version.subtitleTracks.filterNot { it.isExternal }.map { it.index to it.language },
-            playerEmbedded,
+            inFileOrder(playerEmbedded),
         )
         val externalIndices = version.subtitleTracks.filter { it.isExternal }.map { it.index }.toSet()
         val external = playerExternal
@@ -54,6 +55,19 @@ object TrackMatcher {
             .filterKeys { it in externalIndices }
         return TrackMatch(audio = audio, subtitles = embedded + external)
     }
+
+    /**
+     * Media3 列出轨道的顺序不一定和文件一致，比如一个 MKV 的轨道号是 2、3、4、5，
+     * 播放器列成了 2、5、3、4。MKV 的轨道号、MP4 的轨道 ID 都按文件顺序递增，
+     * 全部能读出来时按它排；读不出来（比如 TS 的 ID 带节目号）时保持原样。
+     */
+    internal fun inFileOrder(tracks: List<PlayerTrack>): List<PlayerTrack> {
+        val numbers = tracks.map { trackNumber(it.formatId) ?: return tracks }
+        return tracks.zip(numbers).sortedBy { it.second }.map { it.first }
+    }
+
+    /** Media3 合并多个来源时会在 ID 前面加上来源序号（如 `0:3`），取最后一段。 */
+    private fun trackNumber(formatId: String?): Int? = formatId?.substringAfterLast(':')?.toIntOrNull()
 
     /** [server] 是按文件顺序排列的（序号, 语言）。 */
     internal fun align(server: List<Pair<Int, String?>>, player: List<PlayerTrack>): Map<Int, PlayerTrack> {
