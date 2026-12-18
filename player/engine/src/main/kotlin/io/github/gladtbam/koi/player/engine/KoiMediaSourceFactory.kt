@@ -32,28 +32,28 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
  * - 都不是：和 Media3 一样按字幕文本解析。
  *
  * 其余做法和 Media3 1.11.1 的 DefaultMediaSourceFactory 一样：外挂字幕选中后才下载，和视频合并成一个媒体源，
- * 视频在第一个，字幕按配置的顺序排在后面。
+ * 视频在第一个，字幕按配置的顺序排在后面。字幕用 [subtitleDataSourceFactory] 下载，失败时按
+ * [SubtitleLoadErrorHandlingPolicy] 多试几次；每条字幕开始读之前先调用 [beforeSubtitleLoad]（在读字幕的线程上）。
  */
 internal class KoiMediaSourceFactory(
-    private val dataSourceFactory: DataSource.Factory,
+    videoDataSourceFactory: DataSource.Factory,
+    private val subtitleDataSourceFactory: DataSource.Factory,
     extractorsFactory: ExtractorsFactory,
     private val subtitleParserFactory: AssSubtitleParserFactory,
     private val assHandler: AssHandler,
+    private val beforeSubtitleLoad: () -> Unit = {},
 ) : MediaSource.Factory {
 
-    private val delegate = DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+    private val delegate = DefaultMediaSourceFactory(videoDataSourceFactory, extractorsFactory)
         .setSubtitleParserFactory(subtitleParserFactory)
 
-    private var loadErrorHandlingPolicy: LoadErrorHandlingPolicy? = null
+    private val subtitleLoadErrorHandlingPolicy = SubtitleLoadErrorHandlingPolicy()
 
     override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory =
         apply { delegate.setDrmSessionManagerProvider(drmSessionManagerProvider) }
 
     override fun setLoadErrorHandlingPolicy(loadErrorHandlingPolicy: LoadErrorHandlingPolicy): MediaSource.Factory =
-        apply {
-            delegate.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
-            this.loadErrorHandlingPolicy = loadErrorHandlingPolicy
-        }
+        apply { delegate.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy) }
 
     override fun setCmcdConfigurationFactory(cmcdConfigurationFactory: CmcdConfiguration.Factory): MediaSource.Factory =
         apply { delegate.setCmcdConfigurationFactory(cmcdConfigurationFactory) }
@@ -81,17 +81,19 @@ internal class KoiMediaSourceFactory(
             .build()
         // 按顺序试探：Matroska 和 .sup 文件开头都有固定的标记，字幕文本没有
         val extractors = ExtractorsFactory {
+            // 在读字幕的线程上调用，还没建任何 libass 字幕轨
+            beforeSubtitleLoad()
             arrayOf(
                 KoiMatroskaExtractor(subtitleParserFactory, assHandler, externalSubtitle = declared),
                 SupExtractor(declared) { addEmptyAssTrackIfDeclaredAss(format, declared) },
                 TextSubtitleExtractor(format, subtitleParserFactory),
             )
         }
-        val factory = ProgressiveMediaSource.Factory(dataSourceFactory, extractors)
+        val factory = ProgressiveMediaSource.Factory(subtitleDataSourceFactory, extractors)
             .loadSingleTrackWhenSelected(SubtitleExtractor.TRACK_ID, declared)
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
             .setContinueLoadingCheckIntervalBytes(CONTINUE_LOADING_CHECK_INTERVAL_BYTES)
-        loadErrorHandlingPolicy?.let(factory::setLoadErrorHandlingPolicy)
+            .setLoadErrorHandlingPolicy(subtitleLoadErrorHandlingPolicy)
         return factory.createMediaSource(MediaItem.fromUri(subtitle.uri))
     }
 

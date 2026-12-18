@@ -4,9 +4,11 @@ import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
+import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.cjkVariant
 
 sealed interface PlayerUiState {
@@ -29,6 +31,8 @@ sealed interface PlayerUiState {
         val error: PlayerError? = null,
         /** 这一集播完了，正在倒数自动播放下一集。 */
         val upNext: UpNext? = null,
+        /** 播的是服务器转出来的流；直接播放原文件时为 null。 */
+        val serverStream: ServerStreamInfo? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -42,8 +46,14 @@ sealed interface PlayerUiState {
 internal fun hasNoPlayableAudio(options: List<AudioOption>): Boolean =
     options.isNotEmpty() && options.none { it.available }
 
-/** 轨道面板里的一条音轨。[available] 为 false 表示播放器读不到或设备不能解码。 */
-data class AudioOption(val track: AudioTrack, val available: Boolean)
+/**
+ * 轨道面板里的一条音轨。[available] 为 false 表示选不了：设备不能解码，服务器也不能转码。
+ * [viaServer] 为 true 时选了要请服务器转码，从当前位置重新开始加载。
+ */
+data class AudioOption(val track: AudioTrack, val available: Boolean, val viaServer: Boolean = false)
+
+/** 服务器转出来的流：[method] 是转码还是只转封装，[reason] 是原文件为什么不能直接播放。 */
+data class ServerStreamInfo(val method: PlayMethod, val reason: TranscodeReason)
 
 data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
 
@@ -60,8 +70,15 @@ sealed interface PlayerError {
     /** 条目没有可以播放的文件。 */
     data object NoMedia : PlayerError
 
-    /** [codeName] 是 Media3 的错误代码名，显示出来方便排查。 */
-    data class Playback(val kind: PlaybackErrorKind, val codeName: String) : PlayerError
+    /**
+     * [codeName] 是 Media3 的错误代码名，显示出来方便排查。
+     * [transcodeError] 是请服务器转码失败的原因：设备解不了、服务器也转不了时一起提示。
+     */
+    data class Playback(
+        val kind: PlaybackErrorKind,
+        val codeName: String,
+        val transcodeError: ServerError? = null,
+    ) : PlayerError
 }
 
 enum class PlaybackErrorKind {
@@ -85,8 +102,24 @@ internal fun playbackErrorKind(errorCode: Int): PlaybackErrorKind = when (errorC
     else -> PlaybackErrorKind.UNKNOWN
 }
 
-internal fun audioOptions(version: MediaVersion, match: TrackMatch): List<AudioOption> =
-    version.audioTracks.map { AudioOption(it, available = match.audio[it.index]?.supported == true) }
+/**
+ * [serverStream] 为 true 时播的是服务器转出来的流，里面只有一条音轨，换别的都要请服务器重新转。
+ * 直接播放时，设备能解的直接切换；解不了的和外挂的，[canTranscode] 时请服务器转码。
+ */
+internal fun audioOptions(
+    version: MediaVersion,
+    match: TrackMatch,
+    serverStream: Boolean,
+    canTranscode: Boolean,
+): List<AudioOption> = version.audioTracks.map { track ->
+    val inStream = match.audio[track.index]?.supported == true
+    when {
+        serverStream -> AudioOption(track, available = true)
+        inStream -> AudioOption(track, available = true)
+        canTranscode -> AudioOption(track, available = true, viaServer = true)
+        else -> AudioOption(track, available = false)
+    }
+}
 
 internal fun subtitleOptions(version: MediaVersion, match: TrackMatch): List<SubtitleOption> =
     version.subtitleTracks.map { SubtitleOption(it, available = match.subtitles[it.index]?.supported == true) }

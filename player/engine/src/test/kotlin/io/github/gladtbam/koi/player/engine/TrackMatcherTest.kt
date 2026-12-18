@@ -119,4 +119,24 @@ class TrackMatcherTest {
         assertTrue(TrackMatcher.sameLanguage("und", "en"))
         assertFalse(TrackMatcher.sameLanguage("jpn", "zh"))
     }
+
+    @Test
+    fun `服务器转出来的流：唯一的音轨对应请求的那条，所有字幕按标记对应`() {
+        val match = TrackMatcher.match(
+            version(
+                audio = listOf(audio(1, "jpn"), audio(2, "chi")),
+                subtitles = listOf(subtitle(3, "chi"), subtitle(4, "eng"), subtitle(9, "chi", external = true)),
+            ),
+            listOf(
+                track(0, PlayerTrack.Type.AUDIO, "zh", id = "0:audio"),
+                track(1, PlayerTrack.Type.TEXT, "zh", id = "1:${TrackMatcher.externalSubtitleId(3)}"),
+                track(2, PlayerTrack.Type.TEXT, "zh", id = "2:${TrackMatcher.externalSubtitleId(9)}"),
+            ),
+            TrackLayout.ServerStream(audioIndex = 2),
+        )
+
+        assertEquals(setOf(2), match.audio.keys)
+        assertEquals(0, match.audio.getValue(2).groupIndex)
+        assertEquals(mapOf(3 to 1, 9 to 2), match.subtitles.mapValues { it.value.groupIndex })
+    }
 }

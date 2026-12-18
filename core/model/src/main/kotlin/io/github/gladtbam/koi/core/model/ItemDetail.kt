@@ -35,7 +35,29 @@ data class MediaVersion(
     val defaultAudioIndex: Int?,
     /** 服务器按用户的字幕设置选的默认字幕序号；null 表示默认不开字幕。 */
     val defaultSubtitleIndex: Int?,
+    /** 文件里的附件，MKV 常带着 ASS 字幕要用的字体。 */
+    val attachments: List<MediaAttachment> = emptyList(),
 )
+
+/** 文件里的附件。[index] 是附件自己的序号，取附件时用。 */
+data class MediaAttachment(
+    val index: Int,
+    val fileName: String?,
+    val mimeType: String?,
+) {
+    /** 是不是字体。MKV 里的字体有好几种 MIME 类型的写法，没写时看扩展名。 */
+    val isFont: Boolean
+        get() {
+            val mime = mimeType.orEmpty().lowercase()
+            val name = fileName.orEmpty().lowercase()
+            return "font" in mime || "truetype" in mime || "opentype" in mime ||
+                FONT_EXTENSIONS.any { name.endsWith(it) }
+        }
+
+    private companion object {
+        val FONT_EXTENSIONS = listOf(".ttf", ".otf", ".ttc", ".otc")
+    }
+}
 
 data class VideoStream(
     val codec: String?,
@@ -80,6 +102,8 @@ data class AudioTrack(
     val title: String?,
     val channels: Int?,
     val isDefault: Boolean,
+    /** 外挂的音轨文件。直接播放原文件时听不到，要由服务器合进转码的流里。 */
+    val isExternal: Boolean = false,
 )
 
 /** 字幕轨。[index] 是文件里所有流的统一序号，外挂字幕也有序号。 */

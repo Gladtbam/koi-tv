@@ -45,8 +45,10 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.player.engine.TranscodeReason
 
 /** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
 private const val PROGRESS_TICK_MS = 500L
@@ -93,6 +95,15 @@ internal fun PlayerControls(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            state.serverStream?.let {
+                Text(
+                    text = serverStreamText(it),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         }
@@ -184,4 +195,22 @@ private fun SeekBar(
             drawCircle(thumbColor, radius = 9.dp.toPx(), center = Offset(xOf(positionMillis), size.height / 2))
         }
     }
+}
+
+/** 比如“服务器转码·设备解不了这个视频”。 */
+@Composable
+private fun serverStreamText(info: ServerStreamInfo): String {
+    val method = stringResource(
+        if (info.method == PlayMethod.TRANSCODE) R.string.player_server_transcode else R.string.player_server_remux,
+    )
+    val reason = stringResource(
+        when (info.reason) {
+            TranscodeReason.CONTAINER -> R.string.player_transcode_reason_container
+            TranscodeReason.VIDEO -> R.string.player_transcode_reason_video
+            TranscodeReason.AUDIO -> R.string.player_transcode_reason_audio
+            TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
+            TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
+        },
+    )
+    return "$method·$reason"
 }

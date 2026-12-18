@@ -535,8 +535,11 @@ private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> 
     val message = when (error) {
         is PlayerError.Load -> stringResource(error.error.loadErrorMessage())
         PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
-        is PlayerError.Playback -> stringResource(error.kind.messageRes()) + "\n" +
-            stringResource(R.string.player_error_code, error.codeName)
+        is PlayerError.Playback -> listOfNotNull(
+            stringResource(error.kind.messageRes()),
+            error.transcodeError?.let { stringResource(it.loadErrorMessage()) },
+            stringResource(R.string.player_error_code, error.codeName),
+        ).joinToString("\n")
     }
     StatusMessage(
         text = message,

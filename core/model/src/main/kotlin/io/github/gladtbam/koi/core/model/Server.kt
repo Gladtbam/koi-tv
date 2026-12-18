@@ -27,7 +27,10 @@ data class DiscoveredServer(
     val address: String,
 )
 
-/** 播放方式，按优先级排列：能直连就不转封装，能转封装就不转码。 */
+/**
+ * 播放方式，按优先级排列：能直连就不转封装，能转封装就不转码。
+ * 转封装和转码都是服务器生成的 HLS 流，转封装时视频原样转发，只换容器或音频。
+ */
 enum class PlayMethod {
     DIRECT_PLAY,
     DIRECT_STREAM,

@@ -44,6 +44,7 @@ internal fun TrackPanel(
         if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus()
     }
     val unavailable = stringResource(R.string.player_track_unavailable)
+    val viaServer = stringResource(R.string.player_track_via_server)
 
     LazyColumn(
         modifier = modifier
@@ -82,6 +83,7 @@ internal fun TrackPanel(
                 text = audioTrackText(option.track),
                 available = option.available,
                 unavailableLabel = unavailable,
+                noteLabel = viaServer.takeIf { option.viaServer },
                 selected = state.selectedAudio == option.track.index,
                 onClick = { onSelectAudio(option.track.index) },
             )
@@ -97,11 +99,13 @@ private fun OptionItem(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** 能选，但有额外说明，比如要请服务器转码。 */
+    noteLabel: String? = null,
 ) {
     TrackListItem(
         headline = text.headline,
         supporting = if (available) {
-            text.supporting
+            listOfNotNull(text.supporting, noteLabel).joinToString("·").ifEmpty { null }
         } else {
             listOfNotNull(text.supporting, unavailableLabel).joinToString("·")
         },

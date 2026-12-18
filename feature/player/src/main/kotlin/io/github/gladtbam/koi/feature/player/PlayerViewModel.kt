@@ -4,6 +4,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -21,6 +22,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -30,17 +32,22 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
+import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.cjkVariant
+import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.mimeType
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
 import io.github.gladtbam.koi.player.engine.toPlayerTracks
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,11 +57,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.media3.common.MediaItem as Media3Item
 
 /**
- * 播放一个条目：从服务器直接拉原文件，按请求选好音轨和字幕，并向服务器报告播放进度。
- * 剧集的一集播完后倒数几秒自动播放下一集，音轨和字幕照着这一集的选。
+ * 播放一个条目：设备能解就从服务器直接拉原文件，解不了就请服务器转码，按请求选好音轨和字幕，并向服务器报告播放进度。
+ * 转码时字幕不烧进画面，仍由 Koi 渲染。剧集的一集播完后倒数几秒自动播放下一集，音轨和字幕照着这一集的选。
  *
  * 播放器跟着 ViewModel 走，页面重建时不会中断；退出时在应用级作用域里报告播放结束，
  * 页面已经关闭也能报告完。
@@ -108,6 +116,17 @@ class PlayerViewModel @AssistedInject constructor(
     private var wantedAudio: Int? = null
     private var wantedSubtitle: Int? = null
     private var progressJob: Job? = null
+
+    /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
+    private var decodeFailure: DecodeFailure? = null
+
+    /** 请服务器转码失败的原因；失败过就不再请求，直接播放出错时一起提示。 */
+    private var transcodeError: ServerError? = null
+
+    /** 正在换播放方式（换成转码、转码时换音轨）。 */
+    private var switchJob: Job? = null
+
+    private val isServerStream: Boolean get() = source?.method?.let { it != PlayMethod.DIRECT_PLAY } == true
 
     private val listener = object : Player.Listener {
         override fun onTracksChanged(tracks: Tracks) = onTracks(tracks)
@@ -167,7 +186,18 @@ class PlayerViewModel @AssistedInject constructor(
         startPlayer(source, itemId, position)
     }
 
-    fun selectAudio(index: Int) = applyAudio(index)
+    /**
+     * 文件里能播的音轨直接切换；直接播放时设备解不了的、外挂的音轨，以及转码时换音轨，
+     * 都要请服务器重新转，从当前位置换一个播放器接着播。
+     */
+    fun selectAudio(index: Int) {
+        val playable = !isServerStream && trackMatch.audio[index]?.supported == true
+        if (playable) {
+            applyAudio(index)
+        } else if (index != selectedAudio(trackMatch) && transcodeError == null) {
+            switchSource(index)
+        }
+    }
 
     /** [index] 为 null 时关闭字幕。 */
     fun selectSubtitle(index: Int?) = applySubtitle(index)
@@ -187,6 +217,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun load(target: PlaybackRequest, carry: TrackPreference?) {
         this.target = target
         this.carry = carry
+        switchJob?.cancel()
         _uiState.value = PlayerUiState.Loading
         viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -205,7 +236,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    private fun start(session: Session, detail: ItemDetail, target: PlaybackRequest, carry: TrackPreference?) {
+    private suspend fun start(session: Session, detail: ItemDetail, target: PlaybackRequest, carry: TrackPreference?) {
         val version = detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull()
         if (version == null) {
             _uiState.value = PlayerUiState.Failed(PlayerError.NoMedia)
@@ -224,15 +255,30 @@ class PlayerViewModel @AssistedInject constructor(
             else -> index
         }
 
-        val source = playbackService.directPlaySource(session, detail.item.id, version)
-        this.source = source
         this.itemId = detail.item.id
-        playSessionId = UUID.randomUUID().toString()
-        startPlayer(source, detail.item.id, target.startPositionMillis)
+        decodeFailure = null
+        transcodeError = null
+        val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
+            is SourceChoice.Ready -> result
+            is SourceChoice.Failed -> when (result.error) {
+                ServerError.SESSION_EXPIRED -> {
+                    expireSession()
+                    return
+                }
+                // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
+                else -> {
+                    transcodeError = result.error
+                    SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
+                }
+            }
+        }
+        useSource(choice)
+        startPlayer(choice.source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
-            audioOptions = audioOptions(version, trackMatch),
+            audioOptions = audioOptions(version, trackMatch, isServerStream, transcodeError == null),
             subtitleOptions = subtitleOptions(version, trackMatch),
+            serverStream = serverStreamInfo(choice),
         )
         findNextEpisode(session, detail.item)
         if (progressJob == null) {
@@ -243,6 +289,77 @@ class PlayerViewModel @AssistedInject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * 能直接播放就直接播放，不能就请服务器转码。[decodeFailure] 不为 null 时，直接播放已经出过错，一定转码。
+     * 查询设备解码器要几十毫秒，放到后台线程。
+     */
+    private suspend fun chooseSource(session: Session, itemId: String, version: MediaVersion, audioIndex: Int?): SourceChoice {
+        val failure = decodeFailure
+        val reason = if (failure != null) {
+            TranscodeReason.PLAYBACK_FAILED
+        } else {
+            withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audioIndex) }
+        }
+        if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
+        val request = withContext(Dispatchers.Default) {
+            playerFactory.transcodeRequest(version, audioIndex, failedVideo = failure?.video == true, failedAudio = failure?.audio == true)
+        }
+        return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {
+            is ServerResult.Success -> SourceChoice.Ready(result.value, reason)
+            is ServerResult.Failure -> SourceChoice.Failed(result.error)
+        }
+    }
+
+    /** 换成 [choice]。旧的播放器要先放掉，这次播放的标识跟着换：转码时用服务器给的，服务器靠它找到转码任务。 */
+    private fun useSource(choice: SourceChoice.Ready) {
+        source = choice.source
+        playSessionId = choice.source.playSessionId ?: UUID.randomUUID().toString()
+    }
+
+    private fun serverStreamInfo(choice: SourceChoice.Ready): ServerStreamInfo? =
+        choice.reason?.let { ServerStreamInfo(choice.source.method, it) }
+
+    /**
+     * 从当前位置换一种方式接着播，音轨换成 [audioIndex]：重新判断能不能直接播放，不能就请服务器转码。
+     * 拿到新地址再换播放器；请求失败时旧的播放器不动，调用 [onFailure]。
+     */
+    private fun switchSource(audioIndex: Int?, onFailure: (ServerError) -> Unit = ::showTranscodeError) {
+        val session = session ?: return
+        val version = version ?: return
+        val itemId = itemId ?: return
+        val position = exoPlayer?.currentPosition ?: target.startPositionMillis
+        val subtitle = if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedSubtitle else wantedSubtitle
+        updateReady { it.copy(isBuffering = true) }
+        switchJob?.cancel()
+        switchJob = viewModelScope.launch {
+            when (val result = chooseSource(session, itemId, version, audioIndex)) {
+                is SourceChoice.Ready -> {
+                    releaseCurrent()
+                    wantedAudio = audioIndex
+                    wantedSubtitle = subtitle
+                    useSource(result)
+                    startPlayer(result.source, itemId, position)
+                    updateReady { it.copy(error = null, serverStream = serverStreamInfo(result)) }
+                }
+                is SourceChoice.Failed -> {
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        expireSession()
+                    } else {
+                        transcodeError = result.error
+                        updateReady {
+                            it.copy(isBuffering = false, audioOptions = audioOptions(version, trackMatch, isServerStream, false))
+                        }
+                        onFailure(result.error)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showTranscodeError(error: ServerError) {
+        updateReady { it.copy(error = PlayerError.Load(error)) }
     }
 
     /** 找不到下一集（出错、令牌失效）时当作没有下一集，播完就退出；令牌失效由播放请求去发现。 */
@@ -296,7 +413,7 @@ class PlayerViewModel @AssistedInject constructor(
         initialTracksApplied = false
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
-        val playback = playerFactory.create(source.headers, subtitleVariant)
+        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts)
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
@@ -318,6 +435,8 @@ class PlayerViewModel @AssistedInject constructor(
         return Media3Item.Builder()
             .setMediaId(itemId)
             .setUri(url)
+            // 服务器转码出来的是 HLS 流
+            .setMimeType(if (method == PlayMethod.DIRECT_PLAY) null else MimeTypes.APPLICATION_M3U8)
             .setSubtitleConfigurations(subtitles)
             .build()
     }
@@ -326,7 +445,13 @@ class PlayerViewModel @AssistedInject constructor(
         val version = version ?: return
         // 还没读出文件里的轨道
         if (tracks.groups.isEmpty()) return
-        trackMatch = TrackMatcher.match(version, tracks.toPlayerTracks())
+        // 设备说解不了文件里的视频：判断时没发现，换成转码
+        if (!isServerStream && decodeFailure == null && transcodeError == null && tracks.hasOnlyUnsupportedVideo()) {
+            fallBackToTranscode(DecodeFailure(video = true, audio = false), PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+            return
+        }
+        val layout = if (isServerStream) TrackLayout.ServerStream(source?.audioIndex) else TrackLayout.OriginalFile
+        trackMatch = TrackMatcher.match(version, tracks.toPlayerTracks(), layout)
         if (!initialTracksApplied) {
             initialTracksApplied = true
             applyAudio(wantedAudio)
@@ -335,7 +460,7 @@ class PlayerViewModel @AssistedInject constructor(
         val before = _uiState.value as? PlayerUiState.Ready
         updateReady {
             it.copy(
-                audioOptions = audioOptions(version, trackMatch),
+                audioOptions = audioOptions(version, trackMatch, isServerStream, transcodeError == null),
                 subtitleOptions = subtitleOptions(version, trackMatch),
                 selectedAudio = selectedAudio(trackMatch),
                 selectedSubtitle = selectedSubtitle(trackMatch),
@@ -364,9 +489,38 @@ class PlayerViewModel @AssistedInject constructor(
             viewModelScope.launch { expireSession() }
             return
         }
-        updateReady {
-            it.copy(error = PlayerError.Playback(playbackErrorKind(error.errorCode), error.errorCodeName))
+        val failure = error.decodeFailure()
+        if (failure != null && !isServerStream && decodeFailure == null && transcodeError == null) {
+            fallBackToTranscode(failure, error.errorCode)
+            return
         }
+        showPlaybackError(error.errorCode)
+    }
+
+    private fun showPlaybackError(errorCode: Int) {
+        updateReady {
+            it.copy(
+                isBuffering = false,
+                error = PlayerError.Playback(
+                    kind = playbackErrorKind(errorCode),
+                    codeName = PlaybackException.getErrorCodeName(errorCode),
+                    transcodeError = transcodeError,
+                ),
+            )
+        }
+    }
+
+    /** 直接播放解码出错：从出错的位置换成转码接着播。转码也请求不到时显示原来的错误。 */
+    private fun fallBackToTranscode(failure: DecodeFailure, errorCode: Int) {
+        decodeFailure = failure
+        val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
+        switchSource(audio) { showPlaybackError(errorCode) }
+    }
+
+    /** 文件里有视频，但没有一条设备能解。 */
+    private fun Tracks.hasOnlyUnsupportedVideo(): Boolean {
+        val video = groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        return video.isNotEmpty() && video.none { it.isSupported }
     }
 
     private fun PlaybackException.isUnauthorized(): Boolean =
@@ -391,6 +545,7 @@ class PlayerViewModel @AssistedInject constructor(
             isPaused = isPaused,
             audioStreamIndex = ready?.selectedAudio,
             subtitleStreamIndex = ready?.selectedSubtitle,
+            playMethod = source?.method ?: PlayMethod.DIRECT_PLAY,
         )
     }
 
@@ -408,6 +563,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         progressJob?.cancel()
+        switchJob?.cancel()
         releaseCurrent()
     }
 
@@ -430,11 +586,23 @@ class PlayerViewModel @AssistedInject constructor(
         val wasStarted = started
         started = false
         if (wasStarted && session != null && report != null) {
+            // 报告结束时服务器也会停掉这次播放的转码
             applicationScope.launch {
                 playbackService.reportStopped(session, report)
                 playbackEvents.onPlaybackStopped(report.itemId)
             }
+        } else if (session != null && isServerStream) {
+            // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
+            val playSessionId = playSessionId
+            applicationScope.launch { playbackService.stopTranscode(session, playSessionId) }
         }
+    }
+
+    private sealed interface SourceChoice {
+        /** [reason] 为 null 时是直接播放。 */
+        data class Ready(val source: PlaybackSource, val reason: TranscodeReason?) : SourceChoice
+
+        data class Failed(val error: ServerError) : SourceChoice
     }
 
     private companion object {

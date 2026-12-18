@@ -1,20 +1,40 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
+import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import org.jellyfin.sdk.api.client.HttpMethod
+import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.model.api.CodecProfile
+import org.jellyfin.sdk.model.api.CodecType
+import org.jellyfin.sdk.model.api.DeviceProfile
+import org.jellyfin.sdk.model.api.DlnaProfileType
+import org.jellyfin.sdk.model.api.EncodingContext
+import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.PlayMethod
+import org.jellyfin.sdk.model.api.PlaybackErrorCode
+import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.api.PlaybackOrder
+import org.jellyfin.sdk.model.api.ProfileCondition
+import org.jellyfin.sdk.model.api.ProfileConditionType
+import org.jellyfin.sdk.model.api.ProfileConditionValue
+import org.jellyfin.sdk.model.api.TranscodeSeekInfo
+import org.jellyfin.sdk.model.api.TranscodingProfile
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
@@ -34,6 +54,29 @@ internal class JellyfinPlaybackService @Inject constructor(
     override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource =
         directPlaySource(session.server.baseUrl, itemId, version, clients.authorizationHeader(session))
 
+    override suspend fun transcodeSource(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        request: TranscodeRequest,
+    ): ServerResult<PlaybackSource> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val response = api.mediaInfoApi.getPostedPlaybackInfo(
+            UUID.fromString(itemId),
+            transcodePlaybackInfo(UUID.fromString(session.userId), version, request),
+        ).content
+        transcodeSource(session.server.baseUrl, itemId, version, request, response, clients.authorizationHeader(session))
+    }
+
+    override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
+        clients.call(session, TAG) { api ->
+            api.request(
+                method = HttpMethod.DELETE,
+                pathTemplate = "/Videos/ActiveEncodings",
+                queryParameters = mapOf("deviceId" to api.deviceInfo.id, "playSessionId" to playSessionId),
+            )
+            ServerResult.Success(Unit)
+        }
+
     override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> =
         clients.call(session, TAG) { api ->
             api.sessionApi.reportPlaybackStart(
@@ -47,7 +90,7 @@ internal class JellyfinPlaybackService @Inject constructor(
                     subtitleStreamIndex = report.subtitleStreamIndex ?: SUBTITLES_OFF,
                     canSeek = true,
                     isMuted = false,
-                    playMethod = PlayMethod.DIRECT_PLAY,
+                    playMethod = report.playMethod.toJellyfin(),
                     repeatMode = RepeatMode.REPEAT_NONE,
                     playbackOrder = PlaybackOrder.DEFAULT,
                 ),
@@ -68,7 +111,7 @@ internal class JellyfinPlaybackService @Inject constructor(
                     subtitleStreamIndex = report.subtitleStreamIndex ?: SUBTITLES_OFF,
                     canSeek = true,
                     isMuted = false,
-                    playMethod = PlayMethod.DIRECT_PLAY,
+                    playMethod = report.playMethod.toJellyfin(),
                     repeatMode = RepeatMode.REPEAT_NONE,
                     playbackOrder = PlaybackOrder.DEFAULT,
                 ),
@@ -96,6 +139,12 @@ internal class JellyfinPlaybackService @Inject constructor(
     }
 }
 
+private fun KoiPlayMethod.toJellyfin(): PlayMethod = when (this) {
+    KoiPlayMethod.DIRECT_PLAY -> PlayMethod.DIRECT_PLAY
+    KoiPlayMethod.DIRECT_STREAM -> PlayMethod.DIRECT_STREAM
+    KoiPlayMethod.TRANSCODE -> PlayMethod.TRANSCODE
+}
+
 internal fun directPlaySource(
     baseUrl: String,
     itemId: String,
@@ -109,18 +158,166 @@ internal fun directPlaySource(
         url = "$base/Videos/$itemId/stream?static=true&mediaSourceId=$sourceId",
         // 令牌放在请求头里，不放进地址，免得出现在服务器和代理的访问日志里
         headers = mapOf("Authorization" to authorization),
-        externalSubtitles = version.subtitleTracks.filter { it.isExternal }.mapNotNull { track ->
-            val format = externalSubtitleFormat(track.codec) ?: return@mapNotNull null
-            ExternalSubtitle(
-                index = track.index,
-                // 请求原格式，服务器原样返回文件，ASS 的样式和字体段都保留
-                url = "$base/Videos/$itemId/$sourceId/Subtitles/${track.index}/Stream.$format",
-                format = format,
-                language = track.language,
-                title = track.title,
-            )
-        },
+        externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = false),
     )
+}
+
+/**
+ * 字幕文件的地址。请求原格式，服务器原样返回文件，ASS 的样式和字体段都保留。
+ * 片子里的字幕（[includeEmbedded]）服务器会先从文件里取出来，第一次请求要等它读完整个文件。
+ */
+private fun subtitleFiles(
+    base: String,
+    itemId: String,
+    sourceId: String,
+    version: MediaVersion,
+    includeEmbedded: Boolean,
+): List<ExternalSubtitle> = version.subtitleTracks
+    .filter { includeEmbedded || it.isExternal }
+    .mapNotNull { track ->
+        val format = externalSubtitleFormat(track.codec) ?: return@mapNotNull null
+        ExternalSubtitle(
+            index = track.index,
+            url = "$base/Videos/$itemId/$sourceId/Subtitles/${track.index}/Stream.$format",
+            format = format,
+            language = track.language,
+            title = track.title,
+        )
+    }
+
+/**
+ * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），视频和音频能原样转发就转发，不能才转码。
+ * 不指定字幕（-1），服务器就不会把字幕烧进画面。
+ */
+internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request: TranscodeRequest): PlaybackInfoDto {
+    val profile = DeviceProfile(
+        name = "Koi",
+        maxStreamingBitrate = request.maxBitrate,
+        maxStaticBitrate = request.maxBitrate,
+        directPlayProfiles = emptyList(),
+        transcodingProfiles = listOf(
+            TranscodingProfile(
+                // 分段用 fMP4：HEVC 等原样转发时也装得下
+                container = "mp4",
+                type = DlnaProfileType.VIDEO,
+                videoCodec = request.videoCodecs.joinToString(","),
+                audioCodec = request.audioCodecs.joinToString(","),
+                protocol = MediaStreamProtocol.HLS,
+                estimateContentLength = false,
+                enableMpegtsM2TsMode = false,
+                transcodeSeekInfo = TranscodeSeekInfo.AUTO,
+                copyTimestamps = false,
+                context = EncodingContext.STREAMING,
+                enableSubtitlesInManifest = false,
+                maxAudioChannels = request.maxAudioChannels.toString(),
+                minSegments = 1,
+                segmentLength = 0,
+                breakOnNonKeyFrames = true,
+                conditions = emptyList(),
+                enableAudioVbrEncoding = true,
+            ),
+        ),
+        containerProfiles = emptyList(),
+        // 转出来的 H.264 不超过设备解码器的尺寸
+        codecProfiles = listOf(
+            CodecProfile(
+                type = CodecType.VIDEO,
+                codec = "h264",
+                conditions = listOf(
+                    ProfileCondition(
+                        condition = ProfileConditionType.LESS_THAN_EQUAL,
+                        property = ProfileConditionValue.WIDTH,
+                        value = request.maxWidth.toString(),
+                        isRequired = false,
+                    ),
+                    ProfileCondition(
+                        condition = ProfileConditionType.LESS_THAN_EQUAL,
+                        property = ProfileConditionValue.HEIGHT,
+                        value = request.maxHeight.toString(),
+                        isRequired = false,
+                    ),
+                ),
+                applyConditions = emptyList(),
+            ),
+        ),
+        subtitleProfiles = emptyList(),
+    )
+    return PlaybackInfoDto(
+        userId = userId,
+        maxStreamingBitrate = request.maxBitrate,
+        audioStreamIndex = request.audioIndex,
+        subtitleStreamIndex = SUBTITLES_OFF,
+        maxAudioChannels = request.maxAudioChannels,
+        mediaSourceId = version.id,
+        deviceProfile = profile,
+        enableDirectPlay = false,
+        enableDirectStream = true,
+        enableTranscoding = true,
+        allowVideoStreamCopy = request.allowVideoCopy,
+        allowAudioStreamCopy = request.allowAudioCopy,
+        autoOpenLiveStream = false,
+        alwaysBurnInSubtitleWhenTranscoding = false,
+    )
+}
+
+/**
+ * 服务器给的转码地址。地址里带着令牌（ApiKey），去掉后改放在请求头里，
+ * 播放列表和分段的地址照着这个地址生成，也就都不带令牌。
+ *
+ * 片子里的字幕和字体服务器能单独取出来，和外挂字幕一样交给 Koi 渲染；字体只在有 ASS 字幕时才要。
+ */
+internal fun transcodeSource(
+    baseUrl: String,
+    itemId: String,
+    version: MediaVersion,
+    request: TranscodeRequest,
+    response: PlaybackInfoResponse,
+    authorization: String,
+): ServerResult<PlaybackSource> {
+    when (response.errorCode) {
+        null -> Unit
+        PlaybackErrorCode.NOT_ALLOWED -> return ServerResult.Failure(ServerError.TRANSCODE_NOT_ALLOWED)
+        PlaybackErrorCode.NO_COMPATIBLE_STREAM,
+        PlaybackErrorCode.RATE_LIMIT_EXCEEDED,
+        -> return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
+    }
+    val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
+    val path = source?.transcodingUrl ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
+    val base = baseUrl.trimEnd('/')
+    val sourceId = URLEncoder.encode(version.id, "UTF-8")
+    val hasAss = version.subtitleTracks.any { externalSubtitleFormat(it.codec) in ASS_FORMATS }
+    return ServerResult.Success(
+        PlaybackSource(
+            url = base + withoutToken(path),
+            headers = mapOf("Authorization" to authorization),
+            externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
+            // 视频和音频都原样转发、只换容器时，服务器标为转封装
+            method = if (source.supportsDirectStream) KoiPlayMethod.DIRECT_STREAM else KoiPlayMethod.TRANSCODE,
+            playSessionId = response.playSessionId,
+            audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
+            fonts = if (!hasAss) {
+                emptyList()
+            } else {
+                version.attachments.filter { it.isFont }.map {
+                    FontAttachment(url = "$base/Videos/$itemId/$sourceId/Attachments/${it.index}", fileName = it.fileName)
+                }
+            },
+        ),
+    )
+}
+
+private val ASS_FORMATS = setOf("ass", "ssa")
+
+/** 去掉地址里的令牌参数（Jellyfin 用 ApiKey，旧版用 api_key）。 */
+internal fun withoutToken(path: String): String {
+    val query = path.substringAfter('?', missingDelimiterValue = "")
+    if (query.isEmpty()) return path
+    val kept = query.split('&').filterNot {
+        val name = it.substringBefore('=')
+        name.equals("ApiKey", ignoreCase = true) || name.equals("api_key", ignoreCase = true)
+    }
+    val base = path.substringBefore('?')
+    return if (kept.isEmpty()) base else "$base?${kept.joinToString("&")}"
 }
 
 /** 外挂字幕请求时用的格式；Koi 不支持的（比如 VobSub）返回 null。 */

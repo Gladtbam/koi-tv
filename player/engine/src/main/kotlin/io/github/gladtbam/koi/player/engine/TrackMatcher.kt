@@ -23,6 +23,15 @@ data class TrackMatch(
     val subtitles: Map<Int, PlayerTrack>,
 )
 
+/** 播放器里的轨道从哪来。 */
+sealed interface TrackLayout {
+    /** 原文件：音轨和片子里的字幕都在文件里，外挂字幕另外加。 */
+    data object OriginalFile : TrackLayout
+
+    /** 服务器转出来的流：只有 [audioIndex] 这一条音轨，所有字幕都是单独加的。 */
+    data class ServerStream(val audioIndex: Int?) : TrackLayout
+}
+
 /**
  * 把服务器列出的轨道和播放器读出的轨道对上。
  *
@@ -38,11 +47,18 @@ object TrackMatcher {
     /** 加进播放器的外挂字幕用这个 ID，[index] 是服务器的字幕序号。 */
     fun externalSubtitleId(index: Int): String = "$EXTERNAL_SUBTITLE_PREFIX$index"
 
-    fun match(version: MediaVersion, tracks: List<PlayerTrack>): TrackMatch {
+    fun match(version: MediaVersion, tracks: List<PlayerTrack>, layout: TrackLayout = TrackLayout.OriginalFile): TrackMatch {
         val playerAudio = inFileOrder(tracks.filter { it.type == PlayerTrack.Type.AUDIO })
         val (playerExternal, playerEmbedded) = tracks
             .filter { it.type == PlayerTrack.Type.TEXT }
             .partition { externalIndex(it.formatId) != null }
+        if (layout is TrackLayout.ServerStream) {
+            val audioIndex = layout.audioIndex
+            val audio = if (audioIndex != null && playerAudio.isNotEmpty()) mapOf(audioIndex to playerAudio.first()) else emptyMap()
+            val indices = version.subtitleTracks.map { it.index }.toSet()
+            val subtitles = playerExternal.associateBy { externalIndex(it.formatId)!! }.filterKeys { it in indices }
+            return TrackMatch(audio = audio, subtitles = subtitles)
+        }
 
         val audio = align(version.audioTracks.map { it.index to it.language }, playerAudio)
         val embedded = align(

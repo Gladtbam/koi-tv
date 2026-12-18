@@ -1,0 +1,168 @@
+package io.github.gladtbam.koi.player.engine
+
+import android.media.MediaCodecInfo.CodecProfileLevel
+import androidx.media3.common.MimeTypes
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.VideoStream
+import java.util.Locale
+
+/**
+ * 按设备的 MediaCodec 解码器和 Koi 的 FFmpeg 判断能不能解码。和播放器选解码器的规则一致：
+ * 视频先找硬解，H.264 硬解不了时用 FFmpeg；音频除了 PCM 都能用 FFmpeg 或设备解码器。
+ *
+ * 第一次查询要读系统的解码器列表，几十到上百毫秒，不要在主线程调用。
+ */
+internal class DeviceDecoderSupport : DecoderSupport {
+
+    override fun canDecodeVideo(video: VideoStream): Boolean {
+        val mimeType = videoMimeType(video.codec) ?: return false
+        val width = video.width ?: 0
+        val height = video.height ?: 0
+        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        // 杜比视界没有兼容层，只能用杜比视界解码器
+        if (video.dynamicRange == DynamicRange.DOLBY_VISION) {
+            return decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.supportsSize(width, height, frameRate) }
+        }
+        val profiles = requiredProfiles(mimeType, video) ?: return false
+        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return true
+        return mimeType == MimeTypes.VIDEO_H264 && ffmpegCanDecode(width, height, frameRate)
+    }
+
+    override fun canDecodeAudio(codec: String?): Boolean {
+        val name = codec?.lowercase(Locale.ROOT) ?: return false
+        if (name in RAW_PCM) return true
+        val mimeType = AUDIO_MIME_TYPES[name] ?: return false
+        return FfmpegLibrary.supportsFormat(mimeType) || decoders(mimeType).isNotEmpty()
+    }
+
+    override val maxTranscodeWidth: Int get() = transcodeSize.first
+    override val maxTranscodeHeight: Int get() = transcodeSize.second
+
+    /**
+     * 转出来的 H.264 封顶 1080p：转 4K 很吃服务器，中低端盒子接的大多也是 1080p 电视。
+     * 极少数只能硬解 720p 的设备再降到 720p。
+     */
+    private val transcodeSize: Pair<Int, Int> by lazy {
+        val fullHd = decoders(MimeTypes.VIDEO_H264)
+            .any { !it.softwareOnly && it.supportsSize(1920, 1080, DEFAULT_FRAME_RATE) }
+        if (fullHd) 1920 to 1080 else 1280 to 720
+    }
+
+    private fun decoders(mimeType: String): List<MediaCodecInfo> = try {
+        MediaCodecUtil.getDecoderInfos(mimeType, false, false)
+    } catch (_: MediaCodecUtil.DecoderQueryException) {
+        emptyList()
+    }
+
+    /**
+     * 解码器要支持的 profile；空集合表示哪个都行（8 位的常见 profile 解码器都支持），
+     * null 表示设备一定解不了（4:2:2、4:4:4 这类专业格式）。
+     */
+    internal fun requiredProfiles(mimeType: String, video: VideoStream): Set<Int>? {
+        val profile = video.profile.orEmpty().lowercase(Locale.ROOT)
+        val tenBit = (video.bitDepth ?: 8) > 8 || "10" in profile
+        val chroma422or444 = "4:2:2" in profile || "4:4:4" in profile
+        return when (mimeType) {
+            MimeTypes.VIDEO_H265 -> when {
+                chroma422or444 || "rext" in profile || "range" in profile || "scc" in profile -> null
+                tenBit -> HEVC_MAIN_10
+                else -> emptySet()
+            }
+            // 4:2:2、4:4:4 的 H.264 设备解不了，FFmpeg 的画面输出也只支持 4:2:0
+            MimeTypes.VIDEO_H264 -> when {
+                chroma422or444 -> null
+                tenBit -> setOf(CodecProfileLevel.AVCProfileHigh10)
+                else -> emptySet()
+            }
+            MimeTypes.VIDEO_VP9 -> if (tenBit) VP9_PROFILE_2 else emptySet()
+            MimeTypes.VIDEO_AV1 -> if (tenBit) AV1_MAIN_10 else emptySet()
+            else -> if (tenBit) null else emptySet()
+        }
+    }
+
+    private fun MediaCodecInfo.canDecode(profiles: Set<Int>, width: Int, height: Int, frameRate: Double): Boolean {
+        // 纯软件的解码器在弱设备上解不动高清
+        if (softwareOnly && width.toLong() * height > SOFTWARE_MAX_PIXELS) return false
+        if (profiles.isNotEmpty()) {
+            // 没列出 profile 的解码器当作都支持
+            val levels = capabilities?.profileLevels.orEmpty()
+            if (levels.isNotEmpty() && levels.none { it.profile in profiles }) return false
+        }
+        return supportsSize(width, height, frameRate)
+    }
+
+    private fun MediaCodecInfo.supportsSize(width: Int, height: Int, frameRate: Double): Boolean =
+        width <= 0 || height <= 0 || isVideoSizeAndRateSupported(width, height, frameRate)
+
+    /** FFmpeg 软解 H.264（主要是 Hi10P）：1080p30 以内，再大中低端设备的 CPU 解不动。 */
+    private fun ffmpegCanDecode(width: Int, height: Int, frameRate: Double): Boolean =
+        FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H264) &&
+            width.toLong() * height * frameRate <= FFMPEG_MAX_PIXEL_RATE
+
+    internal companion object {
+        const val DEFAULT_FRAME_RATE = 24.0
+        const val SOFTWARE_MAX_PIXELS = 1280L * 720
+        const val FFMPEG_MAX_PIXEL_RATE = 1920.0 * 1088 * 30
+
+        // Android 10 才加的常量直接写值，免得 Lint 报 InlinedApi
+        private const val HEVC_PROFILE_MAIN_10_HDR10_PLUS = 0x2000 // CodecProfileLevel.HEVCProfileMain10HDR10Plus
+        private const val VP9_PROFILE_2_HDR10_PLUS = 0x4000 // CodecProfileLevel.VP9Profile2HDR10Plus
+        private const val AV1_PROFILE_MAIN_10 = 0x2 // CodecProfileLevel.AV1ProfileMain10
+        private const val AV1_PROFILE_MAIN_10_HDR10 = 0x1000 // CodecProfileLevel.AV1ProfileMain10HDR10
+        private const val AV1_PROFILE_MAIN_10_HDR10_PLUS = 0x2000 // CodecProfileLevel.AV1ProfileMain10HDR10Plus
+
+        val HEVC_MAIN_10 = setOf(
+            CodecProfileLevel.HEVCProfileMain10,
+            CodecProfileLevel.HEVCProfileMain10HDR10,
+            HEVC_PROFILE_MAIN_10_HDR10_PLUS,
+        )
+        val VP9_PROFILE_2 = setOf(
+            CodecProfileLevel.VP9Profile2,
+            CodecProfileLevel.VP9Profile2HDR,
+            VP9_PROFILE_2_HDR10_PLUS,
+        )
+        val AV1_MAIN_10 = setOf(AV1_PROFILE_MAIN_10, AV1_PROFILE_MAIN_10_HDR10, AV1_PROFILE_MAIN_10_HDR10_PLUS)
+
+        /** 服务器的视频编码名对应的 MIME 类型。播放器不认识的（RealVideo、WMV 等）没有。 */
+        fun videoMimeType(codec: String?): String? = when (codec?.lowercase(Locale.ROOT)) {
+            "h264", "avc", "avc1" -> MimeTypes.VIDEO_H264
+            "hevc", "h265", "hvc1", "hev1" -> MimeTypes.VIDEO_H265
+            "vp9" -> MimeTypes.VIDEO_VP9
+            "vp8" -> MimeTypes.VIDEO_VP8
+            "av1" -> MimeTypes.VIDEO_AV1
+            "mpeg2video", "mpeg2" -> MimeTypes.VIDEO_MPEG2
+            "mpeg4" -> MimeTypes.VIDEO_MP4V
+            "h263" -> MimeTypes.VIDEO_H263
+            "vc1" -> MimeTypes.VIDEO_VC1
+            else -> null
+        }
+
+        /** 播放器直接输出、不用解码的 PCM。蓝光和 DVD 的 PCM 播放器读不了。 */
+        val RAW_PCM = setOf(
+            "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s24be", "pcm_s32le", "pcm_s32be", "pcm_f32le", "pcm_u8",
+        )
+
+        val AUDIO_MIME_TYPES = mapOf(
+            "aac" to MimeTypes.AUDIO_AAC,
+            "mp3" to MimeTypes.AUDIO_MPEG,
+            "mp2" to MimeTypes.AUDIO_MPEG_L2,
+            "mp1" to MimeTypes.AUDIO_MPEG_L1,
+            "ac3" to MimeTypes.AUDIO_AC3,
+            "eac3" to MimeTypes.AUDIO_E_AC3,
+            "truehd" to MimeTypes.AUDIO_TRUEHD,
+            "dts" to MimeTypes.AUDIO_DTS,
+            "dca" to MimeTypes.AUDIO_DTS,
+            "flac" to MimeTypes.AUDIO_FLAC,
+            "alac" to MimeTypes.AUDIO_ALAC,
+            "opus" to MimeTypes.AUDIO_OPUS,
+            "vorbis" to MimeTypes.AUDIO_VORBIS,
+            "amr_nb" to MimeTypes.AUDIO_AMR_NB,
+            "amrnb" to MimeTypes.AUDIO_AMR_NB,
+            "amr_wb" to MimeTypes.AUDIO_AMR_WB,
+            "amrwb" to MimeTypes.AUDIO_AMR_WB,
+        )
+    }
+}

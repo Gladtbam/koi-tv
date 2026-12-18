@@ -71,6 +71,12 @@ enum class ServerError {
     /** 条目不存在，可能已经从服务器上删除。 */
     ITEM_NOT_FOUND,
 
+    /** 服务器不允许这个用户转码播放。 */
+    TRANSCODE_NOT_ALLOWED,
+
+    /** 服务器转不出设备能播的格式，或者同时转码的数量到了上限。 */
+    TRANSCODE_UNAVAILABLE,
+
     UNKNOWN,
 }
 

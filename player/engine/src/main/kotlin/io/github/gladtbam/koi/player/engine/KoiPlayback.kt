@@ -10,6 +10,7 @@ import java.io.File
 class KoiPlayback internal constructor(
     val player: ExoPlayer,
     private val assHandler: AssHandler,
+    private val fontLoader: SubtitleFontLoader,
     private val subtitlePrerenderConfig: SubtitlePrerenderConfig,
     private val logSubtitleStats: Boolean,
     private val subtitleDebugLoadFile: File?,
@@ -23,6 +24,7 @@ class KoiPlayback internal constructor(
         AssOverlayView(context, player, assHandler, subtitlePrerenderConfig, logSubtitleStats, subtitleDebugLoadFile)
 
     fun release() {
+        fontLoader.cancel()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
         assHandler.release()

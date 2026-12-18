@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.VideoStream
@@ -85,6 +86,9 @@ internal fun MediaSourceInfo.toMediaVersion(): MediaVersion {
         defaultAudioIndex = defaultAudioStreamIndex,
         // Jellyfin 用 -1 表示默认不开字幕
         defaultSubtitleIndex = defaultSubtitleStreamIndex?.takeIf { it >= 0 },
+        attachments = mediaAttachments.orEmpty().map {
+            MediaAttachment(index = it.index, fileName = it.fileName, mimeType = it.mimeType)
+        },
     )
 }
 
@@ -106,6 +110,7 @@ private fun MediaStream.toAudioTrack() = AudioTrack(
     title = title?.takeIf { it.isNotBlank() },
     channels = channels,
     isDefault = isDefault,
+    isExternal = isExternal,
 )
 
 private fun MediaStream.toSubtitleTrack() = SubtitleTrack(

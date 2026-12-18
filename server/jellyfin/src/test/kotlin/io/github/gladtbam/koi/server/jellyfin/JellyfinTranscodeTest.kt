@@ -1,0 +1,189 @@
+package io.github.gladtbam.koi.server.jellyfin
+
+import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.MediaAttachment
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TranscodeRequest
+import java.util.UUID
+import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaSourceType
+import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.PlaybackErrorCode
+import org.jellyfin.sdk.model.api.PlaybackInfoResponse
+import org.jellyfin.sdk.model.api.ProfileConditionValue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JellyfinTranscodeTest {
+
+    private val baseUrl = "http://nas:8096/"
+    private val authorization = "MediaBrowser Client=\"Koi\", Token=\"secret-token\""
+
+    private fun subtitle(index: Int, codec: String, external: Boolean = false) = SubtitleTrack(
+        index = index, codec = codec, language = "chi", title = null,
+        isDefault = false, isForced = false, isExternal = external, isHearingImpaired = false,
+    )
+
+    private fun version(subtitles: List<SubtitleTrack>) = MediaVersion(
+        id = "abc123", name = "1080p", container = "mkv", sizeBytes = null, bitrate = null, video = null,
+        audioTracks = listOf(
+            AudioTrack(index = 1, codec = "flac", profile = null, language = "jpn", title = null, channels = 2, isDefault = true),
+        ),
+        subtitleTracks = subtitles,
+        defaultAudioIndex = 1,
+        defaultSubtitleIndex = null,
+        attachments = listOf(
+            MediaAttachment(index = 5, fileName = "cover.jpg", mimeType = "image/jpeg"),
+            MediaAttachment(index = 6, fileName = "FZLanTing.ttf", mimeType = "application/x-truetype-font"),
+            MediaAttachment(index = 7, fileName = "Subset.OTF", mimeType = null),
+        ),
+    )
+
+    private val request = TranscodeRequest(
+        audioIndex = 1,
+        videoCodecs = listOf("h264"),
+        audioCodecs = listOf("aac", "ac3", "flac"),
+        maxWidth = 1920,
+        maxHeight = 1080,
+        maxBitrate = 20_000_000,
+        maxAudioChannels = 6,
+    )
+
+    private fun response(
+        transcodingUrl: String? = "/videos/item-1/master.m3u8?DeviceId=dev&MediaSourceId=abc123&VideoCodec=h264" +
+            "&PlaySessionId=play-1&ApiKey=secret-token&TranscodeReasons=VideoCodecNotSupported",
+        errorCode: PlaybackErrorCode? = null,
+        directStream: Boolean = false,
+    ) = PlaybackInfoResponse(
+        mediaSources = listOf(
+            MediaSourceInfo(
+                protocol = MediaProtocol.FILE,
+                type = MediaSourceType.DEFAULT,
+                id = "abc123",
+                isRemote = false,
+                readAtNativeFramerate = false,
+                ignoreDts = false,
+                ignoreIndex = false,
+                genPtsInput = false,
+                supportsTranscoding = true,
+                supportsDirectStream = directStream,
+                supportsDirectPlay = false,
+                isInfiniteStream = false,
+                useMostCompatibleTranscodingProfile = false,
+                requiresOpening = false,
+                requiresClosing = false,
+                requiresLooping = false,
+                supportsProbing = true,
+                hasSegments = false,
+                transcodingSubProtocol = MediaStreamProtocol.HLS,
+                transcodingUrl = transcodingUrl,
+            ),
+        ),
+        playSessionId = "play-1",
+        errorCode = errorCode,
+    )
+
+    private fun transcode(
+        version: MediaVersion = version(listOf(subtitle(3, "ass"), subtitle(4, "pgssub"), subtitle(8, "subrip", external = true))),
+        response: PlaybackInfoResponse = response(),
+    ): ServerResult<PlaybackSource> = transcodeSource(baseUrl, "item-1", version, request, response, authorization)
+
+    @Test
+    fun `请求不直接播放、不烧字幕，视频能转发就转发`() {
+        val dto = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request)
+
+        assertEquals(false, dto.enableDirectPlay)
+        assertEquals(true, dto.allowVideoStreamCopy)
+        assertEquals(-1, dto.subtitleStreamIndex)
+        assertEquals(false, dto.alwaysBurnInSubtitleWhenTranscoding)
+        assertEquals(1, dto.audioStreamIndex)
+        assertEquals("abc123", dto.mediaSourceId)
+        val profile = checkNotNull(dto.deviceProfile).transcodingProfiles.single()
+        assertEquals("h264", profile.videoCodec)
+        assertEquals("aac,ac3,flac", profile.audioCodec)
+        assertEquals("6", profile.maxAudioChannels)
+        val limits = checkNotNull(dto.deviceProfile).codecProfiles.single().conditions.orEmpty()
+        assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)
+        assertEquals("1080", limits.single { it.property == ProfileConditionValue.HEIGHT }.value)
+    }
+
+    @Test
+    fun `转码地址去掉令牌，令牌放在请求头里`() {
+        val source = (transcode() as ServerResult.Success).value
+
+        assertEquals(PlayMethod.TRANSCODE, source.method)
+        assertEquals(
+            "http://nas:8096/videos/item-1/master.m3u8?DeviceId=dev&MediaSourceId=abc123&VideoCodec=h264" +
+                "&PlaySessionId=play-1&TranscodeReasons=VideoCodecNotSupported",
+            source.url,
+        )
+        assertFalse(source.url.contains("secret-token"))
+        assertEquals(authorization, source.headers["Authorization"])
+        assertEquals("play-1", source.playSessionId)
+        assertEquals(1, source.audioIndex)
+    }
+
+    @Test
+    fun `片子里的字幕也单独取，和外挂字幕一起交给播放器`() {
+        val source = (transcode() as ServerResult.Success).value
+
+        assertEquals(listOf(3, 4, 8), source.externalSubtitles.map { it.index })
+        assertEquals("http://nas:8096/Videos/item-1/abc123/Subtitles/3/Stream.ass", source.externalSubtitles[0].url)
+        assertEquals("http://nas:8096/Videos/item-1/abc123/Subtitles/4/Stream.sup", source.externalSubtitles[1].url)
+    }
+
+    @Test
+    fun `有 ASS 字幕时取字体附件，不取图片`() {
+        val source = (transcode() as ServerResult.Success).value
+
+        assertEquals(
+            listOf(
+                "http://nas:8096/Videos/item-1/abc123/Attachments/6",
+                "http://nas:8096/Videos/item-1/abc123/Attachments/7",
+            ),
+            source.fonts.map { it.url },
+        )
+    }
+
+    @Test
+    fun `没有 ASS 字幕时不取字体`() {
+        val source = (transcode(version = version(listOf(subtitle(4, "pgssub")))) as ServerResult.Success).value
+
+        assertTrue(source.fonts.isEmpty())
+    }
+
+    @Test
+    fun `只换容器时是转封装`() {
+        val source = (transcode(response = response(directStream = true)) as ServerResult.Success).value
+
+        assertEquals(PlayMethod.DIRECT_STREAM, source.method)
+    }
+
+    @Test
+    fun `服务器不允许转码或转不了时报错`() {
+        assertEquals(
+            ServerResult.Failure(ServerError.TRANSCODE_NOT_ALLOWED),
+            transcode(response = response(errorCode = PlaybackErrorCode.NOT_ALLOWED)),
+        )
+        assertEquals(
+            ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE),
+            transcode(response = response(errorCode = PlaybackErrorCode.RATE_LIMIT_EXCEEDED)),
+        )
+        assertEquals(ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE), transcode(response = response(transcodingUrl = null)))
+    }
+
+    @Test
+    fun `去掉令牌参数，其余参数原样保留`() {
+        assertEquals("/a/b.m3u8?x=1&y=2", withoutToken("/a/b.m3u8?ApiKey=t&x=1&api_key=t&y=2"))
+        assertEquals("/a/b.m3u8", withoutToken("/a/b.m3u8?ApiKey=t"))
+        assertEquals("/a/b.m3u8", withoutToken("/a/b.m3u8"))
+    }
+}

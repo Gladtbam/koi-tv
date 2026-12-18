@@ -24,4 +24,6 @@
     <string name="ui_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
     <string name="ui_error_item_not_found">这个条目已经不在服务器上了。</string>
     <string name="ui_error_unknown">加载失败，请稍后再试。</string>
+    <string name="ui_error_transcode_not_allowed">这台设备解不了这个片子，服务器又不允许这个账号转码。请服务器管理员在用户设置里打开转码。</string>
+    <string name="ui_error_transcode_unavailable">这台设备解不了这个片子，服务器现在也转不了码，请稍后再试。</string>
 </resources>

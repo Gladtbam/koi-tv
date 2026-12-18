@@ -1,13 +1,28 @@
 package io.github.gladtbam.koi.core.model
 
 /**
- * 播放用到的服务器接口：直接播放原文件的地址，以及向服务器报告播放进度。
+ * 播放用到的服务器接口：直接播放原文件的地址、请服务器转码，以及向服务器报告播放进度。
  * 进度报告决定了“继续观看”和已看标记，退出播放时一定要报告结束。
  */
 interface PlaybackService {
 
     /** 直接播放原文件，不经过服务器转码。只拼地址，不发请求。 */
     fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource
+
+    /**
+     * 请服务器把视频转成设备能解码的格式。字幕不烧进画面，仍由 Koi 渲染：
+     * 片子里的字幕和字体由服务器单独取出来，放进 [PlaybackSource.externalSubtitles] 和 [PlaybackSource.fonts]。
+     * 服务器不允许这个用户转码时返回 [ServerError.TRANSCODE_NOT_ALLOWED]。
+     */
+    suspend fun transcodeSource(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        request: TranscodeRequest,
+    ): ServerResult<PlaybackSource>
+
+    /** 停掉服务器上这次播放的转码。报告播放结束时服务器也会停，这是没报告开始就退出时用的。 */
+    suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit>
 
     suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit>
 
@@ -22,11 +37,44 @@ data class PlaybackSource(
     /** 请求视频和外挂字幕时都要带上，里面有登录令牌。 */
     val headers: Map<String, String>,
     val externalSubtitles: List<ExternalSubtitle>,
+    /** 不是 [PlayMethod.DIRECT_PLAY] 时都是服务器生成的 HLS 流。 */
+    val method: PlayMethod = PlayMethod.DIRECT_PLAY,
+    /** 转码时服务器给的播放标识，报告播放进度时要带上，服务器靠它找到转码任务。直接播放时为 null。 */
+    val playSessionId: String? = null,
+    /** 转码时流里唯一的那条音轨的服务器序号。直接播放时为 null，音轨都在文件里。 */
+    val audioIndex: Int? = null,
+    /** 转码时片子里的字体，播放前交给 libass。直接播放时字体从文件里读。 */
+    val fonts: List<FontAttachment> = emptyList(),
 ) {
     // 请求头里有令牌，不能出现在日志里
     override fun toString(): String =
-        "PlaybackSource(url=$url, headers=${headers.keys}, externalSubtitles=$externalSubtitles)"
+        "PlaybackSource(method=$method, url=$url, headers=${headers.keys}, externalSubtitles=$externalSubtitles, " +
+            "audioIndex=$audioIndex, fonts=${fonts.size})"
 }
+
+/** 片子里的一个字体附件。 */
+data class FontAttachment(val url: String, val fileName: String?)
+
+/**
+ * 请服务器转码时说明设备能播什么。
+ *
+ * [videoCodecs] 里的编码服务器可以原样转发，不在其中的转成第一个；[audioCodecs] 同理。
+ * 编码名用服务器的写法，比如 h264、hevc、aac、ac3。
+ */
+data class TranscodeRequest(
+    /** 要听的音轨；null 时由服务器选默认的。 */
+    val audioIndex: Int?,
+    val videoCodecs: List<String>,
+    val audioCodecs: List<String>,
+    val maxWidth: Int,
+    val maxHeight: Int,
+    /** 每秒比特数。 */
+    val maxBitrate: Int,
+    val maxAudioChannels: Int,
+    /** false 时视频一定转码，即使格式在 [videoCodecs] 里。直接播放时解码出错，换成转码再试时用。 */
+    val allowVideoCopy: Boolean = true,
+    val allowAudioCopy: Boolean = true,
+)
 
 /** 外挂的文字字幕。[format] 是文件格式：ass、ssa、srt 或 vtt。 */
 data class ExternalSubtitle(
@@ -49,4 +97,5 @@ data class PlaybackReport(
     val audioStreamIndex: Int?,
     /** null 表示关闭了字幕。 */
     val subtitleStreamIndex: Int?,
+    val playMethod: PlayMethod = PlayMethod.DIRECT_PLAY,
 )

@@ -56,10 +56,35 @@ class PlayerLogicTest {
             subtitles = mapOf(5 to track(2, PlayerTrack.Type.TEXT, supported = true, selected = true)),
         )
 
-        assertEquals(listOf(true, false, false), audioOptions(version, match).map { it.available })
+        assertEquals(
+            listOf(true, false, false),
+            audioOptions(version, match, serverStream = false, canTranscode = false).map { it.available },
+        )
         assertEquals(listOf(false, true), subtitleOptions(version, match).map { it.available })
         assertEquals(1, selectedAudio(match))
         assertEquals(5, selectedSubtitle(match))
+    }
+
+    @Test
+    fun `设备解不了的音轨可以请服务器转码，转码时每条都能选`() {
+        val version = MediaVersion(
+            id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
+            audioTracks = listOf(audio(1), audio(2)),
+            subtitleTracks = emptyList(),
+            defaultAudioIndex = null, defaultSubtitleIndex = null,
+        )
+        val match = TrackMatch(
+            audio = mapOf(1 to track(0, PlayerTrack.Type.AUDIO, supported = true, selected = true)),
+            subtitles = emptyMap(),
+        )
+
+        val direct = audioOptions(version, match, serverStream = false, canTranscode = true)
+        assertEquals(listOf(true, true), direct.map { it.available })
+        assertEquals(listOf(false, true), direct.map { it.viaServer })
+
+        val stream = audioOptions(version, match, serverStream = true, canTranscode = true)
+        assertEquals(listOf(true, true), stream.map { it.available })
+        assertEquals(listOf(false, false), stream.map { it.viaServer })
     }
 
     @Test

@@ -63,5 +63,7 @@ fun ServerError.loadErrorMessage(): Int = when (this) {
     ServerError.UNREACHABLE -> R.string.ui_error_unreachable
     ServerError.SECURE_CONNECTION_FAILED -> R.string.ui_error_secure_connection
     ServerError.ITEM_NOT_FOUND -> R.string.ui_error_item_not_found
+    ServerError.TRANSCODE_NOT_ALLOWED -> R.string.ui_error_transcode_not_allowed
+    ServerError.TRANSCODE_UNAVAILABLE -> R.string.ui_error_transcode_unavailable
     else -> R.string.ui_error_unknown
 }
