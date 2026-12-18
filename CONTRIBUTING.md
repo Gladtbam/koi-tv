@@ -22,6 +22,24 @@
 ./gradlew assembleRelease
 ```
 
+## 调试字幕渲染
+
+调试版每 10 秒在日志里写一次 ASS 字幕层的统计：上屏和漏掉的帧数、libass 每帧的耗时、提交时离视频帧上屏还剩多少时间，以及当前的降级档位和预渲染队列。降级档位变化时也会写一条。
+
+```bash
+adb logcat -s KoiAssOverlay KoiAssPrerender
+```
+
+在快的设备上可以模拟慢设备，检查降级：往调试版的私有目录写一个毫秒数，字幕每帧额外花这么久（按排版的像素数折算），删掉文件就恢复。每秒读一次，播放中改动直接生效。
+
+```bash
+adb shell "run-as io.github.gladtbam.koi.debug sh -c 'mkdir -p files/debug && echo 100 > files/debug/subtitle-extra-ms'"
+```
+
+```bash
+adb shell run-as io.github.gladtbam.koi.debug rm files/debug/subtitle-extra-ms
+```
+
 ## 分支
 
 - `main` 保持随时可构建，不直接在上面开发。

@@ -20,6 +20,7 @@ import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
+import java.io.File
 
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
 class KoiPlayerFactory(
@@ -80,7 +81,14 @@ class KoiPlayerFactory(
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
         assHandler.init(player)
-        return KoiPlayback(player, assHandler, logSubtitleStats = isDebuggable)
+        return KoiPlayback(
+            player = player,
+            assHandler = assHandler,
+            subtitlePrerenderConfig = SubtitlePrerenderConfig.forTier(deviceTier),
+            logSubtitleStats = isDebuggable,
+            // 调试版可以模拟慢设备：往这个文件里写一个毫秒数，字幕每帧额外花这么久
+            subtitleDebugLoadFile = if (isDebuggable) File(context.filesDir, DEBUG_SUBTITLE_LOAD_FILE) else null,
+        )
     }
 
     /**
@@ -114,5 +122,6 @@ class KoiPlayerFactory(
         const val SEEK_INCREMENT_MS = 10_000L
         const val PIXELS_1080P = 1920 * 1080
         const val PIXELS_720P = 1280 * 720
+        const val DEBUG_SUBTITLE_LOAD_FILE = "debug/subtitle-extra-ms"
     }
 }

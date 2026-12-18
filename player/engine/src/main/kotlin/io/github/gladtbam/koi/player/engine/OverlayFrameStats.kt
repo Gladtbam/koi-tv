@@ -5,77 +5,105 @@ import android.util.Log
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 字幕层每帧的耗时统计。调试版定期写进日志，用来检查同步效果，也给之后的分级降级定阈值。
+ * 字幕层的统计。调试版定期写进日志，用来检查同步效果、调降级阈值。
  *
- * 除 [countStale] 外都只在渲染线程上调用。
+ * 显示线程、预渲染线程和播放线程都会写，方法都加锁；调用频率是每帧几次，锁的开销可以忽略。
  */
 internal class OverlayFrameStats {
 
-    private val libassNs = LongArray(WINDOW)
-    private var libassCount = 0
-    private val presentNs = LongArray(WINDOW)
-    private var presentCount = 0
-    private val slackNs = LongArray(WINDOW)
-    private var slackCount = 0
+    private class Samples {
+        private val values = LongArray(WINDOW)
+        private var count = 0
+
+        fun add(value: Long) {
+            values[count % WINDOW] = value
+            count++
+        }
+
+        fun summary(): String {
+            val n = minOf(count, WINDOW)
+            if (n == 0) return "-"
+            val sorted = values.copyOf(n).apply { sort() }
+            fun ms(ns: Long) = "%.1f".format(ns / 1_000_000.0)
+            return "min=${ms(sorted[0])} p50=${ms(sorted[n / 2])} " +
+                "p95=${ms(sorted[(n * 95 / 100).coerceAtMost(n - 1)])} max=${ms(sorted[n - 1])}"
+        }
+    }
+
+    private val libassNs = Samples()
+    private val presentNs = Samples()
+    private val slackNs = Samples()
+    private var prerendered = 0
+    private var urgent = 0
     private var presented = 0
     private var late = 0
     private var unchanged = 0
+    private var missed = 0
+    private var mispredicted = 0
     private val stale = AtomicInteger()
     private var lastLogMs = SystemClock.elapsedRealtime()
 
-    /** libass 排版一帧花的时间，每帧都记。 */
-    fun recordLibass(ns: Long) {
-        libassNs[libassCount % WINDOW] = ns
-        libassCount++
+    /** libass 画一帧（连同上传纹理）花的时间。[isUrgent] 表示是显示线程等着要的，不是提前画的。 */
+    @Synchronized
+    fun recordLibass(ns: Long, isUrgent: Boolean) {
+        libassNs.add(ns)
+        if (isUrgent) urgent++ else prerendered++
     }
 
     /**
      * 画好并提交了一帧。[slackNs] 是提交时离视频帧上屏还剩的时间，负数表示晚了；
      * 暂停时的重画没有对应的视频帧，传 null。
      */
+    @Synchronized
     fun recordPresented(ns: Long, slackNs: Long?) {
-        presentNs[presentCount % WINDOW] = ns
-        presentCount++
+        presentNs.add(ns)
         presented++
         if (slackNs != null) {
-            this.slackNs[slackCount % WINDOW] = slackNs
-            slackCount++
+            this.slackNs.add(slackNs)
             if (slackNs < 0) late++
         }
     }
 
     /** 内容和屏幕上的一样，没有提交。 */
+    @Synchronized
     fun recordUnchanged() {
         unchanged++
     }
 
-    /** 上一帧还没开始画，新一帧就来了，上一帧被跳过。在播放线程上调用。 */
+    /** 等的那一帧还没画好，下一帧就来了，这帧的字幕没能上屏。 */
+    @Synchronized
+    fun countMissed() {
+        missed++
+    }
+
+    /** 预测的帧时间和实际的对不上，提前画好的作废。 */
+    @Synchronized
+    fun countMispredicted() {
+        mispredicted++
+    }
+
+    /** 上一帧的请求还没处理，新一帧就来了。在播放线程上调用。 */
     fun countStale() {
         stale.incrementAndGet()
     }
 
-    fun logIfDue(tag: String) {
+    @Synchronized
+    fun isLogDue(): Boolean {
         val now = SystemClock.elapsedRealtime()
-        if (now - lastLogMs < LOG_INTERVAL_MS) return
+        if (now - lastLogMs < LOG_INTERVAL_MS) return false
         lastLogMs = now
-        log(tag)
+        return true
     }
 
-    fun log(tag: String) {
+    @Synchronized
+    fun log(tag: String, state: String?) {
         Log.d(
             tag,
-            "frames: presented=$presented unchanged=$unchanged late=$late stale=${stale.get()}; " +
-                "libass ms ${summary(libassNs, libassCount)}; present ms ${summary(presentNs, presentCount)}; " +
-                "slack ms ${summary(slackNs, slackCount)}",
+            "frames: presented=$presented unchanged=$unchanged late=$late missed=$missed stale=${stale.get()}; " +
+                "libass: prerendered=$prerendered urgent=$urgent mispredicted=$mispredicted ms ${libassNs.summary()}; " +
+                "present ms ${presentNs.summary()}; slack ms ${slackNs.summary()}" +
+                (state?.let { "; $it" } ?: ""),
         )
-    }
-
-    private fun summary(samples: LongArray, count: Int): String {
-        val n = minOf(count, WINDOW)
-        if (n == 0) return "-"
-        val sorted = samples.copyOf(n).apply { sort() }
-        fun ms(ns: Long) = "%.1f".format(ns / 1_000_000.0)
-        return "min=${ms(sorted[0])} p50=${ms(sorted[n / 2])} p95=${ms(sorted[(n * 95 / 100).coerceAtMost(n - 1)])} max=${ms(sorted[n - 1])}"
     }
 
     private companion object {

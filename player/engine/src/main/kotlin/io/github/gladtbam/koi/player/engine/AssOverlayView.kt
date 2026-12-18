@@ -7,15 +7,17 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import io.github.peerless2012.ass.media.AssHandler
+import java.io.File
 
 /**
  * libass 字幕层：盖在视频上的一个透明 SurfaceView，由系统的硬件合成器叠加，视频画面不经过 GPU。
  *
- * 渲染跟着视频帧走：每帧视频送显前，[AssOverlayRenderer] 用这一帧的时间戳画字幕，
- * 指定同一个上屏时间提交。缓冲区按档位限制像素数，放大交给合成器。
+ * 渲染跟着视频帧走：[AssPrerenderer] 按预测的帧时间提前排版，每帧视频送显前，
+ * [AssOverlayRenderer] 取出这一帧的字幕，指定同一个上屏时间提交。缓冲区按档位限制像素数，放大交给合成器。
  *
  * 要放在和视频画面一样大的位置，libass 按这个尺寸排版。
  */
@@ -24,7 +26,9 @@ internal class AssOverlayView(
     context: Context,
     private val player: ExoPlayer,
     private val assHandler: AssHandler,
+    private val prerenderConfig: SubtitlePrerenderConfig,
     private val logStats: Boolean,
+    private val debugLoadFile: File?,
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
     @Volatile
@@ -42,6 +46,14 @@ internal class AssOverlayView(
         }
     }
 
+    /** 播放器的状态只能在主线程上读，定期把缓冲到的位置告诉渲染线程。 */
+    private val bufferedPositionPoller = object : Runnable {
+        override fun run() {
+            publishBufferedPosition()
+            postDelayed(this, BUFFERED_POSITION_POLL_MS)
+        }
+    }
+
     init {
         // 在视频的 SurfaceView 之上、界面窗口之下，播放控制栏照样盖在字幕上面
         setZOrderMediaOverlay(true)
@@ -53,9 +65,11 @@ internal class AssOverlayView(
         super.onAttachedToWindow()
         player.setVideoFrameMetadataListener(frameListener)
         player.addListener(playerListener)
+        post(bufferedPositionPoller)
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(bufferedPositionPoller)
         player.clearVideoFrameMetadataListener(frameListener)
         player.removeListener(playerListener)
         super.onDetachedFromWindow()
@@ -73,7 +87,9 @@ internal class AssOverlayView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, logStats).also { it.start() }
+        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, logStats, debugLoadFile)
+            .also { it.start() }
+        publishBufferedPosition()
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -84,5 +100,13 @@ internal class AssOverlayView(
         val renderer = renderer ?: return
         this.renderer = null
         renderer.releaseBlocking()
+    }
+
+    private fun publishBufferedPosition() {
+        renderer?.setBufferedPositionUs(Util.msToUs(player.bufferedPosition))
+    }
+
+    private companion object {
+        const val BUFFERED_POSITION_POLL_MS = 200L
     }
 }

@@ -4,19 +4,23 @@ import android.content.Context
 import android.view.View
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.peerless2012.ass.media.AssHandler
+import java.io.File
 
 /** 一次播放用的播放器，以及它的 ASS 字幕渲染。用完调用 [release]。 */
 class KoiPlayback internal constructor(
     val player: ExoPlayer,
     private val assHandler: AssHandler,
+    private val subtitlePrerenderConfig: SubtitlePrerenderConfig,
     private val logSubtitleStats: Boolean,
+    private val subtitleDebugLoadFile: File?,
 ) {
     /**
      * 叠在视频上的 ASS 字幕层，每次调用都新建一个，同一时间只能有一个在界面上。
      * 要放在和视频画面一样大的位置：libass 按这个 View 的尺寸排版，字幕的位置和大小才和画面对得上。
-     * 字幕按每一帧视频的时间戳渲染，和这一帧在同一次屏幕刷新时显示。
+     * 字幕按每一帧视频的时间戳提前渲染，和这一帧在同一次屏幕刷新时显示；设备跟不上时自动降低字幕的分辨率和动画帧率。
      */
-    fun createAssSubtitleView(context: Context): View = AssOverlayView(context, player, assHandler, logSubtitleStats)
+    fun createAssSubtitleView(context: Context): View =
+        AssOverlayView(context, player, assHandler, subtitlePrerenderConfig, logSubtitleStats, subtitleDebugLoadFile)
 
     fun release() {
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
