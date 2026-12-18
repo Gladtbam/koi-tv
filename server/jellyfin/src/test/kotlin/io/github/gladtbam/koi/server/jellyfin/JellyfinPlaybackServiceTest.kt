@@ -24,6 +24,7 @@ class JellyfinPlaybackServiceTest {
             subtitle(4, "ass", external = true),
             subtitle(5, "subrip", external = true),
             subtitle(6, "pgssub", external = true),
+            subtitle(7, "dvdsub", external = true),
         ),
         defaultAudioIndex = null,
         defaultSubtitleIndex = null,
@@ -41,11 +42,13 @@ class JellyfinPlaybackServiceTest {
     }
 
     @Test
-    fun `只列出外挂的文字字幕，按原格式请求`() {
+    fun `只列出外挂字幕，按原格式请求，PGS 请求 sup`() {
         val subtitles = directPlaySource(baseUrl, "item-1", version, authorization).externalSubtitles
 
-        assertEquals(listOf(4, 5), subtitles.map { it.index })
+        // VobSub 不支持，不列出
+        assertEquals(listOf(4, 5, 6), subtitles.map { it.index })
         assertEquals("http://nas:8096/Videos/item-1/abc123/Subtitles/4/Stream.ass", subtitles[0].url)
         assertEquals("srt", subtitles[1].format)
+        assertEquals("http://nas:8096/Videos/item-1/abc123/Subtitles/6/Stream.sup", subtitles[2].url)
     }
 }

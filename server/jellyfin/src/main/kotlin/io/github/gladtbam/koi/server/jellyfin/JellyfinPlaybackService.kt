@@ -110,7 +110,7 @@ internal fun directPlaySource(
         // 令牌放在请求头里，不放进地址，免得出现在服务器和代理的访问日志里
         headers = mapOf("Authorization" to authorization),
         externalSubtitles = version.subtitleTracks.filter { it.isExternal }.mapNotNull { track ->
-            val format = textSubtitleFormat(track.codec) ?: return@mapNotNull null
+            val format = externalSubtitleFormat(track.codec) ?: return@mapNotNull null
             ExternalSubtitle(
                 index = track.index,
                 // 请求原格式，服务器原样返回文件，ASS 的样式和字体段都保留
@@ -123,11 +123,12 @@ internal fun directPlaySource(
     )
 }
 
-/** 外挂文字字幕请求时用的格式；图形字幕（PGS、VobSub）返回 null，暂不支持外挂的图形字幕。 */
-internal fun textSubtitleFormat(codec: String?): String? = when (codec?.lowercase(Locale.ROOT)) {
+/** 外挂字幕请求时用的格式；Koi 不支持的（比如 VobSub）返回 null。 */
+internal fun externalSubtitleFormat(codec: String?): String? = when (codec?.lowercase(Locale.ROOT)) {
     "ass" -> "ass"
     "ssa" -> "ssa"
     "subrip", "srt" -> "srt"
     "webvtt", "vtt" -> "vtt"
+    "pgssub", "pgs", "hdmv_pgs_subtitle", "sup" -> "sup"
     else -> null
 }

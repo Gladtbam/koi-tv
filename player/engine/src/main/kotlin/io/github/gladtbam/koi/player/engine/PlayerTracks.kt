@@ -54,5 +54,6 @@ fun ExternalSubtitle.mimeType(): String? = when (format) {
     "ass", "ssa" -> MimeTypes.TEXT_SSA
     "srt" -> MimeTypes.APPLICATION_SUBRIP
     "vtt" -> MimeTypes.TEXT_VTT
+    "sup" -> MimeTypes.APPLICATION_PGS
     else -> null
 }
