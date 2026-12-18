@@ -62,6 +62,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.player.engine.TranscodeReason
@@ -89,6 +90,7 @@ internal fun PlayerControls(
     onTogglePlay: () -> Unit,
     onOpenTracks: () -> Unit,
     onOpenInfo: () -> Unit,
+    onOpenChapters: () -> Unit,
     activeSegment: MediaSegment?,
     onSkip: (MediaSegment) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
@@ -189,6 +191,11 @@ internal fun PlayerControls(
                     Button(onClick = onOpenTracks) {
                         Text(stringResource(R.string.player_tracks))
                     }
+                    if (state.chapters.isNotEmpty()) {
+                        Button(onClick = onOpenChapters) {
+                            Text(stringResource(R.string.player_chapters))
+                        }
+                    }
                     Button(onClick = onOpenInfo) {
                         Text(stringResource(R.string.player_info))
                     }
@@ -278,7 +285,10 @@ private fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
     }
 }
 
-/** 拖动预览：有缩略图时显示缩略图，下面是目标时间和章节名。 */
+/**
+ * 拖动预览：有缩略图时显示缩略图；没有时退而显示所在章节的图片（只是章节开头的画面），
+ * 都没有就只有时间和章节名。
+ */
 @Composable
 private fun ScrubPreview(
     positionMillis: Long,
@@ -286,10 +296,14 @@ private fun ScrubPreview(
     trickplay: TrickplayInfo?,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
 ) {
-    val chapterName = Chapters.at(chapters, positionMillis)?.name?.takeUnless(Chapters::isGeneric)
+    val chapter = Chapters.at(chapters, positionMillis)
+    val chapterName = chapter?.name?.takeUnless(Chapters::isGeneric)
+    val chapterImage = chapter?.image?.takeIf { trickplay == null }
     Column(
         modifier = Modifier
-            .then(if (trickplay != null) Modifier.width(PREVIEW_WIDTH) else Modifier.widthIn(max = PREVIEW_WIDTH))
+            .then(
+                if (trickplay != null || chapterImage != null) Modifier.width(PREVIEW_WIDTH) else Modifier.widthIn(max = PREVIEW_WIDTH),
+            )
             .background(KoiTheme.colors.playerPanel, MaterialTheme.shapes.small)
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,6 +323,15 @@ private fun ScrubPreview(
                 thumbnail?.let {
                     Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
+            }
+        } else if (chapterImage != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(KoiTheme.colors.videoBackground),
+            ) {
+                NetworkImage(chapterImage, Modifier.fillMaxSize())
             }
         }
         Text(text = positionText(positionMillis), style = MaterialTheme.typography.titleSmall)

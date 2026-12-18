@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,8 +27,6 @@ import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import io.github.gladtbam.koi.core.designsystem.image.rememberBlurHashPainter
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -174,15 +171,7 @@ private fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifi
                 overflow = TextOverflow.Ellipsis,
             )
         } else {
-            val placeholder = rememberBlurHashPainter(image.blurHash)
-            AsyncImage(
-                model = image,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                placeholder = placeholder,
-                error = placeholder,
-                contentScale = ContentScale.Crop,
-            )
+            NetworkImage(image, Modifier.fillMaxSize())
         }
     }
 }

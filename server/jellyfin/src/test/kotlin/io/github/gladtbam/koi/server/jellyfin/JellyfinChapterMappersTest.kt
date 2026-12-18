@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.SegmentType
 import java.time.LocalDateTime
 import org.jellyfin.sdk.model.api.ChapterInfo
@@ -13,12 +14,12 @@ import org.junit.Test
 
 class JellyfinChapterMappersTest {
 
-    private fun chapter(seconds: Long, name: String?) = ChapterInfo(
+    private fun chapter(seconds: Long, name: String?, imageTag: String? = null) = ChapterInfo(
         startPositionTicks = seconds * 10_000_000,
         name = name,
         imagePath = null,
         imageDateModified = LocalDateTime.MIN,
-        imageTag = null,
+        imageTag = imageTag,
     )
 
     private fun trickplay(width: Int) = TrickplayInfoDto(
@@ -35,6 +36,14 @@ class JellyfinChapterMappersTest {
     fun `章节按时间排好，空名字当作没有名字`() {
         val chapters = listOf(chapter(120, "OP"), chapter(0, " "), chapter(210, "Part A")).toChapters()
         assertEquals(listOf(Chapter(0, null), Chapter(120_000, "OP"), Chapter(210_000, "Part A")), chapters)
+    }
+
+    @Test
+    fun `章节图片按服务器列表里的序号取`() {
+        // 服务器给的顺序和时间顺序不一样时，图片序号仍是服务器列表里的序号；没截图的章节没有图片
+        val chapters = listOf(chapter(120, "OP", imageTag = "t0"), chapter(0, "Prologue", imageTag = "t1"), chapter(210, "Part A"))
+            .toChapters { index, tag -> ItemImage(url = "chapter/$index?tag=$tag", blurHash = null) }
+        assertEquals(listOf("chapter/1?tag=t1", "chapter/0?tag=t0", null), chapters.map { it.image?.url })
     }
 
     @Test

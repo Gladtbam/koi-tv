@@ -23,8 +23,8 @@ data class ItemDetail(
     val chapters: List<Chapter> = emptyList(),
 )
 
-/** 一个章节。[name] 常常只是“Chapter 01”这样的编号。 */
-data class Chapter(val startMillis: Long, val name: String?)
+/** 一个章节。[name] 常常只是“Chapter 01”这样的编号。[image] 是服务器截的章节开头画面，没截时为 null。 */
+data class Chapter(val startMillis: Long, val name: String?, val image: ItemImage? = null)
 
 /**
  * 服务器生成的拖动预览缩略图（Jellyfin 叫 Trickplay）。缩略图每隔 [intervalMillis] 取一张，

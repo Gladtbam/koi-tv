@@ -287,7 +287,9 @@ private fun BoxScope.PlaybackContent(
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
     var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
-    var panelVisible by remember { mutableStateOf(false) }
+    // 右侧面板：字幕和音轨，或者章节；同时只开一个
+    var panel by remember { mutableStateOf<SidePanel?>(null) }
+    val panelVisible = panel != null
     var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
@@ -356,7 +358,7 @@ private fun BoxScope.PlaybackContent(
                 infoVisible = !infoVisible
                 if (infoVisible) {
                     controlsVisible = false
-                    panelVisible = false
+                    panel = null
                 }
             }
         }
@@ -414,7 +416,7 @@ private fun BoxScope.PlaybackContent(
     LaunchedEffect(showingUpNext) {
         if (showingUpNext) {
             controlsVisible = false
-            panelVisible = false
+            panel = null
             infoVisible = false
             scrubTarget = null
             exitArmed = false
@@ -434,7 +436,7 @@ private fun BoxScope.PlaybackContent(
     fun onBack() {
         when {
             state.error != null || showingUpNext -> onExit()
-            panelVisible -> panelVisible = false
+            panelVisible -> panel = null
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
             controlsVisible -> controlsVisible = false
@@ -490,7 +492,7 @@ private fun BoxScope.PlaybackContent(
                         true
                     }
                     Key.DirectionDown -> {
-                        panelVisible = true
+                        panel = SidePanel.Tracks
                         true
                     }
                     else -> false
@@ -509,11 +511,15 @@ private fun BoxScope.PlaybackContent(
                 onTogglePlay = ::togglePlay,
                 onOpenTracks = {
                     controlsVisible = false
-                    panelVisible = true
+                    panel = SidePanel.Tracks
                 },
                 onOpenInfo = {
                     controlsVisible = false
                     infoVisible = true
+                },
+                onOpenChapters = {
+                    controlsVisible = false
+                    panel = SidePanel.Chapters
                 },
                 activeSegment = activeSegment,
                 onSkip = ::skip,
@@ -531,13 +537,23 @@ private fun BoxScope.PlaybackContent(
                 modifier = Modifier.align(Alignment.CenterStart),
             )
         }
-        if (panelVisible) {
-            TrackPanel(
+        when (panel) {
+            SidePanel.Tracks -> TrackPanel(
                 state = state,
                 onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
+            SidePanel.Chapters -> ChapterPanel(
+                chapters = state.chapters,
+                positionMillis = remember { player.currentPosition },
+                onSelect = {
+                    player.seekTo(it.startMillis)
+                    panel = null
+                },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+            null -> Unit
         }
         // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
         if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice)) {
@@ -571,6 +587,9 @@ private fun BoxScope.PlaybackContent(
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
     }
 }
+
+/** 播放页右侧的面板。 */
+private enum class SidePanel { Tracks, Chapters }
 
 /** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
 @Composable

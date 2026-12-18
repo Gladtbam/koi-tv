@@ -74,12 +74,21 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     backdrop = image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
-    chapters = chapters.orEmpty().toChapters(),
+    chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, ImageType.CHAPTER, tag, index) },
 )
 
-/** 只有一个从头开始的章节时等于没有章节。 */
-internal fun List<ChapterInfo>.toChapters(): List<Chapter> {
-    val chapters = map { Chapter(startMillis = it.startPositionTicks / TICKS_PER_MILLISECOND, name = it.name?.trim()?.ifEmpty { null }) }
+/**
+ * 只有一个从头开始的章节时等于没有章节。章节图片按服务器列表里的序号取，所以先编号再排序；
+ * [image] 由序号和图片标签给出图片。
+ */
+internal fun List<ChapterInfo>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> {
+    val chapters = mapIndexed { index, chapter ->
+        Chapter(
+            startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
+            name = chapter.name?.trim()?.ifEmpty { null },
+            image = chapter.imageTag?.let { image(index, it) },
+        )
+    }
         .sortedBy { it.startMillis }
         .distinctBy { it.startMillis }
     return if (chapters.size <= 1) emptyList() else chapters
