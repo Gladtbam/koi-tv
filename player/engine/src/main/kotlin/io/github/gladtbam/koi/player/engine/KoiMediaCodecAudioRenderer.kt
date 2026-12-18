@@ -2,7 +2,10 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.os.Handler
+import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
@@ -11,8 +14,11 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
 /**
- * 设备解码器那条音频路径。和 Media3 的一样，只是给 FLAC 配置输入缓冲区时按 STREAMINFO 里的最大帧大小来，
- * 见 [FlacInputSize]。
+ * Media3 的 MediaCodecAudioRenderer。Koi 用它的两个实例，见 [KoiRenderersFactory]：
+ * - [directOnly] 为 true：只接 [AudioSink] 能原样播放的音轨，也就是直通给功放或电视的 AC-3 等，以及 PCM，不经过解码器；
+ * - [directOnly] 为 false：用设备自带的解码器，给 FFmpeg 解不了的格式兜底。
+ *
+ * 配置设备解码器的输入缓冲区时，FLAC 按 STREAMINFO 里的最大帧大小来，见 [FlacInputSize]。
  */
 internal class KoiMediaCodecAudioRenderer(
     context: Context,
@@ -21,7 +27,8 @@ internal class KoiMediaCodecAudioRenderer(
     enableDecoderFallback: Boolean,
     eventHandler: Handler?,
     eventListener: AudioRendererEventListener?,
-    audioSink: AudioSink,
+    private val audioSink: AudioSink,
+    private val directOnly: Boolean,
 ) : MediaCodecAudioRenderer(
     context,
     codecAdapterFactory,
@@ -31,6 +38,16 @@ internal class KoiMediaCodecAudioRenderer(
     eventListener,
     audioSink,
 ) {
+    override fun getName(): String = if (directOnly) DIRECT_NAME else super.getName()
+
+    override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int {
+        // 要解码的留给后面的渲染器
+        if (directOnly && MimeTypes.isAudio(format.sampleMimeType) && !audioSink.supportsFormat(format)) {
+            return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+        }
+        return super.supportsFormat(mediaCodecSelector, format)
+    }
+
     override fun getCodecMaxInputSize(
         codecInfo: MediaCodecInfo,
         format: Format,
@@ -39,5 +56,9 @@ internal class KoiMediaCodecAudioRenderer(
         // 同一个解码器可能接着解后面的流，按它们当中最大的帧来
         val flacMaxFrameSize = (streamFormats.asSequence() + format).maxOf(FlacInputSize::of)
         return maxOf(super.getCodecMaxInputSize(codecInfo, format, streamFormats), flacMaxFrameSize)
+    }
+
+    private companion object {
+        const val DIRECT_NAME = "KoiDirectAudioRenderer"
     }
 }

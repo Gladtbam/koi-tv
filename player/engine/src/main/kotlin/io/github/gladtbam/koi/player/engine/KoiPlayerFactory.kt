@@ -41,7 +41,7 @@ class KoiPlayerFactory(
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
         val assParserFactory = AssSubtitleParserFactory(assHandler)
 
-        // 能硬解就硬解，音频能直通就直通，设备解不了时用 FFmpeg
+        // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
         val renderersFactory = KoiRenderersFactory(context, logVideoStats = isDebuggable)
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)

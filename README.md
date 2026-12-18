@@ -33,7 +33,7 @@
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示 |
 | `feature:settings` | 设置页：切换、添加和退出账号，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；音频能直通就直通，音视频设备解不了时交给 FFmpeg；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频能硬解就硬解、解不了时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
 | `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解设备解不了的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
 | `build-logic` | Gradle 约定插件 |
 

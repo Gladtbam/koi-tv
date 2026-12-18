@@ -15,13 +15,14 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解。
  *
  * 音频按这个顺序处理：
- * 1. 直通：HDMI 或光纤另一端的功放、电视能解 AC-3、E-AC-3、DTS、TrueHD 时，原样送过去；
- * 2. 设备自带的解码器；
- * 3. 前两样都不行，或片源超出设备解码器的能力（比如声道数、采样率）时，用 FFmpeg 软解。
+ * 1. 直通：能原样交给 AudioSink 的不解码，包括 HDMI 或光纤另一端的功放、电视能解的 AC-3、E-AC-3、DTS、TrueHD，
+ *    以及本来就是 PCM 的音轨；
+ * 2. 其余一律用 FFmpeg 软解。各家芯片的音频解码器表现不一（有的没有杜比授权，有的 FLAC 大帧会出错），
+ *    统一用 FFmpeg，各设备的声音一致；
+ * 3. Koi 的 FFmpeg 只编了常见的几种解码器（见 player/ffmpeg 的 build-ffmpeg.sh），其余格式才用设备自带的解码器。
  *
- * 1 和 2 都由 [KoiMediaCodecAudioRenderer]（Media3 的 MediaCodecAudioRenderer，FLAC 的输入缓冲区按帧大小配置）负责，
- * FFmpeg 排在它后面。
- * 选轨时同一条音轨两边都能处理的话，选排在前面的；只有 FFmpeg 能完整处理时才用 FFmpeg。
+ * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间。
+ * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  */
 internal class KoiRenderersFactory(
     context: Context,
@@ -68,8 +69,9 @@ internal class KoiRenderersFactory(
         out: ArrayList<Renderer>,
     ) {
         // 不调用父类：父类只会加 Media3 的 MediaCodecAudioRenderer，再按类名反射加载扩展。
-        // 这里换成 Koi 的子类，FFmpeg 由下面直接加，混淆后也不会丢
-        out += KoiMediaCodecAudioRenderer(
+        // 这里换成 Koi 的子类，FFmpeg 由下面直接加，混淆后也不会丢。
+        // 三个渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
+        fun mediaCodecRenderer(directOnly: Boolean) = KoiMediaCodecAudioRenderer(
             context,
             codecAdapterFactory,
             mediaCodecSelector,
@@ -77,8 +79,10 @@ internal class KoiRenderersFactory(
             eventHandler,
             eventListener,
             audioSink,
+            directOnly,
         )
-        // 和设备解码器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
+        out += mediaCodecRenderer(directOnly = true)
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
+        out += mediaCodecRenderer(directOnly = false)
     }
 }
