@@ -1,0 +1,138 @@
+package io.github.gladtbam.koi.player.engine
+
+import android.util.Log
+import androidx.media3.common.ParserException
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorOutput
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.TrackOutput
+import androidx.media3.extractor.mkv.MatroskaExtractor
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+
+/**
+ * libass-android 的 MKV 解析器（ASS 字幕和附件字体交给 libass），再加上 zlib 压缩的图形字幕。
+ *
+ * Matroska 的 ContentCompression 不写算法时默认是 zlib。mkvmerge 默认这样压缩 PGS 字幕，测试服务器上
+ * 每部剧抽一集，五分之一的 PGS 字幕是这样。Media3 只支持"头部剥离"：没写算法时把压缩数据原样交给
+ * 字幕解析器，结果不显示；明确写了 zlib 时直接报错，整个文件都播不了。
+ *
+ * 这里只处理图形字幕（PGS、VobSub、DVB）：Media3 原样转发它们的样本，解压后再交给字幕解析器就行。
+ * 文字字幕、音视频在读取时会被 Media3 改写（加时间头、转换 NAL 长度等），压缩了也没法在外面解，
+ * 保持 Media3 原来的处理。
+ */
+internal class KoiMatroskaExtractor(
+    subtitleParserFactory: AssSubtitleParserFactory,
+    assHandler: AssHandler,
+) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
+
+    /** 要解压的轨道号。 */
+    private val zlibTracks = HashSet<Int>()
+
+    /** 当前 TrackEntry 是否用 zlib 压缩。 */
+    private var currentTrackZlib = false
+
+    /** 当前 TrackEntry 明确写了算法 0（zlib）；Media3 遇到它会报错，交给它之前要先判断。 */
+    private var currentTrackExplicitZlib = false
+
+    override fun startMasterElement(id: Int, contentPosition: Long, contentSize: Long) {
+        // 父类在 EBML 头这里把输出换成 libass 的包装，要在它外面再包一层。跳回文件开头时会再读一次 EBML 头，
+        // 先拆掉自己这层，父类才认得出它已经包过，不会重复包装
+        if (id == ID_EBML) unwrapOutput()
+        super.startMasterElement(id, contentPosition, contentSize)
+        when (id) {
+            ID_EBML -> wrapOutput()
+            ID_TRACK_ENTRY -> {
+                currentTrackZlib = false
+                currentTrackExplicitZlib = false
+            }
+            // 不写算法时默认 zlib；写了别的算法会在 integerElement 里改回来
+            ID_CONTENT_COMPRESSION -> currentTrackZlib = true
+        }
+    }
+
+    override fun integerElement(id: Int, value: Long) {
+        if (id == ID_CONTENT_COMPRESSION_ALGORITHM) {
+            if (value == ALGORITHM_ZLIB) {
+                currentTrackZlib = true
+                currentTrackExplicitZlib = true
+                return
+            }
+            currentTrackZlib = false
+        }
+        super.integerElement(id, value)
+    }
+
+    override fun endMasterElement(id: Int) {
+        if (id == ID_TRACK_ENTRY && currentTrackZlib) {
+            val track = getCurrentTrack(id)
+            if (track.codecId in BITMAP_SUBTITLE_CODECS) {
+                zlibTracks += track.number
+            } else if (currentTrackExplicitZlib) {
+                // 和 Media3 原来一样报错
+                throw ParserException.createForMalformedContainer("ContentCompAlgo 0 not supported", null)
+            } else {
+                Log.w(TAG, "Track ${track.number} (${track.codecId}) is zlib compressed, which is not supported")
+            }
+        }
+        super.endMasterElement(id)
+    }
+
+    private fun wrapOutput() {
+        val field = AssMatroskaExtractor.extractorOutput
+        val current = field.get(this) as ExtractorOutput
+        if (current !is ZlibExtractorOutput) field.set(this, ZlibExtractorOutput(current, zlibTracks))
+    }
+
+    private fun unwrapOutput() {
+        val field = AssMatroskaExtractor.extractorOutput
+        val current = field.get(this)
+        if (current is ZlibExtractorOutput) field.set(this, current.delegate)
+    }
+
+    /** 给要解压的轨道换上 [ZlibTrackOutput]。 */
+    private class ZlibExtractorOutput(
+        val delegate: ExtractorOutput,
+        private val zlibTracks: Set<Int>,
+    ) : ExtractorOutput by delegate {
+        override fun track(id: Int, type: Int): TrackOutput {
+            val output = delegate.track(id, type)
+            if (id !in zlibTracks) return output
+            return ZlibTrackOutput(output) {
+                Log.w(TAG, "Track $id: a sample is not zlib data, passing it through unchanged")
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "KoiMatroskaExtractor"
+
+        // Matroska 元素 ID，和 MatroskaExtractor 里的一致
+        private const val ID_EBML = 0x1A45DFA3
+        private const val ID_TRACK_ENTRY = 0xAE
+        private const val ID_CONTENT_COMPRESSION = 0x5034
+        private const val ID_CONTENT_COMPRESSION_ALGORITHM = 0x4254
+        private const val ALGORITHM_ZLIB = 0L
+
+        private val BITMAP_SUBTITLE_CODECS = setOf("S_HDMV/PGS", "S_VOBSUB", "S_DVBSUB")
+
+        /** 和 libass-android 的 withAssMkvSupport 一样，只是把 MKV 解析器换成 [KoiMatroskaExtractor]。 */
+        fun extractorsFactory(
+            subtitleParserFactory: AssSubtitleParserFactory,
+            assHandler: AssHandler,
+        ): ExtractorsFactory {
+            val defaults = DefaultExtractorsFactory()
+            return ExtractorsFactory {
+                defaults.createExtractors().also { extractors ->
+                    // 顺序不能变：Media3 按这个顺序试探文件格式
+                    for (index in extractors.indices) {
+                        if (extractors[index] is MatroskaExtractor) {
+                            extractors[index] = KoiMatroskaExtractor(subtitleParserFactory, assHandler)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

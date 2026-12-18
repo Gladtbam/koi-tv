@@ -10,12 +10,10 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.extractor.DefaultExtractorsFactory
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
-import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
@@ -60,8 +58,8 @@ class KoiPlayerFactory(
             .setReadTimeoutMs(READ_TIMEOUT_MS)
         // 外层再包一层，本地文件和 content:// 地址也能播
         val dataSource = DefaultDataSource.Factory(context, httpDataSource)
-        // MKV 里的 ASS 字幕和附件字体交给 libass；外挂的 ASS 字幕也由它解析
-        val extractorsFactory = DefaultExtractorsFactory().withAssMkvSupport(assParserFactory, assHandler)
+        // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析
+        val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSource, extractorsFactory)
             .setSubtitleParserFactory(assParserFactory)
 

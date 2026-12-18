@@ -18,13 +18,15 @@ internal object DecoderLogger : AnalyticsListener {
             val kind = when (group.type) {
                 C.TRACK_TYPE_AUDIO -> "audio"
                 C.TRACK_TYPE_VIDEO -> "video"
+                C.TRACK_TYPE_TEXT -> "text"
                 else -> continue
             }
             for (i in 0 until group.length) {
                 Log.i(
                     TAG,
                     "$kind option: ${Format.toLogString(group.getTrackFormat(i))}, " +
-                        Util.getFormatSupportString(group.getTrackSupport(i)),
+                        Util.getFormatSupportString(group.getTrackSupport(i)) +
+                        if (group.isTrackSelected(i)) ", selected" else "",
                 )
             }
         }
