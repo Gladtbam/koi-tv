@@ -1,0 +1,251 @@
+package io.github.gladtbam.koi.server.emby
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNamingStrategy
+
+/*
+ * Emby 接口的数据，只写 Koi 用到的字段。字段名在 JSON 里是首字母大写（PascalCase），由 [EmbyJson] 统一换算。
+ * Emby 的枚举都按字符串收，服务器加了新值也不会解析失败。
+ */
+
+/** Emby 接口的 JSON 格式：字段名首字母大写，不认识的字段忽略，null 字段不发送。 */
+@OptIn(ExperimentalSerializationApi::class)
+internal val EmbyJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    coerceInputValues = true
+    namingStrategy = JsonNamingStrategy { _, _, name -> name.replaceFirstChar { it.uppercaseChar() } }
+}
+
+/** `/System/Info/Public`。Jellyfin 的这个接口多一个 ProductName（“Jellyfin Server”），Emby 没有。 */
+@Serializable
+internal data class PublicSystemInfoDto(
+    val id: String? = null,
+    val serverName: String? = null,
+    val version: String? = null,
+    val productName: String? = null,
+)
+
+@Serializable
+internal data class AuthenticateByNameDto(val username: String, val pw: String)
+
+@Serializable
+internal data class AuthenticationResultDto(
+    val user: UserDto? = null,
+    val accessToken: String? = null,
+    val serverId: String? = null,
+)
+
+@Serializable
+internal data class UserDto(val id: String? = null, val name: String? = null)
+
+/** 局域网发现时服务器的回复。 */
+@Serializable
+internal data class DiscoveryReplyDto(
+    val id: String? = null,
+    val name: String? = null,
+    val address: String? = null,
+)
+
+@Serializable
+internal data class ItemsResultDto(
+    val items: List<BaseItemDto> = emptyList(),
+    val totalRecordCount: Int = 0,
+)
+
+@Serializable
+internal data class BaseItemDto(
+    val id: String = "",
+    val name: String? = null,
+    val originalTitle: String? = null,
+    val type: String? = null,
+    val collectionType: String? = null,
+    val seriesId: String? = null,
+    val seriesName: String? = null,
+    val seasonId: String? = null,
+    val indexNumber: Int? = null,
+    val parentIndexNumber: Int? = null,
+    val productionYear: Int? = null,
+    val runTimeTicks: Long? = null,
+    val overview: String? = null,
+    val genres: List<String>? = null,
+    val officialRating: String? = null,
+    val communityRating: Float? = null,
+    /** ISO 8601 时间，比如 2019-03-29T00:00:00.0000000Z。 */
+    val endDate: String? = null,
+    val status: String? = null,
+    /** Virtual 是服务器按剧集资料补出来、实际没有文件的集或季。 */
+    val locationType: String? = null,
+    val userData: UserDataDto? = null,
+    val imageTags: Map<String, String>? = null,
+    val backdropImageTags: List<String>? = null,
+    val parentBackdropItemId: String? = null,
+    val parentBackdropImageTags: List<String>? = null,
+    val parentThumbItemId: String? = null,
+    val parentThumbImageTag: String? = null,
+    val seriesPrimaryImageTag: String? = null,
+    val mediaSources: List<MediaSourceDto>? = null,
+    val chapters: List<ChapterDto>? = null,
+)
+
+@Serializable
+internal data class UserDataDto(
+    val playbackPositionTicks: Long? = null,
+    val playedPercentage: Double? = null,
+    val played: Boolean? = null,
+    val unplayedItemCount: Int? = null,
+)
+
+@Serializable
+internal data class MediaSourceDto(
+    val id: String? = null,
+    val name: String? = null,
+    val container: String? = null,
+    val size: Long? = null,
+    val bitrate: Int? = null,
+    val mediaStreams: List<MediaStreamDto>? = null,
+    val defaultAudioStreamIndex: Int? = null,
+    val defaultSubtitleStreamIndex: Int? = null,
+    val transcodingUrl: String? = null,
+    /** 有的版本章节只在条目上，有的只在版本上。 */
+    val chapters: List<ChapterDto>? = null,
+)
+
+@Serializable
+internal data class MediaStreamDto(
+    val index: Int = 0,
+    /** Video、Audio、Subtitle、Attachment 等。 */
+    val type: String? = null,
+    val codec: String? = null,
+    val profile: String? = null,
+    val language: String? = null,
+    val title: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val bitDepth: Int? = null,
+    val realFrameRate: Float? = null,
+    val averageFrameRate: Float? = null,
+    /** SDR 或 HDR。 */
+    val videoRange: String? = null,
+    /** None、Hdr10、Hdr10Plus、HyperLogGamma、DolbyVision。 */
+    val extendedVideoType: String? = null,
+    /** 杜比视界时是 DoviProfile81 这样的配置，后两位是 Profile 和兼容层。 */
+    val extendedVideoSubType: String? = null,
+    val channels: Int? = null,
+    val isDefault: Boolean = false,
+    val isForced: Boolean = false,
+    val isExternal: Boolean = false,
+    val isHearingImpaired: Boolean = false,
+    val mimeType: String? = null,
+    /** 附件的文件名在这里。 */
+    val path: String? = null,
+)
+
+/** 章节。Emby 把片头片尾的标记也放在章节里，用 [markerType] 区分。 */
+@Serializable
+internal data class ChapterDto(
+    val startPositionTicks: Long = 0,
+    val name: String? = null,
+    val imageTag: String? = null,
+    /** Chapter、IntroStart、IntroEnd、CreditsStart；4.11 起还有 CreditsEnd 等。 */
+    val markerType: String? = null,
+    val chapterIndex: Int? = null,
+)
+
+/** `/Items/{Id}/ThumbnailSet`：服务器生成的拖动预览缩略图，每张一个时间点。 */
+@Serializable
+internal data class ThumbnailSetDto(
+    val aspectRatio: Double? = null,
+    val thumbnails: List<ThumbnailDto> = emptyList(),
+)
+
+@Serializable
+internal data class ThumbnailDto(val positionTicks: Long = 0)
+
+@Serializable
+internal data class PlaybackInfoRequestDto(
+    val userId: String,
+    val maxStreamingBitrate: Int,
+    val audioStreamIndex: Int?,
+    val subtitleStreamIndex: Int,
+    val maxAudioChannels: Int,
+    val mediaSourceId: String,
+    val deviceProfile: DeviceProfileDto,
+    val enableDirectPlay: Boolean,
+    val enableDirectStream: Boolean,
+    val enableTranscoding: Boolean,
+    val allowVideoStreamCopy: Boolean,
+    val allowAudioStreamCopy: Boolean,
+    val isPlayback: Boolean,
+    val autoOpenLiveStream: Boolean,
+)
+
+@Serializable
+internal data class DeviceProfileDto(
+    val name: String,
+    val maxStreamingBitrate: Int,
+    val directPlayProfiles: List<DirectPlayProfileDto> = emptyList(),
+    val transcodingProfiles: List<TranscodingProfileDto>,
+    val codecProfiles: List<CodecProfileDto>,
+    val subtitleProfiles: List<SubtitleProfileDto> = emptyList(),
+)
+
+@Serializable
+internal data class DirectPlayProfileDto(val container: String, val type: String)
+
+@Serializable
+internal data class TranscodingProfileDto(
+    val container: String,
+    val type: String,
+    val videoCodec: String,
+    val audioCodec: String,
+    val protocol: String,
+    val context: String,
+    val maxAudioChannels: String,
+    val minSegments: Int,
+    val breakOnNonKeyFrames: Boolean,
+    val copyTimestamps: Boolean,
+)
+
+@Serializable
+internal data class CodecProfileDto(
+    val type: String,
+    val codec: String,
+    val conditions: List<ProfileConditionDto>,
+)
+
+@Serializable
+internal data class ProfileConditionDto(
+    val condition: String,
+    val property: String,
+    val value: String,
+    val isRequired: Boolean,
+)
+
+@Serializable
+internal data class SubtitleProfileDto(val format: String, val method: String)
+
+@Serializable
+internal data class PlaybackInfoResponseDto(
+    val mediaSources: List<MediaSourceDto> = emptyList(),
+    val playSessionId: String? = null,
+    /** NotAllowed、NoCompatibleStream、RateLimitExceeded。 */
+    val errorCode: String? = null,
+)
+
+/** 开始、进度、结束三种报告共用；结束时服务器只看其中一部分字段。 */
+@Serializable
+internal data class PlaybackProgressDto(
+    val itemId: String,
+    val mediaSourceId: String,
+    val playSessionId: String,
+    val positionTicks: Long,
+    val isPaused: Boolean? = null,
+    val audioStreamIndex: Int? = null,
+    val subtitleStreamIndex: Int? = null,
+    val playMethod: String? = null,
+    val canSeek: Boolean? = null,
+    val eventName: String? = null,
+)

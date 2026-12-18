@@ -1,0 +1,127 @@
+package io.github.gladtbam.koi.server.emby
+
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EmbyConnectTest {
+
+    @Test
+    fun `没写协议和端口时依次试 https、http 和默认端口，并补上 emby 路径`() {
+        assertEquals(
+            listOf(
+                "https://nas.example.org/emby",
+                "https://nas.example.org:8920/emby",
+                "http://nas.example.org/emby",
+                "http://nas.example.org:8096/emby",
+            ),
+            embyCandidates("nas.example.org"),
+        )
+    }
+
+    @Test
+    fun `写了协议的只试这个协议，已有的 emby 路径不重复补`() {
+        assertEquals(
+            listOf("https://emby.example.org/emby", "https://emby.example.org:8920/emby"),
+            embyCandidates("https://emby.example.org/emby/"),
+        )
+        assertEquals(listOf("http://192.168.1.2:8096/emby"), embyCandidates("http://192.168.1.2:8096"))
+        assertEquals(
+            listOf("https://192.168.1.2:8096/emby", "http://192.168.1.2:8096/emby"),
+            embyCandidates("192.168.1.2:8096"),
+        )
+    }
+
+    @Test
+    fun `空地址、带空格的地址和其他协议没有候选`() {
+        assertEquals(emptyList<String>(), embyCandidates(""))
+        assertEquals(emptyList<String>(), embyCandidates("nas example"))
+        assertEquals(emptyList<String>(), embyCandidates("ftp://nas"))
+    }
+
+    private val emby = PublicSystemInfoDto(id = "bef252", serverName = "家里的 Emby", version = "4.10.3.0")
+
+    @Test
+    fun `Emby 的公开信息认作 Emby 服务器`() {
+        val result = checkServerInfo(emby, "https://nas/emby")
+        val info = (result as ServerResult.Success).value
+        assertEquals("bef252", info.id)
+        assertEquals("家里的 Emby", info.name)
+        assertEquals("4.10.3.0", info.version)
+        assertEquals(ServerType.EMBY, info.type)
+        assertEquals("https://nas/emby", info.baseUrl)
+    }
+
+    @Test
+    fun `Jellyfin 和缺少字段的回应不是 Emby`() {
+        assertEquals(
+            ServerResult.Failure(ServerError.NOT_A_SERVER),
+            checkServerInfo(emby.copy(productName = "Jellyfin Server", version = "10.11.0"), "https://nas"),
+        )
+        assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), checkServerInfo(emby.copy(version = null), "https://nas"))
+        assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), checkServerInfo(emby.copy(id = " "), "https://nas"))
+    }
+
+    @Test
+    fun `低于 4_8 的版本不支持`() {
+        assertEquals(ServerResult.Failure(ServerError.UNSUPPORTED_VERSION), checkServerInfo(emby.copy(version = "4.7.14.0"), "x"))
+        assertEquals(ServerResult.Failure(ServerError.UNSUPPORTED_VERSION), checkServerInfo(emby.copy(version = "3.9"), "x"))
+        assertTrue(checkServerInfo(emby.copy(version = "4.8.0.0"), "x") is ServerResult.Success)
+        assertTrue(checkServerInfo(emby.copy(version = "4.10.3.0"), "x") is ServerResult.Success)
+        assertTrue(checkServerInfo(emby.copy(version = "5.0"), "x") is ServerResult.Success)
+    }
+
+    @Test
+    fun `服务器名称为空时用地址`() {
+        val info = (checkServerInfo(emby.copy(serverName = ""), "https://nas/emby") as ServerResult.Success).value
+        assertEquals("https://nas/emby", info.name)
+    }
+
+    @Test
+    fun `解析服务器的 JSON：字段名首字母大写，不认识的字段忽略`() {
+        val info = EmbyJson.decodeFromString<PublicSystemInfoDto>(
+            """{"LocalAddresses":[],"ServerName":"a9d7","Version":"4.10.3.0","Id":"bef2","Extra":1}""",
+        )
+        assertEquals(PublicSystemInfoDto(id = "bef2", serverName = "a9d7", version = "4.10.3.0"), info)
+        assertEquals(
+            """{"Username":"koi","Pw":"p"}""",
+            EmbyJson.encodeToString(AuthenticateByNameDto.serializer(), AuthenticateByNameDto("koi", "p")),
+        )
+    }
+
+    @Test
+    fun `局域网发现的回复`() {
+        val server = parseDiscoveryReply(
+            """{"Address":"http://192.168.1.2:8096","Id":"bef2","Name":"家里的 Emby","EndpointAddress":"192.168.1.2"}""",
+        )
+        assertEquals("bef2", server?.id)
+        assertEquals("家里的 Emby", server?.name)
+        assertEquals("http://192.168.1.2:8096", server?.address)
+        assertNull(parseDiscoveryReply("""{"Id":"bef2","Name":"x"}"""))
+        assertNull(parseDiscoveryReply("not json"))
+    }
+
+    @Test
+    fun `登录请求头带上客户端、设备和令牌，值里的引号和逗号去掉`() {
+        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123", "Living \"Room\", TV"))
+        assertEquals(
+            "Emby Client=\"Koi\", Device=\"Living Room  TV\", DeviceId=\"abc123\", Version=\"0.1.0\", Token=\"t0ken\"",
+            http.authorization("t0ken"),
+        )
+        assertEquals(
+            "Emby Client=\"Koi\", Device=\"Living Room  TV\", DeviceId=\"abc123\", Version=\"0.1.0\"",
+            http.authorization(null),
+        )
+    }
+
+    @Test
+    fun `接口地址：值为 null 的参数不发送`() {
+        val url = EmbyHttp.url("https://nas/emby/", "/Users/u1/Items", mapOf("Limit" to 20, "ParentId" to null, "SearchTerm" to "虫师"))
+        assertEquals("https://nas/emby/Users/u1/Items?Limit=20&SearchTerm=%E8%99%AB%E5%B8%88", url.toString())
+    }
+}

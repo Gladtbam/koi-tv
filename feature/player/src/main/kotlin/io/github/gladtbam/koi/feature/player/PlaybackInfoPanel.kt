@@ -162,7 +162,11 @@ private fun uploadStatus(upload: DiagnosticsUpload): String? = when (upload) {
     DiagnosticsUpload.Uploading -> stringResource(R.string.player_info_uploading)
     is DiagnosticsUpload.Done -> stringResource(R.string.player_info_uploaded, upload.fileName)
     is DiagnosticsUpload.Failed -> stringResource(
-        if (upload.error == ServerError.CLIENT_LOG_DISABLED) R.string.player_info_upload_disabled else R.string.player_info_upload_failed,
+        when (upload.error) {
+            ServerError.CLIENT_LOG_DISABLED -> R.string.player_info_upload_disabled
+            ServerError.NOT_SUPPORTED -> R.string.player_info_upload_unsupported
+            else -> R.string.player_info_upload_failed
+        },
     )
 }
 

@@ -105,6 +105,7 @@ dependencies {
     implementation(projects.feature.search)
     implementation(projects.feature.settings)
     implementation(projects.player.engine)
+    implementation(projects.server.emby)
     implementation(projects.server.jellyfin)
 
     implementation(libs.androidx.activity.compose)

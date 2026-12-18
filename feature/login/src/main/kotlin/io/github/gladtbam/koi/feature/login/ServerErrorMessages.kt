@@ -18,6 +18,7 @@ internal fun ServerError.messageRes(): Int = when (this) {
     ServerError.TRANSCODE_NOT_ALLOWED,
     ServerError.TRANSCODE_UNAVAILABLE,
     ServerError.CLIENT_LOG_DISABLED,
+    ServerError.NOT_SUPPORTED,
     -> R.string.login_error_unknown
     ServerError.UNKNOWN -> R.string.login_error_unknown
 }

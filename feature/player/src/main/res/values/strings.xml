@@ -97,6 +97,7 @@
     <string name="player_info_uploading">正在上传…</string>
     <string name="player_info_uploaded">已上传到服务器日志：%1$s</string>
     <string name="player_info_upload_disabled">服务器关闭了客户端上传日志，请管理员在服务器设置里打开。</string>
+    <string name="player_info_upload_unsupported">这台服务器不能由客户端上传日志。</string>
     <string name="player_info_upload_failed">上传失败，请稍后再试。</string>
     <string name="player_info_report_title">Koi 诊断报告</string>
     <string name="player_info_report_time">时间</string>

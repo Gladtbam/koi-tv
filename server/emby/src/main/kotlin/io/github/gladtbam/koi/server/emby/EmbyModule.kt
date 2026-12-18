@@ -1,0 +1,51 @@
+package io.github.gladtbam.koi.server.emby
+
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoMap
+import dagger.multibindings.StringKey
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PlaybackService
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+import okhttp3.OkHttpClient
+
+/** Emby 的实现按服务器类型放进映射表，由应用按会话的服务器类型选用。键是 `ServerType.EMBY.name`。 */
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class EmbyModule {
+
+    @Binds
+    @IntoMap
+    @StringKey("EMBY")
+    abstract fun serverAuthenticator(impl: EmbyAuthenticator): ServerAuthenticator
+
+    @Binds
+    @IntoMap
+    @StringKey("EMBY")
+    abstract fun mediaLibraryService(impl: EmbyLibraryService): MediaLibraryService
+
+    @Binds
+    @IntoMap
+    @StringKey("EMBY")
+    abstract fun playbackService(impl: EmbyPlaybackService): PlaybackService
+
+    companion object {
+        private const val CONNECT_TIMEOUT_SECONDS = 10L
+        private const val READ_TIMEOUT_SECONDS = 30L
+
+        @Provides
+        @Singleton
+        fun http(info: EmbyClientInfo): EmbyHttp = EmbyHttp(
+            OkHttpClient.Builder()
+                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build(),
+            info,
+        )
+    }
+}

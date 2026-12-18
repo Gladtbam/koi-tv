@@ -28,7 +28,8 @@ interface PlaybackService {
 
     /**
      * 把诊断报告（纯文本）传到服务器的日志里，返回服务器上的文件名，管理员在服务器的日志页面能看到。
-     * 服务器关闭了客户端上传日志时返回 [ServerError.CLIENT_LOG_DISABLED]。
+     * 服务器关闭了客户端上传日志时返回 [ServerError.CLIENT_LOG_DISABLED]，
+     * 服务器根本没有这个功能（Emby）时返回 [ServerError.NOT_SUPPORTED]。
      */
     suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String>
 

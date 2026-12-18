@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import io.github.gladtbam.koi.server.emby.EmbyClientInfo
 import io.github.gladtbam.koi.server.jellyfin.KoiJellyfin
 import javax.inject.Singleton
 import org.jellyfin.sdk.Jellyfin
@@ -29,4 +30,9 @@ object AppModule {
     @Singleton
     fun jellyfin(@ApplicationContext context: Context): Jellyfin =
         KoiJellyfin.create(context, BuildConfig.VERSION_NAME)
+
+    @Provides
+    @Singleton
+    fun embyClientInfo(@ApplicationContext context: Context): EmbyClientInfo =
+        EmbyClientInfo.create(context, KoiJellyfin.CLIENT_NAME, BuildConfig.VERSION_NAME)
 }

@@ -80,6 +80,9 @@ enum class ServerError {
     /** 服务器关闭了客户端上传日志。 */
     CLIENT_LOG_DISABLED,
 
+    /** 这种服务器没有这项功能，比如 Emby 不能由客户端上传日志。 */
+    NOT_SUPPORTED,
+
     UNKNOWN,
 }
 

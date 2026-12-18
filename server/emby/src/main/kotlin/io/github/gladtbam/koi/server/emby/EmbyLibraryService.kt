@@ -1,0 +1,255 @@
+package io.github.gladtbam.koi.server.emby
+
+import android.util.Log
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.ItemPage
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TrickplayInfo
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
+
+/**
+ * Emby 的媒体库接口和 Jellyfin 同源，大部分只是参数写法不同。差别：没有“缺失的集”这个过滤参数，
+ * 改按 LocationType 去掉；“接下来”接口不能排除看了一半的集，在这里去掉。
+ */
+@Singleton
+internal class EmbyLibraryService @Inject constructor(
+    private val http: EmbyHttp,
+) : MediaLibraryService {
+
+    override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
+        val result = items(session, "/Users/${encode(session.userId)}/Views")
+        ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) })
+    }
+
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items/Resume",
+            CARD_QUERY + mapOf("Limit" to limit, "MediaTypes" to "Video", "Recursive" to true),
+        )
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        // 多取几项：看了一半的集已经在“继续观看”里，这里去掉后还要够数
+        val result = items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit * 2))
+        ServerResult.Success(
+            result.items
+                .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
+                .take(limit)
+                .map { it.toMediaItem(session.server.baseUrl) },
+        )
+    }
+
+    override suspend fun browse(
+        session: Session,
+        parentId: String,
+        kind: BrowseKind,
+        sort: BrowseSort,
+        startIndex: Int,
+        limit: Int,
+    ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
+        val itemTypes = when (kind) {
+            BrowseKind.MOVIES -> "Movie"
+            BrowseKind.TV_SHOWS -> "Series"
+            BrowseKind.COLLECTIONS -> "BoxSet"
+            BrowseKind.FOLDER -> null
+        }
+        val (sortBy, sortOrder) = sortFields(kind, sort)
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            CARD_QUERY + mapOf(
+                "ParentId" to parentId,
+                "Recursive" to (itemTypes != null),
+                "IncludeItemTypes" to itemTypes,
+                "SortBy" to sortBy,
+                "SortOrder" to sortOrder,
+                "StartIndex" to startIndex,
+                "Limit" to limit,
+            ),
+        )
+        ServerResult.Success(
+            ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
+        )
+    }
+
+    /** 排序字段和方向。Emby 的方向对所有字段都一样，名称只用来让同一时间加入的条目顺序稳定。 */
+    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<String, String> = when (sort) {
+        BrowseSort.NAME -> "SortName" to "Ascending"
+        // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
+        BrowseSort.DATE_ADDED ->
+            (if (kind == BrowseKind.TV_SHOWS) "DateLastContentAdded,SortName" else "DateCreated,SortName") to "Descending"
+        BrowseSort.YEAR -> "ProductionYear,SortName" to "Descending"
+    }
+
+    override suspend fun latestItems(
+        session: Session,
+        library: MediaLibrary,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = call(session) {
+        val body = http.get(
+            session.server.baseUrl,
+            "/Users/${encode(session.userId)}/Items/Latest",
+            session.accessToken,
+            CARD_QUERY + mapOf("ParentId" to library.id, "Limit" to limit, "GroupItems" to true),
+        )
+        // 这个接口直接返回数组，不是 { Items: [...] }
+        val items = EmbyJson.decodeFromString<List<BaseItemDto>>(body)
+        ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            coroutineScope {
+                // 缩略图信息和条目一起取；只有视频有，取不到不影响详情
+                val thumbnails = async { thumbnails(session, itemId) }
+                // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
+                val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+                val item = EmbyJson.decodeFromString<BaseItemDto>(body)
+                val trickplay = if (item.mediaSources.isNullOrEmpty()) {
+                    thumbnails.cancel()
+                    null
+                } else {
+                    thumbnails.await()
+                }
+                ServerResult.Success(item.toItemDetail(session.server.baseUrl, trickplay))
+            }
+        }
+
+    /**
+     * 服务器有没有给这个视频生成拖动预览缩略图。没有的服务器返回空列表，不算出错；
+     * 这个请求只是锦上添花，出任何错都当作没有，最多等几秒。
+     */
+    private suspend fun thumbnails(session: Session, itemId: String): TrickplayInfo? = try {
+        withTimeoutOrNull(THUMBNAIL_TIMEOUT) {
+            val body = http.get(
+                session.server.baseUrl,
+                "/Items/${encode(itemId)}/ThumbnailSet",
+                session.accessToken,
+                mapOf("Width" to THUMBNAIL_WIDTH),
+            )
+            EmbyJson.decodeFromString<ThumbnailSetDto>(body).toTrickplayInfo(THUMBNAIL_WIDTH)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Log.d(TAG, "取不到缩略图信息：${e.message}")
+        null
+    } catch (e: SerializationException) {
+        Log.d(TAG, "缩略图信息无法解析", e)
+        null
+    }
+
+    override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(session, "/Shows/${encode(seriesId)}/Seasons", CARD_QUERY + mapOf("UserId" to session.userId))
+            ServerResult.Success(result.items.filterNot { it.isVirtual }.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
+    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Shows/${encode(seriesId)}/Episodes",
+                CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "Overview"),
+            )
+            ServerResult.Success(result.items.filterNot { it.isVirtual }.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            // 从这一集开始列出整部剧的单集，后面第一个有文件的就是下一集
+            val result = items(
+                session,
+                "/Shows/${encode(seriesId)}/Episodes",
+                CARD_QUERY + mapOf("UserId" to session.userId, "StartItemId" to episodeId, "Limit" to NEXT_EPISODE_LOOKAHEAD),
+            )
+            val next = result.items.dropWhile { it.id != episodeId }.drop(1).firstOrNull { !it.isVirtual }
+            ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
+        }
+
+    override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = call(session) {
+        // “接下来”只按看完的集往后推，刚看了一半的那集不算。先看最近一次看的是哪一集，没看完就接着看它
+        val lastPlayed = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            CARD_QUERY + mapOf(
+                "ParentId" to seriesId,
+                "Recursive" to true,
+                "IncludeItemTypes" to "Episode",
+                "SortBy" to "DatePlayed",
+                "SortOrder" to "Descending",
+                "Limit" to 1,
+            ),
+        ).items.firstOrNull()?.toMediaItem(session.server.baseUrl)
+        if (lastPlayed?.resumePositionMillis != null) return@call ServerResult.Success(lastPlayed)
+
+        val result = items(session, "/Shows/NextUp", CARD_QUERY + mapOf("UserId" to session.userId, "SeriesId" to seriesId, "Limit" to 1))
+        ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
+    }
+
+    override suspend fun search(
+        session: Session,
+        query: String,
+        category: SearchCategory,
+        limit: Int,
+    ): ServerResult<List<MediaItem>> = call(session) {
+        val itemTypes = when (category) {
+            SearchCategory.MOVIES -> "Movie"
+            SearchCategory.SERIES -> "Series"
+            SearchCategory.EPISODES -> "Episode"
+            SearchCategory.VIDEOS -> "Video,MusicVideo"
+            SearchCategory.COLLECTIONS -> "BoxSet"
+        }
+        // 不指定排序：带搜索词时服务器按匹配程度排
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
+        )
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
+        EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))
+
+    private suspend fun <T> call(
+        session: Session,
+        notFound: ServerError = ServerError.UNKNOWN,
+        block: suspend () -> ServerResult<T>,
+    ): ServerResult<T> = callEmby(TAG, notFound = notFound, block = block)
+
+    private companion object {
+        const val TAG = "EmbyLibraryService"
+        const val THUMBNAIL_WIDTH = 320
+        val THUMBNAIL_TIMEOUT = 5.seconds
+
+        /** 找下一集时往后看几集，跳过中间缺文件的集。 */
+        const val NEXT_EPISODE_LOOKAHEAD = 6
+
+        /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
+        val CARD_QUERY: Map<String, Any?> = mapOf(
+            "EnableUserData" to true,
+            "EnableImageTypes" to "Primary,Thumb,Backdrop",
+            "ImageTypeLimit" to 1,
+        )
+    }
+}

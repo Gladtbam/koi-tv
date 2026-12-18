@@ -1,0 +1,206 @@
+package io.github.gladtbam.koi.server.emby
+
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import javax.net.ssl.SSLException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.SerializationException
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+/**
+ * Koi 在 Emby 上的身份。服务器把令牌和设备 ID 绑在一起，所以设备 ID 存在本机、一直不变，
+ * 放在不参与备份的目录里，免得恢复到另一台设备上后两台设备共用一个 ID。
+ */
+class EmbyClientInfo(
+    val clientName: String,
+    val clientVersion: String,
+    val deviceId: String,
+    val deviceName: String,
+) {
+    companion object {
+        private const val DEVICE_ID_FILE = "emby-device-id"
+
+        fun create(context: Context, clientName: String, clientVersion: String): EmbyClientInfo {
+            val file = File(context.noBackupFilesDir, DEVICE_ID_FILE)
+            val deviceId = file.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: UUID.randomUUID().toString().replace("-", "").also { file.writeText(it) }
+            val deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
+                ?.takeIf { it.isNotBlank() }
+                ?: Build.MODEL
+            return EmbyClientInfo(clientName, clientVersion, deviceId, deviceName)
+        }
+    }
+}
+
+/** 请求失败时服务器给的状态码。 */
+internal class EmbyStatusException(val status: Int, message: String) : IOException(message)
+
+/** 拿到了回应，但不是预期的 JSON。 */
+internal class EmbyContentException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/** 请求 Emby 接口。地址都以 `…/emby` 结尾，接口路径接在后面。由 [EmbyModule] 创建，整个应用一个。 */
+internal class EmbyHttp(
+    private val client: OkHttpClient,
+    val info: EmbyClientInfo,
+) {
+
+    /**
+     * 登录请求头。令牌也放在里面；服务器生成的转码地址里的令牌会被去掉，播放器请求视频和字幕时带这个头。
+     * 值里的引号和逗号会打乱服务器的解析，设备名里有的话去掉。
+     */
+    fun authorization(token: String?): String = buildString {
+        append("Emby Client=\"").append(clean(info.clientName))
+        append("\", Device=\"").append(clean(info.deviceName))
+        append("\", DeviceId=\"").append(clean(info.deviceId))
+        append("\", Version=\"").append(clean(info.clientVersion)).append('"')
+        if (token != null) append(", Token=\"").append(token).append('"')
+    }
+
+    /** 播放器直接请求视频、字幕和字体时带的请求头。 */
+    fun playbackHeaders(session: Session): Map<String, String> = mapOf(
+        AUTHORIZATION to authorization(session.accessToken),
+        TOKEN to session.accessToken,
+    )
+
+    suspend fun get(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
+        execute(baseUrl, "GET", path, token, query, body = null)
+
+    suspend fun post(
+        baseUrl: String,
+        path: String,
+        token: String?,
+        body: String?,
+        query: Map<String, Any?> = emptyMap(),
+    ): String = execute(baseUrl, "POST", path, token, query, body ?: "")
+
+    suspend fun delete(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
+        execute(baseUrl, "DELETE", path, token, query, body = null)
+
+    suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
+        client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->
+            if (!response.isSuccessful) throw EmbyStatusException(response.code, "$path → ${response.code}")
+            response.body.bytes()
+        }
+
+    private suspend fun execute(
+        baseUrl: String,
+        method: String,
+        path: String,
+        token: String?,
+        query: Map<String, Any?>,
+        body: String?,
+    ): String = client.newCall(request(baseUrl, method, path, token, query, body)).await().use { response ->
+        if (!response.isSuccessful) throw EmbyStatusException(response.code, "$method $path → ${response.code}")
+        response.body.string()
+    }
+
+    private fun request(
+        baseUrl: String,
+        method: String,
+        path: String,
+        token: String?,
+        query: Map<String, Any?>,
+        body: String?,
+    ): Request {
+        val url = url(baseUrl, path, query) ?: throw EmbyContentException("地址不合法：$baseUrl$path")
+        return Request.Builder()
+            .url(url)
+            .header(AUTHORIZATION, authorization(token))
+            .apply { if (token != null) header(TOKEN, token) }
+            .header("Accept", "application/json")
+            .method(method, body?.toRequestBody(JSON_TYPE))
+            .build()
+    }
+
+    companion object {
+        const val AUTHORIZATION = "X-Emby-Authorization"
+        const val TOKEN = "X-Emby-Token"
+        private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        /** 接口地址；值为 null 的参数不发送。 */
+        fun url(baseUrl: String, path: String, query: Map<String, Any?> = emptyMap()): HttpUrl? {
+            val base = (baseUrl.trimEnd('/') + path).toHttpUrlOrNull() ?: return null
+            return base.newBuilder().apply {
+                query.forEach { (name, value) -> if (value != null) addQueryParameter(name, value.toString()) }
+            }.build()
+        }
+
+        private fun clean(value: String) = value.replace("\"", "").replace(",", " ")
+    }
+}
+
+/** 等 OkHttp 的请求完成；协程取消时取消请求。 */
+private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(
+        object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resume(response) { _, value, _ -> value.close() }
+            }
+        },
+    )
+}
+
+/**
+ * 调用 Emby 接口，把异常换成界面能显示的失败原因。取消协程的异常照常抛出。
+ *
+ * @param unauthorized 服务器返回 401 时的含义：登录时是密码错误，已登录后是令牌失效。
+ * @param notFound 服务器返回 404 时的含义：连接时说明这个地址上不是 Emby，已登录后一般是条目不存在。
+ */
+internal suspend fun <T> callEmby(
+    tag: String,
+    unauthorized: ServerError = ServerError.SESSION_EXPIRED,
+    notFound: ServerError = ServerError.UNKNOWN,
+    block: suspend () -> ServerResult<T>,
+): ServerResult<T> = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: EmbyStatusException) {
+    Log.w(tag, "调用 Emby 接口失败：${e.message}")
+    ServerResult.Failure(
+        when (e.status) {
+            401 -> unauthorized
+            404 -> notFound
+            else -> ServerError.UNKNOWN
+        },
+    )
+} catch (e: SSLException) {
+    Log.w(tag, "无法建立安全连接", e)
+    ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)
+} catch (e: EmbyContentException) {
+    Log.w(tag, "Emby 返回的内容不对", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
+} catch (e: SerializationException) {
+    Log.w(tag, "Emby 返回的数据无法解析", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
+} catch (e: IllegalArgumentException) {
+    Log.w(tag, "Emby 返回的数据无法解析", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
+} catch (e: IOException) {
+    Log.w(tag, "连不上 Emby 服务器", e)
+    ServerResult.Failure(ServerError.UNREACHABLE)
+}

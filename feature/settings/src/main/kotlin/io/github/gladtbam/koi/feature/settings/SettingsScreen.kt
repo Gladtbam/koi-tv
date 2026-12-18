@@ -137,7 +137,7 @@ internal fun SettingsContent(
                         value = stringResource(
                             R.string.settings_server_detail,
                             account.serverName,
-                            account.serverType.label(),
+                            account.serverType.productName,
                             account.serverVersion,
                         ),
                     )
@@ -255,12 +255,6 @@ private fun InfoRow(label: String, value: String) {
         Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text = value, style = MaterialTheme.typography.bodyLarge)
     }
-}
-
-/** 服务器类型的名字是产品名，不翻译。 */
-private fun ServerType.label(): String = when (this) {
-    ServerType.JELLYFIN -> "Jellyfin"
-    ServerType.EMBY -> "Emby"
 }
 
 @Preview(device = "id:tv_1080p")

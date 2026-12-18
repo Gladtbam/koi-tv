@@ -4,9 +4,12 @@ import kotlinx.serialization.Serializable
 
 /** 媒体服务器类型。两家接口已分叉，各用一套适配器。 */
 @Serializable
-enum class ServerType {
-    JELLYFIN,
-    EMBY,
+enum class ServerType(
+    /** 产品名，界面上原样显示，不翻译。 */
+    val productName: String,
+) {
+    JELLYFIN("Jellyfin"),
+    EMBY("Emby"),
 }
 
 /** 统一的服务器信息，来自服务器的公开信息接口。 */
