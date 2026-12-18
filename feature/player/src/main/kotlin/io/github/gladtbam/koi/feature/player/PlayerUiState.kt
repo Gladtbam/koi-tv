@@ -2,11 +2,14 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.cjkVariant
@@ -41,6 +44,12 @@ sealed interface PlayerUiState {
         /** 正在播放的版本（原文件），播放信息里显示。 */
         val version: MediaVersion? = null,
         val diagnosticsUpload: DiagnosticsUpload = DiagnosticsUpload.Idle,
+        /** 章节，进度条上画出分界，拖动时显示章节名。 */
+        val chapters: List<Chapter> = emptyList(),
+        /** 可以跳过的片头、片尾等片段，见 [SkipSegments]。 */
+        val skipSegments: List<MediaSegment> = emptyList(),
+        /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
+        val trickplay: TrickplayInfo? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */

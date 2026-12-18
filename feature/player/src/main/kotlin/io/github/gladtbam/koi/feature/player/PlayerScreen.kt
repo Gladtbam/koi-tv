@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
@@ -84,6 +85,7 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import kotlinx.coroutines.delay
@@ -101,6 +103,12 @@ private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
 
 /** 没有能播放的音轨时，开始播放后提示这么久。 */
 private const val NO_AUDIO_NOTICE_MS = 8_000L
+
+/** 多久看一次播到了哪个可跳过的片段。 */
+private const val SEGMENT_POLL_MS = 250L
+
+/** 进入片段后跳过提示显示多久。 */
+private const val SKIP_PROMPT_MS = 8_000L
 
 @Composable
 fun PlayerScreen(
@@ -137,6 +145,8 @@ fun PlayerScreen(
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
+                            onSkip = viewModel::skip,
+                            loadThumbnail = viewModel::thumbnail,
                             onExit = onExit,
                         )
                     }
@@ -269,9 +279,14 @@ private fun BoxScope.PlaybackContent(
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
+    onSkip: (MediaSegment) -> Unit,
+    loadThumbnail: suspend (Int) -> ImageBitmap?,
     onExit: () -> Unit,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
+    // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
+    var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
+    var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var panelVisible by remember { mutableStateOf(false) }
     var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
@@ -298,6 +313,18 @@ private fun BoxScope.PlaybackContent(
         scrubTarget = null
     }
 
+    fun skip(segment: MediaSegment) {
+        onSkip(segment)
+        promptSegment = null
+        activeSegment = null
+    }
+
+    fun seekToChapter(next: Boolean) {
+        val position = player.currentPosition
+        val chapter = if (next) Chapters.next(state.chapters, position) else Chapters.previous(state.chapters, position)
+        chapter?.let { player.seekTo(it.startMillis) }
+    }
+
     fun togglePlay() {
         if (player.isPlaying) {
             player.pause()
@@ -309,6 +336,8 @@ private fun BoxScope.PlaybackContent(
     fun onMediaKey(event: KeyEvent): Boolean {
         val handled = when (event.key) {
             Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind, Key.MediaStop, Key.Info -> true
+            // 上一曲、下一曲键在有章节时跳章节
+            Key.MediaNext, Key.MediaPrevious -> state.chapters.isNotEmpty()
             else -> false
         }
         if (!handled || event.type != KeyEventType.KeyDown) return handled
@@ -320,6 +349,8 @@ private fun BoxScope.PlaybackContent(
             Key.MediaFastForward -> scrub(forward = true, repeatCount)
             Key.MediaRewind -> scrub(forward = false, repeatCount)
             Key.MediaStop -> onExit()
+            Key.MediaNext -> if (repeatCount == 0) seekToChapter(next = true)
+            Key.MediaPrevious -> if (repeatCount == 0) seekToChapter(next = false)
             // 遥控器上的信息键打开或收起播放信息
             Key.Info -> if (repeatCount == 0) {
                 infoVisible = !infoVisible
@@ -332,6 +363,24 @@ private fun BoxScope.PlaybackContent(
         return true
     }
 
+    // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧
+    val skipSegments = state.skipSegments
+    LaunchedEffect(player, skipSegments) {
+        activeSegment = null
+        if (skipSegments.isEmpty()) return@LaunchedEffect
+        while (true) {
+            activeSegment = SkipSegments.active(skipSegments, player.currentPosition)
+            delay(SEGMENT_POLL_MS)
+        }
+    }
+    // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示
+    LaunchedEffect(activeSegment) {
+        promptSegment = activeSegment
+        if (activeSegment != null) {
+            delay(SKIP_PROMPT_MS)
+            promptSegment = null
+        }
+    }
     LaunchedEffect(scrubTarget) {
         if (scrubTarget != null) {
             delay(SCRUB_COMMIT_DELAY_MS)
@@ -389,6 +438,7 @@ private fun BoxScope.PlaybackContent(
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
             controlsVisible -> controlsVisible = false
+            promptSegment != null -> promptSegment = null
             exitArmed -> onExit()
             else -> exitArmed = true
         }
@@ -418,8 +468,13 @@ private fun BoxScope.PlaybackContent(
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        togglePlay()
-                        controlsVisible = true
+                        val prompt = promptSegment
+                        if (prompt != null) {
+                            if (event.nativeKeyEvent.repeatCount == 0) skip(prompt)
+                        } else {
+                            togglePlay()
+                            controlsVisible = true
+                        }
                         true
                     }
                     Key.DirectionLeft -> {
@@ -460,6 +515,9 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     infoVisible = true
                 },
+                activeSegment = activeSegment,
+                onSkip = ::skip,
+                loadThumbnail = loadThumbnail,
             )
         }
         if (state.isBuffering && state.error == null) {
@@ -492,6 +550,15 @@ private fun BoxScope.PlaybackContent(
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
             }
         }
+        val prompt = promptSegment
+        if (prompt != null && !controlsVisible && !panelVisible && !infoVisible && !showingUpNext && state.error == null) {
+            SkipPrompt(
+                segment = prompt,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            )
+        }
         state.upNext?.let {
             UpNextPanel(
                 upNext = it,
@@ -502,6 +569,29 @@ private fun BoxScope.PlaybackContent(
             )
         }
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
+    }
+}
+
+/** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
+@Composable
+private fun SkipPrompt(segment: MediaSegment, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(percent = 50))
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(segment.type.skipLabelRes()),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+        )
+        Text(
+            text = stringResource(R.string.player_skip_hint),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+        )
     }
 }
 

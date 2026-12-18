@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,9 +19,11 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
@@ -137,6 +140,10 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 正在换播放方式（换成转码、转码时换音轨）。 */
     private var switchJob: Job? = null
+
+    /** 这一集的拖动预览缩略图；服务器没生成时为 null。 */
+    private var thumbnails: TrickplayThumbnails? = null
+    private var segmentsJob: Job? = null
 
     private val isServerStream: Boolean get() = source?.method?.let { it != PlayMethod.DIRECT_PLAY } == true
 
@@ -300,6 +307,13 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
         useSource(choice)
+        val chapters = detail.chapters
+        val runTime = detail.item.runTimeMillis
+        thumbnails = TrickplayGrid.choose(version.trickplay)?.let { info ->
+            TrickplayThumbnails(info, viewModelScope) { index ->
+                (playbackService.trickplayTile(session, detail.item.id, version.id, info.width, index) as? ServerResult.Success)?.value
+            }
+        }
         val autoFrameRate = playbackSettings.settings.first().autoFrameRate
         val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
         displayModeJob?.cancel()
@@ -312,6 +326,10 @@ class PlayerViewModel @AssistedInject constructor(
             serverStream = serverStreamInfo(choice),
             contentFrameRate = frameRate,
             version = version,
+            chapters = chapters,
+            // 先按章节名推断，服务器的片段到了再换
+            skipSegments = SkipSegments.fromChapters(chapters, runTime),
+            trickplay = thumbnails?.info,
             frameRateSwitch = when {
                 !autoFrameRate -> FrameRateSwitch.Disabled
                 frameRate == null -> FrameRateSwitch.UnknownFrameRate
@@ -319,6 +337,7 @@ class PlayerViewModel @AssistedInject constructor(
             },
         )
         if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
+        loadSegments(session, detail.item.id, chapters, runTime)
         findNextEpisode(session, detail.item)
         if (progressJob == null) {
             progressJob = viewModelScope.launch {
@@ -416,6 +435,35 @@ class PlayerViewModel @AssistedInject constructor(
     private fun showTranscodeError(error: ServerError) {
         updateReady { it.copy(error = PlayerError.Load(error)) }
     }
+
+    /** 服务器标了片段就换成服务器的；取不到时继续用章节名推断的。 */
+    private fun loadSegments(session: Session, itemId: String, chapters: List<Chapter>, runTime: Long?) {
+        segmentsJob?.cancel()
+        segmentsJob = viewModelScope.launch {
+            val server = (playbackService.mediaSegments(session, itemId) as? ServerResult.Success)?.value.orEmpty()
+            if (server.isNotEmpty()) updateReady { it.copy(skipSegments = SkipSegments.resolve(server, chapters, runTime)) }
+        }
+    }
+
+    /**
+     * 跳过 [segment]：跳到它结束的地方。片段一直到片尾时（片尾曲、预告），有下一集就直接播下一集，
+     * 没有就当作播完了。
+     */
+    fun skip(segment: MediaSegment) {
+        val player = exoPlayer ?: return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
+        if (duration == null || segment.endMillis < duration - SKIP_TO_END_TOLERANCE_MS) {
+            player.seekTo(segment.endMillis)
+            return
+        }
+        viewModelScope.launch {
+            nextEpisodeJob?.join()
+            if (nextEpisode != null) playNext() else exoPlayer?.seekTo(duration)
+        }
+    }
+
+    /** 第 [thumbnailIndex] 张拖动预览缩略图；没有或者取不到时为 null。 */
+    suspend fun thumbnail(thumbnailIndex: Int): ImageBitmap? = thumbnails?.thumbnail(thumbnailIndex)
 
     /** 找不到下一集（出错、令牌失效）时当作没有下一集，播完就退出；令牌失效由播放请求去发现。 */
     private fun findNextEpisode(session: Session, item: MediaItem) {
@@ -669,6 +717,9 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
         const val UP_NEXT_COUNTDOWN_SECONDS = 10
+
+        /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
+        const val SKIP_TO_END_TOLERANCE_MS = 5_000L
         const val HTTP_UNAUTHORIZED = 401
     }
 }

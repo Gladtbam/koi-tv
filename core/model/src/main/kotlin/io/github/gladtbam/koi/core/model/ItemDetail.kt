@@ -19,7 +19,28 @@ data class ItemDetail(
     val backdrop: ItemImage?,
     /** 可以播放的版本，比如同一部电影的 1080p 和 4K；剧集和季没有。 */
     val versions: List<MediaVersion>,
+    /** 章节，按开始时间排好。没有章节，或者只有一个从头开始的章节时为空。 */
+    val chapters: List<Chapter> = emptyList(),
 )
+
+/** 一个章节。[name] 常常只是“Chapter 01”这样的编号。 */
+data class Chapter(val startMillis: Long, val name: String?)
+
+/**
+ * 服务器生成的拖动预览缩略图（Jellyfin 叫 Trickplay）。缩略图每隔 [intervalMillis] 取一张，
+ * 按行拼成 [tileWidth] × [tileHeight] 张一组的大图，一张大图是一个 tile。
+ */
+data class TrickplayInfo(
+    /** 每张缩略图的像素宽高。 */
+    val width: Int,
+    val height: Int,
+    val tileWidth: Int,
+    val tileHeight: Int,
+    val thumbnailCount: Int,
+    val intervalMillis: Int,
+) {
+    val thumbnailsPerTile: Int get() = tileWidth * tileHeight
+}
 
 /** 一个可以播放的版本，对应服务器上的一个文件。 */
 data class MediaVersion(
@@ -37,6 +58,8 @@ data class MediaVersion(
     val defaultSubtitleIndex: Int?,
     /** 文件里的附件，MKV 常带着 ASS 字幕要用的字体。 */
     val attachments: List<MediaAttachment> = emptyList(),
+    /** 这个版本的拖动预览缩略图，每种宽度一份；服务器没生成时为空。 */
+    val trickplay: List<TrickplayInfo> = emptyList(),
 )
 
 /** 文件里的附件。[index] 是附件自己的序号，取附件时用。 */

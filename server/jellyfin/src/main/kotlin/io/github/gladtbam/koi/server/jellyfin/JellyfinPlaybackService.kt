@@ -2,12 +2,14 @@ package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
 import io.github.gladtbam.koi.core.model.FontAttachment
+import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
@@ -20,13 +22,16 @@ import org.jellyfin.sdk.api.client.HttpMethod
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.post
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.extensions.mediaSegmentApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.api.client.extensions.trickPlayApi
 import org.jellyfin.sdk.model.api.ClientLogDocumentResponseDto
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.DlnaProfileType
 import org.jellyfin.sdk.model.api.EncodingContext
+import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackErrorCode
@@ -40,6 +45,7 @@ import org.jellyfin.sdk.model.api.TranscodeSeekInfo
 import org.jellyfin.sdk.model.api.TranscodingProfile
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.RepeatMode
 
@@ -79,6 +85,42 @@ internal class JellyfinPlaybackService @Inject constructor(
             )
             ServerResult.Success(Unit)
         }
+
+    override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
+        clients.call(session, TAG) { api ->
+            try {
+                val segments = api.mediaSegmentApi.getItemSegments(itemId = UUID.fromString(itemId)).content.items
+                ServerResult.Success(
+                    segments.mapNotNull { segment ->
+                        val type = segment.type.toSegmentType() ?: return@mapNotNull null
+                        MediaSegment(
+                            type = type,
+                            startMillis = segment.startTicks / TICKS_PER_MILLISECOND,
+                            endMillis = segment.endTicks / TICKS_PER_MILLISECOND,
+                        ).takeIf { it.endMillis > it.startMillis }
+                    }.sortedBy { it.startMillis },
+                )
+            } catch (e: InvalidStatusException) {
+                // 10.10 以前的服务器没有这个接口
+                if (e.status == HTTP_NOT_FOUND) ServerResult.Success(emptyList()) else throw e
+            }
+        }
+
+    override suspend fun trickplayTile(
+        session: Session,
+        itemId: String,
+        mediaSourceId: String,
+        width: Int,
+        index: Int,
+    ): ServerResult<ByteArray> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val tile = api.trickPlayApi.getTrickplayTileImage(
+            itemId = UUID.fromString(itemId),
+            width = width,
+            index = index,
+            mediaSourceId = mediaSourceId.toUUIDOrNull(),
+        ).content
+        ServerResult.Success(tile)
+    }
 
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
         clients.call(session, TAG) { api ->
@@ -152,6 +194,7 @@ internal class JellyfinPlaybackService @Inject constructor(
     private companion object {
         const val TAG = "JellyfinPlaybackService"
         const val HTTP_FORBIDDEN = 403
+        const val HTTP_NOT_FOUND = 404
     }
 }
 
@@ -323,6 +366,16 @@ internal fun transcodeSource(
 }
 
 private val ASS_FORMATS = setOf("ass", "ssa")
+
+/** Koi 只认会跳过的片段；UNKNOWN 不显示跳过按钮。 */
+internal fun MediaSegmentType.toSegmentType(): SegmentType? = when (this) {
+    MediaSegmentType.INTRO -> SegmentType.INTRO
+    MediaSegmentType.OUTRO -> SegmentType.OUTRO
+    MediaSegmentType.RECAP -> SegmentType.RECAP
+    MediaSegmentType.PREVIEW -> SegmentType.PREVIEW
+    MediaSegmentType.COMMERCIAL -> SegmentType.COMMERCIAL
+    MediaSegmentType.UNKNOWN -> null
+}
 
 /** 去掉地址里的令牌参数（Jellyfin 用 ApiKey，旧版用 api_key）。 */
 internal fun withoutToken(path: String): String {

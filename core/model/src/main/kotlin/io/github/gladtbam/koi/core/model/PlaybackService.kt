@@ -32,6 +32,21 @@ interface PlaybackService {
      */
     suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String>
 
+    /**
+     * 服务器标出的片头、片尾这类片段，按开始时间排好。服务器没有片段（没装生成片段的插件，
+     * 或者服务器版本不支持）时是空列表，不算出错。
+     */
+    suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>>
+
+    /** 拖动预览缩略图的第 [index] 张大图（JPEG），见 [TrickplayInfo]。 */
+    suspend fun trickplayTile(
+        session: Session,
+        itemId: String,
+        mediaSourceId: String,
+        width: Int,
+        index: Int,
+    ): ServerResult<ByteArray>
+
     suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit>
 
     suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit>

@@ -21,6 +21,12 @@
     <string name="player_play_now">立即播放</string>
     <string name="player_no_audio">这台设备解码不了这个视频的音轨，现在播放没有声音。</string>
 
+    <string name="player_skip_intro">跳过片头</string>
+    <string name="player_skip_outro">跳过片尾</string>
+    <string name="player_skip_recap">跳过回顾</string>
+    <string name="player_skip_preview">跳过预告</string>
+    <string name="player_skip_commercial">跳过广告</string>
+    <string name="player_skip_hint">按确认键</string>
     <string name="player_info">播放信息</string>
     <string name="player_info_section_playback">播放</string>
     <string name="player_info_section_video">视频</string>

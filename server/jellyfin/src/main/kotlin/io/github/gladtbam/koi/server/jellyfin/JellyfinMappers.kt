@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -11,15 +12,18 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ChapterInfo
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import org.jellyfin.sdk.model.api.VideoRangeType
 
 /** 服务器重新编码图片时的 JPEG 质量。 */
@@ -69,10 +73,49 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0),
-    versions = mediaSources.orEmpty().map { it.toMediaVersion() },
+    versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
+    chapters = chapters.orEmpty().toChapters(),
 )
 
-internal fun MediaSourceInfo.toMediaVersion(): MediaVersion {
+/** 只有一个从头开始的章节时等于没有章节。 */
+internal fun List<ChapterInfo>.toChapters(): List<Chapter> {
+    val chapters = map { Chapter(startMillis = it.startPositionTicks / TICKS_PER_MILLISECOND, name = it.name?.trim()?.ifEmpty { null }) }
+        .sortedBy { it.startMillis }
+        .distinctBy { it.startMillis }
+    return if (chapters.size <= 1) emptyList() else chapters
+}
+
+/**
+ * 服务器按版本 ID 和宽度给出缩略图信息。版本 ID 在这里可能带也可能不带连字符，比较时统一去掉；
+ * 只有一个版本时不论 ID 都用它的。
+ */
+internal fun trickplayFor(
+    versionId: String,
+    trickplay: Map<String, Map<String, TrickplayInfoDto>?>?,
+): List<TrickplayInfo> {
+    if (trickplay.isNullOrEmpty()) return emptyList()
+    fun normalize(id: String) = id.replace("-", "").lowercase()
+    val byWidth = trickplay.entries.firstOrNull { normalize(it.key) == normalize(versionId) }?.value
+        ?: trickplay.values.singleOrNull()
+        ?: return emptyList()
+    return byWidth.values
+        .filter { it.width > 0 && it.height > 0 && it.tileWidth > 0 && it.tileHeight > 0 && it.thumbnailCount > 0 && it.interval > 0 }
+        .map {
+            TrickplayInfo(
+                width = it.width,
+                height = it.height,
+                tileWidth = it.tileWidth,
+                tileHeight = it.tileHeight,
+                thumbnailCount = it.thumbnailCount,
+                intervalMillis = it.interval,
+            )
+        }
+        .sortedBy { it.width }
+}
+
+internal fun MediaSourceInfo.toMediaVersion(
+    trickplay: Map<String, Map<String, TrickplayInfoDto>?>? = null,
+): MediaVersion {
     val streams = mediaStreams.orEmpty()
     return MediaVersion(
         id = id.orEmpty(),
@@ -89,6 +132,7 @@ internal fun MediaSourceInfo.toMediaVersion(): MediaVersion {
         attachments = mediaAttachments.orEmpty().map {
             MediaAttachment(index = it.index, fileName = it.fileName, mimeType = it.mimeType)
         },
+        trickplay = trickplayFor(id.orEmpty(), trickplay),
     )
 }
 
