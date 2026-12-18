@@ -46,5 +46,5 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: 构建、单元测试、Lint
-        run: ./gradlew assembleDebug testDebugUnitTest lintDebug --console=plain
+      - name: 构建调试版和正式版、单元测试、Lint
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain

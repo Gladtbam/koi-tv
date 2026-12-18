@@ -16,6 +16,12 @@
 ./gradlew testDebugUnitTest lintDebug
 ```
 
+正式版开启了代码混淆和资源压缩，相关问题只在正式版构建时出现。CI 也会构建正式版，提交前可以先在本地跑一遍：
+
+```bash
+./gradlew assembleRelease
+```
+
 ## 分支
 
 - `main` 保持随时可构建，不直接在上面开发。
