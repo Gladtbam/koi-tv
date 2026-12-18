@@ -8,6 +8,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.tv.material3.ListItem
+import java.util.Locale
+import kotlin.math.absoluteValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
@@ -28,12 +36,16 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 private val PanelWidth = 420.dp
 
-/** 右侧的字幕和音轨面板。选了马上生效，面板不收起，返回键收起。 */
+/**
+ * 右侧的字幕和音轨面板。选了马上生效，面板不收起，返回键收起。
+ * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复。
+ */
 @Composable
 internal fun TrackPanel(
     state: PlayerUiState.Ready,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
+    onSubtitleDelayChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 打开时焦点放在当前字幕上；它不在屏幕上时放在第一行
@@ -54,6 +66,11 @@ internal fun TrackPanel(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
     ) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
+        if (state.selectedSubtitle != null) {
+            item(key = "subtitle-delay") {
+                SubtitleDelayItem(delayMillis = state.subtitleDelayMillis, onChange = onSubtitleDelayChange)
+            }
+        }
         item(key = "subtitle-off") {
             val selected = state.selectedSubtitle == null
             TrackListItem(
@@ -116,6 +133,41 @@ private fun OptionItem(
     )
 }
 
+/** 字幕延迟：左右键每次调 0.1 秒，按住不放一会儿后每次 0.5 秒。 */
+@Composable
+private fun SubtitleDelayItem(delayMillis: Long, onChange: (Long) -> Unit) {
+    ListItem(
+        selected = false,
+        onClick = { onChange(0) },
+        headlineContent = { Text(stringResource(R.string.player_subtitle_delay)) },
+        supportingContent = {
+            Text(
+                stringResource(
+                    if (delayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
+                ),
+            )
+        },
+        trailingContent = {
+            Text(
+                stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(delayMillis)),
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        modifier = Modifier.onPreviewKeyEvent { event ->
+            val direction = when (event.key) {
+                Key.DirectionLeft -> -1
+                Key.DirectionRight -> 1
+                else -> return@onPreviewKeyEvent false
+            }
+            if (event.type == KeyEventType.KeyDown) {
+                onChange(delayMillis + direction * subtitleDelayStep(event.nativeKeyEvent.repeatCount))
+            }
+            // 左右键都留在这一行，不让焦点移走
+            true
+        },
+    )
+}
+
 @Composable
 private fun SectionTitle(text: String) {
     Text(
@@ -125,3 +177,22 @@ private fun SectionTitle(text: String) {
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
     )
 }
+
+/** 按住方向键时系统重复发按键，重复几次以后步子加大。 */
+internal fun subtitleDelayStep(repeatCount: Int): Long =
+    if (repeatCount < SUBTITLE_DELAY_FAST_AFTER_REPEATS) SUBTITLE_DELAY_STEP_MS else SUBTITLE_DELAY_FAST_STEP_MS
+
+/** 延迟换算成秒，保留一位小数，带正负号：0.0、+0.3、-1.5。 */
+internal fun formatSubtitleDelay(delayMillis: Long): String {
+    val seconds = String.format(Locale.ROOT, "%.1f", delayMillis.absoluteValue / 1000.0)
+    val sign = when {
+        delayMillis > 0 -> "+"
+        delayMillis < 0 -> "-"
+        else -> ""
+    }
+    return "$sign$seconds"
+}
+
+private const val SUBTITLE_DELAY_STEP_MS = 100L
+private const val SUBTITLE_DELAY_FAST_STEP_MS = 500L
+private const val SUBTITLE_DELAY_FAST_AFTER_REPEATS = 10

@@ -6,8 +6,15 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.preferredAudio
+import io.github.gladtbam.koi.core.data.preferredSubtitle
+import io.github.gladtbam.koi.core.data.trackPreferenceGroup
+import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -16,9 +23,8 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
-import io.github.gladtbam.koi.core.model.initialAudio
-import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -67,6 +73,8 @@ class DetailViewModel @AssistedInject constructor(
     @Assisted private val itemId: String,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
+    private val playbackMemory: PlaybackMemoryRepository,
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
     playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
@@ -81,6 +89,9 @@ class DetailViewModel @AssistedInject constructor(
     private var loadJob: Job? = null
     private var episodesJob: Job? = null
 
+    /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
+    private var trackPreference: TrackPreference? = null
+
     init {
         load()
         viewModelScope.launch {
@@ -92,16 +103,43 @@ class DetailViewModel @AssistedInject constructor(
 
     // ---- 可播放的条目 ----
 
-    /** 换版本时音轨和字幕回到这个版本的默认选择，不同版本的轨道序号对不上。 */
+    /** 换版本时音轨和字幕重新按偏好选，不同版本的轨道序号对不上。 */
     fun selectVersion(index: Int) = updatePlayable { state ->
         val version = state.detail.versions.getOrNull(index) ?: return@updatePlayable state
-        state.copy(versionIndex = index, audioIndex = version.initialAudio(), subtitleIndex = version.initialSubtitle())
+        state.copy(
+            versionIndex = index,
+            audioIndex = version.preferredAudio(trackPreference),
+            subtitleIndex = version.preferredSubtitle(trackPreference),
+        )
     }
 
-    fun selectAudio(index: Int) = updatePlayable { it.copy(audioIndex = index) }
+    /** 选的音轨按剧记下，以后播放这部剧的其他集也照着选。 */
+    fun selectAudio(index: Int) {
+        val state = _uiState.value as? DetailUiState.Playable ?: return
+        updatePlayable { it.copy(audioIndex = index) }
+        val track = state.version?.audioTracks?.firstOrNull { it.index == index } ?: return
+        val traits = track.traits()
+        trackPreference = (trackPreference ?: TrackPreference()).withAudio(traits)
+        remember(state) { session, group -> playbackMemory.rememberAudio(session, group, traits) }
+    }
 
-    /** [index] 为 null 表示关闭字幕。 */
-    fun selectSubtitle(index: Int?) = updatePlayable { it.copy(subtitleIndex = index) }
+    /** [index] 为 null 表示关闭字幕。选的字幕按剧记下。 */
+    fun selectSubtitle(index: Int?) {
+        val state = _uiState.value as? DetailUiState.Playable ?: return
+        updatePlayable { it.copy(subtitleIndex = index) }
+        val traits = index?.let { i -> state.version?.subtitleTracks?.firstOrNull { it.index == i }?.traits() ?: return }
+        trackPreference = (trackPreference ?: TrackPreference()).withSubtitle(traits)
+        remember(state) { session, group -> playbackMemory.rememberSubtitle(session, group, traits) }
+    }
+
+    /** 在应用级作用域里存，选完马上离开页面也能存上。 */
+    private fun remember(state: DetailUiState.Playable, save: suspend (Session, String) -> Unit) {
+        val group = state.detail.item.trackPreferenceGroup
+        applicationScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            save(session, group)
+        }
+    }
 
     /** 按当前选择播放；[fromStart] 为 false 时从上次的位置继续。 */
     fun playRequest(fromStart: Boolean): PlaybackRequest? {
@@ -160,11 +198,13 @@ class DetailViewModel @AssistedInject constructor(
                 }
                 else -> {
                     val version = detail.versions.firstOrNull()
+                    val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
+                    trackPreference = preference
                     _uiState.value = DetailUiState.Playable(
                         detail = detail,
                         versionIndex = 0,
-                        audioIndex = version?.initialAudio(),
-                        subtitleIndex = version?.initialSubtitle(),
+                        audioIndex = version?.preferredAudio(preference),
+                        subtitleIndex = version?.preferredSubtitle(preference),
                     )
                 }
             }
@@ -216,8 +256,8 @@ class DetailViewModel @AssistedInject constructor(
         return copy(
             detail = detail,
             versionIndex = 0,
-            audioIndex = first?.initialAudio(),
-            subtitleIndex = first?.initialSubtitle(),
+            audioIndex = first?.preferredAudio(trackPreference),
+            subtitleIndex = first?.preferredSubtitle(trackPreference),
         )
     }
 

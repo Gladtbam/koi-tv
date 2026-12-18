@@ -68,9 +68,10 @@ class KoiPlayerFactory(
         // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
         val fontLog = AssFontLog.install(assHandler.ass)
         val assParserFactory = AssSubtitleParserFactory(assHandler)
+        val subtitleDelay = SubtitleDelay()
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
-        val renderersFactory = KoiRenderersFactory(context, logVideoStats = isDebuggable)
+        val renderersFactory = KoiRenderersFactory(context, logVideoStats = isDebuggable, subtitleDelay = subtitleDelay)
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
             // 加一个把播放位置交给 libass 的渲染器
@@ -120,6 +121,7 @@ class KoiPlayerFactory(
             subtitleDebugLoadFile = if (isDebuggable) File(context.filesDir, DEBUG_SUBTITLE_LOAD_FILE) else null,
             fontLog = fontLog,
             deviceTier = deviceTier,
+            subtitleDelay = subtitleDelay,
         )
     }
 

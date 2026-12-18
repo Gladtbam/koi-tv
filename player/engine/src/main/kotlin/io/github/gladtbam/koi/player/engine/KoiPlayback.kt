@@ -16,6 +16,7 @@ class KoiPlayback internal constructor(
     private val subtitleDebugLoadFile: File?,
     fontLog: AssFontLog?,
     deviceTier: DeviceTier,
+    private val subtitleDelay: SubtitleDelay,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -27,8 +28,24 @@ class KoiPlayback internal constructor(
      * 要放在和视频画面一样大的位置：libass 按这个 View 的尺寸排版，字幕的位置和大小才和画面对得上。
      * 字幕按每一帧视频的时间戳提前渲染，和这一帧在同一次屏幕刷新时显示；设备跟不上时自动降低字幕的分辨率和动画帧率。
      */
-    fun createAssSubtitleView(context: Context): View =
-        AssOverlayView(context, player, assHandler, subtitlePrerenderConfig, overlayStats, logSubtitleStats, subtitleDebugLoadFile)
+    fun createAssSubtitleView(context: Context): View = AssOverlayView(
+        context,
+        player,
+        assHandler,
+        subtitlePrerenderConfig,
+        overlayStats,
+        logSubtitleStats,
+        subtitleDebugLoadFile,
+        subtitleDelay,
+    )
+
+    /**
+     * 字幕相对视频的延迟，正数让字幕晚出现，负数让字幕早出现，所有字幕都按它错开。
+     * 在主线程上设置，马上生效，暂停时也会重画。
+     */
+    var subtitleDelayMillis: Long
+        get() = subtitleDelay.delayUs / 1000
+        set(value) = subtitleDelay.set(value * 1000)
 
     fun release() {
         fontLoader.cancel()

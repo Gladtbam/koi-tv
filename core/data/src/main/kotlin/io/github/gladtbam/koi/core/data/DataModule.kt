@@ -38,4 +38,16 @@ internal object DataModule {
                 produceFile = { context.dataStoreFile("playback_settings.json") },
             ),
         )
+
+    @Provides
+    @Singleton
+    fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
+        DataStorePlaybackMemoryRepository(
+            DataStoreFactory.create(
+                serializer = PlaybackMemorySerializer,
+                // 文件损坏时当作什么都没记，不影响播放
+                corruptionHandler = ReplaceFileCorruptionHandler { PlaybackMemory() },
+                produceFile = { context.dataStoreFile("playback_memory.json") },
+            ),
+        )
 }

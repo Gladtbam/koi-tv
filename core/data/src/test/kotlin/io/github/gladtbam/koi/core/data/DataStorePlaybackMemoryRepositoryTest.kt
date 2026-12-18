@@ -1,0 +1,111 @@
+package io.github.gladtbam.koi.core.data
+
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DataStorePlaybackMemoryRepositoryTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private fun file() = File(tmp.root, "playback_memory.json")
+
+    private var clock = 0L
+
+    private fun TestScope.repository(job: Job, maxEntries: Int = 500) = DataStorePlaybackMemoryRepository(
+        DataStoreFactory.create(
+            serializer = PlaybackMemorySerializer,
+            scope = CoroutineScope(coroutineContext + job),
+            produceFile = { file() },
+        ),
+        maxEntries = maxEntries,
+        now = { ++clock },
+    )
+
+    private fun session(server: String = "s1", user: String = "u1") = Session(
+        server = ServerInfo(id = server, name = server, baseUrl = "http://$server", version = "10.11", type = ServerType.JELLYFIN),
+        userId = user,
+        userName = user,
+        accessToken = "token",
+    )
+
+    private val japanese = AudioTrackTraits(language = "jpn", codec = "flac", channels = 2)
+    private val simplified = SubtitleTrackTraits(language = "chi", title = "简体中文", codec = "ass")
+
+    @Test
+    fun `音轨和字幕分开记，互不覆盖，重新打开还在`() = runTest {
+        val first = Job()
+        repository(first).apply {
+            rememberAudio(session(), "series", japanese)
+            rememberSubtitle(session(), "series", simplified)
+        }
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(
+            TrackPreference(audio = japanese, subtitle = simplified),
+            repository(second).trackPreference(session(), "series"),
+        )
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun `各用户各记各的，字幕延迟同一台服务器上共用`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        repository.rememberSubtitle(session(user = "u1"), "series", null)
+        assertNull(repository.trackPreference(session(user = "u2"), "series"))
+        assertNull(repository.trackPreference(session(server = "s2"), "series"))
+
+        repository.rememberSubtitleDelay(session(user = "u1"), "item", "v", 300)
+        assertEquals(300, repository.subtitleDelayMillis(session(user = "u2"), "item", "v"))
+        assertEquals(0, repository.subtitleDelayMillis(session(), "item", "other"))
+        assertEquals(0, repository.subtitleDelayMillis(session(server = "s2"), "item", "v"))
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `字幕延迟调回 0 就删掉`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        repository.rememberSubtitleDelay(session(), "item", "v", -1500)
+        assertEquals(-1500, repository.subtitleDelayMillis(session(), "item", "v"))
+        repository.rememberSubtitleDelay(session(), "item", "v", 0)
+        assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))
+        assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `超过上限时丢掉最久没改的`() = runTest {
+        val job = Job()
+        val repository = repository(job, maxEntries = 2)
+        repository.rememberAudio(session(), "a", japanese)
+        repository.rememberAudio(session(), "b", japanese)
+        repository.rememberAudio(session(), "a", japanese)
+        repository.rememberAudio(session(), "c", japanese)
+        assertEquals(TrackPreference(audio = japanese), repository.trackPreference(session(), "a"))
+        assertNull(repository.trackPreference(session(), "b"))
+        assertEquals(TrackPreference(audio = japanese), repository.trackPreference(session(), "c"))
+        job.cancelAndJoin()
+    }
+
+    @Test(expected = CorruptionException::class)
+    fun brokenFileIsReportedAsCorrupt() = runTest {
+        PlaybackMemorySerializer.readFrom("[".byteInputStream())
+    }
+}

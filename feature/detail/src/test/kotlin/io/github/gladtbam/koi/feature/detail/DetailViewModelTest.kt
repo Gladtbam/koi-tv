@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.feature.detail
 
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -8,6 +10,8 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,8 +27,10 @@ class DetailViewModelTest {
     private val sessions = FakeSessionRepository()
 
     private val playbackEvents = PlaybackEvents()
+    private val memory = FakePlaybackMemoryRepository()
 
-    private fun viewModel(itemId: String) = DetailViewModel(itemId, sessions, service, playbackEvents)
+    private fun viewModel(itemId: String) =
+        DetailViewModel(itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents)
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -42,6 +48,37 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `记下了这部剧的偏好就照着选，换版本也照着选`() = runTest {
+        val simplified = subtitle(3).copy(title = "简体")
+        val versions = listOf(
+            // 服务器默认选 4（繁體）
+            version("1080p", subtitles = listOf(simplified, subtitle(4).copy(title = "繁體"))),
+            version("4k", audio = listOf(audio(7), audio(8)), subtitles = listOf(subtitle(6).copy(title = "繁體"), subtitle(5).copy(title = "简体"))),
+        )
+        service.details["movie"] = ServerResult.Success(detail(movie, versions))
+        memory.tracks["${testSession.key}/movie"] = TrackPreference(subtitle = simplified.traits())
+        val viewModel = viewModel("movie")
+        assertEquals(3, viewModel.playable().subtitleIndex)
+        // 音轨没记下，用服务器选的
+        assertEquals(2, viewModel.playable().audioIndex)
+        viewModel.selectVersion(1)
+        assertEquals(5, viewModel.playable().subtitleIndex)
+    }
+
+    @Test
+    fun `选的音轨和字幕按剧记下，关闭字幕也记下`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        viewModel.selectAudio(1)
+        viewModel.selectSubtitle(null)
+        assertEquals(TrackPreference(audio = audio(1).traits(), subtitlesOff = true), memory.tracks["${testSession.key}/movie"])
+        assertEquals(1, viewModel.playable().audioIndex)
+        assertNull(viewModel.playable().subtitleIndex)
+        // 再看一次时照着选
+        assertNull(viewModel("movie").playable().subtitleIndex)
+    }
+
+    @Test
     fun `服务器没选音轨时用文件里标为默认的，再没有就第一条`() {
         assertEquals(2, version("a", audio = listOf(audio(1), audio(2, isDefault = true)), defaultAudio = null).initialAudio())
         assertEquals(1, version("b", defaultAudio = null).initialAudio())
@@ -56,18 +93,21 @@ class DetailViewModelTest {
     }
 
     @Test
-    fun `换版本时音轨和字幕回到那个版本的默认选择`() = runTest {
+    fun `换版本时没选过的轨道用那个版本的默认，选过的找对应的`() = runTest {
         val other = version("1080p", audio = listOf(audio(5)), subtitles = listOf(subtitle(6)), defaultAudio = 5, defaultSubtitle = null)
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"), other)))
         val viewModel = viewModel("movie")
-        viewModel.selectSubtitle(3)
 
         viewModel.selectVersion(1)
+        assertEquals(1, viewModel.playable().versionIndex)
+        assertEquals(5, viewModel.playable().audioIndex)
+        assertNull(viewModel.playable().subtitleIndex)
 
-        val state = viewModel.playable()
-        assertEquals(1, state.versionIndex)
-        assertEquals(5, state.audioIndex)
-        assertNull(state.subtitleIndex)
+        // 在 4k 里选了中文字幕，换到 1080p 也选中文字幕（序号不同）
+        viewModel.selectVersion(0)
+        viewModel.selectSubtitle(3)
+        viewModel.selectVersion(1)
+        assertEquals(6, viewModel.playable().subtitleIndex)
     }
 
     @Test

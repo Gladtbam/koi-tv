@@ -50,6 +50,8 @@ sealed interface PlayerUiState {
         val skipSegments: List<MediaSegment> = emptyList(),
         /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
         val trickplay: TrickplayInfo? = null,
+        /** 字幕相对视频的延迟，正数让字幕晚出现。 */
+        val subtitleDelayMillis: Long = 0,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */

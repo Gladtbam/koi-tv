@@ -2,12 +2,14 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.os.Handler
+import android.os.Looper
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
 
@@ -23,10 +25,13 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  *
  * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间。
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
+ *
+ * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  */
 internal class KoiRenderersFactory(
     context: Context,
     private val logVideoStats: Boolean,
+    private val subtitleDelay: SubtitleDelay,
 ) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context,
@@ -84,5 +89,17 @@ internal class KoiRenderersFactory(
         out += mediaCodecRenderer(directOnly = true)
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         out += mediaCodecRenderer(directOnly = false)
+    }
+
+    override fun buildTextRenderers(
+        context: Context,
+        output: TextOutput,
+        outputLooper: Looper,
+        extensionRendererMode: Int,
+        out: ArrayList<Renderer>,
+    ) {
+        val textRenderers = ArrayList<Renderer>()
+        super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, textRenderers)
+        textRenderers.mapTo(out) { DelayedTextRenderer(it, subtitleDelay) }
     }
 }

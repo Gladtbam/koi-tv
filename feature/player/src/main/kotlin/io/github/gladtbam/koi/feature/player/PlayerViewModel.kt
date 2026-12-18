@@ -17,8 +17,15 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SubtitleChoice
+import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.audioIn
+import io.github.gladtbam.koi.core.data.subtitleIn
+import io.github.gladtbam.koi.core.data.trackPreferenceGroup
+import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -68,6 +75,7 @@ import androidx.media3.common.MediaItem as Media3Item
 /**
  * 播放一个条目：设备能解就从服务器直接拉原文件，解不了就请服务器转码，按请求选好音轨和字幕，并向服务器报告播放进度。
  * 转码时字幕不烧进画面，仍由 Koi 渲染。剧集的一集播完后倒数几秒自动播放下一集，音轨和字幕照着这一集的选。
+ * 用户在播放中选的音轨和字幕按剧记下，下次没指定时照着选；调过的字幕延迟按文件记下。
  *
  * 播放器跟着 ViewModel 走，页面重建时不会中断；退出时在应用级作用域里报告播放结束，
  * 页面已经关闭也能报告完。
@@ -81,6 +89,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playerFactory: KoiPlayerFactory,
     private val playbackEvents: PlaybackEvents,
     private val playbackSettings: PlaybackSettingsRepository,
+    private val playbackMemory: PlaybackMemoryRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -115,6 +124,13 @@ class PlayerViewModel @AssistedInject constructor(
     /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
     private var target: PlaybackRequest = request
     private var carry: TrackPreference? = null
+
+    /** 记音轨和字幕的偏好用的分组，见 [trackPreferenceGroup]。 */
+    private var preferenceGroup: String? = null
+
+    /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */
+    private var subtitleDelayMillis = 0L
+    private var delaySaveJob: Job? = null
 
     /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
     private var playSessionId = UUID.randomUUID().toString()
@@ -210,6 +226,7 @@ class PlayerViewModel @AssistedInject constructor(
      * 都要请服务器重新转，从当前位置换一个播放器接着播。
      */
     fun selectAudio(index: Int) {
+        rememberAudio(index)
         val playable = !isServerStream && trackMatch.audio[index]?.supported == true
         if (playable) {
             applyAudio(index)
@@ -219,7 +236,47 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** [index] 为 null 时关闭字幕。 */
-    fun selectSubtitle(index: Int?) = applySubtitle(index)
+    fun selectSubtitle(index: Int?) {
+        rememberSubtitle(index)
+        applySubtitle(index)
+    }
+
+    /**
+     * 把字幕延迟改成 [millis]：正数让字幕晚出现，负数让字幕早出现，最多前后各 [MAX_SUBTITLE_DELAY_MS]。
+     * 马上生效，停下来一会儿后记下，下次播放这个文件照样用。
+     */
+    fun setSubtitleDelay(millis: Long) {
+        val value = millis.coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
+        if (value == subtitleDelayMillis) return
+        subtitleDelayMillis = value
+        _playback.value?.subtitleDelayMillis = value
+        updateReady { it.copy(subtitleDelayMillis = value) }
+        val session = session ?: return
+        val itemId = itemId ?: return
+        val versionId = version?.id ?: return
+        // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
+        delaySaveJob?.cancel()
+        delaySaveJob = applicationScope.launch {
+            delay(SUBTITLE_DELAY_SAVE_DELAY_MS)
+            playbackMemory.rememberSubtitleDelay(session, itemId, versionId, value)
+        }
+    }
+
+    /** 用户选的音轨按剧记下。服务器默认给的不记，见 [PlaybackMemoryRepository]。 */
+    private fun rememberAudio(index: Int) {
+        val session = session ?: return
+        val group = preferenceGroup ?: return
+        val track = version?.audioTracks?.firstOrNull { it.index == index } ?: return
+        applicationScope.launch { playbackMemory.rememberAudio(session, group, track.traits()) }
+    }
+
+    /** 用户选的字幕（或关闭字幕）按剧记下。 */
+    private fun rememberSubtitle(index: Int?) {
+        val session = session ?: return
+        val group = preferenceGroup ?: return
+        val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
+        applicationScope.launch { playbackMemory.rememberSubtitle(session, group, track?.traits()) }
+    }
 
     /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
     fun uploadDiagnostics(report: String) {
@@ -278,9 +335,22 @@ class PlayerViewModel @AssistedInject constructor(
         }
         this.session = session
         this.version = version
-        wantedAudio = target.audioStreamIndex ?: carry?.audioIn(version) ?: version.initialAudio()
+        val group = detail.item.trackPreferenceGroup
+        preferenceGroup = group
+        // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、服务器的默认选择
+        val preferences = buildList {
+            carry?.let(::add)
+            if (target.audioStreamIndex == null || target.subtitleStreamIndex == null) {
+                playbackMemory.trackPreference(session, group)?.let(::add)
+            }
+        }
+        wantedAudio = target.audioStreamIndex
+            ?: preferences.firstNotNullOfOrNull { it.audioIn(version) }
+            ?: version.initialAudio()
         wantedSubtitle = when (val index = target.subtitleStreamIndex) {
-            null -> when (val choice = carry?.subtitleIn(version)) {
+            null -> when (
+                val choice = preferences.map { it.subtitleIn(version) }.firstOrNull { it != SubtitleChoice.Default }
+            ) {
                 SubtitleChoice.Off -> null
                 is SubtitleChoice.Track -> choice.index
                 SubtitleChoice.Default, null -> version.initialSubtitle()
@@ -288,6 +358,8 @@ class PlayerViewModel @AssistedInject constructor(
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
+        delaySaveJob = null
+        subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id)
 
         this.itemId = detail.item.id
         decodeFailure = null
@@ -330,6 +402,7 @@ class PlayerViewModel @AssistedInject constructor(
             // 先按章节名推断，服务器的片段到了再换
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             trickplay = thumbnails?.info,
+            subtitleDelayMillis = subtitleDelayMillis,
             frameRateSwitch = when {
                 !autoFrameRate -> FrameRateSwitch.Disabled
                 frameRate == null -> FrameRateSwitch.UnknownFrameRate
@@ -504,8 +577,8 @@ class PlayerViewModel @AssistedInject constructor(
         val version = version ?: return null
         val ready = _uiState.value as? PlayerUiState.Ready ?: return null
         return TrackPreference(
-            audio = version.audioTracks.firstOrNull { it.index == ready.selectedAudio },
-            subtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle },
+            audio = version.audioTracks.firstOrNull { it.index == ready.selectedAudio }?.traits(),
+            subtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.traits(),
             subtitlesOff = ready.selectedSubtitle == null && version.subtitleTracks.isNotEmpty(),
         )
     }
@@ -517,6 +590,7 @@ class PlayerViewModel @AssistedInject constructor(
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
         val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts)
+        playback.subtitleDelayMillis = subtitleDelayMillis
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
@@ -720,6 +794,12 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val SKIP_TO_END_TOLERANCE_MS = 5_000L
+
+        /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
+        const val MAX_SUBTITLE_DELAY_MS = 60_000L
+
+        /** 停止调整字幕延迟这么久后才存下。 */
+        const val SUBTITLE_DELAY_SAVE_DELAY_MS = 1_000L
         const val HTTP_UNAUTHORIZED = 401
     }
 }

@@ -34,6 +34,8 @@ internal class AssPrerenderer(
     private val stats: OverlayFrameStats,
     private val logLevels: Boolean,
     private val debugLoadFile: File?,
+    /** 按视频帧画字幕时，取这一帧的时间减去延迟。 */
+    private val subtitleDelay: SubtitleDelay,
     private val onFrameReady: () -> Unit,
 ) : Thread("KoiAssPrerender") {
 
@@ -205,8 +207,9 @@ internal class AssPrerenderer(
         val framesAhead = if (last == C.TIME_UNSET || last < base) 1L else (last - base + toleranceUs) / intervalUs + 1
         val next = base + framesAhead * intervalUs
         if (next - base > config.lookaheadUs) return C.TIME_UNSET
+        // 字幕要读到这一帧对应的字幕时间；字幕提前显示时要读得更远
         val buffered = bufferedPositionUs()
-        if (buffered == C.TIME_UNSET || next > buffered) return C.TIME_UNSET
+        if (buffered == C.TIME_UNSET || next - subtitleDelay.delayUs > buffered) return C.TIME_UNSET
         if (queue.bytes >= config.maxQueueBytes || queue.size >= MAX_QUEUED_FRAMES) return C.TIME_UNSET
         return next
     }
@@ -230,7 +233,8 @@ internal class AssPrerenderer(
         }
         // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
         render.setFrameSize(frameWidth, frameHeight)
-        val timeMs = ptsUs / 1000
+        // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
+        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.delayUs, 1000L)
         var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图

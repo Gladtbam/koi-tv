@@ -197,7 +197,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         InfoSection(s(R.string.player_info_section_playback), playbackRows(state, snapshot)),
         InfoSection(s(R.string.player_info_section_video), videoRows(snapshot.video)),
         InfoSection(s(R.string.player_info_section_audio), audioRows(snapshot.audio)),
-        InfoSection(s(R.string.player_info_section_subtitle), subtitleRows(snapshot, maxFontRows)),
+        InfoSection(s(R.string.player_info_section_subtitle), subtitleRows(state, snapshot, maxFontRows)),
         InfoSection(s(R.string.player_info_section_display), displayRows(state, screen)),
         InfoSection(s(R.string.player_info_section_device), deviceRows(snapshot.deviceTier)),
     )
@@ -277,10 +277,16 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         )
     }
 
-    private fun subtitleRows(snapshot: DiagnosticsSnapshot, maxFontRows: Int?): List<InfoRow> {
+    private fun subtitleRows(state: PlayerUiState.Ready, snapshot: DiagnosticsSnapshot, maxFontRows: Int?): List<InfoRow> {
         val subtitle = snapshot.subtitle
         val rows = mutableListOf<InfoRow>()
         rows += InfoRow(s(R.string.player_info_format), subtitle?.let(::subtitleText) ?: s(R.string.player_info_subtitle_off))
+        if (state.subtitleDelayMillis != 0L) {
+            rows += InfoRow(
+                s(R.string.player_subtitle_delay),
+                s(R.string.player_subtitle_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+            )
+        }
         if (subtitle?.renderer == SubtitleRenderer.LIBASS) {
             rows += InfoRow(s(R.string.player_info_level), levelText(subtitle.level))
             rows += InfoRow(

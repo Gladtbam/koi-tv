@@ -1,6 +1,10 @@
 package io.github.gladtbam.koi.feature.detail
 
+import io.github.gladtbam.koi.core.data.AudioTrackTraits
+import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
+import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -130,6 +134,27 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
     override suspend fun switchTo(key: String) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
+}
+
+/** 存在内存里的播放记忆，键和真实实现一样按用户和剧集分开。 */
+class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
+    val tracks = mutableMapOf<String, TrackPreference>()
+
+    override suspend fun trackPreference(session: Session, group: String) = tracks["${session.key}/$group"]
+
+    override suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withAudio(audio)
+    }
+
+    override suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withSubtitle(subtitle)
+    }
+
+    override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
+
+    override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

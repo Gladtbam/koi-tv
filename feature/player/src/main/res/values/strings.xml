@@ -5,6 +5,10 @@
     <string name="player_tracks">字幕和音轨</string>
     <string name="player_subtitles">字幕</string>
     <string name="player_subtitles_off">关闭字幕</string>
+    <string name="player_subtitle_delay">字幕时间</string>
+    <string name="player_subtitle_delay_hint">左键提前，右键延后</string>
+    <string name="player_subtitle_delay_hint_reset">左键提前，右键延后，确认键恢复</string>
+    <string name="player_subtitle_delay_value">%1$s 秒</string>
     <string name="player_audio">音轨</string>
     <string name="player_track_unavailable">暂不支持</string>
     <string name="player_track_via_server">需要服务器转码</string>

@@ -142,6 +142,7 @@ fun PlayerScreen(
                             diagnostics = it.diagnostics,
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
+                            onSubtitleDelayChange = viewModel::setSubtitleDelay,
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
@@ -276,6 +277,7 @@ private fun BoxScope.PlaybackContent(
     diagnostics: PlaybackDiagnostics,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
+    onSubtitleDelayChange: (Long) -> Unit,
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
@@ -542,6 +544,7 @@ private fun BoxScope.PlaybackContent(
                 state = state,
                 onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
+                onSubtitleDelayChange = onSubtitleDelayChange,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
             SidePanel.Chapters -> ChapterPanel(
