@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -160,6 +161,11 @@ internal class RoutingMediaLibraryService @Inject constructor(
         category: SearchCategory,
         limit: Int,
     ): ServerResult<List<MediaItem>> = of(session).search(session, query, category, limit)
+
+    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = of(session).searchNames(session)
+
+    override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
+        of(session).itemsByIds(session, ids)
 }
 
 @Singleton

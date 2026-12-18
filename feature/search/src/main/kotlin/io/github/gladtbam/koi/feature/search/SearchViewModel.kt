@@ -9,7 +9,9 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -53,12 +55,16 @@ data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)
  *
  * 各分类同时查询。有一类失败时只是不显示那一类，全都失败才显示错误；
  * 发现令牌失效就删掉本地会话，应用随之回到登录流程。
+ *
+ * 搜索词像拼音首字母时（见 [InitialsSearch]），同时用名称表按首字母找，找到的排在服务器结果前面。
+ * 名称表第一次用到时才读，之后在这个页面里一直用；读失败时只是没有首字母的结果，下次搜索再读。
  */
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
+    private val indexBuilder: InitialsIndexBuilder,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -66,6 +72,9 @@ class SearchViewModel @Inject constructor(
 
     private val typed = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** 名称表和它属于的账号。放在 viewModelScope 里读，搜索词变了、这次搜索作废时也不中断。 */
+    private var nameIndex: Pair<Session, Deferred<List<IndexedName>?>>? = null
 
     init {
         viewModelScope.launch {
@@ -102,17 +111,24 @@ class SearchViewModel @Inject constructor(
         }
         _uiState.value = SearchUiState(query, SearchContent.Loading)
         val session = sessionRepository.activeSession.first() ?: return
-        val results = coroutineScope {
-            SearchCategory.entries
+        val (results, byInitials) = coroutineScope {
+            val initials = if (InitialsSearch.accepts(query)) async { initialsMatches(session, query) } else null
+            val fromServer = SearchCategory.entries
                 .map { category -> category to async { libraryService.search(session, query, category, LIMIT) } }
                 .map { (category, call) -> category to call.await() }
+            fromServer to (initials?.await() ?: emptyMap())
         }
         if (results.any { (_, result) -> result is ServerResult.Failure && result.error == ServerError.SESSION_EXPIRED }) {
             sessionRepository.clearActive()
             return
         }
         val rows = results.mapNotNull { (category, result) ->
-            (result as? ServerResult.Success)?.value?.takeIf { it.isNotEmpty() }?.let { SearchRow(category, it) }
+            val fromServer = (result as? ServerResult.Success)?.value.orEmpty()
+            (byInitials[category].orEmpty() + fromServer)
+                .distinctBy { it.id }
+                .take(LIMIT)
+                .takeIf { it.isNotEmpty() }
+                ?.let { SearchRow(category, it) }
         }
         val failure = results.firstNotNullOfOrNull { (_, result) -> (result as? ServerResult.Failure)?.error }
         val content = when {
@@ -121,6 +137,31 @@ class SearchViewModel @Inject constructor(
             else -> SearchContent.NoResults
         }
         _uiState.value = SearchUiState(query, content)
+    }
+
+    /** 按首字母找到的条目，按分类；没有找到或者出错时为空。 */
+    private suspend fun initialsMatches(session: Session, query: String): Map<SearchCategory, List<MediaItem>> {
+        val index = nameIndex(session) ?: return emptyMap()
+        val ids = InitialsSearch.match(index, query, LIMIT)
+        if (ids.isEmpty()) return emptyMap()
+        val items = (libraryService.itemsByIds(session, ids.values.flatten()) as? ServerResult.Success)?.value
+            ?: return emptyMap()
+        val byId = items.associateBy { it.id }
+        return ids.mapValues { (_, categoryIds) -> categoryIds.mapNotNull(byId::get) }
+    }
+
+    private suspend fun nameIndex(session: Session): List<IndexedName>? {
+        val loading = nameIndex?.takeIf { it.first == session }?.second
+            ?: viewModelScope.async {
+                when (val result = libraryService.searchNames(session)) {
+                    is ServerResult.Success -> indexBuilder.build(result.value)
+                    is ServerResult.Failure -> null
+                }
+            }.also { nameIndex = session to it }
+        val index = loading.await()
+        // 读失败了，下次搜索再读
+        if (index == null && nameIndex?.second === loading) nameIndex = null
+        return index
     }
 
     private data class Request(val query: String, val force: Boolean)

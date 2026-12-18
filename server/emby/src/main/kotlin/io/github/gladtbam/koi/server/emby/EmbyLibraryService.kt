@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -281,6 +282,39 @@ internal class EmbyLibraryService @Inject constructor(
             CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
         )
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            mapOf(
+                "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
+                "Recursive" to true,
+                "SortBy" to "SortName",
+                "EnableImages" to false,
+                "EnableUserData" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            result.items.mapNotNull { item ->
+                item.type.toSearchCategory()?.let { SearchName(item.id, item.name.orEmpty(), it) }
+            },
+        )
+    }
+
+    override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
+        if (ids.isEmpty()) return ServerResult.Success(emptyList())
+        return call(session) {
+            val result = items(
+                session,
+                "/Users/${encode(session.userId)}/Items",
+                CARD_QUERY + mapOf("Ids" to ids.joinToString(","), "EnableTotalRecordCount" to false),
+            )
+            val byId = result.items.associateBy { it.id }
+            ServerResult.Success(ids.mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
+        }
     }
 
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =

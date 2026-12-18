@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -321,6 +322,39 @@ internal class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
 
+    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) { api ->
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            includeItemTypes = SEARCH_NAME_TYPES,
+            recursive = true,
+            sortBy = listOf(ItemSortBy.SORT_NAME),
+            enableImages = false,
+            enableUserData = false,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(
+            result.items.mapNotNull { item ->
+                item.type.toSearchCategory()?.let { SearchName(item.id.toString(), item.name.orEmpty(), it) }
+            },
+        )
+    }
+
+    override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
+        if (ids.isEmpty()) return ServerResult.Success(emptyList())
+        return call(session) { api ->
+            val result = api.libraryApi.getItems(
+                userId = session.userUuid,
+                ids = ids.map(UUID::fromString),
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+                enableTotalRecordCount = false,
+            ).content
+            val byId = result.items.associateBy { it.id.toString() }
+            ServerResult.Success(ids.mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
+        }
+    }
+
     private suspend fun <T> call(
         session: Session,
         notFound: ServerError = ServerError.UNKNOWN,
@@ -334,5 +368,14 @@ internal class JellyfinLibraryService @Inject constructor(
 
         /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
         val CARD_IMAGE_TYPES = listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP)
+
+        /** 拼音首字母搜索的名称表里的类型，和 [search] 里除单集外的分类对应。 */
+        val SEARCH_NAME_TYPES = listOf(
+            BaseItemKind.MOVIE,
+            BaseItemKind.SERIES,
+            BaseItemKind.VIDEO,
+            BaseItemKind.MUSIC_VIDEO,
+            BaseItemKind.BOX_SET,
+        )
     }
 }

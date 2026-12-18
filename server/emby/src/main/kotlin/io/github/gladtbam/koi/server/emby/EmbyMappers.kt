@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
@@ -251,6 +252,16 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
     type = collectionType.toLibraryType(),
     image = image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY)),
 )
+
+/** 这类条目在搜索页上归到哪一类；搜索页不列的类型为 null。 */
+internal fun String?.toSearchCategory(): SearchCategory? = when (this) {
+    "Movie" -> SearchCategory.MOVIES
+    TYPE_SERIES -> SearchCategory.SERIES
+    TYPE_EPISODE -> SearchCategory.EPISODES
+    TYPE_VIDEO, "MusicVideo" -> SearchCategory.VIDEOS
+    "BoxSet" -> SearchCategory.COLLECTIONS
+    else -> null
+}
 
 internal fun String?.toMediaType(): MediaType = when (this) {
     "Movie" -> MediaType.MOVIE

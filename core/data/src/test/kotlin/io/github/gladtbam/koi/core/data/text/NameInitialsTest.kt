@@ -27,6 +27,15 @@ class NameInitialsTest {
     }
 
     @Test
+    fun `缩写取每个拉丁词的首字母，数字照搬，符号断开词`() {
+        assertEquals("CG", NameInitials.abbreviationOf("Code Geass"))
+        assertEquals("AICO", NameInitials.abbreviationOf("A.I.C.O. "))
+        assertEquals("RZ", NameInitials.abbreviationOf("Re:Zero"))
+        assertEquals("86ES", NameInitials.abbreviationOf("86-Eighty Six"))
+        assertEquals("", NameInitials.abbreviationOf("!!! ..."))
+    }
+
+    @Test
     fun `跳转栏的顺序是其他在前，然后是 A 到 Z`() {
         assertEquals(27, NameInitials.ALL.size)
         assertEquals(NameInitials.OTHER, NameInitials.ALL.first())

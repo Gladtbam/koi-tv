@@ -74,4 +74,13 @@ interface MediaLibraryService {
         category: SearchCategory,
         limit: Int,
     ): ServerResult<List<MediaItem>>
+
+    /**
+     * 所有媒体库里电影、剧集、视频和合集的名称（见 [SearchName]），给拼音首字母搜索用：
+     * 服务器不支持按拼音首字母搜，由 Koi 自己匹配。只有名称，不带图片和观看状态，按服务器的名称排序。
+     */
+    suspend fun searchNames(session: Session): ServerResult<List<SearchName>>
+
+    /** [ids] 对应的条目，带卡片要用的图片和观看状态，按 [ids] 的顺序；服务器上找不到的跳过。 */
+    suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>>
 }

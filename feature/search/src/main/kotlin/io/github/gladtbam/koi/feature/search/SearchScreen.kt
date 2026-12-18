@@ -1,24 +1,38 @@
 package io.github.gladtbam.koi.feature.search
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,11 +40,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
+import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -50,6 +67,9 @@ import io.github.gladtbam.koi.core.ui.R as UiR
  *
  * 进入页面时焦点在输入框上，按确认键弹出键盘。从详情页返回时焦点回到原来那张卡片，
  * 输入的文字和结果都还在。
+ *
+ * 输入框右边的麦克风按钮打开系统的语音输入，说完把文字填进输入框并马上搜。
+ * 很多盒子没有语音输入，这时不显示这个按钮。Koi 自己不录音，不用麦克风权限。
  */
 @Composable
 fun SearchScreen(
@@ -63,12 +83,42 @@ fun SearchScreen(
     LaunchedEffect(textState) {
         snapshotFlow { textState.text.toString() }.collect(viewModel::onQueryChange)
     }
+
+    val context = LocalContext.current
+    val voicePrompt = stringResource(R.string.search_voice_prompt)
+    val voiceIntent = remember(voicePrompt) {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, voicePrompt)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    }
+    // Android 11 起要在清单的 <queries> 里声明，才查得到别的应用
+    val voiceAvailable = remember(voiceIntent) { voiceIntent.resolveActivity(context.packageManager) != null }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode == Activity.RESULT_OK && !spoken.isNullOrEmpty()) {
+            textState.setTextAndPlaceCursorAtEnd(spoken)
+            viewModel.submit(spoken)
+        }
+    }
+
     SearchContent(
         uiState = uiState,
         textState = textState,
         onSubmit = { viewModel.submit(textState.text.toString()) },
         onRetry = viewModel::retry,
         onItemClick = onItemClick,
+        onVoiceSearch = if (voiceAvailable) {
+            {
+                try {
+                    voiceLauncher.launch(voiceIntent)
+                } catch (_: ActivityNotFoundException) {
+                    // 语音输入在页面打开后被卸载或停用了，按了没反应就是
+                }
+            }
+        } else {
+            null
+        },
         modifier = modifier,
     )
 }
@@ -81,6 +131,7 @@ internal fun SearchContent(
     onRetry: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onVoiceSearch: (() -> Unit)? = null,
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
@@ -96,18 +147,29 @@ internal fun SearchContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = FIELD_KEY) {
-            KoiTextField(
-                state = textState,
-                label = stringResource(R.string.search_label),
-                placeholder = stringResource(R.string.search_placeholder),
-                imeAction = ImeAction.Search,
-                onImeAction = onSubmit,
+            Row(
                 modifier = Modifier
                     .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                    .widthIn(max = FieldMaxWidth)
-                    .focusRequester(field)
-                    .restorableFocus(focusMemory, key = FIELD_KEY, isDefault = true),
-            )
+                    .widthIn(max = FieldMaxWidth),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // 按钮和输入框的框对齐，不和上面的标题对齐
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                KoiTextField(
+                    state = textState,
+                    label = stringResource(R.string.search_label),
+                    placeholder = stringResource(R.string.search_placeholder),
+                    imeAction = ImeAction.Search,
+                    onImeAction = onSubmit,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(field)
+                        .restorableFocus(focusMemory, key = FIELD_KEY, isDefault = true),
+                )
+                if (onVoiceSearch != null) {
+                    VoiceButton(onClick = onVoiceSearch, modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY))
+                }
+            }
         }
         when (val content = uiState.content) {
             SearchContent.Idle -> item(key = STATUS_KEY) {
@@ -149,6 +211,19 @@ internal fun SearchContent(
 }
 
 @Composable
+private fun VoiceButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(VoiceButtonSize)
+            .onFocusChanged { focused = it.isFocused },
+    ) {
+        KoiIcon(icon = KoiIcons.Mic, contentDescription = stringResource(R.string.search_voice), filled = focused)
+    }
+}
+
+@Composable
 private fun StatusText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
@@ -185,8 +260,12 @@ private fun SearchCategory.title(): String = stringResource(
 )
 
 private const val FIELD_KEY = "field"
+private const val VOICE_KEY = "voice"
 private const val STATUS_KEY = "status"
 private val FieldMaxWidth = 720.dp
+
+/** 和输入框的框一样高：上下各 12dp 内边距加一行 24sp 的文字。 */
+private val VoiceButtonSize = 48.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable

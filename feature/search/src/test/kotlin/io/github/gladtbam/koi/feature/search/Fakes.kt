@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.text.NameInitials
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -13,6 +14,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -64,11 +66,30 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
 /**
  * 按搜索词和分类返回 [results] 里的结果，没有的返回空列表；[failures] 里有的分类返回失败。
  * 每次请求记在 [requests] 里。
+ *
+ * 名称表是 [names]，[namesFailure] 不为空时读名称表失败；按 id 取条目时从 [itemsById] 里取。
  */
 class FakeMediaLibraryService : MediaLibraryService {
     val results = mutableMapOf<Pair<String, SearchCategory>, List<MediaItem>>()
     val failures = mutableMapOf<SearchCategory, ServerError>()
     val requests = mutableListOf<Pair<String, SearchCategory>>()
+
+    var names: List<SearchName> = emptyList()
+    var namesFailure: ServerError? = null
+    var nameRequests = 0
+    val itemsById = mutableMapOf<String, MediaItem>()
+    val idRequests = mutableListOf<List<String>>()
+
+    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> {
+        nameRequests++
+        namesFailure?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(names)
+    }
+
+    override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
+        idRequests += ids
+        return ServerResult.Success(ids.mapNotNull(itemsById::get))
+    }
 
     override suspend fun search(
         session: Session,
@@ -117,6 +138,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("搜索页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("搜索页用不到")
+}
+
+/** 直接在当前线程算缩写，测试里不切线程。名称用拉丁字母写，缩写取每个词的首字母。 */
+class DirectIndexBuilder : InitialsIndexBuilder() {
+    override suspend fun build(names: List<SearchName>): List<IndexedName> =
+        names.map { IndexedName(it.id, it.category, NameInitials.abbreviationOf(it.name)) }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

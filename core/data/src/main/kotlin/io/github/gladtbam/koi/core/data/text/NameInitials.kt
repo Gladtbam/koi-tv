@@ -36,6 +36,37 @@ object NameInitials {
         return OTHER
     }
 
+    /**
+     * [name] 的首字母缩写，给拼音首字母搜索用，全部大写：汉字每个字取拼音首字母，
+     * 拉丁字母的词取第一个字母，数字照搬，其余的字（符号、假名、谚文等）跳过。
+     * 比如“冰海战记”是 BHZJ，“Code Geass 亡国的阿基德”是 CGWGDAJD，“86-不存在的战区”是 86BCZDZQ。
+     */
+    fun abbreviationOf(name: String): String = buildString {
+        var inLatinWord = false
+        var i = 0
+        while (i < name.length) {
+            val codePoint = name.codePointAt(i)
+            i += Character.charCount(codePoint)
+            when {
+                codePoint in '0'.code..'9'.code -> {
+                    append(codePoint.toChar())
+                    inLatinWord = false
+                }
+                Character.isLetter(codePoint) && Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.LATIN -> {
+                    // 一个拉丁字母的词只取第一个字母；带重音的字母（é）也按它的组算
+                    if (!inLatinWord) ofCodePoint(codePoint).takeIf { it != OTHER }?.let(::append)
+                    inLatinWord = true
+                }
+                Character.isLetter(codePoint) -> {
+                    // 汉字一个字一个字母；假名、谚文等不在 A–Z 的组里，跳过
+                    ofCodePoint(codePoint).takeIf { it != OTHER }?.let(::append)
+                    inLatinWord = false
+                }
+                else -> inLatinWord = false
+            }
+        }
+    }
+
     /** 一个字所在的组。 */
     fun ofCodePoint(codePoint: Int): Char {
         if (codePoint in 'A'.code..'Z'.code) return codePoint.toChar()

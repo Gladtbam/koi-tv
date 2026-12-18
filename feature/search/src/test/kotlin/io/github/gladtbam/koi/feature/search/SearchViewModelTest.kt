@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.feature.search.SearchViewModel.Companion.DEBOUNCE_MILLIS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,7 +24,128 @@ class SearchViewModelTest {
     private val sessions = FakeSessionRepository(testSession)
     private val service = FakeMediaLibraryService()
 
-    private fun viewModel() = SearchViewModel(sessions, service)
+    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder())
+
+    private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
+        SearchName(id, name, category)
+
+    /** 名称表里的条目在服务器上都取得到。 */
+    private fun withNames(vararg entries: SearchName) {
+        service.names = entries.toList()
+        for (entry in entries) service.itemsById[entry.id] = item(entry.id)
+    }
+
+    private fun SearchViewModel.rows(): Map<SearchCategory, List<String>> =
+        (uiState.value.content as SearchContent.Results).rows.associate { row -> row.category to row.items.map { it.id } }
+
+    @Test
+    fun `拼音首字母找到的排在服务器结果前面，重复的只列一次`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"), name("other", "Xin Shi Ji"))
+        service.results["bhzj" to SearchCategory.SERIES] = listOf(item("server-1"), item("vinland"))
+        val viewModel = viewModel()
+
+        viewModel.submit("bhzj")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("vinland", "server-1")), viewModel.rows())
+        assertEquals(listOf(listOf("vinland")), service.idRequests)
+    }
+
+    @Test
+    fun `首字母的结果按分类放进各自的行`() = runTest {
+        withNames(
+            name("movie", "Bai Huo", SearchCategory.MOVIES),
+            name("series", "Bai Hua Lu", SearchCategory.SERIES),
+            name("box", "Bai He Ji", SearchCategory.COLLECTIONS),
+        )
+        val viewModel = viewModel()
+
+        viewModel.submit("BH")
+        runCurrent()
+
+        assertEquals(
+            mapOf(
+                SearchCategory.MOVIES to listOf("movie"),
+                SearchCategory.SERIES to listOf("series"),
+                SearchCategory.COLLECTIONS to listOf("box"),
+            ),
+            viewModel.rows(),
+        )
+    }
+
+    @Test
+    fun `不像首字母的搜索词不读名称表`() = runTest {
+        withNames(name("a", "Ba Ba"))
+        val viewModel = viewModel()
+
+        for (query in listOf("冰海", "b", "86", "bh zj", "bh-zj")) {
+            viewModel.submit(query)
+            runCurrent()
+        }
+
+        assertEquals(0, service.nameRequests)
+    }
+
+    @Test
+    fun `名称表只读一次`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"))
+        val viewModel = viewModel()
+
+        viewModel.submit("bh")
+        runCurrent()
+        viewModel.submit("bhz")
+        runCurrent()
+
+        assertEquals(1, service.nameRequests)
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("vinland")), viewModel.rows())
+    }
+
+    @Test
+    fun `名称表读失败时只列服务器结果，下次搜索再读`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"))
+        service.namesFailure = ServerError.UNREACHABLE
+        service.results["bhzj" to SearchCategory.MOVIES] = listOf(item("server-1"))
+        val viewModel = viewModel()
+
+        viewModel.submit("bhzj")
+        runCurrent()
+        assertEquals(mapOf(SearchCategory.MOVIES to listOf("server-1")), viewModel.rows())
+
+        service.namesFailure = null
+        viewModel.submit("bhzj")
+        runCurrent()
+        assertEquals(2, service.nameRequests)
+        assertEquals(
+            mapOf(SearchCategory.MOVIES to listOf("server-1"), SearchCategory.SERIES to listOf("vinland")),
+            viewModel.rows(),
+        )
+    }
+
+    @Test
+    fun `首字母找到但服务器上已经没有的条目不列`() = runTest {
+        withNames(name("gone", "Bing Hai"), name("here", "Bing Hu"))
+        service.itemsById.remove("gone")
+        val viewModel = viewModel()
+
+        viewModel.submit("bh")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("here")), viewModel.rows())
+    }
+
+    @Test
+    fun `换了账号重新读名称表`() = runTest {
+        withNames(name("vinland", "Bing Hai Zhan Ji"))
+        val viewModel = viewModel()
+
+        viewModel.submit("bh")
+        runCurrent()
+        sessions.setActive(testSession.copy(userId = "user-2"))
+        viewModel.submit("bhz")
+        runCurrent()
+
+        assertEquals(2, service.nameRequests)
+    }
 
     @Test
     fun `输入停下来后才搜，各分类同时查，只列有结果的分类`() = runTest {
