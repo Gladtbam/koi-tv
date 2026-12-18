@@ -29,11 +29,22 @@
 | `consumer-rules.pro` | `proguard-rules.txt` |
 
 `src/main/cpp/CMakeLists.txt` 是照着原来的 `src/main/jni/CMakeLists.txt` 改写的：FFmpeg 的位置由 Gradle 传入，
-并且不导出 FFmpeg 的符号。
+不导出 FFmpeg 的符号，并且把下面 Koi 自己的视频代码一起编进 `libffmpegJNI.so`。
 
 Media3 不在 Maven 上发布这个模块，只给源码，要自己编 FFmpeg，所以收进了 Koi。
 包名保持 `androidx.media3.decoder.ffmpeg` 不变，因为 `ffmpeg_jni.cc` 按这个类名注册原生方法。
 `FfmpegLibrary.java` 的注释里提到的 `ExperimentalFfmpegVideoRenderer` 没有收进来：
-Media3 1.11.1 里它还只是个空壳，不能解码。
+Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Koi 自己写的（见下一节）。
 
 升级 Media3 时，按新版本的标签重新复制这些文件，核对和 git 里的一致，再更新上面的版本和提交。
+
+## Koi 自己的视频软解
+
+下面这些是 Koi 的代码，和 Koi 一样是 GPL-3.0-or-later，不是从别处复制的：
+
+- `src/main/cpp/koi_ffmpeg_video.cc`：调用 FFmpeg 的送包、取帧接口，把解出的画面转成 8 位 YUV（高位深加有序抖动）；
+- `src/main/kotlin/…/FfmpegVideoDecoder.kt`、`FfmpegVideoRenderer.kt`、`VideoGlPresenter.kt`、`YuvColor.kt`：
+  解码线程、渲染器和 OpenGL 显示。
+
+它们用到 Media3 的 `DecoderVideoRenderer`、`VideoFrameReleaseHelper` 等接口，升级 Media3 时要对照这些类的变化，
+尤其是 `DecoderVideoRenderer` 交出帧的时机（1.11.1 是离上屏 30 毫秒，`FfmpegVideoRenderer` 按这个数提前交帧）。

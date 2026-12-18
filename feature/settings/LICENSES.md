@@ -27,8 +27,8 @@ Noto Sans CJK 的 OFL 原文在 core:fonts 的 `assets/fonts/NotoSansCJK-LICENSE
 FreeType 许可要求在文档里注明使用了 FreeType，这句话放在 FreeType 一项的说明里，年份按所用版本发布的年份写。
 
 FFmpeg 里 `libavcodec/jfdctfst.c`、`jfdctint_template.c`、`jrevdct.c` 来自 libjpeg，用到它们就要在文档里注明 IJG。
-现在只编了音频解码器，这三个文件虽然编进了 `libavcodec.a`，但没有链接进 `libffmpegJNI.so`。
-增加解码器（尤其是视频解码器）后，用 NDK 的 `llvm-nm` 查一遍
+现在编了音频解码器和 H.264 解码器，这三个文件虽然编进了 `libavcodec.a`，但没有链接进 `libffmpegJNI.so`
+（加入 H.264 后查过两个架构的正式版）。增加解码器（尤其是视频解码器）后，用 NDK 的 `llvm-nm` 查一遍
 `player/ffmpeg/build/intermediates/cxx/*/*/obj/*/libffmpegJNI.so` 里有没有 `ff_j_rev_dct`、`ff_jpeg_fdct_islow`、`ff_fdct_ifast`，
 有的话要在 FFmpeg 一项的说明里加上 IJG 的署名。
 

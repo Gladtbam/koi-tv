@@ -9,17 +9,21 @@ import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
 
-/** 调试版把用上的解码器和音频输出方式写进日志，用来确认走的是直通、设备解码器还是 FFmpeg。 */
+/** 调试版把用上的解码器、音频输出方式和丢帧写进日志，用来确认走的是直通、设备解码器还是 FFmpeg。 */
 internal object DecoderLogger : AnalyticsListener {
     private const val TAG = "KoiDecoders"
 
     override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
         for (group in tracks.groups) {
-            if (group.type != C.TRACK_TYPE_AUDIO) continue
+            val kind = when (group.type) {
+                C.TRACK_TYPE_AUDIO -> "audio"
+                C.TRACK_TYPE_VIDEO -> "video"
+                else -> continue
+            }
             for (i in 0 until group.length) {
                 Log.i(
                     TAG,
-                    "audio option: ${Format.toLogString(group.getTrackFormat(i))}, " +
+                    "$kind option: ${Format.toLogString(group.getTrackFormat(i))}, " +
                         Util.getFormatSupportString(group.getTrackSupport(i)),
                 )
             }
@@ -61,6 +65,18 @@ internal object DecoderLogger : AnalyticsListener {
         initializationDurationMs: Long,
     ) {
         Log.i(TAG, "video decoder: $decoderName")
+    }
+
+    override fun onVideoInputFormatChanged(
+        eventTime: AnalyticsListener.EventTime,
+        format: Format,
+        decoderReuseEvaluation: DecoderReuseEvaluation?,
+    ) {
+        Log.i(TAG, "video track: ${Format.toLogString(format)}")
+    }
+
+    override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+        Log.i(TAG, "video dropped $droppedFrames frames in $elapsedMs ms")
     }
 
     /** 送进 AudioTrack 的格式：PCM 说明是解码后的声音，其余是直通。 */

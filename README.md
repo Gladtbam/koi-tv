@@ -8,7 +8,7 @@
 
 ## 目标
 
-- **ASS 字幕**：libass 渲染到视频上方的独立图层，与视频逐帧同步；视频始终走硬解直出，字幕再重也不拖慢视频。
+- **ASS 字幕**：libass 渲染到视频上方的独立图层，与视频逐帧同步；视频能硬解就硬解直出，字幕再重也不拖慢视频。
 - **低端设备**：Android 8.0 起步，按设备档位调整缓冲、字幕分辨率和界面动画。
 - **字体**：内置 Noto Sans CJK；字幕缺字体时按字体名的风格替代（宋体、明朝体等用系统自带的 Noto Serif CJK，其余用内置的黑体），按字幕语言选择简体、繁体或日文字形。
 - **格式**：Media3 硬解为主，FFmpeg 负责容器解析、音频软解和兜底视频软解。
@@ -33,8 +33,8 @@
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示 |
 | `feature:settings` | 设置页：切换、添加和退出账号，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连播放地址和播放进度报告 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；音频能直通就直通，设备解不了时交给 FFmpeg；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
-| `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；音频能直通就直通，音视频设备解不了时交给 FFmpeg；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
+| `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解设备解不了的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
 | `build-logic` | Gradle 约定插件 |
 
 计划随版本加入：`server:emby`。
@@ -64,7 +64,7 @@
 
 随 Koi 分发的开源组件和它们的许可证原文可以在应用的“设置 → 开源许可”里查看，原文的来源见 [feature/settings/LICENSES.md](feature/settings/LICENSES.md)。
 
-音频解码用的 [FFmpeg](https://ffmpeg.org) 9.1 使用 LGPL-2.1-or-later，按源码原样编译，没有启用 GPL 部分；正式发布的 Release 附有它的源码包。
+音视频软解用的 [FFmpeg](https://ffmpeg.org) 9.1 使用 LGPL-2.1-or-later，按源码原样编译，没有启用 GPL 部分；正式发布的 Release 附有它的源码包。
 
 内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。
 

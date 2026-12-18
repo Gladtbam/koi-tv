@@ -11,9 +11,12 @@ set -euo pipefail
 FFMPEG_VERSION=9.1
 FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 
-# 音频：不能透传、设备也解不了（没有解码器或超出它的能力）时由 FFmpeg 软解。
 # 名字要和 FfmpegLibrary.getCodecName 对上。
-DECODERS=(aac ac3 eac3 dca truehd mlp flac alac opus vorbis mp3)
+# 音频：不能透传、设备也解不了（没有解码器或超出它的能力）时由 FFmpeg 软解。
+AUDIO_DECODERS=(aac ac3 eac3 dca truehd mlp flac alac opus vorbis mp3)
+# 视频：设备的解码器解不了时（主要是 H.264 High 10，也就是 Hi10P）由 FFmpeg 软解。
+VIDEO_DECODERS=(h264)
+DECODERS=("${AUDIO_DECODERS[@]}" "${VIDEO_DECODERS[@]}")
 
 ABIS=(armeabi-v7a arm64-v8a)
 
@@ -109,6 +112,13 @@ for abi in "${ABIS[@]}"; do
             --cxx="$TOOLCHAIN/$TRIPLE$API-clang++" \
             "${ARCH[@]}" \
             "${COMMON[@]}" > configure.log
+        # 视频软解靠多线程（按帧并行）和 NEON 才跟得上，缺了就停下
+        for feature in HAVE_PTHREADS HAVE_NEON; do
+            if ! grep -q "^#define $feature 1" config.h; then
+                echo "FFmpeg 配置里没有启用 $feature（$abi）" >&2
+                exit 1
+            fi
+        done
         make -j"$JOBS" > make.log
         make install > install.log
     )
@@ -116,7 +126,8 @@ done
 
 {
     echo "FFmpeg $FFMPEG_VERSION"
-    echo "decoders: ${DECODERS[*]}"
+    echo "audio decoders: ${AUDIO_DECODERS[*]}"
+    echo "video decoders: ${VIDEO_DECODERS[*]}"
     echo "minSdk: $API"
 } > "$OUT/BUILD_INFO"
 rm -rf "$SRC" "$WORK"/build-*

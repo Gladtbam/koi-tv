@@ -8,8 +8,12 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
 
 /**
+ * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解。
+ *
  * 音频按这个顺序处理：
  * 1. 直通：HDMI 或光纤另一端的功放、电视能解 AC-3、E-AC-3、DTS、TrueHD 时，原样送过去；
  * 2. 设备自带的解码器；
@@ -18,7 +22,40 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  * 1 和 2 都由 Media3 的 MediaCodecAudioRenderer 负责，FFmpeg 排在它后面。
  * 选轨时同一条音轨两边都能处理的话，选排在前面的；只有 FFmpeg 能完整处理时才用 FFmpeg。
  */
-internal class KoiRenderersFactory(context: Context) : DefaultRenderersFactory(context) {
+internal class KoiRenderersFactory(
+    context: Context,
+    private val logVideoStats: Boolean,
+) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>,
+    ) {
+        super.buildVideoRenderers(
+            context,
+            EXTENSION_RENDERER_MODE_OFF,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            allowedVideoJoiningTimeMs,
+            out,
+        )
+        out += FfmpegVideoRenderer(
+            context,
+            allowedVideoJoiningTimeMs,
+            eventHandler,
+            eventListener,
+            MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
+            logVideoStats,
+        )
+    }
+
     override fun buildAudioRenderers(
         context: Context,
         extensionRendererMode: Int,

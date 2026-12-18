@@ -71,4 +71,6 @@ dependencies {
     api(libs.media3.exoplayer)
     implementation(libs.androidx.annotation)
     compileOnly(libs.checkerframework.qual)
+
+    testImplementation(libs.junit)
 }

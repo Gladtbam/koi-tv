@@ -95,11 +95,15 @@ adb shell "run-as io.github.gladtbam.koi.debug sh -c 'mkdir -p files/debug && ec
 adb shell run-as io.github.gladtbam.koi.debug rm files/debug/subtitle-extra-ms
 ```
 
-## 调试音频解码
+## 调试音视频解码
 
-调试版会在日志里写出每条音轨能不能播、选上的音轨、用的解码器和送进 AudioTrack 的格式。
-解码器名字以 `ffmpeg` 开头说明是 FFmpeg 软解，`c2.`、`OMX.` 开头是设备自带的解码器；
+调试版会在日志里写出每条音轨、视频轨能不能播，选上的轨道，用的解码器，送进 AudioTrack 的格式和丢掉的视频帧。
+解码器名字以 `ffmpeg` 开头说明是 FFmpeg 软解（比如 `ffmpegLavc63.24.100-h264`），`c2.`、`OMX.` 开头是设备自带的解码器；
 输出格式是 `passthrough …` 说明是直通，这时不经过解码器。
+
+视频走 FFmpeg 软解时，每 10 秒还会写一条 `video gl`：上屏的帧数、晚于上屏时间才提交的帧数（`late`）、
+来不及显示被丢掉的帧数、每帧上传和绘制的耗时，以及提交时离上屏最少还剩多少时间（`min margin`，负数说明晚了）。
+正常播放时 `late` 应该是 0，跳转和刚开始播放的那一下例外。
 
 ```bash
 adb logcat -s KoiDecoders

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FFmpeg 视频软解要自己实现 Media3 标为 @UnstableApi 的接口（Decoder、DecoderVideoRenderer、
+  VideoFrameReleaseHelper 等），和 player:engine 一样在整个模块统一放行。只放行 UnstableApi，
+  其他实验性 API 仍然要逐处声明。升级 Media3 时留意这些接口的变化。
+-->
+<lint>
+    <issue id="UnsafeOptInUsageError">
+        <ignore regexp="\(markerClass = androidx\.media3\.common\.util\.UnstableApi\.class\)" />
+    </issue>
+</lint>

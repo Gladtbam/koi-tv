@@ -44,8 +44,8 @@ class KoiPlayerFactory(
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
         val assParserFactory = AssSubtitleParserFactory(assHandler)
 
-        // 音频能直通就直通，设备解不了时用 FFmpeg
-        val renderersFactory = KoiRenderersFactory(context)
+        // 能硬解就硬解，音频能直通就直通，设备解不了时用 FFmpeg
+        val renderersFactory = KoiRenderersFactory(context, logVideoStats = isDebuggable)
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
             // 加一个把播放位置交给 libass 的渲染器
