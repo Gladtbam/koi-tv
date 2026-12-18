@@ -45,9 +45,11 @@
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
-## 发版
+## 下载 CI 构建和发版
 
-发版由 `.github/workflows/release.yml` 完成，推 `v*` 标签时触发：
+每次推到 `main`，CI 跑完检查后会给正式版签名，作为构建产物上传，保留 30 天：在 GitHub 的 Actions 页面打开那次运行，下载 `koi-<versionName>-<提交>`（需要登录 GitHub）。它和正式发布的版本用同一个签名，可以直接覆盖安装。PR 的构建不签名，也不上传。
+
+正式发版由 `.github/workflows/release.yml` 完成，推 `v*` 标签时触发：
 
 1. 在 `app/build.gradle.kts` 里改好 `versionCode`（加一）和 `versionName`，提交到 `main`。
 2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.1.0"` 对应 `v0.1.0`，对不上时工作流会直接失败。
@@ -60,9 +62,9 @@
    git push origin v0.1.0
    ```
 
-3. 工作流构建签名的正式版，核对签名证书的指纹，然后建一个 Release 草稿，附上 `koi-v0.1.0.apk` 和它的 SHA-256。检查无误后在 GitHub 上手动发布。
+3. 工作流构建正式版、签名、核对签名证书的指纹，然后建一个 Release 草稿，附上 `koi-v0.1.0.apk` 和它的 SHA-256。检查无误后在 GitHub 上手动发布。
 
-签名密钥存在仓库的 `release` 环境里，这个环境只允许 `v*` 标签使用，日常 CI 和 PR 拿不到：
+两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 
 | Secret | 内容 |
 | --- | --- |

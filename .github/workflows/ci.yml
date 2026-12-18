@@ -48,3 +48,47 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: 构建调试版和正式版、单元测试、Lint
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
+      - name: 交出未签名的正式版
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # 推到 main 时给正式版签名，作为构建产物供下载安装。签名密钥在 release 环境里，
+  # 这个环境只允许 main 分支和 v* 标签使用，PR 拿不到；这个任务也不跑 Gradle，密钥只交给 apksigner。
+  apk:
+    name: 签名的正式版
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-apk
+          path: ${{ runner.temp }}/unsigned
+      - name: 定下文件名
+        id: name
+        run: |
+          version_name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          echo "value=koi-$version_name-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/sign-apk
+        with:
+          unsigned-apk: ${{ runner.temp }}/unsigned/app-release-unsigned.apk
+          output: ${{ steps.name.outputs.value }}.apk
+          keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.value }}
+          path: ${{ steps.name.outputs.value }}.apk
+          if-no-files-found: error
+          retention-days: 30

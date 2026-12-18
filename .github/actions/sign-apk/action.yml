@@ -1,0 +1,52 @@
+name: 签名 APK
+description: 用 release 环境里的密钥给 Gradle 打出的未签名 APK 签名，并核对签名证书的指纹。签名只用 apksigner，密钥不经过 Gradle。
+
+inputs:
+  unsigned-apk:
+    description: 未签名的 APK
+    required: true
+  output:
+    description: 签好名的 APK 存到哪里
+    required: true
+  keystore-base64:
+    description: 密钥库文件的 base64（secrets.KOI_SIGNING_KEYSTORE_BASE64）
+    required: true
+  store-password:
+    description: 密钥库密码（secrets.KOI_SIGNING_STORE_PASSWORD）
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: 签名并核对证书
+      shell: bash
+      env:
+        KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
+        KOI_KS_PASS: ${{ inputs.store-password }}
+        UNSIGNED_APK: ${{ inputs.unsigned-apk }}
+        OUTPUT_APK: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KOI_KS_PASS" ]; then
+          echo "::error::拿不到签名密钥：这个任务要在 release 环境里运行，环境里要有 KOI_SIGNING_KEYSTORE_BASE64 和 KOI_SIGNING_STORE_PASSWORD"
+          exit 1
+        fi
+
+        keystore="$RUNNER_TEMP/koi-release.jks"
+        trap 'rm -f "$keystore"' EXIT
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+
+        apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+        "$apksigner" sign --ks "$keystore" --ks-key-alias koi --ks-pass env:KOI_KS_PASS \
+          --out "$OUTPUT_APK" "$UNSIGNED_APK"
+        rm -f "$keystore"
+
+        # 本项目签名证书的 SHA-256 指纹
+        expected=80a60edb441a4e9c2c11ce0fc7bde50a08a4656c0f005208593b5a81c59b8a96
+        "$apksigner" verify "$OUTPUT_APK"
+        actual=$("$apksigner" verify --print-certs "$OUTPUT_APK" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+        if [ "$actual" != "$expected" ]; then
+          echo "::error::APK 的签名证书不对：$actual"
+          exit 1
+        fi
+        echo "已签名：$OUTPUT_APK"
