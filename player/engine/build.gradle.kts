@@ -12,6 +12,7 @@ dependencies {
     api(projects.core.fonts)
     api(libs.media3.exoplayer)
     implementation(libs.ass.media)
+    implementation(libs.ass.kt)
 
     testImplementation(libs.junit)
 }

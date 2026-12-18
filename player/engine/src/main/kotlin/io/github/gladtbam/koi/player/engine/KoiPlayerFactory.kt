@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.Util
@@ -25,6 +26,9 @@ class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
 ) {
+    /** 调试版把字幕层每帧的耗时定期写进日志。 */
+    private val isDebuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
     fun warmUp() {
         SubtitleFonts.prepare(context)
@@ -36,7 +40,7 @@ class KoiPlayerFactory(
      */
     fun create(httpHeaders: Map<String, String> = emptyMap(), subtitleVariant: CjkVariant? = null): KoiPlayback {
         SubtitleFonts.ensureConfigured(context, subtitleVariant ?: BundledFonts.defaultVariant(context))
-        // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；libass 在自己的线程上画字幕
+        // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
         val assParserFactory = AssSubtitleParserFactory(assHandler)
 
@@ -76,7 +80,7 @@ class KoiPlayerFactory(
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
         assHandler.init(player)
-        return KoiPlayback(player, assHandler)
+        return KoiPlayback(player, assHandler, logSubtitleStats = isDebuggable)
     }
 
     /**
