@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +44,20 @@ class DataStorePlaybackSettingsRepositoryTest {
 
         val second = Job()
         assertFalse(repository(CoroutineScope(coroutineContext + second)).settings.first().autoFrameRate)
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun secondaryPositionIsSavedAndOlderFilesReadAsAvoid() = runTest {
+        val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
+        assertEquals(SecondarySubtitlePosition.AVOID, older.secondarySubtitlePosition)
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).setSecondarySubtitlePosition(SecondarySubtitlePosition.TOP)
+        first.cancelAndJoin()
+
+        val second = Job()
+        val reopened = repository(CoroutineScope(coroutineContext + second)).settings.first()
+        assertEquals(SecondarySubtitlePosition.TOP, reopened.secondarySubtitlePosition)
         second.cancelAndJoin()
     }
 

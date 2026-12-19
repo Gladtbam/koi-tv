@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlayer
@@ -99,6 +100,8 @@ class PlaybackDiagnostics internal constructor(
     private val overlayStats: OverlayFrameStats,
     private val fontLog: AssFontLog?,
     private val deviceTier: DeviceTier,
+    /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
+    private val currentTracks: () -> Tracks,
 ) {
     private var videoDecoder: String? = null
     private var audioDecoder: String? = null
@@ -208,7 +211,7 @@ class PlaybackDiagnostics internal constructor(
     }
 
     private fun subtitle(): SubtitleDiagnostics? {
-        val format = player.currentTracks.groups
+        val format = currentTracks().groups
             .firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
             ?.let { group -> (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat) }
             ?: return null

@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,8 @@ data class SettingsUiState(
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
+    /** 同时显示两条字幕时第二条放在哪。 */
+    val secondarySubtitlePosition: SecondarySubtitlePosition = PlaybackSettings().secondarySubtitlePosition,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -76,6 +79,7 @@ class SettingsViewModel @Inject constructor(
             signingOut = signingOut,
             autoFrameRate = settings.autoFrameRate,
             defaultQuality = settings.defaultQuality,
+            secondarySubtitlePosition = settings.secondarySubtitlePosition,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -85,6 +89,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDefaultQuality(quality: StreamQuality) {
         viewModelScope.launch { playbackSettings.setDefaultQuality(quality) }
+    }
+
+    fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
+        viewModelScope.launch { playbackSettings.setSecondarySubtitlePosition(position) }
     }
 
     fun switchTo(key: String) {

@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.player.engine
 
+import androidx.media3.common.Format
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -45,7 +47,26 @@ internal class SubtitleDelay {
 internal class DelayedTextRenderer(
     renderer: Renderer,
     private val delay: SubtitleDelay,
+    /** 不为 null 时对选轨报这个轨道类型，见 [KoiTrackSelector]。 */
+    private val trackType: Int? = null,
 ) : ForwardingRenderer(renderer) {
+
+    private val capabilities: RendererCapabilities? = trackType?.let { type ->
+        val delegate = renderer.capabilities
+        object : RendererCapabilities by delegate {
+            override fun getTrackType(): Int = type
+
+            override fun getName(): String = SECONDARY_NAME
+
+            override fun supportsFormat(format: Format): Int = delegate.supportsFormat(format)
+        }
+    }
+
+    override fun getTrackType(): Int = trackType ?: super.getTrackType()
+
+    override fun getName(): String = if (trackType != null) SECONDARY_NAME else super.getName()
+
+    override fun getCapabilities(): RendererCapabilities = capabilities ?: super.getCapabilities()
 
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
         super.render(positionUs - delay.delayUs, elapsedRealtimeUs)
@@ -53,5 +74,9 @@ internal class DelayedTextRenderer(
 
     override fun resetPosition(positionUs: Long, sampleStreamIsResetToKeyFrame: Boolean) {
         super.resetPosition(positionUs - delay.delayUs, sampleStreamIsResetToKeyFrame)
+    }
+
+    private companion object {
+        const val SECONDARY_NAME = "KoiSecondaryTextRenderer"
     }
 }

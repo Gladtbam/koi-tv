@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.GlUtil
 import io.github.peerless2012.ass.AssRender
 import io.github.peerless2012.ass.AssTexType
+import io.github.peerless2012.ass.AssTrack
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
@@ -36,6 +37,8 @@ internal class AssPrerenderer(
     private val debugLoadFile: File?,
     /** 按视频帧画字幕时，取这一帧的时间减去延迟。 */
     private val subtitleDelay: SubtitleDelay,
+    /** 第二条字幕：是 ASS 时在这里一起画，两条的位置在这里摆好。 */
+    private val secondary: SecondarySubtitles,
     private val onFrameReady: () -> Unit,
 ) : Thread("KoiAssPrerender") {
 
@@ -88,6 +91,16 @@ internal class AssPrerenderer(
 
     /** libass 上一次输出的那一帧，它说"没变"时就是这一帧。不确定时为 null。 */
     private var libassLast: SubtitleFrame? = null
+
+    /** 第二个 libass 渲染器上一次输出的那一帧，和它正在画的轨道。 */
+    private var secondaryLast: SubtitleFrame? = null
+    private var secondaryTrack: AssTrack? = null
+
+    /** 上一次拼好的帧和拼它用的材料：材料没变时还给同一个对象，显示线程就不用重画。 */
+    private var composedLast: SubtitleFrame? = null
+    private var composedKey: ComposeKey? = null
+
+    private data class ComposeKey(val primary: SubtitleFrame, val secondary: SubtitleFrame, val shifts: SubtitleShifts)
     private var debugExtraMs = 0
     private var nextDebugCheckNs = 0L
 
@@ -156,6 +169,8 @@ internal class AssPrerenderer(
                 queue.clear()
             }
             setLibassLast(null)
+            setSecondaryLast(null)
+            setComposed(null, null)
             releaseGl()
             // 显示线程可能还在等，让它拿到空帧
             onFrameReady()
@@ -226,6 +241,20 @@ internal class AssPrerenderer(
     }
 
     private fun renderWithLibass(ptsUs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
+        // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
+        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.delayUs, 1000L)
+        val primary = renderPrimary(timeMs, frameWidth, frameHeight)
+        if (!secondary.isActive) {
+            setSecondaryLast(null)
+            setComposed(null, null)
+            return primary
+        }
+        val second = renderSecondary(timeMs, frameWidth, frameHeight)
+        return place(primary, second, frameHeight)
+    }
+
+    /** 第一条字幕（libass-android 选中的那条），引用交给调用方。 */
+    private fun renderPrimary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
         val render = assHandler.render
         if (render == null) {
             setLibassLast(null)
@@ -233,8 +262,6 @@ internal class AssPrerenderer(
         }
         // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
         render.setFrameSize(frameWidth, frameHeight)
-        // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
-        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.delayUs, 1000L)
         var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
@@ -257,6 +284,93 @@ internal class AssPrerenderer(
                 frame
             }
         }
+    }
+
+    /**
+     * 第二条字幕是 ASS 时用第二个 libass 渲染器画，引用交给调用方。外挂字幕选中后才读，读到之前是空帧。
+     * 和 [renderPrimary] 一样，libass 说"没变"时沿用上一次的结果。
+     */
+    private fun renderSecondary(timeMs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
+        val track = secondary.assTrack()
+        if (track == null) {
+            setSecondaryLast(null)
+            return SubtitleFrame.EMPTY
+        }
+        return secondary.withRender { render ->
+            if (track !== secondaryTrack) {
+                render.setTrack(track)
+                secondaryTrack = track
+                setSecondaryLast(null)
+            }
+            // 第二条按第一条同样的视频尺寸和排版尺寸画，两条的字才一样大、位置对得上
+            val videoSize = assHandler.videoSize
+            if (videoSize.width > 0 && videoSize.height > 0) render.setStorageSize(videoSize.width, videoSize.height)
+            render.setFrameSize(frameWidth, frameHeight)
+            var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+            if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
+                invalidate(render, frameWidth, frameHeight)
+                assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
+            }
+            when {
+                assFrame == null -> {
+                    setSecondaryLast(null)
+                    SubtitleFrame.EMPTY
+                }
+                assFrame.changed == 0 -> secondaryLast?.also { it.retain() } ?: SubtitleFrame.EMPTY
+                else -> {
+                    val frame = SubtitleFrame.from(assFrame, frameWidth, frameHeight, texType, uploadBitmaps = hasGl)
+                    if (hasGl && frame !== SubtitleFrame.EMPTY) GLES20.glFinish()
+                    setSecondaryLast(frame)
+                    frame
+                }
+            }
+        } ?: SubtitleFrame.EMPTY
+    }
+
+    /**
+     * 按 [SecondarySubtitles.position] 摆两条字幕，拼成一帧；接管 [primary] 和 [second] 的引用。
+     * 有一条是 Media3 画的（SRT、PGS 等）时，用界面交来的它的范围来算；挪它由界面去挪。
+     */
+    private fun place(primary: SubtitleFrame, second: SubtitleFrame, frameHeight: Int): SubtitleFrame {
+        val libass = SubtitleLayouts(primary.layout, second.layout)
+        val cues = secondary.cueLayouts
+        val shifts = SubtitlePlacement.shifts(libass.primary.union(cues.primary), libass.secondary.union(cues.secondary), secondary.position)
+        val key = ComposeKey(primary, second, shifts)
+        val last = composedLast
+        val result = if (last != null && key == composedKey) {
+            last.also { it.retain() }
+        } else {
+            val composed = SubtitleFrame.compose(
+                listOf(
+                    SubtitleFrame.Part(primary, pixels(shifts.primaryTop, frameHeight), pixels(shifts.primaryBottom, frameHeight)),
+                    SubtitleFrame.Part(second, pixels(shifts.secondaryTop, frameHeight), pixels(shifts.secondaryBottom, frameHeight)),
+                ),
+                libass,
+            )
+            setComposed(composed, key)
+            composed
+        }
+        primary.release()
+        second.release()
+        return result
+    }
+
+    private fun pixels(fraction: Float, frameHeight: Int): Int = (fraction * frameHeight).roundToInt()
+
+    private fun setSecondaryLast(frame: SubtitleFrame?) {
+        if (frame === secondaryLast) return
+        frame?.retain()
+        secondaryLast?.release()
+        secondaryLast = frame
+    }
+
+    private fun setComposed(frame: SubtitleFrame?, key: ComposeKey?) {
+        if (frame !== composedLast) {
+            frame?.retain()
+            composedLast?.release()
+            composedLast = frame
+        }
+        composedKey = key
     }
 
     /** 改一次帧尺寸再改回来，libass 会重新配置，下一帧一定给出完整的图片。字形缓存也会清空，只在需要时用。 */

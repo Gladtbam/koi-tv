@@ -12,6 +12,16 @@
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源的帧率切换，24 帧的电影和动画播放更流畅。切换时电视可能黑屏一两秒</string>
     <string name="settings_default_quality">默认画质</string>
+    <string name="settings_secondary_subtitle_position">第二条字幕位置</string>
+    <string name="settings_secondary_subtitle_position_detail">在播放中的“字幕”里选了第二条字幕时用。ASS 字幕保留自己的样式，只上下挪动</string>
+    <string name="secondary_position_avoid">原位置</string>
+    <string name="secondary_position_avoid_detail">按字幕自己的位置显示，会挡住第一条时挪到它上方</string>
+    <string name="secondary_position_above">第一条上方</string>
+    <string name="secondary_position_above_detail">紧贴在第一条字幕上方</string>
+    <string name="secondary_position_below">第一条下方</string>
+    <string name="secondary_position_below_detail">第二条在最下面，第一条挪到它上方</string>
+    <string name="secondary_position_top">画面顶部</string>
+    <string name="secondary_position_top_detail">第二条的对白挪到画面最上面</string>
     <string name="settings_default_quality_detail">开始播放时用的画质，播放中可以在“画质”里换。原文件超过选的画质时由服务器转码，网络慢或在外面看时用</string>
     <string name="settings_fonts">字幕字体</string>
     <string name="settings_fonts_detail">从手机或电脑导入字体，查看服务器的后备字体</string>

@@ -38,6 +38,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -70,6 +71,7 @@ fun SettingsScreen(
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onDefaultQualityChange = viewModel::setDefaultQuality,
+        onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
         onOpenFonts = onOpenFonts,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
@@ -85,6 +87,7 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
+    onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
     onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
@@ -146,6 +149,24 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "quality/${quality.name}"),
+                )
+            }
+            item {
+                SubsectionTitle(
+                    stringResource(R.string.settings_secondary_subtitle_position),
+                    stringResource(R.string.settings_secondary_subtitle_position_detail),
+                )
+            }
+            items(SecondarySubtitlePosition.entries, key = { "secondary/${it.name}" }) { position ->
+                val (headline, supporting) = secondaryPositionText(position)
+                TrackListItem(
+                    headline = stringResource(headline),
+                    supporting = stringResource(supporting),
+                    selected = position == uiState.secondarySubtitlePosition,
+                    onClick = { onSecondarySubtitlePositionChange(position) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "secondary/${position.name}"),
                 )
             }
             item {
@@ -302,6 +323,14 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+/** 第二条字幕位置的名称和说明。 */
+private fun secondaryPositionText(position: SecondarySubtitlePosition): Pair<Int, Int> = when (position) {
+    SecondarySubtitlePosition.AVOID -> R.string.secondary_position_avoid to R.string.secondary_position_avoid_detail
+    SecondarySubtitlePosition.ABOVE -> R.string.secondary_position_above to R.string.secondary_position_above_detail
+    SecondarySubtitlePosition.BELOW -> R.string.secondary_position_below to R.string.secondary_position_below_detail
+    SecondarySubtitlePosition.TOP -> R.string.secondary_position_top to R.string.secondary_position_top_detail
+}
+
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsPreview() {
@@ -319,6 +348,7 @@ private fun SettingsPreview() {
             onSignOut = {},
             onAutoFrameRateChange = {},
             onDefaultQualityChange = {},
+            onSecondarySubtitlePositionChange = {},
             onOpenFonts = {},
             onOpenLicenses = {},
         )

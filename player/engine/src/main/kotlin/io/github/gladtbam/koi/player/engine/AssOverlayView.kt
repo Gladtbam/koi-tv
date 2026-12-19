@@ -31,6 +31,7 @@ internal class AssOverlayView(
     private val logStats: Boolean,
     private val debugLoadFile: File?,
     private val subtitleDelay: SubtitleDelay,
+    private val secondary: SecondarySubtitles,
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
     @Volatile
@@ -50,6 +51,9 @@ internal class AssOverlayView(
 
     /** 改了字幕延迟：提前画好的都作废，暂停时也按新的时间重画。 */
     private val delayListener: () -> Unit = { renderer?.requestRedraw() }
+
+    /** 换了第二条字幕、它的位置，或者界面画的字幕挪了地方：同样重画。 */
+    private val secondaryListener: () -> Unit = { renderer?.requestRedraw() }
 
     /** 播放器的状态只能在主线程上读，定期把缓冲到的位置告诉渲染线程。 */
     private val bufferedPositionPoller = object : Runnable {
@@ -71,12 +75,14 @@ internal class AssOverlayView(
         player.setVideoFrameMetadataListener(frameListener)
         player.addListener(playerListener)
         subtitleDelay.addListener(delayListener)
+        secondary.addListener(secondaryListener)
         post(bufferedPositionPoller)
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(bufferedPositionPoller)
         subtitleDelay.removeListener(delayListener)
+        secondary.removeListener(secondaryListener)
         player.clearVideoFrameMetadataListener(frameListener)
         player.removeListener(playerListener)
         super.onDetachedFromWindow()
@@ -94,7 +100,7 @@ internal class AssOverlayView(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, stats, logStats, debugLoadFile, subtitleDelay)
+        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, stats, logStats, debugLoadFile, subtitleDelay, secondary)
             .also { it.start() }
         publishBufferedPosition()
     }

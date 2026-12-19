@@ -48,18 +48,24 @@ class DataStorePlaybackMemoryRepositoryTest {
 
     @Test
     fun `音轨和字幕分开记，互不覆盖，重新打开还在`() = runTest {
+        val english = SubtitleTrackTraits(language = "eng", title = "English", codec = "PGSSUB")
         val first = Job()
         repository(first).apply {
             rememberAudio(session(), "series", japanese)
             rememberSubtitle(session(), "series", simplified)
+            rememberSecondarySubtitle(session(), "series", english)
         }
         first.cancelAndJoin()
 
         val second = Job()
+        val reopened = repository(second)
         assertEquals(
-            TrackPreference(audio = japanese, subtitle = simplified),
-            repository(second).trackPreference(session(), "series"),
+            TrackPreference(audio = japanese, subtitle = simplified, secondarySubtitle = english),
+            reopened.trackPreference(session(), "series"),
         )
+        // 不要第二条了：只清掉第二条
+        reopened.rememberSecondarySubtitle(session(), "series", null)
+        assertEquals(TrackPreference(audio = japanese, subtitle = simplified), reopened.trackPreference(session(), "series"))
         second.cancelAndJoin()
     }
 

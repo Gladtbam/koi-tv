@@ -2,8 +2,14 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.view.View
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Tracks
+import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.peerless2012.ass.media.AssHandler
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 
 /** 一次播放用的播放器，以及它的 ASS 字幕渲染。用完调用 [release]。 */
@@ -18,11 +24,22 @@ class KoiPlayback internal constructor(
     fontLog: AssFontLog?,
     deviceTier: DeviceTier,
     private val subtitleDelay: SubtitleDelay,
+    private val trackSelector: KoiTrackSelector,
+    private val secondary: SecondarySubtitles,
 ) {
     private val overlayStats = OverlayFrameStats()
 
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
-    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier)
+    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier) {
+        primaryTracks(player.currentTracks)
+    }
+
+    /**
+     * [tracks] 里去掉第二条字幕的选中标记：播放器把同时显示的两条字幕都标成选中，
+     * 认"当前字幕"时只该看第一条。在主线程上调用。
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun primaryTracks(tracks: Tracks): Tracks = trackSelector.withoutSecondary(tracks, player.trackSelectionParameters)
 
     /**
      * 叠在视频上的 ASS 字幕层，每次调用都新建一个，同一时间只能有一个在界面上。
@@ -38,7 +55,36 @@ class KoiPlayback internal constructor(
         logSubtitleStats,
         subtitleDebugLoadFile,
         subtitleDelay,
+        secondary,
     )
+
+    /**
+     * 同时显示的第二条字幕；null 时只显示第一条。在主线程上调用，[track] 要是当前片子里的字幕轨，并且不是第一条。
+     * ASS 由 libass 按原样式画在字幕层里，其余格式的字幕从 [secondarySubtitleCues] 出来，由界面去画。
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun selectSecondarySubtitle(track: PlayerTrack?) {
+        val group = track?.let { player.currentTracks.groups.getOrNull(it.groupIndex) }
+        val format = group?.getTrackFormat(0)
+        val isAss = format != null && (format.sampleMimeType == MimeTypes.TEXT_SSA || format.codecs == MimeTypes.TEXT_SSA)
+        // ASS 也交给第二个字幕渲染器：外挂的 ASS 要有渲染器选中才会下载，下载后交给 libass，渲染器本身不出字幕
+        trackSelector.setSecondaryTextGroup(group?.mediaTrackGroup)
+        secondary.select(active = group != null, assFormatId = if (isAss) format?.id else null)
+    }
+
+    /** 第二条字幕放在哪，见 [SecondarySubtitlePosition]。在主线程上设置。 */
+    var secondarySubtitlePosition: SecondarySubtitlePosition
+        get() = secondary.position
+        set(value) = secondary.setPosition(value)
+
+    /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
+    val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues
+
+    /** 字幕层里 libass 画的两条字幕此刻没挪之前的范围，界面摆它画的字幕时要避开。 */
+    val libassSubtitleLayouts: StateFlow<SubtitleLayouts> get() = secondary.libassLayouts
+
+    /** 界面画的两条字幕（SRT、PGS 等）没挪之前的范围，libass 画的字幕按它避开。在主线程上设置。 */
+    fun setCueSubtitleLayouts(layouts: SubtitleLayouts) = secondary.setCueLayouts(layouts)
 
     /**
      * 字幕相对视频的延迟，正数让字幕晚出现，负数让字幕早出现，所有字幕都按它错开。
@@ -60,6 +106,7 @@ class KoiPlayback internal constructor(
         diagnostics.release()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
+        secondary.release()
         assHandler.release()
     }
 }

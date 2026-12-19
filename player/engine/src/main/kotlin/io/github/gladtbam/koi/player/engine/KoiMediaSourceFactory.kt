@@ -20,7 +20,6 @@ import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.peerless2012.ass.media.AssHandler
-import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 
 /**
  * 视频交给 [DefaultMediaSourceFactory]，外挂字幕自己处理：先看下载到的文件开头是什么格式。
@@ -39,7 +38,7 @@ internal class KoiMediaSourceFactory(
     videoDataSourceFactory: DataSource.Factory,
     private val subtitleDataSourceFactory: DataSource.Factory,
     extractorsFactory: ExtractorsFactory,
-    private val subtitleParserFactory: AssSubtitleParserFactory,
+    private val subtitleParserFactory: SubtitleParser.Factory,
     private val assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val beforeSubtitleLoad: () -> Unit = {},

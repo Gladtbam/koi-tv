@@ -100,6 +100,22 @@ class TrackPreferenceTest {
     }
 
     @Test
+    fun `第二条字幕按记下的找，不和第一条重复`() {
+        val next = version(
+            subtitles = listOf(subtitle(2, "chi", "简体中文"), subtitle(3, "chi", "繁體中文"), subtitle(4, "eng", "English", codec = "PGSSUB")),
+        )
+        val english = TrackPreference(secondarySubtitle = subtitle(7, "eng", "English", codec = "PGSSUB").traits())
+        assertEquals(4, english.secondarySubtitleIn(next, primary = 2))
+        // 记下的第二条和这一集的第一条是同一条：换成同语言里最像的另一条
+        val simplified = TrackPreference(secondarySubtitle = subtitle(5, "chi", "简体中文").traits())
+        assertEquals(3, simplified.secondarySubtitleIn(next, primary = 2))
+        assertNull(english.secondarySubtitleIn(next, primary = 4))
+        // 关着字幕时没有第二条
+        assertNull(english.secondarySubtitleIn(next, primary = null))
+        assertNull(TrackPreference().secondarySubtitleIn(next, primary = 2))
+    }
+
+    @Test
     fun `选了字幕就不再是关着，选了关闭就忘掉原来的字幕`() {
         val chinese = subtitle(3, "chi").traits()
         val off = TrackPreference(subtitlesOff = true).withSubtitle(chinese)

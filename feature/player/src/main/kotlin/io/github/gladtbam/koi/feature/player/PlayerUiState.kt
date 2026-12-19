@@ -32,6 +32,8 @@ sealed interface PlayerUiState {
         val selectedAudio: Int? = null,
         /** 当前字幕的服务器序号；null 表示没有显示字幕。 */
         val selectedSubtitle: Int? = null,
+        /** 同时显示的第二条字幕的服务器序号；null 表示只显示一条。 */
+        val selectedSecondarySubtitle: Int? = null,
         /** 播放中出错；可以从出错的位置重试。 */
         val error: PlayerError? = null,
         /** 这一集播完了，正在倒数自动播放下一集。 */

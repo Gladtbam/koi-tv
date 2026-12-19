@@ -25,7 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,6 +83,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.episodeCode
@@ -89,6 +93,8 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
+import io.github.gladtbam.koi.player.engine.SubtitleLayouts
+import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -144,6 +150,7 @@ fun PlayerScreen(
                             diagnostics = it.diagnostics,
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
+                            onSelectSecondarySubtitle = viewModel::selectSecondarySubtitle,
                             onSubtitleDelayChange = viewModel::setSubtitleDelay,
                             onSelectQuality = viewModel::selectQuality,
                             onRetry = viewModel::retry,
@@ -187,6 +194,8 @@ private fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modif
 /**
  * 视频和字幕。字幕层和视频画面一样大，字幕的位置才和画面对得上；
  * 只有 16:9 高清画布的图形字幕铺在整个屏幕上，见 [BitmapSubtitleLayout]。
+ *
+ * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -194,11 +203,23 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
     val player = playback.player
     val presentationState = rememberPresentationState(player)
     val cues by rememberCues(player)
-    val (fullFrameCues, videoCues) = remember(cues) { cues.partition { it.isOnFullFrameCanvas() } }
+    val secondaryCues by playback.secondarySubtitleCues.collectAsState()
+    val libassLayouts = playback.libassSubtitleLayouts.collectAsState()
+    // 没有 Media3 画的字幕时，libass 字幕挪来挪去和这里无关，不用跟着重组
+    val libass by remember {
+        derivedStateOf { if (cues.isEmpty() && secondaryCues.isEmpty()) SubtitleLayouts.EMPTY else libassLayouts.value }
+    }
+    var screenSize by remember { mutableStateOf(IntSize.Zero) }
+    var videoSize by remember { mutableStateOf(IntSize.Zero) }
+    val placed = remember(cues, secondaryCues, libass, screenSize, videoSize) {
+        placeCues(cues, secondaryCues, libass, playback.secondarySubtitlePosition, screenSize, videoSize)
+    }
+    SideEffect { playback.setCueSubtitleLayouts(placed.layouts) }
     Box(
         modifier = Modifier
             .align(Alignment.Center)
-            .resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp),
+            .resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
+            .onSizeChanged { videoSize = it },
     ) {
         // SurfaceView 让视频直接交给硬件合成，不经过界面绘制，低端设备上最省
         PlayerSurface(player = player, modifier = Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
@@ -207,13 +228,51 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
         }
         SubtitleLayer(
             playback = playback,
-            cues = videoCues,
+            cues = placed.video,
             subtitleVariant = subtitleVariant,
             modifier = Modifier.fillMaxSize(),
         )
     }
     // 画在视频那一层后面：libass 字幕层在窗口上挖的洞只清掉画在它之前的内容
-    FullFrameBitmapSubtitles(cues = fullFrameCues, modifier = Modifier.fillMaxSize())
+    FullFrameBitmapSubtitles(cues = placed.fullFrame, modifier = Modifier.fillMaxSize().onSizeChanged { screenSize = it })
+}
+
+/** 摆好的 Media3 字幕：画在视频上的、画在整个屏幕上的，以及它们没挪之前在视频画面上的范围。 */
+private class PlacedCues(val video: List<Cue>, val fullFrame: List<Cue>, val layouts: SubtitleLayouts)
+
+/**
+ * 第一条字幕 [primary]、第二条 [secondary]（都是 Media3 画的），和 libass 画的 [libass] 一起按 [position] 摆。
+ * 16:9 画布的图形字幕先换算到屏幕上（[screen]），再按视频画面（[video]）的位置来比。
+ */
+@OptIn(UnstableApi::class)
+private fun placeCues(
+    primary: List<Cue>,
+    secondary: List<Cue>,
+    libass: SubtitleLayouts,
+    position: SecondarySubtitlePosition,
+    screen: IntSize,
+    video: IntSize,
+): PlacedCues {
+    val screenLayer = CueLayer.screen(video.height.toFloat(), screen.height.toFloat())
+    fun split(cues: List<Cue>): Pair<List<Cue>, List<Cue>> {
+        val (fullFrame, inVideo) = cues.partition { it.isOnFullFrameCanvas() }
+        val fitted = if (screen == IntSize.Zero) emptyList() else fullFrame.map { it.fittedToFullFrame(screen.width, screen.height) }
+        return inVideo to fitted
+    }
+    val (primaryVideo, primaryScreen) = split(primary)
+    val (secondaryVideo, secondaryScreen) = split(secondary)
+    val layouts = SubtitleLayouts(
+        primary = cueLayout(listOf(primaryVideo to CueLayer.VIDEO, primaryScreen to screenLayer)),
+        secondary = cueLayout(listOf(secondaryVideo to CueLayer.VIDEO, secondaryScreen to screenLayer)),
+    )
+    val shifts = SubtitlePlacement.shifts(layouts.primary.union(libass.primary), layouts.secondary.union(libass.secondary), position)
+    return PlacedCues(
+        video = primaryVideo.shifted(CueLayer.VIDEO, shifts.primaryTop, shifts.primaryBottom) +
+            secondaryVideo.shifted(CueLayer.VIDEO, shifts.secondaryTop, shifts.secondaryBottom),
+        fullFrame = primaryScreen.shifted(screenLayer, shifts.primaryTop, shifts.primaryBottom) +
+            secondaryScreen.shifted(screenLayer, shifts.secondaryTop, shifts.secondaryBottom),
+        layouts = layouts,
+    )
 }
 
 @Composable
@@ -231,17 +290,14 @@ private fun rememberCues(player: Player): State<List<Cue>> {
     return cues
 }
 
-/** 16:9 高清画布的图形字幕，画布按比例铺在整个屏幕上，见 [BitmapSubtitleLayout]。 */
+/** 16:9 高清画布的图形字幕，已经按比例换算到整个屏幕上，见 [BitmapSubtitleLayout]。 */
 @OptIn(UnstableApi::class)
 @Composable
 private fun FullFrameBitmapSubtitles(cues: List<Cue>, modifier: Modifier = Modifier) {
-    var size by remember { mutableStateOf(IntSize.Zero) }
     AndroidView(
         factory = { SubtitleView(it) },
-        update = { view ->
-            view.setCues(if (size == IntSize.Zero) emptyList() else cues.map { it.fittedToFullFrame(size.width, size.height) })
-        },
-        modifier = modifier.onSizeChanged { size = it },
+        update = { view -> view.setCues(cues) },
+        modifier = modifier,
     )
 }
 
@@ -303,6 +359,7 @@ private fun BoxScope.PlaybackContent(
     diagnostics: PlaybackDiagnostics,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
+    onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
     onRetry: () -> Unit,
@@ -600,6 +657,7 @@ private fun BoxScope.PlaybackContent(
                 state = state,
                 onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
+                onSelectSecondarySubtitle = onSelectSecondarySubtitle,
                 onSubtitleDelayChange = onSubtitleDelayChange,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )

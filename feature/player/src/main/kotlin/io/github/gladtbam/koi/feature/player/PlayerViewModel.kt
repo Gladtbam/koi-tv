@@ -19,12 +19,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.audioIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitleIn
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
@@ -169,6 +171,12 @@ class PlayerViewModel @AssistedInject constructor(
     private var initialTracksApplied = false
     private var wantedAudio: Int? = null
     private var wantedSubtitle: Int? = null
+
+    /** 想要的第二条字幕，和 [wantedSubtitle] 一样等文件头读出来后再设上。 */
+    private var wantedSecondary: Int? = null
+
+    /** 第二条字幕放在哪，开始播放时从设置里读。 */
+    private var secondaryPosition = PlaybackSettings().secondarySubtitlePosition
     private var progressJob: Job? = null
 
     /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
@@ -303,6 +311,7 @@ class PlayerViewModel @AssistedInject constructor(
             (_uiState.value as? PlayerUiState.Ready)?.let {
                 wantedAudio = it.selectedAudio
                 wantedSubtitle = it.selectedSubtitle
+                wantedSecondary = it.selectedSecondarySubtitle
             }
         }
         old.player.removeListener(listener)
@@ -349,10 +358,18 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /** [index] 为 null 时关闭字幕。 */
+    /** [index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
     fun selectSubtitle(index: Int?) {
         rememberSubtitle(index)
         applySubtitle(index)
+        val secondary = (_uiState.value as? PlayerUiState.Ready)?.selectedSecondarySubtitle
+        if (secondary != null && (index == null || index == secondary)) selectSecondarySubtitle(null)
+    }
+
+    /** 同时显示的第二条字幕，[index] 为 null 时只显示一条。按剧记下。 */
+    fun selectSecondarySubtitle(index: Int?) {
+        rememberSecondarySubtitle(index)
+        applySecondary(index)
     }
 
     /**
@@ -390,6 +407,13 @@ class PlayerViewModel @AssistedInject constructor(
         val group = preferenceGroup ?: return
         val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
         applicationScope.launch { playbackMemory.rememberSubtitle(session, group, track?.traits()) }
+    }
+
+    private fun rememberSecondarySubtitle(index: Int?) {
+        val session = session ?: return
+        val group = preferenceGroup ?: return
+        val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
+        applicationScope.launch { playbackMemory.rememberSecondarySubtitle(session, group, track?.traits()) }
     }
 
     /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
@@ -535,6 +559,8 @@ class PlayerViewModel @AssistedInject constructor(
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
+        // 第二条字幕：自动播放下一集时照上一集，否则按这部剧记下的
+        wantedSecondary = (carry ?: playbackMemory.trackPreference(session, group))?.secondarySubtitleIn(version, wantedSubtitle)
         delaySaveJob = null
         subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id)
 
@@ -543,6 +569,7 @@ class PlayerViewModel @AssistedInject constructor(
         transcodeError = null
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
+        secondaryPosition = settings.secondarySubtitlePosition
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
             is SourceChoice.Failed -> when (result.error) {
@@ -666,7 +693,9 @@ class PlayerViewModel @AssistedInject constructor(
         val version = version ?: return
         val itemId = itemId ?: return
         val position = exoPlayer?.currentPosition ?: target.startPositionMillis
-        val subtitle = if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedSubtitle else wantedSubtitle
+        val ready = _uiState.value as? PlayerUiState.Ready
+        val subtitle = if (initialTracksApplied) ready?.selectedSubtitle else wantedSubtitle
+        val secondary = if (initialTracksApplied) ready?.selectedSecondarySubtitle else wantedSecondary
         // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
         val carriedFonts = _playback.value?.loadedFonts().orEmpty()
         updateReady { it.copy(isBuffering = true) }
@@ -677,6 +706,7 @@ class PlayerViewModel @AssistedInject constructor(
                     releaseCurrent()
                     wantedAudio = audioIndex
                     wantedSubtitle = subtitle
+                    wantedSecondary = secondary
                     useSource(result)
                     startPlayer(result.source, itemId, position, carriedFonts)
                     updateReady { it.copy(error = null, serverStream = serverStreamInfo(result)) }
@@ -780,6 +810,7 @@ class PlayerViewModel @AssistedInject constructor(
             audio = version.audioTracks.firstOrNull { it.index == ready.selectedAudio }?.traits(),
             subtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.traits(),
             subtitlesOff = ready.selectedSubtitle == null && version.subtitleTracks.isNotEmpty(),
+            secondarySubtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSecondarySubtitle }?.traits(),
         )
     }
 
@@ -796,6 +827,7 @@ class PlayerViewModel @AssistedInject constructor(
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
         val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts, carriedFonts, session?.server?.id)
         playback.subtitleDelayMillis = subtitleDelayMillis
+        playback.secondarySubtitlePosition = secondaryPosition
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
@@ -833,11 +865,14 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         val layout = if (isServerStream) TrackLayout.ServerStream(source?.audioIndex) else TrackLayout.OriginalFile
-        trackMatch = TrackMatcher.match(version, tracks.toPlayerTracks(), layout)
+        // 第二条字幕也被播放器标成选中，认第一条时去掉它
+        val primaryTracks = _playback.value?.primaryTracks(tracks) ?: tracks
+        trackMatch = TrackMatcher.match(version, primaryTracks.toPlayerTracks(), layout)
         if (!initialTracksApplied) {
             initialTracksApplied = true
             applyAudio(wantedAudio)
             applySubtitle(wantedSubtitle)
+            applySecondary(wantedSecondary)
         }
         val before = _uiState.value as? PlayerUiState.Ready
         updateReady {
@@ -864,6 +899,14 @@ class PlayerViewModel @AssistedInject constructor(
     private fun applySubtitle(index: Int?) {
         val player = exoPlayer ?: return
         player.selectSubtitleTrack(index?.let { trackMatch.subtitles[it] }?.takeIf { it.supported })
+    }
+
+    /** 第二条字幕不能显示时就不显示。 */
+    private fun applySecondary(index: Int?) {
+        val playback = _playback.value ?: return
+        val track = index?.let { trackMatch.subtitles[it] }?.takeIf { it.supported }
+        playback.selectSecondarySubtitle(track)
+        updateReady { it.copy(selectedSecondarySubtitle = if (track != null) index else null) }
     }
 
     private fun onPlaybackError(error: PlaybackException) {

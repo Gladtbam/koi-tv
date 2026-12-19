@@ -26,6 +26,9 @@ interface PlaybackMemoryRepository {
     /** [subtitle] 为 null 表示选了关闭字幕。 */
     suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?)
 
+    /** 同时显示的第二条字幕，[subtitle] 为 null 表示不要第二条。 */
+    suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?)
+
     /** 这个文件（[itemId] 的 [versionId] 版本）调过的字幕延迟，没调过是 0。 */
     suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long
 
@@ -62,6 +65,9 @@ internal class DataStorePlaybackMemoryRepository(
 
     override suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
         updateTracks(session, group) { it.withSubtitle(subtitle) }
+
+    override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
+        updateTracks(session, group) { it.withSecondarySubtitle(subtitle) }
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long =
         dataStore.data.first().subtitleDelays[delayKey(session, itemId, versionId)]?.delayMillis ?: 0

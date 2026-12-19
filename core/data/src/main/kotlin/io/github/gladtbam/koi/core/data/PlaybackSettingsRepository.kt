@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import java.io.InputStream
 import java.io.OutputStream
@@ -19,6 +20,8 @@ data class PlaybackSettings(
     val autoFrameRate: Boolean = true,
     /** 开始播放时用的画质，播放中还可以换。 */
     val defaultQuality: StreamQuality = StreamQuality.AUTO,
+    /** 同时显示两条字幕时，第二条放在哪。 */
+    val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
 )
 
 interface PlaybackSettingsRepository {
@@ -27,6 +30,8 @@ interface PlaybackSettingsRepository {
     suspend fun setAutoFrameRate(enabled: Boolean)
 
     suspend fun setDefaultQuality(quality: StreamQuality)
+
+    suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
 }
 
 /** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
@@ -42,6 +47,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setDefaultQuality(quality: StreamQuality) {
         dataStore.updateData { it.copy(defaultQuality = quality) }
+    }
+
+    override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
+        dataStore.updateData { it.copy(secondarySubtitlePosition = position) }
     }
 }
 

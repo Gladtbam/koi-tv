@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -19,7 +23,6 @@ import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
-import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
 
@@ -81,11 +84,18 @@ class KoiPlayerFactory(
         // 换上 Koi 的 libass 消息回调，记下选字体的结果，播放信息里列出替代字体。要在渲染字幕之前装好，
         // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
         val fontLog = AssFontLog.install(assHandler.ass)
-        val assParserFactory = AssSubtitleParserFactory(assHandler)
+        val assParserFactory = KoiAssSubtitleParserFactory(assHandler)
         val subtitleDelay = SubtitleDelay()
+        val secondary = SecondarySubtitles(assHandler, assParserFactory)
+        val trackSelector = KoiTrackSelector(context)
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
-        val renderersFactory = KoiRenderersFactory(context, logVideoStats = isDebuggable, subtitleDelay = subtitleDelay)
+        val renderersFactory = KoiRenderersFactory(
+            context,
+            logVideoStats = isDebuggable,
+            subtitleDelay = subtitleDelay,
+            secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
+        )
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
             // 加一个把播放位置交给 libass 的渲染器
@@ -113,6 +123,7 @@ class KoiPlayerFactory(
 
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
+            .setTrackSelector(trackSelector)
             .setLoadControl(loadControl())
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(
@@ -127,6 +138,22 @@ class KoiPlayerFactory(
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
         assHandler.init(player)
+        // libass-android 按第一个选中的 ASS 轨道定当前字幕，第二条字幕也被播放器标成选中，
+        // 所以不让它直接听播放器，由这里转一手，轨道里去掉第二条。它听的就是下面这几个回调
+        player.removeListener(assHandler)
+        player.addListener(
+            object : Player.Listener {
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) =
+                    assHandler.onMediaItemTransition(mediaItem, reason)
+
+                override fun onTracksChanged(tracks: Tracks) =
+                    assHandler.onTracksChanged(trackSelector.withoutSecondary(tracks, player.trackSelectionParameters))
+
+                override fun onSurfaceSizeChanged(width: Int, height: Int) = assHandler.onSurfaceSizeChanged(width, height)
+
+                override fun onVideoSizeChanged(videoSize: VideoSize) = assHandler.onVideoSizeChanged(videoSize)
+            },
+        )
         if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
         return KoiPlayback(
             player = player,
@@ -140,6 +167,8 @@ class KoiPlayerFactory(
             fontLog = fontLog,
             deviceTier = deviceTier,
             subtitleDelay = subtitleDelay,
+            trackSelector = trackSelector,
+            secondary = secondary,
         )
     }
 

@@ -45,6 +45,7 @@ internal fun TrackPanel(
     state: PlayerUiState.Ready,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
+    onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -93,6 +94,28 @@ internal fun TrackPanel(
                 onClick = { onSelectSubtitle(option.track.index) },
                 modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier,
             )
+        }
+        // 第二条字幕：显示着字幕、还有别的字幕可选时才有
+        val secondaryOptions = state.subtitleOptions.filter { it.track.index != state.selectedSubtitle }
+        if (state.selectedSubtitle != null && secondaryOptions.isNotEmpty()) {
+            item(key = "secondary-title") { SectionTitle(stringResource(R.string.player_secondary_subtitles)) }
+            item(key = "secondary-off") {
+                TrackListItem(
+                    headline = stringResource(R.string.player_secondary_subtitles_off),
+                    supporting = null,
+                    selected = state.selectedSecondarySubtitle == null,
+                    onClick = { onSelectSecondarySubtitle(null) },
+                )
+            }
+            items(secondaryOptions, key = { "secondary/${it.track.index}" }) { option ->
+                OptionItem(
+                    text = subtitleTrackText(option.track),
+                    available = option.available,
+                    unavailableLabel = unavailable,
+                    selected = state.selectedSecondarySubtitle == option.track.index,
+                    onClick = { onSelectSecondarySubtitle(option.track.index) },
+                )
+            }
         }
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
         items(state.audioOptions, key = { "audio/${it.track.index}" }) { option ->

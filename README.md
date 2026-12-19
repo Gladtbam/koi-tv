@@ -29,12 +29,12 @@
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
 | `feature:library` | 媒体库页：分页浏览媒体库、合集和文件夹，按名称、添加时间或年份排序；按观看状态和类型筛选；按名称排序时右边有字母跳转栏，中文名按拼音首字母归类 |
 | `feature:login` | 连接服务器和登录页面 |
-| `feature:player` | 播放页：遥控器操作（数字键跳到片长的几成，频道键切换上一集、下一集）、执行手机遥控指令（播放、暂停、跳转、换集、换音轨和字幕、显示消息、停止）、控制栏、字幕和音轨面板、进度报告、自动播放下一集 |
+| `feature:player` | 播放页：遥控器操作（数字键跳到片长的几成，频道键切换上一集、下一集）、执行手机遥控指令（播放、暂停、跳转、换集、换音轨和字幕、显示消息、停止）、控制栏、字幕和音轨面板（可选第二条字幕）、进度报告、自动播放下一集 |
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示；片名和剧名可以用拼音首字母搜（Koi 自己匹配，服务器不支持）；有系统语音输入时可以语音搜索 |
-| `feature:settings` | 设置页：切换、添加和退出账号，字幕字体，版本信息，开源许可和许可证原文 |
+| `feature:settings` | 设置页：切换、添加和退出账号，第二条字幕的位置，字幕字体，版本信息，开源许可和许可证原文 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令（SDK 的 WebSocket） |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频能硬解就硬解、解不了时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频能硬解就硬解、解不了时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格替代（衬线用系统的 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
 | `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解设备解不了的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
 | `build-logic` | Gradle 约定插件 |
 

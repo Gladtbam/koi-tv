@@ -10,9 +10,9 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleExtractor
+import androidx.media3.extractor.text.SubtitleParser
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
-import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 
 /**
  * libass-android 的 MKV 解析器（ASS 字幕和附件字体交给 libass），再加上 zlib 压缩的图形字幕。
@@ -30,7 +30,7 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
  * 附件字体由这里读出来交给 [fonts]（和父类的判断一样），不走父类：[PlaybackFonts] 要留下它们，换播放器时用。
  */
 internal class KoiMatroskaExtractor(
-    subtitleParserFactory: AssSubtitleParserFactory,
+    subtitleParserFactory: SubtitleParser.Factory,
     assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val externalSubtitle: Format? = null,
@@ -187,7 +187,7 @@ internal class KoiMatroskaExtractor(
 
         /** 和 libass-android 的 withAssMkvSupport 一样，只是把 MKV 解析器换成 [KoiMatroskaExtractor]。 */
         fun extractorsFactory(
-            subtitleParserFactory: AssSubtitleParserFactory,
+            subtitleParserFactory: SubtitleParser.Factory,
             assHandler: AssHandler,
             fonts: PlaybackFonts,
         ): ExtractorsFactory {

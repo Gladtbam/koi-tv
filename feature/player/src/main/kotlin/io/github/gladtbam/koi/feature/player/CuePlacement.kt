@@ -1,0 +1,130 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
+import io.github.gladtbam.koi.player.engine.SubtitleBox
+import io.github.gladtbam.koi.player.engine.SubtitleLayout
+
+/**
+ * Media3 画的字幕（SRT、WebVTT、图形字幕）在画面上的大致范围，以及怎么上下挪动它们。两条字幕同时显示时用，
+ * 见 [io.github.gladtbam.koi.player.engine.SubtitlePlacement]。
+ *
+ * 位置都是字幕所在那一层的比例。文字字幕的高度按 Media3 的默认排版估算：没有指定位置的放在离底边 8% 处，
+ * 默认字号是画面高度的 5.33%，一行的高度约是字号的 1.45 倍（内置的 Noto Sans CJK）。自动换行算不出来，按原有的行数算。
+ */
+@UnstableApi
+internal object CuePlacement {
+
+    /** 一条字幕的范围；算不出来时为 null。 */
+    fun box(cue: Cue): SubtitleBox? = if (cue.bitmap != null) bitmapBox(cue) else textBox(cue)
+
+    /**
+     * 往下挪 [dy]（负数往上）。下半的字幕固定底边往上长、上半的固定顶边往下长，
+     * 估算的高度不准时也不会压到挪开以后让出的位置。
+     */
+    fun shift(cue: Cue, dy: Float): Cue {
+        if (dy == 0f) return cue
+        if (cue.bitmap != null) {
+            if (cue.line == Cue.DIMEN_UNSET || cue.lineType != Cue.LINE_TYPE_FRACTION) return cue
+            return cue.buildUpon().setLine(cue.line + dy, Cue.LINE_TYPE_FRACTION).build()
+        }
+        val box = textBox(cue) ?: return cue
+        return if (box.centerY < SubtitleLayout.HALF) {
+            cue.buildUpon().setLine(box.top + dy, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()
+        } else {
+            cue.buildUpon().setLine(box.bottom + dy, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_END).build()
+        }
+    }
+
+    /** 中心在中线以上的算上半，和 libass 那边分法一样。 */
+    fun isTop(box: SubtitleBox): Boolean = box.centerY < SubtitleLayout.HALF
+
+    private fun bitmapBox(cue: Cue): SubtitleBox? {
+        if (cue.line == Cue.DIMEN_UNSET || cue.lineType != Cue.LINE_TYPE_FRACTION) return null
+        if (cue.position == Cue.DIMEN_UNSET || cue.size == Cue.DIMEN_UNSET || cue.bitmapHeight == Cue.DIMEN_UNSET) return null
+        val left = anchored(cue.position, cue.size, cue.positionAnchor)
+        val top = anchored(cue.line, cue.bitmapHeight, cue.lineAnchor)
+        return SubtitleBox(left, top, left + cue.size, top + cue.bitmapHeight)
+    }
+
+    private fun textBox(cue: Cue): SubtitleBox? {
+        val text = cue.text ?: return null
+        if (text.isBlank()) return null
+        val lines = text.count { it == '\n' } + 1
+        val textSize = if (cue.textSizeType == Cue.TEXT_SIZE_TYPE_FRACTIONAL && cue.textSize != Cue.DIMEN_UNSET) {
+            cue.textSize
+        } else {
+            DEFAULT_TEXT_SIZE
+        }
+        val lineHeight = textSize * LINE_HEIGHT
+        val height = lines * lineHeight
+        val top = when {
+            cue.line == Cue.DIMEN_UNSET -> 1f - BOTTOM_PADDING - height
+            cue.lineType == Cue.LINE_TYPE_FRACTION -> anchored(cue.line, height, cue.lineAnchor)
+            // 按行数：正数从上往下数，负数从下往上数
+            cue.line >= 0 -> cue.line * lineHeight
+            else -> 1f + (cue.line + 1) * lineHeight - height
+        }
+        // 文字的宽度算不出来，按铺满中间算，宁可多让一点
+        val left = if (cue.position != Cue.DIMEN_UNSET && cue.size != Cue.DIMEN_UNSET) {
+            anchored(cue.position, cue.size, cue.positionAnchor)
+        } else {
+            TEXT_MARGIN
+        }
+        val width = if (cue.size != Cue.DIMEN_UNSET) cue.size else 1f - 2 * TEXT_MARGIN
+        return SubtitleBox(left, top, left + width, top + height)
+    }
+
+    /** 锚点在 [anchor] 处、长 [length] 的一段的起点。 */
+    private fun anchored(at: Float, length: Float, anchor: Int): Float = when (anchor) {
+        Cue.ANCHOR_TYPE_MIDDLE -> at - length / 2
+        Cue.ANCHOR_TYPE_END -> at - length
+        else -> at
+    }
+
+    private const val DEFAULT_TEXT_SIZE = 0.0533f
+    private const val LINE_HEIGHT = 1.45f
+    private const val BOTTOM_PADDING = 0.08f
+    private const val TEXT_MARGIN = 0.1f
+}
+
+/**
+ * Media3 字幕所在的层和视频画面的关系。画在视频那一层的就是视频画面；16:9 画布的图形字幕画在整个屏幕上，
+ * 视频居中、上下可能有黑边，位置要换算到视频画面上才能和 libass 字幕比。
+ */
+internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Float = 1f) {
+
+    /** 这一层上的范围换算成视频画面上的。 */
+    fun toVideo(box: SubtitleBox): SubtitleBox =
+        box.copy(top = (box.top - offsetY) / scaleY, bottom = (box.bottom - offsetY) / scaleY)
+
+    /** 视频画面上挪 [dy]，在这一层上挪多少。 */
+    fun fromVideo(dy: Float): Float = dy * scaleY
+
+    companion object {
+        val VIDEO = CueLayer()
+
+        /** 视频高 [videoHeight]、居中放在高 [screenHeight] 的屏幕上。 */
+        fun screen(videoHeight: Float, screenHeight: Float): CueLayer {
+            if (videoHeight <= 0f || screenHeight <= 0f) return VIDEO
+            val scale = videoHeight / screenHeight
+            return CueLayer(offsetY = (1f - scale) / 2, scaleY = scale)
+        }
+    }
+}
+
+/** 几组字幕合起来在视频画面上的范围。 */
+@UnstableApi
+internal fun cueLayout(groups: List<Pair<List<Cue>, CueLayer>>): SubtitleLayout =
+    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it)?.let(layer::toVideo) } })
+
+/** 按上下两半分别挪 [topDy]、[bottomDy]（视频画面高度的比例）。 */
+@UnstableApi
+internal fun List<Cue>.shifted(layer: CueLayer, topDy: Float, bottomDy: Float): List<Cue> {
+    if (topDy == 0f && bottomDy == 0f) return this
+    return map { cue ->
+        val box = CuePlacement.box(cue)?.let(layer::toVideo) ?: return@map cue
+        val dy = if (CuePlacement.isTop(box)) topDy else bottomDy
+        CuePlacement.shift(cue, layer.fromVideo(dy))
+    }
+}

@@ -176,6 +176,11 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
         tracks[key] = (tracks[key] ?: TrackPreference()).withSubtitle(subtitle)
     }
 
+    override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withSecondarySubtitle(subtitle)
+    }
+
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
 
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit

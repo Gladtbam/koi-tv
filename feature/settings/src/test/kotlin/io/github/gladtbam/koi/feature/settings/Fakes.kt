@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -87,6 +88,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setDefaultQuality(quality: StreamQuality) {
         state.value = state.value.copy(defaultQuality = quality)
+    }
+
+    override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
+        state.value = state.value.copy(secondarySubtitlePosition = position)
     }
 }
 

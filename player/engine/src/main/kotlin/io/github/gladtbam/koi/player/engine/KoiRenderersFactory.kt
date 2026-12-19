@@ -27,11 +27,13 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
+ * 字幕渲染器有两个：第二个显示第二条字幕，输出交给 [secondaryOutput]，见 [KoiTrackSelector]。
  */
 internal class KoiRenderersFactory(
     context: Context,
     private val logVideoStats: Boolean,
     private val subtitleDelay: SubtitleDelay,
+    private val secondaryOutput: TextOutput,
 ) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context,
@@ -101,5 +103,9 @@ internal class KoiRenderersFactory(
         val textRenderers = ArrayList<Renderer>()
         super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, textRenderers)
         textRenderers.mapTo(out) { DelayedTextRenderer(it, subtitleDelay) }
+        // 第二条字幕：同样的渲染器，排在后面，字幕轨道都先归前面那个
+        val secondary = ArrayList<Renderer>()
+        super.buildTextRenderers(context, secondaryOutput, outputLooper, extensionRendererMode, secondary)
+        secondary.mapTo(out) { DelayedTextRenderer(it, subtitleDelay, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE) }
     }
 }

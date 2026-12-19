@@ -38,6 +38,7 @@ internal class AssOverlayRenderer(
     private val logStats: Boolean,
     private val debugLoadFile: File?,
     private val subtitleDelay: SubtitleDelay,
+    private val secondary: SecondarySubtitles,
 ) : HandlerThread("KoiAssOverlay", Process.THREAD_PRIORITY_DISPLAY), Handler.Callback {
 
     /** [fromVideo] 为 false 的是暂停时的重画，上屏时间就是现在，不算晚。 */
@@ -167,6 +168,7 @@ internal class AssOverlayRenderer(
             logLevels = logStats,
             debugLoadFile = debugLoadFile,
             subtitleDelay = subtitleDelay,
+            secondary = secondary,
             onFrameReady = {
                 handler?.let { if (!it.hasMessages(MSG_FRAME_READY)) it.sendEmptyMessage(MSG_FRAME_READY) }
             },
@@ -237,6 +239,8 @@ internal class AssOverlayRenderer(
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         onScreen?.release()
         onScreen = frame
+        // 界面画的那条字幕（SRT、PGS 等）要按屏幕上 libass 字幕的位置摆
+        secondary.publishLibassLayouts(frame.layouts ?: SubtitleLayouts.EMPTY)
         val nowNs = System.nanoTime()
         stats.recordPresented(nowNs - startNs, if (request.fromVideo) request.releaseTimeNs - nowNs else null)
         if (logStats && stats.isLogDue()) stats.log(TAG, prerenderer?.describe())

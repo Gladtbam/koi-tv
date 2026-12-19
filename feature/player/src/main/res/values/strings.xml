@@ -5,6 +5,8 @@
     <string name="player_tracks">字幕和音轨</string>
     <string name="player_subtitles">字幕</string>
     <string name="player_subtitles_off">关闭字幕</string>
+    <string name="player_secondary_subtitles">第二字幕</string>
+    <string name="player_secondary_subtitles_off">不显示</string>
     <string name="player_subtitle_delay">字幕时间</string>
     <string name="player_subtitle_delay_hint">左键提前，右键延后</string>
     <string name="player_subtitle_delay_hint_reset">左键提前，右键延后，确认键恢复</string>

@@ -21,12 +21,17 @@ data class TrackPreference(
     val subtitle: SubtitleTrackTraits? = null,
     /** 想关掉字幕。 */
     val subtitlesOff: Boolean = false,
+    /** 同时显示的第二条字幕；null 表示只显示一条。 */
+    val secondarySubtitle: SubtitleTrackTraits? = null,
 ) {
     fun withAudio(audio: AudioTrackTraits): TrackPreference = copy(audio = audio)
 
     /** [subtitle] 为 null 表示关掉字幕。 */
     fun withSubtitle(subtitle: SubtitleTrackTraits?): TrackPreference =
         copy(subtitle = subtitle, subtitlesOff = subtitle == null)
+
+    /** [subtitle] 为 null 表示不要第二条字幕。 */
+    fun withSecondarySubtitle(subtitle: SubtitleTrackTraits?): TrackPreference = copy(secondarySubtitle = subtitle)
 }
 
 /** 认音轨用的特征。 */
@@ -89,6 +94,15 @@ fun MediaVersion.preferredSubtitle(preference: TrackPreference?): Int? =
         is SubtitleChoice.Track -> choice.index
         SubtitleChoice.Default, null -> initialSubtitle()
     }
+
+/**
+ * [version] 里该用的第二条字幕：和记下的最像、又不是第一条 [primary] 的那条。
+ * 没有第一条、没记第二条或者找不到时返回 null。
+ */
+fun TrackPreference.secondarySubtitleIn(version: MediaVersion, primary: Int?): Int? {
+    if (primary == null) return null
+    return secondarySubtitle?.closestIn(version.subtitleTracks.filter { it.index != primary })?.index
+}
 
 /** 语言相同的音轨里最像的一条：标题、完整的语言代码、格式、声道数，依次越像越好；一样像时取靠前的。 */
 fun AudioTrackTraits.closestIn(candidates: List<AudioTrack>): AudioTrack? =
