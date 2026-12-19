@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.preferredAudio
@@ -76,6 +77,7 @@ class DetailViewModel @AssistedInject constructor(
     private val playbackMemory: PlaybackMemoryRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     playbackEvents: PlaybackEvents,
+    private val playbackPrefetch: PlaybackPrefetch,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -206,6 +208,7 @@ class DetailViewModel @AssistedInject constructor(
                         audioIndex = version?.preferredAudio(preference),
                         subtitleIndex = version?.preferredSubtitle(preference),
                     )
+                    playbackPrefetch.itemShown(session, detail)
                 }
             }
         }
@@ -229,6 +232,7 @@ class DetailViewModel @AssistedInject constructor(
                     }
                     val detail = (result as? ServerResult.Success)?.value ?: return@launch
                     updatePlayable { it.withDetail(detail) }
+                    playbackPrefetch.itemShown(session, detail)
                 }
                 is DetailUiState.Series -> {
                     val seriesId = current.detail.item.id
@@ -262,6 +266,8 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     private suspend fun loadSeries(session: Session, detail: ItemDetail, preferredSeasonId: String?) {
+        // 剧集页的主按钮会播放某一集：先量好网速
+        playbackPrefetch.itemShown(session, detail)
         val seriesId = detail.item.id
         val (seasonsResult, nextUpResult) = coroutineScope {
             val seasons = async { libraryService.seasons(session, seriesId) }

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -88,6 +89,7 @@ class HomeViewModel @Inject constructor(
     private val libraryService: MediaLibraryService,
     private val authenticator: ServerAuthenticator,
     playbackEvents: PlaybackEvents,
+    private val mediaLibraries: MediaLibraries,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -141,7 +143,8 @@ class HomeViewModel @Inject constructor(
 
     /** 读取首页内容；令牌失效时返回 null。 */
     private suspend fun load(session: Session): HomeContent? = coroutineScope {
-        val librariesCall = async { libraryService.libraries(session) }
+        // 和左侧导航共用一次读取
+        val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = async { libraryService.resumeItems(session, RESUME_LIMIT) }
         val nextUpCall = async { libraryService.nextUp(session, NEXT_UP_LIMIT) }
 

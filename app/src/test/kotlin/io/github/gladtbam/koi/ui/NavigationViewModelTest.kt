@@ -1,0 +1,98 @@
+package io.github.gladtbam.koi.ui
+
+import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NavigationViewModelTest {
+
+    private val server = ServerInfo("server-1", "家里的服务器", "10.11.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
+    private val koi = Session(server, userId = "user-1", userName = "koi", accessToken = "token-1")
+    private val movies = MediaLibrary("movies", "电影", LibraryType.MOVIES, image = null)
+
+    private val active = MutableStateFlow<Session?>(koi)
+    private var calls = 0
+    private var answer: ServerResult<List<MediaLibrary>> = ServerResult.Success(listOf(movies))
+    private var gate: CompletableDeferred<Unit>? = null
+
+    /** 只用到读媒体库列表，其余方法调到了就报错。 */
+    private val unused = proxy<MediaLibraryService> { name, _ -> error("测试里用不到：$name") }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel() = NavigationViewModel(
+        proxy<SessionRepository> { name, _ -> check(name == "getActiveSession"); active },
+        MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)),
+    )
+
+    /** [gate] 不为空时等它完成才返回，模拟还在读。 */
+    private fun serviceWithGate() = object : MediaLibraryService by unused {
+        override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> {
+            calls++
+            gate?.await()
+            return answer
+        }
+    }
+
+    @Test
+    fun `还在读时打开导航不重读`() {
+        gate = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.reloadIfFailed()
+        gate?.complete(Unit)
+        assertEquals(listOf(movies), viewModel.libraries.value)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `会话里记下转码权限时不重读`() {
+        val viewModel = viewModel()
+        active.value = koi.copy(canTranscode = true)
+        assertEquals(listOf(movies), viewModel.libraries.value)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `读取失败后打开导航时再读`() {
+        answer = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel()
+        assertEquals(emptyList<MediaLibrary>(), viewModel.libraries.value)
+
+        answer = ServerResult.Success(listOf(movies))
+        viewModel.reloadIfFailed()
+        assertEquals(listOf(movies), viewModel.libraries.value)
+        assertEquals(2, calls)
+    }
+
+    private companion object {
+        inline fun <reified T : Any> proxy(crossinline answer: (String, Array<Any?>?) -> Any?): T =
+            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
+                answer(method.name, args)
+            } as T
+    }
+}

@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.audioIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
@@ -106,6 +107,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val remoteControl: RemoteControl,
     private val bandwidthEstimator: BandwidthEstimator,
     private val transcodePermission: TranscodePermission,
+    private val playbackPrefetch: PlaybackPrefetch,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -545,9 +547,11 @@ class PlayerViewModel @AssistedInject constructor(
             }
             // 登录时读好的；播放中服务器拒绝过转码时，就算会话里还没记下也不再试
             canTranscode = if (canTranscode == false) false else session.canTranscode
-            // 和取条目详情同时量网速，不耽误开始播放
+            // 和取条目详情同时量网速，不耽误开始播放；详情页一般已经量好了
             val measuring = async { measureBandwidth(session) }
-            when (val result = libraryService.itemDetail(session, target.itemId)) {
+            // 刚从详情页过来时直接用详情页读到的，不再读一次
+            val recent = playbackPrefetch.recentDetail(session, target.itemId)
+            when (val result = recent?.let { ServerResult.Success(it) } ?: libraryService.itemDetail(session, target.itemId)) {
                 is ServerResult.Success -> start(session, result.value, target, carry, measuring.await())
                 is ServerResult.Failure -> {
                     measuring.cancel()

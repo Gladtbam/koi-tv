@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,7 +25,9 @@ class HomeViewModelTest {
 
     private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents)
+    private val mediaLibraries = MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined))
+
+    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries)
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows

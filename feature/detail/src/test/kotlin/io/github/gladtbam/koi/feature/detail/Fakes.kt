@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.detail
 
 import io.github.gladtbam.koi.core.data.AudioTrackTraits
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -194,4 +195,15 @@ class MainDispatcherRule(
 ) : TestWatcher() {
     override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
     override fun finished(description: Description) = Dispatchers.resetMain()
+}
+
+/** 记下详情页告诉它显示了哪些条目。 */
+class FakePlaybackPrefetch : PlaybackPrefetch {
+    val shown = mutableListOf<String>()
+
+    override fun itemShown(session: Session, detail: ItemDetail) {
+        shown += detail.item.id
+    }
+
+    override fun recentDetail(session: Session, itemId: String): ItemDetail? = null
 }

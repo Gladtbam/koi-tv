@@ -147,7 +147,7 @@ private fun KoiNavigation(root: NavKey) {
                     is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
                 }
             },
-            onOpen = navigationViewModel::reloadIfEmpty,
+            onOpen = navigationViewModel::reloadIfFailed,
             content = content,
         )
     }

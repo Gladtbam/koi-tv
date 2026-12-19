@@ -28,9 +28,10 @@ class DetailViewModelTest {
 
     private val playbackEvents = PlaybackEvents()
     private val memory = FakePlaybackMemoryRepository()
+    private val prefetch = FakePlaybackPrefetch()
 
     private fun viewModel(itemId: String) =
-        DetailViewModel(itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents)
+        DetailViewModel(itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch)
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -154,6 +155,15 @@ class DetailViewModelTest {
         val state = viewModel.playable()
         assertEquals(1_200_000L, state.detail.item.resumePositionMillis)
         assertEquals(3, state.subtitleIndex)
+        // 新读到的详情也交给播放页用
+        assertEquals(listOf("movie", "movie"), prefetch.shown)
+    }
+
+    @Test
+    fun `显示条目后让播放先准备好`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        viewModel("movie")
+        assertEquals(listOf("movie"), prefetch.shown)
     }
 
     @Test
@@ -220,6 +230,8 @@ class DetailViewModelTest {
 
         assertEquals("s1", state.selectedSeasonId)
         assertEquals("e1", state.playTarget?.id)
+        // 剧集页的主按钮会播放某一集，也先准备好
+        assertEquals(listOf("series"), prefetch.shown)
     }
 
     @Test

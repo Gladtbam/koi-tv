@@ -40,6 +40,9 @@ internal object DataModule {
         )
 
     @Provides
+    fun playbackPrefetch(prefetch: DefaultPlaybackPrefetch): PlaybackPrefetch = prefetch
+
+    @Provides
     @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(

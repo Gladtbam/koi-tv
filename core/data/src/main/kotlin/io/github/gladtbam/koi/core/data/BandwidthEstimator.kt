@@ -20,7 +20,8 @@ import kotlinx.coroutines.withContext
  * 量到服务器的网速：用服务器的测速接口下载一段随机数据，看每秒收到多少比特。
  *
  * 先下一小段，很快下完时换大一段再量，免得 TCP 刚连上时的慢启动把结果拉低；每段最多下 [DEADLINE_MS]，
- * 网速慢时也就等这么久。同一台服务器 [CACHE_MS] 内不重复量。
+ * 网速慢时也就等这么久。同一台服务器 [CACHE_MS] 内不重复量：看完一集接着播下一集时不用再量。
+ * 详情页打开时就先量好（见 [PlaybackPrefetch]），按播放时直接用。
  */
 @Singleton
 class BandwidthEstimator internal constructor(
@@ -85,7 +86,7 @@ class BandwidthEstimator internal constructor(
         /** 收到的太少时量不准，不算。 */
         private const val MIN_BYTES = 16 * 1024L
 
-        internal const val CACHE_MS = 10 * 60 * 1000L
+        internal const val CACHE_MS = 30 * 60 * 1000L
 
         private const val BITS_PER_BYTE = 8L
         private const val NANOS_PER_SECOND = 1_000_000_000L
