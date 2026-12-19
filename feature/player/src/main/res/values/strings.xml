@@ -32,6 +32,7 @@
     <string name="player_no_next_episode">已经是最后一集了</string>
     <string name="player_no_previous_episode">已经是第一集了</string>
     <string name="player_episode_lookup_failed">没能取到要切换的那一集，请稍后再试</string>
+    <string name="player_queue_unsupported">Koi 没有播放队列，只能立即播放</string>
 
     <string name="player_chapters">章节</string>
     <string name="player_chapter_number">第 %1$d 章</string>

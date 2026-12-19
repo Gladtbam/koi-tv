@@ -9,6 +9,7 @@ import dagger.multibindings.IntoMap
 import dagger.multibindings.StringKey
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackService
+import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -33,6 +34,11 @@ internal abstract class EmbyModule {
     @IntoMap
     @StringKey("EMBY")
     abstract fun playbackService(impl: EmbyPlaybackService): PlaybackService
+
+    @Binds
+    @IntoMap
+    @StringKey("EMBY")
+    abstract fun remoteControlService(impl: EmbyRemoteControl): RemoteControlService
 
     companion object {
         private const val CONNECT_TIMEOUT_SECONDS = 10L

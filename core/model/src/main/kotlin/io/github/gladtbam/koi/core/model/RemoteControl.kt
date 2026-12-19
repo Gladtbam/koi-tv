@@ -1,0 +1,79 @@
+package io.github.gladtbam.koi.core.model
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * 手机上的 Jellyfin、Emby 应用（或网页）遥控 Koi 时发来的指令。
+ * 音轨、字幕的序号都是服务器上的流序号，和 [PlaybackRequest] 里的一样。
+ */
+sealed interface RemoteCommand {
+
+    /** 播放 [itemIds] 里第 [startIndex] 个。[startPositionMillis] 为 null 时从头播放。 */
+    data class Play(
+        val itemIds: List<String>,
+        val startIndex: Int = 0,
+        val startPositionMillis: Long? = null,
+        val mediaSourceId: String? = null,
+        val audioStreamIndex: Int? = null,
+        val subtitleStreamIndex: Int? = null,
+        val mode: PlayMode = PlayMode.NOW,
+    ) : RemoteCommand
+
+    /**
+     * 播放控制：暂停、继续、停止、跳转、上一集和下一集。
+     * [seekPositionMillis] 在 [PlaystateAction.SEEK] 时是目标位置，在 [PlaystateAction.SEEK_RELATIVE] 时是前后移动多少（负数往回）。
+     */
+    data class Playstate(val action: PlaystateAction, val seekPositionMillis: Long? = null) : RemoteCommand
+
+    data class SetAudioStream(val index: Int) : RemoteCommand
+
+    /** [index] 为 [PlaybackRequest.SUBTITLES_OFF] 时关闭字幕。 */
+    data class SetSubtitleStream(val index: Int) : RemoteCommand
+
+    /** 在屏幕上显示一条消息；[timeoutMillis] 为 null 时显示默认的时长。 */
+    data class DisplayMessage(val header: String?, val text: String, val timeoutMillis: Long?) : RemoteCommand
+}
+
+enum class PlayMode {
+    NOW,
+
+    /** 加到播放队列里，在当前这一个之后播放。 */
+    NEXT,
+
+    /** 加到播放队列的最后。 */
+    LAST,
+}
+
+enum class PlaystateAction {
+    PAUSE,
+    UNPAUSE,
+    PLAY_PAUSE,
+    STOP,
+    SEEK,
+
+    /** Emby 才有：从当前位置前后移动。 */
+    SEEK_RELATIVE,
+    REWIND,
+    FAST_FORWARD,
+    NEXT_TRACK,
+    PREVIOUS_TRACK,
+}
+
+/** 让 Koi 可以被手机遥控。 */
+interface RemoteControlService {
+
+    /**
+     * 告诉服务器 Koi 能被遥控，并保持和服务器的连接，不断给出遥控指令。开始收集时连接，停止收集时断开。
+     * 连接断了会自己重连；令牌失效时结束。
+     */
+    fun commands(session: Session): Flow<RemoteCommand>
+}
+
+/** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。 */
+fun RemoteCommand.Play.toPlaybackRequest(): PlaybackRequest = PlaybackRequest(
+    itemId = itemIds[startIndex.coerceIn(0, itemIds.lastIndex)],
+    mediaSourceId = mediaSourceId,
+    startPositionMillis = startPositionMillis ?: 0,
+    audioStreamIndex = audioStreamIndex,
+    subtitleStreamIndex = subtitleStreamIndex,
+)

@@ -6,10 +6,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -21,6 +21,8 @@ import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.RemoteCommand
+import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -55,6 +57,9 @@ internal abstract class ServerRoutingModule {
 
     @Binds
     abstract fun playbackService(impl: RoutingPlaybackService): PlaybackService
+
+    @Binds
+    abstract fun remoteControlService(impl: RoutingRemoteControlService): RemoteControlService
 }
 
 private fun <T> Map<String, T>.of(type: ServerType): T =
@@ -219,4 +224,11 @@ internal class RoutingPlaybackService @Inject constructor(
         width: Int,
         index: Int,
     ): ServerResult<ByteArray> = of(session).trickplayTile(session, itemId, mediaSourceId, width, index)
+}
+
+@Singleton
+internal class RoutingRemoteControlService @Inject constructor(
+    private val servers: Map<String, @JvmSuppressWildcards RemoteControlService>,
+) : RemoteControlService {
+    override fun commands(session: Session): Flow<RemoteCommand> = servers.of(session.server.type).commands(session)
 }

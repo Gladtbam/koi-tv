@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.Session
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -25,6 +26,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 /**
  * Koi 在 Emby 上的身份。服务器把令牌和设备 ID 绑在一起，所以设备 ID 存在本机、一直不变，
@@ -94,6 +97,31 @@ internal class EmbyHttp(
 
     suspend fun delete(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
         execute(baseUrl, "DELETE", path, token, query, body = null)
+
+    /**
+     * 打开一个 WebSocket，令牌同时放在请求头里。连接后没有读超时，靠 [pingIntervalSeconds] 发心跳发现断线。
+     * [query] 里的值会出现在地址里，不要放日志。
+     */
+    fun webSocket(
+        baseUrl: String,
+        path: String,
+        token: String,
+        query: Map<String, Any?>,
+        pingIntervalSeconds: Long,
+        listener: WebSocketListener,
+    ): WebSocket {
+        val url = url(baseUrl, path, query) ?: throw EmbyContentException("地址不合法：$baseUrl$path")
+        val request = Request.Builder()
+            .url(url)
+            .header(AUTHORIZATION, authorization(token))
+            .header(TOKEN, token)
+            .build()
+        val socketClient = client.newBuilder()
+            .readTimeout(0, TimeUnit.SECONDS)
+            .pingInterval(pingIntervalSeconds, TimeUnit.SECONDS)
+            .build()
+        return socketClient.newWebSocket(request, listener)
+    }
 
     suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
         client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->

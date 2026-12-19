@@ -59,8 +59,8 @@ sealed interface PlayerUiState {
         val qualityOptions: List<StreamQuality> = listOf(StreamQuality.AUTO),
         /** 服务器拒绝过转码时为 false，这时限制画质的选项选不了。 */
         val transcodeAllowed: Boolean = true,
-        /** 按频道键没切成上一集、下一集时的提示，过一会儿自己消失。 */
-        val episodeNotice: EpisodeNotice? = null,
+        /** 顶部的提示（比如按频道键没切成上一集、下一集），过一会儿自己消失。 */
+        val notice: PlayerNotice? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -204,11 +204,18 @@ internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstO
 
 internal fun selectedSubtitle(match: TrackMatch): Int? = match.subtitles.entries.firstOrNull { it.value.selected }?.key
 
-/** 按频道键切换剧集没有切成的原因。 */
-enum class EpisodeNotice {
+/** 播放页顶部的提示。 */
+enum class PlayerNotice {
+    /** 按频道键：已经是最后一集。 */
     NO_NEXT,
     NO_PREVIOUS,
 
     /** 找上一集、下一集时服务器出错。 */
     LOOKUP_FAILED,
+
+    /** 手机要把片子加到播放队列里，Koi 没有播放队列。 */
+    QUEUE_UNSUPPORTED,
 }
+
+/** 手机发来的消息，显示 [durationMillis] 后消失。 */
+data class RemoteMessage(val header: String?, val text: String, val durationMillis: Long)

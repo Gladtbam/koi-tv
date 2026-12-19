@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -23,6 +24,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.audioIn
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.subtitleIn
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
@@ -34,17 +36,21 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
-import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.core.model.qualityOptions
+import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -74,7 +80,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.media3.common.MediaItem as Media3Item
 
 /**
  * 播放一个条目：设备能解就从服务器直接拉原文件，解不了就请服务器转码，按请求选好音轨和字幕，并向服务器报告播放进度。
@@ -94,6 +99,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playbackEvents: PlaybackEvents,
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
+    private val remoteControl: RemoteControl,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -109,6 +115,12 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 开始播放前为 null。 */
     val playback: StateFlow<KoiPlayback?> = _playback.asStateFlow()
+
+    private val _remoteMessage = MutableStateFlow<RemoteMessage?>(null)
+
+    /** 手机发来的消息；没有时为 null。 */
+    val remoteMessage: StateFlow<RemoteMessage?> = _remoteMessage.asStateFlow()
+    private var remoteMessageJob: Job? = null
 
     private val _displayModeRequest = MutableStateFlow<DisplayModeRequest?>(null)
 
@@ -149,7 +161,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 按频道键切换剧集；切换中再按不重复找。 */
     private var episodeSwitchJob: Job? = null
-    private var episodeNoticeJob: Job? = null
+    private var noticeJob: Job? = null
 
     /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
     private var started = false
@@ -221,6 +233,59 @@ class PlayerViewModel @AssistedInject constructor(
 
     init {
         load(request, carry = null)
+        viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
+    }
+
+    /** 手机遥控：播放别的、暂停、跳转、换集、换音轨和字幕、停止，以及显示消息。 */
+    private fun onRemoteCommand(command: RemoteCommand) {
+        val ready = _uiState.value as? PlayerUiState.Ready
+        when (command) {
+            is RemoteCommand.Play -> when (command.mode) {
+                PlayMode.NOW -> playRequest(command.toPlaybackRequest(), carry = null)
+                PlayMode.NEXT, PlayMode.LAST -> showNotice(PlayerNotice.QUEUE_UNSUPPORTED)
+            }
+            is RemoteCommand.Playstate -> onRemotePlaystate(command)
+            is RemoteCommand.SetAudioStream ->
+                if (ready?.audioOptions?.any { it.track.index == command.index } == true) selectAudio(command.index)
+            is RemoteCommand.SetSubtitleStream -> when {
+                command.index == PlaybackRequest.SUBTITLES_OFF -> selectSubtitle(null)
+                ready?.subtitleOptions?.any { it.track.index == command.index } == true -> selectSubtitle(command.index)
+            }
+            is RemoteCommand.DisplayMessage -> showRemoteMessage(command)
+        }
+    }
+
+    private fun onRemotePlaystate(command: RemoteCommand.Playstate) {
+        if (command.action == PlaystateAction.STOP) {
+            upNextJob?.cancel()
+            _uiState.value = PlayerUiState.Finished
+            return
+        }
+        val player = exoPlayer ?: return
+        if (_uiState.value !is PlayerUiState.Ready) return
+        val position = player.currentPosition
+        when (command.action) {
+            PlaystateAction.PAUSE -> player.pause()
+            PlaystateAction.UNPAUSE -> player.play()
+            PlaystateAction.PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
+            PlaystateAction.SEEK -> command.seekPositionMillis?.let { player.seekTo(it.coerceAtLeast(0)) }
+            PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { player.seekTo((position + it).coerceAtLeast(0)) }
+            PlaystateAction.REWIND -> player.seekTo((position - REMOTE_REWIND_MS).coerceAtLeast(0))
+            PlaystateAction.FAST_FORWARD -> player.seekTo(position + REMOTE_FAST_FORWARD_MS)
+            PlaystateAction.NEXT_TRACK -> playNextEpisode()
+            PlaystateAction.PREVIOUS_TRACK -> playPreviousEpisode()
+            PlaystateAction.STOP -> Unit
+        }
+    }
+
+    private fun showRemoteMessage(command: RemoteCommand.DisplayMessage) {
+        remoteMessageJob?.cancel()
+        val duration = (command.timeoutMillis ?: REMOTE_MESSAGE_MS).coerceIn(REMOTE_MESSAGE_MIN_MS, REMOTE_MESSAGE_MAX_MS)
+        _remoteMessage.value = RemoteMessage(command.header?.takeIf { it.isNotBlank() }, command.text, duration)
+        remoteMessageJob = viewModelScope.launch {
+            delay(duration)
+            _remoteMessage.value = null
+        }
     }
 
     fun retry() {
@@ -355,8 +420,8 @@ class PlayerViewModel @AssistedInject constructor(
             val next = nextEpisode
             when {
                 next != null -> playEpisode(next)
-                nextEpisodeFailed -> showEpisodeNotice(EpisodeNotice.LOOKUP_FAILED)
-                else -> showEpisodeNotice(EpisodeNotice.NO_NEXT)
+                nextEpisodeFailed -> showNotice(PlayerNotice.LOOKUP_FAILED)
+                else -> showNotice(PlayerNotice.NO_NEXT)
             }
         }
     }
@@ -368,11 +433,11 @@ class PlayerViewModel @AssistedInject constructor(
         if (episodeSwitchJob?.isActive == true) return
         episodeSwitchJob = viewModelScope.launch {
             when (val result = libraryService.previousEpisode(session, seriesId, episode.id)) {
-                is ServerResult.Success -> result.value?.let(::playEpisode) ?: showEpisodeNotice(EpisodeNotice.NO_PREVIOUS)
+                is ServerResult.Success -> result.value?.let(::playEpisode) ?: showNotice(PlayerNotice.NO_PREVIOUS)
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     expireSession()
                 } else {
-                    showEpisodeNotice(EpisodeNotice.LOOKUP_FAILED)
+                    showNotice(PlayerNotice.LOOKUP_FAILED)
                 }
             }
         }
@@ -387,20 +452,27 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 换成播 [episode]，从它上次看到的地方开始，音轨和字幕照着这一集选。 */
     private fun playEpisode(episode: MediaItem) {
-        upNextJob?.cancel()
-        upNextJob = null
-        val carry = currentTrackPreference()
-        // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
-        releaseCurrent()
-        load(PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0), carry)
+        playRequest(
+            PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0),
+            carry = currentTrackPreference(),
+        )
     }
 
-    private fun showEpisodeNotice(notice: EpisodeNotice) {
-        episodeNoticeJob?.cancel()
-        updateReady { it.copy(episodeNotice = notice) }
-        episodeNoticeJob = viewModelScope.launch {
-            delay(EPISODE_NOTICE_MS)
-            updateReady { it.copy(episodeNotice = null) }
+    /** 换成播 [target]。[carry] 是没有指定音轨、字幕时照着选的偏好。 */
+    private fun playRequest(target: PlaybackRequest, carry: TrackPreference?) {
+        upNextJob?.cancel()
+        upNextJob = null
+        // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
+        releaseCurrent()
+        load(target, carry)
+    }
+
+    private fun showNotice(notice: PlayerNotice) {
+        noticeJob?.cancel()
+        updateReady { it.copy(notice = notice) }
+        noticeJob = viewModelScope.launch {
+            delay(NOTICE_MS)
+            updateReady { it.copy(notice = null) }
         }
     }
 
@@ -925,8 +997,17 @@ class PlayerViewModel @AssistedInject constructor(
         /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
         const val UP_NEXT_COUNTDOWN_SECONDS = 10
 
-        /** 按频道键没切成时，提示显示这么久。 */
-        const val EPISODE_NOTICE_MS = 3_000L
+        /** 顶部提示显示这么久。 */
+        const val NOTICE_MS = 3_000L
+
+        /** 手机上按后退、快进时跳多少。 */
+        const val REMOTE_REWIND_MS = 10_000L
+        const val REMOTE_FAST_FORWARD_MS = 30_000L
+
+        /** 手机发来的消息显示多久：没说时用默认的，太短太长都限制一下。 */
+        const val REMOTE_MESSAGE_MS = 5_000L
+        const val REMOTE_MESSAGE_MIN_MS = 2_000L
+        const val REMOTE_MESSAGE_MAX_MS = 30_000L
 
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val SKIP_TO_END_TOLERANCE_MS = 5_000L

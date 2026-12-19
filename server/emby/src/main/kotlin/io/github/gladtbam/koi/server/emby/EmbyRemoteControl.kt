@@ -1,0 +1,210 @@
+package io.github.gladtbam.koi.server.emby
+
+import android.util.Log
+import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteCommand
+import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+
+private const val TAG = "EmbyRemote"
+
+/** 手机上能用的通用指令。音量由电视自己管，不声明。 */
+internal val EMBY_SUPPORTED_COMMANDS = listOf("DisplayMessage", "SetAudioStreamIndex", "SetSubtitleStreamIndex")
+
+/** WebSocket 上收到的一条消息里 Koi 关心的部分。 */
+internal sealed interface EmbySocketMessage {
+    data class Command(val command: RemoteCommand) : EmbySocketMessage
+
+    /** 服务器要求客户端每隔一段时间发一次 KeepAlive，否则会断开。 */
+    data class ForceKeepAlive(val seconds: Long) : EmbySocketMessage
+}
+
+/**
+ * Emby 的遥控：先声明能力（`POST /Sessions/Capabilities/Full`），再连 `/embywebsocket`（令牌要放在地址里）。
+ * 服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连。
+ */
+@Singleton
+internal class EmbyRemoteControl @Inject constructor(
+    private val http: EmbyHttp,
+) : RemoteControlService {
+
+    override fun commands(session: Session): Flow<RemoteCommand> = channelFlow {
+        var retryDelay = RETRY_MIN_MS
+        while (isActive) {
+            val declared = callEmby(TAG) {
+                http.post(session.server.baseUrl, "/Sessions/Capabilities/Full", session.accessToken, capabilitiesJson())
+                ServerResult.Success(Unit)
+            }
+            if (declared is ServerResult.Failure) {
+                if (declared.error == ServerError.SESSION_EXPIRED) return@channelFlow
+                delay(retryDelay)
+                retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
+                continue
+            }
+            val closed = CompletableDeferred<Int?>()
+            var keepAlive: Job? = null
+            val socket = http.webSocket(
+                session.server.baseUrl,
+                "/embywebsocket",
+                session.accessToken,
+                // Emby 只按地址里的 api_key 和 deviceId 把这条连接算到 Koi 的会话上（网页端也是这样），
+                // 只放请求头时能连上，但服务器不认为 Koi 可以被遥控
+                mapOf("api_key" to session.accessToken, "deviceId" to http.info.deviceId),
+                PING_INTERVAL_SECONDS,
+                object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        Log.i(TAG, "已连上服务器，开始接收遥控指令")
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        when (val message = parseEmbySocketMessage(text)) {
+                            is EmbySocketMessage.Command -> trySend(message.command)
+                            is EmbySocketMessage.ForceKeepAlive -> {
+                                keepAlive?.cancel()
+                                val interval = (message.seconds * 1000 / 2).coerceAtLeast(KEEP_ALIVE_MIN_MS)
+                                keepAlive = launch {
+                                    while (isActive) {
+                                        webSocket.send(KEEP_ALIVE)
+                                        delay(interval)
+                                    }
+                                }
+                            }
+                            null -> Unit
+                        }
+                    }
+
+                    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                        closed.complete(null)
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        // 不打印异常本身：地址里有令牌
+                        Log.w(TAG, "遥控连接断开：${t.javaClass.simpleName}，状态码 ${response?.code}")
+                        closed.complete(response?.code)
+                    }
+                },
+            )
+            try {
+                val status = closed.await()
+                if (status == HTTP_UNAUTHORIZED) return@channelFlow
+            } finally {
+                keepAlive?.cancel()
+                socket.cancel()
+            }
+            retryDelay = RETRY_MIN_MS
+            delay(retryDelay)
+        }
+    }
+
+    private fun capabilitiesJson(): String = buildJsonObject {
+        putJsonArray("PlayableMediaTypes") { add(JsonPrimitive("Video")) }
+        putJsonArray("SupportedCommands") { EMBY_SUPPORTED_COMMANDS.forEach { add(JsonPrimitive(it)) } }
+        put("SupportsMediaControl", true)
+        put("SupportsPersistentIdentifier", true)
+    }.toString()
+
+    private companion object {
+        const val RETRY_MIN_MS = 5_000L
+        const val RETRY_MAX_MS = 60_000L
+        const val KEEP_ALIVE_MIN_MS = 5_000L
+        const val PING_INTERVAL_SECONDS = 30L
+        const val HTTP_UNAUTHORIZED = 401
+        const val KEEP_ALIVE = """{"MessageType":"KeepAlive"}"""
+    }
+}
+
+private val socketJson = Json { ignoreUnknownKeys = true }
+
+/** 解析一条 WebSocket 消息；不认识或者 Koi 不处理的返回 null。 */
+internal fun parseEmbySocketMessage(text: String): EmbySocketMessage? {
+    val root = runCatching { socketJson.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+    val data = root["Data"]
+    return when (root.string("MessageType")) {
+        "ForceKeepAlive" -> (data as? JsonPrimitive)?.longOrNull?.let { EmbySocketMessage.ForceKeepAlive(it) }
+        "Play" -> (data as? JsonObject)?.toPlayCommand()?.let(EmbySocketMessage::Command)
+        "Playstate" -> (data as? JsonObject)?.toPlaystateCommand()?.let(EmbySocketMessage::Command)
+        "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand()?.let(EmbySocketMessage::Command)
+        else -> null
+    }
+}
+
+private fun JsonObject.toPlayCommand(): RemoteCommand? {
+    val ids = (this["ItemIds"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+    if (ids.isEmpty()) return null
+    return RemoteCommand.Play(
+        itemIds = ids,
+        startIndex = (long("StartIndex")?.toInt() ?: 0).coerceIn(0, ids.lastIndex),
+        startPositionMillis = long("StartPositionTicks")?.let { it / TICKS_PER_MILLISECOND },
+        mediaSourceId = string("MediaSourceId"),
+        audioStreamIndex = long("AudioStreamIndex")?.toInt(),
+        subtitleStreamIndex = long("SubtitleStreamIndex")?.toInt(),
+        mode = when (string("PlayCommand")) {
+            "PlayNext" -> PlayMode.NEXT
+            "PlayLast" -> PlayMode.LAST
+            else -> PlayMode.NOW
+        },
+    )
+}
+
+private fun JsonObject.toPlaystateCommand(): RemoteCommand? {
+    val action = when (string("Command")) {
+        "Stop" -> PlaystateAction.STOP
+        "Pause" -> PlaystateAction.PAUSE
+        "Unpause" -> PlaystateAction.UNPAUSE
+        "PlayPause" -> PlaystateAction.PLAY_PAUSE
+        "NextTrack" -> PlaystateAction.NEXT_TRACK
+        "PreviousTrack" -> PlaystateAction.PREVIOUS_TRACK
+        "Seek" -> PlaystateAction.SEEK
+        "SeekRelative" -> PlaystateAction.SEEK_RELATIVE
+        "Rewind" -> PlaystateAction.REWIND
+        "FastForward" -> PlaystateAction.FAST_FORWARD
+        else -> return null
+    }
+    return RemoteCommand.Playstate(action, long("SeekPositionTicks")?.let { it / TICKS_PER_MILLISECOND })
+}
+
+private fun JsonObject.toGeneralCommand(): RemoteCommand? {
+    val args = this["Arguments"] as? JsonObject ?: JsonObject(emptyMap())
+    fun arg(name: String) = args.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }
+        ?.value?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() }
+    return when (string("Name")) {
+        "SetAudioStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetAudioStream)
+        "SetSubtitleStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetSubtitleStream)
+        "DisplayMessage" -> arg("Text")?.let { RemoteCommand.DisplayMessage(arg("Header"), it, arg("TimeoutMs")?.toLongOrNull()) }
+        else -> null
+    }
+}
+
+private fun JsonObject.string(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
+
+/** 数字有时以字符串发来。 */
+private fun JsonObject.long(name: String): Long? {
+    val value: JsonElement = this[name] ?: return null
+    val primitive = value as? JsonPrimitive ?: return null
+    return primitive.longOrNull ?: primitive.contentOrNull?.trim()?.toLongOrNull()
+}

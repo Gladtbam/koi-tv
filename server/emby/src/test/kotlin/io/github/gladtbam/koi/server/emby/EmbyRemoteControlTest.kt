@@ -1,0 +1,61 @@
+package io.github.gladtbam.koi.server.emby
+
+import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteCommand
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class EmbyRemoteControlTest {
+
+    private fun command(text: String) = (parseEmbySocketMessage(text) as EmbySocketMessage.Command).command
+
+    @Test
+    fun `播放指令`() {
+        val text = """{"MessageType":"Play","Data":{"ItemIds":["101","102"],"StartPositionTicks":6000000000,""" +
+            """"PlayCommand":"PlayNext","MediaSourceId":"mediasource_101","AudioStreamIndex":1,"SubtitleStreamIndex":"3","StartIndex":1}}"""
+
+        assertEquals(
+            RemoteCommand.Play(
+                itemIds = listOf("101", "102"),
+                startIndex = 1,
+                startPositionMillis = 600_000,
+                mediaSourceId = "mediasource_101",
+                audioStreamIndex = 1,
+                subtitleStreamIndex = 3,
+                mode = PlayMode.NEXT,
+            ),
+            command(text),
+        )
+        assertNull(parseEmbySocketMessage("""{"MessageType":"Play","Data":{"ItemIds":[]}}"""))
+    }
+
+    @Test
+    fun `播放控制，包括 Emby 才有的相对跳转`() {
+        assertEquals(
+            RemoteCommand.Playstate(PlaystateAction.SEEK_RELATIVE, -100_000),
+            command("""{"MessageType":"Playstate","Data":{"Command":"SeekRelative","SeekPositionTicks":-1000000000}}"""),
+        )
+        assertEquals(
+            RemoteCommand.Playstate(PlaystateAction.STOP),
+            command("""{"MessageType":"Playstate","Data":{"Command":"Stop"}}"""),
+        )
+        assertNull(parseEmbySocketMessage("""{"MessageType":"Playstate","Data":{"Command":"Shuffle"}}"""))
+    }
+
+    @Test
+    fun `通用指令和心跳`() {
+        assertEquals(
+            RemoteCommand.SetSubtitleStream(-1),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SetSubtitleStreamIndex","Arguments":{"Index":"-1"}}}"""),
+        )
+        assertEquals(
+            RemoteCommand.DisplayMessage(null, "开饭了", null),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"DisplayMessage","Arguments":{"Text":"开饭了"}}}"""),
+        )
+        assertEquals(EmbySocketMessage.ForceKeepAlive(60), parseEmbySocketMessage("""{"MessageType":"ForceKeepAlive","Data":60}"""))
+        assertNull(parseEmbySocketMessage("""{"MessageType":"UserDataChanged","Data":{}}"""))
+        assertNull(parseEmbySocketMessage("不是 JSON"))
+    }
+}

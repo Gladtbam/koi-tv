@@ -118,6 +118,7 @@ fun PlayerScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
+    val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
     val player = playback?.player
 
     LaunchedEffect(state) {
@@ -158,7 +159,28 @@ fun PlayerScreen(
                 }
                 PlayerUiState.Finished -> Unit
             }
+            remoteMessage?.let { message ->
+                RemoteMessageCard(
+                    message,
+                    Modifier.align(Alignment.TopCenter).padding(top = 48.dp),
+                )
+            }
         }
+    }
+}
+
+/** 手机发来的消息，盖在所有内容上面。 */
+@Composable
+private fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .widthIn(max = 640.dp)
+            .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        message.header?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        Text(message.text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -598,8 +620,8 @@ private fun BoxScope.PlaybackContent(
             null -> Unit
         }
         // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
-        val episodeNotice = state.episodeNotice
-        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice || episodeNotice != null)) {
+        val notice = state.notice
+        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null)) {
             Column(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -607,7 +629,7 @@ private fun BoxScope.PlaybackContent(
             ) {
                 if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
-                if (episodeNotice != null) PlayerHint(stringResource(episodeNotice.message()))
+                if (notice != null) PlayerHint(stringResource(notice.message()))
             }
         }
         val prompt = promptSegment
@@ -700,10 +722,11 @@ private fun UpNextPanel(
 }
 
 /** 浮在画面上的一句提示。 */
-private fun EpisodeNotice.message(): Int = when (this) {
-    EpisodeNotice.NO_NEXT -> R.string.player_no_next_episode
-    EpisodeNotice.NO_PREVIOUS -> R.string.player_no_previous_episode
-    EpisodeNotice.LOOKUP_FAILED -> R.string.player_episode_lookup_failed
+private fun PlayerNotice.message(): Int = when (this) {
+    PlayerNotice.NO_NEXT -> R.string.player_no_next_episode
+    PlayerNotice.NO_PREVIOUS -> R.string.player_no_previous_episode
+    PlayerNotice.LOOKUP_FAILED -> R.string.player_episode_lookup_failed
+    PlayerNotice.QUEUE_UNSUPPORTED -> R.string.player_queue_unsupported
 }
 
 @Composable

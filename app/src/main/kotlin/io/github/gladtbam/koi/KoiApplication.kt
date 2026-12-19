@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -28,6 +29,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var fallbackFonts: FallbackFonts
 
     @Inject
+    lateinit var remoteControl: RemoteControl
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -37,6 +41,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.start(applicationScope)
+        // 手机遥控：Koi 在前台时连着服务器
+        RemoteControlLauncher(this, remoteControl).start(applicationScope)
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
