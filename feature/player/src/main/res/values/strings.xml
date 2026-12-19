@@ -22,6 +22,12 @@
     <string name="player_transcode_reason_external_audio">外挂音轨</string>
     <string name="player_transcode_reason_playback_failed">直接播放时解码出错</string>
     <string name="player_transcode_reason_quality">按选的画质</string>
+    <string name="player_transcode_reason_bandwidth">网速不够</string>
+    <string name="player_bandwidth_lowered">网速约 %1$s，不够直接播放原文件，已改用 %2$s</string>
+    <string name="player_quality_auto_chosen">网速约 %1$s，自动选的</string>
+    <string name="player_quality_original_note">直接播放原文件，不再按网速自动降画质</string>
+    <string name="player_info_bandwidth">网速</string>
+    <string name="player_info_bandwidth_value">约 %1$s</string>
     <string name="player_quality">画质</string>
     <string name="player_quality_auto_note">设备能解就直接播放原文件</string>
     <string name="player_quality_limit_note">原文件超过时由服务器转码</string>

@@ -41,7 +41,10 @@ internal fun QualityPanel(
     }
     // 设置里的默认画质可能比这个片子的原文件还高，这时等于原画
     val selected = state.quality.takeIf { it in state.qualityOptions } ?: StreamQuality.AUTO
-    val autoNote = stringResource(R.string.player_quality_auto_note)
+    // 网速不够时自动降了画质：选原画就不再自动调整
+    val autoNote = stringResource(if (state.autoQuality) R.string.player_quality_original_note else R.string.player_quality_auto_note)
+    val autoChosenNote = state.bandwidth?.takeIf { state.autoQuality }
+        ?.let { stringResource(R.string.player_quality_auto_chosen, PlaybackInfoFormat.bitrate(it)) }
     val limitNote = stringResource(R.string.player_quality_limit_note)
     val unavailable = stringResource(R.string.player_quality_unavailable)
 
@@ -61,6 +64,7 @@ internal fun QualityPanel(
                 supporting = when {
                     !enabled -> unavailable
                     auto -> autoNote
+                    quality == selected && autoChosenNote != null -> autoChosenNote
                     else -> limitNote
                 },
                 selected = quality == selected,

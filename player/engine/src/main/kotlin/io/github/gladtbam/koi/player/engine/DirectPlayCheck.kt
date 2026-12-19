@@ -28,6 +28,9 @@ enum class TranscodeReason {
 
     /** 原文件超过了选的画质。 */
     QUALITY,
+
+    /** 网速不够播放原文件，按网速自动降了画质。判断能不能直接播放时不会给出，由播放页按网速换上。 */
+    BANDWIDTH,
 }
 
 /** 设备能解码什么。真实设备查 MediaCodec 和 Koi 的 FFmpeg，测试里用假的。 */

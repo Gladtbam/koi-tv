@@ -106,6 +106,11 @@ internal class JellyfinPlaybackService @Inject constructor(
     override fun fallbackFontFile(session: Session, name: String): RemoteFile =
         fallbackFontFile(session.server.baseUrl, name, clients.authorizationHeader(session))
 
+    override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = RemoteFile(
+        url = "${session.server.baseUrl.trimEnd('/')}/Playback/BitrateTest?size=$sizeBytes",
+        headers = mapOf("Authorization" to clients.authorizationHeader(session)),
+    )
+
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         clients.call(session, TAG) { api ->
             try {

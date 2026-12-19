@@ -43,6 +43,7 @@ class FallbackFontsTest {
         var fonts: ServerResult<List<RemoteFont>> = ServerResult.Success(emptyList())
         override suspend fun fallbackFonts(session: Session) = fonts
         override fun fallbackFontFile(session: Session, name: String) = RemoteFile("https://nas/f/$name", mapOf("Authorization" to "t"))
+        override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = error("没用到")
         override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
         override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
             error("没用到")

@@ -199,6 +199,8 @@ internal class RoutingPlaybackService @Inject constructor(
 
     override fun fallbackFontFile(session: Session, name: String): RemoteFile = of(session).fallbackFontFile(session, name)
 
+    override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = of(session).bitrateTestFile(session, sizeBytes)
+
     override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> =
         of(session).stopTranscode(session, playSessionId)
 

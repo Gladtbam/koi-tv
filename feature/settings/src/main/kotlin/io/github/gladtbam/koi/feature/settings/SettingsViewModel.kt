@@ -39,6 +39,7 @@ data class SettingsUiState(
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
+    val lowerQualityOnSlowNetwork: Boolean = PlaybackSettings().lowerQualityOnSlowNetwork,
     /** 同时显示两条字幕时第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = PlaybackSettings().secondarySubtitlePosition,
     /** SRT 等文字字幕的样式，在单独的页面里改。 */
@@ -82,6 +83,7 @@ class SettingsViewModel @Inject constructor(
             signingOut = signingOut,
             autoFrameRate = settings.autoFrameRate,
             defaultQuality = settings.defaultQuality,
+            lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
             textSubtitleStyle = settings.textSubtitleStyle,
         )
@@ -89,6 +91,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoFrameRate(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
+    }
+
+    fun setLowerQualityOnSlowNetwork(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setLowerQualityOnSlowNetwork(enabled) }
     }
 
     fun setDefaultQuality(quality: StreamQuality) {

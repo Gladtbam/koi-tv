@@ -21,6 +21,11 @@ data class PlaybackSettings(
     val autoFrameRate: Boolean = true,
     /** 开始播放时用的画质，播放中还可以换。 */
     val defaultQuality: StreamQuality = StreamQuality.AUTO,
+    /**
+     * 画质是原画时，开始播放前测一下到服务器的网速，原文件码率超出时改用转码的较低画质。
+     * 播放中手动选了画质就不再自动调整。
+     */
+    val lowerQualityOnSlowNetwork: Boolean = true,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */
@@ -33,6 +38,8 @@ interface PlaybackSettingsRepository {
     suspend fun setAutoFrameRate(enabled: Boolean)
 
     suspend fun setDefaultQuality(quality: StreamQuality)
+
+    suspend fun setLowerQualityOnSlowNetwork(enabled: Boolean)
 
     suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
 
@@ -52,6 +59,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setDefaultQuality(quality: StreamQuality) {
         dataStore.updateData { it.copy(defaultQuality = quality) }
+    }
+
+    override suspend fun setLowerQualityOnSlowNetwork(enabled: Boolean) {
+        dataStore.updateData { it.copy(lowerQualityOnSlowNetwork = enabled) }
     }
 
     override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {

@@ -41,6 +41,21 @@ enum class StreamQuality(
     }
 }
 
+/**
+ * 网速约 [bandwidth]（每秒比特）时该用的画质。只算网速的 [USABLE_BANDWIDTH_SHARE]，留出余量。
+ * 原文件码率不超过时不用降，返回 null；码率不知道时也不降。超出时选码率上限在这以内的最高一档，都超出时选最低一档。
+ */
+fun MediaVersion.qualityForBandwidth(bandwidth: Long): StreamQuality? {
+    val bitrate = bitrate ?: return null
+    val usable = (bandwidth * USABLE_BANDWIDTH_SHARE).toLong()
+    if (bitrate <= usable) return null
+    val lower = qualityOptions().filter { it != StreamQuality.AUTO }
+    return lower.firstOrNull { (it.maxBitrate ?: 0) <= usable } ?: lower.lastOrNull()
+}
+
+/** 自动降画质时只用网速的这么多，剩下的留给网速的波动和别的流量。 */
+const val USABLE_BANDWIDTH_SHARE = 0.7
+
 /** 播放时可选的画质：[StreamQuality.AUTO]，加上会比原文件低的那些；原文件本来就没超过的上限选了也没区别，不列出来。 */
 fun MediaVersion.qualityOptions(): List<StreamQuality> =
     StreamQuality.entries.filter { it == StreamQuality.AUTO || !it.fits(this) }

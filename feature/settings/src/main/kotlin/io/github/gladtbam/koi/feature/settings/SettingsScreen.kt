@@ -72,6 +72,7 @@ fun SettingsScreen(
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
+        onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
@@ -89,6 +90,7 @@ internal fun SettingsContent(
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
+    onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
@@ -153,6 +155,18 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "quality/${quality.name}"),
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onLowerQualityOnSlowNetworkChange(!uiState.lowerQualityOnSlowNetwork) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "lowerQualityOnSlowNetwork"),
+                    headlineContent = { Text(stringResource(R.string.settings_lower_quality_on_slow_network)) },
+                    supportingContent = { Text(stringResource(R.string.settings_lower_quality_on_slow_network_detail)) },
+                    trailingContent = { Switch(checked = uiState.lowerQualityOnSlowNetwork, onCheckedChange = null) },
                 )
             }
             item {
@@ -363,6 +377,7 @@ private fun SettingsPreview() {
             onAddAccount = {},
             onSignOut = {},
             onAutoFrameRateChange = {},
+            onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},
             onOpenTextSubtitleStyle = {},

@@ -86,6 +86,18 @@ class DataStorePlaybackSettingsRepositoryTest {
     }
 
     @Test
+    fun lowerQualityOnSlowNetworkIsOnByDefaultAndCanBeTurnedOff() = runTest {
+        assertEquals(true, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).lowerQualityOnSlowNetwork)
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).setLowerQualityOnSlowNetwork(false)
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(false, repository(CoroutineScope(coroutineContext + second)).settings.first().lowerQualityOnSlowNetwork)
+        second.cancelAndJoin()
+    }
+
+    @Test
     fun defaultQualityIsSavedAndOlderFilesReadAsAuto() = runTest {
         assertEquals(StreamQuality.AUTO, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).defaultQuality)
         val first = Job()

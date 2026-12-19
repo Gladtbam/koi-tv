@@ -91,6 +91,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(defaultQuality = quality)
     }
 
+    override suspend fun setLowerQualityOnSlowNetwork(enabled: Boolean) {
+        state.value = state.value.copy(lowerQualityOnSlowNetwork = enabled)
+    }
+
     override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
         state.value = state.value.copy(secondarySubtitlePosition = position)
     }

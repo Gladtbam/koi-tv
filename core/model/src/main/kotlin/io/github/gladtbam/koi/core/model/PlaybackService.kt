@@ -36,6 +36,9 @@ interface PlaybackService {
     /** 下载后备字体 [name]（[RemoteFont.name]）用的地址和请求头。 */
     fun fallbackFontFile(session: Session, name: String): RemoteFile
 
+    /** 测网速用的地址和请求头：服务器返回 [sizeBytes] 字节的随机数据。 */
+    fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile
+
     /** 停掉服务器上这次播放的转码。报告播放结束时服务器也会停，这是没报告开始就退出时用的。 */
     suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit>
 

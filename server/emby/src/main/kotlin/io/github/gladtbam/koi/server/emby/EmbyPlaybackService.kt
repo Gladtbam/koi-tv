@@ -122,6 +122,11 @@ internal class EmbyPlaybackService @Inject constructor(
     override fun fallbackFontFile(session: Session, name: String): RemoteFile =
         throw UnsupportedOperationException("Emby 没有后备字体")
 
+    override fun bitrateTestFile(session: Session, sizeBytes: Int): RemoteFile = RemoteFile(
+        url = "${session.server.baseUrl.trimEnd('/')}/Playback/BitrateTest?Size=$sizeBytes",
+        headers = http.playbackHeaders(session),
+    )
+
     /** Emby 把片头片尾标在章节里；没有 Emby Premiere 的服务器不会检测片头，这时是空列表。 */
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {

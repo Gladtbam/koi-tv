@@ -17,6 +17,8 @@ internal object PlaybackInfoFormat {
     /** 48000 写成 48 kHz，44100 写成 44.1 kHz。 */
     fun sampleRate(hz: Int): String = "${frameRate(hz / 1000f)} kHz"
 
+    fun bitrate(bitsPerSecond: Long): String = bitrate(bitsPerSecond.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+
     fun bitrate(bitsPerSecond: Int): String = when {
         bitsPerSecond >= 1_000_000 -> String.format(Locale.ROOT, "%.1f Mbps", bitsPerSecond / 1_000_000.0)
         else -> "${bitsPerSecond / 1000} kbps"

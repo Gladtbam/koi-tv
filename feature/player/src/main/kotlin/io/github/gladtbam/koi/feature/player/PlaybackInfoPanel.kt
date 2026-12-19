@@ -219,6 +219,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
     private fun playbackRows(state: PlayerUiState.Ready, snapshot: DiagnosticsSnapshot): List<InfoRow> = listOfNotNull(
         InfoRow(s(R.string.player_info_method), methodText(state.serverStream)),
         state.version?.let { InfoRow(s(R.string.player_info_file), fileText(it)) },
+        state.bandwidth?.let { InfoRow(s(R.string.player_info_bandwidth), s(R.string.player_info_bandwidth_value, PlaybackInfoFormat.bitrate(it))) },
         InfoRow(s(R.string.player_info_buffer), s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt())),
     )
 

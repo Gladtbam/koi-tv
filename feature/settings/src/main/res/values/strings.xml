@@ -12,6 +12,8 @@
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源的帧率切换，24 帧的电影和动画播放更流畅。切换时电视可能黑屏一两秒</string>
     <string name="settings_default_quality">默认画质</string>
+    <string name="settings_lower_quality_on_slow_network">网速不够时自动降画质</string>
+    <string name="settings_lower_quality_on_slow_network_detail">画质是原画时，开始播放前测一下到服务器的网速，原文件码率超出时由服务器转成较低的画质。播放中手动选了画质就不再自动调整</string>
     <string name="settings_secondary_subtitle_position">第二条字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放中的“字幕”里选了第二条字幕时用。ASS 字幕保留自己的样式，只上下挪动</string>
     <string name="secondary_position_avoid">原位置</string>

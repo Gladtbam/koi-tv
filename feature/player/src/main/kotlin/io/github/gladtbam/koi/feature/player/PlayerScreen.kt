@@ -87,6 +87,7 @@ import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -711,7 +712,7 @@ private fun BoxScope.PlaybackContent(
             ) {
                 if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
-                if (notice != null) PlayerHint(stringResource(notice.message()))
+                if (notice != null) PlayerHint(noticeText(notice, state))
             }
         }
         val prompt = promptSegment
@@ -804,11 +805,17 @@ private fun UpNextPanel(
 }
 
 /** 浮在画面上的一句提示。 */
-private fun PlayerNotice.message(): Int = when (this) {
-    PlayerNotice.NO_NEXT -> R.string.player_no_next_episode
-    PlayerNotice.NO_PREVIOUS -> R.string.player_no_previous_episode
-    PlayerNotice.LOOKUP_FAILED -> R.string.player_episode_lookup_failed
-    PlayerNotice.QUEUE_UNSUPPORTED -> R.string.player_queue_unsupported
+@Composable
+private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String = when (notice) {
+    PlayerNotice.NO_NEXT -> stringResource(R.string.player_no_next_episode)
+    PlayerNotice.NO_PREVIOUS -> stringResource(R.string.player_no_previous_episode)
+    PlayerNotice.LOOKUP_FAILED -> stringResource(R.string.player_episode_lookup_failed)
+    PlayerNotice.QUEUE_UNSUPPORTED -> stringResource(R.string.player_queue_unsupported)
+    PlayerNotice.BANDWIDTH_LOWERED -> stringResource(
+        R.string.player_bandwidth_lowered,
+        state.bandwidth?.let { PlaybackInfoFormat.bitrate(it) }.orEmpty(),
+        streamQualityText(state.quality),
+    )
 }
 
 @Composable

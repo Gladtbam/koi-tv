@@ -29,6 +29,15 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `网速不够时自动降画质默认打开，关掉后保存下来`() {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertTrue(viewModel.uiState.value.lowerQualityOnSlowNetwork)
+        viewModel.setLowerQualityOnSlowNetwork(false)
+        assertFalse(playbackSettings.current.lowerQualityOnSlowNetwork)
+        assertFalse(viewModel.uiState.value.lowerQualityOnSlowNetwork)
+    }
+
+    @Test
     fun `默认画质是原画，选了以后保存下来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
         assertEquals(StreamQuality.AUTO, viewModel.uiState.value.defaultQuality)

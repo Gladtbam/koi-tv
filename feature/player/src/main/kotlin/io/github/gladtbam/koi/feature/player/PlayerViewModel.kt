@@ -17,6 +17,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
@@ -51,6 +52,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.core.model.qualityForBandwidth
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -102,6 +104,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
     private val remoteControl: RemoteControl,
+    private val bandwidthEstimator: BandwidthEstimator,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -196,8 +199,24 @@ class PlayerViewModel @AssistedInject constructor(
      * 第一次播放时问服务器，之后几集沿用；没问到（服务器出错）时为 null，当作允许，真转不了时服务器会拒绝。
      */
     private var canTranscode: Boolean? = null
+
+    /** 播放中在“画质”里手动选过：之后不再按网速自动调整，自动播放的下一集也一样。 */
+    private var qualityPicked = false
+
+    /** 开始播放这一集前量的网速（每秒比特）；没量或者没量出来时为 null。 */
+    private var bandwidth: Long? = null
+
+    /** 网速不够播放原文件时按网速选的画质，代替原画；网速够或者没量时为 null。 */
+    private var autoQuality: StreamQuality? = null
+
+    /** 上次提示过的自动画质；接着播下一集时画质没变就不再提示。 */
+    private var noticedAutoQuality: StreamQuality? = null
+
+    /** 真正开始播放时再显示的提示：转码起步要等一会儿，加载时就显示的话没等画面出来就消失了。 */
+    private var noticeWhenStarted: PlayerNotice? = null
+
     private val currentQuality: StreamQuality
-        get() = if (canTranscode == false) StreamQuality.AUTO else quality ?: StreamQuality.AUTO
+        get() = if (canTranscode == false) StreamQuality.AUTO else autoQuality ?: quality ?: StreamQuality.AUTO
 
     private fun qualityOptions(version: MediaVersion): List<StreamQuality> =
         if (canTranscode == false) emptyList() else version.qualityOptions()
@@ -217,6 +236,10 @@ class PlayerViewModel @AssistedInject constructor(
                 Player.STATE_READY -> if (!started) {
                     started = true
                     report(PlaybackService::reportStart)
+                    noticeWhenStarted?.let {
+                        noticeWhenStarted = null
+                        showNotice(it, LONG_NOTICE_MS)
+                    }
                 }
                 Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
@@ -339,11 +362,17 @@ class PlayerViewModel @AssistedInject constructor(
      * 服务器不肯转码时退回原来的画质并提示。
      */
     fun selectQuality(quality: StreamQuality) {
-        val previous = currentQuality
         val version = version ?: return
-        if (quality == previous) return
+        val previous = currentQuality
+        val previousChoice = this.quality
+        val previousAuto = autoQuality
+        // 手动选了就不再按网速自动调整
+        qualityPicked = true
+        autoQuality = null
+        noticeWhenStarted = null
         this.quality = quality
-        updateReady { it.copy(quality = quality) }
+        updateReady { it.copy(quality = quality, autoQuality = false) }
+        if (quality == previous) return
         val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
         viewModelScope.launch {
             if (!isServerStream && decodeFailure == null) {
@@ -351,8 +380,9 @@ class PlayerViewModel @AssistedInject constructor(
                 if (reason == null) return@launch
             }
             switchSource(audio) { error ->
-                this@PlayerViewModel.quality = previous
-                updateReady { it.copy(quality = previous) }
+                this@PlayerViewModel.quality = previousChoice
+                autoQuality = previousAuto
+                updateReady { it.copy(quality = previous, autoQuality = previousAuto != null) }
                 showTranscodeError(error)
             }
         }
@@ -491,11 +521,11 @@ class PlayerViewModel @AssistedInject constructor(
         load(target, carry)
     }
 
-    private fun showNotice(notice: PlayerNotice) {
+    private fun showNotice(notice: PlayerNotice, durationMillis: Long = NOTICE_MS) {
         noticeJob?.cancel()
         updateReady { it.copy(notice = notice) }
         noticeJob = viewModelScope.launch {
-            delay(NOTICE_MS)
+            delay(durationMillis)
             updateReady { it.copy(notice = null) }
         }
     }
@@ -512,14 +542,16 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
                 return@launch
             }
-            // 和取条目详情同时问，不耽误开始播放
+            // 和取条目详情同时问、同时量网速，不耽误开始播放
             val permission = if (canTranscode == null) async { playbackService.canTranscodeVideo(session) } else null
+            val measuring = async { measureBandwidth(session) }
             when (val result = libraryService.itemDetail(session, target.itemId)) {
                 is ServerResult.Success -> {
                     (permission?.await() as? ServerResult.Success)?.let { canTranscode = it.value }
-                    start(session, result.value, target, carry)
+                    start(session, result.value, target, carry, measuring.await())
                 }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
+                    measuring.cancel()
                     expireSession()
                 } else {
                     _uiState.value = PlayerUiState.Failed(PlayerError.Load(result.error))
@@ -528,7 +560,22 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    private suspend fun start(session: Session, detail: ItemDetail, target: PlaybackRequest, carry: TrackPreference?) {
+    /** 设置里开着、画质是原画、播放中也没手动选过时，量一下到服务器的网速。 */
+    private suspend fun measureBandwidth(session: Session): Long? {
+        if (qualityPicked || canTranscode == false) return null
+        val settings = playbackSettings.settings.first()
+        if (!settings.lowerQualityOnSlowNetwork) return null
+        if ((quality ?: settings.defaultQuality) != StreamQuality.AUTO) return null
+        return bandwidthEstimator.estimate(session)
+    }
+
+    private suspend fun start(
+        session: Session,
+        detail: ItemDetail,
+        target: PlaybackRequest,
+        carry: TrackPreference?,
+        bandwidth: Long?,
+    ) {
         val version = detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull()
         if (version == null) {
             _uiState.value = PlayerUiState.Failed(PlayerError.NoMedia)
@@ -569,6 +616,8 @@ class PlayerViewModel @AssistedInject constructor(
         transcodeError = null
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
+        this.bandwidth = bandwidth
+        autoQuality = bandwidth?.let(version::qualityForBandwidth)
         secondaryPosition = settings.secondarySubtitlePosition
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
@@ -581,6 +630,7 @@ class PlayerViewModel @AssistedInject constructor(
                 else -> {
                     if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) canTranscode = false
                     transcodeError = result.error
+                    autoQuality = null
                     SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
                 }
             }
@@ -614,6 +664,8 @@ class PlayerViewModel @AssistedInject constructor(
             quality = currentQuality,
             qualityOptions = qualityOptions(version),
             transcodeAllowed = transcodeError == null,
+            bandwidth = bandwidth,
+            autoQuality = autoQuality != null,
             frameRateSwitch = when {
                 !autoFrameRate -> FrameRateSwitch.Disabled
                 frameRate == null -> FrameRateSwitch.UnknownFrameRate
@@ -621,6 +673,9 @@ class PlayerViewModel @AssistedInject constructor(
             },
         )
         if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
+        val lowered = autoQuality
+        noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
+        noticedAutoQuality = lowered
         loadSegments(session, detail.item.id, chapters, runTime)
         findNextEpisode(session, detail.item)
         if (progressJob == null) {
@@ -659,6 +714,8 @@ class PlayerViewModel @AssistedInject constructor(
             TranscodeReason.PLAYBACK_FAILED
         } else {
             withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audioIndex, currentQuality) }
+                // 超过的是按网速选的画质
+                ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
         }
         if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
         val request = withContext(Dispatchers.Default) {
@@ -1043,6 +1100,9 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 顶部提示显示这么久。 */
         const val NOTICE_MS = 3_000L
+
+        /** 字多的提示多显示一会儿。 */
+        const val LONG_NOTICE_MS = 6_000L
 
         /** 手机上按后退、快进时跳多少。 */
         const val REMOTE_REWIND_MS = 10_000L
