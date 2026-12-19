@@ -433,6 +433,13 @@ private fun BoxScope.PlaybackContent(
         scrubTarget = null
     }
 
+    /** 控制栏上的后退 10 秒、前进 30 秒。 */
+    fun seekBy(forward: Boolean, stepMillis: Long) {
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
+        scrubTarget = null
+        player.seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
+    }
+
     fun skip(segment: MediaSegment) {
         onSkip(segment)
         promptSegment = null
@@ -645,6 +652,9 @@ private fun BoxScope.PlaybackContent(
                 onScrub = ::scrub,
                 onSeekBarCenter = { if (scrubTarget != null) commitScrub() else togglePlay() },
                 onTogglePlay = ::togglePlay,
+                onSeekBy = ::seekBy,
+                onPreviousEpisode = onPreviousEpisode,
+                onNextEpisode = onNextEpisode,
                 onOpenTracks = {
                     controlsVisible = false
                     panel = SidePanel.Tracks
@@ -702,11 +712,16 @@ private fun BoxScope.PlaybackContent(
             )
             null -> Unit
         }
-        // 提示放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示先让开
+        // 提示平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
+        // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
-        if (!controlsVisible && !panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null)) {
+        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null)) {
             Column(
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical),
+                modifier = if (controlsVisible) {
+                    Modifier.align(Alignment.Center)
+                } else {
+                    Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
+                },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

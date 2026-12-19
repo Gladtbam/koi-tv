@@ -22,6 +22,16 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Settings(R.drawable.ic_settings, R.drawable.ic_settings_filled),
     Account(R.drawable.ic_account_circle, R.drawable.ic_account_circle_filled),
     Mic(R.drawable.ic_mic, R.drawable.ic_mic_filled),
+    PlayArrow(R.drawable.ic_play_arrow, R.drawable.ic_play_arrow_filled),
+    Pause(R.drawable.ic_pause, R.drawable.ic_pause_filled),
+    SkipPrevious(R.drawable.ic_skip_previous, R.drawable.ic_skip_previous_filled),
+    SkipNext(R.drawable.ic_skip_next, R.drawable.ic_skip_next_filled),
+    Replay10(R.drawable.ic_replay_10, R.drawable.ic_replay_10_filled),
+    Forward30(R.drawable.ic_forward_30, R.drawable.ic_forward_30_filled),
+    Subtitles(R.drawable.ic_subtitles, R.drawable.ic_subtitles_filled),
+    HighQuality(R.drawable.ic_high_quality, R.drawable.ic_high_quality_filled),
+    Toc(R.drawable.ic_toc, R.drawable.ic_toc_filled),
+    Info(R.drawable.ic_info, R.drawable.ic_info_filled),
 }
 
 /**

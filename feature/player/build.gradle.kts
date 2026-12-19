@@ -12,6 +12,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.fonts)
+    implementation(projects.core.icons)
     implementation(projects.core.model)
     implementation(projects.core.ui)
     implementation(projects.player.engine)

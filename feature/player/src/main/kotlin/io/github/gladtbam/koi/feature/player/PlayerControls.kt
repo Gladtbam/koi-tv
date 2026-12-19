@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
@@ -22,17 +23,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,21 +46,25 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.tv.material3.Button
-import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
@@ -66,7 +75,9 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.player.engine.TranscodeReason
+import java.util.Date
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
 private const val PROGRESS_TICK_MS = 500L
@@ -74,9 +85,23 @@ private const val PROGRESS_TICK_MS = 500L
 private val PREVIEW_WIDTH = 240.dp
 private val PREVIEW_GAP = 12.dp
 
+/** 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。 */
+private const val EDGE_ALPHA = 0.9f
+private val FADE_EXTRA = 56.dp
+
+private val BUTTON_SIZE = 48.dp
+private val PLAY_BUTTON_SIZE = 56.dp
+private val BUTTON_GAP = 12.dp
+private const val ICON_SCALE = 0.55f
+
+private const val JUMP_BACK_MS = 10_000L
+private const val JUMP_FORWARD_MS = 30_000L
+private const val CLOCK_TICK_MS = 1_000L
+
 /**
- * 控制栏：顶部是标题，底部是进度条、时间和按钮。
- * 打开时焦点在进度条上，左右键快进快退，下键到按钮。
+ * 控制栏：顶部是标题和时钟，底部是进度条、时间和按钮；上下两块从屏幕边缘向里渐隐，不再是两条整块的色带。
+ * 打开时焦点在进度条上，左右键快进快退，下键到按钮（从进度条往下先到中间的播放暂停）。
+ * 按钮只有图标，焦点停在哪个按钮上就在它下面显示名字。
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -88,6 +113,9 @@ internal fun PlayerControls(
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
+    onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
+    onPreviousEpisode: () -> Unit,
+    onNextEpisode: () -> Unit,
     onOpenTracks: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenInfo: () -> Unit,
@@ -100,47 +128,66 @@ internal fun PlayerControls(
     val duration = progress.durationMs.takeIf { it > 0 }
     val shownPosition = scrubTarget ?: progress.currentPositionMs
     val item = state.item
+    val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
+    val canSwitchEpisode = item.type == MediaType.EPISODE && item.seriesId != null
+    val scrim = KoiTheme.colors.playerScrim
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(KoiTheme.colors.playerScrim)
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+                .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = true)))
+                .padding(
+                    start = KoiDimens.SafeAreaHorizontal,
+                    end = KoiDimens.SafeAreaHorizontal,
+                    top = KoiDimens.SafeAreaVertical,
+                    bottom = FADE_EXTRA,
+                ),
         ) {
-            val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
-            Text(
-                text = if (isEpisode) item.seriesName.orEmpty() else item.name,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (isEpisode) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = if (isEpisode) item.seriesName.orEmpty() else item.name,
+                    style = MaterialTheme.typography.headlineMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (isEpisode) {
+                    Text(
+                        text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                state.serverStream?.let {
+                    Text(
+                        text = serverStreamText(it),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
-            state.serverStream?.let {
-                Text(
-                    text = serverStreamText(it),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
+            Spacer(modifier = Modifier.width(24.dp))
+            Clock(
+                remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
+                speed = player.playbackParameters.speed,
+            )
         }
         Spacer(modifier = Modifier.weight(1f))
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(KoiTheme.colors.playerScrim)
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = false)))
+                .padding(
+                    start = KoiDimens.SafeAreaHorizontal,
+                    end = KoiDimens.SafeAreaHorizontal,
+                    top = FADE_EXTRA,
+                    bottom = KoiDimens.SafeAreaVertical,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box {
                 // 拖动时在进度条上方、对着目标位置显示预览
@@ -165,50 +212,129 @@ internal fun PlayerControls(
                     onCenter = onSeekBarCenter,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (duration != null) {
-                        "${positionText(shownPosition)} / ${positionText(duration)}"
-                    } else {
-                        positionText(shownPosition)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+            Row {
+                Text(text = positionText(shownPosition), style = MaterialTheme.typography.bodyLarge)
                 Spacer(modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    activeSegment?.let { segment ->
-                        Button(onClick = { onSkip(segment) }) {
-                            Text(stringResource(segment.type.skipLabelRes()))
-                        }
+                if (duration != null) {
+                    Text(
+                        text = stringResource(R.string.player_remaining, positionText(OsdTime.remainingMillis(shownPosition, duration))),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth()) {
+                activeSegment?.let { segment ->
+                    Button(onClick = { onSkip(segment) }, modifier = Modifier.align(Alignment.TopStart)) {
+                        Text(stringResource(segment.type.skipLabelRes()))
                     }
-                    IconButton(onClick = onTogglePlay) {
-                        Icon(
-                            imageVector = if (state.isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                            contentDescription = stringResource(
-                                if (state.isPlaying) R.string.player_pause else R.string.player_play,
-                            ),
-                        )
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+                ) {
+                    if (canSwitchEpisode) {
+                        OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
                     }
-                    Button(onClick = onOpenTracks) {
-                        Text(stringResource(R.string.player_tracks))
+                    OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
+                    OsdButton(
+                        icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
+                        label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                        onClick = onTogglePlay,
+                        size = PLAY_BUTTON_SIZE,
+                    )
+                    OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
+                    if (canSwitchEpisode) {
+                        OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
                     }
+                }
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+                ) {
+                    OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_tracks), onOpenTracks)
                     if (state.qualityOptions.size > 1) {
-                        Button(onClick = onOpenQuality) {
-                            Text(stringResource(R.string.player_quality))
-                        }
+                        OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                     }
                     if (state.chapters.isNotEmpty()) {
-                        Button(onClick = onOpenChapters) {
-                            Text(stringResource(R.string.player_chapters))
-                        }
+                        OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), onOpenChapters)
                     }
-                    Button(onClick = onOpenInfo) {
-                        Text(stringResource(R.string.player_info))
-                    }
+                    OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
                 }
             }
         }
     }
+}
+
+/**
+ * 从里向屏幕边缘的渐隐：靠里的一小段很快变暗，靠近边缘的大半段都够暗，亮画面上字和进度条也看得清。
+ * [edgeAtTop] 为 true 时最暗的一边在上面。
+ */
+private fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
+    val stops = listOf(0f to 0f, 0.35f to EDGE_ALPHA * 0.75f, 1f to EDGE_ALPHA)
+    val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
+    return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
+}
+
+/** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
+@Composable
+private fun Clock(remainingMillis: Long?, speed: Float) {
+    val context = LocalContext.current
+    val format = remember(context) { DateFormat.getTimeFormat(context) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CLOCK_TICK_MS - now % CLOCK_TICK_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        Text(text = format.format(Date(now)), style = MaterialTheme.typography.headlineMedium)
+        if (remainingMillis != null) {
+            val endsAt = OsdTime.endsAtMillis(now, remainingMillis, speed)
+            Text(
+                text = stringResource(R.string.player_ends_at, format.format(Date(endsAt))),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度，按钮之间的距离不变。 */
+@Composable
+private fun OsdButton(icon: KoiIcons, label: String, onClick: () -> Unit, size: Dp = BUTTON_SIZE) {
+    var focused by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(size)
+                .onFocusChanged { focused = it.isFocused },
+        ) {
+            KoiIcon(
+                icon = icon,
+                contentDescription = label,
+                filled = focused,
+                modifier = Modifier.size(size * ICON_SCALE),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .alpha(if (focused) 1f else 0f)
+                .zeroWidthCentered(),
+        )
+    }
+}
+
+/** 按内容的实际宽度画，但对外报告宽度为 0，并以自己所在的位置为中心。 */
+private fun Modifier.zeroWidthCentered(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    layout(0, placeable.height) { placeable.place(-placeable.width / 2, 0) }
 }
 
 /**
