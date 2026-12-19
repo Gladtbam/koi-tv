@@ -74,4 +74,4 @@
 
 界面图标取自 Google 的 [Material Symbols](https://github.com/google/material-design-icons)，使用 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)，改动见 [ICONS.md](core/icons/ICONS.md)。
 
-当前的启动图标和桌面横幅是临时设计。
+启动图标是白色圆角播放键加一个红点（丹顶锦鲤头上的红斑），桌面横幅是同一个图形加“Koi”字样，都是矢量图，在 `app/src/main/res` 里。

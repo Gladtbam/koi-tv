@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  主题图标（单色）：系统只用透明度、颜色由系统决定，所以红斑做成三角上的一个镂空圆。
+  形状和位置与 ic_launcher_foreground.xml 相同。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M38,36 A4,4 0 0,1 43.872,32.465 L77.872,50.465 A4,4 0 0,1 77.872,57.535 L43.872,75.535 A4,4 0 0,1 38,72 Z M44,54 A8,8 0 1,0 60,54 A8,8 0 1,0 44,54 Z" />
+</vector>

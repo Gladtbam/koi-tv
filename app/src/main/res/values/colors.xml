@@ -2,7 +2,6 @@
 <resources>
     <!-- 与 core:designsystem 的 KoiPalette 保持一致 -->
     <color name="koi_background">#FF101216</color>
-    <color name="koi_text">#FFE8EAED</color>
     <color name="koi_body">#FFF5F3EE</color>
     <color name="koi_red">#FFE8452C</color>
 </resources>
