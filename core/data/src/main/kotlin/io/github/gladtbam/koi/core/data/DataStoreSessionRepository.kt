@@ -32,10 +32,22 @@ internal class DataStoreSessionRepository(
 
     override suspend fun setActive(session: Session) {
         dataStore.updateData { stored ->
+            val previous = stored.sessions.firstOrNull { it.key == session.key }
+            val saved = if (session.canTranscode == null) session.copy(canTranscode = previous?.canTranscode) else session
             StoredSessions(
-                sessions = stored.sessions.filterNot { it.key == session.key } + session,
+                sessions = stored.sessions.filterNot { it.key == session.key } + saved,
                 activeKey = session.key,
             )
+        }
+    }
+
+    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) {
+        dataStore.updateData { stored ->
+            if (stored.sessions.none { it.key == key && it.canTranscode != canTranscode }) {
+                stored
+            } else {
+                stored.copy(sessions = stored.sessions.map { if (it.key == key) it.copy(canTranscode = canTranscode) else it })
+            }
         }
     }
 

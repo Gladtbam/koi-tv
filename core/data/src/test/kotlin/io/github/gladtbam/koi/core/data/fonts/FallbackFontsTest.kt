@@ -64,6 +64,8 @@ class FallbackFontsTest {
         override suspend fun setActive(session: Session) = Unit
         override suspend fun switchTo(key: String) = Unit
         override suspend fun clearActive() = Unit
+        override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = Unit
+
         override suspend fun remove(key: String, next: String?) = Unit
     }
 

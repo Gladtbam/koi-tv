@@ -58,6 +58,8 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
     override suspend fun clearActive() {
         active.value = null
     }
+    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 
     val isLoggedIn: Boolean get() = active.value != null

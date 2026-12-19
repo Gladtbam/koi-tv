@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.audioIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
@@ -52,7 +53,6 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
-import io.github.gladtbam.koi.core.model.qualityForBandwidth
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -105,6 +105,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playbackMemory: PlaybackMemoryRepository,
     private val remoteControl: RemoteControl,
     private val bandwidthEstimator: BandwidthEstimator,
+    private val transcodePermission: TranscodePermission,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -195,8 +196,8 @@ class PlayerViewModel @AssistedInject constructor(
     private var quality: StreamQuality? = null
 
     /**
-     * 服务器是否允许这个账号转码视频：不允许时不给选画质，设置里的默认画质也不用。
-     * 第一次播放时问服务器，之后几集沿用；没问到（服务器出错）时为 null，当作允许，真转不了时服务器会拒绝。
+     * 服务器是否允许这个账号转码视频：不允许时不给选画质，设置里的默认画质和按网速降画质也不用。
+     * 登录时就读好存在会话里（[Session.canTranscode]）；还没读到时为 null，当作允许，真转不了时服务器会拒绝。
      */
     private var canTranscode: Boolean? = null
 
@@ -542,30 +543,34 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
                 return@launch
             }
-            // 和取条目详情同时问、同时量网速，不耽误开始播放
-            val permission = if (canTranscode == null) async { playbackService.canTranscodeVideo(session) } else null
+            // 登录时读好的；播放中服务器拒绝过转码时，就算会话里还没记下也不再试
+            canTranscode = if (canTranscode == false) false else session.canTranscode
+            // 和取条目详情同时量网速，不耽误开始播放
             val measuring = async { measureBandwidth(session) }
             when (val result = libraryService.itemDetail(session, target.itemId)) {
-                is ServerResult.Success -> {
-                    (permission?.await() as? ServerResult.Success)?.let { canTranscode = it.value }
-                    start(session, result.value, target, carry, measuring.await())
-                }
-                is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
+                is ServerResult.Success -> start(session, result.value, target, carry, measuring.await())
+                is ServerResult.Failure -> {
                     measuring.cancel()
-                    expireSession()
-                } else {
-                    _uiState.value = PlayerUiState.Failed(PlayerError.Load(result.error))
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        expireSession()
+                    } else {
+                        _uiState.value = PlayerUiState.Failed(PlayerError.Load(result.error))
+                    }
                 }
             }
         }
     }
 
-    /** 设置里开着、画质是原画、播放中也没手动选过时，量一下到服务器的网速。 */
+    /** 服务器不让这个账号转码：之后都直接播放，也记进会话，下次不用再试。 */
+    private fun transcodeDenied(session: Session) {
+        canTranscode = false
+        applicationScope.launch { transcodePermission.denied(session) }
+    }
+
+    /** 量一下到服务器的网速，条件见 [AutoQuality.shouldMeasure]。 */
     private suspend fun measureBandwidth(session: Session): Long? {
-        if (qualityPicked || canTranscode == false) return null
         val settings = playbackSettings.settings.first()
-        if (!settings.lowerQualityOnSlowNetwork) return null
-        if ((quality ?: settings.defaultQuality) != StreamQuality.AUTO) return null
+        if (!AutoQuality.shouldMeasure(settings, quality, qualityPicked, canTranscode)) return null
         return bandwidthEstimator.estimate(session)
     }
 
@@ -617,7 +622,7 @@ class PlayerViewModel @AssistedInject constructor(
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
         this.bandwidth = bandwidth
-        autoQuality = bandwidth?.let(version::qualityForBandwidth)
+        autoQuality = AutoQuality.choose(version, bandwidth, canTranscode)
         secondaryPosition = settings.secondarySubtitlePosition
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
@@ -628,7 +633,7 @@ class PlayerViewModel @AssistedInject constructor(
                 }
                 // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
                 else -> {
-                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) canTranscode = false
+                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) transcodeDenied(session)
                     transcodeError = result.error
                     autoQuality = null
                     SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
@@ -774,7 +779,7 @@ class PlayerViewModel @AssistedInject constructor(
                         expireSession()
                     } else {
                         transcodeError = result.error
-                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) canTranscode = false
+                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) transcodeDenied(session)
                         updateReady {
                             it.copy(
                                 isBuffering = false,

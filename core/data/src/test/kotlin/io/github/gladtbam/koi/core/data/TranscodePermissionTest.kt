@@ -1,0 +1,130 @@
+package io.github.gladtbam.koi.core.data
+
+import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.PlaybackService
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import java.io.File
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class TranscodePermissionTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val server = ServerInfo("server-1", "家里的服务器", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
+    private val xiaoming = Session(server, userId = "user-1", userName = "小明", accessToken = "token-1")
+    private val xiaohong = Session(server, userId = "user-2", userName = "小红", accessToken = "token-2")
+
+    /** 只实现读转码权限；记下每次读用的令牌。 */
+    private class Service(private val answer: (Session) -> ServerResult<Boolean>) :
+        PlaybackService by unused() {
+        val asked = MutableStateFlow(emptyList<String>())
+
+        override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> {
+            asked.update { it + session.accessToken }
+            return answer(session)
+        }
+    }
+
+    private val logged = mutableListOf<String>()
+
+    private fun TestScope.repository() = DataStoreSessionRepository(
+        DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+    )
+
+    @Test
+    fun `打开 Koi 时读一次，存进会话`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming)
+        val service = Service { ServerResult.Success(false) }
+        val permission = TranscodePermission(sessions, service) { logged += it }
+        permission.start(backgroundScope)
+        runCurrent()
+        // 还没有页面显示时不读
+        assertEquals(emptyList<String>(), service.asked.value)
+
+        permission.setForeground(true)
+        assertEquals(false, sessions.activeSession.first { it?.canTranscode != null }?.canTranscode)
+    }
+
+    @Test
+    fun `从后台切回 Koi 时再读`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming)
+        var allowed = true
+        val service = Service { ServerResult.Success(allowed) }
+        val permission = TranscodePermission(sessions, service) { logged += it }
+        permission.start(backgroundScope)
+        permission.setForeground(true)
+        sessions.activeSession.first { it?.canTranscode == true }
+
+        // 在后台时管理员关掉了转码
+        permission.setForeground(false)
+        allowed = false
+        permission.setForeground(true)
+        assertEquals(false, sessions.activeSession.first { it?.canTranscode == false }?.canTranscode)
+        assertEquals(listOf("token-1", "token-1"), service.asked.value)
+    }
+
+    @Test
+    fun `切换账号、重新登录时再读，只是记下权限时不读`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaohong)
+        sessions.setActive(xiaoming)
+        val service = Service { ServerResult.Success(it.userId == "user-1") }
+        val permission = TranscodePermission(sessions, service) { logged += it }
+        permission.start(backgroundScope)
+        permission.setForeground(true)
+        sessions.activeSession.first { it?.canTranscode == true }
+
+        sessions.switchTo(xiaohong.key)
+        assertEquals(false, sessions.activeSession.first { it?.key == xiaohong.key && it.canTranscode != null }?.canTranscode)
+
+        sessions.setActive(xiaoming.copy(accessToken = "token-3"))
+        service.asked.first { it.size == 3 }
+        // 记下权限后会话变了，但没有因此再读
+        assertEquals(listOf("token-1", "token-2", "token-3"), service.asked.value)
+    }
+
+    @Test
+    fun `读不到时保留上次的结果`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming.copy(canTranscode = true))
+        val permission = TranscodePermission(sessions, Service { ServerResult.Failure(ServerError.UNREACHABLE) }) { logged += it }
+
+        permission.refresh(xiaoming)
+        assertEquals(true, sessions.activeSession.first()?.canTranscode)
+        assertEquals(1, logged.size)
+    }
+
+    @Test
+    fun `服务器拒绝转码时记下`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming.copy(canTranscode = true))
+        TranscodePermission(sessions, Service { error("不该读") }) { logged += it }.denied(xiaoming)
+
+        assertEquals(false, sessions.activeSession.first()?.canTranscode)
+    }
+
+    private companion object {
+        /** 其余方法在这些测试里都用不到，调到了就报错。 */
+        fun unused(): PlaybackService = Proxy.newProxyInstance(
+            PlaybackService::class.java.classLoader,
+            arrayOf(PlaybackService::class.java),
+        ) { _, method, _ -> error("测试里用不到：${method.name}") } as PlaybackService
+    }
+}

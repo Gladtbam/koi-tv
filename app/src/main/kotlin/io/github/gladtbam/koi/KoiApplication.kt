@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.image.KoiImageLoader
@@ -32,6 +33,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var remoteControl: RemoteControl
 
     @Inject
+    lateinit var transcodePermission: TranscodePermission
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -39,10 +43,18 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
+        // 打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次账号的转码权限，播放前就知道能不能请求转码
+        transcodePermission.start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器
         RemoteControlLauncher(this, remoteControl).start(applicationScope)
+        registerActivityLifecycleCallbacks(
+            AppForeground { visible ->
+                remoteControl.setForeground(visible)
+                transcodePermission.setForeground(visible)
+            },
+        )
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成

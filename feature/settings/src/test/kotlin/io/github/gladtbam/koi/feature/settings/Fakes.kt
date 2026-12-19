@@ -64,6 +64,8 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
         state.value = list.filterNot { it.key == active } to null
     }
 
+    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+
     override suspend fun remove(key: String, next: String?) {
         val (list, active) = state.value
         val remaining = list.filterNot { it.key == key }

@@ -128,6 +128,8 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
 
     override suspend fun switchTo(key: String) = error("测试里用不到")
 
+    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }
 

@@ -138,6 +138,47 @@ class DataStoreSessionRepositoryTest {
         assertEquals(listOf(session), repository.sessions.first())
     }
 
+    @Test
+    fun `记下转码权限只改那个账号，不切换当前账号`() = runTest {
+        val repository = repository(backgroundScope)
+        val other = session.copy(userId = "user-2", userName = "小红", accessToken = "token-2")
+        repository.setActive(other)
+        repository.setActive(session)
+
+        repository.setCanTranscode(other.key, false)
+        assertEquals(session, repository.activeSession.first())
+        assertEquals(listOf(other.copy(canTranscode = false), session), repository.sessions.first())
+
+        // 没有这个账号时什么也不做
+        repository.setCanTranscode("server-1/没有这个人", true)
+        assertEquals(listOf(other.copy(canTranscode = false), session), repository.sessions.first())
+    }
+
+    @Test
+    fun `重新登录同一账号时沿用记下的转码权限，直到读到新的`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setCanTranscode(session.key, false)
+
+        val renewed = session.copy(accessToken = "token-2")
+        repository.setActive(renewed)
+        assertEquals(renewed.copy(canTranscode = false), repository.activeSession.first())
+
+        repository.setActive(renewed.copy(canTranscode = true))
+        assertEquals(true, repository.activeSession.first()?.canTranscode)
+    }
+
+    @Test
+    fun `旧版本保存的会话没有转码权限，读出来为 null`() = runTest {
+        val old = """{"sessions":[{"server":{"id":"server-1","name":"家里的服务器","version":"12.0.0",""" +
+            """"type":"JELLYFIN","baseUrl":"http://192.168.1.10:8096"},"userId":"user-1","userName":"小明",""" +
+            """"accessToken":"token-1"}],"activeKey":"server-1/user-1"}"""
+        file().writeText(old)
+        val read = repository(backgroundScope).activeSession.first()
+        assertEquals(session, read)
+        assertNull(read?.canTranscode)
+    }
+
     @Test(expected = CorruptionException::class)
     fun `文件内容损坏时报告损坏而不是崩溃`() = runTest {
         StoredSessionsSerializer.readFrom("不是 JSON".byteInputStream())

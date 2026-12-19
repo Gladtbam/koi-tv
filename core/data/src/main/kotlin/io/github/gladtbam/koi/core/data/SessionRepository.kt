@@ -12,8 +12,14 @@ interface SessionRepository {
     /** 保存的所有会话，按登录的先后。 */
     val sessions: Flow<List<Session>>
 
-    /** 保存会话并设为当前会话。同一服务器上同一用户的旧会话会被替换。 */
+    /**
+     * 保存会话并设为当前会话。同一服务器上同一用户的旧会话会被替换；
+     * 新会话还不知道转码权限时沿用旧会话记下的。
+     */
     suspend fun setActive(session: Session)
+
+    /** 记下会话 [key] 的账号能不能转码视频，不改当前会话；没有这个会话时什么也不做。 */
+    suspend fun setCanTranscode(key: String, canTranscode: Boolean)
 
     /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
     suspend fun switchTo(key: String)
