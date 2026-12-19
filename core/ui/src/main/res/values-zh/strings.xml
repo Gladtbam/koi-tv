@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 单集编号 -->
+    <string name="ui_episode_code">第 %1$d 季第 %2$d 集</string>
+    <string name="ui_episode_number">第 %1$d 集</string>
+    <string name="ui_joined_with_dot">%1$s·%2$s</string>
+    <string name="ui_played">已看</string>
+
+    <!-- 时长 -->
+    <string name="ui_duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
+    <string name="ui_duration_hours">%1$d 小时</string>
+    <string name="ui_duration_minutes">%1$d 分钟</string>
+
+    <!-- 音轨和字幕 -->
+    <string name="ui_track_unknown_language">未知语言</string>
+    <string name="ui_track_default">默认</string>
+    <string name="ui_track_forced">强制</string>
+    <string name="ui_track_external">外挂</string>
+    <string name="ui_track_hearing_impaired">听障</string>
+    <string name="ui_quality_auto">原画</string>
+    <string name="ui_quality_limit">%1$dp · %2$s Mbps</string>
+
+    <!-- 读取失败 -->
+    <string name="ui_retry">重试</string>
+    <string name="ui_error_unreachable">连不上服务器。请检查网络，或者确认服务器还在运行。</string>
+    <string name="ui_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
+    <string name="ui_error_item_not_found">这个条目已经不在服务器上了。</string>
+    <string name="ui_error_unknown">加载失败，请稍后再试。</string>
+    <string name="ui_error_transcode_not_allowed">这台设备解不了这个片子，服务器又不允许这个账号转码。请服务器管理员在用户设置里打开转码。</string>
+    <string name="ui_error_transcode_unavailable">这台设备解不了这个片子，服务器现在也转不了码，请稍后再试。</string>
+</resources>

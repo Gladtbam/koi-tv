@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 中文的说明都是 2 到 4 个字 -->
+    <dimen name="player_info_label_width">56dp</dimen>
+</resources>

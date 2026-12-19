@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -391,7 +392,7 @@ internal fun Paragraph(text: String) {
 private fun faceName(faces: List<FontFace>): String {
     val first = faces.first()
     val name = listOfNotNull(first.family, first.style).joinToString(" ")
-    return if (faces.size > 1) stringResource(R.string.fonts_face_collection, name, faces.size) else name
+    return if (faces.size > 1) pluralStringResource(R.plurals.fonts_face_collection, faces.size, name, faces.size) else name
 }
 
 internal fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)

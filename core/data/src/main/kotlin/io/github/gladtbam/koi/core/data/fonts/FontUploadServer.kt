@@ -120,9 +120,10 @@ class FontUploadServer internal constructor(
     internal fun handle(input: InputStream, output: OutputStream) {
         val request = readRequest(input) ?: return respond(output, 400, "text/plain", "bad request".toByteArray())
         val path = request.path
+        val lang = PageLanguage.fromAcceptLanguage(request.headers["accept-language"])
         when {
-            path == "/" && request.method == "GET" -> respondHtml(output, 200, FontUploadPage.form(currentFonts()))
-            path == "/upload" && request.method == "POST" -> upload(request, input, output)
+            path == "/" && request.method == "GET" -> respondHtml(output, 200, FontUploadPage.form(lang, currentFonts()))
+            path == "/upload" && request.method == "POST" -> upload(request, lang, input, output)
             else -> respond(output, 404, "text/plain", "not found".toByteArray())
         }
     }
@@ -133,12 +134,12 @@ class FontUploadServer internal constructor(
         return fonts.fonts.value.orEmpty()
     }
 
-    private fun upload(request: Request, input: InputStream, output: OutputStream) {
+    private fun upload(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream) {
         val length = request.headers["content-length"]?.toLongOrNull()
-            ?: return respondHtml(output, 411, FontUploadPage.error("浏览器没有告诉文件大小，请换一个浏览器再试。"))
-        if (length > MAX_UPLOAD_BYTES) return respondHtml(output, 413, FontUploadPage.error(TOO_LARGE_TEXT))
+            ?: return respondHtml(output, 411, FontUploadPage.error(lang, lang.text.noContentLength))
+        if (length > MAX_UPLOAD_BYTES) return respondHtml(output, 413, FontUploadPage.error(lang, lang.text.tooLarge))
         val boundary = request.headers["content-type"]?.let(MultipartReader::boundaryOf)
-            ?: return respondHtml(output, 400, FontUploadPage.error("请用页面上的表单上传。"))
+            ?: return respondHtml(output, 400, FontUploadPage.error(lang, lang.text.notMultipart))
         if (request.headers["expect"].equals("100-continue", ignoreCase = true)) {
             output.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
             output.flush()
@@ -165,14 +166,14 @@ class FontUploadServer internal constructor(
             }
         } catch (_: MultipartReader.TooLargeException) {
             if (report.imported.isNotEmpty()) _reports.tryEmit(report)
-            return respondHtml(output, 413, FontUploadPage.error(TOO_LARGE_TEXT))
+            return respondHtml(output, 413, FontUploadPage.error(lang, lang.text.tooLarge))
         } catch (e: IOException) {
             Log.w(TAG, "上传中断", e)
             if (report.imported.isNotEmpty()) _reports.tryEmit(report)
-            return respondHtml(output, 400, FontUploadPage.error("上传中断了，请再试一次。"))
+            return respondHtml(output, 400, FontUploadPage.error(lang, lang.text.interrupted))
         }
         _reports.tryEmit(report)
-        respondHtml(output, 200, FontUploadPage.result(report, currentFonts()))
+        respondHtml(output, 200, FontUploadPage.result(lang, report, currentFonts()))
     }
 
     internal class Request(val method: String, val path: String, val headers: Map<String, String>)
@@ -247,7 +248,6 @@ class FontUploadServer internal constructor(
         /** 一次上传最多这么多；单个文件（主要是 zip 字体包）最多 [MAX_FILE_BYTES]。 */
         private const val MAX_UPLOAD_BYTES = 512L * 1024 * 1024
         private const val MAX_FILE_BYTES = 256L * 1024 * 1024
-        private const val TOO_LARGE_TEXT = "文件太大：一次最多上传 512 MB，单个文件最多 256 MB，单个字体最多 64 MB。"
 
         private val STATUS_TEXT = mapOf(
             200 to "OK", 400 to "Bad Request", 404 to "Not Found", 411 to "Length Required",

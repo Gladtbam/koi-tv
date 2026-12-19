@@ -39,20 +39,20 @@ internal object PlaybackInfoFormat {
 
     /**
      * 诊断报告的纯文本：标题、[header] 里的几行，再按节列出 [sections]。
-     * 说明为空的行是上一行的接续，缩进写在下面。
+     * 说明为空的行是上一行的接续，缩进写在下面。[separator] 隔开说明和内容，按界面语言给，比如“：”或“: ”。
      */
-    fun report(title: String, header: List<InfoRow>, sections: List<InfoSection>): String = buildString {
+    fun report(title: String, header: List<InfoRow>, sections: List<InfoSection>, separator: String): String = buildString {
         appendLine(title)
-        header.forEach { appendRow(it) }
+        header.forEach { appendRow(it, separator) }
         sections.forEach { section ->
             appendLine()
             appendLine("[${section.title}]")
-            section.rows.forEach { appendRow(it) }
+            section.rows.forEach { appendRow(it, separator) }
         }
     }
 
-    private fun StringBuilder.appendRow(row: InfoRow) {
-        if (row.label.isEmpty()) appendLine("  ${row.value}") else appendLine("${row.label}：${row.value}")
+    private fun StringBuilder.appendRow(row: InfoRow, separator: String) {
+        if (row.label.isEmpty()) appendLine("  ${row.value}") else appendLine("${row.label}$separator${row.value}")
     }
 
     private const val MIB = 1024L * 1024

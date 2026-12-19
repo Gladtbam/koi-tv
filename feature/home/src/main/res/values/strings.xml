@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="home_title" translatable="false">Koi</string>
-    <string name="home_user_at_server">%1$s·%2$s</string>
-    <string name="home_logout">退出登录</string>
-    <string name="home_logging_out">正在退出…</string>
+    <string name="home_user_at_server">%1$s · %2$s</string>
+    <string name="home_logout">Sign out</string>
+    <string name="home_logging_out">Signing out…</string>
 
-    <!-- 内容行 -->
-    <string name="home_row_continue_watching">继续观看</string>
-    <string name="home_row_next_up">接下来</string>
-    <string name="home_row_latest">最近添加·%1$s</string>
+    <!-- Rows -->
+    <string name="home_row_continue_watching">Continue watching</string>
+    <string name="home_row_next_up">Next up</string>
+    <string name="home_row_latest">Recently added · %1$s</string>
 
-    <!-- 状态 -->
-    <string name="home_empty">这台服务器上还没有你能访问的媒体库。</string>
-    <string name="home_nothing_to_show">还没有看到一半的内容，也没有新添加的内容。可以从左侧打开媒体库。</string>
+    <!-- States -->
+    <string name="home_empty">There are no libraries you can access on this server yet.</string>
+    <string name="home_nothing_to_show">Nothing in progress and nothing newly added. Open a library from the left.</string>
 </resources>

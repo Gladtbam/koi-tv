@@ -1079,7 +1079,8 @@ class PlayerViewModel @AssistedInject constructor(
         val item = (_uiState.value as? PlayerUiState.Ready)?.item ?: return
         val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
         if (names.isEmpty()) return
-        val title = item.seriesName?.let { "$it：${item.name}" } ?: item.name
+        // 和界面语言无关的写法：记下来以后，换了界面语言也照样显示
+        val title = item.seriesName?.let { "$it - ${item.name}" } ?: item.name
         applicationScope.launch { fontRules.recordMissing(names, title) }
     }
 

@@ -17,6 +17,12 @@ internal object KoiBuild {
     const val MIN_SDK = 26
 
     val JAVA_VERSION = JavaVersion.VERSION_17
+
+    /**
+     * 界面文字默认是英文（values），中文是翻译（values-zh）。两边不对齐时 Lint 报错：
+     * 英文有、中文没有的，和中文有、英文没有的。
+     */
+    val TRANSLATION_CHECKS = setOf("MissingTranslation", "ExtraTranslation")
 }
 
 internal val Project.libs: VersionCatalog
@@ -33,6 +39,9 @@ internal fun ApplicationExtension.configureKoiAndroid() {
         sourceCompatibility = KoiBuild.JAVA_VERSION
         targetCompatibility = KoiBuild.JAVA_VERSION
     }
+    lint {
+        error += KoiBuild.TRANSLATION_CHECKS
+    }
 }
 
 internal fun LibraryExtension.configureKoiAndroid() {
@@ -42,5 +51,8 @@ internal fun LibraryExtension.configureKoiAndroid() {
     compileOptions {
         sourceCompatibility = KoiBuild.JAVA_VERSION
         targetCompatibility = KoiBuild.JAVA_VERSION
+    }
+    lint {
+        error += KoiBuild.TRANSLATION_CHECKS
     }
 }

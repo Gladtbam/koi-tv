@@ -1,33 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="library_count">共 %1$d 项</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <plurals name="library_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 
-    <!-- 排序 -->
-    <string name="library_sort_name">名称</string>
-    <string name="library_sort_date_added">最近添加</string>
-    <!-- 剧集按最近一次加入新集的时间排 -->
-    <string name="library_sort_date_updated">最近更新</string>
-    <string name="library_sort_year">年份</string>
+    <!-- Sort -->
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_date_added">Date added</string>
+    <!-- Shows sort by when an episode was last added -->
+    <string name="library_sort_date_updated">Recently updated</string>
+    <string name="library_sort_year">Year</string>
 
-    <!-- 筛选 -->
-    <string name="library_filter">筛选</string>
-    <string name="library_filter_played">观看状态</string>
-    <string name="library_filter_all">全部</string>
-    <string name="library_filter_unplayed">未看</string>
-    <string name="library_filter_played_only">已看</string>
-    <!-- 剧集看完所有集才算看过 -->
-    <string name="library_filter_unfinished">未看完</string>
-    <string name="library_filter_finished">已看完</string>
-    <string name="library_filter_genre">类型</string>
-    <string name="library_filter_genre_all">全部类型</string>
-    <string name="library_filter_genres_loading">正在加载类型…</string>
-    <string name="library_filter_genres_empty">这个媒体库里的内容没有标注类型。</string>
-    <string name="library_filter_empty">没有符合筛选条件的内容。</string>
-    <string name="library_filter_clear">清除筛选</string>
+    <!-- Filters -->
+    <string name="library_filter">Filter</string>
+    <string name="library_filter_played">Watched status</string>
+    <string name="library_filter_all">All</string>
+    <string name="library_filter_unplayed">Unwatched</string>
+    <string name="library_filter_played_only">Watched</string>
+    <!-- A show counts as watched only when every episode is -->
+    <string name="library_filter_unfinished">Not finished</string>
+    <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_genre">Genre</string>
+    <string name="library_filter_genre_all">All genres</string>
+    <string name="library_filter_genres_loading">Loading genres…</string>
+    <string name="library_filter_genres_empty">Nothing in this library has a genre.</string>
+    <string name="library_filter_empty">Nothing matches these filters.</string>
+    <string name="library_filter_clear">Clear filters</string>
 
-    <!-- 状态 -->
-    <string name="library_loading">正在加载…</string>
-    <string name="library_empty">这里还没有内容。</string>
-    <string name="library_load_more_failed">后面的内容没能加载出来。</string>
-    <string name="library_load_earlier_failed">前面的内容没能加载出来。</string>
+    <!-- States -->
+    <string name="library_loading">Loading…</string>
+    <string name="library_empty">Nothing here yet.</string>
+    <string name="library_load_more_failed">Couldn\'t load what comes next.</string>
+    <string name="library_load_earlier_failed">Couldn\'t load what comes before.</string>
 </resources>

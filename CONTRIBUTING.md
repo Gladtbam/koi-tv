@@ -110,6 +110,13 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/subtitle-extra-ms
 adb logcat -s KoiDecoders
 ```
 
+## 界面文字
+
+- 界面上的文字都写在各模块的 `res/values/strings.xml`（英文，默认语言）和 `res/values-zh/strings.xml`（简体中文），不在代码里直接写。加、改、删一条文字时两个文件一起改，名字和占位符（`%1$s` 等）保持一致；只有一边有的，Lint 会报 `MissingTranslation` 或 `ExtraTranslation` 错误。
+- 带数量的英文用 `<plurals>`，中文只写 `other` 一项。
+- 英文里的引号用直引号 `\"`：界面字体是 Noto Sans CJK，弯引号会显示成全角。
+- 字体上传页（`core/data/.../FontUploadPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在那个文件里，两种语言一起改。
+
 ## 分支
 
 - `main` 保持随时可构建，不直接在上面开发。

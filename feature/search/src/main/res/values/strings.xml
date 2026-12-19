@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="search_label">搜索</string>
-    <string name="search_placeholder">片名、剧名或单集名称</string>
-    <string name="search_hint">按确认键输入，会搜索所有媒体库。片名和剧名也可以用拼音首字母搜，比如用 bhzj 找“冰海战记”</string>
-    <string name="search_voice">语音搜索</string>
-    <string name="search_voice_prompt">说出要搜索的名称</string>
-    <string name="search_loading">正在搜索…</string>
-    <string name="search_no_results">没有找到“%1$s”</string>
-    <string name="search_row_movies">电影</string>
-    <string name="search_row_series">剧集</string>
-    <string name="search_row_episodes">单集</string>
-    <string name="search_row_videos">视频</string>
-    <string name="search_row_collections">合集</string>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="search_label">Search</string>
+    <string name="search_placeholder">Movie, show or episode title</string>
+    <string name="search_hint">Press OK to type. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\"</string>
+    <string name="search_voice">Voice search</string>
+    <string name="search_voice_prompt">Say what to search for</string>
+    <string name="search_loading">Searching…</string>
+    <string name="search_no_results">Nothing found for \"%1$s\"</string>
+    <string name="search_row_movies">Movies</string>
+    <string name="search_row_series">Shows</string>
+    <string name="search_row_episodes">Episodes</string>
+    <string name="search_row_videos">Videos</string>
+    <string name="search_row_collections">Collections</string>
 </resources>

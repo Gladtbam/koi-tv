@@ -23,9 +23,16 @@ class FontUploadServerTest {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    private fun get(path: String) = request("GET $path HTTP/1.1\r\nHost: tv\r\n\r\n".toByteArray())
+    private fun get(path: String, acceptLanguage: String? = null) = request(
+        ("GET $path HTTP/1.1\r\nHost: tv\r\n" + (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n").toByteArray(),
+    )
 
-    private fun post(path: String, files: List<Pair<String, ByteArray>>, expectContinue: Boolean = false): String {
+    private fun post(
+        path: String,
+        files: List<Pair<String, ByteArray>>,
+        expectContinue: Boolean = false,
+        acceptLanguage: String? = null,
+    ): String {
         val boundary = "----b0undary"
         val body = ByteArrayOutputStream().apply {
             files.forEach { (name, bytes) ->
@@ -37,7 +44,8 @@ class FontUploadServerTest {
             write("--$boundary--\r\n".toByteArray())
         }.toByteArray()
         val head = "POST $path HTTP/1.1\r\nHost: tv\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
-            "Content-Length: ${body.size}\r\n" + (if (expectContinue) "Expect: 100-continue\r\n" else "") + "\r\n"
+            "Content-Length: ${body.size}\r\n" + (if (expectContinue) "Expect: 100-continue\r\n" else "") +
+            (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n"
         return request(head.toByteArray() + body)
     }
 
@@ -54,7 +62,8 @@ class FontUploadServerTest {
         val page = get("/")
         assertTrue(page.startsWith("HTTP/1.1 200"))
         assertTrue(page.contains("enctype=\"multipart/form-data\""))
-        assertTrue(page.contains("电视上已导入 0 个字体"))
+        assertTrue(page.contains("<html lang=\"en\">"))
+        assertTrue(page.contains("0 fonts imported on the TV"))
     }
 
     @Test
@@ -63,6 +72,7 @@ class FontUploadServerTest {
             "/upload",
             listOf("思源黑体.otf" to testFont("Source Han Sans"), "x.txt" to "hi".toByteArray()),
             expectContinue = true,
+            acceptLanguage = "zh-CN,zh;q=0.9,en;q=0.8",
         )
         assertTrue(response.startsWith("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200"))
         assertTrue(response.contains("导入了 1 个字体"))
@@ -70,6 +80,26 @@ class FontUploadServerTest {
         assertTrue(response.contains("x.txt：不是字体文件"))
         assertEquals(listOf("思源黑体.otf"), store.fonts.value!!.map { it.fileName })
         assertEquals(emptyList<String>(), File(folder.root, "upload").list()!!.toList())
+    }
+
+    @Test
+    fun `英文浏览器看到英文结果`() {
+        val response = post("/upload", listOf("x.txt" to "hi".toByteArray()), acceptLanguage = "en-US,en;q=0.9,zh;q=0.8")
+        assertTrue(response.contains("<html lang=\"en\">"))
+        assertTrue(response.contains("x.txt: not a font file"))
+    }
+
+    @Test
+    fun `按浏览器最想要的语言选页面语言`() {
+        assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-CN,zh;q=0.9,en;q=0.8"))
+        assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-Hant-TW"))
+        assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("en;q=0.5, zh"))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("en-US,en;q=0.9,zh;q=0.8"))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("ja,zh;q=0.8"))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("zh;q=0, en"))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("zhx"))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(null))
+        assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(""))
     }
 
     @Test

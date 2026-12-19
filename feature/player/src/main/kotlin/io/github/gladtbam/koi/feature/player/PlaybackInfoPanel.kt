@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -148,7 +149,7 @@ private fun InfoBlock(section: InfoSection) {
                     text = row.label,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(56.dp),
+                    modifier = Modifier.width(dimensionResource(R.dimen.player_info_label_width)),
                 )
                 Text(text = row.value, style = MaterialTheme.typography.bodySmall)
             }
@@ -213,6 +214,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             title = s(R.string.player_info_report_title),
             header = header,
             sections = sections(state, snapshot, screen, maxFontRows = null),
+            separator = s(R.string.player_info_report_separator),
         )
     }
 
@@ -321,7 +323,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         val lines = fonts.flatMap(::fontLines)
         val shown = if (maxRows != null && lines.size > maxRows) lines.take(maxRows - 1) else lines
         val more = lines.size - shown.size
-        return (shown + listOfNotNull(more.takeIf { it > 0 }?.let { s(R.string.player_info_fonts_more, it) }))
+        return (shown + listOfNotNull(more.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.player_info_fonts_more, it, it) }))
             .mapIndexed { index, line -> InfoRow(if (index == 0) label else "", line) }
     }
 
@@ -330,7 +332,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             s(
                 if (font.partial) R.string.player_info_font_partial else R.string.player_info_font_substituted,
                 font.requested,
-                substitutes.joinToString("、"),
+                substitutes.joinToString(s(R.string.player_info_list_separator)),
             )
         },
         font.missingGlyphs.takeIf { it > 0 }?.let { s(R.string.player_info_font_missing_glyphs, font.requested, it) },
