@@ -44,6 +44,18 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository =
+        DataStoreFontRulesRepository(
+            DataStoreFactory.create(
+                serializer = StoredFontRulesSerializer,
+                // 文件损坏时当作没改过规则，不影响播放
+                corruptionHandler = ReplaceFileCorruptionHandler { StoredFontRules() },
+                produceFile = { context.dataStoreFile("font_rules.json") },
+            ),
+        )
+
+    @Provides
+    @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(
             DataStoreFactory.create(

@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -66,6 +67,7 @@ class KoiPlayerFactory(
      * [fonts] 是服务器转码时单独取的字体，字幕开始读之前下载好交给 libass；直接播放时字体从文件里读，不用给。
      * 同一个片子换播放方式时，[carriedFonts] 给上一个播放器的 [KoiPlayback.loadedFonts]，[fonts] 里对得上的就不用再下载。
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
+     * [substituteRules] 是用户在设置里选的缺字体替代规则。
      */
     fun create(
         httpHeaders: Map<String, String> = emptyMap(),
@@ -73,11 +75,13 @@ class KoiPlayerFactory(
         fonts: List<FontAttachment> = emptyList(),
         carriedFonts: List<LoadedFont> = emptyList(),
         serverId: String? = null,
+        substituteRules: SubstituteRules = SubstituteRules(),
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
             subtitleVariant ?: BundledFonts.defaultVariant(context),
             serverId?.let { FontDirs.fallback(context, it) },
+            substituteRules,
         )
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
         val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())

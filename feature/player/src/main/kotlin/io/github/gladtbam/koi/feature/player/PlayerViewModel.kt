@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.audioIn
@@ -33,6 +34,7 @@ import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitleIn
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -108,6 +110,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val bandwidthEstimator: BandwidthEstimator,
     private val transcodePermission: TranscodePermission,
     private val playbackPrefetch: PlaybackPrefetch,
+    private val fontRules: FontRulesRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -183,6 +186,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 第二条字幕放在哪，开始播放时从设置里读。 */
     private var secondaryPosition = PlaybackSettings().secondarySubtitlePosition
+
+    /** 缺字体时的替代规则，每一集开始播放前读一次，创建播放器时交给 libass。 */
+    private var substituteRules = SubstituteRules()
     private var progressJob: Job? = null
 
     /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
@@ -341,6 +347,7 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
         old.player.removeListener(listener)
+        recordMissingFonts(old)
         old.release()
         updateReady { it.copy(error = null, isBuffering = true) }
         startPlayer(source, itemId, position)
@@ -592,6 +599,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         this.session = session
         this.version = version
+        substituteRules = fontRules.rules.first()
         val group = detail.item.trackPreferenceGroup
         preferenceGroup = group
         // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、服务器的默认选择
@@ -892,7 +900,14 @@ class PlayerViewModel @AssistedInject constructor(
         initialTracksApplied = false
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
-        val playback = playerFactory.create(source.headers, subtitleVariant, source.fonts, carriedFonts, session?.server?.id)
+        val playback = playerFactory.create(
+            httpHeaders = source.headers,
+            subtitleVariant = subtitleVariant,
+            fonts = source.fonts,
+            carriedFonts = carriedFonts,
+            serverId = session?.server?.id,
+            substituteRules = substituteRules,
+        )
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.secondarySubtitlePosition = secondaryPosition
         val player = playback.player
@@ -1059,6 +1074,15 @@ class PlayerViewModel @AssistedInject constructor(
         releaseCurrent()
     }
 
+    /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。要在放掉播放器之前取。 */
+    private fun recordMissingFonts(playback: KoiPlayback) {
+        val item = (_uiState.value as? PlayerUiState.Ready)?.item ?: return
+        val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
+        if (names.isEmpty()) return
+        val title = item.seriesName?.let { "$it：${item.name}" } ?: item.name
+        applicationScope.launch { fontRules.recordMissing(names, title) }
+    }
+
     /** 结束这一集：放掉播放器，在应用级作用域里报告播放结束，页面关了也能报告完。 */
     private fun releaseCurrent() {
         val playback = _playback.value ?: return
@@ -1071,6 +1095,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val report = currentReport(position, isPaused = true)
         player.removeListener(listener)
+        recordMissingFonts(playback)
         playback.release()
         _playback.value = null
 

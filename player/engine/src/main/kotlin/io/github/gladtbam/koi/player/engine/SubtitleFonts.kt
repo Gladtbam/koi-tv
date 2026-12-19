@@ -6,6 +6,8 @@ import android.util.Log
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import java.io.File
 import java.io.IOException
 
@@ -13,10 +15,11 @@ import java.io.IOException
  * libass 通过 fontconfig 找字体。随 libass 一起编译的 fontconfig 用的是桌面 Linux 的默认路径，
  * 在 Android 上找不到配置文件，也写不了缓存，所以这里生成一份配置。
  *
- * 字幕指定的字体找不到时（片源没带、系统里也没有），先按字体名判断风格：名字里有"宋""明朝""Mincho""Times"
- * 之类的用衬线字体 Noto Serif CJK（多数系统自带），等宽字体用系统的等宽字体，其余（黑体、圆体、艺术字等）
- * 用随应用打包的 Noto Sans CJK，各设备显示一致。libass 每次找不到字体时都会问 fontconfig 有哪些替代，
- * 所以样式里的字体和 \fn 指定的字体一样处理；片源或系统里有原字体时不替代。
+ * 字幕指定的字体找不到时（片源没带、系统里也没有），先按字体名判断风格（[SubtitleFontStyle]）：宋体、明朝体
+ * 和楷体默认用衬线字体 Noto Serif CJK（系统自带或宋体字体包），等宽字体用系统的等宽字体，其余（黑体、圆体、
+ * 艺术字等）用随应用打包的 Noto Sans CJK，各设备显示一致。用户可以给每种风格换替代字体，也可以给某个字体名
+ * 单独指定（[SubstituteRules]）。libass 每次找不到字体时都会问 fontconfig 有哪些替代，所以样式里的字体和
+ * \fn 指定的字体一样处理；片源或系统里有原字体时不替代。
  *
  * fontconfig 只能按路径读字体，读不了安装包里的文件，所以先把内置字体复制到缓存目录：存储不足时系统可以清掉，
  * 下次播放前再复制。系统里自带的 Noto Sans CJK 版本各不相同，不用。
@@ -24,8 +27,8 @@ import java.io.IOException
  * libass 只在创建渲染器时读一次配置，同一次播放里所有 ASS 字幕共用这个渲染器，
  * 所以字形按创建播放器时选中的字幕定，播放中换字幕不变。
  *
- * 用户导入的字体（[FontDirs.imported]）和当前服务器的后备字体（[FontDirs.fallback]）也在 fontconfig 的字体文件夹里，
- * 字幕指定的字体正好在这里面时就用原字体，不用替代。
+ * 用户导入的字体（[FontDirs.imported]）、下载的字体包（[FontDirs.packs]）和当前服务器的后备字体（[FontDirs.fallback]）
+ * 也在 fontconfig 的字体文件夹里，字幕指定的字体正好在这里面时就用原字体，不用替代。
  */
 internal object SubtitleFonts {
 
@@ -35,8 +38,7 @@ internal object SubtitleFonts {
     /** 在安装包里不压缩存放，才能直接拿到长度。 */
     private const val BUNDLED_FONT_ASSET = BundledFonts.NOTO_SANS_CJK_ASSET
 
-    /** 系统字体目录。Android 10 起有些设备把一部分字体放在 /product/fonts。 */
-    private val SYSTEM_FONT_DIRS = listOf("/system/fonts", "/product/fonts")
+    private val SYSTEM_FONT_DIRS = FontDirs.SYSTEM_DIRS
 
     /** 和内置字体重复的系统字体。 */
     private const val SYSTEM_DUPLICATE_FONTS = "NotoSansCJK*"
@@ -45,28 +47,6 @@ internal object SubtitleFonts {
      * 内置字体复制失败时（比如存储满了）用系统字体，Droid Sans Fallback 是没有 Noto CJK 的精简系统里的中文字体。
      */
     private val SYSTEM_FALLBACK_FAMILIES = listOf("Droid Sans Fallback", "Roboto")
-
-    /**
-     * 字体名里有这些词就当作衬线字体（宋体、明朝体、楷体和西文衬线字体）。按子串比较，不区分大小写。
-     * 名字里有 "Sans" 的不算（比如 Microsoft Sans Serif）。
-     */
-    val SERIF_KEYWORDS = listOf(
-        // 中文：宋体、仿宋、明体（细明体等）、楷体、隶书
-        "宋", "明體", "明体", "楷", "隶", "隸", "Song", "SimSun", "Ming", "Kai", "LiSu",
-        // 日文：明朝体（ＭＳ 明朝、游明朝、リュウミン等）
-        "明朝", "Mincho", "Ryumin", "リュウミン",
-        // 韩文：바탕、명조、궁서
-        "바탕", "명조", "궁서", "Batang", "Myeongjo", "Gungsuh",
-        // 西文衬线字体
-        "Times", "Georgia", "Cambria", "Garamond", "Palatino", "Antiqua", "Baskerville", "Bodoni", "Didot",
-        "Constantia", "Bookman", "Caslon", "Minion",
-    )
-
-    /** 字体名里有这些词就当作等宽字体。不用 "Sans Mono"，它会匹配到替代用的 Droid Sans Mono。 */
-    val MONOSPACE_KEYWORDS = listOf(
-        "monospace", "Courier", "Consolas", "Lucida Console", "Monaco", "Menlo", "Inconsolata", "Typewriter",
-        "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Source Code",
-    )
 
     /** Android 系统自带的等宽字体，只有西文；中日韩文字再从 sans-serif 的备用字体里找。 */
     private val MONOSPACE_FAMILIES = listOf("Droid Sans Mono", "Cutive Mono")
@@ -84,21 +64,27 @@ internal object SubtitleFonts {
     }
 
     /**
-     * 每次创建播放器前调用，libass 创建渲染器时才读配置。字幕指定的字体找不到时用 [variant] 的字形。
-     * [fallbackFontDir] 是当前服务器的后备字体文件夹，没有时为 null。
+     * 每次创建播放器前调用，libass 创建渲染器时才读配置。字幕指定的字体找不到时用 [variant] 的字形，
+     * 按 [rules] 选替代字体。[fallbackFontDir] 是当前服务器的后备字体文件夹，没有时为 null。
      */
-    fun ensureConfigured(context: Context, variant: CjkVariant, fallbackFontDir: File? = null) = synchronized(this) {
+    fun ensureConfigured(
+        context: Context,
+        variant: CjkVariant,
+        fallbackFontDir: File? = null,
+        rules: SubstituteRules = SubstituteRules(),
+    ) = synchronized(this) {
         try {
             val bundledDir = File(context.cacheDir, "fonts")
             val hasBundledFont = copyBundledFont(context, bundledDir)
             val text = buildConfig(
                 fontDirs = listOfNotNull(bundledDir.path.takeIf { hasBundledFont }) +
-                    SYSTEM_FONT_DIRS + FontDirs.imported(context).path + listOfNotNull(fallbackFontDir?.path),
+                    SYSTEM_FONT_DIRS + FontDirs.imported(context).path + FontDirs.packs(context).path +
+                    listOfNotNull(fallbackFontDir?.path),
                 cacheDir = File(context.cacheDir, "fontconfig").apply { mkdirs() }.path,
-                fallbackFamilies = fallbackFamilies(variant),
+                fallbackFamilies = (expand(rules.styles[SubtitleFontStyle.SANS], variant) + fallbackFamilies(variant)).distinct(),
                 rejectGlobs = if (hasBundledFont) SYSTEM_FONT_DIRS.map { "$it/$SYSTEM_DUPLICATE_FONTS" } else emptyList(),
-                serifFamilies = serifFamilies(variant),
-                monospaceFamilies = MONOSPACE_FAMILIES,
+                styleFamilies = styleFamilies(rules, variant),
+                fontFamilies = rules.fonts.mapValues { (_, family) -> expand(family, variant) },
             )
             val config = File(context.noBackupFilesDir, "fonts.conf")
             if (!config.exists() || config.readText() != text) config.writeText(text)
@@ -135,6 +121,29 @@ internal object SubtitleFonts {
         CjkVariant.KR -> listOf(CjkVariant.KR, CjkVariant.TC, CjkVariant.HK, CjkVariant.JP, CjkVariant.SC)
     }
 
+    /**
+     * 除黑体（[fallbackFamilies]）以外各风格的替代字体：选了的排前面，后面是默认的。
+     * 楷体默认和宋体一样，圆体默认和黑体一样（不写规则，最后都落到 sans-serif）。
+     */
+    fun styleFamilies(rules: SubstituteRules, variant: CjkVariant): Map<SubtitleFontStyle, List<String>> {
+        fun chosen(style: SubtitleFontStyle) = expand(rules.styles[style], variant)
+        val serif = chosen(SubtitleFontStyle.SERIF) + serifFamilies(variant)
+        return mapOf(
+            SubtitleFontStyle.SERIF to serif,
+            SubtitleFontStyle.KAI to chosen(SubtitleFontStyle.KAI) + serif,
+            SubtitleFontStyle.ROUNDED to chosen(SubtitleFontStyle.ROUNDED),
+            SubtitleFontStyle.MONOSPACE to chosen(SubtitleFontStyle.MONOSPACE) + MONOSPACE_FAMILIES,
+        ).mapValues { (_, families) -> families.distinct() }
+    }
+
+    /** 选的替代字体。Noto Sans CJK、Noto Serif CJK 按 [variant] 展开成各字形的字体名。 */
+    fun expand(family: String?, variant: CjkVariant): List<String> = when (family) {
+        null -> emptyList()
+        SubstituteRules.NOTO_SANS_CJK -> variantOrder(variant).map { it.familyName }
+        SubstituteRules.NOTO_SERIF_CJK -> variantOrder(variant).map { "Noto Serif CJK ${it.name}" }
+        else -> listOf(family)
+    }
+
     /** 复制失败时返回 false，改用系统字体。 */
     private fun copyBundledFont(context: Context, dir: File): Boolean {
         val target = File(dir, BUNDLED_FONT_ASSET.substringAfterLast('/'))
@@ -161,8 +170,8 @@ internal object SubtitleFonts {
         cacheDir: String,
         fallbackFamilies: List<String>,
         rejectGlobs: List<String> = emptyList(),
-        serifFamilies: List<String> = emptyList(),
-        monospaceFamilies: List<String> = emptyList(),
+        styleFamilies: Map<SubtitleFontStyle, List<String>> = emptyMap(),
+        fontFamilies: Map<String, List<String>> = emptyMap(),
     ): String = buildString {
         appendLine("""<?xml version="1.0"?>""")
         appendLine("""<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">""")
@@ -182,25 +191,31 @@ internal object SubtitleFonts {
         fallbackFamilies.forEach { appendLine("      <family>${it.escapeXml()}</family>") }
         appendLine("    </prefer>")
         appendLine("  </alias>")
-        if (serifFamilies.isNotEmpty()) {
-            // 先处理名字里直接写了 serif 的，后面按关键词的规则就不会再匹配到这里加上的 Noto Serif CJK
-            (listOf("serif") + SERIF_KEYWORDS).forEach { appendSubstitution(it, serifFamilies, exclude = "sans") }
+        // 每条规则都只看字幕要的那个字体名（qual="first"），把替代字体插在它后面，所以后写的规则排得更靠前：
+        // 优先级低的风格先写，单独指定的最后写
+        STYLE_RULE_ORDER.forEach { style ->
+            val families = styleFamilies[style].orEmpty()
+            if (families.isEmpty()) return@forEach
+            style.keywords.forEach { keyword -> appendSubstitution("contains", keyword, families, style.excludes) }
         }
-        if (monospaceFamilies.isNotEmpty()) {
-            MONOSPACE_KEYWORDS.forEach { appendSubstitution(it, monospaceFamilies, exclude = null) }
+        fontFamilies.forEach { (name, families) ->
+            if (families.isNotEmpty()) appendSubstitution("eq", name, families, excludes = emptyList())
         }
         appendLine("</fontconfig>")
     }
 
+    /** 写进配置的先后：和 [SubtitleFontStyle.PRIORITY] 相反。 */
+    private val STYLE_RULE_ORDER = SubtitleFontStyle.PRIORITY.reversed()
+
     /**
-     * 字体名包含 [keyword]（且不包含 [exclude]）时，在它后面加上 [families]。libass 按顺序找，
-     * 原字体在就用原字体，不在就用第一个找得到的替代字体，都找不到时才用 sans-serif。
+     * 字幕要的字体名和 [value] 比较成立（[compare] 是 contains 或 eq），且不包含 [excludes] 时，在它后面加上
+     * [families]。libass 按顺序找，原字体在就用原字体，不在就用第一个找得到的替代字体，都找不到时才用 sans-serif。
      */
-    private fun StringBuilder.appendSubstitution(keyword: String, families: List<String>, exclude: String?) {
+    private fun StringBuilder.appendSubstitution(compare: String, value: String, families: List<String>, excludes: List<String>) {
         appendLine("  <match target=\"pattern\">")
-        appendLine("    <test qual=\"any\" name=\"family\" compare=\"contains\"><string>${keyword.escapeXml()}</string></test>")
-        if (exclude != null) {
-            appendLine("    <test qual=\"all\" name=\"family\" compare=\"not_contains\"><string>${exclude.escapeXml()}</string></test>")
+        appendLine("    <test qual=\"first\" name=\"family\" compare=\"$compare\"><string>${value.escapeXml()}</string></test>")
+        excludes.forEach { exclude ->
+            appendLine("    <test qual=\"first\" name=\"family\" compare=\"not_contains\"><string>${exclude.escapeXml()}</string></test>")
         }
         appendLine("    <edit name=\"family\" mode=\"append\">")
         families.forEach { appendLine("      <string>${it.escapeXml()}</string>") }

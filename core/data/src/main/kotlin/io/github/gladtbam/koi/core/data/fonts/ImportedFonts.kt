@@ -202,7 +202,7 @@ class ImportedFonts internal constructor(
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.faces.first().family })
 
         /** 算上系统需要时可以清掉的缓存，比 [File.getUsableSpace] 准。读不了时退回 [File.getUsableSpace]。 */
-        private fun allocatableBytes(context: Context): (File) -> Long {
+        internal fun allocatableBytes(context: Context): (File) -> Long {
             val storage = context.getSystemService(StorageManager::class.java)
             return { file ->
                 try {

@@ -14,6 +14,17 @@ object FontDirs {
     /** 用户导入的字体。放在应用的数据目录，系统清理缓存时不会删掉。 */
     fun imported(context: Context): File = File(context.filesDir, "fonts")
 
+    /** 下载的字体包（[FontPack]）。和导入的字体一样放在数据目录里，系统清理缓存时不会删掉。 */
+    fun packs(context: Context): File = File(context.filesDir, "font-packs")
+
+    /** 系统里有没有 Noto Serif CJK。很多盒子精简掉了，这时宋体要靠字体包。 */
+    fun systemHasSerifCjk(): Boolean = SYSTEM_DIRS.any { dir ->
+        File(dir).listFiles().orEmpty().any { it.name.startsWith("NotoSerifCJK", ignoreCase = true) }
+    }
+
+    /** 系统字体目录。Android 10 起有些设备把一部分字体放在 /product/fonts。 */
+    val SYSTEM_DIRS = listOf("/system/fonts", "/product/fonts")
+
     /** 从服务器同步的后备字体，每台服务器一个文件夹。系统存储不足时可以清掉，下次再同步。 */
     fun fallback(context: Context, serverId: String): File = fallbackDir(fallbackRoot(context), serverId)
 

@@ -51,7 +51,7 @@
     <string name="text_subtitle_style_preview_sample">这是一句字幕示例\nThis is a sample subtitle</string>
     <string name="text_subtitle_style_preview_note">字号和位置都按画面高度算，和播放时的比例一样。</string>
     <string name="settings_fonts">字幕字体</string>
-    <string name="settings_fonts_detail">从手机或电脑导入字体，查看服务器的后备字体</string>
+    <string name="settings_fonts_detail">导入字体、下载字体包，设置缺字体时用什么替代</string>
     <string name="settings_about">关于</string>
     <string name="settings_app_version">Koi 版本</string>
     <string name="settings_server">服务器</string>
@@ -74,7 +74,7 @@
     <string name="licenses_note_public_suffix">随 OkHttp 附带的公共后缀列表。</string>
 
     <string name="fonts_title">字幕字体</string>
-    <string name="fonts_intro">ASS 字幕指定的字体在片子里和这台设备上都找不到时，Koi 先找这里的字体，找不到再用替代字体。导入和同步的字体下次开始播放时生效。</string>
+    <string name="fonts_intro">ASS 字幕指定的字体在片子里和这台设备上都找不到时，Koi 先找这里的字体，找不到再按替代规则换一个。这一页的改动下次开始播放时生效。</string>
     <string name="fonts_upload">从手机或电脑导入</string>
     <string name="fonts_upload_starting">正在准备…</string>
     <string name="fonts_upload_failed">接收不了上传：端口打不开。退出这个页面再进来试试。</string>
@@ -115,4 +115,56 @@
     <string name="fonts_bundled">内置字体</string>
     <string name="fonts_bundled_name">Noto Sans CJK</string>
     <string name="fonts_bundled_detail">字幕缺字体时默认用它，按字幕语言选简体、繁体、香港、日文或韩文字形。</string>
+
+    <string name="fonts_packs">字体包</string>
+    <string name="fonts_packs_intro">从 Noto CJK 官方仓库（GitHub）下载，核对后使用。需要时再下，不用时可以删掉。</string>
+    <string name="fonts_pack_sans_bold_name">黑体粗体（Noto Sans CJK Bold）</string>
+    <string name="fonts_pack_sans_bold_detail">%1$s。字幕要粗体时用真正的粗体，不再把常规字重加粗来模拟。</string>
+    <string name="fonts_pack_serif_name">宋体、明朝体（Noto Serif CJK）</string>
+    <string name="fonts_pack_serif_detail">%1$s。名字像宋体、明朝体的缺失字体用它替代，没有时用黑体。</string>
+    <string name="fonts_pack_in_system">这台设备的系统里已经有 Noto Serif CJK，不下载也能用。</string>
+    <string name="fonts_pack_downloading">正在下载 %1$d%%（%2$s / %3$s）</string>
+    <string name="fonts_pack_download">按确认键下载</string>
+    <string name="fonts_pack_cancel">按确认键取消</string>
+    <string name="fonts_pack_retry">按确认键重试</string>
+    <string name="fonts_pack_installed">已下载，按确认键删除</string>
+    <string name="fonts_pack_error_network">下载失败：连不上 GitHub 或者下到一半断了。</string>
+    <string name="fonts_pack_error_checksum">下载下来的文件和固定的版本对不上，没有使用。</string>
+    <string name="fonts_pack_error_no_space">存储空间不够：下载后至少要留 %1$s。</string>
+    <string name="fonts_pack_error_storage">写不进字体文件夹。</string>
+    <string name="fonts_pack_manual">也可以在电脑上下载 %1$s，再用上面的地址导入：%2$s</string>
+
+    <string name="fonts_rules">替代规则</string>
+    <string name="fonts_rules_intro">缺失的字体按名字归成几种风格，每种风格用什么替代可以自己选。可选的是内置字体、字体包和导入的字体。</string>
+    <string name="fonts_style_sans">黑体和其他</string>
+    <string name="fonts_style_serif">宋体、明朝体</string>
+    <string name="fonts_style_kai">楷体</string>
+    <string name="fonts_style_rounded">圆体</string>
+    <string name="fonts_style_monospace">等宽</string>
+    <string name="fonts_style_sans_detail">归不进其他风格的，包括艺术字</string>
+    <string name="fonts_style_keywords">名字里有 %1$s</string>
+    <string name="fonts_style_keywords_more">%1$s 等</string>
+    <string name="fonts_default_value">默认：%1$s</string>
+    <string name="fonts_default_sans">Noto Sans CJK</string>
+    <string name="fonts_default_serif">Noto Serif CJK</string>
+    <string name="fonts_default_serif_missing">Noto Serif CJK（没有，现在用黑体）</string>
+    <string name="fonts_default_kai">和宋体一样</string>
+    <string name="fonts_default_rounded">和黑体一样</string>
+    <string name="fonts_default_monospace">系统的等宽字体</string>
+    <string name="fonts_system_monospace">系统的等宽字体</string>
+    <string name="fonts_option_default">默认</string>
+    <string name="fonts_option_by_style">按风格（%1$s）</string>
+    <string name="fonts_option_noto_sans">Noto Sans CJK</string>
+    <string name="fonts_source_bundled">内置</string>
+    <string name="fonts_source_pack">字体包</string>
+    <string name="fonts_source_system">系统自带</string>
+    <string name="fonts_source_imported">导入的字体</string>
+    <string name="fonts_choice_gone">%1$s（已删除，现在不起作用）</string>
+
+    <string name="fonts_missing">最近缺的字体</string>
+    <string name="fonts_missing_empty">最近播放的字幕没有缺字体。</string>
+    <string name="fonts_missing_intro">最近播放时找不到、用了替代字体的字体，最近的在前。可以给某个字体单独指定替代字体，比按风格优先。</string>
+    <string name="fonts_missing_detail">%1$s·%2$s</string>
+    <string name="fonts_missing_by_style">按风格：%1$s</string>
+    <string name="fonts_missing_assigned">单独指定</string>
 </resources>

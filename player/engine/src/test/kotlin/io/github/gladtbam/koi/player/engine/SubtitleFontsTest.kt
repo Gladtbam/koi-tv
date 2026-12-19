@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.player.engine
 
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,50 +85,95 @@ class SubtitleFontsTest {
         )
     }
 
-    private val substitutionConfig = SubtitleFonts.buildConfig(
-        fontDirs = listOf("/system/fonts"),
-        cacheDir = "/cache",
-        fallbackFamilies = listOf("Noto Sans CJK SC"),
-        serifFamilies = listOf("Noto Serif CJK SC", "Noto Serif"),
-        monospaceFamilies = listOf("Droid Sans Mono"),
-    )
+    private fun config(rules: SubstituteRules = SubstituteRules(), variant: CjkVariant = CjkVariant.SC) =
+        SubtitleFonts.buildConfig(
+            fontDirs = listOf("/system/fonts"),
+            cacheDir = "/cache",
+            fallbackFamilies = listOf("Noto Sans CJK SC"),
+            styleFamilies = SubtitleFonts.styleFamilies(rules, variant),
+            fontFamilies = rules.fonts.mapValues { SubtitleFonts.expand(it.value, variant) },
+        )
 
-    /** 每条替代规则：(关键词, 排除的词, 加上的字体)。 */
-    private fun substitutionRules(config: String): List<Triple<String, String?, List<String>>> =
+    /** 一条替代规则：怎么比较、和什么比较、排除的词、加上的字体。 */
+    private data class Rule(val compare: String, val value: String, val excludes: List<String>, val families: List<String>)
+
+    private fun substitutionRules(config: String): List<Rule> =
         Regex("<match target=\"pattern\">(.*?)</match>", RegexOption.DOT_MATCHES_ALL).findAll(config).map { match ->
             val body = match.groupValues[1]
-            val keyword = Regex("compare=\"contains\"><string>(.*?)</string>").find(body)!!.groupValues[1]
-            val exclude = Regex("compare=\"not_contains\"><string>(.*?)</string>").find(body)?.groupValues?.get(1)
+            // 每个条件都只看字幕要的那个字体名，不看前面的规则加上的替代字体
+            Regex("<test qual=\"([a-z_]+)\"").findAll(body).forEach { assertEquals("first", it.groupValues[1]) }
+            val (compare, value) = Regex("compare=\"(contains|eq)\"><string>(.*?)</string>").find(body)!!.destructured
+            val excludes = Regex("compare=\"not_contains\"><string>(.*?)</string>").findAll(body).map { it.groupValues[1] }.toList()
             val families = Regex("<edit[^>]*>(.*?)</edit>", RegexOption.DOT_MATCHES_ALL).find(body)!!.groupValues[1]
                 .let { edit -> Regex("<string>(.*?)</string>").findAll(edit).map { it.groupValues[1] }.toList() }
-            Triple(keyword, exclude, families)
+            Rule(compare, value, excludes, families)
         }.toList()
+
+    private val serif = listOf("SC", "TC", "HK", "JP", "KR").map { "Noto Serif CJK $it" } + "Noto Serif"
 
     @Test
     fun `名字像衬线字体的缺失字体换成衬线字体，名字里有 Sans 的不算`() {
-        val serifRules = substitutionRules(substitutionConfig).filter { it.third.first() == "Noto Serif CJK SC" }
-        assertEquals(listOf("serif") + SubtitleFonts.SERIF_KEYWORDS, serifRules.map { it.first })
-        serifRules.forEach { (_, exclude, families) ->
-            assertEquals("sans", exclude)
-            assertEquals(listOf("Noto Serif CJK SC", "Noto Serif"), families)
+        val serifRules = substitutionRules(config()).filter { it.value in SubtitleFontStyle.SERIF.keywords }
+        assertEquals(SubtitleFontStyle.SERIF.keywords, serifRules.map { it.value })
+        serifRules.forEach { rule ->
+            assertEquals(listOf("sans"), rule.excludes)
+            assertEquals(serif, rule.families)
         }
-        listOf("宋", "明朝", "Mincho", "楷", "Ming", "바탕", "Times").forEach { assertTrue(it in SubtitleFonts.SERIF_KEYWORDS) }
     }
 
     @Test
-    fun `加上的替代字体名不会再被别的衬线规则匹配到`() {
-        // 否则替代字体会被重复加很多次
-        val added = listOf("Noto Serif") + CjkVariant.entries.map { "Noto Serif CJK ${it.name}" } + "Droid Sans Mono"
-        (SubtitleFonts.SERIF_KEYWORDS + SubtitleFonts.MONOSPACE_KEYWORDS).forEach { keyword ->
-            added.forEach { family -> assertFalse("$keyword 匹配到 $family", family.contains(keyword, ignoreCase = true)) }
-        }
+    fun `楷体默认和宋体一样，圆体默认和黑体一样不写规则`() {
+        val rules = substitutionRules(config())
+        rules.filter { it.value in SubtitleFontStyle.KAI.keywords }.forEach { assertEquals(serif, it.families) }
+        assertTrue(rules.none { it.value in SubtitleFontStyle.ROUNDED.keywords })
     }
 
     @Test
     fun `等宽字体换成系统的等宽字体`() {
-        val monoRules = substitutionRules(substitutionConfig).filter { it.third == listOf("Droid Sans Mono") }
-        assertEquals(SubtitleFonts.MONOSPACE_KEYWORDS, monoRules.map { it.first })
-        monoRules.forEach { assertEquals(null, it.second) }
+        val monoRules = substitutionRules(config()).filter { it.value in SubtitleFontStyle.MONOSPACE.keywords }
+        assertEquals(SubtitleFontStyle.MONOSPACE.keywords, monoRules.map { it.value })
+        monoRules.forEach {
+            assertEquals(emptyList<String>(), it.excludes)
+            assertEquals(listOf("Droid Sans Mono", "Cutive Mono"), it.families)
+        }
+    }
+
+    @Test
+    fun `给风格选的替代字体排在默认的前面`() {
+        val rules = SubstituteRules(
+            styles = mapOf(
+                SubtitleFontStyle.SERIF to "方正书宋",
+                SubtitleFontStyle.ROUNDED to "Zen Maru Gothic",
+                SubtitleFontStyle.KAI to SubstituteRules.NOTO_SANS_CJK,
+            ),
+        )
+        val written = substitutionRules(config(rules, CjkVariant.JP))
+        assertEquals(
+            listOf("方正书宋", "Noto Serif CJK JP"),
+            written.first { it.value == "宋" }.families.take(2),
+        )
+        assertEquals(listOf("Zen Maru Gothic"), written.first { it.value == "圆" }.families)
+        // 楷体选了黑体，后面接着的是宋体的替代字体
+        assertEquals(
+            listOf("Noto Sans CJK JP", "Noto Sans CJK TC", "Noto Sans CJK HK", "Noto Sans CJK SC", "Noto Sans CJK KR", "方正书宋"),
+            written.first { it.value == "楷" }.families.take(6),
+        )
+    }
+
+    @Test
+    fun `单独指定的字体名写在最后，排在替代字体的最前面`() {
+        val rules = SubstituteRules(fonts = mapOf("方正准圆_GBK" to SubstituteRules.NOTO_SERIF_CJK))
+        val written = substitutionRules(config(rules))
+        val last = written.last()
+        assertEquals(Rule("eq", "方正准圆_GBK", emptyList(), serif.dropLast(1)), last)
+    }
+
+    @Test
+    fun `风格的写入顺序和优先级相反，优先级高的排在替代字体前面`() {
+        val order = substitutionRules(config()).map { rule ->
+            SubtitleFontStyle.entries.first { rule.value in it.keywords }
+        }.distinct()
+        assertEquals(listOf(SubtitleFontStyle.SERIF, SubtitleFontStyle.KAI, SubtitleFontStyle.MONOSPACE), order)
     }
 
     @Test

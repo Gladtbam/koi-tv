@@ -30,15 +30,20 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.MissingFont
 import io.github.gladtbam.koi.core.data.fonts.FallbackFontStatus
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.fonts.FontImportReport
+import io.github.gladtbam.koi.core.data.fonts.FontPackState
 import io.github.gladtbam.koi.core.data.fonts.FontRejection
 import io.github.gladtbam.koi.core.data.fonts.LocalFont
 import io.github.gladtbam.koi.core.data.fonts.RejectedFont
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.FontFace
+import io.github.gladtbam.koi.core.fonts.FontPack
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -63,8 +68,29 @@ fun FontsScreen(modifier: Modifier = Modifier, viewModel: FontsViewModel = hiltV
         viewModel.startUpload()
         onStopOrDispose { viewModel.stopUpload() }
     }
-    FontsContent(uiState = uiState, onDelete = viewModel::delete, onSync = viewModel::syncNow, modifier = modifier)
+    FontsContent(
+        uiState = uiState,
+        onDelete = viewModel::delete,
+        onSync = viewModel::syncNow,
+        actions = FontRuleActions(
+            downloadPack = viewModel::downloadPack,
+            cancelPack = viewModel::cancelPack,
+            deletePack = viewModel::deletePack,
+            chooseForStyle = viewModel::setStyleSubstitute,
+            chooseForFont = viewModel::setFontSubstitute,
+        ),
+        modifier = modifier,
+    )
 }
+
+/** 字体包和替代规则的操作。 */
+internal class FontRuleActions(
+    val downloadPack: (FontPack) -> Unit = {},
+    val cancelPack: (FontPack) -> Unit = {},
+    val deletePack: (FontPack) -> Unit = {},
+    val chooseForStyle: (SubtitleFontStyle, String?) -> Unit = { _, _ -> },
+    val chooseForFont: (String, String?) -> Unit = { _, _ -> },
+)
 
 @Composable
 internal fun FontsContent(
@@ -72,9 +98,11 @@ internal fun FontsContent(
     onDelete: (fileName: String) -> Unit,
     onSync: () -> Unit,
     modifier: Modifier = Modifier,
+    actions: FontRuleActions = FontRuleActions(),
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
+    val chooser = remember { SubstituteChooser() }
 
     Surface(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -90,6 +118,9 @@ internal fun FontsContent(
             item { Paragraph(stringResource(R.string.fonts_intro)) }
             uploadSection(uiState.upload, uiState.lastImport, focusMemory)
             importedSection(uiState.imported, focusMemory, onDelete)
+            packsSection(uiState, focusMemory, actions.downloadPack, actions.cancelPack, actions.deletePack)
+            rulesSection(uiState, chooser, focusMemory, actions.chooseForStyle)
+            missingSection(uiState, chooser, focusMemory, actions.chooseForFont)
             serverSection(uiState.server, focusMemory, onSync)
             item { SectionTitle(stringResource(R.string.fonts_bundled)) }
             item {
@@ -248,7 +279,7 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
     )
 }
 
-private const val DELETE_CONFIRM_MS = 5_000L
+internal const val DELETE_CONFIRM_MS = 5_000L
 
 private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: FocusMemory, onSync: () -> Unit) {
     item { SectionTitle(stringResource(R.string.fonts_server)) }
@@ -344,7 +375,7 @@ private fun ServerNotes(status: FallbackFontStatus) {
 }
 
 @Composable
-private fun Paragraph(text: String) {
+internal fun Paragraph(text: String) {
     Text(
         text = text,
         modifier = Modifier
@@ -363,7 +394,7 @@ private fun faceName(faces: List<FontFace>): String {
     return if (faces.size > 1) stringResource(R.string.fonts_face_collection, name, faces.size) else name
 }
 
-private fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)
+internal fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)
 
 private fun dateTime(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
@@ -379,6 +410,9 @@ private fun FontsPreview() {
                     LocalFont("FZLTH.ttf", 12_000_000, listOf(FontFace("方正兰亭黑_GBK", "Regular"))),
                 ),
                 server = ServerFonts("家里的服务器", ServerType.JELLYFIN, FallbackFontStatus(lastSyncMillis = 0)),
+                packs = mapOf(FontPack.SANS_BOLD to FontPackState.Downloading(6_000_000, FontPack.SANS_BOLD.sizeBytes)),
+                rules = SubstituteRules(styles = mapOf(SubtitleFontStyle.ROUNDED to "方正兰亭黑_GBK")),
+                missing = listOf(MissingFont("方正准圆_GBK", "葬送的芙莉莲：第 1 集", 0)),
             ),
             onDelete = {},
             onSync = {},

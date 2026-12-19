@@ -21,7 +21,7 @@ class KoiPlayback internal constructor(
     private val subtitlePrerenderConfig: SubtitlePrerenderConfig,
     private val logSubtitleStats: Boolean,
     private val subtitleDebugLoadFile: File?,
-    fontLog: AssFontLog?,
+    private val fontLog: AssFontLog?,
     deviceTier: DeviceTier,
     private val subtitleDelay: SubtitleDelay,
     private val trackSelector: KoiTrackSelector,
@@ -99,6 +99,9 @@ class KoiPlayback internal constructor(
      * 不用再下载。要在 [release] 之前取。
      */
     fun loadedFonts(): List<LoadedFont> = playbackFonts.snapshot()
+
+    /** 到现在为止字幕用了哪些替代字体；看不到替代情况时（libkoiass.so 没加载上）为空。在主线程上调用，要在 [release] 之前取。 */
+    fun fontSubstitutions(): List<FontSubstitution> = fontLog?.substitutions().orEmpty()
 
     fun release() {
         fontLoader.cancel()
