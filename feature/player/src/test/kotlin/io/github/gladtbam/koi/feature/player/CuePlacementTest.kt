@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.text.Cue
+import io.github.gladtbam.koi.core.model.TextSubtitleMargin
+import io.github.gladtbam.koi.core.model.TextSubtitleSize
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.SubtitleBox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,6 +24,18 @@ class CuePlacementTest {
         assertNear(0.92f - 0.0533f * 1.45f, one.top)
         val two = checkNotNull(CuePlacement.box(text("第一行\n第二行").build()))
         assertNear(0.92f - 2 * 0.0533f * 1.45f, two.top)
+    }
+
+    @Test
+    fun `设置里换了字号和位置，估算跟着换，字幕自己指定的字号不变`() {
+        val metrics = TextCueMetrics.of(TextSubtitleStyle(size = TextSubtitleSize.EXTRA_LARGE, margin = TextSubtitleMargin.HIGH))
+        val box = checkNotNull(CuePlacement.box(text("你好").build(), metrics))
+        assertNear(0.85f, box.bottom)
+        assertNear(0.85f - 0.075f * 1.45f, box.top)
+        val sized = text("你好").setTextSize(0.04f, Cue.TEXT_SIZE_TYPE_FRACTIONAL).build()
+        assertNear(0.85f - 0.04f * 1.45f, checkNotNull(CuePlacement.box(sized, metrics)).top)
+        // 挪动时也按这个高度：固定的底边在 0.85 处
+        assertNear(0.75f, CuePlacement.shift(text("对白").build(), -0.1f, metrics).line)
     }
 
     @Test

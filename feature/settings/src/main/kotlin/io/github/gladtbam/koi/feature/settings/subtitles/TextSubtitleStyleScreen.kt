@@ -1,0 +1,249 @@
+package io.github.gladtbam.koi.feature.settings.subtitles
+
+import androidx.annotation.OptIn
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.text.Cue
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.SubtitleView
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.fonts.BundledFonts
+import io.github.gladtbam.koi.core.model.TextSubtitleColor
+import io.github.gladtbam.koi.core.model.TextSubtitleEdge
+import io.github.gladtbam.koi.core.model.TextSubtitleMargin
+import io.github.gladtbam.koi.core.model.TextSubtitleSize
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SectionTitle
+
+/** 设置里的文字字幕样式：左边选字号、位置、描边和颜色，右边一直显示预览。 */
+@Composable
+fun TextSubtitleStyleScreen(modifier: Modifier = Modifier, viewModel: TextSubtitleStyleViewModel = hiltViewModel()) {
+    val style by viewModel.style.collectAsStateWithLifecycle()
+    TextSubtitleStyleContent(style = style, onChange = viewModel::update, onReset = viewModel::reset, modifier = modifier)
+}
+
+@Composable
+internal fun TextSubtitleStyleContent(
+    style: TextSubtitleStyle,
+    onChange: ((TextSubtitleStyle) -> TextSubtitleStyle) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // 进页面时焦点在当前字号上
+    val focusMemory = rememberFocusMemory()
+    RestoreFocusEffect(focusMemory, Unit)
+
+    Surface(modifier = modifier.fillMaxSize()) {
+        // 标题和说明不跟着列表滚动，进页面时焦点落在选项上也看得到
+        Column(
+            modifier = Modifier.padding(
+                start = KoiDimens.SafeAreaHorizontal,
+                end = KoiDimens.SafeAreaHorizontal,
+                top = KoiDimens.SafeAreaVertical,
+            ),
+        ) {
+            Text(text = stringResource(R.string.text_subtitle_style_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.text_subtitle_style_intro),
+                modifier = Modifier.padding(vertical = 4.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .focusMemoryContainer(focusMemory)
+                        .focusRestorer(),
+                    contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    options(
+                        title = R.string.text_subtitle_style_size,
+                        entries = TextSubtitleSize.entries,
+                        selected = style.size,
+                        label = ::sizeLabel,
+                        focusMemory = focusMemory,
+                        isDefaultFocus = true,
+                        onSelect = { size -> onChange { it.copy(size = size) } },
+                    )
+                    options(
+                        title = R.string.text_subtitle_style_margin,
+                        entries = TextSubtitleMargin.entries,
+                        selected = style.margin,
+                        label = ::marginLabel,
+                        focusMemory = focusMemory,
+                        onSelect = { margin -> onChange { it.copy(margin = margin) } },
+                    )
+                    options(
+                        title = R.string.text_subtitle_style_edge,
+                        entries = TextSubtitleEdge.entries,
+                        selected = style.edge,
+                        label = ::edgeLabel,
+                        focusMemory = focusMemory,
+                        onSelect = { edge -> onChange { it.copy(edge = edge) } },
+                    )
+                    options(
+                        title = R.string.text_subtitle_style_color,
+                        entries = TextSubtitleColor.entries,
+                        selected = style.color,
+                        label = ::colorLabel,
+                        focusMemory = focusMemory,
+                        onSelect = { color -> onChange { it.copy(color = color) } },
+                    )
+                    item {
+                        ListItem(
+                            selected = false,
+                            // 一直可以按：按下后变成不可用的话，焦点会跳走
+                            onClick = onReset,
+                            modifier = Modifier
+                                .padding(top = 16.dp)
+                                .restorableFocus(focusMemory, key = "reset"),
+                            headlineContent = { Text(stringResource(R.string.text_subtitle_style_reset)) },
+                            supportingContent = { Text(textSubtitleStyleSummary(TextSubtitleStyle())) },
+                        )
+                    }
+                }
+                Column(modifier = Modifier.width(PreviewWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.text_subtitle_style_preview))
+                    SubtitlePreview(style, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    Text(
+                        text = stringResource(R.string.text_subtitle_style_preview_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 一组单选项。 */
+private fun <T : Enum<T>> LazyListScope.options(
+    @StringRes title: Int,
+    entries: List<T>,
+    selected: T,
+    label: (T) -> Int,
+    focusMemory: FocusMemory,
+    onSelect: (T) -> Unit,
+    isDefaultFocus: Boolean = false,
+) {
+    item { SectionTitle(stringResource(title)) }
+    items(entries, key = { "${it.javaClass.simpleName}/${it.name}" }) { entry ->
+        TrackListItem(
+            headline = stringResource(label(entry)),
+            supporting = null,
+            selected = entry == selected,
+            onClick = { onSelect(entry) },
+            modifier = Modifier.restorableFocus(
+                focusMemory,
+                key = "${entry.javaClass.simpleName}/${entry.name}",
+                isDefault = isDefaultFocus && entry == selected,
+            ),
+        )
+    }
+}
+
+/**
+ * 用播放器的 [SubtitleView] 画一行示例字幕，样式和播放时一样。底下从亮到暗的渐变，看得出浅色和深色画面上各是什么样子。
+ * 字号和底边距都按预览框的高度缩放，比例和电视上看到的一致。
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun SubtitlePreview(style: TextSubtitleStyle, modifier: Modifier = Modifier) {
+    val colors = KoiTheme.colors
+    val context = LocalContext.current
+    val typeface = remember(context) { BundledFonts.notoSansCjk(context) }
+    val sample = stringResource(R.string.text_subtitle_style_preview_sample)
+    val cues = remember(sample) { listOf(Cue.Builder().setText(sample).build()) }
+    val backdrop = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.inverseSurface, colors.videoBackground))
+    Box(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(backdrop)) {
+        AndroidView(
+            factory = { SubtitleView(it) },
+            update = { view ->
+                view.applyTextSubtitleStyle(style, colors, typeface)
+                view.setCues(cues)
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** 设置页里那一行的说明：当前的字号、位置、描边和颜色。 */
+@Composable
+fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = stringResource(
+    R.string.text_subtitle_style_summary,
+    stringResource(sizeLabel(style.size)),
+    stringResource(marginLabel(style.margin)),
+    stringResource(edgeLabel(style.edge)),
+    stringResource(colorLabel(style.color)),
+)
+
+private fun sizeLabel(size: TextSubtitleSize): Int = when (size) {
+    TextSubtitleSize.SMALL -> R.string.text_subtitle_size_small
+    TextSubtitleSize.STANDARD -> R.string.text_subtitle_size_standard
+    TextSubtitleSize.LARGE -> R.string.text_subtitle_size_large
+    TextSubtitleSize.EXTRA_LARGE -> R.string.text_subtitle_size_extra_large
+}
+
+private fun marginLabel(margin: TextSubtitleMargin): Int = when (margin) {
+    TextSubtitleMargin.LOW -> R.string.text_subtitle_margin_low
+    TextSubtitleMargin.STANDARD -> R.string.text_subtitle_margin_standard
+    TextSubtitleMargin.HIGH -> R.string.text_subtitle_margin_high
+}
+
+private fun edgeLabel(edge: TextSubtitleEdge): Int = when (edge) {
+    TextSubtitleEdge.OUTLINE -> R.string.text_subtitle_edge_outline
+    TextSubtitleEdge.SHADOW -> R.string.text_subtitle_edge_shadow
+    TextSubtitleEdge.BACKGROUND -> R.string.text_subtitle_edge_background
+    TextSubtitleEdge.NONE -> R.string.text_subtitle_edge_none
+}
+
+private fun colorLabel(color: TextSubtitleColor): Int = when (color) {
+    TextSubtitleColor.WHITE -> R.string.text_subtitle_color_white
+    TextSubtitleColor.YELLOW -> R.string.text_subtitle_color_yellow
+}
+
+private val PreviewWidth = 480.dp

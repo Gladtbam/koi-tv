@@ -610,6 +610,7 @@ class PlayerViewModel @AssistedInject constructor(
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
+            textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
             qualityOptions = qualityOptions(version),
             transcodeAllowed = transcodeError == null,

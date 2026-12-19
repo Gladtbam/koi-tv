@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -92,6 +93,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
         state.value = state.value.copy(secondarySubtitlePosition = position)
+    }
+
+    override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
+        state.value = state.value.copy(textSubtitleStyle = style)
     }
 }
 

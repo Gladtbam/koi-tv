@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +41,8 @@ data class SettingsUiState(
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
     /** 同时显示两条字幕时第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = PlaybackSettings().secondarySubtitlePosition,
+    /** SRT 等文字字幕的样式，在单独的页面里改。 */
+    val textSubtitleStyle: TextSubtitleStyle = PlaybackSettings().textSubtitleStyle,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -80,6 +83,7 @@ class SettingsViewModel @Inject constructor(
             autoFrameRate = settings.autoFrameRate,
             defaultQuality = settings.defaultQuality,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
+            textSubtitleStyle = settings.textSubtitleStyle,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 

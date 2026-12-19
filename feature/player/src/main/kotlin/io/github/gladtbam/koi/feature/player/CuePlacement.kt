@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.SubtitleBox
 import io.github.gladtbam.koi.player.engine.SubtitleLayout
 
@@ -9,26 +10,28 @@ import io.github.gladtbam.koi.player.engine.SubtitleLayout
  * Media3 画的字幕（SRT、WebVTT、图形字幕）在画面上的大致范围，以及怎么上下挪动它们。两条字幕同时显示时用，
  * 见 [io.github.gladtbam.koi.player.engine.SubtitlePlacement]。
  *
- * 位置都是字幕所在那一层的比例。文字字幕的高度按 Media3 的默认排版估算：没有指定位置的放在离底边 8% 处，
- * 默认字号是画面高度的 5.33%，一行的高度约是字号的 1.45 倍（内置的 Noto Sans CJK）。自动换行算不出来，按原有的行数算。
+ * 位置都是字幕所在那一层的比例。文字字幕的高度按 Media3 的排版估算：没有指定位置的放在离底边 [TextCueMetrics.bottomPadding] 处，
+ * 没有指定字号的按 [TextCueMetrics.textSize]，这两个跟着设置里的文字字幕样式走；行高和上下的留白按字体算，见 [TextCueMetrics]。
+ * 自动换行算不出来，按原有的行数算。
  */
 @UnstableApi
 internal object CuePlacement {
 
     /** 一条字幕的范围；算不出来时为 null。 */
-    fun box(cue: Cue): SubtitleBox? = if (cue.bitmap != null) bitmapBox(cue) else textBox(cue)
+    fun box(cue: Cue, metrics: TextCueMetrics = TextCueMetrics.DEFAULT): SubtitleBox? =
+        if (cue.bitmap != null) bitmapBox(cue) else textBox(cue, metrics)
 
     /**
      * 往下挪 [dy]（负数往上）。下半的字幕固定底边往上长、上半的固定顶边往下长，
      * 估算的高度不准时也不会压到挪开以后让出的位置。
      */
-    fun shift(cue: Cue, dy: Float): Cue {
+    fun shift(cue: Cue, dy: Float, metrics: TextCueMetrics = TextCueMetrics.DEFAULT): Cue {
         if (dy == 0f) return cue
         if (cue.bitmap != null) {
             if (cue.line == Cue.DIMEN_UNSET || cue.lineType != Cue.LINE_TYPE_FRACTION) return cue
             return cue.buildUpon().setLine(cue.line + dy, Cue.LINE_TYPE_FRACTION).build()
         }
-        val box = textBox(cue) ?: return cue
+        val box = textBox(cue, metrics) ?: return cue
         return if (box.centerY < SubtitleLayout.HALF) {
             cue.buildUpon().setLine(box.top + dy, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START).build()
         } else {
@@ -47,19 +50,19 @@ internal object CuePlacement {
         return SubtitleBox(left, top, left + cue.size, top + cue.bitmapHeight)
     }
 
-    private fun textBox(cue: Cue): SubtitleBox? {
+    private fun textBox(cue: Cue, metrics: TextCueMetrics): SubtitleBox? {
         val text = cue.text ?: return null
         if (text.isBlank()) return null
         val lines = text.count { it == '\n' } + 1
         val textSize = if (cue.textSizeType == Cue.TEXT_SIZE_TYPE_FRACTIONAL && cue.textSize != Cue.DIMEN_UNSET) {
             cue.textSize
         } else {
-            DEFAULT_TEXT_SIZE
+            metrics.textSize
         }
-        val lineHeight = textSize * LINE_HEIGHT
-        val height = lines * lineHeight
+        val lineHeight = textSize * metrics.lineHeight
+        val height = lines * lineHeight + textSize * metrics.padding
         val top = when {
-            cue.line == Cue.DIMEN_UNSET -> 1f - BOTTOM_PADDING - height
+            cue.line == Cue.DIMEN_UNSET -> 1f - metrics.bottomPadding - height
             cue.lineType == Cue.LINE_TYPE_FRACTION -> anchored(cue.line, height, cue.lineAnchor)
             // 按行数：正数从上往下数，负数从下往上数
             cue.line >= 0 -> cue.line * lineHeight
@@ -82,10 +85,33 @@ internal object CuePlacement {
         else -> at
     }
 
-    private const val DEFAULT_TEXT_SIZE = 0.0533f
-    private const val LINE_HEIGHT = 1.45f
-    private const val BOTTOM_PADDING = 0.08f
     private const val TEXT_MARGIN = 0.1f
+}
+
+/**
+ * 文字字幕没有指定字号和位置时用的字号 [textSize]、离底边的距离 [bottomPadding]，都是画面高度的比例；
+ * 一行的高度 [lineHeight] 和整段上下多出的留白 [padding] 是字号的倍数。
+ *
+ * Media3 排版时留出字体最高、最低字形的空间（includePad），内置的 Noto Sans CJK 这部分很大：
+ * 只有一行时整段高度约是字号的 2.8 倍，半透明底框也是这么高。所以这两个按实际字体量出来，见 [withFont]。
+ */
+internal data class TextCueMetrics(
+    val textSize: Float,
+    val bottomPadding: Float,
+    val lineHeight: Float = DEFAULT_LINE_HEIGHT,
+    val padding: Float = 0f,
+) {
+    /** 换成字体量出来的行高和留白。 */
+    fun withFont(lineHeight: Float, padding: Float) = copy(lineHeight = lineHeight, padding = padding)
+
+    companion object {
+        /** 内置 Noto Sans CJK 不算留白时的行高。 */
+        private const val DEFAULT_LINE_HEIGHT = 1.45f
+
+        val DEFAULT = of(TextSubtitleStyle())
+
+        fun of(style: TextSubtitleStyle) = TextCueMetrics(style.size.fraction, style.margin.bottom)
+    }
 }
 
 /**
@@ -115,16 +141,21 @@ internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Flo
 
 /** 几组字幕合起来在视频画面上的范围。 */
 @UnstableApi
-internal fun cueLayout(groups: List<Pair<List<Cue>, CueLayer>>): SubtitleLayout =
-    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it)?.let(layer::toVideo) } })
+internal fun cueLayout(groups: List<Pair<List<Cue>, CueLayer>>, metrics: TextCueMetrics = TextCueMetrics.DEFAULT): SubtitleLayout =
+    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it, metrics)?.let(layer::toVideo) } })
 
 /** 按上下两半分别挪 [topDy]、[bottomDy]（视频画面高度的比例）。 */
 @UnstableApi
-internal fun List<Cue>.shifted(layer: CueLayer, topDy: Float, bottomDy: Float): List<Cue> {
+internal fun List<Cue>.shifted(
+    layer: CueLayer,
+    topDy: Float,
+    bottomDy: Float,
+    metrics: TextCueMetrics = TextCueMetrics.DEFAULT,
+): List<Cue> {
     if (topDy == 0f && bottomDy == 0f) return this
     return map { cue ->
-        val box = CuePlacement.box(cue)?.let(layer::toVideo) ?: return@map cue
+        val box = CuePlacement.box(cue, metrics)?.let(layer::toVideo) ?: return@map cue
         val dy = if (CuePlacement.isTop(box)) topDy else bottomDy
-        CuePlacement.shift(cue, layer.fromVideo(dy))
+        CuePlacement.shift(cue, layer.fromVideo(dy), metrics)
     }
 }

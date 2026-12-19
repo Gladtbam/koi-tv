@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import kotlinx.coroutines.delay
 
@@ -57,6 +58,7 @@ internal val ContentMaxWidth = 720.dp
 fun SettingsScreen(
     appVersion: String,
     onAddAccount: () -> Unit,
+    onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +74,7 @@ fun SettingsScreen(
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
+        onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
@@ -88,6 +91,7 @@ internal fun SettingsContent(
     onAutoFrameRateChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
+    onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
@@ -167,6 +171,18 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "secondary/${position.name}"),
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenTextSubtitleStyle,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "textSubtitleStyle"),
+                    headlineContent = { Text(stringResource(R.string.settings_text_subtitle_style)) },
+                    supportingContent = { Text(textSubtitleStyleSummary(uiState.textSubtitleStyle)) },
                 )
             }
             item {
@@ -349,6 +365,7 @@ private fun SettingsPreview() {
             onAutoFrameRateChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},
+            onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
             onOpenLicenses = {},
         )

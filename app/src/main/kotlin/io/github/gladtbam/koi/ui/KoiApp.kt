@@ -38,6 +38,7 @@ import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
+import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.navigation.HomeKey
@@ -46,6 +47,7 @@ import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.LicensesKey
+import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -211,10 +213,14 @@ private fun KoiNavigation(root: NavKey) {
                     SettingsScreen(
                         appVersion = BuildConfig.VERSION_NAME,
                         onAddAccount = { backStack.add(ServerSelectKey) },
+                        onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                     )
                 }
+            }
+            entry<TextSubtitleStyleKey> {
+                TextSubtitleStyleScreen()
             }
             entry<FontsKey> {
                 FontsScreen()

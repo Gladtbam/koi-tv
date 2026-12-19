@@ -21,9 +21,11 @@ data class KoiColors(
     val progressPlayed: Color,
     /** 进度条上的片头、片尾片段刻度。 */
     val segmentMarker: Color,
-    /** SRT 等纯文字字幕的默认样式：白字黑描边、无底框。ASS 用字幕自己的样式。 */
+    /** SRT 等纯文字字幕：默认白字黑描边、无底框，设置里可以换成黄字、阴影或半透明底框。ASS 用字幕自己的样式。 */
     val subtitleText: Color,
+    val subtitleTextYellow: Color,
     val subtitleEdge: Color,
+    val subtitleBackground: Color,
 )
 
 internal val DefaultKoiColors = KoiColors(
@@ -38,7 +40,9 @@ internal val DefaultKoiColors = KoiColors(
     progressPlayed = KoiPalette.Primary,
     segmentMarker = KoiPalette.Warning,
     subtitleText = Color.White,
+    subtitleTextYellow = Color(0xFFFFE45C),
     subtitleEdge = Color.Black,
+    subtitleBackground = Color.Black.copy(alpha = 0.6f),
 )
 
 val LocalKoiColors = staticCompositionLocalOf { DefaultKoiColors }

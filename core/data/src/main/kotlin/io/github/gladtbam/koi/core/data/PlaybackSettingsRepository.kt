@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,8 @@ data class PlaybackSettings(
     val defaultQuality: StreamQuality = StreamQuality.AUTO,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
+    /** SRT 等文字字幕的样式。 */
+    val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
 )
 
 interface PlaybackSettingsRepository {
@@ -32,6 +35,8 @@ interface PlaybackSettingsRepository {
     suspend fun setDefaultQuality(quality: StreamQuality)
 
     suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
+
+    suspend fun setTextSubtitleStyle(style: TextSubtitleStyle)
 }
 
 /** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
@@ -51,6 +56,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
         dataStore.updateData { it.copy(secondarySubtitlePosition = position) }
+    }
+
+    override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
+        dataStore.updateData { it.copy(textSubtitleStyle = style) }
     }
 }
 

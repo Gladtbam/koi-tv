@@ -28,6 +28,10 @@ data object SearchKey : NavKey
 @Serializable
 data object SettingsKey : NavKey
 
+/** 文字字幕样式：SRT 等字幕的字号、位置、描边和颜色，从设置页打开。 */
+@Serializable
+data object TextSubtitleStyleKey : NavKey
+
 /** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
 @Serializable
 data object FontsKey : NavKey

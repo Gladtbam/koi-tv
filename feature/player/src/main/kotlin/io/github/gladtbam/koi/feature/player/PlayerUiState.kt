@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
@@ -53,6 +54,8 @@ sealed interface PlayerUiState {
         val skipSegments: List<MediaSegment> = emptyList(),
         /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
         val trickplay: TrickplayInfo? = null,
+        /** SRT 等文字字幕的样式，开始播放时从设置读。 */
+        val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
         /** 字幕相对视频的延迟，正数让字幕晚出现。 */
         val subtitleDelayMillis: Long = 0,
         /** 选的画质。 */

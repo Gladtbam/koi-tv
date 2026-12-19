@@ -4,6 +4,11 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.TextSubtitleColor
+import io.github.gladtbam.koi.core.model.TextSubtitleEdge
+import io.github.gladtbam.koi.core.model.TextSubtitleMargin
+import io.github.gladtbam.koi.core.model.TextSubtitleSize
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -58,6 +63,25 @@ class DataStorePlaybackSettingsRepositoryTest {
         val second = Job()
         val reopened = repository(CoroutineScope(coroutineContext + second)).settings.first()
         assertEquals(SecondarySubtitlePosition.TOP, reopened.secondarySubtitlePosition)
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun textSubtitleStyleIsSavedAndOlderFilesReadAsDefault() = runTest {
+        val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
+        assertEquals(TextSubtitleStyle(), older.textSubtitleStyle)
+        val style = TextSubtitleStyle(
+            size = TextSubtitleSize.LARGE,
+            margin = TextSubtitleMargin.HIGH,
+            edge = TextSubtitleEdge.BACKGROUND,
+            color = TextSubtitleColor.YELLOW,
+        )
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).setTextSubtitleStyle(style)
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(style, repository(CoroutineScope(coroutineContext + second)).settings.first().textSubtitleStyle)
         second.cancelAndJoin()
     }
 

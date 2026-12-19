@@ -41,6 +41,7 @@ androidComponents {
 dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
+    implementation(projects.core.fonts)
     implementation(projects.core.icons)
     implementation(projects.core.model)
     implementation(projects.core.ui)
@@ -49,6 +50,8 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // 文字字幕样式的预览和播放器用同一个 SubtitleView
+    implementation(libs.media3.ui)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
