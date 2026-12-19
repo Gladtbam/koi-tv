@@ -42,12 +42,9 @@ class HomeViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            listOf("resume", "libraries", "latest-movies", "latest-shows"),
+            listOf("resume", "latest-movies", "latest-shows"),
             viewModel.rows().map { it.key },
         )
-        // 音乐库 Koi 浏览不了，“我的媒体库”里不列
-        val libraries = viewModel.rows().filterIsInstance<HomeRow.Libraries>().single().libraries
-        assertEquals(listOf(movies.id, shows.id), libraries.map { it.id })
         assertEquals("小明", viewModel.uiState.value.userName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
     }
@@ -73,12 +70,14 @@ class HomeViewModelTest {
         assertEquals(HomeContent.Error(ServerError.UNREACHABLE), viewModel.uiState.value.content)
 
         service.libraries = ServerResult.Success(listOf(movies))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
         viewModel.refresh()
         assertTrue(viewModel.uiState.value.content is HomeContent.Rows)
     }
 
     @Test
     fun `播放结束后在后台刷新，失败时保留原来的内容`() = runTest {
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
         val viewModel = viewModel()
         assertTrue(viewModel.rows().none { it.key == "resume" })
 
@@ -95,7 +94,18 @@ class HomeViewModelTest {
     fun `其他行读取失败时只是不显示那一行`() = runTest {
         service.resume = ServerResult.Failure(ServerError.UNREACHABLE)
         service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
-        assertEquals(listOf("libraries", "latest-movies"), viewModel().rows().map { it.key })
+        assertEquals(listOf("latest-movies"), viewModel().rows().map { it.key })
+    }
+
+    @Test
+    fun `有媒体库但一行内容也没有时提示从左侧打开媒体库`() = runTest {
+        assertEquals(HomeContent.NothingToShow, viewModel().uiState.value.content)
+    }
+
+    @Test
+    fun `一行内容也没有、又有读取失败时显示错误`() = runTest {
+        service.resume = ServerResult.Failure(ServerError.UNREACHABLE)
+        assertEquals(HomeContent.Error(ServerError.UNREACHABLE), viewModel().uiState.value.content)
     }
 
     @Test

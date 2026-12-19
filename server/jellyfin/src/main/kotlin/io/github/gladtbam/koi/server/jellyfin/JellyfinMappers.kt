@@ -60,6 +60,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         unplayedCount = userData?.unplayedItemCount?.takeIf { type == BaseItemKind.SERIES || type == BaseItemKind.SEASON },
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
+        backdrop = backdropImage(baseUrl),
     )
 }
 
@@ -72,8 +73,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     communityRating = communityRating,
     endYear = endDate?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
-    backdrop = image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0),
+    backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, ImageType.CHAPTER, tag, index) },
 )
@@ -267,6 +267,11 @@ private fun BaseItemDto.thumbImage(baseUrl: String): ItemImage? =
             .takeIf { type == BaseItemKind.EPISODE || type == BaseItemKind.VIDEO }
         ?: image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentThumbItemId, ImageType.THUMB, parentThumbImageTag)
+        ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
+
+/** 背景图：自己的，没有时用上级（剧集）的。 */
+private fun BaseItemDto.backdropImage(baseUrl: String): ItemImage? =
+    image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 
 /** 条目的模糊预览按图片类型和标签查找，上级的图片也在同一张表里。 */

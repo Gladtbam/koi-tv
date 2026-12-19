@@ -66,6 +66,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         unplayedCount = userData?.unplayedItemCount?.takeIf { type == TYPE_SERIES || type == TYPE_SEASON },
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
+        backdrop = backdropImage(baseUrl),
     )
 }
 
@@ -79,8 +80,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     communityRating = communityRating,
     endYear = endDate?.take(YEAR_LENGTH)?.toIntOrNull(),
     continuing = status.equals("Continuing", ignoreCase = true),
-    backdrop = image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0),
+    backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(listOfNotNull(thumbnails)) },
     chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
 )
@@ -323,6 +323,11 @@ private fun BaseItemDto.thumbImage(baseUrl: String): ItemImage? =
             .takeIf { type == TYPE_EPISODE || type == TYPE_VIDEO }
         ?: image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentThumbItemId, IMAGE_THUMB, parentThumbImageTag)
+        ?: image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
+
+/** 背景图：自己的，没有时用上级（剧集）的。 */
+private fun BaseItemDto.backdropImage(baseUrl: String): ItemImage? =
+    image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 
 /** Emby 不提供模糊预览。 */

@@ -8,13 +8,11 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.browseKind
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -39,6 +37,9 @@ sealed interface HomeContent {
     /** 服务器上没有用户能访问的媒体库。 */
     data object Empty : HomeContent
 
+    /** 有媒体库，但没有继续观看、接下来，也没有新添加的内容。媒体库从左侧导航打开。 */
+    data object NothingToShow : HomeContent
+
     data class Error(val error: ServerError) : HomeContent
 
     data class Rows(val rows: List<HomeRow>) : HomeContent
@@ -56,9 +57,6 @@ sealed interface HomeRow {
         val items: List<MediaItem>,
     ) : HomeRow
 
-    data class Libraries(val libraries: List<MediaLibrary>) : HomeRow {
-        override val key: String get() = "libraries"
-    }
 }
 
 sealed interface RowTitle {
@@ -173,17 +171,20 @@ class HomeViewModel @Inject constructor(
         }
         if (libraries.isEmpty()) return@coroutineScope HomeContent.Empty
 
-        HomeContent.Rows(
-            buildList {
-                addItemsRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, resume)
-                addItemsRow("next-up", RowTitle.NextUp, CardStyle.THUMB, nextUp)
-                val browsable = libraries.filter { it.type.browseKind != null }
-                if (browsable.isNotEmpty()) add(HomeRow.Libraries(browsable))
-                for ((library, result) in latest) {
-                    addItemsRow("latest-${library.id}", RowTitle.Latest(library.name), library.type.latestStyle, result)
-                }
-            },
-        )
+        val rows = buildList {
+            addItemsRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, resume)
+            addItemsRow("next-up", RowTitle.NextUp, CardStyle.THUMB, nextUp)
+            for ((library, result) in latest) {
+                addItemsRow("latest-${library.id}", RowTitle.Latest(library.name), library.type.latestStyle, result)
+            }
+        }
+        when {
+            rows.isNotEmpty() -> HomeContent.Rows(rows)
+            // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
+            else -> results.firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
+                ?.let { HomeContent.Error(it) }
+                ?: HomeContent.NothingToShow
+        }
     }
 
     private fun MutableList<HomeRow>.addItemsRow(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +31,6 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 
 /*
@@ -43,12 +43,17 @@ val ThumbHeight = 126.dp
 
 private val CardShape = RoundedCornerShape(8.dp)
 
-/** 竖版海报卡片：电影、剧集。 */
+/**
+ * 竖版海报卡片：电影、剧集。
+ *
+ * [fillWidth] 为 true 时宽度占满所在的格子、高度按比例算，媒体库网格按屏宽排列时用；否则是固定的 [PosterWidth]。
+ */
 @Composable
-fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false) {
     CardWithCaption(
         width = PosterWidth,
         height = PosterHeight,
+        fillWidth = fillWidth,
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = false),
         onClick = onClick,
@@ -62,12 +67,13 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** 横版卡片：继续观看、接下来、家庭视频。 */
+/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth] 同 [PosterCard]。 */
 @Composable
-fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false) {
     CardWithCaption(
         width = ThumbWidth,
         height = ThumbHeight,
+        fillWidth = fillWidth,
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
         onClick = onClick,
@@ -99,21 +105,6 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** 媒体库卡片。 */
-@Composable
-fun LibraryCard(library: MediaLibrary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    CardWithCaption(
-        width = ThumbWidth,
-        height = ThumbHeight,
-        title = library.name,
-        subtitle = null,
-        onClick = onClick,
-        modifier = modifier,
-    ) {
-        MediaImage(image = library.image, fallbackText = library.name)
-    }
-}
-
 /** 图片卡片加下方的标题。只有图片部分可以获得焦点，获得焦点时放大并加描边。 */
 @Composable
 private fun CardWithCaption(
@@ -123,12 +114,20 @@ private fun CardWithCaption(
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
     image: @Composable BoxScope.() -> Unit,
 ) {
-    Column(modifier = Modifier.width(width), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(width),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Card(
             onClick = onClick,
-            modifier = modifier.size(width, height),
+            modifier = if (fillWidth) {
+                modifier.fillMaxWidth().aspectRatio(width / height)
+            } else {
+                modifier.size(width, height)
+            },
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             scale = CardDefaults.scale(focusedScale = 1.05f),

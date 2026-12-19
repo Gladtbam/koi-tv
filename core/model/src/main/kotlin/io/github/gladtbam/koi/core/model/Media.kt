@@ -77,6 +77,8 @@ data class MediaItem(
     val poster: ItemImage? = null,
     /** 横版缩略图，16:9。 */
     val thumb: ItemImage? = null,
+    /** 大幅背景图，16:9；单集和季没有自己的时用剧集的。首页和媒体库里焦点停在它上面时铺在背景上。 */
+    val backdrop: ItemImage? = null,
 )
 
 /** 用户可以访问的一个媒体库。 */

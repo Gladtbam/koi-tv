@@ -188,7 +188,7 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
-                    HomeScreen(onItemClick = { backStack.openItem(it.id) }, onLibraryClick = { backStack.openLibrary(it) })
+                    HomeScreen(onItemClick = { backStack.openItem(it.id) })
                 }
             }
             entry<LibraryKey> { key ->

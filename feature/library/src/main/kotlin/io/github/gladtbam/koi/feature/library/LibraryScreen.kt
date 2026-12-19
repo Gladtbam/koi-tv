@@ -64,17 +64,17 @@ import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
-import io.github.gladtbam.koi.core.ui.PosterWidth
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
-import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -200,6 +200,9 @@ internal fun LibraryScreenContent(
 
     Surface(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
+            // 背景跟着焦点所在的条目换，焦点停稳了才换
+            val focusedBackdrop = (content as? LibraryContent.Items)?.items?.firstOrNull { it.id == focusedItemId }?.backdrop
+            Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
             Column {
                 LibraryHeader(
                     title = title,
@@ -409,7 +412,8 @@ private fun ItemGrid(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.FixedSize(if (landscape) ThumbWidth else PosterWidth),
+        // 按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
+        columns = GridCells.Adaptive(if (landscape) GridThumbMinWidth else GridPosterMinWidth),
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
@@ -468,9 +472,9 @@ private fun ItemGrid(
                     }
                 }
             if (landscape) {
-                ThumbCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier)
+                ThumbCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier, fillWidth = true)
             } else {
-                PosterCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier)
+                PosterCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier, fillWidth = true)
             }
         }
         if (content.loadingMore || content.loadMoreFailed) {
@@ -484,6 +488,15 @@ private fun ItemGrid(
         }
     }
 }
+
+/*
+ * 网格卡片的最小宽度：1080p 电视上（约 960dp 宽）海报一行 6 张、横版一行 4 张，比首页的卡片略小。
+ */
+private val GridPosterMinWidth = 112.dp
+private val GridThumbMinWidth = 180.dp
+
+/** 背景图再压暗的程度：网格里的标题、年份压在上面要看得清。 */
+private const val BACKDROP_DIM = 0.65f
 
 /** 网格首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮。 */
 @Composable

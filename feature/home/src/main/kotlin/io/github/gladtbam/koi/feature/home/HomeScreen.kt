@@ -1,16 +1,21 @@
 package io.github.gladtbam.koi.feature.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,41 +27,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
-import io.github.gladtbam.koi.core.ui.LibraryCard
 import io.github.gladtbam.koi.core.ui.PosterCard
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.PosterHeight
+import io.github.gladtbam.koi.core.ui.PosterWidth
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.ThumbHeight
+import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import io.github.gladtbam.koi.core.ui.R as UiR
 
 @Composable
 fun HomeScreen(
     onItemClick: (MediaItem) -> Unit,
-    onLibraryClick: (MediaLibrary) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -64,7 +74,6 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         onItemClick = onItemClick,
-        onLibraryClick = onLibraryClick,
         onRetry = viewModel::refresh,
         onLogout = viewModel::logout,
         modifier = modifier,
@@ -75,14 +84,14 @@ fun HomeScreen(
 internal fun HomeScreenContent(
     uiState: HomeUiState,
     onItemClick: (MediaItem) -> Unit,
-    onLibraryClick: (MediaLibrary) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier = modifier.fillMaxSize()) {
         when (val content = uiState.content) {
-            HomeContent.Loading -> StatusMessage(text = stringResource(R.string.home_loading))
+            HomeContent.Loading -> HomeSkeleton(userName = uiState.userName, serverName = uiState.serverName)
+            HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
             HomeContent.Empty -> StatusMessage(
                 text = stringResource(R.string.home_empty),
                 primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
@@ -96,7 +105,6 @@ internal fun HomeScreenContent(
                 uiState = uiState,
                 rows = content.rows,
                 onItemClick = onItemClick,
-                onLibraryClick = onLibraryClick,
             )
         }
     }
@@ -107,7 +115,6 @@ private fun HomeRows(
     uiState: HomeUiState,
     rows: List<HomeRow>,
     onItemClick: (MediaItem) -> Unit,
-    onLibraryClick: (MediaLibrary) -> Unit,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -122,44 +129,38 @@ private fun HomeRows(
         listState.scrollBackTo(index, anchor.entryOffset)
     }
 
-    LazyColumn(
-        // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
-        modifier = Modifier
-            .focusMemoryContainer(focusMemory)
-            .focusRestorer(),
-        state = listState,
-        contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item(key = HEADER_KEY) {
-            HomeHeader(userName = uiState.userName, serverName = uiState.serverName)
-        }
-        itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
-            when (row) {
-                is HomeRow.Items -> CardRow(title = row.title.text()) {
-                    itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
-                        val cardModifier = Modifier.restorableFocus(
-                            memory = focusMemory,
-                            key = "${row.key}/${item.id}",
-                            isDefault = rowIndex == 0 && itemIndex == 0,
-                        )
-                        when (row.style) {
-                            CardStyle.POSTER -> PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
-                            CardStyle.THUMB -> ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+    // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
+    var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+        LazyColumn(
+            // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
+            modifier = Modifier
+                .focusMemoryContainer(focusMemory)
+                .focusRestorer(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = HEADER_KEY) {
+                HomeHeader(userName = uiState.userName, serverName = uiState.serverName)
+            }
+            itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
+                when (row) {
+                    is HomeRow.Items -> CardRow(title = row.title.text()) {
+                        itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
+                            val cardModifier = Modifier
+                                .restorableFocus(
+                                    memory = focusMemory,
+                                    key = "${row.key}/${item.id}",
+                                    isDefault = rowIndex == 0 && itemIndex == 0,
+                                )
+                                .onFocusChanged { if (it.isFocused) focusedBackdrop = item.backdrop }
+                            when (row.style) {
+                                CardStyle.POSTER -> PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                                CardStyle.THUMB -> ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                            }
                         }
-                    }
-                }
-                is HomeRow.Libraries -> CardRow(title = stringResource(R.string.home_row_libraries)) {
-                    itemsIndexed(row.libraries, key = { _, library -> library.id }) { itemIndex, library ->
-                        LibraryCard(
-                            library,
-                            onClick = { onLibraryClick(library) },
-                            modifier = Modifier.restorableFocus(
-                                memory = focusMemory,
-                                key = "${row.key}/${library.id}",
-                                isDefault = rowIndex == 0 && itemIndex == 0,
-                            ),
-                        )
                     }
                 }
             }
@@ -168,6 +169,50 @@ private fun HomeRows(
 }
 
 private const val HEADER_KEY = "header"
+
+/** 首页背景图再压暗的程度：上面有一排排卡片标题，要看得清。 */
+private const val BACKDROP_DIM = 0.45f
+
+/** 首页还在读取时的占位：和读完以后一样的排版，卡片的位置先放灰色块，换成真内容时页面不跳。 */
+@Composable
+private fun HomeSkeleton(userName: String, serverName: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        HomeHeader(userName = userName, serverName = serverName)
+        SkeletonRow(width = ThumbWidth, height = ThumbHeight)
+        SkeletonRow(width = PosterWidth, height = PosterHeight)
+        SkeletonRow(width = PosterWidth, height = PosterHeight)
+    }
+}
+
+@Composable
+private fun SkeletonRow(width: Dp, height: Dp) {
+    val color = MaterialTheme.colorScheme.surfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+                .size(SkeletonTitleWidth, SkeletonTitleHeight)
+                .background(color, RoundedCornerShape(4.dp)),
+        )
+        // 和 CardRow 一样的边距和间隔。这一排按实际宽度排开（比屏幕宽），超出屏幕的部分裁掉
+        Box(modifier = Modifier.fillMaxWidth().clipToBounds()) {
+            Row(
+                modifier = Modifier
+                    .wrapContentWidth(Alignment.Start, unbounded = true)
+                    .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                repeat(SKELETON_CARDS) {
+                    Box(modifier = Modifier.size(width, height).background(color, RoundedCornerShape(8.dp)))
+                }
+            }
+        }
+    }
+}
+
+private const val SKELETON_CARDS = 8
+private val SkeletonTitleWidth = 120.dp
+private val SkeletonTitleHeight = 18.dp
 
 /** 离开首页时列表最上面那一项的 key 和偏移，[entryKey] 是这次进入页面时读到的值。 */
 private class ListAnchor(val entryKey: String?, val entryOffset: Int)
@@ -260,18 +305,11 @@ private fun HomePreview() {
                 content = HomeContent.Rows(
                     listOf(
                         HomeRow.Items("resume", RowTitle.ContinueWatching, CardStyle.THUMB, listOf(episode, movie)),
-                        HomeRow.Libraries(
-                            listOf(
-                                MediaLibrary("a", "电影", LibraryType.MOVIES, image = null),
-                                MediaLibrary("b", "动画", LibraryType.TV_SHOWS, image = null),
-                            ),
-                        ),
                         HomeRow.Items("latest", RowTitle.Latest("动画"), CardStyle.POSTER, listOf(series, movie)),
                     ),
                 ),
             ),
             onItemClick = {},
-            onLibraryClick = {},
             onRetry = {},
             onLogout = {},
         )

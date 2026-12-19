@@ -1,12 +1,15 @@
 package io.github.gladtbam.koi.core.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -17,6 +20,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import io.github.gladtbam.koi.core.designsystem.image.rememberBlurHashPainter
 import io.github.gladtbam.koi.core.model.ItemImage
+import kotlinx.coroutines.delay
 
 /*
  * 背景图压在渐隐层下面，细节看不清，不用原图分辨率：
@@ -24,41 +28,69 @@ import io.github.gladtbam.koi.core.model.ItemImage
  */
 private const val BACKDROP_WIDTH_PX = 1280
 private const val BACKDROP_HEIGHT_PX = 720
+private const val CROSSFADE_MILLIS = 400
 
-/** 详情页的大幅背景图：放在右上角，左边和下边渐隐到背景色，压在上面的文字也看得清。 */
+/**
+ * 铺满整个屏幕的大幅背景图，左边和下边渐隐到页面的底色（[MaterialTheme] 的 surface，和页面的 Surface 一致，
+ * 不然渐隐的尽头和页面颜色对不上，会看到一条直边），压在上面的文字也看得清。换图时淡入淡出。
+ *
+ * [dim] 是整张图再压暗的程度：首页和媒体库的背景图后面还有一排排卡片和标题，要压暗一些。
+ */
 @Composable
-fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier) {
-    if (image == null) return
+fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier, dim: Float = 0f) {
+    val fade = MaterialTheme.colorScheme.surface
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .drawWithCache {
+                // 渐变到同一种颜色的透明版本，中间不会出现发灰的过渡带
+                val clear = fade.copy(alpha = 0f)
+                val left = Brush.horizontalGradient(
+                    0f to fade,
+                    0.35f to fade.copy(alpha = 0.9f),
+                    0.55f to fade.copy(alpha = 0.6f),
+                    0.8f to clear,
+                )
+                val bottom = Brush.verticalGradient(0.45f to clear, 1f to fade)
+                onDrawWithContent {
+                    drawContent()
+                    if (dim > 0f) drawRect(fade.copy(alpha = dim))
+                    drawRect(left)
+                    drawRect(bottom)
+                }
+            },
+    ) {
+        Crossfade(targetState = image, animationSpec = tween(CROSSFADE_MILLIS), label = "backdrop") { shown ->
+            if (shown != null) BackdropImage(shown)
+        }
+    }
+}
+
+@Composable
+private fun BackdropImage(image: ItemImage) {
     val context = LocalPlatformContext.current
     val request = remember(image, context) {
         ImageRequest.Builder(context).data(image).size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX).build()
     }
-    val background = MaterialTheme.colorScheme.background
-    Box(modifier = modifier.fillMaxSize()) {
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            placeholder = rememberBlurHashPainter(image.blurHash),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .fillMaxWidth(0.75f)
-                .aspectRatio(16f / 9f)
-                .drawWithCache {
-                    // 渐变到同一种颜色的透明版本，中间不会出现发灰的过渡带
-                    val clear = background.copy(alpha = 0f)
-                    val left = Brush.horizontalGradient(
-                        0f to background,
-                        0.25f to background.copy(alpha = 0.8f),
-                        0.65f to clear,
-                    )
-                    val bottom = Brush.verticalGradient(0.5f to clear, 1f to background)
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(left)
-                        drawRect(bottom)
-                    }
-                },
-        )
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        placeholder = rememberBlurHashPainter(image.blurHash),
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+/**
+ * [value] 停住 [delayMillis] 毫秒不变以后才返回它。按住方向键快速划过一排卡片时，
+ * 中间经过的那些不去加载背景图，弱设备上不会因为解码一张张大图而卡顿。
+ */
+@Composable
+fun <T> rememberSettled(value: T, delayMillis: Long = 350): T {
+    var settled by remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        delay(delayMillis)
+        settled = value
     }
+    return settled
 }
