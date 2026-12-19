@@ -127,6 +127,7 @@
 
     <string name="player_error_no_media">这个条目没有可以播放的文件。</string>
     <string name="player_error_network">读取视频时网络出错，请检查和服务器的连接。</string>
+    <string name="player_error_read">读取视频数据时出错。</string>
     <string name="player_error_file">无法读取这个文件，可能是不支持的格式，或者文件已损坏。</string>
     <string name="player_error_decoder">这台设备解码不了这个视频。</string>
     <string name="player_error_audio_output">音频输出出错。</string>

@@ -114,7 +114,20 @@ data class TranscodeRequest(
     /** false 时视频一定转码，即使格式在 [videoCodecs] 里。直接播放时解码出错，换成转码再试时用。 */
     val allowVideoCopy: Boolean = true,
     val allowAudioCopy: Boolean = true,
-)
+) {
+    /**
+     * 服务器转出的 HLS 用 MPEG-TS 分段。Jellyfin 的 fMP4 分段开头有时带负的时间戳
+     * （转出来的 AAC 前面有 2048 个采样的前导），Media3 解析不了；TS 的时间戳不会是负数。
+     * TS 只装得下、Media3 也只认得下面这些编码，原样转发的编码只从中挑，其余的让服务器转码。
+     */
+    val tsVideoCodecs: List<String> get() = videoCodecs.filter { it in TS_VIDEO_CODECS }.ifEmpty { listOf("h264") }
+    val tsAudioCodecs: List<String> get() = audioCodecs.filter { it in TS_AUDIO_CODECS }.ifEmpty { listOf("aac") }
+
+    private companion object {
+        val TS_VIDEO_CODECS = setOf("h264", "hevc", "mpeg2video")
+        val TS_AUDIO_CODECS = setOf("aac", "mp3", "ac3", "eac3", "dts")
+    }
+}
 
 /** 外挂的文字字幕。[format] 是文件格式：ass、ssa、srt 或 vtt。 */
 data class ExternalSubtitle(

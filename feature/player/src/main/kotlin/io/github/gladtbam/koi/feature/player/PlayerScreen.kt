@@ -850,6 +850,7 @@ private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> 
 
 private fun PlaybackErrorKind.messageRes(): Int = when (this) {
     PlaybackErrorKind.NETWORK -> R.string.player_error_network
+    PlaybackErrorKind.READ -> R.string.player_error_read
     PlaybackErrorKind.FILE -> R.string.player_error_file
     PlaybackErrorKind.DECODER -> R.string.player_error_decoder
     PlaybackErrorKind.AUDIO_OUTPUT -> R.string.player_error_audio_output

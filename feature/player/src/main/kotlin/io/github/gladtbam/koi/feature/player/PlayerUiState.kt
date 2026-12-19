@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
@@ -168,6 +169,9 @@ sealed interface PlayerError {
 enum class PlaybackErrorKind {
     NETWORK,
 
+    /** 读取数据出错，但不是连接的问题，比如服务器转出来的数据解析不了。 */
+    READ,
+
     /** 文件格式不支持或已损坏。 */
     FILE,
 
@@ -177,14 +181,26 @@ enum class PlaybackErrorKind {
     UNKNOWN,
 }
 
-/** Media3 的错误代码按千位分组：2xxx 读取数据，3xxx 解析文件，4xxx 解码，5xxx 音频输出。 */
+/**
+ * Media3 的错误代码按千位分组：2xxx 读取数据，3xxx 解析文件，4xxx 解码，5xxx 音频输出。
+ * 读取数据的错误里只有连接失败、超时、HTTP 出错这几种才说是网络问题；
+ * 读的过程中出的其他错（比如分段里的数据解析不了）是 2000，不能说成网络出错。
+ */
 internal fun playbackErrorKind(errorCode: Int): PlaybackErrorKind = when (errorCode / 1000) {
-    2 -> PlaybackErrorKind.NETWORK
+    2 -> if (errorCode in NETWORK_ERROR_CODES) PlaybackErrorKind.NETWORK else PlaybackErrorKind.READ
     3 -> PlaybackErrorKind.FILE
     4 -> PlaybackErrorKind.DECODER
     5 -> PlaybackErrorKind.AUDIO_OUTPUT
     else -> PlaybackErrorKind.UNKNOWN
 }
+
+private val NETWORK_ERROR_CODES = setOf(
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+    PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+    PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED,
+)
 
 /**
  * [serverStream] 为 true 时播的是服务器转出来的流，里面只有一条音轨，换别的都要请服务器重新转。

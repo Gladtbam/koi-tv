@@ -97,7 +97,7 @@ class JellyfinTranscodeTest {
     ): ServerResult<PlaybackSource> = transcodeSource(baseUrl, "item-1", version, request, response, authorization)
 
     @Test
-    fun `请求不直接播放、不烧字幕，视频能转发就转发`() {
+    fun `请求不直接播放、不烧字幕，用 TS 分段，只转发 TS 装得下的编码`() {
         val dto = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request)
 
         assertEquals(false, dto.enableDirectPlay)
@@ -107,8 +107,9 @@ class JellyfinTranscodeTest {
         assertEquals(1, dto.audioStreamIndex)
         assertEquals("abc123", dto.mediaSourceId)
         val profile = checkNotNull(dto.deviceProfile).transcodingProfiles.single()
+        assertEquals("ts", profile.container)
         assertEquals("h264", profile.videoCodec)
-        assertEquals("aac,ac3,flac", profile.audioCodec)
+        assertEquals("aac,ac3", profile.audioCodec)
         assertEquals("6", profile.maxAudioChannels)
         val limits = checkNotNull(dto.deviceProfile).codecProfiles.single().conditions.orEmpty()
         assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)

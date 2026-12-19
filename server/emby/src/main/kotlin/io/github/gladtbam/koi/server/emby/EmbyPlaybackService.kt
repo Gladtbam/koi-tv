@@ -222,18 +222,14 @@ internal fun externalSubtitleFormat(codec: String?): String? = when (codec?.lowe
     else -> null
 }
 
-/** HLS 用 MPEG-TS 分段时能装进去、Media3 也认得的编码。 */
-private val TS_VIDEO_CODECS = setOf("h264", "hevc", "mpeg2video")
-private val TS_AUDIO_CODECS = setOf("aac", "mp3", "ac3", "eac3", "dts")
-
 /**
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），也不要 Emby 的“直接串流”
  * （那是原样的整个文件，Koi 照样播不了）。视频和音频能原样转发就转发，不能才转码。
  * 分段用 MPEG-TS，转发的编码只留 TS 装得下的。不指定字幕（-1），服务器就不会把字幕烧进画面。
  */
 internal fun transcodePlaybackInfo(userId: String, version: MediaVersion, request: TranscodeRequest): PlaybackInfoRequestDto {
-    val videoCodecs = request.videoCodecs.filter { it in TS_VIDEO_CODECS }.ifEmpty { listOf("h264") }
-    val audioCodecs = request.audioCodecs.filter { it in TS_AUDIO_CODECS }.ifEmpty { listOf("aac") }
+    val videoCodecs = request.tsVideoCodecs
+    val audioCodecs = request.tsAudioCodecs
     val profile = DeviceProfileDto(
         name = "Koi",
         maxStreamingBitrate = request.maxBitrate,

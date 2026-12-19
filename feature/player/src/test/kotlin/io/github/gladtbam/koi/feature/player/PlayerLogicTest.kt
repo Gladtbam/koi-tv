@@ -34,6 +34,8 @@ class PlayerLogicTest {
     fun `按错误代码分类`() {
         assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
         assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+        assertEquals(PlaybackErrorKind.READ, playbackErrorKind(PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
+        assertEquals(PlaybackErrorKind.READ, playbackErrorKind(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE))
         assertEquals(PlaybackErrorKind.FILE, playbackErrorKind(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED))
         assertEquals(PlaybackErrorKind.DECODER, playbackErrorKind(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
         assertEquals(PlaybackErrorKind.AUDIO_OUTPUT, playbackErrorKind(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))

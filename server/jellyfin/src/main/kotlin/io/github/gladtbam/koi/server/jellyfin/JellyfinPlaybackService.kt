@@ -283,6 +283,7 @@ private fun subtitleFiles(
 
 /**
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），视频和音频能原样转发就转发，不能才转码。
+ * 分段用 MPEG-TS，转发的编码只留 TS 装得下的（见 [TranscodeRequest.tsVideoCodecs]）。
  * 不指定字幕（-1），服务器就不会把字幕烧进画面。
  */
 internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request: TranscodeRequest): PlaybackInfoDto {
@@ -293,11 +294,10 @@ internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request:
         directPlayProfiles = emptyList(),
         transcodingProfiles = listOf(
             TranscodingProfile(
-                // 分段用 fMP4：HEVC 等原样转发时也装得下
-                container = "mp4",
+                container = "ts",
                 type = DlnaProfileType.VIDEO,
-                videoCodec = request.videoCodecs.joinToString(","),
-                audioCodec = request.audioCodecs.joinToString(","),
+                videoCodec = request.tsVideoCodecs.joinToString(","),
+                audioCodec = request.tsAudioCodecs.joinToString(","),
                 protocol = MediaStreamProtocol.HLS,
                 estimateContentLength = false,
                 enableMpegtsM2TsMode = false,
