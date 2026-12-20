@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -96,6 +97,11 @@ class FakeMediaLibraryService : MediaLibraryService {
     val favoriteRequests = mutableListOf<Pair<String, Boolean>>()
     val playedRequests = mutableListOf<Pair<String, Boolean>>()
 
+    /** 人物页：人物资料和作品，按人物 ID 查；没有的当作找不到。 */
+    val persons = mutableMapOf<String, ServerResult<PersonDetail>>()
+    val personWorks = mutableMapOf<String, ServerResult<List<MediaItem>>>()
+    var personItemRequests = 0
+
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
@@ -159,6 +165,14 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         error("详情页用不到")
+
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
+        persons[personId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> {
+        personItemRequests++
+        return personWorks[personId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+    }
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -12,12 +13,19 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PersonDetail
+import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.mergedByPerson
+import io.github.gladtbam.koi.core.model.toCalendarDate
 import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90
@@ -84,9 +92,55 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(listOfNotNull(thumbnails)) },
     chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
+    people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
 )
 
 private const val YEAR_LENGTH = 4
+
+/** 没有 ID 的人物打不开人物页，跳过。 */
+internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {
+    val personId = id?.takeIf { it.isNotEmpty() } ?: return null
+    val kind = personKind(type)
+    return CastMember(
+        personId = personId,
+        name = name.orEmpty(),
+        kinds = listOf(kind),
+        character = role?.trim()?.ifEmpty { null }?.takeIf { kind == PersonKind.ACTOR || kind == PersonKind.GUEST_STAR },
+        image = image(baseUrl, personId, IMAGE_PRIMARY, primaryImageTag),
+    )
+}
+
+private fun personKind(type: String?): PersonKind = when (type) {
+    "Actor" -> PersonKind.ACTOR
+    "GuestStar" -> PersonKind.GUEST_STAR
+    "Director" -> PersonKind.DIRECTOR
+    "Writer" -> PersonKind.WRITER
+    "Producer" -> PersonKind.PRODUCER
+    "Composer" -> PersonKind.COMPOSER
+    "Creator" -> PersonKind.CREATOR
+    else -> PersonKind.OTHER
+}
+
+/** 人物的资料。 */
+internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonDetail(
+    id = id,
+    name = name.orEmpty(),
+    overview = overview?.trim()?.ifEmpty { null },
+    birthDate = calendarDate(premiereDate),
+    deathDate = calendarDate(endDate),
+    birthPlace = productionLocations?.firstOrNull { it.isNotBlank() }?.trim(),
+    image = image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY)),
+)
+
+/** 服务器记的生卒时刻还原成日期，格式不对时为 null。 */
+internal fun calendarDate(value: String?): LocalDate? {
+    if (value.isNullOrBlank()) return null
+    return try {
+        OffsetDateTime.parse(value).toInstant().toCalendarDate()
+    } catch (_: DateTimeParseException) {
+        null
+    }
+}
 
 /**
  * 普通章节。Emby 把片头片尾的标记也放在章节列表里，这里去掉。只有一个从头开始的章节时等于没有章节。

@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -30,8 +31,8 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
+import org.jellyfin.sdk.model.api.SortOrder
 
 @Singleton
 internal class JellyfinLibraryService @Inject constructor(
@@ -422,6 +423,31 @@ internal class JellyfinLibraryService @Inject constructor(
         }
     }
 
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val item = api.libraryApi.getItem(itemId = UUID.fromString(personId), userId = session.userUuid).content
+            ServerResult.Success(item.toPersonDetail(session.server.baseUrl))
+        }
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.libraryApi.getItems(
+                userId = session.userUuid,
+                personIds = listOf(UUID.fromString(personId)),
+                recursive = true,
+                includeItemTypes = PERSON_ITEM_TYPES,
+                // 年份相同时按首播日期从新到旧，再按名称
+                sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+                sortOrder = listOf(SortOrder.DESCENDING, SortOrder.DESCENDING, SortOrder.ASCENDING),
+                limit = limit,
+                enableUserData = true,
+                enableImageTypes = CARD_IMAGE_TYPES,
+                imageTypeLimit = 1,
+                enableTotalRecordCount = false,
+            ).content
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
     private suspend fun <T> call(
         session: Session,
         notFound: ServerError = ServerError.UNKNOWN,
@@ -444,6 +470,15 @@ internal class JellyfinLibraryService @Inject constructor(
             BaseItemKind.VIDEO,
             BaseItemKind.MUSIC_VIDEO,
             BaseItemKind.BOX_SET,
+        )
+
+        /** 人物页列出的作品类型。 */
+        val PERSON_ITEM_TYPES = listOf(
+            BaseItemKind.MOVIE,
+            BaseItemKind.SERIES,
+            BaseItemKind.EPISODE,
+            BaseItemKind.VIDEO,
+            BaseItemKind.MUSIC_VIDEO,
         )
 
         /** 拼音首字母搜索的名称表里的类型，和 [search] 里除单集外的分类对应。 */

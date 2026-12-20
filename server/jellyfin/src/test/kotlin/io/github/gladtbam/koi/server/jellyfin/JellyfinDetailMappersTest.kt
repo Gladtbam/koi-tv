@@ -1,9 +1,17 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.PersonKind as CorePersonKind
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaProtocol
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -11,6 +19,7 @@ import org.jellyfin.sdk.model.api.MediaSourceType
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.api.VideoRangeType
 import org.junit.Assert.assertEquals
@@ -176,5 +185,65 @@ class JellyfinDetailMappersTest {
         assertEquals(DynamicRange.DOLBY_VISION_HLG, VideoRangeType.DOVI_WITH_HLG.toDynamicRange())
         assertEquals(DynamicRange.UNKNOWN, VideoRangeType.DOVI_INVALID.toDynamicRange())
         assertEquals(DynamicRange.UNKNOWN, null.toDynamicRange())
+    }
+
+    @Test
+    fun `演职人员每人一项，角色只给演员，兼任的分工都留着`() {
+        val director = UUID.fromString("00000000-0000-0000-0000-000000000101")
+        val actor = UUID.fromString("00000000-0000-0000-0000-000000000102")
+        val movie = BaseItemDto(
+            id = movieId,
+            type = BaseItemKind.MOVIE,
+            name = "某部电影",
+            people = listOf(
+                BaseItemPerson(id = actor, name = "演员甲", role = "主角", type = PersonKind.ACTOR, primaryImageTag = "a"),
+                BaseItemPerson(id = director, name = "导演乙", role = "Director", type = PersonKind.DIRECTOR),
+                BaseItemPerson(id = director, name = "导演乙", role = "Screenplay", type = PersonKind.WRITER),
+                BaseItemPerson(id = actor, name = "演员甲", role = " ", type = PersonKind.PRODUCER),
+            ),
+        ).toItemDetail(baseUrl)
+
+        assertEquals(
+            listOf(
+                CastMember(
+                    personId = actor.toString(),
+                    name = "演员甲",
+                    kinds = listOf(CorePersonKind.ACTOR, CorePersonKind.PRODUCER),
+                    character = "主角",
+                    image = ItemImage("$baseUrl/Items/$actor/Images/Primary?tag=a&quality=90", blurHash = null),
+                ),
+                CastMember(
+                    personId = director.toString(),
+                    name = "导演乙",
+                    kinds = listOf(CorePersonKind.DIRECTOR, CorePersonKind.WRITER),
+                    character = null,
+                    image = null,
+                ),
+            ),
+            movie.people,
+        )
+    }
+
+    @Test
+    fun `人物资料带上生卒日期、出生地和头像`() {
+        val personId = UUID.fromString("00000000-0000-0000-0000-000000000103")
+        val person = BaseItemDto(
+            id = personId,
+            type = BaseItemKind.PERSON,
+            name = "某人",
+            overview = "  简介  ",
+            // SDK 给的是设备时区的本地时间；服务器在东八区，记的是当天零点
+            premiereDate = LocalDateTime.ofInstant(Instant.parse("1962-06-21T16:00:00Z"), ZoneId.systemDefault()),
+            endDate = LocalDateTime.ofInstant(Instant.parse("2021-02-26T16:00:00Z"), ZoneId.systemDefault()),
+            productionLocations = listOf(" ", "香港"),
+            imageTags = mapOf(ImageType.PRIMARY to "p"),
+        ).toPersonDetail(baseUrl)
+
+        assertEquals("某人", person.name)
+        assertEquals("简介", person.overview)
+        assertEquals(LocalDate.of(1962, 6, 22), person.birthDate)
+        assertEquals(LocalDate.of(2021, 2, 27), person.deathDate)
+        assertEquals("香港", person.birthPlace)
+        assertEquals("$baseUrl/Items/$personId/Images/Primary?tag=p&quality=90", person.image?.url)
     }
 }

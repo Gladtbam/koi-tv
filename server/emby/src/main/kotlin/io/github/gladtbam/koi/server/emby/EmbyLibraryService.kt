@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -375,6 +376,31 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(ids.mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
         }
     }
+
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(personId)}", session.accessToken)
+            ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toPersonDetail(session.server.baseUrl))
+        }
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Users/${encode(session.userId)}/Items",
+                CARD_QUERY + mapOf(
+                    "PersonIds" to personId,
+                    "Recursive" to true,
+                    "IncludeItemTypes" to "Movie,Series,Episode,Video,MusicVideo",
+                    // Emby 只能整体指定一个排序方向，年份相同时也按首播日期、名称从后往前
+                    "SortBy" to "ProductionYear,PremiereDate,SortName",
+                    "SortOrder" to "Descending",
+                    "Limit" to limit,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
 
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
         EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))

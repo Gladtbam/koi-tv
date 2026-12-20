@@ -6,8 +6,10 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -210,5 +212,53 @@ class EmbyMappersTest {
         assertNull(playableBefore(episodes, "1"))
         assertNull(playableBefore(episodes, "9"))
         assertNull(playableBefore(listOf(BaseItemDto(id = "2", locationType = "Virtual"), BaseItemDto(id = "3")), "3"))
+    }
+
+    @Test
+    fun `演职人员：每人一项，没有 ID 的跳过，角色只给演员`() {
+        val json = """
+            {"Id":"m1","Name":"某部电影","Type":"Movie","People":[
+              {"Name":"演员甲","Id":"p1","Role":"主角","Type":"Actor","PrimaryImageTag":"t1"},
+              {"Name":"没有 ID 的人","Role":"路人","Type":"Actor"},
+              {"Name":"导演乙","Id":"p2","Role":"Director","Type":"Director"},
+              {"Name":"演员甲","Id":"p1","Type":"Writer"},
+              {"Name":"作词丙","Id":"p3","Type":"Lyricist"}
+            ]}
+        """.trimIndent()
+        val people = EmbyJson.decodeFromString<BaseItemDto>(json).toItemDetail(base).people
+
+        assertEquals(listOf("p1", "p2", "p3"), people.map { it.personId })
+        assertEquals(listOf(PersonKind.ACTOR, PersonKind.WRITER), people[0].kinds)
+        assertEquals("主角", people[0].character)
+        assertEquals("$base/Items/p1/Images/Primary?tag=t1&quality=90", people[0].image?.url)
+        assertNull(people[1].character)
+        assertNull(people[1].image)
+        assertEquals(listOf(PersonKind.OTHER), people[2].kinds)
+    }
+
+    @Test
+    fun `人物资料：还原服务器记的日期，格式不对时为空`() {
+        val json = """
+            {"Id":"p1","Name":"某人","Type":"Person","Overview":"简介",
+             "PremiereDate":"1962-06-21T16:00:00.0000000Z","EndDate":"不是日期",
+             "ProductionLocations":["香港"],"ImageTags":{"Primary":"t"}}
+        """.trimIndent()
+        val person = EmbyJson.decodeFromString<BaseItemDto>(json).toPersonDetail(base)
+
+        assertEquals("某人", person.name)
+        assertEquals("简介", person.overview)
+        assertEquals(LocalDate.of(1962, 6, 22), person.birthDate)
+        assertNull(person.deathDate)
+        assertEquals("香港", person.birthPlace)
+        assertEquals("$base/Items/p1/Images/Primary?tag=t&quality=90", person.image?.url)
+    }
+
+    @Test
+    fun `生卒日期不管服务器在哪个时区都还原成原来的日期`() {
+        // 东八区、UTC、西五区的服务器记的 1 月 1 日
+        assertEquals(LocalDate.of(1980, 1, 1), calendarDate("1979-12-31T16:00:00.0000000Z"))
+        assertEquals(LocalDate.of(1980, 1, 1), calendarDate("1980-01-01T00:00:00.0000000Z"))
+        assertEquals(LocalDate.of(1980, 1, 1), calendarDate("1980-01-01T05:00:00Z"))
+        assertNull(calendarDate(""))
     }
 }

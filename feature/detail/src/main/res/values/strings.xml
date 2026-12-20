@@ -37,4 +37,20 @@
     <string name="detail_episodes_loading">Loading this season…</string>
     <string name="detail_episodes_failed">Couldn\'t load this season.</string>
     <string name="detail_no_episodes">This season has no playable episodes.</string>
+    <string name="detail_cast">Cast &amp; crew</string>
+    <string name="detail_person_actor">Actor</string>
+    <string name="detail_person_guest_star">Guest star</string>
+    <string name="detail_person_director">Director</string>
+    <string name="detail_person_writer">Writer</string>
+    <string name="detail_person_producer">Producer</string>
+    <string name="detail_person_composer">Composer</string>
+    <string name="detail_person_creator">Creator</string>
+    <string name="person_movies">Movies</string>
+    <string name="person_series">TV shows</string>
+    <string name="person_episodes">Episodes</string>
+    <string name="person_no_items">Nothing in your libraries features this person.</string>
+    <string name="person_born_date_place">Born %1$s in %2$s</string>
+    <string name="person_born_date">Born %1$s</string>
+    <string name="person_born_place">Born in %1$s</string>
+    <string name="person_died">Died %1$s</string>
 </resources>

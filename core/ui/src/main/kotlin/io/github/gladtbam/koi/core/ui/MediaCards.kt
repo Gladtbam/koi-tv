@@ -41,6 +41,10 @@ val PosterHeight = 192.dp
 val ThumbWidth = 224.dp
 val ThumbHeight = 126.dp
 
+/** 演职人员的头像比海报小一号，一行多露出几个人。 */
+val PersonWidth = 104.dp
+val PersonHeight = 156.dp
+
 private val CardShape = RoundedCornerShape(8.dp)
 
 /**
@@ -102,6 +106,21 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
             Badge(text = stringResource(R.string.ui_played), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+    }
+}
+
+/** 演职人员卡片：竖版头像，下面是名字和 [subtitle]（演的角色或分工）。没有头像时显示名字。 */
+@Composable
+fun PersonCard(name: String, subtitle: String?, image: ItemImage?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CardWithCaption(
+        width = PersonWidth,
+        height = PersonHeight,
+        title = name,
+        subtitle = subtitle,
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        MediaImage(image = image, fallbackText = name)
     }
 }
 

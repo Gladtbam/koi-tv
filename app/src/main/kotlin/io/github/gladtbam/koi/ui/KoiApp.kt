@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.detail.DetailScreen
+import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
@@ -42,8 +43,8 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
-import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
+import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
@@ -52,6 +53,7 @@ import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginKey
+import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -80,12 +82,15 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
 }
 
 /**
- * 打开条目详情。这个条目已经在返回栈里时退回到那一页，而不是再开一页：
- * 比如剧集 → 单集 → 前往剧集，按返回键不会在两页之间来回绕。
+ * 打开条目详情或人物页。这一页已经在返回栈里时退回到那一页，而不是再开一页：
+ * 比如剧集 → 单集 → 前往剧集，或者电影 → 演员 → 另一部电影 → 同一个演员，按返回键不会在几页之间来回绕。
  * 同一个页面在返回栈里出现两次也会让页面状态互相覆盖。
  */
-private fun MutableList<NavKey>.openItem(itemId: String) {
-    val key = ItemDetailKey(itemId)
+private fun MutableList<NavKey>.openItem(itemId: String) = openOnce(ItemDetailKey(itemId))
+
+private fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonKey(personId))
+
+private fun MutableList<NavKey>.openOnce(key: NavKey) {
     val existing = indexOf(key)
     if (existing < 0) {
         add(key)
@@ -248,7 +253,11 @@ private fun KoiNavigation(root: NavKey) {
                     itemId = key.itemId,
                     onPlay = { request -> context.startActivity(PlayerActivity.intent(context, request)) },
                     onOpenItem = { backStack.openItem(it) },
+                    onOpenPerson = { backStack.openPerson(it) },
                 )
+            }
+            entry<PersonKey> { key ->
+                PersonScreen(personId = key.personId, onOpenItem = { backStack.openItem(it) })
             }
         },
     )

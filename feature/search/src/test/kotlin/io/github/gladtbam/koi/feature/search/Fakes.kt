@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
@@ -150,6 +151,11 @@ class FakeMediaLibraryService : MediaLibraryService {
         error("搜索页用不到")
 
     override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        error("搜索页用不到")
+
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> = error("搜索页用不到")
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("搜索页用不到")
 }
 

@@ -101,4 +101,13 @@ interface MediaLibraryService {
 
     /** [ids] 对应的条目，带卡片要用的图片和观看状态，按 [ids] 的顺序；服务器上找不到的跳过。 */
     suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>>
+
+    /** 一位演职人员的资料。不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
+    suspend fun person(session: Session, personId: String): ServerResult<PersonDetail>
+
+    /**
+     * 所有媒体库里这个人参与的电影、视频、剧集和单集（客串的那一集），按年份从新到旧，最多 [limit] 项。
+     * 带卡片要用的图片和观看状态。
+     */
+    suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>>
 }

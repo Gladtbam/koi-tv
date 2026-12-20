@@ -21,6 +21,8 @@ data class ItemDetail(
     val versions: List<MediaVersion>,
     /** 章节，按开始时间排好。没有章节，或者只有一个从头开始的章节时为空。 */
     val chapters: List<Chapter> = emptyList(),
+    /** 演职人员，每人一项，按服务器给的顺序（一般演员在前）。单集常常没有。 */
+    val people: List<CastMember> = emptyList(),
 )
 
 /** 一个章节。[name] 常常只是“Chapter 01”这样的编号。[image] 是服务器截的章节开头画面，没截时为 null。 */

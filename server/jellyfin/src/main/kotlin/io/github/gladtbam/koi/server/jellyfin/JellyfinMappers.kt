@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -11,20 +12,26 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.mergedByPerson
+import io.github.gladtbam.koi.core.model.toCalendarDate
+import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.ChapterInfo
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import org.jellyfin.sdk.model.api.UserPolicy
 import org.jellyfin.sdk.model.api.VideoRangeType
@@ -79,6 +86,42 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, ImageType.CHAPTER, tag, index) },
+    people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
+)
+
+internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMember(
+    personId = id.toString(),
+    name = name.orEmpty(),
+    kinds = listOf(type.toPersonKind()),
+    character = role?.trim()?.ifEmpty { null }?.takeIf { type == PersonKind.ACTOR || type == PersonKind.GUEST_STAR },
+    image = primaryImageTag?.let { tag ->
+        ItemImage(
+            url = imageUrl(baseUrl, id, ImageType.PRIMARY, tag),
+            blurHash = imageBlurHashes?.get(ImageType.PRIMARY)?.get(tag),
+        )
+    },
+)
+
+internal fun PersonKind.toPersonKind(): io.github.gladtbam.koi.core.model.PersonKind = when (this) {
+    PersonKind.ACTOR -> io.github.gladtbam.koi.core.model.PersonKind.ACTOR
+    PersonKind.GUEST_STAR -> io.github.gladtbam.koi.core.model.PersonKind.GUEST_STAR
+    PersonKind.DIRECTOR -> io.github.gladtbam.koi.core.model.PersonKind.DIRECTOR
+    PersonKind.WRITER -> io.github.gladtbam.koi.core.model.PersonKind.WRITER
+    PersonKind.PRODUCER -> io.github.gladtbam.koi.core.model.PersonKind.PRODUCER
+    PersonKind.COMPOSER -> io.github.gladtbam.koi.core.model.PersonKind.COMPOSER
+    PersonKind.CREATOR -> io.github.gladtbam.koi.core.model.PersonKind.CREATOR
+    else -> io.github.gladtbam.koi.core.model.PersonKind.OTHER
+}
+
+/** 人物的资料。SDK 把时刻换算成了设备时区的本地时间，先换回时刻再还原日期。 */
+internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonDetail(
+    id = id.toString(),
+    name = name.orEmpty(),
+    overview = overview?.trim()?.ifEmpty { null },
+    birthDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
+    deathDate = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
+    birthPlace = productionLocations?.firstOrNull { it.isNotBlank() }?.trim(),
+    image = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
 
 /**

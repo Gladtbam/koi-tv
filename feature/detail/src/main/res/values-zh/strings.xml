@@ -37,4 +37,20 @@
     <string name="detail_episodes_loading">正在加载本季…</string>
     <string name="detail_episodes_failed">本季加载失败。</string>
     <string name="detail_no_episodes">本季没有可播放的剧集。</string>
+    <string name="detail_cast">演职人员</string>
+    <string name="detail_person_actor">演员</string>
+    <string name="detail_person_guest_star">客串</string>
+    <string name="detail_person_director">导演</string>
+    <string name="detail_person_writer">编剧</string>
+    <string name="detail_person_producer">制片人</string>
+    <string name="detail_person_composer">作曲</string>
+    <string name="detail_person_creator">主创</string>
+    <string name="person_movies">电影</string>
+    <string name="person_series">剧集</string>
+    <string name="person_episodes">单集</string>
+    <string name="person_no_items">媒体库里没有这个人参与的内容。</string>
+    <string name="person_born_date_place">%1$s 出生于%2$s</string>
+    <string name="person_born_date">%1$s 出生</string>
+    <string name="person_born_place">出生于%1$s</string>
+    <string name="person_died">%1$s 去世</string>
 </resources>

@@ -56,6 +56,10 @@ data class LicenseKey(val id: String) : NavKey
 @Serializable
 data class ItemDetailKey(val itemId: String) : NavKey
 
+/** 人物页：一位演职人员的资料和他在媒体库里的作品。 */
+@Serializable
+data class PersonKey(val personId: String) : NavKey
+
 /**
  * 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。
  * [topLevel] 为 true 的是媒体库本身，页面左边有导航；合集、文件夹里面的下一层没有。

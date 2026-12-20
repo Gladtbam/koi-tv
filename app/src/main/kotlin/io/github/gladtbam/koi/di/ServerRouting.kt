@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -184,6 +185,12 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         of(session).itemsByIds(session, ids)
+
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
+        of(session).person(session, personId)
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
+        of(session).personItems(session, personId, limit)
 }
 
 @Singleton

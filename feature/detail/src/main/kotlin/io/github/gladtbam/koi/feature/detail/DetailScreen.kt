@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,16 +52,21 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -97,6 +105,7 @@ fun DetailScreen(
     itemId: String,
     onPlay: (PlaybackRequest) -> Unit,
     onOpenItem: (String) -> Unit,
+    onOpenPerson: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(itemId) },
@@ -121,6 +130,7 @@ fun DetailScreen(
                     focusMemory = focusMemory,
                     onPlay = { fromStart -> viewModel.playRequest(fromStart)?.let(onPlay) },
                     onOpenItem = onOpenItem,
+                    onOpenPerson = onOpenPerson,
                     onSelectVersion = viewModel::selectVersion,
                     onSelectAudio = viewModel::selectAudio,
                     onSelectSubtitle = viewModel::selectSubtitle,
@@ -136,6 +146,7 @@ fun DetailScreen(
                     focusMemory = focusMemory,
                     onPlay = { viewModel.seriesPlayRequest()?.let(onPlay) },
                     onOpenItem = onOpenItem,
+                    onOpenPerson = onOpenPerson,
                     onSelectSeason = viewModel::selectSeason,
                     onRetryEpisodes = viewModel::retryEpisodes,
                     onToggleFavorite = viewModel::toggleFavorite,
@@ -157,6 +168,7 @@ private fun PlayableContent(
     focusMemory: FocusMemory,
     onPlay: (fromStart: Boolean) -> Unit,
     onOpenItem: (String) -> Unit,
+    onOpenPerson: (String) -> Unit,
     onSelectVersion: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
@@ -220,58 +232,107 @@ private fun PlayableContent(
                     }
                 }
             }
-            if (version == null) return@DetailList
+            if (version != null) {
+                trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
+            }
+            castSection(detail.people, focusMemory, onOpenPerson)
+        }
+    }
+}
 
-            // 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板
-            val rowModifier = Modifier
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                .widthIn(max = TrackListWidth)
-            if (detail.versions.size > 1) {
-                item(key = "versions") {
-                    ChoiceSettingRow(
-                        title = stringResource(R.string.detail_versions),
-                        value = version.name,
-                        options = detail.versions,
-                        isSelected = { it.id == version.id },
-                        label = { it.name },
-                        onSelect = { chosen -> onSelectVersion(detail.versions.indexOf(chosen)) },
-                        modifier = rowModifier.restorableFocus(focusMemory, "versions"),
-                    )
-                }
-            }
-            if (version.audioTracks.isNotEmpty()) {
-                item(key = "audio") {
-                    val selected = version.audioTracks.firstOrNull { it.index == state.audioIndex }
-                    ChoiceSettingRow(
-                        title = stringResource(R.string.detail_audio),
-                        value = selected?.let { audioTrackText(it).headline }.orEmpty(),
-                        options = version.audioTracks,
-                        isSelected = { it.index == state.audioIndex },
-                        label = { audioTrackText(it).headline },
-                        optionDetail = { audioTrackText(it).supporting },
-                        onSelect = { onSelectAudio(it.index) },
-                        modifier = rowModifier.restorableFocus(focusMemory, "audio"),
-                    )
-                }
-            }
-            item(key = "subtitles") {
-                val off = stringResource(R.string.detail_subtitles_off)
-                val noSubtitles = stringResource(R.string.detail_no_subtitles).takeIf { version.subtitleTracks.isEmpty() }
-                val selected = version.subtitleTracks.firstOrNull { it.index == state.subtitleIndex }
-                ChoiceSettingRow(
-                    title = stringResource(R.string.detail_subtitles),
-                    value = selected?.let { subtitleTrackText(it).headline } ?: off,
-                    // 第一项是关闭字幕
-                    options = listOf<SubtitleTrack?>(null) + version.subtitleTracks,
-                    isSelected = { it?.index == state.subtitleIndex },
-                    label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
-                    optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },
-                    onSelect = { onSelectSubtitle(it?.index) },
-                    modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
+/** 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板。 */
+private fun LazyListScope.trackRows(
+    state: DetailUiState.Playable,
+    version: MediaVersion,
+    focusMemory: FocusMemory,
+    onSelectVersion: (Int) -> Unit,
+    onSelectAudio: (Int) -> Unit,
+    onSelectSubtitle: (Int?) -> Unit,
+) {
+    val detail = state.detail
+    val rowModifier = Modifier
+        .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+        .widthIn(max = TrackListWidth)
+    if (detail.versions.size > 1) {
+        item(key = "versions") {
+            ChoiceSettingRow(
+                title = stringResource(R.string.detail_versions),
+                value = version.name,
+                options = detail.versions,
+                isSelected = { it.id == version.id },
+                label = { it.name },
+                onSelect = { chosen -> onSelectVersion(detail.versions.indexOf(chosen)) },
+                modifier = rowModifier.restorableFocus(focusMemory, "versions"),
+            )
+        }
+    }
+    if (version.audioTracks.isNotEmpty()) {
+        item(key = "audio") {
+            val selected = version.audioTracks.firstOrNull { it.index == state.audioIndex }
+            ChoiceSettingRow(
+                title = stringResource(R.string.detail_audio),
+                value = selected?.let { audioTrackText(it).headline }.orEmpty(),
+                options = version.audioTracks,
+                isSelected = { it.index == state.audioIndex },
+                label = { audioTrackText(it).headline },
+                optionDetail = { audioTrackText(it).supporting },
+                onSelect = { onSelectAudio(it.index) },
+                modifier = rowModifier.restorableFocus(focusMemory, "audio"),
+            )
+        }
+    }
+    item(key = "subtitles") {
+        val off = stringResource(R.string.detail_subtitles_off)
+        val noSubtitles = stringResource(R.string.detail_no_subtitles).takeIf { version.subtitleTracks.isEmpty() }
+        val selected = version.subtitleTracks.firstOrNull { it.index == state.subtitleIndex }
+        ChoiceSettingRow(
+            title = stringResource(R.string.detail_subtitles),
+            value = selected?.let { subtitleTrackText(it).headline } ?: off,
+            // 第一项是关闭字幕
+            options = listOf<SubtitleTrack?>(null) + version.subtitleTracks,
+            isSelected = { it?.index == state.subtitleIndex },
+            label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
+            optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },
+            onSelect = { onSelectSubtitle(it?.index) },
+            modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
+        )
+    }
+}
+
+/** 演职人员一行，放在页面最下面；没有时不显示。 */
+private fun LazyListScope.castSection(people: List<CastMember>, focusMemory: FocusMemory, onOpenPerson: (String) -> Unit) {
+    if (people.isEmpty()) return
+    item(key = "cast") {
+        CardRow(title = stringResource(R.string.detail_cast), modifier = Modifier.showWholeOnFocus()) {
+            items(people, key = { it.personId }) { member ->
+                PersonCard(
+                    name = member.name,
+                    subtitle = castSubtitle(member),
+                    image = member.image,
+                    onClick = { onOpenPerson(member.personId) },
+                    modifier = Modifier.restorableFocus(focusMemory, "person/${member.personId}"),
                 )
             }
         }
     }
+}
+
+/** 演员写演的角色；没写角色的和幕后人员写分工，兼任几种时都写上。 */
+@Composable
+private fun castSubtitle(member: CastMember): String? {
+    member.character?.let { return it }
+    return member.kinds.mapNotNull { kind ->
+        when (kind) {
+            PersonKind.ACTOR -> R.string.detail_person_actor
+            PersonKind.GUEST_STAR -> R.string.detail_person_guest_star
+            PersonKind.DIRECTOR -> R.string.detail_person_director
+            PersonKind.WRITER -> R.string.detail_person_writer
+            PersonKind.PRODUCER -> R.string.detail_person_producer
+            PersonKind.COMPOSER -> R.string.detail_person_composer
+            PersonKind.CREATOR -> R.string.detail_person_creator
+            PersonKind.OTHER -> null
+        }
+    }.map { stringResource(it) }.joinToString(" / ").ifEmpty { null }
 }
 
 /** 标题下面一排技术标签：分辨率、动态范围、选中的音轨，有特效字幕时标出来。 */
@@ -298,6 +359,7 @@ private fun SeriesContent(
     focusMemory: FocusMemory,
     onPlay: () -> Unit,
     onOpenItem: (String) -> Unit,
+    onOpenPerson: (String) -> Unit,
     onSelectSeason: (String) -> Unit,
     onRetryEpisodes: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -379,6 +441,7 @@ private fun SeriesContent(
                     onEpisodeFocused = { focusedEpisode = it },
                 )
             }
+            castSection(detail.people, focusMemory, onOpenPerson)
         }
     }
 }
@@ -408,6 +471,7 @@ private fun EpisodesSection(
         } else {
             LazyRow(
                 modifier = Modifier
+                    .showWholeOnFocus()
                     .focusRestorer()
                     .onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) },
                 // 上下留出空间，卡片获得焦点放大时不会被裁掉
@@ -448,12 +512,15 @@ private fun EpisodesMessage(text: String) {
  * 详情页的纵向列表：上下留出安全区，各部分自己处理左右边距，横向列表才能贴到屏幕边缘。
  *
  * 电视上列表默认把获得焦点的那一项滚到离顶部约三成的地方，详情页一打开焦点在“播放”上，
- * 整页就往上滚，标题被切掉一半。这里改成只在焦点项看不全时才滚，滚到刚好看全为止。
+ * 整页就往上滚，标题被切掉一半。这里改成只在焦点项看不全时才滚，滚到刚好看全为止，
+ * 上下留出安全边距，免得贴着屏幕边缘的那一行被电视的过扫描切掉。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DetailList(state: LazyListState, content: LazyListScope.() -> Unit) {
-    CompositionLocalProvider(LocalBringIntoViewSpec provides MinimalBringIntoView) {
+internal fun DetailList(state: LazyListState, content: LazyListScope.() -> Unit) {
+    val marginPx = with(LocalDensity.current) { KoiDimens.SafeAreaVertical.toPx() }
+    val bringIntoView = remember(marginPx) { minimalBringIntoView(marginPx) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,
@@ -464,24 +531,39 @@ private fun DetailList(state: LazyListState, content: LazyListScope.() -> Unit) 
     }
 }
 
-/** 焦点项已经看得全就不滚；看不全时滚到刚好看全，比屏幕还高时对齐上沿。 */
+/** 焦点项在上下边距以内就不滚；超出时滚到刚好进到边距以内，比这段空间还高时对齐上边距。 */
 @OptIn(ExperimentalFoundationApi::class)
-private val MinimalBringIntoView = object : BringIntoViewSpec {
+private fun minimalBringIntoView(marginPx: Float) = object : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val top = marginPx
+        val bottom = containerSize - marginPx
         val trailing = offset + size
         return when {
-            offset >= 0f && trailing <= containerSize -> 0f
-            offset < 0f || size > containerSize -> offset
-            else -> trailing - containerSize
+            offset >= top && trailing <= bottom -> 0f
+            offset < top || size > bottom - top -> offset - top
+            else -> trailing - bottom
         }
     }
+}
+
+/**
+ * 焦点移进这一块时把整块滚进屏幕。焦点所在的卡片只要求把卡片本身滚进来，
+ * 往下移时卡片下面的名字和标题会被切在屏幕外面。
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.showWholeOnFocus(): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    return bringIntoViewRequester(requester)
+        .onFocusChanged { if (it.hasFocus) scope.launch { requester.bringIntoView() } }
 }
 
 /**
  * 焦点回到最上面的标题和按钮时，整页滚回顶部：只把按钮滚进屏幕的话，上面的标题还是被切掉的。
  */
 @Composable
-private fun Modifier.scrollToTopOnFocus(state: LazyListState): Modifier {
+internal fun Modifier.scrollToTopOnFocus(state: LazyListState): Modifier {
     val scope = rememberCoroutineScope()
     return onFocusChanged { if (it.hasFocus) scope.launch { state.animateScrollToItem(0) } }
 }

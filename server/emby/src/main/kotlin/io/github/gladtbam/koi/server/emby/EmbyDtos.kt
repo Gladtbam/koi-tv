@@ -108,6 +108,21 @@ internal data class BaseItemDto(
     val seriesPrimaryImageTag: String? = null,
     val mediaSources: List<MediaSourceDto>? = null,
     val chapters: List<ChapterDto>? = null,
+    val people: List<PersonDto>? = null,
+    /** 人物的生日，ISO 8601 时间。 */
+    val premiereDate: String? = null,
+    /** 人物的出生地。 */
+    val productionLocations: List<String>? = null,
+)
+
+/** 条目里的一位演职人员。[type] 是 Actor、Director、Writer、Producer、GuestStar、Composer 等。 */
+@Serializable
+internal data class PersonDto(
+    val id: String? = null,
+    val name: String? = null,
+    val role: String? = null,
+    val type: String? = null,
+    val primaryImageTag: String? = null,
 )
 
 @Serializable

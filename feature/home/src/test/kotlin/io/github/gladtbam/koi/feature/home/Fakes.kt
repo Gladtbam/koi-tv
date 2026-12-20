@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
@@ -119,6 +120,11 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = error("首页用不到")
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
+        error("首页用不到")
+
+    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> = error("首页用不到")
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("首页用不到")
 }
 
