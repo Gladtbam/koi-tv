@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.core.ui
 
+import android.icu.text.LocaleDisplayNames
+import android.icu.util.ULocale
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.IllformedLocaleException
@@ -102,37 +104,46 @@ fun isStyledSubtitle(codec: String?): Boolean =
     codec.equals("ass", ignoreCase = true) || codec.equals("ssa", ignoreCase = true)
 
 /**
- * 把媒体文件里的语言代码转成 [displayLocale] 下的语言名，比如 jpn → 日语，zh-TW → 中文（台湾）。
- * Jellyfin 用 ISO 639-2，其中有一批 B 类代码（chi、ger、fre 等）和 Java 认识的 T 类代码不同，单独对照。
- * 外挂字幕的语言来自文件名，常带文字或地区（zh-Hant、zh-TW、pt-BR），也一起显示。
- * 认不出的代码原样返回。
+ * 把媒体文件里的语言代码转成 [displayLocale] 下的语言名，比如 jpn → 日语，zh-Hant → 繁体中文，zh-TW → 中文（台湾）。
+ * 代码怎么认见 [languageLocale]；认不出的代码原样返回。
+ *
+ * 名称用系统 ICU 的方言名（和系统设置里的语言列表一样）：zh-Hans 在英文下是 “Simplified Chinese”。
+ * `Locale.getDisplayName()` 在 Android 上会给出 “Chinese (Simplified Han)” 这样的写法，不用它。
  */
 fun languageDisplayName(code: String?, displayLocale: Locale): String? {
-    val normalized = code?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
-    val subtags = normalized.split('-', '_')
+    if (code.isNullOrBlank()) return null
+    val locale = languageLocale(code) ?: return code
+    return LocaleDisplayNames
+        .getInstance(ULocale.forLocale(displayLocale), LocaleDisplayNames.DialectHandling.DIALECT_NAMES)
+        .localeDisplayName(locale)
+}
+
+/**
+ * 把媒体文件里的语言代码转成 [Locale]，只留语言、文字（4 个字母）和地区（2 个字母或 3 个数字），其他子标签不管。
+ *
+ * Jellyfin 用 ISO 639-2，其中有一批 B 类代码（chi、ger、fre 等）和 Java 认识的 T 类代码不同，单独对照。
+ * 外挂字幕的语言来自文件名，常带文字或地区（zh-Hant、zh-TW、pt-BR）。认不出的语言返回 null。
+ */
+internal fun languageLocale(code: String): Locale? {
+    val subtags = code.trim().lowercase(Locale.ROOT).split('-', '_')
     val primary = subtags.first()
     val twoLetter = when (primary.length) {
         2 -> primary
         3 -> BIBLIOGRAPHIC_CODES[primary] ?: TERMINOLOGY_CODES[primary]
         else -> null
-    } ?: return code
+    } ?: return null
     val language = Locale.forLanguageTag(twoLetter)
-    val name = language.getDisplayLanguage(displayLocale)
-    if (name.isBlank() || name == twoLetter) return code
-    return withScriptAndRegion(language, subtags.drop(1))?.getDisplayName(displayLocale) ?: name
-}
-
-/** 加上文字（4 个字母）和地区（2 个字母或 3 个数字）；其他子标签不管。都没有时返回 null。 */
-private fun withScriptAndRegion(language: Locale, subtags: List<String>): Locale? {
-    val script = subtags.firstOrNull { it.length == 4 && it.all(Char::isLetter) }
-    val region = subtags.firstOrNull {
+    // 系统不认识的两字母代码，语言名就是代码本身
+    val name = language.getDisplayLanguage(Locale.ENGLISH)
+    if (name.isBlank() || name == twoLetter) return null
+    val script = subtags.drop(1).firstOrNull { it.length == 4 && it.all(Char::isLetter) }
+    val region = subtags.drop(1).firstOrNull {
         (it.length == 2 && it.all(Char::isLetter)) || (it.length == 3 && it.all(Char::isDigit))
     }
-    if (script == null && region == null) return null
     return try {
         Locale.Builder().setLocale(language).setScript(script).setRegion(region).build()
     } catch (_: IllformedLocaleException) {
-        null
+        language
     }
 }
 

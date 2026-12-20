@@ -5,7 +5,6 @@ import io.github.gladtbam.koi.core.model.VideoStream
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaLabelsTest {
@@ -23,37 +22,38 @@ class MediaLabelsTest {
     }
 
     @Test
-    fun `语言代码转成语言名，B 类代码也认得`() {
-        assertEquals("Japanese", languageDisplayName("jpn", Locale.ENGLISH))
-        assertEquals("Chinese", languageDisplayName("chi", Locale.ENGLISH))
-        assertEquals("Chinese", languageDisplayName("zho", Locale.ENGLISH))
-        assertEquals("German", languageDisplayName("ger", Locale.ENGLISH))
-        assertEquals("English", languageDisplayName("en", Locale.ENGLISH))
+    fun `语言代码转成 Locale，B 类和 T 类代码都认得`() {
+        assertEquals(Locale.JAPANESE, languageLocale("jpn"))
+        assertEquals(Locale.CHINESE, languageLocale("chi"))
+        assertEquals(Locale.CHINESE, languageLocale("zho"))
+        assertEquals(Locale.GERMAN, languageLocale("ger"))
+        assertEquals(Locale.ENGLISH, languageLocale("en"))
+        assertEquals(Locale.ENGLISH, languageLocale(" ENG "))
     }
 
     @Test
-    fun `带文字或地区的语言代码一起显示`() {
-        assertEquals("Chinese (Taiwan)", languageDisplayName("zh-tw", Locale.ENGLISH))
-        assertEquals("Chinese (Traditional)", languageDisplayName("zh-Hant", Locale.ENGLISH))
-        assertEquals("Chinese (Simplified)", languageDisplayName("zh-hans", Locale.ENGLISH))
-        assertEquals("Chinese (China)", languageDisplayName("zh_CN", Locale.ENGLISH))
-        assertEquals("Chinese (Taiwan)", languageDisplayName("chi-TW", Locale.ENGLISH))
-        assertEquals("Chinese (Traditional, Taiwan)", languageDisplayName("zh-Hant-TW", Locale.ENGLISH))
-        assertEquals("Portuguese (Brazil)", languageDisplayName("pt-BR", Locale.ENGLISH))
-        assertEquals("Spanish (Latin America)", languageDisplayName("es-419", Locale.ENGLISH))
-        // 括号的写法 JVM 和 Android 不一样，只看内容
-        val taiwan = languageDisplayName("zh-tw", Locale.SIMPLIFIED_CHINESE)!!
-        assertTrue(taiwan, taiwan.startsWith("中文") && "台湾" in taiwan)
+    fun `文字和地区保留下来`() {
+        // Jellyfin 给外挂字幕的代码来自文件名，大小写不定，比如 zh-Hant.srt 给的是 zh-hant
+        assertEquals(Locale.forLanguageTag("zh-Hant"), languageLocale("zh-hant"))
+        assertEquals(Locale.forLanguageTag("zh-Hans"), languageLocale("zh-Hans"))
+        assertEquals(Locale.forLanguageTag("zh-TW"), languageLocale("zh-tw"))
+        assertEquals(Locale.forLanguageTag("zh-CN"), languageLocale("zh_CN"))
+        assertEquals(Locale.forLanguageTag("zh-TW"), languageLocale("chi-TW"))
+        assertEquals(Locale.forLanguageTag("zh-Hant-TW"), languageLocale("zh-Hant-TW"))
+        assertEquals(Locale.forLanguageTag("pt-BR"), languageLocale("pt-BR"))
+        assertEquals(Locale.forLanguageTag("es-419"), languageLocale("es-419"))
     }
 
     @Test
-    fun `看不懂的子标签不显示`() {
-        assertEquals("Chinese", languageDisplayName("zh-yue", Locale.ENGLISH))
-        assertEquals("Japanese", languageDisplayName("ja-x-fansub", Locale.ENGLISH))
+    fun `看不懂的子标签不要`() {
+        assertEquals(Locale.CHINESE, languageLocale("zh-yue"))
+        assertEquals(Locale.JAPANESE, languageLocale("ja-x-fansub"))
     }
 
     @Test
     fun `认不出的语言代码原样返回，空代码返回空`() {
+        assertNull(languageLocale("xyz-tw"))
+        assertNull(languageLocale("xx"))
         assertEquals("xyz-tw", languageDisplayName("xyz-tw", Locale.ENGLISH))
         assertEquals("xyz", languageDisplayName("xyz", Locale.ENGLISH))
         assertNull(languageDisplayName(" ", Locale.ENGLISH))
