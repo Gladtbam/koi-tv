@@ -38,6 +38,11 @@ data class PlaybackSettings(
     val slowSoftwareDecoding: Set<String> = emptySet(),
     /** HDR 视频怎么播。账号不能转码视频时不起作用。 */
     val hdrVideo: HdrVideoMode = HdrVideoMode.AUTO,
+    /**
+     * 播放页遥控器按键和默认不同的对应：按键码到 [RemoteAction] 的名字。存名字不存枚举，
+     * 以后去掉某个操作时旧文件照样读得出来，见 [RemoteKeyBindings.resolve]。
+     */
+    val remoteKeyBindings: Map<Int, String> = emptyMap(),
 )
 
 /**
@@ -65,6 +70,12 @@ interface PlaybackSettingsRepository {
     suspend fun setTextSubtitleStyle(style: TextSubtitleStyle)
 
     suspend fun setHdrVideo(mode: HdrVideoMode)
+
+    /** 把 [keys] 都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
+    suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction)
+
+    /** 遥控器按键全部恢复默认。 */
+    suspend fun resetRemoteKeys()
 
     /** 记下这台设备软解 [key] 这类视频跟不上，见 [PlaybackSettings.slowSoftwareDecoding]。 */
     suspend fun recordSlowSoftwareDecoding(key: String)
@@ -101,6 +112,14 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {
         dataStore.updateData { it.copy(hdrVideo = mode) }
+    }
+
+    override suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) {
+        dataStore.updateData { it.copy(remoteKeyBindings = RemoteKeyBindings.withAction(it.remoteKeyBindings, keys, action)) }
+    }
+
+    override suspend fun resetRemoteKeys() {
+        dataStore.updateData { it.copy(remoteKeyBindings = emptyMap()) }
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {

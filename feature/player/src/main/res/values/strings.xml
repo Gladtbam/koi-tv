@@ -16,6 +16,9 @@
     <string name="player_subtitle_delay_hint">Left for earlier, right for later</string>
     <string name="player_subtitle_delay_hint_reset">Left for earlier, right for later, OK to reset</string>
     <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_key_subtitle">Subtitles: %1$s</string>
+    <string name="player_key_audio">Audio: %1$s</string>
+    <string name="player_key_subtitle_delay">Subtitle timing: %1$s</string>
     <string name="player_audio">Audio</string>
     <string name="player_track_unavailable">Not supported yet</string>
     <string name="player_track_via_server">Needs server transcoding</string>

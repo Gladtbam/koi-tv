@@ -70,6 +70,7 @@ fun SettingsScreen(
     onAddAccount: () -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
+    onOpenRemoteKeys: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -110,6 +111,7 @@ fun SettingsScreen(
         onHdrVideoChange = viewModel::setHdrVideo,
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
+        onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenLicenses = onOpenLicenses,
         modifier = modifier,
     )
@@ -132,6 +134,7 @@ internal fun SettingsContent(
     onHdrVideoChange: (HdrVideoMode) -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
+    onOpenRemoteKeys: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -303,6 +306,18 @@ internal fun SettingsContent(
                         .restorableFocus(focusMemory, key = "fonts"),
                     headlineContent = { Text(stringResource(R.string.settings_fonts)) },
                     supportingContent = { Text(stringResource(R.string.settings_fonts_detail)) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenRemoteKeys,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "remoteKeys"),
+                    headlineContent = { Text(stringResource(R.string.settings_remote_keys)) },
+                    supportingContent = { Text(stringResource(R.string.settings_remote_keys_detail)) },
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_about)) }
@@ -485,6 +500,7 @@ private fun SettingsPreview() {
             onHdrVideoChange = {},
             onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
+            onOpenRemoteKeys = {},
             onOpenLicenses = {},
         )
     }

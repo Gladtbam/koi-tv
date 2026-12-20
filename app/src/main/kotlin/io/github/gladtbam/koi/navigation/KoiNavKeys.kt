@@ -32,6 +32,10 @@ data object SettingsKey : NavKey
 @Serializable
 data object TextSubtitleStyleKey : NavKey
 
+/** 遥控器按键：播放时各个键做什么，从设置页打开。 */
+@Serializable
+data object RemoteKeysKey : NavKey
+
 /** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
 @Serializable
 data object FontsKey : NavKey

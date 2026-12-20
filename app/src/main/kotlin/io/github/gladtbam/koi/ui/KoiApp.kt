@@ -37,20 +37,22 @@ import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
-import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
+import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
+import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
-import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.LicensesKey
-import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.navigation.LoginKey
+import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
+import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
 private const val TRANSITION_MILLIS = 150
@@ -213,6 +215,7 @@ private fun KoiNavigation(root: NavKey) {
                         onAddAccount = { backStack.add(ServerSelectKey) },
                         onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
                         onOpenFonts = { backStack.add(FontsKey) },
+                        onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                     )
                 }
@@ -222,6 +225,9 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<FontsKey> {
                 FontsScreen()
+            }
+            entry<RemoteKeysKey> {
+                RemoteKeysScreen()
             }
             entry<LicensesKey> {
                 LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -124,6 +126,8 @@ fun <T> ChoicePanel(
         }
         val firstFocus = remember { FocusRequester() }
         val focusIndex = options.indexOfFirst(isSelected).coerceAtLeast(0)
+        // 选项多时选中的那一项可能在屏幕外，没排版出来就拿不到焦点：一开始就滚到它上面几行
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (focusIndex - 3).coerceAtLeast(0))
         LaunchedEffect(Unit) {
             withFrameNanos { }
             firstFocus.tryRequestFocus()
@@ -134,42 +138,45 @@ fun <T> ChoicePanel(
                 visibleState = visible,
                 enter = slideInHorizontally { it / 3 } + fadeIn(),
             ) {
-                LazyColumn(
+                // 标题和说明固定在上面，只有选项滚动：滚到下面的选项时也看得到在改哪一项
+                Column(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(PanelWidth)
-                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
+                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed)
+                        .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
                 ) {
-                    item(key = "title") {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    )
+                    description?.let {
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                         )
                     }
-                    description?.let {
-                        item(key = "description") {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
+                    ) {
+                        itemsIndexed(options) { index, option ->
+                            TrackListItem(
+                                headline = label(option),
+                                supporting = optionDetail(option),
+                                selected = isSelected(option),
+                                onClick = {
+                                    // 先收起再通知：选界面语言会马上重建页面
+                                    if (closeOnSelect) onDismiss()
+                                    onSelect(option)
+                                },
+                                modifier = if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier,
                             )
                         }
-                    }
-                    itemsIndexed(options) { index, option ->
-                        TrackListItem(
-                            headline = label(option),
-                            supporting = optionDetail(option),
-                            selected = isSelected(option),
-                            onClick = {
-                                // 先收起再通知：选界面语言会马上重建页面
-                                if (closeOnSelect) onDismiss()
-                                onSelect(option)
-                            },
-                            modifier = if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier,
-                        )
                     }
                 }
             }

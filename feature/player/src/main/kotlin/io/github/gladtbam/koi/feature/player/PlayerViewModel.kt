@@ -24,6 +24,8 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.RemoteAction
+import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -82,9 +84,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -129,6 +134,11 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 开始播放前为 null。 */
     val playback: StateFlow<KoiPlayback?> = _playback.asStateFlow()
+
+    /** 播放页遥控器按键对应的操作，设置里改了马上生效。 */
+    val keyBindings: StateFlow<Map<Int, RemoteAction>> = playbackSettings.settings
+        .map { RemoteKeyBindings.resolve(it.remoteKeyBindings) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteKeyBindings.DEFAULTS)
 
     private val _remoteMessage = MutableStateFlow<RemoteMessage?>(null)
 

@@ -78,6 +78,8 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.RemoteAction
+import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
@@ -90,10 +92,13 @@ import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.streamQualityText
+import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
@@ -117,6 +122,9 @@ private const val NO_AUDIO_NOTICE_MS = 8_000L
 /** 多久看一次播到了哪个可跳过的片段。 */
 private const val SEGMENT_POLL_MS = 250L
 
+/** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
+private const val KEY_FEEDBACK_MS = 2_500L
+
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
 
@@ -128,6 +136,17 @@ fun PlayerScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
+    val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
+    // 下面的界面状态跟着重来，提示不能跟着丢
+    var keyFeedback by remember { mutableStateOf<KeyFeedback?>(null) }
+    var keyFeedbackSerial by remember { mutableIntStateOf(0) }
+    LaunchedEffect(keyFeedback) {
+        if (keyFeedback != null) {
+            delay(KEY_FEEDBACK_MS)
+            keyFeedback = null
+        }
+    }
     val player = playback?.player
 
     LaunchedEffect(state) {
@@ -160,6 +179,12 @@ fun PlayerScreen(
                         PlaybackContent(
                             state = current,
                             player = it.player,
+                            keyBindings = keyBindings,
+                            keyFeedback = keyFeedback,
+                            onKeyFeedback = { make ->
+                                keyFeedbackSerial++
+                                keyFeedback = make(keyFeedbackSerial)
+                            },
                             diagnostics = it.diagnostics,
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
@@ -402,6 +427,9 @@ private fun SubtitleLayer(
 private fun BoxScope.PlaybackContent(
     state: PlayerUiState.Ready,
     player: Player,
+    keyBindings: Map<Int, RemoteAction>,
+    keyFeedback: KeyFeedback?,
+    onKeyFeedback: ((Int) -> KeyFeedback) -> Unit,
     diagnostics: PlaybackDiagnostics,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
@@ -482,52 +510,113 @@ private fun BoxScope.PlaybackContent(
         }
     }
 
-    /** 数字键跳到片长的几成，频道键切换上一集、下一集。打开面板时不管，面板里没有用到它们的地方。 */
-    fun onNumberOrChannelKey(event: KeyEvent): Boolean {
-        val digit = RemoteKeys.digit(event.key)
-        val channel = event.key == Key.ChannelUp || event.key == Key.ChannelDown
-        if ((digit == null && !channel) || panelVisible) return false
-        if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.repeatCount != 0) return true
-        when {
-            digit != null -> RemoteKeys.seekTarget(player.duration, digit)?.let { target ->
-                scrubTarget = null
-                player.seekTo(target)
-                controlsVisible = true
-            }
-            event.key == Key.ChannelUp -> onNextEpisode()
-            else -> onPreviousEpisode()
-        }
-        return true
+    fun openPanel(target: SidePanel) {
+        controlsVisible = false
+        infoVisible = false
+        panel = target
     }
 
-    fun onMediaKey(event: KeyEvent): Boolean {
-        val handled = when (event.key) {
-            Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind, Key.MediaStop, Key.Info -> true
-            // 上一曲、下一曲键在有章节时跳章节
-            Key.MediaNext, Key.MediaPrevious -> state.chapters.isNotEmpty()
-            else -> false
-        }
-        if (!handled || event.type != KeyEventType.KeyDown) return handled
+    fun showFeedback(make: (Int) -> KeyFeedback) = onKeyFeedback(make)
+
+    /** 现在做不了的操作（比如没有章节时跳章节）不处理，按键交给系统。 */
+    fun canPerform(action: RemoteAction): Boolean = when (action) {
+        RemoteAction.PREVIOUS_CHAPTER, RemoteAction.NEXT_CHAPTER, RemoteAction.CHAPTER_PANEL -> state.chapters.isNotEmpty()
+        RemoteAction.QUALITY_PANEL -> canPickQuality
+        RemoteAction.NEXT_SUBTITLE -> state.subtitleOptions.any { it.available }
+        RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state.audioOptions, state.selectedAudio) != null
+        RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> state.selectedSubtitle != null
+        RemoteAction.NONE -> false
+        else -> true
+    }
+
+    /**
+     * 执行按键 [keyCode] 绑定的 [action]（见设置里的遥控器按键）。快退快进和调字幕时间按住会连续执行，
+     * 其他的按住只算一次。
+     */
+    fun perform(action: RemoteAction, keyCode: Int, event: KeyEvent): Boolean {
+        if (!canPerform(action)) return false
+        if (event.type != KeyEventType.KeyDown) return true
         val repeatCount = event.nativeKeyEvent.repeatCount
-        when (event.key) {
-            Key.MediaPlayPause -> if (repeatCount == 0) togglePlay()
-            Key.MediaPlay -> player.play()
-            Key.MediaPause -> player.pause()
-            Key.MediaFastForward -> scrub(forward = true, repeatCount)
-            Key.MediaRewind -> scrub(forward = false, repeatCount)
-            Key.MediaStop -> onExit()
-            Key.MediaNext -> if (repeatCount == 0) seekToChapter(next = true)
-            Key.MediaPrevious -> if (repeatCount == 0) seekToChapter(next = false)
-            // 遥控器上的信息键打开或收起播放信息
-            Key.Info -> if (repeatCount == 0) {
+        val first = repeatCount == 0
+        when (action) {
+            RemoteAction.PLAY_PAUSE -> if (first) {
+                togglePlay()
+                controlsVisible = true
+            }
+            RemoteAction.PLAY -> if (first) {
+                player.play()
+                controlsVisible = true
+            }
+            RemoteAction.PAUSE -> if (first) {
+                player.pause()
+                controlsVisible = true
+            }
+            RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
+            RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
+            RemoteAction.SEEK_BACK -> if (first) {
+                seekBy(forward = false, JUMP_BACK_MS)
+                controlsVisible = true
+            }
+            RemoteAction.SEEK_FORWARD -> if (first) {
+                seekBy(forward = true, JUMP_FORWARD_MS)
+                controlsVisible = true
+            }
+            RemoteAction.PREVIOUS_CHAPTER -> if (first) seekToChapter(next = false)
+            RemoteAction.NEXT_CHAPTER -> if (first) seekToChapter(next = true)
+            RemoteAction.JUMP_BY_DIGIT -> if (first) {
+                val digit = RemoteKeyBindings.digit(keyCode)
+                digit?.let { RemoteKeys.seekTarget(player.duration, it) }?.let { target ->
+                    scrubTarget = null
+                    player.seekTo(target)
+                    controlsVisible = true
+                }
+            }
+            RemoteAction.PREVIOUS_EPISODE -> if (first) onPreviousEpisode()
+            RemoteAction.NEXT_EPISODE -> if (first) onNextEpisode()
+            RemoteAction.SHOW_CONTROLS -> if (first) {
+                panel = null
+                infoVisible = false
+                controlsVisible = true
+            }
+            RemoteAction.SUBTITLE_PANEL -> if (first) openPanel(SidePanel.Subtitles)
+            RemoteAction.AUDIO_PANEL -> if (first) openPanel(SidePanel.Audio)
+            RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
+            RemoteAction.CHAPTER_PANEL -> if (first) openPanel(SidePanel.Chapters)
+            RemoteAction.PLAYBACK_INFO -> if (first) {
                 infoVisible = !infoVisible
                 if (infoVisible) {
                     controlsVisible = false
                     panel = null
                 }
             }
+            RemoteAction.NEXT_SUBTITLE -> if (first) {
+                val next = TrackCycling.nextSubtitle(state.subtitleOptions, state.selectedSubtitle)
+                onSelectSubtitle(next)
+                showFeedback { KeyFeedback.Subtitle(next, it) }
+            }
+            RemoteAction.NEXT_AUDIO -> if (first) {
+                TrackCycling.nextAudio(state.audioOptions, state.selectedAudio)?.let { next ->
+                    onSelectAudio(next)
+                    showFeedback { KeyFeedback.Audio(next, it) }
+                }
+            }
+            RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
+                val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
+                onSubtitleDelayChange(state.subtitleDelayMillis + direction * subtitleDelayStep(repeatCount))
+                showFeedback { KeyFeedback.SubtitleDelay(it) }
+            }
+            RemoteAction.EXIT -> if (first) onExit()
+            RemoteAction.NONE -> Unit
         }
         return true
+    }
+
+    /** 方向键和确认键以外的键：控制栏、面板打开时也按绑定执行。方向键和确认键在下面 onKeyEvent 里处理。 */
+    fun onBoundKey(event: KeyEvent): Boolean {
+        val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
+        if (RemoteKeyBindings.isNavigation(keyCode)) return false
+        val action = keyBindings[keyCode] ?: return false
+        return perform(action, keyCode, event)
     }
 
     // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧
@@ -626,42 +715,22 @@ private fun BoxScope.PlaybackContent(
                         if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
                         true
                     }
-                    else -> state.error == null && !showingUpNext && (onNumberOrChannelKey(event) || onMediaKey(event))
+                    else -> state.error == null && !showingUpNext && onBoundKey(event)
                 }
             }
             .onKeyEvent { event ->
-                // 控制栏和面板收起时，方向键和确认键由这里处理
+                // 控制栏和面板收起时，方向键和确认键按绑定执行；打开时它们用来移动焦点
                 if (controlsVisible || panelVisible || infoVisible || state.error != null || showingUpNext) return@onKeyEvent false
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (event.key) {
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                        val prompt = promptSegment
-                        if (prompt != null) {
-                            if (event.nativeKeyEvent.repeatCount == 0) skip(prompt)
-                        } else {
-                            togglePlay()
-                            controlsVisible = true
-                        }
-                        true
-                    }
-                    Key.DirectionLeft -> {
-                        scrub(forward = false, event.nativeKeyEvent.repeatCount)
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        scrub(forward = true, event.nativeKeyEvent.repeatCount)
-                        true
-                    }
-                    Key.DirectionUp -> {
-                        controlsVisible = true
-                        true
-                    }
-                    Key.DirectionDown -> {
-                        panel = SidePanel.Subtitles
-                        true
-                    }
-                    else -> false
+                val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
+                if (!RemoteKeyBindings.isNavigation(keyCode)) return@onKeyEvent false
+                val prompt = promptSegment
+                if (prompt != null && keyCode == RemoteKeyBindings.CONFIRM) {
+                    if (event.nativeKeyEvent.repeatCount == 0) skip(prompt)
+                    return@onKeyEvent true
                 }
+                val action = keyBindings[keyCode] ?: return@onKeyEvent false
+                perform(action, keyCode, event)
             }
             .focusable(),
     ) {
@@ -749,7 +818,8 @@ private fun BoxScope.PlaybackContent(
         // 提示平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
         // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
-        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null)) {
+        val feedback = keyFeedback
+        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null || feedback != null)) {
             Column(
                 modifier = if (controlsVisible) {
                     Modifier.align(Alignment.Center)
@@ -762,6 +832,7 @@ private fun BoxScope.PlaybackContent(
                 if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
+                if (feedback != null) PlayerHint(keyFeedbackText(feedback, state))
             }
         }
         val prompt = promptSegment
@@ -788,6 +859,37 @@ private fun BoxScope.PlaybackContent(
 
 /** 播放页右侧的面板。 */
 private enum class SidePanel { Subtitles, Audio, Quality, Chapters }
+
+/** 按键直接换了字幕、音轨或者调了字幕时间。[serial] 每次都不同，连按时提示重新计时。 */
+private sealed interface KeyFeedback {
+    val serial: Int
+
+    data class Subtitle(val index: Int?, override val serial: Int) : KeyFeedback
+
+    data class Audio(val index: Int, override val serial: Int) : KeyFeedback
+
+    data class SubtitleDelay(override val serial: Int) : KeyFeedback
+}
+
+private fun TrackText.full(): String = listOfNotNull(headline, supporting).joinToString(" · ")
+
+@Composable
+private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): String = when (feedback) {
+    // 同语言的轨道常有好几条，名字后面带上格式、声道这些
+    is KeyFeedback.Subtitle -> stringResource(
+        R.string.player_key_subtitle,
+        state.subtitleOptions.firstOrNull { it.track.index == feedback.index }?.let { subtitleTrackText(it.track).full() }
+            ?: stringResource(R.string.player_subtitles_off),
+    )
+    is KeyFeedback.Audio -> stringResource(
+        R.string.player_key_audio,
+        state.audioOptions.firstOrNull { it.track.index == feedback.index }?.let { audioTrackText(it.track).full() }.orEmpty(),
+    )
+    is KeyFeedback.SubtitleDelay -> stringResource(
+        R.string.player_key_subtitle_delay,
+        stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+    )
+}
 
 /** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
 @Composable

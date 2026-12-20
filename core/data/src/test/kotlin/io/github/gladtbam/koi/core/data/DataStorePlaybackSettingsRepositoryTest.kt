@@ -35,6 +35,22 @@ class DataStorePlaybackSettingsRepositoryTest {
     )
 
     @Test
+    fun remoteKeysAreSavedAndReset() = runTest {
+        val first = Job()
+        val repository = repository(CoroutineScope(coroutineContext + first))
+        repository.setRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL)
+        first.cancelAndJoin()
+
+        val second = Job()
+        val reopened = repository(CoroutineScope(coroutineContext + second))
+        val saved = reopened.settings.first().remoteKeyBindings
+        assertEquals(RemoteAction.AUDIO_PANEL, RemoteKeyBindings.resolve(saved)[android.view.KeyEvent.KEYCODE_MENU])
+        reopened.resetRemoteKeys()
+        assertTrue(reopened.settings.first().remoteKeyBindings.isEmpty())
+        second.cancelAndJoin()
+    }
+
+    @Test
     fun autoFrameRateIsOnByDefault() = runTest {
         val job = Job()
         val repository = repository(CoroutineScope(coroutineContext + job))

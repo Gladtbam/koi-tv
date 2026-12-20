@@ -105,8 +105,8 @@ private val BUTTON_GAP = 12.dp
 private val BUTTON_GROUP_GAP = 24.dp
 private const val ICON_SCALE = 0.55f
 
-private const val JUMP_BACK_MS = 10_000L
-private const val JUMP_FORWARD_MS = 30_000L
+internal const val JUMP_BACK_MS = 10_000L
+internal const val JUMP_FORWARD_MS = 30_000L
 private const val CLOCK_TICK_MS = 1_000L
 
 /**

@@ -2,6 +2,8 @@ package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.RemoteAction
+import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
@@ -109,6 +111,14 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {
         state.value = state.value.copy(hdrVideo = mode)
+    }
+
+    override suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) {
+        state.value = state.value.copy(remoteKeyBindings = RemoteKeyBindings.withAction(state.value.remoteKeyBindings, keys, action))
+    }
+
+    override suspend fun resetRemoteKeys() {
+        state.value = state.value.copy(remoteKeyBindings = emptyMap())
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {
