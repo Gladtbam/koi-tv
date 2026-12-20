@@ -13,6 +13,12 @@ data class PlayerTrack(
     /** 设备能不能解码。不能解码的音轨选了也没有声音。 */
     val supported: Boolean,
     val selected: Boolean,
+    /** 服务器式的编码名（aac、ass、pgssub 等），服务器没列出这条轨道时用来显示。 */
+    val codec: String? = null,
+    /** 文件里写的轨道名。 */
+    val label: String? = null,
+    val channels: Int? = null,
+    val forced: Boolean = false,
 ) {
     enum class Type { AUDIO, TEXT }
 }
@@ -22,6 +28,11 @@ data class TrackMatch(
     val audio: Map<Int, PlayerTrack>,
     val subtitles: Map<Int, PlayerTrack>,
 )
+
+/** 服务器没列出、只有播放器读到的轨道，序号是 [TrackMatcher.playerOnlyIndex] 给的。 */
+fun TrackMatch.playerOnlyAudio(): Map<Int, PlayerTrack> = audio.filterKeys(TrackMatcher::isPlayerOnly)
+
+fun TrackMatch.playerOnlySubtitles(): Map<Int, PlayerTrack> = subtitles.filterKeys(TrackMatcher::isPlayerOnly)
 
 /** 播放器里的轨道从哪来。 */
 sealed interface TrackLayout {
@@ -47,6 +58,13 @@ object TrackMatcher {
     /** 加进播放器的外挂字幕用这个 ID，[index] 是服务器的字幕序号。 */
     fun externalSubtitleId(index: Int): String = "$EXTERNAL_SUBTITLE_PREFIX$index"
 
+    /** 只有播放器读到的轨道的序号。服务器的序号不会是负数，这些序号不能发给服务器。 */
+    fun playerOnlyIndex(groupIndex: Int): Int = PLAYER_ONLY_INDEX_BASE - groupIndex
+
+    fun isPlayerOnly(index: Int): Boolean = index <= PLAYER_ONLY_INDEX_BASE
+
+    private const val PLAYER_ONLY_INDEX_BASE = -1000
+
     fun match(version: MediaVersion, tracks: List<PlayerTrack>, layout: TrackLayout = TrackLayout.OriginalFile): TrackMatch {
         val playerAudio = inFileOrder(tracks.filter { it.type == PlayerTrack.Type.AUDIO })
         val (playerExternal, playerEmbedded) = tracks
@@ -60,16 +78,29 @@ object TrackMatcher {
             return TrackMatch(audio = audio, subtitles = subtitles)
         }
 
-        val audio = align(version.audioTracks.map { it.index to it.language }, playerAudio)
-        val embedded = align(
-            version.subtitleTracks.filterNot { it.isExternal }.map { it.index to it.language },
-            inFileOrder(playerEmbedded),
-        )
+        val serverAudio = version.audioTracks.map { it.index to it.language }
+        val audio = align(serverAudio, playerAudio)
+        val serverEmbedded = version.subtitleTracks.filterNot { it.isExternal }.map { it.index to it.language }
+        val playerEmbeddedInOrder = inFileOrder(playerEmbedded)
+        val embedded = align(serverEmbedded, playerEmbeddedInOrder)
         val externalIndices = version.subtitleTracks.filter { it.isExternal }.map { it.index }.toSet()
         val external = playerExternal
             .associateBy { externalIndex(it.formatId)!! }
             .filterKeys { it in externalIndices }
-        return TrackMatch(audio = audio, subtitles = embedded + external)
+        return TrackMatch(
+            audio = audio + playerOnly(serverAudio.size, playerAudio, audio),
+            subtitles = embedded + external + playerOnly(serverEmbedded.size, playerEmbeddedInOrder, embedded),
+        )
+    }
+
+    /**
+     * 服务器的轨道信息缺了（还没扫描完，或者它读漏了）：播放器读到的比服务器列出的多时，
+     * 多出来、没对上的那些也列出来。数量不多于服务器时不加，免得同一条轨道列两次。
+     */
+    private fun playerOnly(serverCount: Int, player: List<PlayerTrack>, matched: Map<Int, PlayerTrack>): Map<Int, PlayerTrack> {
+        if (player.size <= serverCount) return emptyMap()
+        val matchedGroups = matched.values.map { it.groupIndex }.toSet()
+        return player.filterNot { it.groupIndex in matchedGroups }.associateBy { playerOnlyIndex(it.groupIndex) }
     }
 
     /**

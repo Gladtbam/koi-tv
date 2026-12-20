@@ -14,8 +14,13 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
+import io.github.gladtbam.koi.player.engine.TrackMatcher
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.cjkVariant
+import io.github.gladtbam.koi.player.engine.playerOnlyAudio
+import io.github.gladtbam.koi.player.engine.playerOnlySubtitles
+import io.github.gladtbam.koi.player.engine.toAudioTrack
+import io.github.gladtbam.koi.player.engine.toSubtitleTrack
 import kotlinx.coroutines.CompletableDeferred
 
 sealed interface PlayerUiState {
@@ -219,10 +224,19 @@ internal fun audioOptions(
         canTranscode -> AudioOption(track, available = true, viaServer = true)
         else -> AudioOption(track, available = false)
     }
+} + match.playerOnlyAudio().map { (index, track) ->
+    // 服务器不知道这条音轨，没法转码
+    AudioOption(track.toAudioTrack(index), available = track.supported)
 }
 
 internal fun subtitleOptions(version: MediaVersion, match: TrackMatch): List<SubtitleOption> =
-    version.subtitleTracks.map { SubtitleOption(it, available = match.subtitles[it.index]?.supported == true) }
+    version.subtitleTracks.map { SubtitleOption(it, available = match.subtitles[it.index]?.supported == true) } +
+        match.playerOnlySubtitles().map { (index, track) ->
+            SubtitleOption(track.toSubtitleTrack(index), available = track.supported)
+        }
+
+/** 发给服务器的轨道序号：只有播放器读到的轨道服务器不认识，不发。 */
+internal fun Int?.forServer(): Int? = this?.takeUnless(TrackMatcher::isPlayerOnly)
 
 /** 播放器当前选中的轨道，换算成服务器序号。 */
 internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstOrNull { it.value.selected }?.key

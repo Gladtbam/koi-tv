@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
+import io.github.gladtbam.koi.player.engine.TrackMatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -87,6 +88,41 @@ class PlayerLogicTest {
         val stream = audioOptions(version, match, serverStream = true, canTranscode = true)
         assertEquals(listOf(true, true), stream.map { it.available })
         assertEquals(listOf(false, false), stream.map { it.viaServer })
+    }
+
+    @Test
+    fun `服务器没列出的轨道也出现在面板里，设备解不了的不能选，也不能请服务器转码`() {
+        val version = MediaVersion(
+            id = "v", name = "v", container = "mkv", sizeBytes = null, bitrate = null, video = null,
+            audioTracks = emptyList(), subtitleTracks = emptyList(),
+            defaultAudioIndex = null, defaultSubtitleIndex = null,
+        )
+        val ac3 = PlayerTrack(
+            0, PlayerTrack.Type.AUDIO, formatId = "1", language = "ja", supported = true, selected = true,
+            codec = "ac3", label = "Commentary", channels = 6,
+        )
+        val dts = PlayerTrack(1, PlayerTrack.Type.AUDIO, formatId = "2", language = "en", supported = false, selected = false)
+        val ass = PlayerTrack(2, PlayerTrack.Type.TEXT, formatId = "3", language = "zh", supported = true, selected = false, codec = "ass")
+        val match = TrackMatch(
+            audio = mapOf(TrackMatcher.playerOnlyIndex(0) to ac3, TrackMatcher.playerOnlyIndex(1) to dts),
+            subtitles = mapOf(TrackMatcher.playerOnlyIndex(2) to ass),
+        )
+
+        val audio = audioOptions(version, match, serverStream = false, canTranscode = true)
+        assertEquals(listOf(true, false), audio.map { it.available })
+        assertEquals(listOf(false, false), audio.map { it.viaServer })
+        assertEquals("ac3", audio[0].track.codec)
+        assertEquals("Commentary", audio[0].track.title)
+        assertEquals(6, audio[0].track.channels)
+        assertEquals(TrackMatcher.playerOnlyIndex(0), selectedAudio(match))
+        assertEquals(listOf("ass"), subtitleOptions(version, match).map { it.track.codec })
+    }
+
+    @Test
+    fun `只有播放器读到的轨道序号不发给服务器`() {
+        assertEquals(null, TrackMatcher.playerOnlyIndex(3).forServer())
+        assertEquals(2, 2.forServer())
+        assertEquals(null, (null as Int?).forServer())
     }
 
     @Test

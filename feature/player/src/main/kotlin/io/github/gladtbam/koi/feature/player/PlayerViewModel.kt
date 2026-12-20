@@ -362,7 +362,7 @@ class PlayerViewModel @AssistedInject constructor(
         val playable = !isServerStream && trackMatch.audio[index]?.supported == true
         if (playable) {
             applyAudio(index)
-        } else if (index != selectedAudio(trackMatch) && transcodeError == null) {
+        } else if (index.forServer() != null && index != selectedAudio(trackMatch) && transcodeError == null) {
             switchSource(index)
         }
     }
@@ -383,7 +383,7 @@ class PlayerViewModel @AssistedInject constructor(
         this.quality = quality
         updateReady { it.copy(quality = quality, autoQuality = false) }
         if (quality == previous) return
-        val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
+        val audio = ((_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio).forServer()
         viewModelScope.launch {
             if (!isServerStream && decodeFailure == null) {
                 val reason = withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audio, quality) }
@@ -776,10 +776,10 @@ class PlayerViewModel @AssistedInject constructor(
         updateReady { it.copy(isBuffering = true) }
         switchJob?.cancel()
         switchJob = viewModelScope.launch {
-            when (val result = chooseSource(session, itemId, version, audioIndex)) {
+            when (val result = chooseSource(session, itemId, version, audioIndex.forServer())) {
                 is SourceChoice.Ready -> {
                     releaseCurrent()
-                    wantedAudio = audioIndex
+                    wantedAudio = audioIndex.forServer()
                     wantedSubtitle = subtitle
                     wantedSecondary = secondary
                     useSource(result)
@@ -1050,8 +1050,8 @@ class PlayerViewModel @AssistedInject constructor(
             playSessionId = playSessionId,
             positionMillis = positionMillis,
             isPaused = isPaused,
-            audioStreamIndex = ready?.selectedAudio,
-            subtitleStreamIndex = ready?.selectedSubtitle,
+            audioStreamIndex = ready?.selectedAudio.forServer(),
+            subtitleStreamIndex = ready?.selectedSubtitle.forServer(),
             playMethod = source?.method ?: PlayMethod.DIRECT_PLAY,
         )
     }

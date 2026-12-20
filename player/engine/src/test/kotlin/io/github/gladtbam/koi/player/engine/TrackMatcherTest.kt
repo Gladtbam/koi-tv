@@ -139,4 +139,65 @@ class TrackMatcherTest {
         assertEquals(0, match.audio.getValue(2).groupIndex)
         assertEquals(mapOf(3 to 1, 9 to 2), match.subtitles.mapValues { it.value.groupIndex })
     }
+
+    @Test
+    fun `服务器没列出轨道时，播放器读到的轨道用负的序号列出来`() {
+        val match = TrackMatcher.match(
+            version(audio = emptyList(), subtitles = listOf(subtitle(9, "chi", external = true))),
+            listOf(
+                track(0, PlayerTrack.Type.AUDIO, "ja"),
+                track(1, PlayerTrack.Type.AUDIO, "en"),
+                track(2, PlayerTrack.Type.TEXT, "zh"),
+                track(3, PlayerTrack.Type.TEXT, "zh", id = TrackMatcher.externalSubtitleId(9)),
+            ),
+        )
+
+        assertEquals(
+            mapOf(TrackMatcher.playerOnlyIndex(0) to 0, TrackMatcher.playerOnlyIndex(1) to 1),
+            match.playerOnlyAudio().mapValues { it.value.groupIndex },
+        )
+        assertEquals(mapOf(TrackMatcher.playerOnlyIndex(2) to 2), match.playerOnlySubtitles().mapValues { it.value.groupIndex })
+        assertEquals(3, match.subtitles.getValue(9).groupIndex)
+        assertTrue(match.audio.keys.all { TrackMatcher.isPlayerOnly(it) })
+    }
+
+    @Test
+    fun `服务器漏了一条时，只把没对上的那条加进来`() {
+        val match = TrackMatcher.match(
+            version(audio = listOf(audio(1, "jpn")), subtitles = emptyList()),
+            listOf(track(0, PlayerTrack.Type.AUDIO, "en"), track(1, PlayerTrack.Type.AUDIO, "ja")),
+        )
+
+        assertEquals(1, match.audio.getValue(1).groupIndex)
+        assertEquals(mapOf(TrackMatcher.playerOnlyIndex(0) to 0), match.playerOnlyAudio().mapValues { it.value.groupIndex })
+    }
+
+    @Test
+    fun `播放器读到的不比服务器多时不加，免得同一条列两次`() {
+        val match = TrackMatcher.match(
+            version(audio = listOf(audio(1, "jpn"), audio(2, "chi")), subtitles = emptyList()),
+            listOf(track(0, PlayerTrack.Type.AUDIO, "en")),
+        )
+
+        assertTrue(match.playerOnlyAudio().isEmpty())
+    }
+
+    @Test
+    fun `服务器转出来的流不加播放器的轨道`() {
+        val match = TrackMatcher.match(
+            version(audio = emptyList(), subtitles = emptyList()),
+            listOf(track(0, PlayerTrack.Type.AUDIO, "ja"), track(1, PlayerTrack.Type.TEXT, "zh")),
+            TrackLayout.ServerStream(audioIndex = null),
+        )
+
+        assertTrue(match.playerOnlyAudio().isEmpty())
+        assertTrue(match.playerOnlySubtitles().isEmpty())
+    }
+
+    @Test
+    fun `播放器的轨道序号和服务器的分得开`() {
+        assertTrue(TrackMatcher.isPlayerOnly(TrackMatcher.playerOnlyIndex(0)))
+        assertFalse(TrackMatcher.isPlayerOnly(0))
+        assertFalse(TrackMatcher.isPlayerOnly(-1))
+    }
 }
