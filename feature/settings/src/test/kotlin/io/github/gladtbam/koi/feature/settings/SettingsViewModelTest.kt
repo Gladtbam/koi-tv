@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -39,6 +41,20 @@ class SettingsViewModelTest {
         viewModel.clearDecodeRecords()
         assertEquals(0, viewModel.uiState.value.slowDecodingRecords)
         assertTrue(playbackSettings.current.slowSoftwareDecoding.isEmpty())
+    }
+
+    @Test
+    fun `HDR 视频默认自动，改了以后保存下来；账号不能转码视频时标出来`() {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertEquals(HdrVideoMode.AUTO, viewModel.uiState.value.hdrVideo)
+        // 还没读到权限时当作能
+        assertTrue(viewModel.uiState.value.canTranscodeVideo)
+        viewModel.setHdrVideo(HdrVideoMode.SDR_ON_SERVER)
+        assertEquals(HdrVideoMode.SDR_ON_SERVER, playbackSettings.current.hdrVideo)
+        assertEquals(HdrVideoMode.SDR_ON_SERVER, viewModel.uiState.value.hdrVideo)
+
+        val remuxOnly = xiaoming.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true))
+        assertFalse(viewModel(FakeSessionRepository(listOf(remuxOnly), active = remuxOnly)).uiState.value.canTranscodeVideo)
     }
 
     @Test

@@ -16,6 +16,13 @@
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
     <string name="settings_default_quality">默认画质</string>
+    <string name="settings_hdr_video">HDR 视频</string>
+    <string name="settings_hdr_video_detail">Koi 能判断设备能否解码 HDR，但不知道电视是否支持。HDR 视频画面发灰时，可以改为交给服务器转为 SDR</string>
+    <string name="settings_hdr_video_unavailable">当前账号没有视频转码权限</string>
+    <string name="hdr_video_auto">自动</string>
+    <string name="hdr_video_auto_detail">设备能解码时直接播放 HDR</string>
+    <string name="hdr_video_sdr">交给服务器转为 SDR</string>
+    <string name="hdr_video_sdr_detail">服务器开启了色调映射，颜色才正常</string>
     <string name="settings_lower_quality_on_slow_network">网速不足时自动降低画质</string>
     <string name="settings_decode_records">清除解码记录</string>
     <string name="settings_decode_records_empty">暂无记录。本机软件解码跟不上的视频会记在这里，下次直接由服务器转码</string>

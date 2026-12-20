@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -744,13 +745,14 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private suspend fun chooseSource(session: Session, itemId: String, version: MediaVersion, audioIndex: Int?): SourceChoice {
         val failure = decodeFailure
-        // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播
+        // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播。HDR 转 SDR 也一样
         val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
+        val hdrToSdr = avoidSlow && playbackSettings.settings.first().hdrVideo == HdrVideoMode.SDR_ON_SERVER
         val reason = if (failure != null) {
             if (failure.tooSlow) TranscodeReason.SLOW_DECODING else TranscodeReason.PLAYBACK_FAILED
         } else {
             withContext(Dispatchers.Default) {
-                playerFactory.directPlayReason(version, audioIndex, currentQuality, avoidSlowSoftware = avoidSlow)
+                playerFactory.directPlayReason(version, audioIndex, currentQuality, avoidSlowSoftware = avoidSlow, hdrToSdr = hdrToSdr)
             }
                 // 超过的是按网速选的画质
                 ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
@@ -763,6 +765,7 @@ class PlayerViewModel @AssistedInject constructor(
                 failedVideo = failure?.video == true,
                 quality = currentQuality,
                 avoidSlowSoftware = avoidSlow,
+                hdrToSdr = hdrToSdr,
             )
         }
         if (!permissions.allowsServerStream(reencodeVideo)) {
@@ -776,6 +779,7 @@ class PlayerViewModel @AssistedInject constructor(
                 failedAudio = failure?.audio == true,
                 quality = currentQuality,
                 avoidSlowSoftware = avoidSlow,
+                hdrToSdr = hdrToSdr,
             )
         }
         return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {

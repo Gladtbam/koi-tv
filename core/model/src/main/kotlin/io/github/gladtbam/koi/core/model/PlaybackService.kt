@@ -111,7 +111,10 @@ data class TranscodeRequest(
     /** 每秒比特数。 */
     val maxBitrate: Int,
     val maxAudioChannels: Int,
-    /** false 时视频一定转码，即使格式在 [videoCodecs] 里。直接播放时解码出错，换成转码再试时用。 */
+    /**
+     * false 时视频一定转码，即使格式在 [videoCodecs] 里。设备用不了原来的视频（解不了、软解跟不上、HDR 要转 SDR），
+     * 或者直接播放时解码出错、换成转码再试时用。
+     */
     val allowVideoCopy: Boolean = true,
     val allowAudioCopy: Boolean = true,
 ) {

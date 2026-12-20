@@ -27,6 +27,7 @@
     <string name="player_transcode_reason_external_audio">External audio track</string>
     <string name="player_transcode_reason_playback_failed">Decoding failed in direct play</string>
     <string name="player_transcode_reason_slow_decoding">Software decoding is too slow on this device</string>
+    <string name="player_transcode_reason_hdr_to_sdr">HDR converted to SDR</string>
     <string name="player_transcode_reason_quality">Selected quality</string>
     <string name="player_transcode_reason_bandwidth">Insufficient bandwidth</string>
     <string name="player_slow_decoding_transcoded">Software decoding couldn\'t keep up on this device. The server is now transcoding</string>

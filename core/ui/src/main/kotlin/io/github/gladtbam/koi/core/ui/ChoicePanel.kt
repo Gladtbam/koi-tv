@@ -64,12 +64,14 @@ fun <T> ChoiceSettingRow(
     optionDetail: @Composable (T) -> String? = { null },
     closeOnSelect: Boolean = true,
     dimBehind: Boolean = true,
+    enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         selected = false,
         onClick = { open = true },
         modifier = modifier,
+        enabled = enabled,
         headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         trailingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },

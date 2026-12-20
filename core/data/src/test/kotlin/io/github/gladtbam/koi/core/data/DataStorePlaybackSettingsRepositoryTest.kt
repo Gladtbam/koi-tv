@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TextSubtitleColor
@@ -106,6 +107,19 @@ class DataStorePlaybackSettingsRepositoryTest {
 
         val second = Job()
         assertEquals(StreamQuality.P720_3M, repository(CoroutineScope(coroutineContext + second)).settings.first().defaultQuality)
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun hdrVideoIsSavedAndOlderFilesReadAsAuto() = runTest {
+        val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
+        assertEquals(HdrVideoMode.AUTO, older.hdrVideo)
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).setHdrVideo(HdrVideoMode.SDR_ON_SERVER)
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(HdrVideoMode.SDR_ON_SERVER, repository(CoroutineScope(coroutineContext + second)).settings.first().hdrVideo)
         second.cancelAndJoin()
     }
 

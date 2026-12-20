@@ -44,7 +44,10 @@ class KoiPlayerFactory(
     // 账号不能让服务器转码视频时，软解跟不上也只能在本机播
     private val decoderSupportIgnoringSlow = DeviceDecoderSupport()
 
-    private fun support(avoidSlowSoftware: Boolean) = if (avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
+    private fun support(avoidSlowSoftware: Boolean, hdrToSdr: Boolean): DecoderSupport {
+        val base = if (avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
+        return if (hdrToSdr) SdrOnlyDecoderSupport(base) else base
+    }
 
     /**
      * 原文件为什么不能直接播放；能直接播放时为 null。[audioIndex] 是要听的音轨。
@@ -55,7 +58,8 @@ class KoiPlayerFactory(
         audioIndex: Int?,
         quality: StreamQuality = StreamQuality.AUTO,
         avoidSlowSoftware: Boolean = true,
-    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(avoidSlowSoftware), quality)
+        hdrToSdr: Boolean = false,
+    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(avoidSlowSoftware, hdrToSdr), quality)
 
     /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
     fun reencodesVideo(
@@ -63,7 +67,8 @@ class KoiPlayerFactory(
         failedVideo: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
         avoidSlowSoftware: Boolean = true,
-    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(avoidSlowSoftware), failedVideo, quality)
+        hdrToSdr: Boolean = false,
+    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(avoidSlowSoftware, hdrToSdr), failedVideo, quality)
 
     /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
@@ -73,8 +78,15 @@ class KoiPlayerFactory(
         failedAudio: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
         avoidSlowSoftware: Boolean = true,
-    ): TranscodeRequest =
-        DirectPlayCheck.transcodeRequest(version, audioIndex, support(avoidSlowSoftware), failedVideo, failedAudio, quality)
+        hdrToSdr: Boolean = false,
+    ): TranscodeRequest = DirectPlayCheck.transcodeRequest(
+        version,
+        audioIndex,
+        support(avoidSlowSoftware, hdrToSdr),
+        failedVideo,
+        failedAudio,
+        quality,
+    )
 
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
     fun warmUp() {

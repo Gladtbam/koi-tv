@@ -57,6 +57,22 @@ class DirectPlayCheckTest {
     }
 
     @Test
+    fun `设置成转为 SDR 时，设备能解的 HDR 视频也交给服务器重新编码`() {
+        val sdrOnly = SdrOnlyDecoderSupport(support)
+        val hdr10 = version(bitDepth = 8).let { it.copy(video = it.video!!.copy(dynamicRange = DynamicRange.HDR10)) }
+        assertNull(DirectPlayCheck.reason(hdr10, 1, support))
+        assertEquals(TranscodeReason.HDR_TO_SDR, DirectPlayCheck.reason(hdr10, 1, sdrOnly))
+        assertTrue(DirectPlayCheck.reencodesVideo(hdr10, sdrOnly))
+        assertFalse(DirectPlayCheck.transcodeRequest(hdr10, 1, sdrOnly).allowVideoCopy)
+        // 设备本来就解不了的按原来的原因说；SDR 和兼容层是 SDR 的杜比视界照样直接播放
+        val hdr10TenBit = hdr10.copy(video = hdr10.video!!.copy(bitDepth = 10))
+        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(hdr10TenBit, 1, sdrOnly))
+        assertNull(DirectPlayCheck.reason(version(), 1, sdrOnly))
+        val dvSdr = hdr10.copy(video = hdr10.video!!.copy(dynamicRange = DynamicRange.DOLBY_VISION_SDR))
+        assertNull(DirectPlayCheck.reason(dvSdr, 1, sdrOnly))
+    }
+
+    @Test
     fun `都能解时直接播放`() {
         assertNull(DirectPlayCheck.reason(version(), audioIndex = 1, support = support))
     }
@@ -90,6 +106,14 @@ class DirectPlayCheckTest {
 
         val transcode = DirectPlayCheck.transcodeRequest(version(bitDepth = 10), 1, support)
         assertEquals(listOf("h264"), transcode.videoCodecs)
+        assertFalse(transcode.allowVideoCopy)
+        // 原视频是 H.264 也不能原样复制：设备用不了它（这里是软解跟不上的 Hi10P）
+        val slowHi10p = object : DecoderSupport by support {
+            override fun canDecodeVideo(video: VideoStream) = false
+            override fun softwareTooSlow(video: VideoStream) = true
+        }
+        assertFalse(DirectPlayCheck.transcodeRequest(version(videoCodec = "h264", bitDepth = 10), 1, slowHi10p).allowVideoCopy)
+        assertTrue(copy.allowVideoCopy)
         assertEquals(1920, transcode.maxWidth)
         assertEquals(20_000_000, transcode.maxBitrate)
     }

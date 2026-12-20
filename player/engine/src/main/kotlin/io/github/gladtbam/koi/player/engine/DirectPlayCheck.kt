@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.isHdr
 import java.util.Locale
 
 /** 原文件为什么不能直接播放，要请服务器转。 */
@@ -29,6 +30,9 @@ enum class TranscodeReason {
     /** 这台设备 FFmpeg 软解这种视频跟不上（播放中发现的，或者以前记下的）。 */
     SLOW_DECODING,
 
+    /** HDR 视频按设置交给服务器转为 SDR。 */
+    HDR_TO_SDR,
+
     /** 原文件超过了选的画质。 */
     QUALITY,
 
@@ -42,6 +46,9 @@ interface DecoderSupport {
 
     /** 设备只能用 FFmpeg 软解这个视频，可这台设备以前软解它跟不上，[canDecodeVideo] 因此为 false。 */
     fun softwareTooSlow(video: VideoStream): Boolean = false
+
+    /** 设备能解这个 HDR 视频，但设置成了交给服务器转为 SDR，[canDecodeVideo] 因此为 false。 */
+    fun convertsHdr(video: VideoStream): Boolean = false
 
     /** [codec] 用服务器的写法，比如 aac、truehd、pcm_s24le。 */
     fun canDecodeAudio(codec: String?): Boolean
@@ -68,7 +75,11 @@ object DirectPlayCheck {
         if (!containerSupported(version.container)) return TranscodeReason.CONTAINER
         version.video?.let {
             if (!support.canDecodeVideo(it)) {
-                return if (support.softwareTooSlow(it)) TranscodeReason.SLOW_DECODING else TranscodeReason.VIDEO
+                return when {
+                    support.convertsHdr(it) -> TranscodeReason.HDR_TO_SDR
+                    support.softwareTooSlow(it) -> TranscodeReason.SLOW_DECODING
+                    else -> TranscodeReason.VIDEO
+                }
             }
         }
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
@@ -133,7 +144,8 @@ object DirectPlayCheck {
             maxHeight = height,
             maxBitrate = minOf(maxBitrate(width, height), quality.maxBitrate ?: Int.MAX_VALUE),
             maxAudioChannels = MAX_AUDIO_CHANNELS,
-            allowVideoCopy = !failedVideo,
+            // 设备用不了原来的视频时不让服务器原样复制：原视频也是 H.264 时（比如 Hi10P、HDR），光看编码名服务器会照样复制
+            allowVideoCopy = !failedVideo && (video == null || videoCopy),
             allowAudioCopy = !failedAudio,
         )
     }
@@ -191,4 +203,12 @@ fun PlaybackException.decodeFailure(): DecodeFailure? {
         ?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }
         ?.rendererFormat?.sampleMimeType
     return DecodeFailure(video = MimeTypes.isVideo(mimeType), audio = MimeTypes.isAudio(mimeType))
+}
+
+/** HDR 视频一律当作解不了，让服务器转成 SDR 的 H.264，见 [io.github.gladtbam.koi.core.model.HdrVideoMode.SDR_ON_SERVER]。 */
+internal class SdrOnlyDecoderSupport(private val base: DecoderSupport) : DecoderSupport by base {
+    override fun canDecodeVideo(video: VideoStream): Boolean = !video.dynamicRange.isHdr && base.canDecodeVideo(video)
+
+    // 设备本来就解不了时按原来的原因说
+    override fun convertsHdr(video: VideoStream): Boolean = video.dynamicRange.isHdr && base.canDecodeVideo(video)
 }

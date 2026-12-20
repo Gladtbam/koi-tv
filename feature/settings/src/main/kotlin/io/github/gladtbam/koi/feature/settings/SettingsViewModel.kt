@@ -6,9 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import javax.inject.Inject
@@ -46,6 +47,9 @@ data class SettingsUiState(
     val textSubtitleStyle: TextSubtitleStyle = PlaybackSettings().textSubtitleStyle,
     /** 记下了几类本机软解跟不上的视频。 */
     val slowDecodingRecords: Int = 0,
+    val hdrVideo: HdrVideoMode = PlaybackSettings().hdrVideo,
+    /** 当前账号能不能让服务器转码视频；还没从服务器读到时当作能。 */
+    val canTranscodeVideo: Boolean = true,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -89,6 +93,8 @@ class SettingsViewModel @Inject constructor(
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
             textSubtitleStyle = settings.textSubtitleStyle,
             slowDecodingRecords = settings.slowSoftwareDecoding.size,
+            hdrVideo = settings.hdrVideo,
+            canTranscodeVideo = active?.permissions?.videoTranscoding != false,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -106,6 +112,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
         viewModelScope.launch { playbackSettings.setSecondarySubtitlePosition(position) }
+    }
+
+    fun setHdrVideo(mode: HdrVideoMode) {
+        viewModelScope.launch { playbackSettings.setHdrVideo(mode) }
     }
 
     fun clearDecodeRecords() {

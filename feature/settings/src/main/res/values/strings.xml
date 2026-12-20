@@ -19,6 +19,13 @@
     <string name="settings_auto_frame_rate">Match screen refresh rate</string>
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
     <string name="settings_default_quality">Default quality</string>
+    <string name="settings_hdr_video">HDR video</string>
+    <string name="settings_hdr_video_detail">Koi knows whether this device can decode HDR, but not whether the TV supports it. If HDR videos look washed out, have the server convert them to SDR</string>
+    <string name="settings_hdr_video_unavailable">This account can\'t transcode video</string>
+    <string name="hdr_video_auto">Automatic</string>
+    <string name="hdr_video_auto_detail">Play HDR directly when this device can decode it</string>
+    <string name="hdr_video_sdr">Convert to SDR on the server</string>
+    <string name="hdr_video_sdr_detail">Colors look right only if tone mapping is enabled on the server</string>
     <string name="settings_lower_quality_on_slow_network">Lower quality on slow networks</string>
     <string name="settings_decode_records">Clear decoding records</string>
     <string name="settings_decode_records_empty">No records. Videos that this device can\'t software-decode fast enough are recorded here and transcoded by the server next time</string>

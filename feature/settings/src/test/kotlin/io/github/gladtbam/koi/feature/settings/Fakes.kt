@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -104,6 +105,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
         state.value = state.value.copy(textSubtitleStyle = style)
+    }
+
+    override suspend fun setHdrVideo(mode: HdrVideoMode) {
+        state.value = state.value.copy(hdrVideo = mode)
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {

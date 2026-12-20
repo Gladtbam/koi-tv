@@ -552,6 +552,7 @@ internal fun TranscodeReason.textRes(): Int = when (this) {
     TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
     TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
     TranscodeReason.SLOW_DECODING -> R.string.player_transcode_reason_slow_decoding
+    TranscodeReason.HDR_TO_SDR -> R.string.player_transcode_reason_hdr_to_sdr
     TranscodeReason.QUALITY -> R.string.player_transcode_reason_quality
     TranscodeReason.BANDWIDTH -> R.string.player_transcode_reason_bandwidth
 }

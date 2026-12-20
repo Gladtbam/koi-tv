@@ -27,6 +27,7 @@
     <string name="player_transcode_reason_external_audio">外挂音轨</string>
     <string name="player_transcode_reason_playback_failed">直接播放时解码失败</string>
     <string name="player_transcode_reason_slow_decoding">本机软件解码跟不上</string>
+    <string name="player_transcode_reason_hdr_to_sdr">HDR 转为 SDR</string>
     <string name="player_transcode_reason_quality">按所选画质</string>
     <string name="player_transcode_reason_bandwidth">网速不足</string>
     <string name="player_slow_decoding_transcoded">本机软件解码跟不上，已改由服务器转码</string>

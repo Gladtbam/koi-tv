@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
@@ -35,6 +36,8 @@ data class PlaybackSettings(
      * 以后遇到同类的视频直接交给服务器转码。设置里可以清除。
      */
     val slowSoftwareDecoding: Set<String> = emptySet(),
+    /** HDR 视频怎么播。账号不能转码视频时不起作用。 */
+    val hdrVideo: HdrVideoMode = HdrVideoMode.AUTO,
 )
 
 /**
@@ -60,6 +63,8 @@ interface PlaybackSettingsRepository {
     suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
 
     suspend fun setTextSubtitleStyle(style: TextSubtitleStyle)
+
+    suspend fun setHdrVideo(mode: HdrVideoMode)
 
     /** 记下这台设备软解 [key] 这类视频跟不上，见 [PlaybackSettings.slowSoftwareDecoding]。 */
     suspend fun recordSlowSoftwareDecoding(key: String)
@@ -92,6 +97,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
         dataStore.updateData { it.copy(textSubtitleStyle = style) }
+    }
+
+    override suspend fun setHdrVideo(mode: HdrVideoMode) {
+        dataStore.updateData { it.copy(hdrVideo = mode) }
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {
