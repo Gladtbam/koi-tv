@@ -4,7 +4,7 @@
 
 *An Android TV player for Jellyfin and Emby, built to render ASS subtitles frame-accurately even on low-end devices.*
 
-> 项目处于早期开发阶段，还不能使用。
+> 项目仍在开发中，功能和界面可能还会调整。安装包在 [GitHub Releases](https://github.com/Gladtbam/koi-tv/releases) 下载，选择方法见[安装包](#安装包)。
 
 ## 目标
 
@@ -54,6 +54,18 @@
 | v0.8 | 界面和播放控制层改版；正式图标和桌面横幅；英文界面（中文作为翻译）；按 32 位、64 位和通用三种安装包发布 |
 | 以后 | 按需用 FFmpeg 解析容器（外挂 VobSub 等）；Baseline Profile（有真盒子能量出效果时再做）；上架 F-Droid 等应用商店（目前只在 GitHub Releases 发布） |
 
+## 安装包
+
+需要 Android 8.0 及以上的电视或电视盒子。每个版本在 [GitHub Releases](https://github.com/Gladtbam/koi-tv/releases) 提供三个安装包，按系统位数选择：
+
+| 安装包 | 适用设备 |
+| --- | --- |
+| `koi-<版本>-armeabi-v7a.apk` | 32 位系统（多数中低端盒子） |
+| `koi-<版本>-arm64-v8a.apk` | 64 位系统 |
+| `koi-<版本>-universal.apk` | 不确定系统位数时使用，同时包含 32 位和 64 位，体积较大 |
+
+三个安装包使用同一签名，新版本可以直接覆盖安装旧版本。不确定系统位数时可以先装通用包，以后改装 64 位包也能直接覆盖。
+
 ## 构建
 
 需要 JDK 21 和 Android SDK（platform `android-37.0`、build-tools `37.0.0`）。第一次构建会下载 NDK 和 FFmpeg 源码并编译 FFmpeg，要联网，多花一两分钟；目前只支持在 macOS 和 Linux 上构建。
@@ -63,16 +75,6 @@
 ```
 
 参与开发请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，其中有提交信息规范。
-
-## 安装包
-
-每个版本提供三个安装包，按电视或盒子的系统位数选择：
-
-| 安装包 | 适用设备 |
-| --- | --- |
-| `koi-<版本>-armeabi-v7a.apk` | 32 位系统（多数中低端盒子） |
-| `koi-<版本>-arm64-v8a.apk` | 64 位系统 |
-| `koi-<版本>-universal.apk` | 不确定系统位数时使用，同时包含 32 位和 64 位，体积较大 |
 
 ## 许可证
 
