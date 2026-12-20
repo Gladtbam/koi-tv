@@ -14,9 +14,11 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BandwidthEstimatorTest {
@@ -28,22 +30,32 @@ class BandwidthEstimatorTest {
         accessToken = "token",
     )
 
-    /** 按网速 [bitsPerSecond] 下载：下不完时到时限为止。记下每次请求的大小。 */
-    private class FakeNetwork(var bitsPerSecond: Long) : BandwidthProbe {
+    /**
+     * 按网速 [bitsPerSecond] 下载，每 10 毫秒记一次进度，下完或到时限为止；开头 [rampMillis] 内只有 [rampBitsPerSecond]。
+     * 记下每次请求的大小。
+     */
+    private class FakeNetwork(
+        var bitsPerSecond: Long,
+        val rampMillis: Long = 0,
+        val rampBitsPerSecond: Long = bitsPerSecond,
+    ) : BandwidthProbe {
         val requested = mutableListOf<Int>()
         var fail = false
 
-        override suspend fun download(file: RemoteFile, deadlineMillis: Long): ProbeSample {
+        override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> {
             val size = file.url.substringAfter("size=").toInt()
             requested += size
             if (fail) throw IOException("连不上")
-            val fullNanos = size * 8L * 1_000_000_000L / bitsPerSecond
-            val deadlineNanos = deadlineMillis * 1_000_000L
-            return if (fullNanos <= deadlineNanos) {
-                ProbeSample(size.toLong(), fullNanos)
-            } else {
-                ProbeSample(bitsPerSecond * deadlineMillis / 1000 / 8, deadlineNanos)
+            val progress = mutableListOf<ProbeProgress>()
+            var bytes = 0.0
+            var millis = 0L
+            while (bytes < size && millis < deadlineMillis) {
+                val rate = if (millis < rampMillis) rampBitsPerSecond else bitsPerSecond
+                bytes = minOf(size.toDouble(), bytes + rate / 8.0 / 100)
+                millis += 10
+                progress += ProbeProgress(millis * 1_000_000, bytes.toLong())
             }
+            return progress
         }
     }
 
@@ -69,26 +81,40 @@ class BandwidthEstimatorTest {
     private var clock = 0L
     private fun estimator(network: FakeNetwork) = BandwidthEstimator(Service(), network, { clock }, {})
 
+    private fun assertAbout(expected: Long, actual: Long?) {
+        assertTrue("$actual 和 $expected 差太多", actual != null && abs(actual - expected) <= expected / 25)
+    }
+
     @Test
-    fun 网速快时换大的再量_三段都下完() = runTest {
+    fun 网速快时提前下完_只下一段() = runTest {
         val network = FakeNetwork(400_000_000)
-        assertEquals(400_000_000L, estimator(network).estimate(session()))
-        assertEquals(BandwidthEstimator.TEST_SIZES, network.requested)
+        assertAbout(400_000_000L, estimator(network).estimate(session()))
+        assertEquals(listOf(BandwidthEstimator.TEST_SIZE), network.requested)
     }
 
     @Test
-    fun 网速慢时第一段到了时限就停() = runTest {
+    fun 网速慢时到了时限就停() = runTest {
         val network = FakeNetwork(1_000_000)
-        assertEquals(1_000_000L, estimator(network).estimate(session()))
-        assertEquals(listOf(BandwidthEstimator.TEST_SIZES.first()), network.requested)
+        assertAbout(1_000_000L, estimator(network).estimate(session()))
+        assertEquals(listOf(BandwidthEstimator.TEST_SIZE), network.requested)
     }
 
     @Test
-    fun 一段下了够久就不再换大的() = runTest {
-        // 2 MB 要 0.67 秒，过了半秒，不再下 8 MB
-        val network = FakeNetwork(25_000_000)
-        assertEquals(25_000_000L, estimator(network).estimate(session()))
-        assertEquals(BandwidthEstimator.TEST_SIZES.take(2), network.requested)
+    fun 开头爬升的那段不算() = runTest {
+        // 经过 CDN 时开头一秒只有几 Mbps，之后才到稳定速度；只看平均会低估十几倍
+        val network = FakeNetwork(100_000_000, rampMillis = 1_000, rampBitsPerSecond = 5_000_000)
+        assertAbout(100_000_000L, estimator(network).estimate(session()))
+    }
+
+    @Test
+    fun 收到的太少时量不出来() {
+        assertNull(BandwidthEstimator.steadyBitsPerSecond(emptyList()))
+        assertNull(BandwidthEstimator.steadyBitsPerSecond(listOf(ProbeProgress(500_000_000, 1_000))))
+        // 后一半里几乎没收到数据时用整段的平均
+        assertEquals(
+            8_000_800L,
+            BandwidthEstimator.steadyBitsPerSecond(listOf(ProbeProgress(400_000_000, 1_000_000), ProbeProgress(1_000_000_000, 1_000_100))),
+        )
     }
 
     @Test
@@ -101,7 +127,7 @@ class BandwidthEstimatorTest {
     }
 
     @Test
-    fun 十分钟内用上次的结果_每台服务器分开量() = runTest {
+    fun 有效期内用上次的结果_每台服务器分开量() = runTest {
         val network = FakeNetwork(1_000_000)
         val estimator = estimator(network)
         assertEquals(1_000_000L, estimator.estimate(session()))

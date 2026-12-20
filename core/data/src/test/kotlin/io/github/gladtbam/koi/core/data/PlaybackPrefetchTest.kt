@@ -46,12 +46,12 @@ class PlaybackPrefetchTest {
     private val downloads = mutableListOf<String>()
     private var clock = 0L
 
-    /** 每次下载都算 0.6 秒下完，量一次只下一段。 */
+    /** 每次下载都算 0.6 秒收到 512 KB。 */
     private val estimator = BandwidthEstimator(
         playbackService = bitrateTestOnly(),
         probe = BandwidthProbe { file, _ ->
             downloads += file.url
-            ProbeSample(bytes = 512 * 1024L, nanos = 600_000_000L)
+            listOf(ProbeProgress(nanos = 300_000_000L, bytes = 256 * 1024L), ProbeProgress(nanos = 600_000_000L, bytes = 512 * 1024L))
         },
         now = { clock },
         log = {},
