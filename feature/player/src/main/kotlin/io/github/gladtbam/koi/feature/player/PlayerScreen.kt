@@ -400,7 +400,7 @@ private fun BoxScope.PlaybackContent(
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
     var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
-    // 右侧面板：字幕和音轨、画质，或者章节；同时只开一个
+    // 右侧面板：字幕、音轨、画质，或者章节；同时只开一个
     var panel by remember { mutableStateOf<SidePanel?>(null) }
     val panelVisible = panel != null
     // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
@@ -635,7 +635,7 @@ private fun BoxScope.PlaybackContent(
                         true
                     }
                     Key.DirectionDown -> {
-                        panel = SidePanel.Tracks
+                        panel = SidePanel.Subtitles
                         true
                     }
                     else -> false
@@ -655,9 +655,13 @@ private fun BoxScope.PlaybackContent(
                 onSeekBy = ::seekBy,
                 onPreviousEpisode = onPreviousEpisode,
                 onNextEpisode = onNextEpisode,
-                onOpenTracks = {
+                onOpenSubtitles = {
                     controlsVisible = false
-                    panel = SidePanel.Tracks
+                    panel = SidePanel.Subtitles
+                },
+                onOpenAudio = {
+                    controlsVisible = false
+                    panel = SidePanel.Audio
                 },
                 onOpenQuality = {
                     controlsVisible = false
@@ -688,12 +692,16 @@ private fun BoxScope.PlaybackContent(
             )
         }
         when (panel) {
-            SidePanel.Tracks -> TrackPanel(
+            SidePanel.Subtitles -> SubtitlePanel(
                 state = state,
-                onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
                 onSelectSecondarySubtitle = onSelectSecondarySubtitle,
                 onSubtitleDelayChange = onSubtitleDelayChange,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
+            SidePanel.Audio -> AudioPanel(
+                state = state,
+                onSelect = onSelectAudio,
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
             SidePanel.Quality -> QualityPanel(
@@ -753,7 +761,7 @@ private fun BoxScope.PlaybackContent(
 }
 
 /** 播放页右侧的面板。 */
-private enum class SidePanel { Tracks, Quality, Chapters }
+private enum class SidePanel { Subtitles, Audio, Quality, Chapters }
 
 /** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
 @Composable

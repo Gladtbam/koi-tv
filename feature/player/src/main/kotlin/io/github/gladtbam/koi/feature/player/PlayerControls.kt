@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -50,6 +52,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -85,13 +88,23 @@ private const val PROGRESS_TICK_MS = 500L
 private val PREVIEW_WIDTH = 240.dp
 private val PREVIEW_GAP = 12.dp
 
-/** 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。 */
-private const val EDGE_ALPHA = 0.9f
-private val FADE_EXTRA = 56.dp
+/**
+ * 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。
+ * 遮罩只压暗一点，不挡画面；亮画面上的字靠 [osdStyle] 的阴影看清。
+ */
+private const val EDGE_ALPHA = 0.55f
+private val FADE_EXTRA = 40.dp
+
+/** 控制栏文字阴影的不透明度和模糊半径。 */
+private const val TEXT_SHADOW_ALPHA = 0.8f
+private const val TEXT_SHADOW_BLUR = 8f
+private const val OSD_SECONDARY_ALPHA = 0.8f
 
 private val BUTTON_SIZE = 48.dp
 private val PLAY_BUTTON_SIZE = 56.dp
 private val BUTTON_GAP = 12.dp
+/** 跳过片头片尾按钮和左边播放按钮之间的距离。 */
+private val BUTTON_GROUP_GAP = 24.dp
 private const val ICON_SCALE = 0.55f
 
 private const val JUMP_BACK_MS = 10_000L
@@ -100,7 +113,8 @@ private const val CLOCK_TICK_MS = 1_000L
 
 /**
  * 控制栏：顶部是标题和时钟，底部是进度条、时间和按钮；上下两块从屏幕边缘向里渐隐，不再是两条整块的色带。
- * 打开时焦点在进度条上，左右键快进快退，下键到按钮（从进度条往下先到中间的播放暂停）。
+ * 打开时焦点在进度条上，左右键快进快退，下键到按钮（从进度条往下先到播放暂停）。
+ * 播放控制按钮在左边，字幕、音轨等面板按钮在右边。
  * 按钮只有图标，焦点停在哪个按钮上就在它下面显示名字。
  */
 @OptIn(UnstableApi::class)
@@ -116,7 +130,8 @@ internal fun PlayerControls(
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
-    onOpenTracks: () -> Unit,
+    onOpenSubtitles: () -> Unit,
+    onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenInfo: () -> Unit,
     onOpenChapters: () -> Unit,
@@ -131,6 +146,8 @@ internal fun PlayerControls(
     val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
     val canSwitchEpisode = item.type == MediaType.EPISODE && item.seriesId != null
     val scrim = KoiTheme.colors.playerScrim
+    // 从进度条按下键先到播放暂停
+    val playFocus = remember { FocusRequester() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -147,15 +164,15 @@ internal fun PlayerControls(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isEpisode) item.seriesName.orEmpty() else item.name,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = osdStyle(MaterialTheme.typography.headlineMedium),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (isEpisode) {
                     Text(
                         text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = osdStyle(MaterialTheme.typography.titleMedium),
+                        color = osdSecondaryColor(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -163,8 +180,8 @@ internal fun PlayerControls(
                 state.serverStream?.let {
                     Text(
                         text = serverStreamText(it),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = osdStyle(MaterialTheme.typography.labelLarge),
+                        color = osdSecondaryColor(),
                         maxLines = 1,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -208,59 +225,60 @@ internal fun PlayerControls(
                     chapters = state.chapters,
                     segments = state.skipSegments,
                     focusRequester = seekBarFocus,
+                    downTarget = playFocus,
                     onScrub = onScrub,
                     onCenter = onSeekBarCenter,
                 )
             }
             Row {
-                Text(text = positionText(shownPosition), style = MaterialTheme.typography.bodyLarge)
+                Text(text = positionText(shownPosition), style = osdStyle(MaterialTheme.typography.bodyLarge))
                 Spacer(modifier = Modifier.weight(1f))
                 if (duration != null) {
                     Text(
                         text = stringResource(R.string.player_remaining, positionText(OsdTime.remainingMillis(shownPosition, duration))),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = osdStyle(MaterialTheme.typography.bodyLarge),
+                        color = osdSecondaryColor(),
                     )
                 }
             }
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+            ) {
+                if (canSwitchEpisode) {
+                    OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
+                }
+                OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
+                OsdButton(
+                    icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
+                    label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                    onClick = onTogglePlay,
+                    size = PLAY_BUTTON_SIZE,
+                    modifier = Modifier.focusRequester(playFocus),
+                )
+                OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
+                if (canSwitchEpisode) {
+                    OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
+                }
                 activeSegment?.let { segment ->
-                    Button(onClick = { onSkip(segment) }, modifier = Modifier.align(Alignment.TopStart)) {
+                    Button(
+                        onClick = { onSkip(segment) },
+                        modifier = Modifier.padding(start = BUTTON_GROUP_GAP - BUTTON_GAP),
+                    ) {
                         Text(stringResource(segment.type.skipLabelRes()))
                     }
                 }
-                Row(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-                ) {
-                    if (canSwitchEpisode) {
-                        OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
-                    }
-                    OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
-                    OsdButton(
-                        icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
-                        label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                        onClick = onTogglePlay,
-                        size = PLAY_BUTTON_SIZE,
-                    )
-                    OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
-                    if (canSwitchEpisode) {
-                        OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
-                    }
+                Spacer(modifier = Modifier.weight(1f))
+                OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
+                OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
+                if (state.qualityOptions.size > 1) {
+                    OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                 }
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-                ) {
-                    OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_tracks), onOpenTracks)
-                    if (state.qualityOptions.size > 1) {
-                        OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
-                    }
-                    if (state.chapters.isNotEmpty()) {
-                        OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), onOpenChapters)
-                    }
-                    OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
+                if (state.chapters.isNotEmpty()) {
+                    OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), onOpenChapters)
                 }
+                OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
             }
         }
     }
@@ -271,10 +289,24 @@ internal fun PlayerControls(
  * [edgeAtTop] 为 true 时最暗的一边在上面。
  */
 private fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
-    val stops = listOf(0f to 0f, 0.35f to EDGE_ALPHA * 0.75f, 1f to EDGE_ALPHA)
+    val stops = listOf(0f to 0f, 0.5f to EDGE_ALPHA * 0.6f, 1f to EDGE_ALPHA)
     val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
     return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
 }
+
+/** 控制栏上叠在画面上的次要文字。灰字在亮画面上看不清，用略透明的白字加阴影。 */
+@Composable
+private fun osdSecondaryColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = OSD_SECONDARY_ALPHA)
+
+/** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
+@Composable
+private fun osdStyle(style: TextStyle): TextStyle = style.copy(
+    shadow = Shadow(
+        color = KoiTheme.colors.playerScrim.copy(alpha = TEXT_SHADOW_ALPHA),
+        offset = Offset(0f, 2f),
+        blurRadius = TEXT_SHADOW_BLUR,
+    ),
+)
 
 /** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
 @Composable
@@ -289,13 +321,13 @@ private fun Clock(remainingMillis: Long?, speed: Float) {
         }
     }
     Column(horizontalAlignment = Alignment.End) {
-        Text(text = format.format(Date(now)), style = MaterialTheme.typography.headlineMedium)
+        Text(text = format.format(Date(now)), style = osdStyle(MaterialTheme.typography.headlineMedium))
         if (remainingMillis != null) {
             val endsAt = OsdTime.endsAtMillis(now, remainingMillis, speed)
             Text(
                 text = stringResource(R.string.player_ends_at, format.format(Date(endsAt))),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = osdStyle(MaterialTheme.typography.titleMedium),
+                color = osdSecondaryColor(),
             )
         }
     }
@@ -303,9 +335,15 @@ private fun Clock(remainingMillis: Long?, speed: Float) {
 
 /** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度，按钮之间的距离不变。 */
 @Composable
-private fun OsdButton(icon: KoiIcons, label: String, onClick: () -> Unit, size: Dp = BUTTON_SIZE) {
+private fun OsdButton(
+    icon: KoiIcons,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = BUTTON_SIZE,
+) {
     var focused by remember { mutableStateOf(false) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         IconButton(
             onClick = onClick,
             modifier = Modifier
@@ -321,7 +359,7 @@ private fun OsdButton(icon: KoiIcons, label: String, onClick: () -> Unit, size: 
         }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = osdStyle(MaterialTheme.typography.labelMedium),
             maxLines = 1,
             modifier = Modifier
                 .padding(top = 6.dp)
@@ -349,6 +387,7 @@ private fun SeekBar(
     chapters: List<Chapter>,
     segments: List<MediaSegment>,
     focusRequester: FocusRequester,
+    downTarget: FocusRequester,
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     onCenter: () -> Unit,
 ) {
@@ -360,6 +399,7 @@ private fun SeekBar(
             .fillMaxWidth()
             .height(24.dp)
             .focusRequester(focusRequester)
+            .focusProperties { down = downTarget }
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false

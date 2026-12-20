@@ -29,6 +29,7 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Replay10(R.drawable.ic_replay_10, R.drawable.ic_replay_10_filled),
     Forward30(R.drawable.ic_forward_30, R.drawable.ic_forward_30_filled),
     Subtitles(R.drawable.ic_subtitles, R.drawable.ic_subtitles_filled),
+    VolumeUp(R.drawable.ic_volume_up, R.drawable.ic_volume_up_filled),
     HighQuality(R.drawable.ic_high_quality, R.drawable.ic_high_quality_filled),
     Toc(R.drawable.ic_toc, R.drawable.ic_toc_filled),
     Info(R.drawable.ic_info, R.drawable.ic_info_filled),

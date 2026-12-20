@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -37,13 +39,12 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 private val PanelWidth = 420.dp
 
 /**
- * 右侧的字幕和音轨面板。选了马上生效，面板不收起，返回键收起。
- * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复。
+ * 右侧的字幕面板。选了马上生效，面板不收起，返回键收起。
+ * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复。下面可以再选第二条字幕。
  */
 @Composable
-internal fun TrackPanel(
+internal fun SubtitlePanel(
     state: PlayerUiState.Ready,
-    onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
@@ -52,20 +53,10 @@ internal fun TrackPanel(
     // 打开时焦点放在当前字幕上；它不在屏幕上时放在第一行
     val selectedFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus()
-    }
+    FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
-    val viaServer = stringResource(R.string.player_track_via_server)
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(PanelWidth)
-            .background(KoiTheme.colors.playerPanel),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
-    ) {
+    PanelColumn(modifier) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
@@ -117,18 +108,60 @@ internal fun TrackPanel(
                 )
             }
         }
+    }
+}
+
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。 */
+@Composable
+internal fun AudioPanel(
+    state: PlayerUiState.Ready,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedFocus = remember { FocusRequester() }
+    val firstFocus = remember { FocusRequester() }
+    FocusOnOpen(selectedFocus, firstFocus)
+    val unavailable = stringResource(R.string.player_track_unavailable)
+    val viaServer = stringResource(R.string.player_track_via_server)
+
+    PanelColumn(modifier) {
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
-        items(state.audioOptions, key = { "audio/${it.track.index}" }) { option ->
+        itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
+            val selected = state.selectedAudio == option.track.index
             OptionItem(
                 text = audioTrackText(option.track),
                 available = option.available,
                 unavailableLabel = unavailable,
                 noteLabel = viaServer.takeIf { option.viaServer },
-                selected = state.selectedAudio == option.track.index,
-                onClick = { onSelectAudio(option.track.index) },
+                selected = selected,
+                onClick = { onSelect(option.track.index) },
+                modifier = Modifier
+                    .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                    .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
         }
     }
+}
+
+/** 打开面板时焦点放在当前选中的一项；它不在屏幕上时放在第一项。 */
+@Composable
+private fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequester) {
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus()
+    }
+}
+
+@Composable
+private fun PanelColumn(modifier: Modifier, content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(PanelWidth)
+            .background(KoiTheme.colors.playerPanel),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
+        content = content,
+    )
 }
 
 @Composable
