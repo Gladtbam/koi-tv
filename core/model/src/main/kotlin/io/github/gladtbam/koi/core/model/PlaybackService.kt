@@ -85,10 +85,15 @@ data class PlaybackSource(
     val audioIndex: Int? = null,
     /** 转码时片子里的字体，播放前交给 libass。直接播放时字体从文件里读。 */
     val fonts: List<FontAttachment> = emptyList(),
+    /**
+     * 服务器把视频和音频都原样复制、只换了容器，见 [ServerTranscodeReasons]。只用来显示：HLS 流向服务器报告时仍是转码，
+     * 和服务器自己的判断一致。
+     */
+    val remux: Boolean = method == PlayMethod.DIRECT_STREAM,
 ) {
     // 请求头里有令牌，不能出现在日志里
     override fun toString(): String =
-        "PlaybackSource(method=$method, url=$url, headers=${headers.keys}, externalSubtitles=$externalSubtitles, " +
+        "PlaybackSource(method=$method, remux=$remux, url=$url, headers=${headers.keys}, externalSubtitles=$externalSubtitles, " +
             "audioIndex=$audioIndex, fonts=${fonts.size})"
 }
 

@@ -34,7 +34,6 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
@@ -219,7 +218,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
 
     private fun methodText(stream: ServerStreamInfo?): String {
         if (stream == null) return s(R.string.player_info_direct_play)
-        val method = s(if (stream.method == PlayMethod.TRANSCODE) R.string.player_server_transcode else R.string.player_server_remux)
+        val method = s(if (stream.remux) R.string.player_server_remux else R.string.player_server_transcode)
         return "$method·${s(stream.reason.textRes())}"
     }
 

@@ -96,6 +96,9 @@ class JellyfinTranscodeTest {
         response: PlaybackInfoResponse = response(),
     ): ServerResult<PlaybackSource> = transcodeSource(baseUrl, "item-1", version, request, response, authorization)
 
+    private fun transcodeSourceFor(url: String, request: TranscodeRequest) =
+        transcodeSource(baseUrl, "item-1", version(emptyList()), request, response(transcodingUrl = url), authorization)
+
     @Test
     fun `请求不直接播放、不烧字幕，TS 分段在前，只转发 TS 装得下的编码`() {
         val dto = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request)
@@ -176,6 +179,27 @@ class JellyfinTranscodeTest {
         val source = (transcode(response = response(directStream = true)) as ServerResult.Success).value
 
         assertEquals(PlayMethod.DIRECT_STREAM, source.method)
+        assertTrue(source.remux)
+    }
+
+    @Test
+    fun `HLS 流里视频和音频都原样复制时按转封装显示，向服务器报告仍是转码`() {
+        fun source(url: String, request: TranscodeRequest = this.request) =
+            (transcodeSourceFor(url, request) as ServerResult.Success).value
+
+        val remux = source("/videos/item-1/master.m3u8?VideoCodec=h264&AudioCodec=ac3&TranscodeReasons=DirectPlayError")
+        assertEquals(PlayMethod.TRANSCODE, remux.method)
+        assertTrue(remux.remux)
+        // 逗号可能被编码
+        assertTrue(source("/videos/item-1/master.m3u8?TranscodeReasons=DirectPlayError%2CContainerNotSupported").remux)
+        // 有视频、音频或码率方面的原因时是转码
+        for (reasons in listOf("VideoCodecNotSupported,DirectPlayError", "AudioChannelsNotSupported", "ContainerBitrateExceedsLimit")) {
+            assertFalse(reasons, source("/videos/item-1/master.m3u8?TranscodeReasons=$reasons").remux)
+        }
+        // 地址里没有原因时不知道，按转码
+        assertFalse(source("/videos/item-1/master.m3u8?VideoCodec=h264").remux)
+        // Koi 不让原样复制视频时一定是转码
+        assertFalse(source("/videos/item-1/master.m3u8?TranscodeReasons=DirectPlayError", request.copy(allowVideoCopy = false)).remux)
     }
 
     @Test

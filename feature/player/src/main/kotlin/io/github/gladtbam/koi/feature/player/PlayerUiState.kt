@@ -7,7 +7,6 @@ import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -95,8 +94,8 @@ internal fun hasNoPlayableAudio(options: List<AudioOption>): Boolean =
  */
 data class AudioOption(val track: AudioTrack, val available: Boolean, val viaServer: Boolean = false)
 
-/** 服务器转出来的流：[method] 是转码还是只转封装，[reason] 是原文件为什么不能直接播放。 */
-data class ServerStreamInfo(val method: PlayMethod, val reason: TranscodeReason)
+/** 服务器转出来的流：[remux] 为 true 时视频和音频都原样复制、只换了容器，[reason] 是原文件为什么不能直接播放。 */
+data class ServerStreamInfo(val remux: Boolean, val reason: TranscodeReason)
 
 /** 把诊断报告传到服务器日志的进度。 */
 sealed interface DiagnosticsUpload {

@@ -75,7 +75,6 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
@@ -538,7 +537,7 @@ internal fun SegmentType.skipLabelRes(): Int = when (this) {
 @Composable
 private fun serverStreamText(info: ServerStreamInfo): String {
     val method = stringResource(
-        if (info.method == PlayMethod.TRANSCODE) R.string.player_server_transcode else R.string.player_server_remux,
+        if (info.remux) R.string.player_server_remux else R.string.player_server_transcode,
     )
     return "$method·${stringResource(info.reason.textRes())}"
 }

@@ -29,6 +29,10 @@
     <plurals name="settings_decode_records_count">
         <item quantity="other">%1$d 类视频本机软件解码跟不上，播放时直接由服务器转码。清除后重新判断</item>
     </plurals>
+    <string name="settings_decode_records_empty_local">暂无记录。本机软件解码跟不上的视频会记在这里</string>
+    <plurals name="settings_decode_records_count_local">
+        <item quantity="other">%1$d 类视频本机软件解码跟不上。当前账号没有视频转码权限，仍在本机播放。清除后重新判断</item>
+    </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">画质为原画时，开始播放前测量到服务器的网速；原文件码率超出网速时，由服务器转码为较低画质。播放中手动选择画质后不再自动调整</string>
     <string name="settings_secondary_subtitle_position">第二条字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放时的“字幕”面板中选择第二条字幕后生效。ASS 字幕保留原有样式，只调整上下位置</string>

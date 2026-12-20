@@ -795,7 +795,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     private fun serverStreamInfo(choice: SourceChoice.Ready): ServerStreamInfo? =
-        choice.reason?.let { ServerStreamInfo(choice.source.method, it) }
+        choice.reason?.let { ServerStreamInfo(choice.source.remux, it) }
 
     /**
      * 从当前位置换一种方式接着播，音轨换成 [audioIndex]：重新判断能不能直接播放，不能就请服务器转码。

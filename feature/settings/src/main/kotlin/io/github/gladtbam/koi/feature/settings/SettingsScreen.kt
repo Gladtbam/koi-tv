@@ -255,10 +255,12 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_decode_records)) },
                     supportingContent = {
                         Text(
-                            if (records > 0) {
-                                pluralStringResource(R.plurals.settings_decode_records_count, records, records)
-                            } else {
-                                stringResource(R.string.settings_decode_records_empty)
+                            when {
+                                records > 0 && uiState.canTranscodeVideo ->
+                                    pluralStringResource(R.plurals.settings_decode_records_count, records, records)
+                                records > 0 -> pluralStringResource(R.plurals.settings_decode_records_count_local, records, records)
+                                uiState.canTranscodeVideo -> stringResource(R.string.settings_decode_records_empty)
+                                else -> stringResource(R.string.settings_decode_records_empty_local)
                             },
                         )
                     },

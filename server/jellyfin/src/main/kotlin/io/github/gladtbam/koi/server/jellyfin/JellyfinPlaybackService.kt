@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.net.URLEncoder
@@ -395,6 +396,9 @@ internal fun transcodeSource(
             externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
             // 视频和音频都原样转发、只换容器时，服务器标为转封装
             method = if (source.supportsDirectStream) KoiPlayMethod.DIRECT_STREAM else KoiPlayMethod.TRANSCODE,
+            // HLS 流服务器总是标为转码，原样复制了什么要看地址里的原因
+            remux = source.supportsDirectStream ||
+                (request.allowVideoCopy && request.allowAudioCopy && ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path))),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
             fonts = if (!hasAss) {

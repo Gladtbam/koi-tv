@@ -56,10 +56,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,24 +82,25 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.core.model.MediaSegment
-import io.github.gladtbam.koi.core.model.StreamQuality
-import io.github.gladtbam.koi.core.model.TextSubtitleStyle
-import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import io.github.gladtbam.koi.player.engine.SubtitleLayouts
 import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 播放中一段时间没操作就收起控制栏。 */
 private const val CONTROLS_TIMEOUT_MS = 5_000L
@@ -886,7 +887,7 @@ private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> 
         PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
         is PlayerError.Playback -> listOfNotNull(
             stringResource(error.kind.messageRes()),
-            error.transcodeError?.let { stringResource(it.loadErrorMessage()) },
+            error.transcodeError?.let { stringResource(it.afterPlaybackErrorMessage(error.kind)) },
             stringResource(R.string.player_error_code, error.codeName),
         ).joinToString("\n")
     }
@@ -896,6 +897,14 @@ private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> 
         primaryAction = if (error == PlayerError.NoMedia) null else StatusAction(stringResource(UiR.string.ui_retry), onRetry),
         secondaryAction = StatusAction(stringResource(R.string.player_back), onExit),
     )
+}
+
+/** 直接播放出错后才发现服务器也帮不上。解码出错时上一句已经说了设备解不了，这里不再重复。 */
+private fun ServerError.afterPlaybackErrorMessage(kind: PlaybackErrorKind): Int = when {
+    kind != PlaybackErrorKind.DECODER -> loadErrorMessage()
+    this == ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_error_transcode_not_allowed
+    this == ServerError.TRANSCODE_UNAVAILABLE -> R.string.player_error_transcode_unavailable
+    else -> loadErrorMessage()
 }
 
 private fun PlaybackErrorKind.messageRes(): Int = when (this) {

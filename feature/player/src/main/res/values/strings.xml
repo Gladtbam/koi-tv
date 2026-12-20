@@ -143,6 +143,8 @@
     <string name="player_error_network">Network error while reading the video. Check the connection to the server.</string>
     <string name="player_error_read">Error while reading the video data.</string>
     <string name="player_error_file">Can\'t read this file. The format may not be supported, or the file may be damaged.</string>
+    <string name="player_error_transcode_not_allowed">The server doesn\'t allow this account to transcode. Ask the server administrator to allow transcoding in the user settings.</string>
+    <string name="player_error_transcode_unavailable">The server can\'t transcode right now either. Try again later.</string>
     <string name="player_error_decoder">This device can\'t decode this video.</string>
     <string name="player_error_audio_output">Audio output error.</string>
     <string name="player_error_unknown">Playback error.</string>

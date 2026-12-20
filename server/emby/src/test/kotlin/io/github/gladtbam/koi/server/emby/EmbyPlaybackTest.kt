@@ -147,6 +147,24 @@ class EmbyPlaybackTest {
         )
         val source = (transcodeSource(base, "417", noAss, request, response, headers) as ServerResult.Success).value
         assertEquals(emptyList<Any>(), source.fonts)
+        // 地址里没有原因时按转码显示
+        assertFalse(source.remux)
+    }
+
+    @Test
+    fun `地址里的原因说明只换容器时按转封装显示`() {
+        fun remux(url: String) = (
+            transcodeSource(
+                base,
+                "417",
+                version,
+                request,
+                PlaybackInfoResponseDto(mediaSources = listOf(MediaSourceDto(id = "mediasource_417", transcodingUrl = url)), playSessionId = "ps1"),
+                headers,
+            ) as ServerResult.Success
+            ).value.remux
+        assertTrue(remux("/videos/417/master.m3u8?TranscodeReasons=ContainerNotSupported"))
+        assertFalse(remux("/videos/417/master.m3u8?TranscodeReasons=VideoCodecNotSupported,ContainerNotSupported"))
     }
 
     @Test

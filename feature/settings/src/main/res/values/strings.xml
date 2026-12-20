@@ -33,6 +33,11 @@
         <item quantity="one">%1$d kind of video is too slow to software-decode on this device and is transcoded by the server. Clear to check again</item>
         <item quantity="other">%1$d kinds of video are too slow to software-decode on this device and are transcoded by the server. Clear to check again</item>
     </plurals>
+    <string name="settings_decode_records_empty_local">No records. Videos that this device can\'t software-decode fast enough are recorded here</string>
+    <plurals name="settings_decode_records_count_local">
+        <item quantity="one">%1$d kind of video is too slow to software-decode on this device. This account can\'t transcode video, so it still plays on this device. Clear to check again</item>
+        <item quantity="other">%1$d kinds of video are too slow to software-decode on this device. This account can\'t transcode video, so they still play on this device. Clear to check again</item>
+    </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">When quality is Original, measures the network speed to the server before playback starts. If the original file\'s bitrate is too high, the server transcodes to a lower quality. Choosing a quality during playback turns this off for that video</string>
     <string name="settings_secondary_subtitle_position">Second subtitle position</string>
     <string name="settings_secondary_subtitle_position_detail">Used when you pick a second subtitle under Subtitles during playback. ASS subtitles keep their own style and only move up or down</string>

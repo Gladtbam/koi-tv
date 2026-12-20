@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.util.Locale
@@ -306,6 +307,8 @@ internal fun transcodeSource(
             headers = headers,
             externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = true),
             method = PlayMethod.TRANSCODE,
+            // 原样复制了什么要看地址里的原因；地址里没有原因时按转码显示
+            remux = request.allowVideoCopy && request.allowAudioCopy && ServerTranscodeReasons.copiesBoth(ServerTranscodeReasons.fromUrl(path)),
             playSessionId = response.playSessionId,
             audioIndex = request.audioIndex ?: source.defaultAudioStreamIndex ?: version.defaultAudioIndex,
             fonts = if (!hasAss) {
