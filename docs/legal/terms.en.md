@@ -2,7 +2,7 @@
 
 Effective date: December 20, 2026
 
-By using Koi, you agree to these terms.
+These terms describe the rights and responsibilities that come with using Koi. Koi is released under the license below, and running Koi does not require accepting any additional conditions.
 
 ## License
 
@@ -26,7 +26,7 @@ How Koi handles data is described in the Privacy Policy (Settings → Privacy po
 
 ## Changes to these terms
 
-Changes to these terms are published in the GitHub repository. Continuing to use Koi after a change means you accept the updated terms.
+Changes to these terms are published in the GitHub repository.
 
 ## Contact
 

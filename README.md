@@ -55,7 +55,7 @@ Koi 优先直接播放原文件。设备解不了的视频、音频或容器，�
 
 ## 隐私
 
-Koi 不需要注册账号，没有广告，浏览和播放都只在电视和你自己的服务器之间进行。标准版有可选的错误报告：默认关闭，第一次打开时询问；开启后，崩溃、卡住和播放问题的出错信息会发给开发者自己部署的 GlitchTip，不含片名、服务器地址和账号，保存 90 天。详见[隐私政策](docs/legal/privacy.zh.md)和[使用条款](docs/legal/terms.zh.md)（英文版：[Privacy Policy](docs/legal/privacy.en.md)、[Terms of Use](docs/legal/terms.en.md)），应用里也可以在“设置”中查看。
+Koi 不需要注册账号，没有广告，浏览和播放都只在电视和你自己的服务器之间进行。第一次打开时会显示一页说明，介绍 Koi 存什么、连哪里，不要求同意任何条款。标准版有可选的错误报告：默认关闭，可以在这页说明上开启；开启后，崩溃、卡住和播放问题的出错信息会发给开发者自己部署的 GlitchTip，不含片名、服务器地址和账号，保存 90 天。详见[隐私政策](docs/legal/privacy.zh.md)和[使用条款](docs/legal/terms.zh.md)（英文版：[Privacy Policy](docs/legal/privacy.en.md)、[Terms of Use](docs/legal/terms.en.md)），应用里也可以在“设置”中查看。
 
 ## 版本历史和计划
 

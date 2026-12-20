@@ -264,10 +264,13 @@
     <string name="settings_terms_detail">许可证、免责声明和你的责任</string>
     <string name="legal_document_language">zh</string>
     <string name="legal_scroll_hint">按上下键滚动</string>
-    <string name="telemetry_consent_title">帮助改进 Koi？</string>
+    <string name="startup_notice_title">欢迎使用 Koi</string>
+    <string name="startup_notice_server">Koi 只连接你登录的 Jellyfin 或 Emby 服务器。服务器地址、账号的登录状态和设置都只保存在这台电视上。</string>
+    <string name="startup_notice_other">下载字体包时会连接 GitHub，语音搜索使用系统自带的语音输入。</string>
+    <string name="startup_notice_no_data">Koi 不向开发者发送任何数据。</string>
+    <string name="startup_notice_license">Koi 是按 GPL-3.0 许可证发布的开源软件，不提供任何担保。隐私政策和使用条款随时可以在“设置 → 关于”中查看。</string>
+    <string name="startup_notice_continue">继续</string>
     <string name="telemetry_consent_body">开启错误报告后，Koi 出现崩溃、卡住或播放问题时，会把出错的位置、Koi 版本、设备型号和系统版本，以及视频和音频格式发给开发者，用来修复问题。不发送片名、文件路径、服务器地址、账号和令牌，也不统计你的使用情况。报告保存 90 天。之后可以随时在“设置 → 错误报告”里更改。</string>
-    <string name="telemetry_consent_enable">开启</string>
-    <string name="telemetry_consent_decline">不开启</string>
     <string name="telemetry_crash_title">Koi 上次意外退出</string>
     <string name="telemetry_crash_body">要把这次的出错信息发给开发者，帮助修复问题吗？这份报告包含：</string>
     <string name="telemetry_crash_contents">以及 Koi 版本、设备型号、系统版本等设备情况，不含片名、服务器地址和账号。</string>

@@ -43,7 +43,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
-import io.github.gladtbam.koi.feature.settings.telemetry.TelemetryPrompt
+import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
@@ -253,9 +253,10 @@ private fun KoiNavigation(root: NavKey) {
         },
     )
 
-    // 第一次打开时问开不开错误报告；没开时崩溃过，问这一份发不发。从询问里打开隐私政策时先不显示
-    TelemetryPrompt(
+    // 第一次打开时的说明页（有错误报告功能时带开关）；没开错误报告时崩溃过，问这一份发不发。从说明页打开隐私政策或使用条款时先不显示
+    StartupPrompt(
         onOpenPrivacyPolicy = { backStack.add(LegalDocumentKey(LegalDocument.PRIVACY)) },
+        onOpenTerms = { backStack.add(LegalDocumentKey(LegalDocument.TERMS)) },
         suppressed = backStack.lastOrNull() is LegalDocumentKey,
     )
 }

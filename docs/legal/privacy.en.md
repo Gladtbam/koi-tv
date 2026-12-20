@@ -23,7 +23,7 @@ This data stays on your TV. It is excluded from system cloud backup and never se
 
 ## Error reports
 
-Error reports help the developer find and fix problems. Only the standard build has this feature, and it is off by default. Koi asks whether to turn it on the first time you open it, and you can change your choice at any time in Settings → Error reports.
+Error reports help the developer find and fix problems. Only the standard build has this feature, and it is off by default. You can turn it on in the welcome page shown the first time you open Koi, and you can change your choice at any time in Settings → Error reports.
 
 When on, Koi sends a report when:
 

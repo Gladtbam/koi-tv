@@ -272,10 +272,13 @@
     <!-- Which copy of the privacy policy and terms to show: the file suffix in docs/legal, not shown to users -->
     <string name="legal_document_language">en</string>
     <string name="legal_scroll_hint">Up and down to scroll</string>
-    <string name="telemetry_consent_title">Help improve Koi?</string>
+    <string name="startup_notice_title">Welcome to Koi</string>
+    <string name="startup_notice_server">Koi connects only to the Jellyfin or Emby servers you sign in to. Server addresses, account sign-ins and settings are stored only on this TV.</string>
+    <string name="startup_notice_other">Downloading font packs connects to GitHub, and voice search uses your system\'s voice input.</string>
+    <string name="startup_notice_no_data">Koi sends no data to the developer.</string>
+    <string name="startup_notice_license">Koi is open-source software released under the GPL-3.0 license, without any warranty. You can read the privacy policy and terms of use any time in Settings → About.</string>
+    <string name="startup_notice_continue">Continue</string>
     <string name="telemetry_consent_body">With error reports on, when Koi crashes, freezes or has a playback problem, it sends the developer where the error happened, the Koi version, your device model and Android version, and the video and audio formats, to help fix the problem. Titles, file paths, server addresses, accounts and tokens are never sent, and Koi doesn\'t track your usage. Reports are kept for 90 days. You can change this any time in Settings → Error reports.</string>
-    <string name="telemetry_consent_enable">Turn on</string>
-    <string name="telemetry_consent_decline">No thanks</string>
     <string name="telemetry_crash_title">Koi closed unexpectedly last time</string>
     <string name="telemetry_crash_body">Send the error details to the developer to help fix this? The report contains:</string>
     <string name="telemetry_crash_contents">along with the Koi version, device model, Android version and other device details. No titles, server addresses or accounts.</string>
