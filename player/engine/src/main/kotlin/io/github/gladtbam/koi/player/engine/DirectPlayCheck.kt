@@ -71,6 +71,8 @@ object DirectPlayCheck {
     /**
      * 告诉服务器设备能播什么。视频、音频设备能解就原样转发（只换容器），解不了才转码：
      * 视频转成 H.264，所有设备都能硬解；音频超过两声道时转成 AC-3，保留环绕声，FFmpeg 解起来也不费力。
+     * 外挂音轨也一样：服务器把它和视频合成一路流，设备能解、分段也装得下（见 TranscodeRequest.tsAudioCodecs）
+     * 就原样放进去。
      *
      * [failedVideo]、[failedAudio] 是直接播放时解码出错的那一路，这一路即使格式没问题也要转码。
      *
@@ -90,7 +92,7 @@ object DirectPlayCheck {
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
         val videoCopy = video != null && !failedVideo && support.canDecodeVideo(video)
         val audioCodec = audio?.codec?.lowercase(Locale.ROOT)
-        val audioCopy = audio != null && !failedAudio && !audio.isExternal && support.canDecodeAudio(audio.codec) &&
+        val audioCopy = audio != null && !failedAudio && support.canDecodeAudio(audio.codec) &&
             (!limited || audioCodec in LOSSY_AUDIO_CODECS)
         val surround = (audio?.channels ?: 2) > 2
         val audioTargets = (if (surround) SURROUND_AUDIO_CODECS else STEREO_AUDIO_CODECS)

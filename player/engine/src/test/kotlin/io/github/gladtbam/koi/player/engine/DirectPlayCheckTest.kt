@@ -101,10 +101,19 @@ class DirectPlayCheckTest {
     }
 
     @Test
-    fun `外挂音轨不能原样转发`() {
-        val request = DirectPlayCheck.transcodeRequest(version(audio = listOf(audio(1, "dts", channels = 6, external = true))), 1, support)
+    fun `外挂音轨设备能解时原样转发，限了画质时无损的照样转成有损的`() {
+        // DTS 不在转码目标里，只有允许原样转发时才会出现在列表里
+        val dts = version(audio = listOf(audio(1, "dts", channels = 6, external = true)))
+        val request = DirectPlayCheck.transcodeRequest(dts, 1, support)
+        assertTrue("dts" in request.audioCodecs)
+        assertTrue(request.allowAudioCopy)
 
-        assertFalse("dts" in request.audioCodecs)
+        val limited = DirectPlayCheck.transcodeRequest(dts, 1, support, quality = StreamQuality.P720_3M)
+        assertFalse("dts" in limited.audioCodecs)
+
+        val failed = DirectPlayCheck.transcodeRequest(dts, 1, support, failedAudio = true)
+        assertFalse("dts" in failed.audioCodecs)
+        assertFalse(failed.allowAudioCopy)
     }
 
     @Test
