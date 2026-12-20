@@ -47,6 +47,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -153,8 +155,9 @@ internal fun LicenseTextContent(entry: LicenseEntry?, text: LicenseText, modifie
                 LicenseText.Failed -> stringResource(R.string.licenses_load_error)
                 is LicenseText.Loaded -> text.text
             }
-            LicenseTextPanel(
-                text = body,
+            ScrollingTextPanel(
+                text = AnnotatedString(body),
+                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -189,11 +192,11 @@ private fun LicenseHeader(entry: LicenseEntry) {
 private val PanelShape = RoundedCornerShape(12.dp)
 
 /**
- * 原文面板，进来就获得焦点：上下键每次滚三分之一屏，翻页键和频道键滚一屏。
- * 许可证原文大多按 80 列手动换行，用等宽字体照原样排，不重新折行。
+ * 长文面板，进来就获得焦点：上下键每次滚三分之一屏，翻页键和频道键滚一屏。
+ * 许可证原文大多按 80 列手动换行，用等宽字体照原样排，不重新折行；隐私政策这类按段落排。
  */
 @Composable
-private fun LicenseTextPanel(text: String, modifier: Modifier = Modifier) {
+internal fun ScrollingTextPanel(text: AnnotatedString, textStyle: TextStyle, modifier: Modifier = Modifier) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -230,7 +233,7 @@ private fun LicenseTextPanel(text: String, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            style = textStyle,
             color = MaterialTheme.colorScheme.onSurface,
         )
         ScrollIndicator(

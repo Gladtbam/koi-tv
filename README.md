@@ -41,6 +41,8 @@ Koi 优先直接播放原文件。设备解不了的视频、音频或容器，�
 
 三个安装包使用同一签名，新版本可以直接覆盖安装旧版本。不确定系统位数时可以先装通用包，以后改装 64 位包也能直接覆盖。
 
+每种安装包还有一个文件名带 `no-telemetry` 的无遥测版，比如 `koi-<版本>-no-telemetry-arm64-v8a.apk`：不含错误报告功能，不向开发者发送任何数据，其他功能相同。两种版本可以互相覆盖安装。
+
 ## 使用
 
 第一次打开时，选择局域网中找到的服务器，或手动输入服务器地址，然后用用户名和密码登录；Jellyfin 服务器还可以用手机或电脑上的“快速连接”登录。
@@ -50,6 +52,10 @@ Koi 优先直接播放原文件。设备解不了的视频、音频或容器，�
 ## 反馈问题
 
 请在 [Issues](https://github.com/Gladtbam/koi-tv/issues) 中反馈问题或提出建议。反馈播放问题时请写明设备型号、系统版本、服务器类型和版本，最好附上播放信息：播放时打开控制栏的“信息”，可以看到解码方式、字幕和网速等信息；连接 Jellyfin 时还可以把诊断报告上传到服务器日志，再从日志中复制出来。
+
+## 隐私
+
+Koi 不需要注册账号，没有广告，浏览和播放都只在电视和你自己的服务器之间进行。标准版有可选的错误报告：默认关闭，第一次打开时询问；开启后，崩溃、卡住和播放问题的出错信息会发给开发者自己部署的 GlitchTip，不含片名、服务器地址和账号，保存 90 天。详见[隐私政策](docs/legal/privacy.zh.md)和[使用条款](docs/legal/terms.zh.md)（英文版：[Privacy Policy](docs/legal/privacy.en.md)、[Terms of Use](docs/legal/terms.en.md)），应用里也可以在“设置”中查看。
 
 ## 版本历史和计划
 
@@ -67,4 +73,5 @@ Koi 使用 [GPL-3.0-or-later](LICENSE)。
 
 - 音视频解码使用的 [FFmpeg](https://ffmpeg.org) 9.1 使用 LGPL-2.1-or-later，按源码原样编译，没有启用 GPL 部分；每个 Release 都附有它的源码包。
 - 内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。设置里的字体包从同一仓库原样下载（`NotoSansCJK-Bold.ttc` Sans2.004 版、`NotoSerifCJK-Regular.ttc` Serif2.003 版），许可证相同。
+- 标准版的错误报告使用 [Sentry](https://github.com/getsentry/sentry-java) 的开源 SDK（MIT），报告只发往开发者自己的服务器；无遥测版不含它。
 - 界面图标取自 Google 的 [Material Symbols](https://github.com/google/material-design-icons)，使用 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)，改动见 [ICONS.md](core/icons/ICONS.md)。

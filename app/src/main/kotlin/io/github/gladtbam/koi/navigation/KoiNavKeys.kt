@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.navigation
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import kotlinx.serialization.Serializable
 
 /*
@@ -43,6 +44,10 @@ data object FontsKey : NavKey
 /** 开源许可列表，从设置页打开。 */
 @Serializable
 data object LicensesKey : NavKey
+
+/** 隐私政策或使用条款，从设置页或第一次打开时的询问里打开。 */
+@Serializable
+data class LegalDocumentKey(val document: LegalDocument) : NavKey
 
 /** 一项开源许可的原文，[id] 是许可证列表里的那一项。 */
 @Serializable

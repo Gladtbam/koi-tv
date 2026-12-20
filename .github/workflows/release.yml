@@ -1,6 +1,6 @@
 name: 发布
 
-# 推送 v* 标签时构建正式版并签名，创建附带 32 位、64 位和通用 APK 的 Release 草稿，由维护者手动发布。
+# 推送 v* 标签时构建正式版并签名，创建 Release 草稿，由维护者手动发布。标准版和无遥测版各有 32 位、64 位和通用三种 APK。
 # 构建任务不接触签名密钥；签名在 release 环境中仅由 apksigner 完成，该环境只允许 main 分支和 v* 标签使用。
 
 on:
@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       unsigned-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+    env:
+      # 标准版错误报告发往的 GlitchTip 项目，在仓库变量中配置
+      KOI_TELEMETRY_DSN: ${{ vars.KOI_TELEMETRY_DSN }}
     steps:
       - uses: actions/checkout@v7
       - name: 校验标签与版本号
@@ -34,15 +37,23 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: 构建正式版
-        run: ./gradlew assembleRelease --console=plain
+      - name: 构建标准版
+        run: |
+          ./gradlew assembleRelease --console=plain
+          mkdir -p dist/standard
+          cp app/build/outputs/apk/release/*-release-unsigned.apk dist/standard/
+      - name: 构建无遥测版
+        run: |
+          ./gradlew assembleRelease -Pkoi.telemetry=false --console=plain
+          mkdir -p dist/no-telemetry
+          cp app/build/outputs/apk/release/*-release-unsigned.apk dist/no-telemetry/
       # 未签名的 APK 只用于传给签名任务，签名完成后即删除
       - name: 暂存未签名的正式版
         id: unsigned
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-apks
-          path: app/build/outputs/apk/release/*-release-unsigned.apk
+          path: dist/
           if-no-files-found: error
           retention-days: 1
 
@@ -67,25 +78,18 @@ jobs:
       - name: 确定文件名
         id: name
         run: echo "prefix=koi-${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - name: 签名 32 位 APK（armeabi-v7a）
+      - name: 签名标准版
         uses: ./.github/actions/sign-apk
         with:
-          unsigned-apk: ${{ runner.temp }}/unsigned/app-armeabi-v7a-release-unsigned.apk
-          output: ${{ steps.name.outputs.prefix }}-armeabi-v7a.apk
+          unsigned-dir: ${{ runner.temp }}/unsigned/standard
+          output-prefix: ${{ steps.name.outputs.prefix }}
           keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
-      - name: 签名 64 位 APK（arm64-v8a）
+      - name: 签名无遥测版
         uses: ./.github/actions/sign-apk
         with:
-          unsigned-apk: ${{ runner.temp }}/unsigned/app-arm64-v8a-release-unsigned.apk
-          output: ${{ steps.name.outputs.prefix }}-arm64-v8a.apk
-          keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
-          store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
-      - name: 签名通用 APK（32 位 + 64 位）
-        uses: ./.github/actions/sign-apk
-        with:
-          unsigned-apk: ${{ runner.temp }}/unsigned/app-universal-release-unsigned.apk
-          output: ${{ steps.name.outputs.prefix }}-universal.apk
+          unsigned-dir: ${{ runner.temp }}/unsigned/no-telemetry
+          output-prefix: ${{ steps.name.outputs.prefix }}-no-telemetry
           keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
       # FFmpeg 静态链接在 APK 中，按 LGPL 要求在发布 APK 的位置一并提供其源代码
@@ -109,6 +113,8 @@ jobs:
           | \`$PREFIX-arm64-v8a.apk\` | 64 位系统的电视和盒子 |
           | \`$PREFIX-armeabi-v7a.apk\` | 32 位系统的电视和盒子（多数中低端盒子） |
           | \`$PREFIX-universal.apk\` | 不确定系统位数时使用，同时包含 32 位和 64 位 |
+
+          文件名带 \`no-telemetry\` 的是无遥测版：不含错误报告功能，不向开发者发送任何数据，其他功能相同。标准版的错误报告默认关闭，第一次打开时询问，详见[隐私政策](https://github.com/Gladtbam/koi-tv/blob/main/docs/legal/privacy.zh.md)。两种版本可以互相覆盖安装。
 
           EOF
           gh release create "$GITHUB_REF_NAME" "$PREFIX"-*.apk SHA256SUMS "$FFMPEG_SOURCE" \

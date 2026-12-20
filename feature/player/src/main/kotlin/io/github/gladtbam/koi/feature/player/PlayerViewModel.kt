@@ -47,6 +47,8 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlaybackIssue
+import io.github.gladtbam.koi.core.model.PlaybackIssueKind
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -58,6 +60,8 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.Telemetry
+import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
@@ -119,6 +123,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val transcodePermission: TranscodePermission,
     private val playbackPrefetch: PlaybackPrefetch,
     private val fontRules: FontRulesRepository,
+    private val telemetry: Telemetry,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -1054,6 +1059,11 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     private fun showPlaybackError(errorCode: Int) {
+        // 网络和读取出错多半是网络或服务器的问题，不报告
+        val kind = playbackErrorKind(errorCode)
+        if (kind != PlaybackErrorKind.NETWORK && kind != PlaybackErrorKind.READ) {
+            reportIssue(PlaybackIssueKind.PLAYBACK_ERROR, errorCode)
+        }
         updateReady {
             it.copy(
                 isBuffering = false,
@@ -1072,6 +1082,7 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private fun onSoftwareDecodeTooSlow(key: String) {
         applicationScope.launch { playbackSettings.recordSlowSoftwareDecoding(key) }
+        reportIssue(PlaybackIssueKind.SOFTWARE_DECODE_TOO_SLOW)
         if (canTranscodeVideo == false || decodeFailure != null || transcodeError != null) {
             noticeSlowDecoding()
             return
@@ -1095,6 +1106,11 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 直接播放解码出错：从出错的位置换成转码接着播。转码也请求不到时显示原来的错误。 */
     private fun fallBackToTranscode(failure: DecodeFailure, errorCode: Int) {
+        reportIssue(
+            PlaybackIssueKind.DECODE_FALLBACK,
+            errorCode,
+            mapOf("failure.video" to failure.video.toString(), "failure.audio" to failure.audio.toString()),
+        )
         decodeFailure = failure
         val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
         switchSource(audio) { showPlaybackError(errorCode) }
@@ -1144,6 +1160,20 @@ class PlayerViewModel @AssistedInject constructor(
         _uiState.update { if (it is PlayerUiState.Ready) transform(it) else it }
     }
 
+    /** 用户开了错误报告时报告一次播放问题，带上格式和解码情况。在主线程上调用，要在放掉播放器之前。 */
+    private fun reportIssue(kind: PlaybackIssueKind, errorCode: Int? = null, extra: Map<String, String> = emptyMap()) {
+        if (telemetry.consent.value != TelemetryConsent.ENABLED) return
+        val snapshot = _playback.value?.diagnostics?.snapshot()
+        telemetry.reportPlaybackIssue(
+            PlaybackIssue(
+                kind = kind,
+                method = source.issueMethod(),
+                errorCode = errorCode?.let(PlaybackException::getErrorCodeName),
+                details = playbackIssueDetails(snapshot, version) + extra,
+            ),
+        )
+    }
+
     override fun onCleared() {
         progressJob?.cancel()
         switchJob?.cancel()
@@ -1173,6 +1203,7 @@ class PlayerViewModel @AssistedInject constructor(
         val report = currentReport(position, isPaused = true)
         player.removeListener(listener)
         recordMissingFonts(playback)
+        if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
         playback.release()
         _playback.value = null
 

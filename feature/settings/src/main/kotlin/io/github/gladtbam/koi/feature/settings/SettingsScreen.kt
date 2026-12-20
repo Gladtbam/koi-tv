@@ -58,6 +58,7 @@ import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.streamQualityText
+import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,7 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -109,10 +111,12 @@ fun SettingsScreen(
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
         onClearDecodeRecords = viewModel::clearDecodeRecords,
         onHdrVideoChange = viewModel::setHdrVideo,
+        onErrorReportsChange = viewModel::setErrorReports,
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenLicenses = onOpenLicenses,
+        onOpenLegalDocument = onOpenLegalDocument,
         modifier = modifier,
     )
 }
@@ -132,10 +136,12 @@ internal fun SettingsContent(
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
     onClearDecodeRecords: () -> Unit,
     onHdrVideoChange: (HdrVideoMode) -> Unit,
+    onErrorReportsChange: (Boolean) -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
@@ -335,6 +341,45 @@ internal fun SettingsContent(
                     )
                 }
             }
+            if (uiState.errorReportsAvailable) {
+                item {
+                    ListItem(
+                        selected = false,
+                        onClick = { onErrorReportsChange(!uiState.errorReportsEnabled) },
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .widthIn(max = ContentMaxWidth)
+                            .restorableFocus(focusMemory, key = "errorReports"),
+                        headlineContent = { Text(stringResource(R.string.settings_error_reports)) },
+                        supportingContent = { Text(stringResource(R.string.settings_error_reports_detail)) },
+                        trailingContent = { Switch(checked = uiState.errorReportsEnabled, onCheckedChange = null) },
+                    )
+                }
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onOpenLegalDocument(LegalDocument.PRIVACY) },
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "privacyPolicy"),
+                    headlineContent = { Text(stringResource(R.string.settings_privacy_policy)) },
+                    supportingContent = { Text(stringResource(R.string.settings_privacy_policy_detail)) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onOpenLegalDocument(LegalDocument.TERMS) },
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "terms"),
+                    headlineContent = { Text(stringResource(R.string.settings_terms)) },
+                    supportingContent = { Text(stringResource(R.string.settings_terms_detail)) },
+                )
+            }
             item {
                 ListItem(
                     selected = false,
@@ -498,10 +543,12 @@ private fun SettingsPreview() {
             onSecondarySubtitlePositionChange = {},
             onClearDecodeRecords = {},
             onHdrVideoChange = {},
+            onErrorReportsChange = {},
             onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
             onOpenRemoteKeys = {},
             onOpenLicenses = {},
+            onOpenLegalDocument = {},
         )
     }
 }

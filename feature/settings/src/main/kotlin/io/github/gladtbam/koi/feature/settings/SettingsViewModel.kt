@@ -11,6 +11,8 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.Telemetry
+import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +52,9 @@ data class SettingsUiState(
     val hdrVideo: HdrVideoMode = PlaybackSettings().hdrVideo,
     /** 当前账号能不能让服务器转码视频；还没从服务器读到时当作能。 */
     val canTranscodeVideo: Boolean = true,
+    /** 这个安装包能不能发错误报告；无遥测版为 false，不显示开关。 */
+    val errorReportsAvailable: Boolean = false,
+    val errorReportsEnabled: Boolean = false,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -64,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
+    private val telemetry: Telemetry,
 ) : ViewModel() {
 
     private val signingOut = MutableStateFlow(false)
@@ -73,7 +79,8 @@ class SettingsViewModel @Inject constructor(
         sessionRepository.activeSession,
         signingOut,
         playbackSettings.settings,
-    ) { sessions, active, signingOut, settings ->
+        telemetry.consent,
+    ) { sessions, active, signingOut, settings, consent ->
         SettingsUiState(
             accounts = sessions.map { session ->
                 AccountItem(
@@ -95,6 +102,8 @@ class SettingsViewModel @Inject constructor(
             slowDecodingRecords = settings.slowSoftwareDecoding.size,
             hdrVideo = settings.hdrVideo,
             canTranscodeVideo = active?.permissions?.videoTranscoding != false,
+            errorReportsAvailable = telemetry.available,
+            errorReportsEnabled = consent == TelemetryConsent.ENABLED,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -116,6 +125,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setHdrVideo(mode: HdrVideoMode) {
         viewModelScope.launch { playbackSettings.setHdrVideo(mode) }
+    }
+
+    fun setErrorReports(enabled: Boolean) {
+        telemetry.setConsent(enabled)
     }
 
     fun clearDecodeRecords() {

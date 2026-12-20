@@ -25,6 +25,30 @@ fun versionCodeOf(versionName: String): Int {
     return (major * 10_000 + minor * 100 + patch) * 10
 }
 
+/** 本机的 local.properties，没有时为 null。 */
+val localProperties: Properties? = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    .asText.orNull
+    ?.let { text -> Properties().apply { load(text.reader()) } }
+
+/**
+ * 是否打包错误报告（Sentry SDK，只发往开发者的 GlitchTip）。默认打包；`-Pkoi.telemetry=false` 构建无遥测版，
+ * 安装包里没有发送报告的代码。两种安装包的包名和签名相同，可以互相覆盖安装。
+ */
+val telemetryBuild: Boolean = providers.gradleProperty("koi.telemetry").map { it.trim() != "false" }.getOrElse(true)
+
+/**
+ * 错误报告发往的 GlitchTip 项目 DSN：先找环境变量 `KOI_TELEMETRY_DSN`（CI 用仓库变量传入），再找本机
+ * `local.properties` 里的 `koi.telemetry.dsn`。没有时这个安装包不发报告，也不询问用户。
+ */
+val telemetryDsn: String = (providers.environmentVariable("KOI_TELEMETRY_DSN").orNull
+    ?: localProperties?.getProperty("koi.telemetry.dsn"))
+    ?.trim().orEmpty()
+    .also { dsn ->
+        if (dsn.isNotEmpty() && !Regex("""https?://[^\s"]+@[^\s"]+/\d+""").matches(dsn)) {
+            throw GradleException("koi.telemetry.dsn（或 KOI_TELEMETRY_DSN）不是有效的 DSN")
+        }
+    }
+
 /** 正式版的签名信息，见 CONTRIBUTING.md 的「正式版签名」。 */
 class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String)
 
@@ -34,10 +58,6 @@ class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlia
  * 免得以为签了名、实际打出来的是没签名的包。
  */
 val releaseSigning: ReleaseSigning? = run {
-    val localProperties = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
-        .asText.orNull
-        ?.let { text -> Properties().apply { load(text.reader()) } }
-
     fun value(key: String, env: String): String? =
         (providers.environmentVariable(env).orNull ?: localProperties?.getProperty("koi.signing.$key"))
             ?.trim()?.takeIf { it.isNotEmpty() }
@@ -78,6 +98,9 @@ android {
             .filter { Regex("[0-9a-f]{40}").matches(it) }
             .getOrElse("")
 
+        // 无遥测版为空，标准版没配置时也为空
+        buildConfigField("String", "TELEMETRY_DSN", "\"${if (telemetryBuild) telemetryDsn else ""}\"")
+
         // 依赖里有 x86 的原生库（libass），电视盒子用不到，不打包
         ndk {
             abiFilters += KOI_ABIS.keys
@@ -97,6 +120,11 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // 标准版和无遥测版各自提供 Telemetry 的实现，见 src/telemetry 和 src/noTelemetry
+    sourceSets.getByName("main") {
+        kotlin.srcDir(if (telemetryBuild) "src/telemetry/kotlin" else "src/noTelemetry/kotlin")
     }
 
     androidResources {
@@ -147,6 +175,8 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.icons)
     implementation(projects.core.model)
+    implementation(projects.core.ui)
+    if (telemetryBuild) implementation(projects.core.telemetry)
     implementation(projects.feature.detail)
     implementation(projects.feature.home)
     implementation(projects.feature.library)

@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -19,6 +20,9 @@ import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class KoiApplication : Application(), SingletonImageLoader.Factory {
+
+    @Inject
+    lateinit var telemetry: Telemetry
 
     @Inject
     lateinit var deviceTier: DeviceTier
@@ -41,6 +45,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
+        telemetry.start()
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
         // 打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次账号的转码权限，播放前就知道能不能请求转码

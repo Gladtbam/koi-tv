@@ -32,9 +32,37 @@ val copyKoiLicense = tasks.register<CopyKoiLicense>("copyKoiLicense") {
     license.set(layout.settingsDirectory.file("LICENSE"))
 }
 
+/**
+ * 把 docs/legal 里的隐私政策和使用条款放进 assets 的 legal/ 目录，设置里显示。仓库里只留一份，
+ * GitHub 上看到的和应用里显示的是同一份。
+ */
+abstract class CopyLegalDocs : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDirectory.dir("legal").get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        source.get().asFile.listFiles { file -> file.extension == "md" }.orEmpty().forEach { file ->
+            file.copyTo(target.resolve(file.name), overwrite = true)
+        }
+    }
+}
+
+val copyLegalDocs = tasks.register<CopyLegalDocs>("copyLegalDocs") {
+    source.set(layout.settingsDirectory.dir("docs/legal"))
+}
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyKoiLicense, CopyKoiLicense::outputDirectory)
+        variant.sources.assets?.addGeneratedSourceDirectory(copyLegalDocs, CopyLegalDocs::outputDirectory)
     }
 }
 

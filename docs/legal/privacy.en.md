@@ -1,0 +1,59 @@
+# Koi Privacy Policy
+
+Effective date: December 20, 2026
+
+Koi is a free, open-source Android TV player maintained by an individual developer. The source code is at https://github.com/Gladtbam/koi-tv. Koi needs no account, shows no ads, and never sells or shares any data. This policy explains what Koi stores on your TV, what it connects to, and what the optional error reports send.
+
+## Data stored on your TV
+
+- The servers you sign in to, your user names, and the access tokens the servers give Koi. Koi does not store passwords.
+- Playback settings, the audio and subtitle tracks remembered for each series, subtitle timing, and remote key settings.
+- Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings.
+- The kinds of video that software decoding on this device couldn't keep up with.
+
+This data stays on your TV. It is excluded from system cloud backup and never sent to the developer. It is deleted when you uninstall Koi or clear its data.
+
+## What Koi connects to
+
+- Your own Jellyfin or Emby servers: signing in, browsing, playback, progress reports, speed tests and phone remote control all happen between your TV and your server. The developer can't see any of it.
+- Your local network: the sign-in page sends a broadcast to find Jellyfin servers nearby. While the Import fonts page is open, Koi runs an upload page on your local network; it stops when you leave the page.
+- GitHub: only when you download a font pack in settings, Koi downloads Noto fonts from raw.githubusercontent.com. GitHub sees your IP address, and GitHub's privacy statement applies.
+- Voice search uses the system's voice input, handled by the system (for example Google). Koi only receives the recognized text.
+- On Jellyfin, if you press Upload diagnostic report in playback info, the report is written to your own server's log.
+
+## Error reports
+
+Error reports help the developer find and fix problems. Only the standard build has this feature, and it is off by default. Koi asks whether to turn it on the first time you open it, and you can change your choice at any time in Settings → Error reports.
+
+When on, Koi sends a report when:
+
+- Koi crashes (including crashes in native libraries such as subtitle rendering and audio or video decoding) or stops responding.
+- There is a playback problem: direct play fails to decode and the server transcodes instead, software decoding can't keep up, playback stops with an error (except network and file read errors), or ASS subtitles can't render in time and their quality is lowered.
+
+A report includes:
+
+- Where the error happened and the call stack, plus the app's last few state changes before it, such as opening the player or moving to the background.
+- The Koi version and package type; the device manufacturer and model, Android version, and device details such as memory, storage, screen, processor, battery, network connection type, time zone and system language.
+- For playback problems: the video and audio codecs, resolution, frame rate, bit depth, HDR type, channels, the decoders used, how the video was played (direct play or server transcoding), and the subtitle format and how it rendered.
+
+A report does not include titles, file paths, server addresses, user names, passwords or tokens. URLs, host names, IP addresses, tokens and media file paths in error messages are removed before sending. Reports contain no identifier for you or your device, and Koi does not track how often or how long you use it.
+
+Reports go to a GlitchTip server run by the developer. Only the developer can see them, they are used only to fix problems, and they are deleted automatically after 90 days. The receiving server sees your IP address when Koi connects; Koi does not put it in the report. Koi sends reports with Sentry's open-source SDK (MIT license); reports are not sent to Sentry the company.
+
+When error reports are off, Koi sends nothing. If Koi crashes, the error is recorded only on your TV, and the next time you open Koi it asks whether to send that one report; if you don't, it is deleted. Turning error reports off also deletes any reports on the TV that haven't been sent yet.
+
+## No-telemetry build
+
+The no-telemetry package (its file name contains no-telemetry) has no error reporting and sends nothing to the developer. Everything else is the same as the standard build.
+
+## Deleting a sent report
+
+Reports contain nothing that identifies you, so the developer usually can't tell which report is yours. If you want one deleted, open a GitHub issue with the approximate time and your device model, and the developer will try to find and delete it.
+
+## Changes to this policy
+
+Changes to this policy are published in the GitHub repository. If error reports are going to send anything new, Koi will ask you again in the app.
+
+## Contact
+
+For any questions, please open an issue at https://github.com/Gladtbam/koi-tv/issues.

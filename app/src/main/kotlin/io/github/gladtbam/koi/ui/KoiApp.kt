@@ -38,12 +38,16 @@ import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
+import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
+import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
+import io.github.gladtbam.koi.feature.settings.telemetry.TelemetryPrompt
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
+import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.LicensesKey
@@ -217,6 +221,7 @@ private fun KoiNavigation(root: NavKey) {
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
+                        onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
                     )
                 }
             }
@@ -235,6 +240,9 @@ private fun KoiNavigation(root: NavKey) {
             entry<LicenseKey> { key ->
                 LicenseTextScreen(id = key.id)
             }
+            entry<LegalDocumentKey> { key ->
+                LegalDocumentScreen(document = key.document)
+            }
             entry<ItemDetailKey> { key ->
                 DetailScreen(
                     itemId = key.itemId,
@@ -243,5 +251,11 @@ private fun KoiNavigation(root: NavKey) {
                 )
             }
         },
+    )
+
+    // 第一次打开时问开不开错误报告；没开时崩溃过，问这一份发不发。从询问里打开隐私政策时先不显示
+    TelemetryPrompt(
+        onOpenPrivacyPolicy = { backStack.add(LegalDocumentKey(LegalDocument.PRIVACY)) },
+        suppressed = backStack.lastOrNull() is LegalDocumentKey,
     )
 }

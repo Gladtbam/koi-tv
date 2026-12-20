@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
 import kotlinx.coroutines.test.runTest
@@ -20,7 +21,7 @@ class SettingsViewModelTest {
 
     private val playbackSettings = FakePlaybackSettingsRepository()
 
-    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings)
+    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings, NoTelemetry)
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {

@@ -1,12 +1,12 @@
 name: 签名 APK
-description: 使用 release 环境中的密钥为 Gradle 构建的未签名 APK 签名，并校验签名证书指纹。签名仅由 apksigner 完成，密钥不经过 Gradle。
+description: 使用 release 环境中的密钥为 Gradle 构建的一组未签名 APK（32 位、64 位和通用）签名，并校验签名证书指纹。签名仅由 apksigner 完成，密钥不经过 Gradle。
 
 inputs:
-  unsigned-apk:
-    description: 未签名的 APK 路径
+  unsigned-dir:
+    description: 未签名 APK 所在目录，其中应有 app-{armeabi-v7a,arm64-v8a,universal}-release-unsigned.apk
     required: true
-  output:
-    description: 签名后 APK 的输出路径
+  output-prefix:
+    description: 签名后 APK 的路径前缀，输出 <前缀>-armeabi-v7a.apk、<前缀>-arm64-v8a.apk 和 <前缀>-universal.apk
     required: true
   keystore-base64:
     description: 密钥库文件的 base64（secrets.KOI_SIGNING_KEYSTORE_BASE64）
@@ -23,8 +23,8 @@ runs:
       env:
         KEYSTORE_BASE64: ${{ inputs.keystore-base64 }}
         KOI_KS_PASS: ${{ inputs.store-password }}
-        UNSIGNED_APK: ${{ inputs.unsigned-apk }}
-        OUTPUT_APK: ${{ inputs.output }}
+        UNSIGNED_DIR: ${{ inputs.unsigned-dir }}
+        OUTPUT_PREFIX: ${{ inputs.output-prefix }}
       run: |
         set -euo pipefail
         if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KOI_KS_PASS" ]; then
@@ -37,16 +37,19 @@ runs:
         printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
 
         apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-        "$apksigner" sign --ks "$keystore" --ks-key-alias koi --ks-pass env:KOI_KS_PASS \
-          --out "$OUTPUT_APK" "$UNSIGNED_APK"
-        rm -f "$keystore"
-
         # 本项目签名证书的 SHA-256 指纹
         expected=80a60edb441a4e9c2c11ce0fc7bde50a08a4656c0f005208593b5a81c59b8a96
-        "$apksigner" verify "$OUTPUT_APK"
-        actual=$("$apksigner" verify --print-certs "$OUTPUT_APK" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
-        if [ "$actual" != "$expected" ]; then
-          echo "::error::APK 签名证书与本项目证书不一致：$actual"
-          exit 1
-        fi
-        echo "已签名：$OUTPUT_APK"
+
+        for abi in armeabi-v7a arm64-v8a universal; do
+          unsigned="$UNSIGNED_DIR/app-$abi-release-unsigned.apk"
+          output="$OUTPUT_PREFIX-$abi.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias koi --ks-pass env:KOI_KS_PASS \
+            --out "$output" "$unsigned"
+          "$apksigner" verify "$output"
+          actual=$("$apksigner" verify --print-certs "$output" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::APK 签名证书与本项目证书不一致：$actual"
+            exit 1
+          fi
+          echo "已签名：$output"
+        done

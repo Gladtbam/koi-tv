@@ -263,4 +263,24 @@
     <string name="remote_action_subtitle_later">Subtitles 0.1 s later</string>
     <string name="remote_action_exit">Exit playback</string>
     <string name="remote_action_none">Nothing</string>
+    <string name="settings_error_reports">Error reports</string>
+    <string name="settings_error_reports_detail">Send crash, freeze and playback problem details to the developer to help fix them. No titles, server addresses or accounts</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_detail">What Koi stores, what it connects to, and what error reports send</string>
+    <string name="settings_terms">Terms of use</string>
+    <string name="settings_terms_detail">License, warranty and your responsibilities</string>
+    <!-- Which copy of the privacy policy and terms to show: the file suffix in docs/legal, not shown to users -->
+    <string name="legal_document_language">en</string>
+    <string name="legal_scroll_hint">Up and down to scroll</string>
+    <string name="telemetry_consent_title">Help improve Koi?</string>
+    <string name="telemetry_consent_body">With error reports on, when Koi crashes, freezes or has a playback problem, it sends the developer where the error happened, the Koi version, your device model and Android version, and the video and audio formats, to help fix the problem. Titles, file paths, server addresses, accounts and tokens are never sent, and Koi doesn\'t track your usage. Reports are kept for 90 days. You can change this any time in Settings → Error reports.</string>
+    <string name="telemetry_consent_enable">Turn on</string>
+    <string name="telemetry_consent_decline">No thanks</string>
+    <string name="telemetry_crash_title">Koi closed unexpectedly last time</string>
+    <string name="telemetry_crash_body">Send the error details to the developer to help fix this? The report contains:</string>
+    <string name="telemetry_crash_contents">along with the Koi version, device model, Android version and other device details. No titles, server addresses or accounts.</string>
+    <string name="telemetry_crash_send">Send</string>
+    <string name="telemetry_crash_discard">Don\'t send</string>
+    <string name="telemetry_crash_always">Always send</string>
+    <string name="licenses_note_standard_build">Only in the standard build, for error reports. The no-telemetry build doesn\'t include it.</string>
 </resources>

@@ -1,0 +1,96 @@
+package io.github.gladtbam.koi.core.telemetry
+
+import io.sentry.Breadcrumb
+import io.sentry.SentryEvent
+import io.sentry.protocol.Device
+import io.sentry.protocol.Message
+import io.sentry.protocol.SentryException
+import io.sentry.protocol.SentryThread
+import io.sentry.protocol.User
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ReportScrubberTest {
+
+    @Test
+    fun `去掉网址和令牌`() {
+        assertEquals(
+            "打开 <url> 失败",
+            ReportScrubber.text("打开 https://media.example.org/Videos/abc/stream?api_key=0123abcd 失败"),
+        )
+        assertEquals("api_key=<redacted>&x=1", ReportScrubber.text("api_key=0123abcd&x=1"))
+        assertEquals("""Token="<redacted>", Client="Koi"""", ReportScrubber.text("""Token="0123abcd", Client="Koi""""))
+        assertEquals("X-Emby-Token: <redacted>", ReportScrubber.text("X-Emby-Token: 0123abcd"))
+        assertEquals(
+            """DeviceId="<redacted>", PlaySessionId=<redacted>""",
+            ReportScrubber.text("""DeviceId="abc123", PlaySessionId=def456"""),
+        )
+    }
+
+    @Test
+    fun `去掉主机名和 IP`() {
+        assertEquals(
+            "Unable to resolve host <host>: No address associated with hostname",
+            ReportScrubber.text("""Unable to resolve host "media.example.org": No address associated with hostname"""),
+        )
+        assertEquals(
+            "failed to connect to <host>/<host> after 8000ms",
+            ReportScrubber.text("failed to connect to media.example.org/192.168.1.20:8096 after 8000ms"),
+        )
+    }
+
+    @Test
+    fun `去掉媒体路径，保留应用和系统路径`() {
+        assertEquals("open <path> failed", ReportScrubber.text("open /mnt/remote/Anime/某部动画/S01E01.mkv failed"))
+        assertEquals("open <path> failed", ReportScrubber.text("""open D:\Media\Movie.mkv failed"""))
+        assertEquals(
+            "/data/user/0/io.github.gladtbam.koi/files/fonts/a.ttf",
+            ReportScrubber.text("/data/user/0/io.github.gladtbam.koi/files/fonts/a.ttf"),
+        )
+    }
+
+    @Test
+    fun `类名和普通信息不变`() {
+        val text = "io.github.gladtbam.koi.Foo cannot be cast to java.lang.String (index 3 of 10)"
+        assertEquals(text, ReportScrubber.text(text))
+        assertEquals("1.2.3", ReportScrubber.text("1.2.3"))
+    }
+
+    @Test
+    fun `线程名里的主机名去掉，应用包名和普通线程名保留`() {
+        assertEquals("<host>", ReportScrubber.threadName("mby.example.org", APP))
+        assertEquals("<host>/...", ReportScrubber.threadName("example.org/...", APP))
+        assertEquals("OkHttp <url>", ReportScrubber.threadName("OkHttp https://media.example.org/...", APP))
+        assertEquals("OkHttp <host>", ReportScrubber.threadName("OkHttp media.example.org", APP))
+        assertEquals("dtbam.koi.debug", ReportScrubber.threadName("dtbam.koi.debug", APP))
+        assertEquals("kotlinx.coroutines.DefaultExecutor", ReportScrubber.threadName("kotlinx.coroutines.DefaultExecutor", APP))
+        assertEquals("Binder:15119_1", ReportScrubber.threadName("Binder:15119_1", APP))
+    }
+
+    @Test
+    fun `事件里的信息、异常、面包屑都处理，去掉安装编号`() {
+        val event = SentryEvent().apply {
+            message = Message().apply { formatted = "GET https://example.org/x" }
+            exceptions = listOf(SentryException().apply { value = "resolve host \"example.org\"" })
+            breadcrumbs = listOf(Breadcrumb("visited https://example.org").apply { setData("url", "https://example.org/a") })
+            setTag("server", "http://192.168.1.2:8096")
+            user = User().apply { id = "installation-id" }
+            contexts.setDevice(Device().apply { id = "installation-id" })
+            threads = listOf(SentryThread().apply { name = "mby.example.org" })
+        }
+        ReportScrubber.event(event, APP)
+        assertEquals("GET <url>", event.message?.formatted)
+        assertEquals("resolve host <host>", event.exceptions!!.single().value)
+        assertEquals("visited <url>", event.breadcrumbs!!.single().message)
+        assertEquals("<url>", event.breadcrumbs!!.single().getData("url"))
+        assertEquals("<url>", event.getTag("server"))
+        assertNull(event.user)
+        assertNull(event.contexts.device?.id)
+        assertEquals("<host>", event.threads!!.single().name)
+    }
+
+    private companion object {
+        const val APP = "io.github.gladtbam.koi.debug"
+    }
+}

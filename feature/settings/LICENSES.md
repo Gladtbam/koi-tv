@@ -15,11 +15,14 @@
 | `fontconfig.txt` | Fontconfig | gitlab.freedesktop.org fontconfig/fontconfig `COPYING`，提交 `0f23672` |
 | `expat.txt` | Expat | libexpat/libexpat `expat/COPYING`，提交 `12cf0b1` |
 | `libunibreak.txt` | libunibreak | adah1972/libunibreak `LICENCE`，提交 `3ce4bfa` |
-| `llvm.txt` | LLVM libc++（`libc++_shared.so`） | llvm/llvm-project `libcxx/LICENSE.TXT`，`llvmorg-19.1.0` |
+| `llvm.txt` | LLVM libc++（`libc++_shared.so`）和 libunwind | llvm/llvm-project `libcxx/LICENSE.TXT`，`llvmorg-19.1.0` |
 | `lgpl-3.0.txt` | Jellyfin Kotlin SDK | jellyfin/jellyfin-sdk-kotlin `LICENSE`，`v1.9.4` |
 | `mpl-2.0.txt` | OkHttp 附带的公共后缀列表 | mozilla.org/media/MPL/2.0/index.txt |
 | `apache-2.0.txt` | Apache-2.0 的各个库、Material Symbols | Guava 33.4.0 jar 里的 `META-INF/LICENSE`，即 apache.org 的 LICENSE-2.0.txt |
 | `checker-qual.txt` | Checker Framework qualifiers | checker-qual 3.43.0 jar 里的 `META-INF/LICENSE.txt` |
+| `sentry-java.txt` | Sentry Java SDK（只在标准版中） | getsentry/sentry-java `LICENSE`，`8.69.0` |
+| `sentry-native.txt` | Sentry Native SDK（只在标准版中，`libsentry.so`） | getsentry/sentry-native `LICENSE`，`0.17.8` |
+| `mpack.txt` | MPack（编译在 `libsentry.so` 里） | getsentry/sentry-native `0.17.8` 的 `vendor/mpack.h` 开头的许可声明，只去掉了注释符号 |
 
 Noto Sans CJK 的 OFL 原文在 core:fonts 的 `assets/fonts/NotoSansCJK-LICENSE.txt`，这里直接引用。
 

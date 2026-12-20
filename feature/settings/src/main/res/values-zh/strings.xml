@@ -256,4 +256,23 @@
     <string name="remote_action_subtitle_later">字幕延后 0.1 秒</string>
     <string name="remote_action_exit">退出播放</string>
     <string name="remote_action_none">无操作</string>
+    <string name="settings_error_reports">错误报告</string>
+    <string name="settings_error_reports_detail">把崩溃、卡住和播放问题的出错信息发给开发者，帮助修复问题；不含片名、服务器地址和账号</string>
+    <string name="settings_privacy_policy">隐私政策</string>
+    <string name="settings_privacy_policy_detail">Koi 保存什么、连接哪里、错误报告发送什么</string>
+    <string name="settings_terms">使用条款</string>
+    <string name="settings_terms_detail">许可证、免责声明和你的责任</string>
+    <string name="legal_document_language">zh</string>
+    <string name="legal_scroll_hint">按上下键滚动</string>
+    <string name="telemetry_consent_title">帮助改进 Koi？</string>
+    <string name="telemetry_consent_body">开启错误报告后，Koi 出现崩溃、卡住或播放问题时，会把出错的位置、Koi 版本、设备型号和系统版本，以及视频和音频格式发给开发者，用来修复问题。不发送片名、文件路径、服务器地址、账号和令牌，也不统计你的使用情况。报告保存 90 天。之后可以随时在“设置 → 错误报告”里更改。</string>
+    <string name="telemetry_consent_enable">开启</string>
+    <string name="telemetry_consent_decline">不开启</string>
+    <string name="telemetry_crash_title">Koi 上次意外退出</string>
+    <string name="telemetry_crash_body">要把这次的出错信息发给开发者，帮助修复问题吗？这份报告包含：</string>
+    <string name="telemetry_crash_contents">以及 Koi 版本、设备型号、系统版本等设备情况，不含片名、服务器地址和账号。</string>
+    <string name="telemetry_crash_send">发送</string>
+    <string name="telemetry_crash_discard">不发送</string>
+    <string name="telemetry_crash_always">以后都自动发送</string>
+    <string name="licenses_note_standard_build">只在标准版中，用于错误报告；无遥测版不含这个组件。</string>
 </resources>

@@ -38,6 +38,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
 | `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
 | `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体、字体包和后备字体的文件夹，字体包的固定版本，按字体名归风格，读字体名 |
+| `core:telemetry` | 标准版的错误报告：用 Sentry 的 SDK 发往开发者自己部署的 GlitchTip，用户同意后才收集崩溃、卡死（包括原生库）和播放问题；没同意时只在电视上记下 Java 崩溃，下次打开时问发不发；发出前去掉网址、主机名、IP、令牌和媒体路径。无遥测版的 app 不依赖这个模块 |
 | `core:ui` | 各页面共用的界面：媒体卡片和卡片行、背景图、焦点记忆、音轨和字幕的列表项与文字 |
 | `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
@@ -45,7 +46,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `feature:login` | 连接服务器和登录页面 |
 | `feature:player` | 播放页：遥控器操作（按设置里的按键对应执行；方向键和确认键只在控制栏收起时按对应执行）、执行手机遥控指令（播放、暂停、跳转、换集、换音轨和字幕、显示消息、停止）、控制栏、字幕面板（可选第二条字幕）和音轨面板、网速不足时自动降画质、进度报告、自动播放下一集 |
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示；片名和剧名可以用拼音首字母搜（Koi 自己匹配，服务器不支持）；有系统语音输入时可以语音搜索 |
-| `feature:settings` | 设置页：切换、添加和退出账号，网速不足时自动降画质的开关，第二条字幕的位置，文字字幕样式（字号、位置、描边和底框、颜色，带预览），字幕字体（导入、字体包、替代规则、最近缺失的字体），遥控器按键（按一下遥控器上的键再选操作），版本信息，开源许可和许可证原文 |
+| `feature:settings` | 设置页：切换、添加和退出账号，网速不足时自动降画质的开关，第二条字幕的位置，文字字幕样式（字号、位置、描边和底框、颜色，带预览），字幕字体（导入、字体包、替代规则、最近缺失的字体），遥控器按键（按一下遥控器上的键再选操作），错误报告的开关，版本信息，隐私政策和使用条款（构建时从 `docs/legal` 复制），开源许可和许可证原文；第一次打开时询问开不开错误报告、没开时崩溃过问这一份发不发 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令（SDK 的 WebSocket） |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
 | `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频优先硬件解码、不支持时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
@@ -83,6 +84,18 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
 
+## 标准版和无遥测版
+
+默认构建的是标准版，带可选的错误报告（`core:telemetry`）。加上 `-Pkoi.telemetry=false` 构建无遥测版：app 不依赖 `core:telemetry`，安装包里没有 Sentry 的代码和原生库，`Telemetry` 换成什么都不做的 `NoTelemetry`（两种实现分别在 `app/src/telemetry` 和 `app/src/noTelemetry`）。两种版本的包名和签名相同，可以互相覆盖安装。
+
+```bash
+./gradlew assembleRelease -Pkoi.telemetry=false
+```
+
+错误报告发往的 GlitchTip 项目 DSN 先找环境变量 `KOI_TELEMETRY_DSN`，再找 `local.properties` 里的 `koi.telemetry.dsn`。没有时标准版也不发报告、不询问用户，本机开发一般不用配。CI 和发版从仓库变量 `KOI_TELEMETRY_DSN` 读取（Settings → Secrets and variables → Actions → Variables）。DSN 本身会写进安装包，不是机密。
+
+GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/legal/privacy.zh.md)一致。改了错误报告收集的内容，要同时改隐私政策（中英两份）和第一次打开时的说明文字。
+
 ## 版本号和安装包
 
 版本号只在 `app/build.gradle.kts` 的 `versionName` 里改，格式是 `主.次.修订`，比如 `0.8.0`。`versionCode` 由它算出：`(主 × 10000 + 次 × 100 + 修订) × 10`，个位按 ABI 区分。
@@ -101,7 +114,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 
 ## 下载 CI 构建和发版
 
-每次推送到 `main`，CI 完成检查后为正式版签名，把三个安装包分别作为构建产物发布，保留 30 天：在 GitHub 的 Actions 页面打开该次运行，下载 `koi-<versionName>-<提交>-<ABI>`（需要登录 GitHub）。它们和正式发布的版本使用同一签名，可以直接覆盖安装。未签名的安装包只在签名任务之间传递，签名完成后即删除；PR 的构建不签名，也不发布安装包。
+每次推送到 `main`，CI 完成检查后为正式版签名，把标准版和无遥测版的各三个安装包分别作为构建产物发布，保留 30 天：在 GitHub 的 Actions 页面打开该次运行，下载 `koi-<versionName>-<提交>-<ABI>` 或 `koi-<versionName>-<提交>-no-telemetry-<ABI>`（需要登录 GitHub）。它们和正式发布的版本使用同一签名，可以直接覆盖安装。未签名的安装包只在签名任务之间传递，签名完成后即删除；PR 的构建不签名，也不发布安装包。
 
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
@@ -116,7 +129,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
    git push origin v0.8.0
    ```
 
-3. 工作流构建正式版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。检查无误后在 GitHub 上手动发布。
+3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。检查无误后在 GitHub 上手动发布。
 
 两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 
