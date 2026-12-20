@@ -1,5 +1,8 @@
 package io.github.gladtbam.koi.feature.settings
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -33,6 +37,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.AppLanguage
+import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
@@ -65,9 +71,20 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // 不放进 ViewModel：Activity 创建时就要同步读到，存在 SharedPreferences 里
+    var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
     SettingsContent(
         uiState = uiState,
         appVersion = appVersion,
+        appLanguage = appLanguage,
+        onAppLanguageChange = { language ->
+            if (AppLanguageSetting.set(context, language)) {
+                appLanguage = language
+                // 重建页面才换成新语言；焦点记忆会回到这一行
+                context.findActivity()?.recreate()
+            }
+        },
         onSwitchAccount = viewModel::switchTo,
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
@@ -86,6 +103,8 @@ fun SettingsScreen(
 internal fun SettingsContent(
     uiState: SettingsUiState,
     appVersion: String,
+    appLanguage: AppLanguage,
+    onAppLanguageChange: (AppLanguage) -> Unit,
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
@@ -129,6 +148,19 @@ internal fun SettingsContent(
                     canSignOut = uiState.activeAccount != null,
                     onAddAccount = onAddAccount,
                     onSignOut = onSignOut,
+                )
+            }
+            item { SectionTitle(stringResource(R.string.settings_language)) }
+            items(AppLanguage.entries, key = { "language/${it.name}" }) { language ->
+                val (headline, supporting) = appLanguageText(language)
+                TrackListItem(
+                    headline = stringResource(headline),
+                    supporting = supporting?.let { stringResource(it) },
+                    selected = language == appLanguage,
+                    onClick = { onAppLanguageChange(language) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "language/${language.name}"),
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_playback)) }
@@ -354,6 +386,18 @@ private fun InfoRow(label: String, value: String) {
 }
 
 /** 第二条字幕位置的名称和说明。 */
+private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (language) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system to R.string.settings_language_system_detail
+    AppLanguage.ENGLISH -> R.string.settings_language_english to null
+    AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_simplified_chinese to null
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun secondaryPositionText(position: SecondarySubtitlePosition): Pair<Int, Int> = when (position) {
     SecondarySubtitlePosition.AVOID -> R.string.secondary_position_avoid to R.string.secondary_position_avoid_detail
     SecondarySubtitlePosition.ABOVE -> R.string.secondary_position_above to R.string.secondary_position_above_detail
@@ -373,6 +417,8 @@ private fun SettingsPreview() {
                 ),
             ),
             appVersion = "0.1.0",
+            appLanguage = AppLanguage.SYSTEM,
+            onAppLanguageChange = {},
             onSwitchAccount = {},
             onAddAccount = {},
             onSignOut = {},

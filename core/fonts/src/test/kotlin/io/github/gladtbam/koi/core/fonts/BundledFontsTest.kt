@@ -41,4 +41,22 @@ class BundledFontsTest {
         assertEquals(CjkVariant.SC, face("en-US"))
         assertEquals(CjkVariant.SC, face("fr"))
     }
+
+    private fun default(app: String, system: String) =
+        BundledFonts.defaultVariant(Locale.forLanguageTag(app), Locale.forLanguageTag(system))
+
+    @Test
+    fun `界面是中日韩语言时按界面语言选字形`() {
+        assertEquals(CjkVariant.SC, default(app = "zh-CN", system = "ja-JP"))
+        assertEquals(CjkVariant.TC, default(app = "zh-TW", system = "en-US"))
+        assertEquals(CjkVariant.JP, default(app = "ja-JP", system = "zh-CN"))
+    }
+
+    @Test
+    fun `英文界面按系统语言选字形`() {
+        assertEquals(CjkVariant.JP, default(app = "en", system = "ja-JP"))
+        assertEquals(CjkVariant.HK, default(app = "en", system = "zh-HK"))
+        assertEquals(CjkVariant.SC, default(app = "en", system = "en-US"))
+        assertEquals(CjkVariant.SC, default(app = "en", system = "fr-FR"))
+    }
 }

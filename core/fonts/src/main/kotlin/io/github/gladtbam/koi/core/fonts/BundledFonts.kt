@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.fonts
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Typeface
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -25,14 +26,25 @@ object BundledFonts {
 
     private val typefaces = ConcurrentHashMap<CjkVariant, Typeface>()
 
-    /** 按系统语言选的字形，界面和不知道语言的字幕都用它。 */
-    fun defaultVariant(context: Context): CjkVariant = variantFor(context.resources.configuration.locales[0])
+    /**
+     * 界面和不知道语言的字幕用的字形，见 [defaultVariant]。界面语言就是进程的默认语言，
+     * 设置里选了界面语言时 Activity 创建前会改掉它。
+     */
+    fun defaultVariant(): CjkVariant =
+        defaultVariant(Locale.getDefault(), Resources.getSystem().configuration.locales[0])
+
+    /**
+     * 界面语言是中日韩语言时按界面语言选；不是时（比如英文界面）按系统语言，
+     * 这样日文系统上把 Koi 改成英文，和跟随系统时一样用日本字形。都不是时用简体字形。
+     */
+    fun defaultVariant(appLocale: Locale, systemLocale: Locale): CjkVariant =
+        cjkVariantOrNull(appLocale) ?: variantFor(systemLocale)
 
     /**
      * 系统直接映射安装包里的字体文件，不复制，也不全部读进内存。
      * 读不出来时用系统的无衬线字体。只有常规字重，要粗体时由系统合成。
      */
-    fun notoSansCjk(context: Context, variant: CjkVariant = defaultVariant(context)): Typeface =
+    fun notoSansCjk(context: Context, variant: CjkVariant = defaultVariant()): Typeface =
         typefaces.getOrPut(variant) {
             Typeface.Builder(context.assets, NOTO_SANS_CJK_ASSET)
                 .setTtcIndex(variant.faceIndex)
@@ -41,7 +53,9 @@ object BundledFonts {
         }
 
     /** 不是中日韩语言时用简体字形。 */
-    fun variantFor(locale: Locale): CjkVariant = when (locale.language) {
+    fun variantFor(locale: Locale): CjkVariant = cjkVariantOrNull(locale) ?: CjkVariant.SC
+
+    private fun cjkVariantOrNull(locale: Locale): CjkVariant? = when (locale.language) {
         "ja" -> CjkVariant.JP
         "ko" -> CjkVariant.KR
         "zh" -> when {
@@ -49,6 +63,6 @@ object BundledFonts {
             locale.script == "Hant" || locale.country == "TW" || locale.country == "MO" -> CjkVariant.TC
             else -> CjkVariant.SC
         }
-        else -> CjkVariant.SC
+        else -> null
     }
 }

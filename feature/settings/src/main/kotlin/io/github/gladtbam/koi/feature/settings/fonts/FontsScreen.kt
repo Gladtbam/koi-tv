@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -347,8 +348,9 @@ private fun serverSummary(serverName: String, status: FallbackFontStatus?): Stri
 @Composable
 private fun ServerNotes(status: FallbackFontStatus) {
     val separator = stringResource(R.string.fonts_list_separator)
+    val locale = LocalConfiguration.current.locales[0]
     val notes = buildList {
-        status.lastSyncMillis?.let { add(stringResource(R.string.fonts_server_last_sync, dateTime(it))) }
+        status.lastSyncMillis?.let { add(stringResource(R.string.fonts_server_last_sync, dateTime(it, locale))) }
         if (status.lastSyncMillis != null && status.fonts.isEmpty() && status.skippedForSize.isEmpty() &&
             status.unsupported.isEmpty()
         ) {
@@ -397,8 +399,9 @@ private fun faceName(faces: List<FontFace>): String {
 
 internal fun megabytes(bytes: Long): String = String.format(Locale.ROOT, "%.1f MB", bytes / 1024.0 / 1024.0)
 
-private fun dateTime(millis: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+/** 按界面语言的格式写日期时间。 */
+private fun dateTime(millis: Long, locale: Locale): String =
+    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(millis))
 
 @Preview(device = "id:tv_1080p")
 @Composable

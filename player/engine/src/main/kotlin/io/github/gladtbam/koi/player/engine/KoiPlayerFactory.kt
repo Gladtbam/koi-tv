@@ -63,7 +63,7 @@ class KoiPlayerFactory(
 
     /**
      * [httpHeaders] 会加在每个网络请求上，包括视频和外挂字幕，用来带上登录令牌。
-     * [subtitleVariant] 是 ASS 字幕缺字体时用的字形，按开始播放时选中的字幕定；null 时按系统语言。
+     * [subtitleVariant] 是 ASS 字幕缺字体时用的字形，按开始播放时选中的字幕定；null 时按界面和系统语言。
      * [fonts] 是服务器转码时单独取的字体，字幕开始读之前下载好交给 libass；直接播放时字体从文件里读，不用给。
      * 同一个片子换播放方式时，[carriedFonts] 给上一个播放器的 [KoiPlayback.loadedFonts]，[fonts] 里对得上的就不用再下载。
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
@@ -79,7 +79,7 @@ class KoiPlayerFactory(
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
-            subtitleVariant ?: BundledFonts.defaultVariant(context),
+            subtitleVariant ?: BundledFonts.defaultVariant(),
             serverId?.let { FontDirs.fallback(context, it) },
             substituteRules,
         )

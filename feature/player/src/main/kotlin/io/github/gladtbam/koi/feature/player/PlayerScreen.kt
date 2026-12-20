@@ -224,7 +224,7 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
     val context = LocalContext.current
     // 和界面、ASS 缺字体时用的是同一个内置字体
     val typeface = remember(subtitleVariant) {
-        BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant(context))
+        BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant())
     }
     val metrics = remember(textStyle, typeface) { TextCueMetrics.of(textStyle).withFont(typeface) }
     val placed = remember(cues, secondaryCues, libass, screenSize, videoSize, metrics) {

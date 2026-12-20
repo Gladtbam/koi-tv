@@ -203,10 +203,14 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         InfoSection(s(R.string.player_info_section_device), deviceRows(snapshot.deviceTier)),
     )
 
+    /** 按界面语言的格式写现在的时间。 */
+    private fun reportTime(): String =
+        DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, resources.configuration.locales[0]).format(Date())
+
     /** 诊断报告：时间、条目，再加上全部播放信息（替代字体全部列出）。 */
     fun report(state: PlayerUiState.Ready, itemName: String, snapshot: DiagnosticsSnapshot, screen: DisplayModeSpec?): String {
         val header = listOf(
-            InfoRow(s(R.string.player_info_report_time), DateFormat.getDateTimeInstance().format(Date())),
+            InfoRow(s(R.string.player_info_report_time), reportTime()),
             InfoRow(s(R.string.player_info_report_item), itemName),
             InfoRow(s(R.string.player_info_report_item_id), state.item.id),
         )
