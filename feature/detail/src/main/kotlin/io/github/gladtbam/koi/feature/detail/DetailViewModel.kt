@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -76,7 +77,7 @@ class DetailViewModel @AssistedInject constructor(
     private val libraryService: MediaLibraryService,
     private val playbackMemory: PlaybackMemoryRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
-    playbackEvents: PlaybackEvents,
+    private val playbackEvents: PlaybackEvents,
     private val playbackPrefetch: PlaybackPrefetch,
 ) : ViewModel() {
 
@@ -88,8 +89,14 @@ class DetailViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow<DetailUiState>(DetailUiState.Loading)
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
 
+    private val _actionFailed = MutableStateFlow(false)
+
+    /** 收藏或标记看过没存上时为 true，几秒后自动变回 false。 */
+    val actionFailed: StateFlow<Boolean> = _actionFailed.asStateFlow()
+
     private var loadJob: Job? = null
     private var episodesJob: Job? = null
+    private var actionFailedJob: Job? = null
 
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
     private var trackPreference: TrackPreference? = null
@@ -97,7 +104,7 @@ class DetailViewModel @AssistedInject constructor(
     init {
         load()
         viewModelScope.launch {
-            playbackEvents.playbackStopped.collect { refreshQuietly() }
+            playbackEvents.userDataChanged.collect { refreshQuietly() }
         }
     }
 
@@ -155,6 +162,89 @@ class DetailViewModel @AssistedInject constructor(
             audioStreamIndex = state.audioIndex,
             subtitleStreamIndex = state.subtitleIndex ?: PlaybackRequest.SUBTITLES_OFF,
         )
+    }
+
+    // ---- 收藏和看过 ----
+
+    /** 收藏或取消收藏这一项（剧集页是整部剧）。先改界面，没存上再改回来。 */
+    fun toggleFavorite() {
+        val item = currentItem() ?: return
+        val favorite = !item.favorite
+        updateItem(item.id) { it.copy(favorite = favorite) }
+        saveUserData(item.id, revert = { updateItem(item.id) { it.copy(favorite = !favorite) } }) { session ->
+            libraryService.setFavorite(session, item.id, favorite)
+        }
+    }
+
+    /** 电影、单集、视频：标记为看过或没看过，进度一起清掉。 */
+    fun togglePlayed() {
+        val state = _uiState.value as? DetailUiState.Playable ?: return
+        val item = state.detail.item
+        val played = !item.played
+        updateItem(item.id) { it.copy(played = played, progress = null, resumePositionMillis = null) }
+        saveUserData(item.id, revert = { updateItem(item.id) { item } }) { session ->
+            libraryService.setPlayed(session, item.id, played)
+        }
+    }
+
+    /** 剧集页：把整部剧或某一季 [itemId] 标记为看过或没看过。存下后刷新单集列表和主按钮。 */
+    fun setPlayed(itemId: String, played: Boolean) {
+        saveUserData(itemId, revert = {}) { session -> libraryService.setPlayed(session, itemId, played) }
+    }
+
+    /**
+     * 在应用级作用域里存，按完马上离开页面也能存上。存下后发出 [PlaybackEvents.onUserDataChanged]，
+     * 这个页面、首页和媒体库都在后台刷新；没存上时调 [revert] 并短暂提示。
+     */
+    private fun saveUserData(itemId: String, revert: () -> Unit, save: suspend (Session) -> ServerResult<Unit>) {
+        applicationScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            when (val result = save(session)) {
+                is ServerResult.Success -> playbackEvents.onUserDataChanged(itemId)
+                is ServerResult.Failure -> {
+                    revert()
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        sessionRepository.clearActive()
+                    } else {
+                        showActionFailed()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showActionFailed() {
+        actionFailedJob?.cancel()
+        _actionFailed.value = true
+        actionFailedJob = viewModelScope.launch {
+            delay(ACTION_FAILED_MILLIS)
+            _actionFailed.value = false
+        }
+    }
+
+    private fun currentItem(): MediaItem? = when (val state = _uiState.value) {
+        is DetailUiState.Playable -> state.detail.item
+        is DetailUiState.Series -> state.detail.item
+        else -> null
+    }
+
+    /** 改页面上的条目 [itemId]；页面已经换成别的内容时不动。 */
+    private fun updateItem(itemId: String, transform: (MediaItem) -> MediaItem) {
+        _uiState.update { state ->
+            when (state) {
+                is DetailUiState.Playable -> if (state.detail.item.id == itemId) {
+                    state.copy(detail = state.detail.copy(item = transform(state.detail.item)))
+                } else {
+                    state
+                }
+                is DetailUiState.Series -> if (state.detail.item.id == itemId) {
+                    state.copy(detail = state.detail.copy(item = transform(state.detail.item)))
+                } else {
+                    state
+                }
+                else -> state
+            }
+        }
     }
 
     // ---- 剧集 ----
@@ -236,14 +326,29 @@ class DetailViewModel @AssistedInject constructor(
                 }
                 is DetailUiState.Series -> {
                     val seriesId = current.detail.item.id
-                    val nextUp = libraryService.seriesNextUp(session, seriesId)
-                    if (nextUp.isSessionExpired()) {
+                    // 剧集和各季的看过、收藏状态也可能变了（标记了整部剧或一季），一起读
+                    val (detailResult, seasonsResult, nextUp) = coroutineScope {
+                        val detail = async { libraryService.itemDetail(session, seriesId) }
+                        val seasons = async { libraryService.seasons(session, seriesId) }
+                        val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
+                        Triple(detail.await(), seasons.await(), nextUp.await())
+                    }
+                    if (listOf(detailResult, seasonsResult, nextUp).any { it.isSessionExpired() }) {
                         sessionRepository.clearActive()
                         return@launch
                     }
+                    val detail = (detailResult as? ServerResult.Success)?.value
+                    val seasons = (seasonsResult as? ServerResult.Success)?.value
+                    // 标记成没看过以后可能没有接下来该看的一集，这时主按钮播放第一集，由下面读单集列表时补上
                     val target = (nextUp as? ServerResult.Success)?.value
+                    val nextUpFailed = nextUp is ServerResult.Failure
                     _uiState.update { state ->
-                        if (state is DetailUiState.Series) state.copy(playTarget = target ?: state.playTarget) else state
+                        if (state !is DetailUiState.Series) return@update state
+                        state.copy(
+                            detail = detail ?: state.detail,
+                            seasons = seasons ?: state.seasons,
+                            playTarget = if (nextUpFailed) state.playTarget else target,
+                        )
                     }
                     current.selectedSeasonId?.let { loadEpisodes(seriesId, it, quiet = true) }
                 }
@@ -337,5 +442,9 @@ class DetailViewModel @AssistedInject constructor(
 
     private inline fun updatePlayable(transform: (DetailUiState.Playable) -> DetailUiState.Playable) {
         _uiState.update { if (it is DetailUiState.Playable) transform(it) else it }
+    }
+
+    private companion object {
+        const val ACTION_FAILED_MILLIS = 3_000L
     }
 }

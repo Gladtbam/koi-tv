@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -54,9 +55,11 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -76,7 +79,6 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import kotlinx.coroutines.launch
-import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 信息区的最大宽度，右边留给背景图。 */
 private val InfoMaxWidth = 600.dp
@@ -101,6 +103,7 @@ fun DetailScreen(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
     Surface(modifier = modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
@@ -121,6 +124,9 @@ fun DetailScreen(
                     onSelectVersion = viewModel::selectVersion,
                     onSelectAudio = viewModel::selectAudio,
                     onSelectSubtitle = viewModel::selectSubtitle,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onTogglePlayed = viewModel::togglePlayed,
+                    actionFailed = actionFailed,
                 )
             }
             is DetailUiState.Series -> {
@@ -132,6 +138,9 @@ fun DetailScreen(
                     onOpenItem = onOpenItem,
                     onSelectSeason = viewModel::selectSeason,
                     onRetryEpisodes = viewModel::retryEpisodes,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onSetPlayed = viewModel::setPlayed,
+                    actionFailed = actionFailed,
                 )
             }
         }
@@ -151,6 +160,9 @@ private fun PlayableContent(
     onSelectVersion: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onTogglePlayed: () -> Unit,
+    actionFailed: Boolean,
 ) {
     val detail = state.detail
     val item = detail.item
@@ -165,6 +177,7 @@ private fun PlayableContent(
                     detail = detail,
                     mediaBadges = mediaBadges(state),
                     buttonsEntry = if (version != null) playFocus else FocusRequester.Default,
+                    actionFailed = actionFailed,
                     modifier = Modifier.scrollToTopOnFocus(listState),
                 ) {
                     if (version != null) {
@@ -197,6 +210,13 @@ private fun PlayableContent(
                             onClick = { onOpenItem(seriesId) },
                             modifier = Modifier.restorableFocus(focusMemory, "series", isDefault = version == null),
                         ) { Text(stringResource(R.string.detail_go_to_series)) }
+                    }
+                    FavoriteButton(item.favorite, onToggleFavorite, focusMemory)
+                    Button(
+                        onClick = onTogglePlayed,
+                        modifier = Modifier.restorableFocus(focusMemory, "played"),
+                    ) {
+                        Text(stringResource(if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played))
                     }
                 }
             }
@@ -280,6 +300,9 @@ private fun SeriesContent(
     onOpenItem: (String) -> Unit,
     onSelectSeason: (String) -> Unit,
     onRetryEpisodes: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSetPlayed: (itemId: String, played: Boolean) -> Unit,
+    actionFailed: Boolean,
 ) {
     val detail = state.detail
     val target = state.playTarget
@@ -295,6 +318,7 @@ private fun SeriesContent(
                     detail = detail,
                     mediaBadges = emptyList(),
                     buttonsEntry = FocusRequester.Default,
+                    actionFailed = actionFailed,
                     overview = focusedEpisode?.overview ?: detail.overview,
                     // 简介在剧集和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
                     reserveOverviewLines = hasEpisodes,
@@ -312,6 +336,14 @@ private fun SeriesContent(
                             modifier = Modifier.restorableFocus(focusMemory, "play", isDefault = true),
                         ) { Text(label) }
                     }
+                    FavoriteButton(detail.item.favorite, onToggleFavorite, focusMemory)
+                    MarkPlayedButton(
+                        series = detail.item,
+                        // 只有一季时标记整部剧就够了
+                        season = state.seasons.takeIf { it.size > 1 }?.firstOrNull { it.id == state.selectedSeasonId },
+                        onSetPlayed = onSetPlayed,
+                        focusMemory = focusMemory,
+                    )
                 }
             }
             // 只有一季时不用选季
@@ -465,6 +497,8 @@ private fun InfoSection(
     overview: String? = detail.overview,
     /** 为 true 时简介固定占 [OVERVIEW_LINES] 行，换成别的简介时下面的内容不会跳动。 */
     reserveOverviewLines: Boolean = false,
+    /** 收藏或标记看过没存上，在按钮下面短暂提示。 */
+    actionFailed: Boolean = false,
     buttons: @Composable () -> Unit,
 ) {
     val item = detail.item
@@ -509,15 +543,73 @@ private fun InfoSection(
         }
         // 不加的话，从下面的列表按上键会落到离得最近的按钮（常常是“前往剧集”），而不是“播放”。
         // focusRestorer 只设置焦点属性，要配一个 focusGroup 才生效（LazyRow 自带，Row 没有）
+        // 按钮多时可以超出上面文字的宽度
         Row(
             modifier = Modifier
                 .padding(top = 8.dp)
+                .wrapContentWidth(align = Alignment.Start, unbounded = true)
                 .focusRestorer(buttonsEntry)
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) { buttons() }
+        if (actionFailed) {
+            Text(
+                text = stringResource(R.string.detail_action_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
+
+@Composable
+private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory: FocusMemory) {
+    Button(onClick = onToggle, modifier = Modifier.restorableFocus(focusMemory, "favorite")) {
+        Text(stringResource(if (favorite) R.string.detail_unfavorite else R.string.detail_favorite))
+    }
+}
+
+/** 剧集页标记看过：按下从右侧弹出面板，整部剧或选中的那一季标记为看过或没看过。 */
+@Composable
+private fun MarkPlayedButton(
+    series: MediaItem,
+    season: MediaItem?,
+    onSetPlayed: (itemId: String, played: Boolean) -> Unit,
+    focusMemory: FocusMemory,
+) {
+    var open by remember { mutableStateOf(false) }
+    Button(onClick = { open = true }, modifier = Modifier.restorableFocus(focusMemory, "played")) {
+        Text(stringResource(R.string.detail_watched_status))
+    }
+    if (!open) return
+    val options = buildList {
+        add(MarkPlayed(series.id, played = true, seasonName = null))
+        add(MarkPlayed(series.id, played = false, seasonName = null))
+        if (season != null) {
+            add(MarkPlayed(season.id, played = true, seasonName = season.name))
+            add(MarkPlayed(season.id, played = false, seasonName = season.name))
+        }
+    }
+    ChoicePanel(
+        title = stringResource(R.string.detail_watched_status),
+        options = options,
+        isSelected = { false },
+        label = { option ->
+            when {
+                option.seasonName == null && option.played -> stringResource(R.string.detail_mark_series_played)
+                option.seasonName == null -> stringResource(R.string.detail_mark_series_unplayed)
+                option.played -> stringResource(R.string.detail_mark_season_played, option.seasonName)
+                else -> stringResource(R.string.detail_mark_season_unplayed, option.seasonName)
+            }
+        },
+        onSelect = { onSetPlayed(it.itemId, it.played) },
+        onDismiss = { open = false },
+        showSelection = false,
+    )
+}
+
+/** 面板里的一项：把整部剧（[seasonName] 为 null）或一季标记为看过或没看过。 */
+private data class MarkPlayed(val itemId: String, val played: Boolean, val seasonName: String?)
 
 private const val OVERVIEW_LINES = 4
 

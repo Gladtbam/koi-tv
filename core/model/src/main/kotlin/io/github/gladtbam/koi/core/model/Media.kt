@@ -71,6 +71,8 @@ data class MediaItem(
     /** 上次看到的位置；没开始看时为 null。 */
     val resumePositionMillis: Long? = null,
     val played: Boolean = false,
+    /** 用户收藏了它。 */
+    val favorite: Boolean = false,
     /** 剧集或季里还没看的集数。 */
     val unplayedCount: Int? = null,
     /** 竖版海报，2:3。 */

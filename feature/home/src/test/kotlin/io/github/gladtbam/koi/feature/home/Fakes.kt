@@ -58,6 +58,7 @@ class FakeMediaLibraryService : MediaLibraryService {
     var libraries: ServerResult<List<MediaLibrary>> = ServerResult.Success(listOf(movies, shows))
     var resume: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
     var nextUp: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+    var favorites: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
     val latest = mutableMapOf<String, ServerResult<List<MediaItem>>>()
 
     /** 请求过“最近添加”的媒体库。 */
@@ -66,6 +67,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun libraries(session: Session) = libraries
     override suspend fun resumeItems(session: Session, limit: Int) = resume
     override suspend fun nextUp(session: Session, limit: Int) = nextUp
+    override suspend fun favorites(session: Session, limit: Int) = favorites
+    override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
+        error("首页用不到")
+
+    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
+        error("首页用不到")
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> {
         latestRequested += library.id
         return latest[library.id] ?: ServerResult.Success(emptyList())

@@ -7,6 +7,16 @@
     <string name="detail_resume_from">从 %1$s 继续</string>
     <string name="detail_restart">从头播放</string>
     <string name="detail_go_to_series">前往剧集</string>
+    <string name="detail_favorite">收藏</string>
+    <string name="detail_unfavorite">取消收藏</string>
+    <string name="detail_mark_played">标记为已看</string>
+    <string name="detail_mark_unplayed">标记为未看</string>
+    <string name="detail_watched_status">观看状态</string>
+    <string name="detail_mark_series_played">整部剧标记为已看</string>
+    <string name="detail_mark_series_unplayed">整部剧标记为未看</string>
+    <string name="detail_mark_season_played">“%1$s”标记为已看</string>
+    <string name="detail_mark_season_unplayed">“%1$s”标记为未看</string>
+    <string name="detail_action_failed">没能保存到服务器，请稍后重试。</string>
     <string name="detail_play_episode">播放 %1$s</string>
     <string name="detail_resume_episode">继续 %1$s</string>
 

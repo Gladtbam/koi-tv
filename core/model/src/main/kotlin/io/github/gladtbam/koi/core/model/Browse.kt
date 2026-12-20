@@ -38,12 +38,13 @@ enum class PlayedFilter {
     PLAYED,
 }
 
-/** 媒体库页的筛选条件。[genreId] 为 null 时不按类型筛选。 */
+/** 媒体库页的筛选条件。[genreId] 为 null 时不按类型筛选；[favoritesOnly] 为 true 时只列收藏的。 */
 data class BrowseFilter(
     val played: PlayedFilter = PlayedFilter.ALL,
     val genreId: String? = null,
+    val favoritesOnly: Boolean = false,
 ) {
-    val isActive: Boolean get() = played != PlayedFilter.ALL || genreId != null
+    val isActive: Boolean get() = played != PlayedFilter.ALL || genreId != null || favoritesOnly
 }
 
 /** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */

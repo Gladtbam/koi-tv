@@ -122,6 +122,15 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = of(session).nextUp(session, limit)
 
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> =
+        of(session).favorites(session, limit)
+
+    override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
+        of(session).setFavorite(session, itemId, favorite)
+
+    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
+        of(session).setPlayed(session, itemId, played)
+
     override suspend fun browse(
         session: Session,
         parentId: String,

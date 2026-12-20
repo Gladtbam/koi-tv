@@ -14,7 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -175,6 +177,90 @@ class DetailViewModelTest {
         playbackEvents.onPlaybackStopped("movie")
 
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
+    }
+
+    // ---- 收藏和看过 ----
+
+    @Test
+    fun `收藏后马上显示，存下后在后台刷新`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+
+        // 服务器存下后再读到的是收藏了的
+        service.details["movie"] = ServerResult.Success(detail(movie.copy(favorite = true), listOf(version("4k"))))
+        viewModel.toggleFavorite()
+
+        assertEquals(listOf("movie" to true), service.favoriteRequests)
+        assertTrue(viewModel.playable().detail.item.favorite)
+        assertFalse(viewModel.actionFailed.value)
+        // 后台刷新过一次
+        assertEquals(listOf("movie", "movie"), prefetch.shown)
+    }
+
+    @Test
+    fun `没存上时改回来并提示`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        service.userDataResult = ServerResult.Failure(ServerError.UNREACHABLE)
+
+        viewModel.toggleFavorite()
+
+        assertFalse(viewModel.playable().detail.item.favorite)
+        assertTrue(viewModel.actionFailed.value)
+    }
+
+    @Test
+    fun `标记为看过时进度一起清掉`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        service.details["movie"] = ServerResult.Success(
+            detail(movie.copy(played = true, resumePositionMillis = null), listOf(version("4k"))),
+        )
+
+        viewModel.togglePlayed()
+
+        assertEquals(listOf("movie" to true), service.playedRequests)
+        val item = viewModel.playable().detail.item
+        assertTrue(item.played)
+        assertNull(item.resumePositionMillis)
+        assertEquals(0L, viewModel.playRequest(fromStart = false)?.startPositionMillis)
+    }
+
+    @Test
+    fun `剧集标记一季看过后刷新各季、单集和主按钮`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
+        service.nextUp = ServerResult.Success(episode("e1", seasonId = "s1"))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1"), episode("e2", "s1")))
+        val viewModel = viewModel("series")
+
+        service.seasons = ServerResult.Success(listOf(season("s1", 1).copy(played = true), season("s2", 2)))
+        service.nextUp = ServerResult.Success(episode("e3", seasonId = "s2"))
+        val played = listOf(episode("e1", "s1").copy(played = true), episode("e2", "s1").copy(played = true))
+        service.episodes["s1"] = ServerResult.Success(played)
+        viewModel.setPlayed("s1", played = true)
+
+        assertEquals(listOf("s1" to true), service.playedRequests)
+        val state = viewModel.series()
+        assertTrue(state.seasons.first().played)
+        assertEquals(EpisodeList.Loaded(played), state.episodes)
+        assertEquals("e3", state.playTarget?.id)
+        assertEquals("s1", state.selectedSeasonId)
+    }
+
+    @Test
+    fun `剧集标记为没看过、没有接下来的一集时，主按钮播放选中那季的第一集`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        service.nextUp = ServerResult.Success(episode("e2", seasonId = "s1"))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1"), episode("e2", "s1")))
+        val viewModel = viewModel("series")
+
+        service.nextUp = ServerResult.Success(null)
+        viewModel.setPlayed("series", played = false)
+
+        assertEquals(listOf("series" to false), service.playedRequests)
+        assertEquals("e1", viewModel.series().playTarget?.id)
     }
 
     // ---- 剧集 ----

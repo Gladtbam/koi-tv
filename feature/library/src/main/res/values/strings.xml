@@ -21,6 +21,8 @@
     <!-- A show counts as watched only when every episode is -->
     <string name="library_filter_unfinished">Not finished</string>
     <string name="library_filter_finished">Finished</string>
+    <string name="library_filter_favorites">Favorites</string>
+    <string name="library_filter_favorites_only">Favorites only</string>
     <string name="library_filter_genre">Genre</string>
     <string name="library_filter_genre_all">All genres</string>
     <string name="library_filter_genres_loading">Loading genres…</string>

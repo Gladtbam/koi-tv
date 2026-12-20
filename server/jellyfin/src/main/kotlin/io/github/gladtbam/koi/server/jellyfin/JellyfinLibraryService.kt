@@ -23,6 +23,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
+import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
@@ -70,6 +71,45 @@ internal class JellyfinLibraryService @Inject constructor(
         ).content
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
+
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            recursive = true,
+            includeItemTypes = FAVORITE_TYPES,
+            filters = listOf(ItemFilter.IS_FAVORITE),
+            sortBy = listOf(ItemSortBy.SORT_NAME),
+            sortOrder = listOf(SortOrder.ASCENDING),
+            limit = limit,
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val id = UUID.fromString(itemId)
+            if (favorite) {
+                api.userDataApi.markFavoriteItem(itemId = id, userId = session.userUuid)
+            } else {
+                api.userDataApi.unmarkFavoriteItem(itemId = id, userId = session.userUuid)
+            }
+            ServerResult.Success(Unit)
+        }
+
+    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val id = UUID.fromString(itemId)
+            if (played) {
+                api.userDataApi.markPlayedItem(itemId = id, userId = session.userUuid)
+            } else {
+                api.userDataApi.markUnplayedItem(itemId = id, userId = session.userUuid)
+            }
+            ServerResult.Success(Unit)
+        }
 
     override suspend fun browse(
         session: Session,
@@ -160,11 +200,14 @@ internal class JellyfinLibraryService @Inject constructor(
         return BrowseQuery(
             itemTypes = itemTypes,
             recursive = itemTypes != null,
-            filters = when (filter.played) {
-                PlayedFilter.ALL -> null
-                PlayedFilter.UNPLAYED -> listOf(ItemFilter.IS_UNPLAYED)
-                PlayedFilter.PLAYED -> listOf(ItemFilter.IS_PLAYED)
-            },
+            filters = listOfNotNull(
+                when (filter.played) {
+                    PlayedFilter.ALL -> null
+                    PlayedFilter.UNPLAYED -> ItemFilter.IS_UNPLAYED
+                    PlayedFilter.PLAYED -> ItemFilter.IS_PLAYED
+                },
+                ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly },
+            ).ifEmpty { null },
             genreIds = filter.genreId?.let { listOf(UUID.fromString(it)) },
             sortBy = sortBy,
             sortOrder = sortOrder,
@@ -392,6 +435,16 @@ internal class JellyfinLibraryService @Inject constructor(
 
         /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
         val CARD_IMAGE_TYPES = listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP)
+
+        /** 首页“收藏”一行列出的类型。 */
+        val FAVORITE_TYPES = listOf(
+            BaseItemKind.MOVIE,
+            BaseItemKind.SERIES,
+            BaseItemKind.EPISODE,
+            BaseItemKind.VIDEO,
+            BaseItemKind.MUSIC_VIDEO,
+            BaseItemKind.BOX_SET,
+        )
 
         /** 拼音首字母搜索的名称表里的类型，和 [search] 里除单集外的分类对应。 */
         val SEARCH_NAME_TYPES = listOf(

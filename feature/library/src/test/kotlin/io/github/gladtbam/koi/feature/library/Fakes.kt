@@ -119,6 +119,13 @@ class FakeMediaLibraryService : MediaLibraryService {
         return ServerResult.Success(genreList)
     }
 
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
+    override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
+        error("媒体库页用不到")
+
+    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
+        error("媒体库页用不到")
+
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("媒体库页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")

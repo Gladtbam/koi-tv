@@ -97,6 +97,8 @@ fun <T> ChoiceSettingRow(
 /**
  * 从右侧弹出的单选面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
  * 返回键收起，焦点回到打开它的那一行。
+ *
+ * 列的是要执行的几个操作（不是在几项里选一项）时，[showSelection] 设为 false，不画单选圆圈。
  */
 @Composable
 fun <T> ChoicePanel(
@@ -110,6 +112,7 @@ fun <T> ChoicePanel(
     optionDetail: @Composable (T) -> String? = { null },
     closeOnSelect: Boolean = true,
     dimBehind: Boolean = true,
+    showSelection: Boolean = true,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -175,6 +178,7 @@ fun <T> ChoicePanel(
                                     onSelect(option)
                                 },
                                 modifier = if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier,
+                                showRadio = showSelection,
                             )
                         }
                     }

@@ -37,7 +37,7 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 private val FilterPanelWidth = 400.dp
 
 /**
- * 右侧的筛选面板：看没看过和类型。选了马上生效，面板不收起，两项可以接着选；返回键收起。
+ * 右侧的筛选面板：看没看过、收藏和类型。选了马上生效，面板不收起，几项可以接着选；返回键收起。
  * 焦点留在面板里，不会移到后面的网格上。
  */
 @Composable
@@ -46,6 +46,7 @@ internal fun FilterPanel(
     filter: BrowseFilter,
     genres: List<Genre>?,
     onSelectPlayed: (PlayedFilter) -> Unit,
+    onSelectFavoritesOnly: (Boolean) -> Unit,
     onSelectGenre: (String?) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -79,6 +80,15 @@ internal fun FilterPanel(
                 selected = played == filter.played,
                 onClick = { onSelectPlayed(played) },
                 modifier = if (played == filter.played) Modifier.focusRequester(selectedFocus) else Modifier,
+            )
+        }
+        item(key = "favorites-title") { PanelTitle(stringResource(R.string.library_filter_favorites)) }
+        items(listOf(false, true), key = { "favorites/$it" }) { favoritesOnly ->
+            TrackListItem(
+                headline = stringResource(if (favoritesOnly) R.string.library_filter_favorites_only else R.string.library_filter_all),
+                supporting = null,
+                selected = favoritesOnly == filter.favoritesOnly,
+                onClick = { onSelectFavoritesOnly(favoritesOnly) },
             )
         }
         if (kind.hasGenreFilter) {

@@ -96,6 +96,7 @@ internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectPlayed: (PlayedFilter) -> Unit,
+    val onSelectFavoritesOnly: (Boolean) -> Unit,
     val onSelectGenre: (String?) -> Unit,
     val onClearFilter: () -> Unit,
     val onFilterPanelOpened: () -> Unit,
@@ -132,6 +133,7 @@ fun LibraryScreen(
             onItemClick = onItemClick,
             onSelectSort = viewModel::selectSort,
             onSelectPlayed = viewModel::selectPlayed,
+            onSelectFavoritesOnly = viewModel::selectFavoritesOnly,
             onSelectGenre = viewModel::selectGenre,
             onClearFilter = viewModel::clearFilter,
             onFilterPanelOpened = viewModel::onFilterPanelOpened,
@@ -268,6 +270,7 @@ internal fun LibraryScreenContent(
                     filter = uiState.filter,
                     genres = uiState.genres,
                     onSelectPlayed = actions.onSelectPlayed,
+                    onSelectFavoritesOnly = actions.onSelectFavoritesOnly,
                     onSelectGenre = actions.onSelectGenre,
                     onClose = ::closeFilter,
                     modifier = Modifier.align(Alignment.CenterEnd),
@@ -360,6 +363,7 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, genres: List<G
     if (!filter.isActive) return stringResource(R.string.library_filter)
     val parts = buildList {
         if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
+        if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
         filter.genreId?.let { id ->
             add(genres?.firstOrNull { it.id == id }?.name ?: stringResource(R.string.library_filter_genre))
         }
@@ -567,6 +571,7 @@ private fun LibraryPreview() {
                 onItemClick = {},
                 onSelectSort = {},
                 onSelectPlayed = {},
+                onSelectFavoritesOnly = {},
                 onSelectGenre = {},
                 onClearFilter = {},
                 onFilterPanelOpened = {},

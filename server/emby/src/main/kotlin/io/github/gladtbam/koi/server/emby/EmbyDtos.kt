@@ -116,6 +116,7 @@ internal data class UserDataDto(
     val playedPercentage: Double? = null,
     val played: Boolean? = null,
     val unplayedItemCount: Int? = null,
+    val isFavorite: Boolean? = null,
 )
 
 @Serializable

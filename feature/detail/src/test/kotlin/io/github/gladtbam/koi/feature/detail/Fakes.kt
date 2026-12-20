@@ -91,9 +91,25 @@ class FakeMediaLibraryService : MediaLibraryService {
     val episodes = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     val episodesRequested = mutableListOf<String>()
 
+    /** 收藏和标记看过的结果，以及收到的请求：(条目, 新的值)。 */
+    var userDataResult: ServerResult<Unit> = ServerResult.Success(Unit)
+    val favoriteRequests = mutableListOf<Pair<String, Boolean>>()
+    val playedRequests = mutableListOf<Pair<String, Boolean>>()
+
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+
+    override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> {
+        favoriteRequests += itemId to favorite
+        return userDataResult
+    }
+
+    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> {
+        playedRequests += itemId to played
+        return userDataResult
+    }
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         error("详情页用不到")
 

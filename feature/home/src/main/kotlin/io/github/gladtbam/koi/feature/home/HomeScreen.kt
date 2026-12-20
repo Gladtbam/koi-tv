@@ -121,6 +121,15 @@ private fun HomeRows(
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
     RestoreFocusEffect(focusMemory, rows) {
+        // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
+        val remembered = focusMemory.restoreKey
+        val gone = remembered != null && rows.none { row ->
+            row is HomeRow.Items && row.items.any { "${row.key}/${it.id}" == remembered }
+        }
+        if (gone) {
+            listState.scrollBackTo(0, 0)
+            return@RestoreFocusEffect
+        }
         val index = when (val key = anchor.entryKey) {
             null -> -1
             HEADER_KEY -> 0
@@ -277,6 +286,7 @@ private fun HomeHeader(userName: String, serverName: String) {
 private fun RowTitle.text(): String = when (this) {
     RowTitle.ContinueWatching -> stringResource(R.string.home_row_continue_watching)
     RowTitle.NextUp -> stringResource(R.string.home_row_next_up)
+    RowTitle.Favorites -> stringResource(R.string.home_row_favorites)
     is RowTitle.Latest -> stringResource(R.string.home_row_latest, libraryName)
 }
 

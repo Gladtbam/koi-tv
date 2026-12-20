@@ -8,6 +8,7 @@
     <!-- Rows -->
     <string name="home_row_continue_watching">Continue watching</string>
     <string name="home_row_next_up">Next up</string>
+    <string name="home_row_favorites">Favorites</string>
     <string name="home_row_latest">Recently added · %1$s</string>
 
     <!-- States -->

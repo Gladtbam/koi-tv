@@ -62,6 +62,7 @@ sealed interface HomeRow {
 sealed interface RowTitle {
     data object ContinueWatching : RowTitle
     data object NextUp : RowTitle
+    data object Favorites : RowTitle
     data class Latest(val libraryName: String) : RowTitle
 }
 
@@ -74,12 +75,11 @@ enum class CardStyle {
 }
 
 /**
- * 首页按顺序显示：继续观看、接下来、我的媒体库，以及每个视频库最近添加的内容。
- * “我的媒体库”只列 Koi 能浏览的媒体库，音乐、图书、照片这些不列。
+ * 首页按顺序显示：继续观看、接下来、收藏，以及每个视频库最近添加的内容。
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
- * 播放结束后在后台刷新，让“继续观看”和进度条跟上。
+ * 播放结束、收藏或标记看过以后在后台刷新，让“继续观看”、进度条和收藏跟上。
  */
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -98,7 +98,7 @@ class HomeViewModel @Inject constructor(
     init {
         refresh()
         viewModelScope.launch {
-            playbackEvents.playbackStopped.collect { refresh(quiet = true) }
+            playbackEvents.userDataChanged.collect { refresh(quiet = true) }
         }
     }
 
@@ -145,12 +145,14 @@ class HomeViewModel @Inject constructor(
         val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = async { libraryService.resumeItems(session, RESUME_LIMIT) }
         val nextUpCall = async { libraryService.nextUp(session, NEXT_UP_LIMIT) }
+        val favoritesCall = async { libraryService.favorites(session, FAVORITES_LIMIT) }
 
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
                 resumeCall.cancel()
                 nextUpCall.cancel()
+                favoritesCall.cancel()
                 return@coroutineScope if (result.error == ServerError.SESSION_EXPIRED) {
                     null
                 } else {
@@ -163,9 +165,10 @@ class HomeViewModel @Inject constructor(
         }
         val resume = resumeCall.await()
         val nextUp = nextUpCall.await()
+        val favorites = favoritesCall.await()
         val latest = latestCalls.map { (library, call) -> library to call.await() }
 
-        val results = listOf(resume, nextUp) + latest.map { it.second }
+        val results = listOf(resume, nextUp, favorites) + latest.map { it.second }
         if (results.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
             return@coroutineScope null
         }
@@ -174,6 +177,7 @@ class HomeViewModel @Inject constructor(
         val rows = buildList {
             addItemsRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, resume)
             addItemsRow("next-up", RowTitle.NextUp, CardStyle.THUMB, nextUp)
+            addItemsRow("favorites", RowTitle.Favorites, CardStyle.POSTER, favorites)
             for ((library, result) in latest) {
                 addItemsRow("latest-${library.id}", RowTitle.Latest(library.name), library.type.latestStyle, result)
             }
@@ -204,6 +208,7 @@ class HomeViewModel @Inject constructor(
     private companion object {
         const val RESUME_LIMIT = 12
         const val NEXT_UP_LIMIT = 12
+        const val FAVORITES_LIMIT = 24
         const val LATEST_LIMIT = 16
     }
 }

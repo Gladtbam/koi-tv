@@ -20,6 +20,8 @@
     <!-- 剧集看完所有集才算看过 -->
     <string name="library_filter_unfinished">未看完</string>
     <string name="library_filter_finished">已看完</string>
+    <string name="library_filter_favorites">收藏</string>
+    <string name="library_filter_favorites_only">只看收藏</string>
     <string name="library_filter_genre">类型</string>
     <string name="library_filter_genre_all">全部类型</string>
     <string name="library_filter_genres_loading">正在加载类型…</string>

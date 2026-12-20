@@ -35,6 +35,7 @@ class HomeViewModelTest {
     @Test
     fun `按固定顺序排列各行，空的行不显示`() = runTest {
         service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.favorites = ServerResult.Success(listOf(item("f1", MediaType.SERIES)))
         service.libraries = ServerResult.Success(listOf(movies, shows, music))
         service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
         service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
@@ -42,7 +43,7 @@ class HomeViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            listOf("resume", "latest-movies", "latest-shows"),
+            listOf("resume", "favorites", "latest-movies", "latest-shows"),
             viewModel.rows().map { it.key },
         )
         assertEquals("小明", viewModel.uiState.value.userName)

@@ -114,7 +114,7 @@ class LibraryViewModel @AssistedInject constructor(
         load()
         loadGenres()
         viewModelScope.launch {
-            playbackEvents.playbackStopped.collect { refreshQuietly() }
+            playbackEvents.userDataChanged.collect { refreshQuietly() }
         }
     }
 
@@ -129,6 +129,8 @@ class LibraryViewModel @AssistedInject constructor(
     fun selectPlayed(played: PlayedFilter) = setFilter(_uiState.value.filter.copy(played = played))
 
     /** [genreId] 为 null 时不按类型筛选。 */
+    fun selectFavoritesOnly(favoritesOnly: Boolean) = setFilter(_uiState.value.filter.copy(favoritesOnly = favoritesOnly))
+
     fun selectGenre(genreId: String?) = setFilter(_uiState.value.filter.copy(genreId = genreId))
 
     fun clearFilter() = setFilter(BrowseFilter())

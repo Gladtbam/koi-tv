@@ -59,6 +59,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
             ?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
         resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
         played = userData?.played == true,
+        favorite = userData?.isFavorite == true,
         unplayedCount = userData?.unplayedItemCount?.takeIf { type == BaseItemKind.SERIES || type == BaseItemKind.SEASON },
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
