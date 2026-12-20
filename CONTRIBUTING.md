@@ -129,7 +129,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
    git push origin v0.8.0
    ```
 
-3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。检查无误后在 GitHub 上手动发布。
+3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。没配仓库变量 `KOI_TELEMETRY_DSN` 时，工作流会给出警告，发布说明写明本版本的标准版尚未启用错误报告。检查无误后在 GitHub 上手动发布。
 
 两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 

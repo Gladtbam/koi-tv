@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       unsigned-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+      telemetry: ${{ steps.telemetry.outputs.enabled }}
     env:
       # 标准版错误报告发往的 GlitchTip 项目，在仓库变量中配置
       KOI_TELEMETRY_DSN: ${{ vars.KOI_TELEMETRY_DSN }}
@@ -31,6 +32,16 @@ jobs:
           if [ "v$version_name" != "$GITHUB_REF_NAME" ]; then
             echo "::error::标签 $GITHUB_REF_NAME 与 app/build.gradle.kts 中的 versionName（$version_name）不一致"
             exit 1
+          fi
+      # 没配 DSN 时标准版不含错误报告，和无遥测版一样，发布说明要照实写
+      - name: 检查是否启用错误报告
+        id: telemetry
+        run: |
+          if [ -n "$KOI_TELEMETRY_DSN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::未配置仓库变量 KOI_TELEMETRY_DSN，本版本的标准版不含错误报告"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-java@v6
         with:
@@ -105,8 +116,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: ${{ steps.name.outputs.prefix }}
+          TELEMETRY: ${{ needs.build.outputs.telemetry }}
         run: |
           sha256sum "$PREFIX"-*.apk > SHA256SUMS
+          if [ "$TELEMETRY" = "true" ]; then
+            editions="文件名带 \`no-telemetry\` 的是无遥测版：不含错误报告功能，不向开发者发送任何数据，其他功能相同。标准版的错误报告默认关闭，第一次打开时询问，详见[隐私政策](https://github.com/Gladtbam/koi-tv/blob/main/docs/legal/privacy.zh.md)。两种版本可以互相覆盖安装。"
+          else
+            editions="文件名带 \`no-telemetry\` 的是无遥测版，不含错误报告功能。本版本的标准版尚未启用错误报告，两种版本功能相同，都不向开发者发送任何数据。两种版本可以互相覆盖安装。"
+          fi
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           | 文件 | 适用设备 |
           | --- | --- |
@@ -114,7 +131,7 @@ jobs:
           | \`$PREFIX-armeabi-v7a.apk\` | 32 位系统的电视和盒子（多数中低端盒子） |
           | \`$PREFIX-universal.apk\` | 不确定系统位数时使用，同时包含 32 位和 64 位 |
 
-          文件名带 \`no-telemetry\` 的是无遥测版：不含错误报告功能，不向开发者发送任何数据，其他功能相同。标准版的错误报告默认关闭，第一次打开时询问，详见[隐私政策](https://github.com/Gladtbam/koi-tv/blob/main/docs/legal/privacy.zh.md)。两种版本可以互相覆盖安装。
+          $editions
 
           EOF
           gh release create "$GITHUB_REF_NAME" "$PREFIX"-*.apk SHA256SUMS "$FFMPEG_SOURCE" \
