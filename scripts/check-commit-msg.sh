@@ -34,9 +34,9 @@ fail("标题为空") unless length $header;
 fail("标题超过 72 个字符") if length($header) > 72;
 
 $header =~ /^(?:$types)(?:\([a-z0-9][a-z0-9\/-]*\))?!?: (\S.*)$/
-    or fail("格式不对，或类型不在允许范围内（类型、范围要小写，冒号后加一个空格）");
+    or fail("格式错误，或类型不在允许范围内（类型和范围须为小写，冒号后须有一个空格）");
 
 my $description = $1;
-fail("描述需要使用中文") unless $description =~ /\p{Han}/;
-fail("描述末尾不加句号") if $description =~ /[。．.]$/;
+fail("描述须使用中文") unless $description =~ /\p{Han}/;
+fail("描述末尾不应有句号") if $description =~ /[。．.]$/;
 ' "$header"

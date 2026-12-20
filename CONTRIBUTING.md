@@ -39,8 +39,8 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `koi.signing.keyAlias` | `KOI_SIGNING_KEY_ALIAS` | 可选，默认 `koi` |
 | `koi.signing.keyPassword` | `KOI_SIGNING_KEY_PASSWORD` | 可选，默认和密钥库密码相同（PKCS12 密钥库就是这样） |
 
-- 一项都没配时，正式版照常构建，但不签名，输出 `app-release-unsigned.apk`。CI 就是这种情况。
-- 配了密钥库路径和密码时，输出签好名的 `app-release.apk`。
+- 一项都没配时，正式版照常构建，但不签名，输出 `app-<ABI>-release-unsigned.apk`。CI 就是这种情况。
+- 配了密钥库路径和密码时，输出签好名的 `app-<ABI>-release.apk`。
 - 只配了一部分，或者密钥库文件不存在时，构建直接报错，免得打出没签名的包还以为签过了。
 
 `local.properties` 和 `*.jks` 都已被 `.gitignore` 排除，但密码是明文存在 `local.properties` 里的；不想这样的话就只用环境变量。
@@ -48,27 +48,41 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 检查签名用的证书：
 
 ```bash
-"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
+
+## 版本号和安装包
+
+版本号只在 `app/build.gradle.kts` 的 `versionName` 里改，格式是 `主.次.修订`，比如 `0.8.0`。`versionCode` 由它算出：`(主 × 10000 + 次 × 100 + 修订) × 10`，个位按 ABI 区分。
+
+每次构建按 ABI 输出三个安装包：
+
+| 安装包 | 原生库 | `versionCode` 个位 | 适用设备 |
+| --- | --- | --- | --- |
+| `armeabi-v7a` | 32 位 | 1 | 32 位系统的电视和盒子（多数中低端盒子） |
+| `arm64-v8a` | 64 位 | 2 | 64 位系统的电视和盒子 |
+| `universal` | 32 位 + 64 位 | 0 | 不确定系统位数时使用 |
+
+同一版本里 64 位包的 `versionCode` 最大，装了 32 位包或通用包的设备可以直接覆盖安装 64 位包，反过来则不行。不打包 x86 的原生库。
 
 ## 下载 CI 构建和发版
 
-每次推到 `main`，CI 跑完检查后会给正式版签名，作为构建产物上传，保留 30 天：在 GitHub 的 Actions 页面打开那次运行，下载 `koi-<versionName>-<提交>`（需要登录 GitHub）。它和正式发布的版本用同一个签名，可以直接覆盖安装。PR 的构建不签名，也不上传。
+每次推送到 `main`，CI 完成检查后为正式版签名，把三个安装包分别作为构建产物发布，保留 30 天：在 GitHub 的 Actions 页面打开该次运行，下载 `koi-<versionName>-<提交>-<ABI>`（需要登录 GitHub）。它们和正式发布的版本使用同一签名，可以直接覆盖安装。未签名的安装包只在签名任务之间传递，签名完成后即删除；PR 的构建不签名，也不发布安装包。
 
-正式发版由 `.github/workflows/release.yml` 完成，推 `v*` 标签时触发：
+正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
-1. 在 `app/build.gradle.kts` 里改好 `versionCode`（加一）和 `versionName`，提交到 `main`。
-2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.1.0"` 对应 `v0.1.0`，对不上时工作流会直接失败。
+1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`。
+2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.8.0"` 对应 `v0.8.0`，不一致时工作流直接失败。
 
    ```bash
-   git tag -s v0.1.0 -m "Koi v0.1.0"
+   git tag -s v0.8.0 -m "Koi v0.8.0"
    ```
 
    ```bash
-   git push origin v0.1.0
+   git push origin v0.8.0
    ```
 
-3. 工作流构建正式版、签名、核对签名证书的指纹，然后建一个 Release 草稿，附上 `koi-v0.1.0.apk` 和它的 SHA-256。检查无误后在 GitHub 上手动发布。
+3. 工作流构建正式版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。检查无误后在 GitHub 上手动发布。
 
 两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 

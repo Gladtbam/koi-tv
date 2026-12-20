@@ -418,7 +418,7 @@ private fun SettingsPreview() {
                     AccountItem("s/2", "小红", "家里的服务器", "http://192.168.1.10:8096", ServerType.JELLYFIN, "12.4.0", false),
                 ),
             ),
-            appVersion = "0.1.0",
+            appVersion = "0.8.0",
             appLanguage = AppLanguage.SYSTEM,
             onAppLanguageChange = {},
             onSwitchAccount = {},

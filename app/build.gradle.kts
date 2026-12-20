@@ -1,3 +1,4 @@
+import com.android.build.api.variant.FilterConfiguration
 import java.util.Properties
 
 plugins {
@@ -5,6 +6,23 @@ plugins {
     alias(libs.plugins.koi.android.compose)
     alias(libs.plugins.koi.hilt)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/** 打包的 ABI 和它在 versionCode 个位上的编号。 */
+val KOI_ABIS = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
+
+/**
+ * 由 versionName 算出 versionCode：主.次.修订 → (主 × 10000 + 次 × 100 + 修订) × 10，
+ * 个位留给 ABI。比如 0.8.0 → 8000，0.8.1 → 8010，1.0.0 → 100000。
+ */
+fun versionCodeOf(versionName: String): Int {
+    val parts = versionName.split(".")
+    val (major, minor, patch) = parts.map { it.toIntOrNull() }
+    require(parts.size == 3 && major != null && minor != null && patch != null) {
+        "versionName 必须是 主.次.修订 三段数字：$versionName"
+    }
+    require(minor < 100 && patch < 100) { "次版本号和修订号都要小于 100：$versionName" }
+    return (major * 10_000 + minor * 100 + patch) * 10
 }
 
 /** 正式版的签名信息，见 CONTRIBUTING.md 的「正式版签名」。 */
@@ -49,12 +67,24 @@ android {
 
     defaultConfig {
         applicationId = "io.github.gladtbam.koi"
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        // 发版只改 versionName，versionCode 由它算出，见文件末尾的 versionCodeOf
+        versionName = "0.8.0"
+        versionCode = versionCodeOf(versionName!!)
 
-        // 电视盒子只有 ARM，很多低端盒子还是 32 位系统；不打包 x86 的原生库
+        // 依赖里有 x86 的原生库（libass），电视盒子用不到，不打包
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            abiFilters += KOI_ABIS.keys
+        }
+    }
+
+    // 电视盒子只有 ARM，很多低端盒子还是 32 位系统。按 ABI 分别打包：
+    // 32 位（armeabi-v7a）、64 位（arm64-v8a），再加一个两者都含的通用包
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*KOI_ABIS.keys.toTypedArray())
+            isUniversalApk = true
         }
     }
 
@@ -88,6 +118,19 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+// 每个 ABI 的包 versionCode 个位不同：通用包为 0，32 位为 1，64 位为 2。
+// 同一版本里 64 位最高，装了 32 位或通用包的设备可以直接覆盖安装 64 位的包
+androidComponents {
+    onVariants { variant ->
+        val baseVersionCode = checkNotNull(android.defaultConfig.versionCode)
+        variant.outputs.forEach { output ->
+            val abi = output.filters.firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
+            val offset = if (abi == null) 0 else KOI_ABIS[abi] ?: throw GradleException("未知的 ABI：$abi")
+            output.versionCode.set(baseVersionCode + offset)
         }
     }
 }

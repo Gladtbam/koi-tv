@@ -14,14 +14,14 @@ concurrency:
 
 jobs:
   commit-messages:
-    name: 提交信息检查
+    name: 提交信息校验
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: 逐个检查 PR 中的提交
+      - name: 校验 PR 中的每个提交
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -39,6 +39,8 @@ jobs:
   build:
     name: 构建与测试
     runs-on: ubuntu-latest
+    outputs:
+      unsigned-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -46,25 +48,31 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: 构建调试版和正式版、单元测试、Lint
+      - name: 构建、单元测试与 Lint
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
-      - name: 交出未签名的正式版
+      # 未签名的 APK 只用于传给签名任务，签名完成后即删除，不作为构建产物发布
+      - name: 暂存未签名的正式版
+        id: unsigned
         if: github.event_name == 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: unsigned-apk
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: unsigned-apks
+          path: app/build/outputs/apk/release/*-release-unsigned.apk
           if-no-files-found: error
           retention-days: 1
 
-  # 推到 main 时给正式版签名，作为构建产物供下载安装。签名密钥在 release 环境里，
-  # 这个环境只允许 main 分支和 v* 标签使用，PR 拿不到；这个任务也不跑 Gradle，密钥只交给 apksigner。
+  # 推送到 main 时为正式版签名，按 32 位、64 位和通用三种 APK 分别作为构建产物发布。
+  # 签名密钥保存在 release 环境中，该环境只允许 main 分支和 v* 标签使用，PR 无法访问；
+  # 此任务不运行 Gradle，密钥只交给 apksigner。
   apk:
-    name: 签名的正式版
+    name: 签名正式版
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: read
+      actions: write # 签名完成后删除暂存的未签名 APK
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -73,22 +81,57 @@ jobs:
           java-version: 21
       - uses: actions/download-artifact@v8
         with:
-          name: unsigned-apk
+          name: unsigned-apks
           path: ${{ runner.temp }}/unsigned
-      - name: 定下文件名
+      - name: 确定文件名
         id: name
         run: |
           version_name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
-          echo "value=koi-$version_name-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/sign-apk
+          echo "prefix=koi-$version_name-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: 签名 32 位 APK（armeabi-v7a）
+        uses: ./.github/actions/sign-apk
         with:
-          unsigned-apk: ${{ runner.temp }}/unsigned/app-release-unsigned.apk
-          output: ${{ steps.name.outputs.value }}.apk
+          unsigned-apk: ${{ runner.temp }}/unsigned/app-armeabi-v7a-release-unsigned.apk
+          output: ${{ steps.name.outputs.prefix }}-armeabi-v7a.apk
           keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
-      - uses: actions/upload-artifact@v7
+      - name: 签名 64 位 APK（arm64-v8a）
+        uses: ./.github/actions/sign-apk
         with:
-          name: ${{ steps.name.outputs.value }}
-          path: ${{ steps.name.outputs.value }}.apk
+          unsigned-apk: ${{ runner.temp }}/unsigned/app-arm64-v8a-release-unsigned.apk
+          output: ${{ steps.name.outputs.prefix }}-arm64-v8a.apk
+          keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
+      - name: 签名通用 APK（32 位 + 64 位）
+        uses: ./.github/actions/sign-apk
+        with:
+          unsigned-apk: ${{ runner.temp }}/unsigned/app-universal-release-unsigned.apk
+          output: ${{ steps.name.outputs.prefix }}-universal.apk
+          keystore-base64: ${{ secrets.KOI_SIGNING_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.KOI_SIGNING_STORE_PASSWORD }}
+      - name: 发布 32 位 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.prefix }}-armeabi-v7a
+          path: ${{ steps.name.outputs.prefix }}-armeabi-v7a.apk
           if-no-files-found: error
           retention-days: 30
+      - name: 发布 64 位 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.prefix }}-arm64-v8a
+          path: ${{ steps.name.outputs.prefix }}-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: 发布通用 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.prefix }}-universal
+          path: ${{ steps.name.outputs.prefix }}-universal.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: 删除暂存的未签名 APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.unsigned-artifact-id }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
