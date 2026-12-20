@@ -154,6 +154,7 @@ private fun MediaStream.toVideoStream() = VideoStream(
     bitDepth = bitDepth,
     frameRate = realFrameRate,
     dynamicRange = videoRangeType.toDynamicRange(),
+    interlaced = isInterlaced,
 )
 
 private fun MediaStream.toAudioTrack() = AudioTrack(

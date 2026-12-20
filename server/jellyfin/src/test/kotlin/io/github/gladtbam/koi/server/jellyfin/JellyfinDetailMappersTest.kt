@@ -34,6 +34,7 @@ class JellyfinDetailMappersTest {
         isDefault: Boolean = false,
         isExternal: Boolean = false,
         videoRangeType: VideoRangeType? = null,
+        isInterlaced: Boolean = false,
     ) = MediaStream(
         type = type,
         index = index,
@@ -45,7 +46,7 @@ class JellyfinDetailMappersTest {
         isHearingImpaired = false,
         isOriginal = false,
         isExternal = isExternal,
-        isInterlaced = false,
+        isInterlaced = isInterlaced,
         isTextSubtitleStream = type == MediaStreamType.SUBTITLE,
         supportsExternalStream = false,
         width = 3840.takeIf { type == MediaStreamType.VIDEO },
@@ -78,7 +79,7 @@ class JellyfinDetailMappersTest {
         hasSegments = false,
         transcodingSubProtocol = MediaStreamProtocol.HTTP,
         mediaStreams = listOf(
-            stream(MediaStreamType.VIDEO, 0, codec = "hevc", videoRangeType = VideoRangeType.DOVI_WITH_HDR10),
+            stream(MediaStreamType.VIDEO, 0, codec = "hevc", videoRangeType = VideoRangeType.DOVI_WITH_HDR10, isInterlaced = true),
             stream(MediaStreamType.AUDIO, 1, codec = "truehd", language = "jpn", isDefault = true),
             stream(MediaStreamType.AUDIO, 2, codec = "aac", language = "und"),
             stream(MediaStreamType.SUBTITLE, 3, codec = "ass", language = "chi", title = "简体中文"),
@@ -95,6 +96,7 @@ class JellyfinDetailMappersTest {
         assertEquals("source-1", version.id)
         assertEquals(DynamicRange.DOLBY_VISION_HDR10, version.video?.dynamicRange)
         assertEquals(10, version.video?.bitDepth)
+        assertEquals(true, version.video?.interlaced)
         assertEquals(listOf(1, 2), version.audioTracks.map { it.index })
         assertEquals(listOf(3, 4), version.subtitleTracks.map { it.index })
         assertEquals(1, version.defaultAudioIndex)

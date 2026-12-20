@@ -76,7 +76,7 @@
     <string name="licenses_load_error">Can\'t read this license text.</string>
     <string name="licenses_note_libass_android">FreeType, HarfBuzz, GNU FriBidi, Fontconfig, Expat and libunibreak are all built into libass.so from libass-android. Their source code and build scripts are in the libass-android repository.</string>
     <string name="licenses_note_freetype" translatable="false">Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.</string>
-    <string name="licenses_note_ffmpeg">FFmpeg 9.1, unmodified source, built under the LGPL (no GPL parts enabled) and statically linked into libffmpegJNI.so. Source code is at ffmpeg.org; the build script is player/ffmpeg/build-ffmpeg.sh in the Koi repository.</string>
+    <string name="licenses_note_ffmpeg">FFmpeg 9.1, unmodified source, built under the LGPL (no GPL parts enabled) and statically linked into libffmpegJNI.so. Source code is at ffmpeg.org; the build script is player/ffmpeg/build-ffmpeg.sh in the Koi repository. Includes unmodified code from libjpeg: this software is based in part on the work of the Independent JPEG Group.</string>
     <string name="licenses_note_lgpl3">LGPL-3.0 adds permissions on top of GPL-3.0. The full GPL-3.0 text is under \"Koi\".</string>
     <string name="licenses_note_public_suffix">The Public Suffix List shipped with OkHttp.</string>
 

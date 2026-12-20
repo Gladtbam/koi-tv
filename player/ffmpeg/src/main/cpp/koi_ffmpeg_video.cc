@@ -43,7 +43,8 @@ const int kInfoColorspace = 3;
 const int kInfoColorRange = 4;
 const int kInfoSarNum = 5;
 const int kInfoSarDen = 6;
-const int kInfoSize = 7;
+const int kInfoReorderDelay = 7;
+const int kInfoSize = 8;
 
 struct VideoDecoder {
     AVCodecContext* context = nullptr;
@@ -181,13 +182,15 @@ JNIEXPORT jlong JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDec
 }
 
 JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeSendPacket(
-        JNIEnv* env, jobject, jlong handle, jobject data, jint size, jlong timeUs, jboolean keyFrame) {
+        JNIEnv* env, jobject, jlong handle, jobject data, jint size, jlong timeUs, jboolean keyFrame,
+        jboolean decodeOrder) {
     VideoDecoder* decoder = toDecoder(handle);
     AVPacket* packet = decoder->packet;
     packet->data = static_cast<uint8_t*>(env->GetDirectBufferAddress(data));
     packet->size = size;
-    packet->pts = timeUs;
-    packet->dts = AV_NOPTS_VALUE;
+    // 解码顺序的时间（MKV 的 VfW 模式、AVI）当成 DTS 送，见 FrameTimestamps.kt
+    packet->pts = decodeOrder ? AV_NOPTS_VALUE : timeUs;
+    packet->dts = decodeOrder ? timeUs : AV_NOPTS_VALUE;
     packet->flags = keyFrame ? AV_PKT_FLAG_KEY : 0;
     // 这个 packet 不是引用计数的，FFmpeg 会自己复制一份数据，送完缓冲区就能还给播放器
     const int result = avcodec_send_packet(decoder->context, packet);
@@ -238,6 +241,7 @@ JNIEXPORT jint JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDeco
     values[kInfoColorRange] = jpegFormat ? AVCOL_RANGE_JPEG : frame->color_range;
     values[kInfoSarNum] = frame->sample_aspect_ratio.num;
     values[kInfoSarDen] = frame->sample_aspect_ratio.den;
+    values[kInfoReorderDelay] = decoder->context->has_b_frames;
     env->SetLongArrayRegion(info, 0, kInfoSize, values);
     return kResultOk;
 }
@@ -283,6 +287,14 @@ JNIEXPORT void JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDeco
 JNIEXPORT void JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeRelease(
         JNIEnv*, jobject, jlong handle) {
     destroy(toDecoder(handle));
+}
+
+JNIEXPORT jboolean JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeHasDecoder(
+        JNIEnv* env, jclass, jstring codecName) {
+    const char* name = env->GetStringUTFChars(codecName, nullptr);
+    const bool found = avcodec_find_decoder_by_name(name) != nullptr;
+    env->ReleaseStringUTFChars(codecName, name);
+    return found ? JNI_TRUE : JNI_FALSE;
 }
 
 // 让 Surface 的缓冲区和视频帧一样大，GL 按 1:1 画，缩放交给系统合成器。传 0 恢复默认大小。

@@ -26,11 +26,12 @@ Noto Sans CJK 的 OFL 原文在 core:fonts 的 `assets/fonts/NotoSansCJK-LICENSE
 原生库的提交是 libass-android `v0.6.0-rc01` 引用的 peerless2012/libass-cmake（`bb90da1`）里各子模块的版本。
 FreeType 许可要求在文档里注明使用了 FreeType，这句话放在 FreeType 一项的说明里，年份按所用版本发布的年份写。
 
-FFmpeg 里 `libavcodec/jfdctfst.c`、`jfdctint_template.c`、`jrevdct.c` 来自 libjpeg，用到它们就要在文档里注明 IJG。
-现在编了音频解码器和 H.264 解码器，这三个文件虽然编进了 `libavcodec.a`，但没有链接进 `libffmpegJNI.so`
-（加入 H.264 后查过两个架构的正式版）。增加解码器（尤其是视频解码器）后，用 NDK 的 `llvm-nm` 查一遍
+FFmpeg 里 `libavcodec/jfdctfst.c`、`jfdctint_template.c`、`jrevdct.c` 来自 libjpeg，用到它们就要在文档里注明 IJG，
+改动过的还要写明改了什么（Koi 不改 FFmpeg 的源码）。加入 VC-1、MPEG-2、MPEG-4 解码器后，`jrevdct.c`
+（`ff_j_rev_dct`）链接进了 `libffmpegJNI.so`，所以 FFmpeg 一项的说明里写了 IJG 的署名；两个 `jfdct` 文件是编码用的，
+没有链接进去（两个架构的调试版、正式版都查过）。以后增减解码器，用 NDK 的 `llvm-nm` 查一遍
 `player/ffmpeg/build/intermediates/cxx/*/*/obj/*/libffmpegJNI.so` 里有没有 `ff_j_rev_dct`、`ff_jpeg_fdct_islow`、`ff_fdct_ifast`，
-有的话要在 FFmpeg 一项的说明里加上 IJG 的署名。
+按结果加上或去掉这句署名。
 
 ## 依赖变了以后
 

@@ -44,7 +44,11 @@ Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Ko
 
 - `src/main/cpp/koi_ffmpeg_video.cc`：调用 FFmpeg 的送包、取帧接口，把解出的画面转成 8 位 YUV（高位深加有序抖动）；
 - `src/main/kotlin/…/FfmpegVideoDecoder.kt`、`FfmpegVideoRenderer.kt`、`VideoGlPresenter.kt`、`YuvColor.kt`：
-  解码线程、渲染器和 OpenGL 显示。
+  解码线程、渲染器和 OpenGL 显示；
+- `src/main/kotlin/…/FrameTimestamps.kt`：给解出的帧定显示时间。MKV 的 VfW 兼容模式（MKV 里的 VC-1）和 AVI
+  给的是解码顺序的时间，按 FFmpeg 读 MKV 的做法当成解码时间送进去，再减掉解码器压着的帧数。
+
+软解的格式是 H.264、VC-1、MPEG-2、MPEG-4 Part 2（`build-ffmpeg.sh` 的 `VIDEO_DECODERS`），设备的解码器解不了时才用。
 
 它们用到 Media3 的 `DecoderVideoRenderer`、`VideoFrameReleaseHelper` 等接口，升级 Media3 时要对照这些类的变化，
 尤其是 `DecoderVideoRenderer` 交出帧的时机（1.11.1 是离上屏 30 毫秒，`FfmpegVideoRenderer` 按这个数提前交帧）。

@@ -90,6 +90,8 @@ data class VideoStream(
     val bitDepth: Int?,
     val frameRate: Float?,
     val dynamicRange: DynamicRange,
+    /** 隔行扫描。Koi 的软解不反交错，这种片子设备解不了时交给服务器转码。 */
+    val interlaced: Boolean = false,
 )
 
 /** 视频的动态范围。杜比视界带兼容层时记下兼容层，播放不了杜比视界的设备可以退回兼容层。 */

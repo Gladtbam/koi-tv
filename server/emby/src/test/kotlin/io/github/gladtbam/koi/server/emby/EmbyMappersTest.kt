@@ -28,7 +28,7 @@ class EmbyMappersTest {
            "DefaultAudioStreamIndex":1,"DefaultSubtitleStreamIndex":-1,
            "MediaStreams":[
              {"Index":0,"Type":"Video","Codec":"hevc","Profile":"Main 10","Width":1920,"Height":1080,"BitDepth":10,
-              "RealFrameRate":23.976,"VideoRange":"SDR","ExtendedVideoType":"None"},
+              "RealFrameRate":23.976,"VideoRange":"SDR","ExtendedVideoType":"None","IsInterlaced":true},
              {"Index":1,"Type":"Audio","Codec":"aac","Language":"jpn","Channels":2,"IsDefault":true},
              {"Index":2,"Type":"Subtitle","Codec":"ass","Language":"chi","Title":"[桜都字幕组] Simplified Chinese"},
              {"Index":4,"Type":"Attachment","Codec":"ttf","Path":"0R1PFAIO.RQUC3IMT.ttf","MimeType":"font/ttf"}]}],
@@ -71,6 +71,7 @@ class EmbyMappersTest {
         assertEquals(10, version.video?.bitDepth)
         assertEquals(23.976f, version.video!!.frameRate!!, 0.001f)
         assertEquals(DynamicRange.SDR, version.video?.dynamicRange)
+        assertEquals(true, version.video?.interlaced)
         assertEquals(1, version.defaultAudioIndex)
         assertNull(version.defaultSubtitleIndex)
         assertEquals(listOf(2), version.subtitleTracks.map { it.index })

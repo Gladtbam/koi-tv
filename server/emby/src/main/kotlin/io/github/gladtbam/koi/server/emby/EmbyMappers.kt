@@ -211,6 +211,7 @@ private fun MediaStreamDto.toVideoStream() = VideoStream(
     bitDepth = bitDepth,
     frameRate = realFrameRate ?: averageFrameRate,
     dynamicRange = dynamicRange(videoRange, extendedVideoType, extendedVideoSubType),
+    interlaced = isInterlaced,
 )
 
 private fun MediaStreamDto.toAudioTrack() = AudioTrack(

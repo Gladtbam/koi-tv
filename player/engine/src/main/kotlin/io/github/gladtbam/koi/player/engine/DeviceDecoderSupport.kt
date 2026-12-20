@@ -7,11 +7,13 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
 import java.util.Locale
 
 /**
  * 按设备的 MediaCodec 解码器和 Koi 的 FFmpeg 判断能不能解码。和播放器选解码器的规则一致：
- * 视频先找硬解，H.264 硬解不了时用 FFmpeg；音频除了 PCM 都能用 FFmpeg 或设备解码器。
+ * 视频先找设备的解码器，H.264、VC-1、MPEG-2、MPEG-4 设备解不了时用 FFmpeg 软解；
+ * 音频除了 PCM 都能用 FFmpeg 或设备解码器。
  *
  * 第一次查询要读系统的解码器列表，几十到上百毫秒，不要在主线程调用。
  */
@@ -28,7 +30,7 @@ internal class DeviceDecoderSupport : DecoderSupport {
         }
         val profiles = requiredProfiles(mimeType, video) ?: return false
         if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return true
-        return mimeType == MimeTypes.VIDEO_H264 && ffmpegCanDecode(width, height, frameRate)
+        return ffmpegCanDecode(mimeType, video.interlaced, width, height, frameRate, FfmpegVideoRenderer::supportsMimeType)
     }
 
     override fun canDecodeAudio(codec: String?): Boolean {
@@ -97,12 +99,22 @@ internal class DeviceDecoderSupport : DecoderSupport {
     private fun MediaCodecInfo.supportsSize(width: Int, height: Int, frameRate: Double): Boolean =
         width <= 0 || height <= 0 || isVideoSizeAndRateSupported(width, height, frameRate)
 
-    /** FFmpeg 软解 H.264（主要是 Hi10P）：1080p30 以内，再大中低端设备的 CPU 解不动。 */
-    private fun ffmpegCanDecode(width: Int, height: Int, frameRate: Double): Boolean =
-        FfmpegLibrary.supportsFormat(MimeTypes.VIDEO_H264) &&
-            width.toLong() * height * frameRate <= FFMPEG_MAX_PIXEL_RATE
-
     internal companion object {
+        /**
+         * FFmpeg 能不能软解：1080p30 以内，再大中低端设备的 CPU 解不动。
+         * 隔行扫描的不软解：Koi 不反交错，画面会有横纹；交给服务器转码时服务器会反交错。
+         */
+        fun ffmpegCanDecode(
+            mimeType: String,
+            interlaced: Boolean,
+            width: Int,
+            height: Int,
+            frameRate: Double,
+            ffmpegSupports: (String) -> Boolean,
+        ): Boolean = !interlaced &&
+            width.toLong() * height * frameRate <= FFMPEG_MAX_PIXEL_RATE &&
+            ffmpegSupports(mimeType)
+
         const val DEFAULT_FRAME_RATE = 24.0
         const val SOFTWARE_MAX_PIXELS = 1280L * 720
         const val FFMPEG_MAX_PIXEL_RATE = 1920.0 * 1088 * 30

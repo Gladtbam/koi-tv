@@ -139,6 +139,7 @@ internal data class MediaStreamDto(
     val extendedVideoType: String? = null,
     /** 杜比视界时是 DoviProfile81 这样的配置，后两位是 Profile 和兼容层。 */
     val extendedVideoSubType: String? = null,
+    val isInterlaced: Boolean = false,
     val channels: Int? = null,
     val isDefault: Boolean = false,
     val isForced: Boolean = false,

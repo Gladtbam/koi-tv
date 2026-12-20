@@ -14,8 +14,9 @@ FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 # 名字要和 FfmpegLibrary.getCodecName 对上。
 # 音频：不能透传、设备也解不了（没有解码器或超出它的能力）时由 FFmpeg 软解。
 AUDIO_DECODERS=(aac ac3 eac3 dca truehd mlp flac alac opus vorbis mp3)
-# 视频：设备的解码器解不了时（主要是 H.264 High 10，也就是 Hi10P）由 FFmpeg 软解。
-VIDEO_DECODERS=(h264)
+# 视频：设备的解码器解不了时由 FFmpeg 软解。H.264 主要是 High 10（Hi10P）；
+# VC-1（蓝光）、MPEG-2（DVD、电视录像）、MPEG-4 Part 2（老的 AVI）是不少盒子没有硬解的格式。
+VIDEO_DECODERS=(h264 vc1 mpeg2video mpeg4)
 DECODERS=("${AUDIO_DECODERS[@]}" "${VIDEO_DECODERS[@]}")
 
 ABIS=(armeabi-v7a arm64-v8a)

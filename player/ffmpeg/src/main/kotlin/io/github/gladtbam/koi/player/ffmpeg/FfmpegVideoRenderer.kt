@@ -12,7 +12,6 @@ import androidx.media3.decoder.Decoder
 import androidx.media3.decoder.DecoderException
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.decoder.VideoDecoderOutputBuffer
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
@@ -66,10 +65,7 @@ class FfmpegVideoRenderer(
     override fun supportsFormat(format: Format): Int {
         val mimeType = format.sampleMimeType
         if (!MimeTypes.isVideo(mimeType)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
-        if (FfmpegVideoDecoder.codecNameOf(mimeType) == null ||
-            !FfmpegLibrary.isAvailable() ||
-            !FfmpegLibrary.supportsFormat(checkNotNull(mimeType))
-        ) {
+        if (!FfmpegVideoDecoder.isSupported(mimeType)) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
         }
         if (format.cryptoType != C.CRYPTO_TYPE_NONE) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_DRM)
@@ -217,11 +213,14 @@ class FfmpegVideoRenderer(
         super.onRelease()
     }
 
-    private companion object {
+    companion object {
+        /** Koi 编进 FFmpeg 的解码器能不能软解这种视频。 */
+        fun supportsMimeType(mimeType: String?): Boolean = FfmpegVideoDecoder.isSupported(mimeType)
+
         // FFmpeg 按帧并行的线程数，超过 8 个核也不再多开
-        const val MAX_THREADS = 8
+        private const val MAX_THREADS = 8
 
         // 比父类早多少把帧交出来，见类说明
-        const val HANDOFF_LEAD_US = 30_000L
+        private const val HANDOFF_LEAD_US = 30_000L
     }
 }

@@ -44,6 +44,9 @@ internal class FfmpegVideoDecoder(
 ) : Decoder<DecoderInputBuffer, FfmpegVideoOutputBuffer, FfmpegVideoDecoderException> {
 
     private val codecName = checkNotNull(codecNameOf(format.sampleMimeType)) { "Unsupported ${format.sampleMimeType}" }
+
+    /** 只在解码线程上用。 */
+    private val timestamps = FrameTimestamps(FrameTimestamps.isDecodeOrder(format.sampleMimeType, format.containerMimeType))
     private val containerPixelRatio = format.pixelWidthHeightRatio
 
     private val lock = ReentrantLock()
@@ -234,7 +237,10 @@ internal class FfmpegVideoDecoder(
             startTimeUs = outputStartTimeUs
         }
         when {
-            reset -> nativeFlush(nativeContext)
+            reset -> {
+                nativeFlush(nativeContext)
+                timestamps.reset()
+            }
             output != null -> receive(output, stepGeneration, startTimeUs)
             input != null -> send(input, stepGeneration)
         }
@@ -246,7 +252,8 @@ internal class FfmpegVideoDecoder(
             nativeSendEndOfStream(nativeContext)
         } else {
             val data = checkNotNull(input.data)
-            nativeSendPacket(nativeContext, data, data.limit(), input.timeUs, input.isKeyFrame)
+            timestamps.onInput(input.timeUs)
+            nativeSendPacket(nativeContext, data, data.limit(), input.timeUs, input.isKeyFrame, timestamps.decodeOrder)
         }
         var inputReleased = true
         lock.withLock {
@@ -285,7 +292,7 @@ internal class FfmpegVideoDecoder(
         var result = nativeReceiveFrame(nativeContext, frameInfo)
         var skip = false
         if (result == RESULT_OK) {
-            val timeUs = frameInfo[INFO_TIME_US]
+            val timeUs = timestamps.onOutput(frameInfo[INFO_TIME_US], frameInfo[INFO_REORDER_DELAY].toInt())
             // 跳转后解码起点到目标位置之间的帧只解不显示，也不用转换
             skip = startTimeUs != C.TIME_UNSET && timeUs < startTimeUs
             if (!skip) result = fill(output, timeUs)
@@ -393,6 +400,8 @@ internal class FfmpegVideoDecoder(
         size: Int,
         timeUs: Long,
         keyFrame: Boolean,
+        /** true 时 [timeUs] 当成解码时间送进去，见 [FrameTimestamps]。 */
+        decodeOrder: Boolean,
     ): Int
 
     private external fun nativeSendEndOfStream(context: Long): Int
@@ -421,7 +430,8 @@ internal class FfmpegVideoDecoder(
         private const val INFO_COLOR_RANGE = 4
         private const val INFO_SAR_NUM = 5
         private const val INFO_SAR_DEN = 6
-        private const val INFO_SIZE = 7
+        private const val INFO_REORDER_DELAY = 7
+        private const val INFO_SIZE = 8
 
         // 送完的包 FFmpeg 会自己复制，输入缓冲区很快就还回来，不用多
         private const val INPUT_BUFFER_COUNT = 8
@@ -432,8 +442,23 @@ internal class FfmpegVideoDecoder(
         /** Koi 编进 FFmpeg 的视频解码器，名字和 build-ffmpeg.sh 的 VIDEO_DECODERS 对应。 */
         fun codecNameOf(mimeType: String?): String? = when (mimeType) {
             MimeTypes.VIDEO_H264 -> "h264"
+            MimeTypes.VIDEO_VC1 -> "vc1"
+            MimeTypes.VIDEO_MPEG2 -> "mpeg2video"
+            MimeTypes.VIDEO_MP4V -> "mpeg4"
             else -> null
         }
+
+        /**
+         * FFmpeg 能不能软解这种视频。不用 [FfmpegLibrary.supportsFormat]：它是 Media3 原样复制来的，
+         * 只认得 H.264 和 HEVC。
+         */
+        fun isSupported(mimeType: String?): Boolean {
+            val codecName = codecNameOf(mimeType) ?: return false
+            return FfmpegLibrary.isAvailable() && nativeHasDecoder(codecName)
+        }
+
+        @JvmStatic
+        private external fun nativeHasDecoder(codecName: String): Boolean
 
         private fun awaitUninterruptibly(latch: CountDownLatch) {
             var interrupted = false
