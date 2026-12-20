@@ -77,6 +77,14 @@ class KoiPlayback internal constructor(
         get() = secondary.position
         set(value) = secondary.setPosition(value)
 
+    /**
+     * 下半字幕的底边最低能到哪，按视频画面高度的比例：控制栏打开时设成控制栏上边缘的位置，
+     * 对白移到控制栏上方；收起时设回 [SubtitlePlacement.NO_LIMIT]。在主线程上设置，暂停时也会重画。
+     */
+    var subtitleBottomLimit: Float
+        get() = secondary.bottomLimit
+        set(value) = secondary.setBottomLimit(value)
+
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
     val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues
 

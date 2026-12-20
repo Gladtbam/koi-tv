@@ -104,4 +104,56 @@ class SubtitlePlacementTest {
             assertTrue(position.name, SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, position).isZero)
         }
     }
+
+    @Test
+    fun `without a limit nothing moves for one subtitle`() {
+        assertTrue(SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID).isZero)
+    }
+
+    @Test
+    fun `open controls lift the bottom dialogue just above them`() {
+        val shifts = SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        assertNear(0.8f - SubtitlePlacement.GAP - 0.92f, shifts.primaryBottom)
+        assertNear(0f, shifts.primaryTop)
+    }
+
+    @Test
+    fun `signs at the top stay put while the dialogue moves up`() {
+        val withSign = SubtitleLayout(top = line(0.03f, 0.1f), bottom = primaryLine)
+        val shifts = SubtitlePlacement.shifts(withSign, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        assertNear(0f, shifts.primaryTop)
+        assertTrue(shifts.primaryBottom < 0f)
+    }
+
+    @Test
+    fun `dialogue already above the controls does not move`() {
+        val high = SubtitleLayout(bottom = line(0.6f, 0.7f))
+        assertTrue(SubtitlePlacement.shifts(high, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f).isZero)
+    }
+
+    @Test
+    fun `stacked subtitles move up together`() {
+        val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
+        val plain = SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.BELOW)
+        val lifted = SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.BELOW, bottomLimit = 0.8f)
+        // 第二条在最下面，它的底边贴着控制栏上方；两条之间的距离不变
+        assertNear(0.8f - SubtitlePlacement.GAP, 0.93f + lifted.secondaryBottom)
+        assertNear(plain.primaryBottom - plain.secondaryBottom, lifted.primaryBottom - lifted.secondaryBottom)
+    }
+
+    @Test
+    fun `a second subtitle moved to the top stays at the top`() {
+        val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
+        val plain = SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.TOP)
+        val lifted = SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.TOP, bottomLimit = 0.8f)
+        assertNear(plain.secondaryBottom, lifted.secondaryBottom)
+        assertNear(0.8f - SubtitlePlacement.GAP - 0.92f, lifted.primaryBottom)
+    }
+
+    @Test
+    fun `a second subtitle alone also moves above the controls`() {
+        val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
+        val shifts = SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f)
+        assertNear(0.8f - SubtitlePlacement.GAP - 0.93f, shifts.secondaryBottom)
+    }
 }

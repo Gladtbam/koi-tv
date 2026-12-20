@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.TextSubtitleMargin
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.SubtitleBox
+import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -84,5 +85,30 @@ class CuePlacementTest {
         assertNear((0.9f - offset) * 1080f / 800f, inVideo.top)
         // 视频画面上挪 0.1，屏幕上只挪 0.1 × 800 / 1080
         assertNear(0.1f * 800f / 1080f, layer.fromVideo(0.1f))
+    }
+
+    @Test
+    fun `controls at the bottom of a full-screen video limit the subtitles to their top edge`() {
+        // 1080 高的 16:9 视频铺满屏幕，控制栏上边缘在 864
+        assertEquals(0.8f, subtitleBottomLimit(864f, 1080, 1080), 1e-4f)
+    }
+
+    @Test
+    fun `letterboxed video measures from its own top edge`() {
+        // 2.39:1 的电影上下有黑边：画面高 803，从 138.5 开始
+        assertEquals((864f - 138.5f) / 803f, subtitleBottomLimit(864f, 1080, 803), 1e-4f)
+    }
+
+    @Test
+    fun `hidden controls or unknown sizes do not limit the subtitles`() {
+        assertEquals(SubtitlePlacement.NO_LIMIT, subtitleBottomLimit(null, 1080, 1080))
+        assertEquals(SubtitlePlacement.NO_LIMIT, subtitleBottomLimit(864f, 0, 0))
+        // 控制栏在画面下面的黑边里，不挡字幕
+        assertEquals(SubtitlePlacement.NO_LIMIT, subtitleBottomLimit(1000f, 1080, 600))
+    }
+
+    @Test
+    fun `the limit never goes above the middle of the video`() {
+        assertEquals(0.5f, subtitleBottomLimit(100f, 1080, 1080))
     }
 }

@@ -137,11 +137,14 @@ fun PlayerScreen(
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
             val ready = state as? PlayerUiState.Ready
+            // 控制栏底部（进度条以下）的上边缘，在整个页面里的位置；控制栏收起时为 null。字幕让开这一块
+            var controlsTop by remember { mutableStateOf<Float?>(null) }
             playback?.let {
                 VideoLayer(
                     playback = it,
                     subtitleVariant = ready?.subtitleVariant(),
                     textStyle = ready?.textSubtitleStyle ?: TextSubtitleStyle(),
+                    controlsTop = controlsTop,
                 )
             }
             when (val current = state) {
@@ -169,6 +172,7 @@ fun PlayerScreen(
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
                             onSkip = viewModel::skip,
                             loadThumbnail = viewModel::thumbnail,
+                            onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
                         )
                     }
@@ -205,11 +209,17 @@ private fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modif
  * 只有 16:9 高清画布的图形字幕铺在整个屏幕上，见 [BitmapSubtitleLayout]。
  *
  * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
+ * 控制栏打开时（[controlsTop] 不为 null），下半的字幕移到控制栏上方，同样两边各挪各的。
  * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。
  */
 @OptIn(UnstableApi::class)
 @Composable
-private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVariant?, textStyle: TextSubtitleStyle) {
+private fun BoxScope.VideoLayer(
+    playback: KoiPlayback,
+    subtitleVariant: CjkVariant?,
+    textStyle: TextSubtitleStyle,
+    controlsTop: Float?,
+) {
     val player = playback.player
     val presentationState = rememberPresentationState(player)
     val cues by rememberCues(player)
@@ -227,10 +237,14 @@ private fun BoxScope.VideoLayer(playback: KoiPlayback, subtitleVariant: CjkVaria
         BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant())
     }
     val metrics = remember(textStyle, typeface) { TextCueMetrics.of(textStyle).withFont(typeface) }
-    val placed = remember(cues, secondaryCues, libass, screenSize, videoSize, metrics) {
-        placeCues(cues, secondaryCues, libass, playback.secondarySubtitlePosition, screenSize, videoSize, metrics)
+    val bottomLimit = subtitleBottomLimit(controlsTop, screenSize.height, videoSize.height)
+    val placed = remember(cues, secondaryCues, libass, screenSize, videoSize, metrics, bottomLimit) {
+        placeCues(cues, secondaryCues, libass, playback.secondarySubtitlePosition, screenSize, videoSize, metrics, bottomLimit)
     }
-    SideEffect { playback.setCueSubtitleLayouts(placed.layouts) }
+    SideEffect {
+        playback.setCueSubtitleLayouts(placed.layouts)
+        playback.subtitleBottomLimit = bottomLimit
+    }
     Box(
         modifier = Modifier
             .align(Alignment.Center)
@@ -287,6 +301,7 @@ private fun placeCues(
     screen: IntSize,
     video: IntSize,
     metrics: TextCueMetrics,
+    bottomLimit: Float,
 ): PlacedCues {
     val screenLayer = CueLayer.screen(video.height.toFloat(), screen.height.toFloat())
     fun split(cues: List<Cue>): Pair<List<Cue>, List<Cue>> {
@@ -300,7 +315,12 @@ private fun placeCues(
         primary = cueLayout(listOf(primaryVideo to CueLayer.VIDEO, primaryScreen to screenLayer), metrics),
         secondary = cueLayout(listOf(secondaryVideo to CueLayer.VIDEO, secondaryScreen to screenLayer), metrics),
     )
-    val shifts = SubtitlePlacement.shifts(layouts.primary.union(libass.primary), layouts.secondary.union(libass.secondary), position)
+    val shifts = SubtitlePlacement.shifts(
+        layouts.primary.union(libass.primary),
+        layouts.secondary.union(libass.secondary),
+        position,
+        bottomLimit,
+    )
     return PlacedCues(
         video = primaryVideo.shifted(CueLayer.VIDEO, shifts.primaryTop, shifts.primaryBottom, metrics) +
             secondaryVideo.shifted(CueLayer.VIDEO, shifts.secondaryTop, shifts.secondaryBottom, metrics),
@@ -394,6 +414,7 @@ private fun BoxScope.PlaybackContent(
     onUploadDiagnostics: (String) -> Unit,
     onSkip: (MediaSegment) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
+    onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
@@ -678,7 +699,9 @@ private fun BoxScope.PlaybackContent(
                 activeSegment = activeSegment,
                 onSkip = ::skip,
                 loadThumbnail = loadThumbnail,
+                onBottomBarTop = onControlsTopChange,
             )
+            DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
         if (state.isBuffering && state.error == null) {
             Spinner(Modifier.align(Alignment.Center))

@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.SubtitleBox
 import io.github.gladtbam.koi.player.engine.SubtitleLayout
+import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 
 /**
  * Media3 画的字幕（SRT、WebVTT、图形字幕）在画面上的大致范围，以及怎么上下挪动它们。两条字幕同时显示时用，
@@ -158,4 +159,15 @@ internal fun List<Cue>.shifted(
         val dy = if (CuePlacement.isTop(box)) topDy else bottomDy
         CuePlacement.shift(cue, layer.fromVideo(dy), metrics)
     }
+}
+
+/**
+ * 控制栏打开时下半字幕的底边最低能到哪，按视频画面高度的比例，见 [SubtitlePlacement.shifts]。
+ * 视频在屏幕上居中显示（上下可能有黑边），[controlsTop] 是控制栏上边缘在屏幕上的位置；
+ * 控制栏收起时（null）或尺寸还不知道时不限制。最多移到画面中线，免得和上半的字幕混在一起。
+ */
+internal fun subtitleBottomLimit(controlsTop: Float?, screenHeight: Int, videoHeight: Int): Float {
+    if (controlsTop == null || screenHeight <= 0 || videoHeight <= 0) return SubtitlePlacement.NO_LIMIT
+    val videoTop = (screenHeight - videoHeight) / 2f
+    return ((controlsTop - videoTop) / videoHeight).coerceIn(SubtitleLayout.HALF, SubtitlePlacement.NO_LIMIT)
 }

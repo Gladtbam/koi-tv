@@ -47,6 +47,15 @@ internal class SecondarySubtitles(
     var position: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID
         private set
 
+    /**
+     * 下半字幕的底边最低能到哪（视频画面高度的比例），见 [SubtitlePlacement.shifts]。
+     * 控制栏打开时由界面设成控制栏上边缘的位置，收起时恢复为 [SubtitlePlacement.NO_LIMIT]。
+     * 只有一条字幕时也按它摆。
+     */
+    @Volatile
+    var bottomLimit: Float = SubtitlePlacement.NO_LIMIT
+        private set
+
     /** Media3 画的两条字幕的原始范围，界面算好交过来。 */
     @Volatile
     var cueLayouts: SubtitleLayouts = SubtitleLayouts.EMPTY
@@ -81,11 +90,18 @@ internal class SecondarySubtitles(
         notifyChanged()
     }
 
+    fun setBottomLimit(limit: Float) {
+        val value = limit.coerceIn(0f, SubtitlePlacement.NO_LIMIT)
+        if (bottomLimit == value) return
+        bottomLimit = value
+        notifyChanged()
+    }
+
     fun setCueLayouts(layouts: SubtitleLayouts) {
         if (cueLayouts == layouts) return
         cueLayouts = layouts
         // 只有 libass 画了字幕时，它的位置才会因此变
-        if (isActive) notifyChanged()
+        if (isActive || bottomLimit < SubtitlePlacement.NO_LIMIT) notifyChanged()
     }
 
     fun onCues(cues: List<Cue>) {

@@ -63,7 +63,8 @@ data class SubtitleShifts(
 }
 
 /**
- * 两条字幕同时显示时怎么摆，见 [SecondarySubtitlePosition]。
+ * 字幕怎么摆：两条字幕同时显示时按 [SecondarySubtitlePosition] 摆开；控制栏打开时，
+ * 下半的字幕整体移到控制栏上方（[shifts] 的 bottomLimit）。
  *
  * libass 画的字幕和 Media3 画的字幕在两个地方显示，两边都用这里的规则、拿同样的原始位置来算，
  * 各自只挪自己画的那部分，结果才对得上。
@@ -76,7 +77,21 @@ object SubtitlePlacement {
     /** 挪到顶部时离画面上边的距离。 */
     const val TOP_MARGIN = 0.04f
 
-    fun shifts(primary: SubtitleLayout, secondary: SubtitleLayout, position: SecondarySubtitlePosition): SubtitleShifts {
+    /**
+     * 两条字幕上半、下半各挪多少。[bottomLimit] 是下半字幕的底边最低能到哪（画面高度的比例）：
+     * 控制栏打开时是控制栏上边缘的位置，下半的字幕整体上移让开；没有遮挡时为 1。
+     */
+    fun shifts(
+        primary: SubtitleLayout,
+        secondary: SubtitleLayout,
+        position: SecondarySubtitlePosition,
+        bottomLimit: Float = NO_LIMIT,
+    ): SubtitleShifts = keepAbove(arrange(primary, secondary, position), primary, secondary, position, bottomLimit)
+
+    /** 下半的字幕没有遮挡、不用上移时的 bottomLimit。 */
+    const val NO_LIMIT = 1f
+
+    private fun arrange(primary: SubtitleLayout, secondary: SubtitleLayout, position: SecondarySubtitlePosition): SubtitleShifts {
         if (secondary.isEmpty) return SubtitleShifts.ZERO
         // 上半：只在撞上时把第二条挪到第一条下面
         val secondaryTop = avoidDown(secondary.top, primary.top)
@@ -107,6 +122,32 @@ object SubtitlePlacement {
                 SubtitleShifts(secondaryTop = secondaryTop, secondaryBottom = targetTop - s.top)
             }
         }
+    }
+
+    /**
+     * 下半的字幕底边超过 [limit] 时一起上移，两条之间的相对位置不变。
+     * 第二条的对白挪到了画面顶部时（[SecondarySubtitlePosition.TOP]），它已经不在下面，只移第一条。
+     */
+    private fun keepAbove(
+        shifts: SubtitleShifts,
+        primary: SubtitleLayout,
+        secondary: SubtitleLayout,
+        position: SecondarySubtitlePosition,
+        limit: Float,
+    ): SubtitleShifts {
+        if (limit >= NO_LIMIT) return shifts
+        val secondaryBottom = secondary.bottom?.takeIf { position != SecondarySubtitlePosition.TOP }
+        val moveSecondary = secondaryBottom != null
+        val lowest = listOfNotNull(
+            primary.bottom?.let { it.bottom + shifts.primaryBottom },
+            secondaryBottom?.let { it.bottom + shifts.secondaryBottom },
+        ).maxOrNull() ?: return shifts
+        val over = lowest - (limit - GAP)
+        if (over <= 0f) return shifts
+        return shifts.copy(
+            primaryBottom = if (primary.bottom != null) shifts.primaryBottom - over else shifts.primaryBottom,
+            secondaryBottom = if (moveSecondary) shifts.secondaryBottom - over else shifts.secondaryBottom,
+        )
     }
 
     /** 把 [moving] 挪到 [fixed] 上方要往下挪多少（一般是负数）。 */

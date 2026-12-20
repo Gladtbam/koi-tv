@@ -246,8 +246,12 @@ internal class AssPrerenderer(
         val primary = renderPrimary(timeMs, frameWidth, frameHeight)
         if (!secondary.isActive) {
             setSecondaryLast(null)
-            setComposed(null, null)
-            return primary
+            // 控制栏打开时，只有一条字幕也要移到控制栏上方
+            if (secondary.bottomLimit >= SubtitlePlacement.NO_LIMIT) {
+                setComposed(null, null)
+                return primary
+            }
+            return place(primary, SubtitleFrame.EMPTY, frameHeight)
         }
         val second = renderSecondary(timeMs, frameWidth, frameHeight)
         return place(primary, second, frameHeight)
@@ -328,13 +332,19 @@ internal class AssPrerenderer(
     }
 
     /**
-     * 按 [SecondarySubtitles.position] 摆两条字幕，拼成一帧；接管 [primary] 和 [second] 的引用。
-     * 有一条是 Media3 画的（SRT、PGS 等）时，用界面交来的它的范围来算；挪它由界面去挪。
+     * 按 [SecondarySubtitles.position] 摆两条字幕，并按 [SecondarySubtitles.bottomLimit] 让开控制栏，拼成一帧；
+     * 接管 [primary] 和 [second] 的引用。有一条是 Media3 画的（SRT、PGS 等）时，用界面交来的它的范围来算；
+     * 挪它由界面去挪。
      */
     private fun place(primary: SubtitleFrame, second: SubtitleFrame, frameHeight: Int): SubtitleFrame {
         val libass = SubtitleLayouts(primary.layout, second.layout)
         val cues = secondary.cueLayouts
-        val shifts = SubtitlePlacement.shifts(libass.primary.union(cues.primary), libass.secondary.union(cues.secondary), secondary.position)
+        val shifts = SubtitlePlacement.shifts(
+            libass.primary.union(cues.primary),
+            libass.secondary.union(cues.secondary),
+            secondary.position,
+            secondary.bottomLimit,
+        )
         val key = ComposeKey(primary, second, shifts)
         val last = composedLast
         val result = if (last != null && key == composedKey) {

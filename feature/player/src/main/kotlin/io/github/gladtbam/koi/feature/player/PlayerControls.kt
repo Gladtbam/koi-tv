@@ -49,6 +49,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -140,6 +142,7 @@ internal fun PlayerControls(
     activeSegment: MediaSegment?,
     onSkip: (MediaSegment) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
+    onBottomBarTop: (Float) -> Unit,
 ) {
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
     val duration = progress.durationMs.takeIf { it > 0 }
@@ -208,7 +211,8 @@ internal fun PlayerControls(
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box {
+            // 字幕移到进度条上方，不和下面的进度条、时间、按钮重叠
+            Box(modifier = Modifier.onGloballyPositioned { onBottomBarTop(it.positionInRoot().y) }) {
                 // 拖动时在进度条上方、对着目标位置显示预览
                 if (scrubTarget != null && duration != null) {
                     AboveAnchor(fraction = (scrubTarget.toFloat() / duration).coerceIn(0f, 1f)) {
