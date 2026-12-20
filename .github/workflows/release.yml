@@ -124,7 +124,10 @@ jobs:
           else
             editions="文件名带 \`no-telemetry\` 的是无遥测版，不含错误报告功能。本版本的标准版尚未启用错误报告，两种版本功能相同，都不向开发者发送任何数据。两种版本可以互相覆盖安装。"
           fi
+          # 仓库几乎不用 PR，GitHub 按 PR 自动生成的变更列表不完整，改为链接到 Wiki 的版本历史
           cat > "$RUNNER_TEMP/notes.md" <<EOF
+          本版本的内容见 Wiki 的[版本历史](https://github.com/Gladtbam/koi-tv/wiki/%E7%89%88%E6%9C%AC%E5%8E%86%E5%8F%B2)，使用说明见 [Wiki](https://github.com/Gladtbam/koi-tv/wiki)。
+
           | 文件 | 适用设备 |
           | --- | --- |
           | \`$PREFIX-arm64-v8a.apk\` | 64 位系统的电视和盒子 |
@@ -136,7 +139,7 @@ jobs:
           EOF
           gh release create "$GITHUB_REF_NAME" "$PREFIX"-*.apk SHA256SUMS "$FFMPEG_SOURCE" \
             --draft --verify-tag --title "Koi $GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+            --notes-file "$RUNNER_TEMP/notes.md"
       - name: 删除暂存的未签名 APK
         env:
           GH_TOKEN: ${{ github.token }}
