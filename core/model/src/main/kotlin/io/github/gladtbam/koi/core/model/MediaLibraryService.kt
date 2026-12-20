@@ -110,4 +110,16 @@ interface MediaLibraryService {
      * 带卡片要用的图片和观看状态。
      */
     suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>>
+
+    /** 所有媒体库里的合集，按名称排序，带卡片要用的图片。 */
+    suspend fun collections(session: Session): ServerResult<List<MediaItem>>
+
+    /**
+     * 合集 [collectionId] 里的条目 ID，按年份从早到晚（系列电影就是上映顺序）。只有 ID，用来建“条目在哪些合集里”的索引：
+     * 服务器只能按合集查内容，不能反过来按条目查合集。
+     */
+    suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>>
+
+    /** 服务器按类型、演职人员等算出的和 [itemId] 相似的条目，最多 [limit] 项，带卡片要用的图片和观看状态。 */
+    suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>>
 }

@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
@@ -28,6 +29,7 @@ import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +66,15 @@ sealed interface DetailUiState {
     ) : DetailUiState
 }
 
+/** 详情页下面的“所属合集”和“更多类似”。读不到的部分为空，页面上就不显示。 */
+data class RelatedItems(
+    val collections: List<CollectionRow> = emptyList(),
+    val similar: List<MediaItem> = emptyList(),
+)
+
+/** 条目所在的一个合集和合集里的其他条目，按年份从早到晚。 */
+data class CollectionRow(val collection: MediaItem, val items: List<MediaItem>)
+
 sealed interface EpisodeList {
     data object Loading : EpisodeList
     data object Failed : EpisodeList
@@ -79,6 +90,7 @@ class DetailViewModel @AssistedInject constructor(
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val playbackEvents: PlaybackEvents,
     private val playbackPrefetch: PlaybackPrefetch,
+    private val collectionIndex: CollectionIndex,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -94,8 +106,14 @@ class DetailViewModel @AssistedInject constructor(
     /** 收藏或标记看过没存上时为 true，几秒后自动变回 false。 */
     val actionFailed: StateFlow<Boolean> = _actionFailed.asStateFlow()
 
+    private val _related = MutableStateFlow(RelatedItems())
+
+    /** 所属合集和相似条目，详情显示出来以后在后台读。 */
+    val related: StateFlow<RelatedItems> = _related.asStateFlow()
+
     private var loadJob: Job? = null
     private var episodesJob: Job? = null
+    private var relatedJob: Job? = null
     private var actionFailedJob: Job? = null
 
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
@@ -301,6 +319,51 @@ class DetailViewModel @AssistedInject constructor(
                     playbackPrefetch.itemShown(session, detail)
                 }
             }
+            shownItem()?.let { loadRelated(session, it) }
+        }
+    }
+
+    private fun shownItem(): MediaItem? = when (val state = _uiState.value) {
+        is DetailUiState.Playable -> state.detail.item
+        is DetailUiState.Series -> state.detail.item
+        else -> null
+    }
+
+    /**
+     * 读所属合集和相似条目，不挡详情页；只有电影、剧集和视频有。读不到的部分保留原来的
+     * （第一次读就是空的，页面上不显示）。
+     */
+    private fun loadRelated(session: Session, item: MediaItem) {
+        if (item.type !in RELATED_TYPES) return
+        relatedJob?.cancel()
+        relatedJob = viewModelScope.launch {
+            val similar = async { libraryService.similarItems(session, item.id, SIMILAR_LIMIT) }
+            val collections = collectionRows(session, item.id)
+            val similarItems = (similar.await() as? ServerResult.Success)?.value
+            _related.update { current ->
+                RelatedItems(
+                    collections = collections ?: current.collections,
+                    similar = similarItems?.filter { it.type in OPENABLE_TYPES } ?: current.similar,
+                )
+            }
+        }
+    }
+
+    /** 每个包含它的合集一行，列出合集里的其他条目；合集的索引读不到时为 null。 */
+    private suspend fun collectionRows(session: Session, itemId: String): List<CollectionRow>? {
+        val containing = (collectionIndex.collectionsContaining(session, itemId) as? ServerResult.Success)?.value
+            ?: return null
+        return coroutineScope {
+            containing.take(MAX_COLLECTION_ROWS).map { contents ->
+                async {
+                    val others = contents.itemIds.filter { it != itemId }
+                    if (others.isEmpty()) return@async null
+                    (libraryService.itemsByIds(session, others) as? ServerResult.Success)?.value
+                        ?.filter { it.type in OPENABLE_TYPES }
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { CollectionRow(contents.collection, it) }
+                }
+            }.awaitAll().filterNotNull()
         }
     }
 
@@ -313,6 +376,8 @@ class DetailViewModel @AssistedInject constructor(
         val current = _uiState.value
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
+            // 下面几行卡片上的进度和看过标记也可能变了
+            shownItem()?.let { loadRelated(session, it) }
             when (current) {
                 is DetailUiState.Playable -> {
                     val result = libraryService.itemDetail(session, current.detail.item.id)
@@ -446,5 +511,16 @@ class DetailViewModel @AssistedInject constructor(
 
     private companion object {
         const val ACTION_FAILED_MILLIS = 3_000L
+
+        /** 有所属合集和相似条目的类型。单集和季跟着剧集，不单独列。 */
+        val RELATED_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.VIDEO)
+
+        /** 能打开详情页的类型；文件夹之类的不放进卡片行。 */
+        val OPENABLE_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE, MediaType.VIDEO)
+
+        const val SIMILAR_LIMIT = 16
+
+        /** 一部电影同时在好几个合集里时，最多列这么多个。 */
+        const val MAX_COLLECTION_ROWS = 3
     }
 }

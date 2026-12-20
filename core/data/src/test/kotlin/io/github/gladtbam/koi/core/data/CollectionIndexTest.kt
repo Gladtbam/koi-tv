@@ -1,0 +1,119 @@
+package io.github.gladtbam.koi.core.data
+
+import io.github.gladtbam.koi.core.model.CollectionContents
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CollectionIndexTest {
+
+    private val server = ServerInfo("server-1", "家里的服务器", "10.11.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
+    private val koi = Session(server, userId = "user-1", userName = "koi", accessToken = "token-1")
+    private val other = Session(server, userId = "user-2", userName = "家人", accessToken = "token-2")
+
+    private val transformers = MediaItem(id = "c1", type = MediaType.FOLDER, name = "变形金刚（系列）")
+    private val heroes = MediaItem(id = "c2", type = MediaType.FOLDER, name = "超级英雄")
+    private val deleted = MediaItem(id = "c3", type = MediaType.FOLDER, name = "刚删掉的合集")
+
+    /** 记下各接口读了几次；[gate] 不为空时合集列表等它完成才返回，模拟还在读。 */
+    private class Service : MediaLibraryService by unused() {
+        var collectionCalls = 0
+        val contentCalls = mutableListOf<String>()
+        var collections: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+        val contents = mutableMapOf<String, ServerResult<List<String>>>()
+        var gate: CompletableDeferred<Unit>? = null
+
+        override suspend fun collections(session: Session): ServerResult<List<MediaItem>> {
+            collectionCalls++
+            gate?.await()
+            return collections
+        }
+
+        override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> {
+            contentCalls += collectionId
+            return contents[collectionId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+        }
+    }
+
+    private val service = Service().apply {
+        collections = ServerResult.Success(listOf(transformers, heroes, deleted))
+        contents["c1"] = ServerResult.Success(listOf("m1", "m2"))
+        contents["c2"] = ServerResult.Success(listOf("m2", "m3"))
+    }
+    private var clock = 0L
+
+    @Test
+    fun `按条目查出包含它的合集，读不到的合集跳过`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+
+        assertEquals(
+            ServerResult.Success(
+                listOf(CollectionContents(transformers, listOf("m1", "m2")), CollectionContents(heroes, listOf("m2", "m3"))),
+            ),
+            index.collectionsContaining(koi, "m2"),
+        )
+        assertEquals(ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))), index.collectionsContaining(koi, "m3"))
+        assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m9"))
+        assertEquals(1, service.collectionCalls)
+        assertEquals(listOf("c1", "c2", "c3"), service.contentCalls.sorted())
+    }
+
+    @Test
+    fun `同时要时只建一次，用一阵子，过期或换账号后重建`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        service.gate = CompletableDeferred()
+        val first = async { index.collectionsContaining(koi, "m1") }
+        val second = async { index.collectionsContaining(koi, "m2") }
+        runCurrent()
+        service.gate?.complete(Unit)
+        first.await()
+        second.await()
+        assertEquals(1, service.collectionCalls)
+
+        clock += CollectionIndex.CACHE_MS - 1
+        index.collectionsContaining(koi, "m1")
+        assertEquals(1, service.collectionCalls)
+
+        index.collectionsContaining(other, "m1")
+        assertEquals(2, service.collectionCalls)
+
+        clock += CollectionIndex.CACHE_MS
+        index.collectionsContaining(other, "m1")
+        assertEquals(3, service.collectionCalls)
+    }
+
+    @Test
+    fun `合集列表读不到或者令牌失效时失败，不留，下次重建`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
+        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), index.collectionsContaining(koi, "m1"))
+
+        service.collections = ServerResult.Success(listOf(transformers))
+        service.contents["c1"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), index.collectionsContaining(koi, "m1"))
+
+        service.contents["c1"] = ServerResult.Success(listOf("m1"))
+        assertEquals(ServerResult.Success(listOf(CollectionContents(transformers, listOf("m1")))), index.collectionsContaining(koi, "m1"))
+        assertEquals(3, service.collectionCalls)
+    }
+
+    private companion object {
+        /** 其余方法在这些测试里都用不到，调到了就报错。 */
+        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
+            MediaLibraryService::class.java.classLoader,
+            arrayOf(MediaLibraryService::class.java),
+        ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
+    }
+}

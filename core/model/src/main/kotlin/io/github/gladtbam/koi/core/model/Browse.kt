@@ -70,3 +70,6 @@ val LibraryType.browseKind: BrowseKind?
         LibraryType.OTHER,
         -> null
     }
+
+/** 一个合集和它里面的条目 ID，按年份从早到晚。 */
+data class CollectionContents(val collection: MediaItem, val itemIds: List<String>)

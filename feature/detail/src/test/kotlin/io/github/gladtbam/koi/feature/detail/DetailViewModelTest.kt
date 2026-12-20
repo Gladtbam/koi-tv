@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.detail
 
+import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.traits
@@ -32,8 +33,10 @@ class DetailViewModelTest {
     private val memory = FakePlaybackMemoryRepository()
     private val prefetch = FakePlaybackPrefetch()
 
-    private fun viewModel(itemId: String) =
-        DetailViewModel(itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch)
+    private fun viewModel(itemId: String) = DetailViewModel(
+        itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
+        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
+    )
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -261,6 +264,48 @@ class DetailViewModelTest {
 
         assertEquals(listOf("series" to false), service.playedRequests)
         assertEquals("e1", viewModel.series().playTarget?.id)
+    }
+
+    // ---- 所属合集和更多类似 ----
+
+    @Test
+    fun `电影显示所在合集里的其他电影和相似条目，单集不显示`() = runTest {
+        val collection = MediaItem(id = "c1", type = MediaType.FOLDER, name = "某系列")
+        val sequel = MediaItem(id = "movie2", type = MediaType.MOVIE, name = "续集")
+        service.collections = ServerResult.Success(listOf(collection, MediaItem(id = "c2", type = MediaType.FOLDER, name = "别的系列")))
+        service.collectionContents["c1"] = ServerResult.Success(listOf("movie", "movie2"))
+        service.collectionContents["c2"] = ServerResult.Success(listOf("other"))
+        service.itemsById["movie2"] = sequel
+        val folder = MediaItem(id = "f1", type = MediaType.FOLDER, name = "文件夹")
+        val similarMovie = MediaItem(id = "m9", type = MediaType.MOVIE, name = "相似的电影")
+        service.similar["movie"] = ServerResult.Success(listOf(similarMovie, folder))
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+
+        val related = viewModel("movie").related.value
+
+        assertEquals(listOf(CollectionRow(collection, listOf(sequel))), related.collections)
+        assertEquals(listOf(similarMovie), related.similar)
+
+        val episode = MediaItem(id = "e1", type = MediaType.EPISODE, name = "第 1 集", seriesId = "series")
+        service.details["e1"] = ServerResult.Success(detail(episode, listOf(version("v"))))
+        service.similar["e1"] = ServerResult.Success(listOf(similarMovie))
+        assertEquals(RelatedItems(), viewModel("e1").related.value)
+    }
+
+    @Test
+    fun `合集只有它自己时不显示这一行，合集读不到时也照常显示详情`() = runTest {
+        service.collections = ServerResult.Success(listOf(MediaItem(id = "c1", type = MediaType.FOLDER, name = "只有一部")))
+        service.collectionContents["c1"] = ServerResult.Success(listOf("movie"))
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        assertTrue(viewModel("movie").related.value.collections.isEmpty())
+
+        service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = DetailViewModel(
+            "movie", sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
+            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
+        )
+        assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
+        assertTrue(viewModel.related.value.collections.isEmpty())
     }
 
     // ---- 剧集 ----

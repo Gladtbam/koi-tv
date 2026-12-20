@@ -126,6 +126,14 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("首页用不到")
+
+    override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = error("首页用不到")
+
+    override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
+        error("首页用不到")
+
+    override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
+        error("首页用不到")
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

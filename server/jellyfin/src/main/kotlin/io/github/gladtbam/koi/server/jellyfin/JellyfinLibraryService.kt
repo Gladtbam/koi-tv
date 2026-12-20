@@ -448,6 +448,45 @@ internal class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
         }
 
+    override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) { api ->
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            recursive = true,
+            includeItemTypes = listOf(BaseItemKind.BOX_SET),
+            sortBy = listOf(ItemSortBy.SORT_NAME),
+            sortOrder = listOf(SortOrder.ASCENDING),
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.libraryApi.getItems(
+                userId = session.userUuid,
+                parentId = UUID.fromString(collectionId),
+                sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+                sortOrder = listOf(SortOrder.ASCENDING, SortOrder.ASCENDING, SortOrder.ASCENDING),
+                enableImages = false,
+                enableUserData = false,
+                enableTotalRecordCount = false,
+            ).content
+            ServerResult.Success(result.items.map { it.id.toString() })
+        }
+
+    override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val result = api.libraryApi.getSimilarItems(
+                itemId = UUID.fromString(itemId),
+                userId = session.userUuid,
+                limit = limit,
+            ).content
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
     private suspend fun <T> call(
         session: Session,
         notFound: ServerError = ServerError.UNKNOWN,

@@ -67,6 +67,7 @@ import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PersonCard
+import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -113,6 +114,7 @@ fun DetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
+    val related by viewModel.related.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
     Surface(modifier = modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
@@ -137,6 +139,7 @@ fun DetailScreen(
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTogglePlayed = viewModel::togglePlayed,
                     actionFailed = actionFailed,
+                    related = related,
                 )
             }
             is DetailUiState.Series -> {
@@ -152,6 +155,7 @@ fun DetailScreen(
                     onToggleFavorite = viewModel::toggleFavorite,
                     onSetPlayed = viewModel::setPlayed,
                     actionFailed = actionFailed,
+                    related = related,
                 )
             }
         }
@@ -175,6 +179,7 @@ private fun PlayableContent(
     onToggleFavorite: () -> Unit,
     onTogglePlayed: () -> Unit,
     actionFailed: Boolean,
+    related: RelatedItems,
 ) {
     val detail = state.detail
     val item = detail.item
@@ -235,7 +240,7 @@ private fun PlayableContent(
             if (version != null) {
                 trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
             }
-            castSection(detail.people, focusMemory, onOpenPerson)
+            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson)
         }
     }
 }
@@ -299,7 +304,59 @@ private fun LazyListScope.trackRows(
     }
 }
 
-/** 演职人员一行，放在页面最下面；没有时不显示。 */
+/** 页面最下面依次是所属合集（每个合集一行）、演职人员和更多类似；没有的不显示。 */
+private fun LazyListScope.relatedSections(
+    people: List<CastMember>,
+    related: RelatedItems,
+    focusMemory: FocusMemory,
+    onOpenItem: (String) -> Unit,
+    onOpenPerson: (String) -> Unit,
+) {
+    related.collections.forEach { row ->
+        item(key = "collection/${row.collection.id}") {
+            ItemsRow(
+                title = stringResource(R.string.detail_collection_row, row.collection.name),
+                items = row.items,
+                focusKeyPrefix = "collection/${row.collection.id}",
+                focusMemory = focusMemory,
+                onOpenItem = onOpenItem,
+            )
+        }
+    }
+    castSection(people, focusMemory, onOpenPerson)
+    if (related.similar.isNotEmpty()) {
+        item(key = "similar") {
+            ItemsRow(
+                title = stringResource(R.string.detail_similar),
+                items = related.similar,
+                focusKeyPrefix = "similar",
+                focusMemory = focusMemory,
+                onOpenItem = onOpenItem,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ItemsRow(
+    title: String,
+    items: List<MediaItem>,
+    focusKeyPrefix: String,
+    focusMemory: FocusMemory,
+    onOpenItem: (String) -> Unit,
+) {
+    CardRow(title = title, modifier = Modifier.showWholeOnFocus()) {
+        items(items, key = { it.id }) { item ->
+            PosterCard(
+                item = item,
+                onClick = { onOpenItem(item.id) },
+                modifier = Modifier.restorableFocus(focusMemory, "$focusKeyPrefix/${item.id}"),
+            )
+        }
+    }
+}
+
+/** 演职人员一行；没有时不显示。 */
 private fun LazyListScope.castSection(people: List<CastMember>, focusMemory: FocusMemory, onOpenPerson: (String) -> Unit) {
     if (people.isEmpty()) return
     item(key = "cast") {
@@ -365,6 +422,7 @@ private fun SeriesContent(
     onToggleFavorite: () -> Unit,
     onSetPlayed: (itemId: String, played: Boolean) -> Unit,
     actionFailed: Boolean,
+    related: RelatedItems,
 ) {
     val detail = state.detail
     val target = state.playTarget
@@ -441,7 +499,7 @@ private fun SeriesContent(
                     onEpisodeFocused = { focusedEpisode = it },
                 )
             }
-            castSection(detail.people, focusMemory, onOpenPerson)
+            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson)
         }
     }
 }

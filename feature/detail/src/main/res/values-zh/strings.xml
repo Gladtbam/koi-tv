@@ -53,4 +53,6 @@
     <string name="person_born_date">%1$s 出生</string>
     <string name="person_born_place">出生于%1$s</string>
     <string name="person_died">%1$s 去世</string>
+    <string name="detail_collection_row">合集：%1$s</string>
+    <string name="detail_similar">更多类似</string>
 </resources>

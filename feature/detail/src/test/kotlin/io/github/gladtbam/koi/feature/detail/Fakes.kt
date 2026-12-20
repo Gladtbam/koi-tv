@@ -102,6 +102,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     val personWorks = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     var personItemRequests = 0
 
+    /** 合集和它们的内容、相似条目、按 ID 取的条目。默认都是空的，详情页下面就不显示那几行。 */
+    var collections: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+    val collectionContents = mutableMapOf<String, ServerResult<List<String>>>()
+    val similar = mutableMapOf<String, ServerResult<List<MediaItem>>>()
+    val itemsById = mutableMapOf<String, MediaItem>()
+
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
@@ -164,7 +170,7 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = error("详情页用不到")
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
-        error("详情页用不到")
+        ServerResult.Success(ids.mapNotNull(itemsById::get))
 
     override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
         persons[personId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
@@ -173,6 +179,14 @@ class FakeMediaLibraryService : MediaLibraryService {
         personItemRequests++
         return personWorks[personId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }
+
+    override suspend fun collections(session: Session) = collections
+
+    override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
+        collectionContents[collectionId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+
+    override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
+        similar[itemId] ?: ServerResult.Success(emptyList())
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

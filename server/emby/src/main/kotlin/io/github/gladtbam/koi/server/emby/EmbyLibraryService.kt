@@ -402,6 +402,48 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
         }
 
+    override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            CARD_QUERY + mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "BoxSet",
+                "SortBy" to "SortName",
+                "SortOrder" to "Ascending",
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Users/${encode(session.userId)}/Items",
+                mapOf(
+                    "ParentId" to collectionId,
+                    "SortBy" to "ProductionYear,PremiereDate,SortName",
+                    "SortOrder" to "Ascending",
+                    "EnableImages" to false,
+                    "EnableUserData" to false,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(result.items.map { it.id })
+        }
+
+    override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Items/${encode(itemId)}/Similar",
+                CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit),
+            )
+            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
         EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))
 
