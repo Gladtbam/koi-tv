@@ -22,7 +22,6 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
-import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -211,7 +210,6 @@ private fun KoiNavigation(root: NavKey) {
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {
                     SettingsScreen(
-                        appVersion = BuildConfig.VERSION_NAME,
                         onAddAccount = { backStack.add(ServerSelectKey) },
                         onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
                         onOpenFonts = { backStack.add(FontsKey) },

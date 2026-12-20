@@ -52,20 +52,19 @@ import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import io.github.gladtbam.koi.core.ui.streamQualityText
+import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
 internal val ContentMaxWidth = 720.dp
 
-/** [appVersion] 是应用的版本名，由 app 模块传进来。 */
 @Composable
 fun SettingsScreen(
-    appVersion: String,
     onAddAccount: () -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
@@ -89,7 +88,7 @@ fun SettingsScreen(
     }
     SettingsContent(
         uiState = uiState,
-        appVersion = appVersion,
+        appVersion = rememberAppVersionText(),
         appLanguage = appLanguage,
         onAppLanguageChange = { language ->
             if (AppLanguageSetting.set(context, language)) {
@@ -418,7 +417,7 @@ private fun SettingsPreview() {
                     AccountItem("s/2", "小红", "家里的服务器", "http://192.168.1.10:8096", ServerType.JELLYFIN, "12.4.0", false),
                 ),
             ),
-            appVersion = "0.8.0",
+            appVersion = "0.8.0·64 位",
             appLanguage = AppLanguage.SYSTEM,
             onAppLanguageChange = {},
             onSwitchAccount = {},

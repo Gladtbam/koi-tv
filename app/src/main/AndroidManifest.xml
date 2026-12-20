@@ -28,6 +28,11 @@
         android:theme="@style/Theme.Koi"
         tools:ignore="DataExtractionRules">
 
+        <!-- 构建时的提交号，只有 CI 构建才有；设置页和播放诊断报告的版本里显示 -->
+        <meta-data
+            android:name="io.github.gladtbam.koi.BUILD_COMMIT"
+            android:value="${koiBuildCommit}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

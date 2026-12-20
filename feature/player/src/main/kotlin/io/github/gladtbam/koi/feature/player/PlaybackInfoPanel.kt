@@ -1,7 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import android.content.Context
-import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.background
@@ -22,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
@@ -38,6 +35,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.AudioDecoding
 import io.github.gladtbam.koi.player.engine.AudioDiagnostics
@@ -73,10 +71,10 @@ internal fun PlaybackInfoPanel(
     onUpload: (report: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     val resources = LocalResources.current
-    val text = remember(resources, context) { PlaybackInfoText(resources, appVersion(context)) }
+    val appVersion = rememberAppVersionText()
+    val text = remember(resources, appVersion) { PlaybackInfoText(resources, appVersion) }
     var snapshot by remember(diagnostics) { mutableStateOf(diagnostics.snapshot()) }
     var screen by remember { mutableStateOf(view.display?.mode?.toSpec()) }
     LaunchedEffect(diagnostics) {
@@ -169,18 +167,6 @@ private fun uploadStatus(upload: DiagnosticsUpload): String? = when (upload) {
             else -> R.string.player_info_upload_failed
         },
     )
-}
-
-private fun appVersion(context: Context): String = try {
-    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-    } else {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0)
-    }
-    info.versionName.orEmpty()
-} catch (_: PackageManager.NameNotFoundException) {
-    ""
 }
 
 /** 把播放信息排成浮层和诊断报告里的文字。 */

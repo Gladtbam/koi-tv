@@ -49,6 +49,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: 构建、单元测试与 Lint
+        env:
+          # 写入安装包，设置页的版本里显示提交号
+          KOI_BUILD_COMMIT: ${{ github.sha }}
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
       # 未签名的 APK 只用于传给签名任务，签名完成后即删除，不作为构建产物发布
       - name: 暂存未签名的正式版

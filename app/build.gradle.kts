@@ -71,6 +71,13 @@ android {
         versionName = "0.8.0"
         versionCode = versionCodeOf(versionName!!)
 
+        // 构建时的提交号，CI 通过环境变量 KOI_BUILD_COMMIT 传入完整的提交号；本机构建为空。
+        // 写进清单，设置页和播放诊断报告的版本里显示。用完整的 40 位：截短后可能全是数字，会被当成整数
+        manifestPlaceholders["koiBuildCommit"] = providers.environmentVariable("KOI_BUILD_COMMIT")
+            .map { it.trim().lowercase() }
+            .filter { Regex("[0-9a-f]{40}").matches(it) }
+            .getOrElse("")
+
         // 依赖里有 x86 的原生库（libass），电视盒子用不到，不打包
         ndk {
             abiFilters += KOI_ABIS.keys

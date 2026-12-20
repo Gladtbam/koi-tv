@@ -6,6 +6,12 @@
     <string name="ui_joined_with_dot">%1$s·%2$s</string>
     <string name="ui_played">已看</string>
 
+    <!-- 版本：安装包类型和构建 -->
+    <string name="ui_version_32_bit">32 位</string>
+    <string name="ui_version_64_bit">64 位</string>
+    <string name="ui_version_universal">通用（%1$s）</string>
+    <string name="ui_version_debug">调试版</string>
+
     <!-- 时长 -->
     <string name="ui_duration_hours_minutes">%1$d 小时 %2$d 分钟</string>
     <string name="ui_duration_hours">%1$d 小时</string>
