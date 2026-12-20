@@ -28,6 +28,38 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew assembleRelease
 ```
 
+## 模块
+
+| 模块 | 内容 |
+|---|---|
+| `app` | 应用入口、导航（首页、媒体库和设置左边的导航栏）、依赖注入（按会话的服务器类型选用 Jellyfin 或 Emby）、图片加载；收到手机推送的播放时打开播放页 |
+| `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
+| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（播放结束）；导入的字体、局域网上传字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
+| `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
+| `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
+| `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体、字体包和后备字体的文件夹，字体包的固定版本，按字体名归风格，读字体名 |
+| `core:ui` | 各页面共用的界面：媒体卡片和卡片行、背景图、焦点记忆、音轨和字幕的列表项与文字 |
+| `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
+| `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
+| `feature:library` | 媒体库页：分页浏览媒体库、合集和文件夹，按名称、添加时间或年份排序；按观看状态和类型筛选；按名称排序时右边有字母跳转栏，中文名按拼音首字母归类 |
+| `feature:login` | 连接服务器和登录页面 |
+| `feature:player` | 播放页：遥控器操作（数字键跳到片长的几成，频道键切换上一集、下一集）、执行手机遥控指令（播放、暂停、跳转、换集、换音轨和字幕、显示消息、停止）、控制栏、字幕面板（可选第二条字幕）和音轨面板、网速不足时自动降画质、进度报告、自动播放下一集 |
+| `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示；片名和剧名可以用拼音首字母搜（Koi 自己匹配，服务器不支持）；有系统语音输入时可以语音搜索 |
+| `feature:settings` | 设置页：切换、添加和退出账号，网速不足时自动降画质的开关，第二条字幕的位置，文字字幕样式（字号、位置、描边和底框、颜色，带预览），字幕字体（导入、字体包、替代规则、最近缺失的字体），版本信息，开源许可和许可证原文 |
+| `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令（SDK 的 WebSocket） |
+| `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频优先硬件解码、不支持时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
+| `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解码设备不支持的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
+| `build-logic` | Gradle 约定插件 |
+
+启动图标是白色圆角播放键加一个红点（丹顶锦鲤头上的红斑），桌面横幅是同一个图形加“Koi”字样，都是矢量图，在 `app/src/main/res` 里。
+
+## 计划和问题
+
+- 今后的计划和已知问题都记在 [Issues](https://github.com/Gladtbam/koi-tv/issues) 里，计划按优先级排在 [Koi 路线图](https://github.com/users/Gladtbam/projects/2) 看板上，新开的 Issue 也加到看板里。
+- 已完成的版本内容见 Wiki 的[版本历史](https://github.com/Gladtbam/koi-tv/wiki/版本历史)。新版本发布后，在那一页补上这个版本的内容。
+- 面向用户的功能说明写在 [Wiki](https://github.com/Gladtbam/koi-tv/wiki) 里；README 只写面向用户的概要，开发相关的内容写在本文件。
+
 ## 正式版签名
 
 正式版的签名信息从本机读取，不进仓库。每一项先找环境变量，再找 `local.properties`：

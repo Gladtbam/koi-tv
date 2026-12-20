@@ -1,0 +1,69 @@
+name: 问题反馈 / Bug report
+description: 播放、字幕、界面等方面的问题 / Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请先在已有的 Issues 中搜索，确认没有人报告过同一问题。
+        Thanks for the report. Please search existing issues first.
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / What happened
+      description: 发生了什么，期望是什么 / What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重现步骤 / Steps to reproduce
+      placeholder: |
+        1. 打开…
+        2. 播放…
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: koi-version
+    attributes:
+      label: Koi 版本 / Koi version
+      description: 设置 → 关于 → Koi 版本，例如 0.8.0·64 位 / Settings → About → Koi version
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号和系统版本 / Device model and Android version
+      placeholder: 例如 小米盒子 4S，Android 9
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: 服务器 / Server
+      options:
+        - Jellyfin
+        - Emby
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: 服务器版本 / Server version
+      placeholder: 例如 Jellyfin 10.11.0
+  - type: textarea
+    id: media
+    attributes:
+      label: 片源和字幕 / Media and subtitles
+      description: 出问题的视频的格式、编码、字幕类型（内嵌或外挂、ASS/SRT/PGS 等）/ Container, codecs, subtitle type
+  - type: textarea
+    id: playback-info
+    attributes:
+      label: 播放信息 / Playback info
+      description: 播放时打开控制栏的“信息”，把内容抄写或截图附上；连接 Jellyfin 时也可以上传诊断报告后从服务器日志中复制 / Open "Info" on the player controls and copy or screenshot it
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或其他信息 / Screenshots or other details
