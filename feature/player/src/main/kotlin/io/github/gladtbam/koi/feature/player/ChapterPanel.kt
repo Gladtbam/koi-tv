@@ -64,7 +64,7 @@ internal fun ChapterPanel(
         modifier = modifier
             .fillMaxHeight()
             .width(PanelWidth)
-            .background(KoiTheme.colors.playerPanel),
+            .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
     ) {
         item(key = "title") {

@@ -158,7 +158,7 @@ private fun PanelColumn(modifier: Modifier, content: LazyListScope.() -> Unit) {
         modifier = modifier
             .fillMaxHeight()
             .width(PanelWidth)
-            .background(KoiTheme.colors.playerPanel),
+            .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
         content = content,
     )

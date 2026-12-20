@@ -52,7 +52,7 @@ internal fun QualityPanel(
         modifier = modifier
             .fillMaxHeight()
             .width(QualityPanelWidth)
-            .background(KoiTheme.colors.playerPanel),
+            .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
     ) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_quality)) }

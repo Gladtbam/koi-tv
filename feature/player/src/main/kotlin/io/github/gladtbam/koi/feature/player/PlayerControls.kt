@@ -61,7 +61,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.IconButton
+import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -241,9 +243,10 @@ internal fun PlayerControls(
                     )
                 }
             }
+            // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             ) {
                 if (canSwitchEpisode) {
@@ -264,6 +267,10 @@ internal fun PlayerControls(
                 activeSegment?.let { segment ->
                     Button(
                         onClick = { onSkip(segment) },
+                        colors = ButtonDefaults.colors(
+                            containerColor = KoiTheme.colors.osdButton,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                         modifier = Modifier.padding(start = BUTTON_GROUP_GAP - BUTTON_GAP),
                     ) {
                         Text(stringResource(segment.type.skipLabelRes()))
@@ -333,7 +340,7 @@ private fun Clock(remainingMillis: Long?, speed: Float) {
     }
 }
 
-/** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度，按钮之间的距离不变。 */
+/** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度也不占高度，按钮之间的距离和对齐都不受影响。 */
 @Composable
 private fun OsdButton(
     icon: KoiIcons,
@@ -346,6 +353,10 @@ private fun OsdButton(
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         IconButton(
             onClick = onClick,
+            colors = IconButtonDefaults.colors(
+                containerColor = KoiTheme.colors.osdButton,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
             modifier = Modifier
                 .size(size)
                 .onFocusChanged { focused = it.isFocused },
@@ -362,17 +373,19 @@ private fun OsdButton(
             style = osdStyle(MaterialTheme.typography.labelMedium),
             maxLines = 1,
             modifier = Modifier
+                .zeroSizeBelow()
                 .padding(top = 6.dp)
-                .alpha(if (focused) 1f else 0f)
-                .zeroWidthCentered(),
+                .alpha(if (focused) 1f else 0f),
         )
     }
 }
 
-/** 按内容的实际宽度画，但对外报告宽度为 0，并以自己所在的位置为中心。 */
-private fun Modifier.zeroWidthCentered(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-    layout(0, placeable.height) { placeable.place(-placeable.width / 2, 0) }
+/** 按内容的实际大小画在自己位置的下方、水平居中，但对外报告大小为 0，不占布局。 */
+private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(
+        constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity),
+    )
+    layout(0, 0) { placeable.place(-placeable.width / 2, 0) }
 }
 
 /**
