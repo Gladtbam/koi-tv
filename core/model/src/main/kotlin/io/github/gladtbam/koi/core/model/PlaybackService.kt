@@ -116,16 +116,24 @@ data class TranscodeRequest(
     val allowAudioCopy: Boolean = true,
 ) {
     /**
-     * 服务器转出的 HLS 用 MPEG-TS 分段。Jellyfin 的 fMP4 分段开头有时带负的时间戳
-     * （转出来的 AAC 前面有 2048 个采样的前导），Media3 解析不了；TS 的时间戳不会是负数。
+     * 服务器转出的 HLS 默认用 MPEG-TS 分段。Jellyfin 重新编码出的 AAC 前面有 2048 个采样的前导，
+     * 放进 fMP4 分段时开头的时间戳是负数，Media3 解析不了；TS 的时间戳不会是负数。
      * TS 只装得下、Media3 也只认得下面这些编码，原样转发的编码只从中挑，其余的让服务器转码。
      */
     val tsVideoCodecs: List<String> get() = videoCodecs.filter { it in TS_VIDEO_CODECS }.ifEmpty { listOf("h264") }
     val tsAudioCodecs: List<String> get() = audioCodecs.filter { it in TS_AUDIO_CODECS }.ifEmpty { listOf("aac") }
 
+    /**
+     * fMP4 分段还装得下 FLAC、ALAC、Opus、DTS，无损音轨能原样复制。Jellyfin 两种都给时，按能原样复制的多少挑，
+     * 一样多时用先列的 TS：只有音频能原样复制、TS 又装不下时才用 fMP4，要重新编码音频时仍是 TS，
+     * 避开上面的负时间戳。和 Jellyfin 官方 Android TV 客户端的做法一样。
+     */
+    val fmp4AudioCodecs: List<String> get() = audioCodecs.filter { it in FMP4_AUDIO_CODECS }.ifEmpty { listOf("aac") }
+
     private companion object {
         val TS_VIDEO_CODECS = setOf("h264", "hevc", "mpeg2video")
         val TS_AUDIO_CODECS = setOf("aac", "mp3", "ac3", "eac3", "dts")
+        val FMP4_AUDIO_CODECS = setOf("aac", "mp3", "ac3", "eac3", "alac", "flac", "opus", "dts")
     }
 }
 

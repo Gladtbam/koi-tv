@@ -97,7 +97,7 @@ class JellyfinTranscodeTest {
     ): ServerResult<PlaybackSource> = transcodeSource(baseUrl, "item-1", version, request, response, authorization)
 
     @Test
-    fun `请求不直接播放、不烧字幕，用 TS 分段，只转发 TS 装得下的编码`() {
+    fun `请求不直接播放、不烧字幕，TS 分段在前，只转发 TS 装得下的编码`() {
         val dto = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request)
 
         assertEquals(false, dto.enableDirectPlay)
@@ -106,11 +106,21 @@ class JellyfinTranscodeTest {
         assertEquals(false, dto.alwaysBurnInSubtitleWhenTranscoding)
         assertEquals(1, dto.audioStreamIndex)
         assertEquals("abc123", dto.mediaSourceId)
-        val profile = checkNotNull(dto.deviceProfile).transcodingProfiles.single()
-        assertEquals("ts", profile.container)
-        assertEquals("h264", profile.videoCodec)
-        assertEquals("aac,ac3", profile.audioCodec)
-        assertEquals("6", profile.maxAudioChannels)
+        val (ts, fmp4) = checkNotNull(dto.deviceProfile).transcodingProfiles
+        assertEquals("ts", ts.container)
+        assertEquals("h264", ts.videoCodec)
+        assertEquals("aac,ac3", ts.audioCodec)
+        assertEquals("6", ts.maxAudioChannels)
+        // fMP4 装得下 FLAC，能原样复制无损音轨时服务器会挑它
+        assertEquals("mp4", fmp4.container)
+        assertEquals("h264", fmp4.videoCodec)
+        assertEquals("aac,ac3,flac", fmp4.audioCodec)
+
+        // DTS 只给 fMP4：Jellyfin 的 TS 分段装不下
+        val dts = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request.copy(audioCodecs = listOf("aac", "dts")))
+        val (dtsTs, dtsFmp4) = checkNotNull(dts.deviceProfile).transcodingProfiles
+        assertEquals("aac", dtsTs.audioCodec)
+        assertEquals("aac,dts", dtsFmp4.audioCodec)
         val limits = checkNotNull(dto.deviceProfile).codecProfiles.single().conditions.orEmpty()
         assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)
         assertEquals("1080", limits.single { it.property == ProfileConditionValue.HEIGHT }.value)

@@ -281,9 +281,31 @@ private fun subtitleFiles(
         )
     }
 
+/** HLS 的一种分段格式，[container] 是 ts 或 mp4。视频两种一样，免得服务器因为视频挑分段格式。 */
+private fun hlsProfile(container: String, request: TranscodeRequest, audioCodecs: List<String>) = TranscodingProfile(
+    container = container,
+    type = DlnaProfileType.VIDEO,
+    videoCodec = request.tsVideoCodecs.joinToString(","),
+    audioCodec = audioCodecs.joinToString(","),
+    protocol = MediaStreamProtocol.HLS,
+    estimateContentLength = false,
+    enableMpegtsM2TsMode = false,
+    transcodeSeekInfo = TranscodeSeekInfo.AUTO,
+    copyTimestamps = false,
+    context = EncodingContext.STREAMING,
+    enableSubtitlesInManifest = false,
+    maxAudioChannels = request.maxAudioChannels.toString(),
+    minSegments = 1,
+    segmentLength = 0,
+    breakOnNonKeyFrames = true,
+    conditions = emptyList(),
+    enableAudioVbrEncoding = true,
+)
+
 /**
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），视频和音频能原样转发就转发，不能才转码。
- * 分段用 MPEG-TS，转发的编码只留 TS 装得下的（见 [TranscodeRequest.tsVideoCodecs]）。
+ * 分段给两种，TS 在前、fMP4 在后，服务器挑能原样复制更多的那种，一样时用 TS
+ * （见 [TranscodeRequest.tsAudioCodecs]、[TranscodeRequest.fmp4AudioCodecs]）。
  * 不指定字幕（-1），服务器就不会把字幕烧进画面。
  */
 internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request: TranscodeRequest): PlaybackInfoDto {
@@ -293,25 +315,9 @@ internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request:
         maxStaticBitrate = request.maxBitrate,
         directPlayProfiles = emptyList(),
         transcodingProfiles = listOf(
-            TranscodingProfile(
-                container = "ts",
-                type = DlnaProfileType.VIDEO,
-                videoCodec = request.tsVideoCodecs.joinToString(","),
-                audioCodec = request.tsAudioCodecs.joinToString(","),
-                protocol = MediaStreamProtocol.HLS,
-                estimateContentLength = false,
-                enableMpegtsM2TsMode = false,
-                transcodeSeekInfo = TranscodeSeekInfo.AUTO,
-                copyTimestamps = false,
-                context = EncodingContext.STREAMING,
-                enableSubtitlesInManifest = false,
-                maxAudioChannels = request.maxAudioChannels.toString(),
-                minSegments = 1,
-                segmentLength = 0,
-                breakOnNonKeyFrames = true,
-                conditions = emptyList(),
-                enableAudioVbrEncoding = true,
-            ),
+            // Jellyfin 的 TS 分段装不下 DTS，给了也会去掉；留着的话服务器以为 TS 能原样复制 DTS，就不挑 fMP4 了
+            hlsProfile("ts", request, request.tsAudioCodecs.filter { it != "dts" }.ifEmpty { listOf("aac") }),
+            hlsProfile("mp4", request, request.fmp4AudioCodecs),
         ),
         containerProfiles = emptyList(),
         // 转出来的 H.264 不超过设备解码器的尺寸
