@@ -16,6 +16,10 @@ data class KoiColors(
     val playerScrim: Color,
     /** 侧面板（字幕、音轨）背景。 */
     val playerPanel: Color,
+    /** 设置页和详情页从右侧弹出的选项面板背景，半透明，看得到后面的页面。 */
+    val sidePanel: Color,
+    /** 同一个面板在后面不压暗时（如文字字幕样式页）用的背景：后面的页面是亮的，面板要更不透明，透出来的程度才和压暗时差不多。 */
+    val sidePanelUndimmed: Color,
     val progressTrack: Color,
     val progressBuffered: Color,
     val progressPlayed: Color,
@@ -35,6 +39,8 @@ internal val DefaultKoiColors = KoiColors(
     videoBackground = Color.Black,
     playerScrim = Color.Black.copy(alpha = 0.65f),
     playerPanel = KoiPalette.Panel.copy(alpha = 0.92f),
+    sidePanel = KoiPalette.Panel.copy(alpha = 0.85f),
+    sidePanelUndimmed = KoiPalette.Panel.copy(alpha = 0.93f),
     progressTrack = Color.White.copy(alpha = 0.20f),
     progressBuffered = Color.White.copy(alpha = 0.40f),
     progressPlayed = KoiPalette.Primary,

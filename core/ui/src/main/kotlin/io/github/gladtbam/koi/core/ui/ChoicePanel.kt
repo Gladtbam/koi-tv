@@ -36,6 +36,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
 private val PanelWidth = 420.dp
 
@@ -135,7 +136,7 @@ fun <T> ChoicePanel(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(PanelWidth)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
                 ) {
                     item(key = "title") {
