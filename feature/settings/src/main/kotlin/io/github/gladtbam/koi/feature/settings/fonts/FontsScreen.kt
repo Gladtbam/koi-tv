@@ -104,7 +104,6 @@ internal fun FontsContent(
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
-    val chooser = remember { SubstituteChooser() }
 
     Surface(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -121,8 +120,8 @@ internal fun FontsContent(
             uploadSection(uiState.upload, uiState.lastImport, focusMemory)
             importedSection(uiState.imported, focusMemory, onDelete)
             packsSection(uiState, focusMemory, actions.downloadPack, actions.cancelPack, actions.deletePack)
-            rulesSection(uiState, chooser, focusMemory, actions.chooseForStyle)
-            missingSection(uiState, chooser, focusMemory, actions.chooseForFont)
+            rulesSection(uiState, focusMemory, actions.chooseForStyle)
+            missingSection(uiState, focusMemory, actions.chooseForFont)
             serverSection(uiState.server, focusMemory, onSync)
             item { SectionTitle(stringResource(R.string.fonts_bundled)) }
             item {

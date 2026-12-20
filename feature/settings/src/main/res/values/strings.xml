@@ -8,6 +8,7 @@
     <string name="settings_sign_out">Sign out of this account</string>
     <string name="settings_sign_out_confirm">Press again to sign out</string>
     <string name="settings_signing_out">Signing out…</string>
+    <string name="settings_general">General</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">Follow system</string>
     <string name="settings_language_system_detail">Simplified Chinese when the system language is Chinese, English otherwise.</string>

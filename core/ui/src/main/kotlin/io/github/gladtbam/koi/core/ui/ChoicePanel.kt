@@ -1,0 +1,175 @@
+package io.github.gladtbam.koi.core.ui
+
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+
+private val PanelWidth = 420.dp
+
+/** 面板打开时后面页面变暗的程度。 */
+private const val PANEL_DIM_AMOUNT = 0.6f
+
+/**
+ * 设置里的一项：一行写着名字和当前值，按下从右侧弹出 [ChoicePanel] 选。
+ *
+ * [detail] 是行里名字下面的一行说明；[panelDescription] 是面板里选项上方的说明，长的说明放这里。
+ * 文字字幕样式这类要边选边看预览的，[closeOnSelect] 设为 false、[dimBehind] 设为 false，
+ * 选了面板不收起，后面的页面也不变暗。
+ */
+@Composable
+fun <T> ChoiceSettingRow(
+    title: String,
+    value: String,
+    options: List<T>,
+    isSelected: (T) -> Boolean,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    panelDescription: String? = null,
+    optionDetail: @Composable (T) -> String? = { null },
+    closeOnSelect: Boolean = true,
+    dimBehind: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        modifier = modifier,
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        trailingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    )
+    if (open) {
+        ChoicePanel(
+            title = title,
+            options = options,
+            isSelected = isSelected,
+            label = label,
+            onSelect = onSelect,
+            onDismiss = { open = false },
+            description = panelDescription,
+            optionDetail = optionDetail,
+            closeOnSelect = closeOnSelect,
+            dimBehind = dimBehind,
+        )
+    }
+}
+
+/**
+ * 从右侧弹出的单选面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
+ * 返回键收起，焦点回到打开它的那一行。
+ */
+@Composable
+fun <T> ChoicePanel(
+    title: String,
+    options: List<T>,
+    isSelected: (T) -> Boolean,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    description: String? = null,
+    optionDetail: @Composable (T) -> String? = { null },
+    closeOnSelect: Boolean = true,
+    dimBehind: Boolean = true,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (dimBehind) {
+                window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window?.setDimAmount(PANEL_DIM_AMOUNT)
+            } else {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
+        }
+        val firstFocus = remember { FocusRequester() }
+        val focusIndex = options.indexOfFirst(isSelected).coerceAtLeast(0)
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            firstFocus.tryRequestFocus()
+        }
+        val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+            AnimatedVisibility(
+                visibleState = visible,
+                enter = slideInHorizontally { it / 3 } + fadeIn(),
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(PanelWidth)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
+                ) {
+                    item(key = "title") {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                        )
+                    }
+                    description?.let {
+                        item(key = "description") {
+                            Text(
+                                text = it,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            )
+                        }
+                    }
+                    itemsIndexed(options) { index, option ->
+                        TrackListItem(
+                            headline = label(option),
+                            supporting = optionDetail(option),
+                            selected = isSelected(option),
+                            onClick = {
+                                // 先收起再通知：选界面语言会马上重建页面
+                                if (closeOnSelect) onDismiss()
+                                onSelect(option)
+                            },
+                            modifier = if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

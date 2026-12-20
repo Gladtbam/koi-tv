@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,9 +45,9 @@ import io.github.gladtbam.koi.core.model.TextSubtitleEdge
 import io.github.gladtbam.koi.core.model.TextSubtitleMargin
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -56,7 +55,10 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 
-/** 设置里的文字字幕样式：左边选字号、位置、描边和颜色，右边一直显示预览。 */
+/**
+ * 设置里的文字字幕样式：左边一直显示预览，右边是字号、位置、描边和颜色四行。
+ * 按下一行从右侧弹出选项，选了马上在预览里看到，按返回键收起。
+ */
 @Composable
 fun TextSubtitleStyleScreen(modifier: Modifier = Modifier, viewModel: TextSubtitleStyleViewModel = hiltViewModel()) {
     val style by viewModel.style.collectAsStateWithLifecycle()
@@ -91,6 +93,16 @@ internal fun TextSubtitleStyleContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+                // 预览放左边：选项面板从右边弹出，选的时候预览不被挡住
+                Column(modifier = Modifier.width(PreviewWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.text_subtitle_style_preview))
+                    SubtitlePreview(style, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    Text(
+                        text = stringResource(R.string.text_subtitle_style_preview_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
@@ -100,7 +112,7 @@ internal fun TextSubtitleStyleContent(
                     contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    options(
+                    choiceRow(
                         title = R.string.text_subtitle_style_size,
                         entries = TextSubtitleSize.entries,
                         selected = style.size,
@@ -109,7 +121,7 @@ internal fun TextSubtitleStyleContent(
                         isDefaultFocus = true,
                         onSelect = { size -> onChange { it.copy(size = size) } },
                     )
-                    options(
+                    choiceRow(
                         title = R.string.text_subtitle_style_margin,
                         entries = TextSubtitleMargin.entries,
                         selected = style.margin,
@@ -117,7 +129,7 @@ internal fun TextSubtitleStyleContent(
                         focusMemory = focusMemory,
                         onSelect = { margin -> onChange { it.copy(margin = margin) } },
                     )
-                    options(
+                    choiceRow(
                         title = R.string.text_subtitle_style_edge,
                         entries = TextSubtitleEdge.entries,
                         selected = style.edge,
@@ -125,7 +137,7 @@ internal fun TextSubtitleStyleContent(
                         focusMemory = focusMemory,
                         onSelect = { edge -> onChange { it.copy(edge = edge) } },
                     )
-                    options(
+                    choiceRow(
                         title = R.string.text_subtitle_style_color,
                         entries = TextSubtitleColor.entries,
                         selected = style.color,
@@ -146,22 +158,13 @@ internal fun TextSubtitleStyleContent(
                         )
                     }
                 }
-                Column(modifier = Modifier.width(PreviewWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.text_subtitle_style_preview))
-                    SubtitlePreview(style, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                    Text(
-                        text = stringResource(R.string.text_subtitle_style_preview_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
     }
 }
 
-/** 一组单选项。 */
-private fun <T : Enum<T>> LazyListScope.options(
+/** 一行：名字和当前值，按下从右侧弹出这一组选项。选了面板不收起、后面不变暗，左边的预览马上变。 */
+private fun <T : Enum<T>> LazyListScope.choiceRow(
     @StringRes title: Int,
     entries: List<T>,
     selected: T,
@@ -170,18 +173,18 @@ private fun <T : Enum<T>> LazyListScope.options(
     onSelect: (T) -> Unit,
     isDefaultFocus: Boolean = false,
 ) {
-    item { SectionTitle(stringResource(title)) }
-    items(entries, key = { "${it.javaClass.simpleName}/${it.name}" }) { entry ->
-        TrackListItem(
-            headline = stringResource(label(entry)),
-            supporting = null,
-            selected = entry == selected,
-            onClick = { onSelect(entry) },
-            modifier = Modifier.restorableFocus(
-                focusMemory,
-                key = "${entry.javaClass.simpleName}/${entry.name}",
-                isDefault = isDefaultFocus && entry == selected,
-            ),
+    val key = entries.first().javaClass.simpleName
+    item(key = key) {
+        ChoiceSettingRow(
+            title = stringResource(title),
+            value = stringResource(label(selected)),
+            options = entries,
+            isSelected = { it == selected },
+            label = { stringResource(label(it)) },
+            onSelect = onSelect,
+            closeOnSelect = false,
+            dimBehind = false,
+            modifier = Modifier.restorableFocus(focusMemory, key = key, isDefault = isDefaultFocus),
         )
     }
 }

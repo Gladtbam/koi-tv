@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.fonts
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -12,43 +11,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.data.MissingFont
 import io.github.gladtbam.koi.core.data.fonts.FontPackError
 import io.github.gladtbam.koi.core.data.fonts.FontPackState
 import io.github.gladtbam.koi.core.data.fonts.FontPacks
 import io.github.gladtbam.koi.core.fonts.FontPack
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
-import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import kotlinx.coroutines.delay
-
-/** 展开了哪一行的选项，选完后焦点回到哪一行。 */
-internal class SubstituteChooser {
-    var expanded by mutableStateOf<String?>(null)
-    var refocus by mutableStateOf<String?>(null)
-
-    fun toggle(key: String) {
-        expanded = if (expanded == key) null else key
-    }
-
-    fun chosen(key: String) {
-        expanded = null
-        refocus = key
-    }
-}
 
 internal fun LazyListScope.packsSection(
     state: FontsUiState,
@@ -159,10 +139,9 @@ private fun packError(error: FontPackError): String = when (error) {
     FontPackError.STORAGE -> stringResource(R.string.fonts_pack_error_storage)
 }
 
-/** 各种风格的缺失字体用什么替代。按确认键展开可选的字体，选完收起。 */
+/** 各种风格的缺失字体用什么替代。按确认键从右侧弹出可选的字体。 */
 internal fun LazyListScope.rulesSection(
     state: FontsUiState,
-    chooser: SubstituteChooser,
     focusMemory: FocusMemory,
     onChoose: (SubtitleFontStyle, String?) -> Unit,
 ) {
@@ -171,31 +150,21 @@ internal fun LazyListScope.rulesSection(
     SubtitleFontStyle.entries.forEach { style ->
         val key = "style/${style.name}"
         item(key = key) {
-            ChooserRow(
-                key = key,
-                chooser = chooser,
-                headline = stringResource(styleName(style)),
-                supporting = if (style == SubtitleFontStyle.SANS) {
-                    stringResource(R.string.fonts_style_sans_detail)
-                } else {
-                    stringResource(R.string.fonts_style_keywords, keywordSample(style))
-                },
-                current = styleChoiceLabel(state, style),
-                modifier = Modifier.restorableFocus(focusMemory, key = key),
-            )
-        }
-        if (chooser.expanded == key) {
-            choiceOptions(
-                key = key,
-                defaultLabel = { stringResource(R.string.fonts_option_default) },
-                defaultDetail = { defaultLabel(state, style) },
+            val detail = if (style == SubtitleFontStyle.SANS) {
+                stringResource(R.string.fonts_style_sans_detail)
+            } else {
+                stringResource(R.string.fonts_style_keywords, keywordSample(style))
+            }
+            SubstituteRow(
+                title = stringResource(styleName(style)),
+                detail = detail,
+                value = styleChoiceLabel(state, style),
                 current = state.rules.styles[style],
                 state = state,
-                focusMemory = focusMemory,
-                onChoose = { family ->
-                    onChoose(style, family)
-                    chooser.chosen(key)
-                },
+                defaultLabel = { stringResource(R.string.fonts_option_default) },
+                defaultDetail = { defaultLabel(state, style) },
+                onChoose = { family -> onChoose(style, family) },
+                modifier = Modifier.restorableFocus(focusMemory, key = key),
             )
         }
     }
@@ -204,7 +173,6 @@ internal fun LazyListScope.rulesSection(
 /** 最近播放里找不到的字体，可以给它们单独指定替代字体。 */
 internal fun LazyListScope.missingSection(
     state: FontsUiState,
-    chooser: SubstituteChooser,
     focusMemory: FocusMemory,
     onChoose: (String, String?) -> Unit,
 ) {
@@ -219,11 +187,9 @@ internal fun LazyListScope.missingSection(
         val assigned = state.rules.forFont(font.name)
         val style = SubtitleFontStyle.of(font.name)
         item(key = key) {
-            ChooserRow(
-                key = key,
-                chooser = chooser,
-                headline = font.name,
-                supporting = stringResource(
+            SubstituteRow(
+                title = font.name,
+                detail = stringResource(
                     R.string.fonts_missing_detail,
                     font.item,
                     if (assigned != null) {
@@ -232,92 +198,49 @@ internal fun LazyListScope.missingSection(
                         stringResource(R.string.fonts_missing_by_style, stringResource(styleName(style)))
                     },
                 ),
-                current = assigned?.let { familyLabel(it, state) } ?: resolvedLabel(state, style),
+                value = assigned?.let { familyLabel(it, state) } ?: resolvedLabel(state, style),
+                current = assigned,
+                state = state,
+                defaultLabel = { stringResource(R.string.fonts_option_by_style, stringResource(styleName(style))) },
+                defaultDetail = { resolvedLabel(state, style) },
+                onChoose = { family -> onChoose(font.name, family) },
                 modifier = Modifier.restorableFocus(focusMemory, key = key),
             )
         }
-        if (chooser.expanded == key) {
-            choiceOptions(
-                key = key,
-                defaultLabel = { stringResource(R.string.fonts_option_by_style, stringResource(styleName(style))) },
-                defaultDetail = { resolvedLabel(state, style) },
-                current = assigned,
-                state = state,
-                focusMemory = focusMemory,
-                onChoose = { family ->
-                    onChoose(font.name, family)
-                    chooser.chosen(key)
-                },
-            )
-        }
     }
 }
 
+/**
+ * 一行替代规则，按下从右侧弹出可选的字体：第一项是默认（或按风格），后面是可选的字体。
+ * [current] 为 null 时选中的是第一项。选过的字体已经删掉了也列出来，看得到现在选的是什么。
+ */
 @Composable
-private fun ChooserRow(
-    key: String,
-    chooser: SubstituteChooser,
-    headline: String,
-    supporting: String,
-    current: String,
-    modifier: Modifier = Modifier,
-) {
-    val requester = remember { FocusRequester() }
-    LaunchedEffect(chooser.refocus) {
-        if (chooser.refocus == key) {
-            requester.requestFocus()
-            chooser.refocus = null
-        }
-    }
-    ListItem(
-        selected = chooser.expanded == key,
-        onClick = { chooser.toggle(key) },
-        modifier = modifier
-            .widthIn(max = ContentMaxWidth)
-            .focusRequester(requester),
-        headlineContent = { Text(headline, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(supporting, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = { Text(current, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    )
-}
-
-/** 第一项是默认（或按风格），后面是可选的字体。[current] 为 null 时选中的是第一项。 */
-private fun LazyListScope.choiceOptions(
-    key: String,
-    defaultLabel: @Composable () -> String,
-    defaultDetail: @Composable () -> String,
+private fun SubstituteRow(
+    title: String,
+    detail: String,
+    value: String,
     current: String?,
     state: FontsUiState,
-    focusMemory: FocusMemory,
+    defaultLabel: @Composable () -> String,
+    defaultDetail: @Composable () -> String,
     onChoose: (String?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val choices = state.substituteChoices
-    // 选过的字体已经删掉了，也列出来，看得到现在选的是什么
-    val all = choices + listOfNotNull(current?.takeIf { c -> choices.none { it.equals(c, ignoreCase = true) } })
-    item(key = "$key/default") {
-        TrackListItem(
-            headline = defaultLabel(),
-            supporting = defaultDetail(),
-            selected = current == null,
-            onClick = { onChoose(null) },
-            modifier = Modifier
-                .padding(start = 32.dp)
-                .widthIn(max = ContentMaxWidth - 32.dp)
-                .restorableFocus(focusMemory, key = "$key/default"),
-        )
-    }
-    items(all, key = { "$key/font/$it" }) { family ->
-        TrackListItem(
-            headline = familyLabel(family, state),
-            supporting = familySource(family, state),
-            selected = current.equals(family, ignoreCase = true),
-            onClick = { onChoose(family) },
-            modifier = Modifier
-                .padding(start = 32.dp)
-                .widthIn(max = ContentMaxWidth - 32.dp)
-                .restorableFocus(focusMemory, key = "$key/font/$family"),
-        )
-    }
+    val options: List<String?> = listOf(null) + choices +
+        listOfNotNull(current?.takeIf { c -> choices.none { it.equals(c, ignoreCase = true) } })
+    ChoiceSettingRow(
+        title = title,
+        value = value,
+        options = options,
+        isSelected = { option -> if (option == null) current == null else current.equals(option, ignoreCase = true) },
+        label = { option -> if (option == null) defaultLabel() else familyLabel(option, state) },
+        optionDetail = { option -> if (option == null) defaultDetail() else familySource(option, state) },
+        onSelect = onChoose,
+        detail = detail,
+        panelDescription = detail,
+        modifier = modifier.widthIn(max = ContentMaxWidth),
+    )
 }
 
 @StringRes

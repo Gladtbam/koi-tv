@@ -19,12 +19,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,15 +48,16 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
 internal val ContentMaxWidth = 720.dp
@@ -74,6 +77,16 @@ fun SettingsScreen(
     val context = LocalContext.current
     // 不放进 ViewModel：Activity 创建时就要同步读到，存在 SharedPreferences 里
     var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
+    var recreatePending by remember { mutableStateOf(false) }
+    if (recreatePending) {
+        val windowInfo = LocalWindowInfo.current
+        LaunchedEffect(Unit) {
+            // 等语言面板关掉、页面重新拿到窗口焦点再重建。面板的窗口还没关时重建，新页面拿不到按键，
+            // 下一次按键会让系统判定应用无响应
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            context.findActivity()?.recreate()
+        }
+    }
     SettingsContent(
         uiState = uiState,
         appVersion = appVersion,
@@ -82,7 +95,7 @@ fun SettingsScreen(
             if (AppLanguageSetting.set(context, language)) {
                 appLanguage = language
                 // 重建页面才换成新语言；焦点记忆会回到这一行
-                context.findActivity()?.recreate()
+                recreatePending = true
             }
         },
         onSwitchAccount = viewModel::switchTo,
@@ -150,17 +163,19 @@ internal fun SettingsContent(
                     onSignOut = onSignOut,
                 )
             }
-            item { SectionTitle(stringResource(R.string.settings_language)) }
-            items(AppLanguage.entries, key = { "language/${it.name}" }) { language ->
-                val (headline, supporting) = appLanguageText(language)
-                TrackListItem(
-                    headline = stringResource(headline),
-                    supporting = supporting?.let { stringResource(it) },
-                    selected = language == appLanguage,
-                    onClick = { onAppLanguageChange(language) },
+            item { SectionTitle(stringResource(R.string.settings_general)) }
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_language),
+                    value = stringResource(appLanguageText(appLanguage).first),
+                    options = AppLanguage.entries,
+                    isSelected = { it == appLanguage },
+                    label = { stringResource(appLanguageText(it).first) },
+                    optionDetail = { language -> appLanguageText(language).second?.let { stringResource(it) } },
+                    onSelect = onAppLanguageChange,
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
-                        .restorableFocus(focusMemory, key = "language/${language.name}"),
+                        .restorableFocus(focusMemory, key = "language"),
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_playback)) }
@@ -177,16 +192,18 @@ internal fun SettingsContent(
                     trailingContent = { Switch(checked = uiState.autoFrameRate, onCheckedChange = null) },
                 )
             }
-            item { SubsectionTitle(stringResource(R.string.settings_default_quality), stringResource(R.string.settings_default_quality_detail)) }
-            items(StreamQuality.entries, key = { "quality/${it.name}" }) { quality ->
-                TrackListItem(
-                    headline = streamQualityText(quality),
-                    supporting = null,
-                    selected = quality == uiState.defaultQuality,
-                    onClick = { onDefaultQualityChange(quality) },
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_default_quality),
+                    value = streamQualityText(uiState.defaultQuality),
+                    options = StreamQuality.entries,
+                    isSelected = { it == uiState.defaultQuality },
+                    label = { streamQualityText(it) },
+                    onSelect = onDefaultQualityChange,
+                    panelDescription = stringResource(R.string.settings_default_quality_detail),
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
-                        .restorableFocus(focusMemory, key = "quality/${quality.name}"),
+                        .restorableFocus(focusMemory, key = "defaultQuality"),
                 )
             }
             item {
@@ -202,21 +219,18 @@ internal fun SettingsContent(
                 )
             }
             item {
-                SubsectionTitle(
-                    stringResource(R.string.settings_secondary_subtitle_position),
-                    stringResource(R.string.settings_secondary_subtitle_position_detail),
-                )
-            }
-            items(SecondarySubtitlePosition.entries, key = { "secondary/${it.name}" }) { position ->
-                val (headline, supporting) = secondaryPositionText(position)
-                TrackListItem(
-                    headline = stringResource(headline),
-                    supporting = stringResource(supporting),
-                    selected = position == uiState.secondarySubtitlePosition,
-                    onClick = { onSecondarySubtitlePositionChange(position) },
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_secondary_subtitle_position),
+                    value = stringResource(secondaryPositionText(uiState.secondarySubtitlePosition).first),
+                    options = SecondarySubtitlePosition.entries,
+                    isSelected = { it == uiState.secondarySubtitlePosition },
+                    label = { stringResource(secondaryPositionText(it).first) },
+                    optionDetail = { stringResource(secondaryPositionText(it).second) },
+                    onSelect = onSecondarySubtitlePositionChange,
+                    panelDescription = stringResource(R.string.settings_secondary_subtitle_position_detail),
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
-                        .restorableFocus(focusMemory, key = "secondary/${position.name}"),
+                        .restorableFocus(focusMemory, key = "secondarySubtitlePosition"),
                 )
             }
             item {
@@ -341,18 +355,6 @@ internal fun SectionTitle(text: String) {
 }
 
 /** 一节里的小标题，下面是一组选项。 */
-@Composable
-private fun SubsectionTitle(title: String, detail: String) {
-    Column(modifier = Modifier.widthIn(max = ContentMaxWidth).padding(start = 16.dp, top = 12.dp, bottom = 4.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleSmall)
-        Text(
-            text = detail,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 @Composable
 private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ListItem(
