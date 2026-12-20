@@ -31,11 +31,20 @@ import java.io.File
 class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
+    /** 这台设备 FFmpeg 软解跟不上的视频（见 [SoftwareDecodeKey]），判断能不能直接播放时不再软解它们。 */
+    slowSoftwareDecoding: () -> Set<String> = { emptySet() },
 ) {
     /** 调试版把字幕层每帧的耗时定期写进日志。 */
     private val isDebuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
-    private val decoderSupport = DeviceDecoderSupport()
+    private val decoderSupport = DeviceDecoderSupport(slowSoftwareDecoding)
+
+    private val debugVideoDecodeLoad = if (isDebuggable) DebugLoadFile(File(context.filesDir, DEBUG_VIDEO_DECODE_FILE)) else null
+
+    // 账号不能让服务器转码视频时，软解跟不上也只能在本机播
+    private val decoderSupportIgnoringSlow = DeviceDecoderSupport()
+
+    private fun support(avoidSlowSoftware: Boolean) = if (avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
 
     /**
      * 原文件为什么不能直接播放；能直接播放时为 null。[audioIndex] 是要听的音轨。
@@ -45,14 +54,16 @@ class KoiPlayerFactory(
         version: MediaVersion,
         audioIndex: Int?,
         quality: StreamQuality = StreamQuality.AUTO,
-    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, decoderSupport, quality)
+        avoidSlowSoftware: Boolean = true,
+    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(avoidSlowSoftware), quality)
 
     /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
     fun reencodesVideo(
         version: MediaVersion,
         failedVideo: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
-    ): Boolean = DirectPlayCheck.reencodesVideo(version, decoderSupport, failedVideo, quality)
+        avoidSlowSoftware: Boolean = true,
+    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(avoidSlowSoftware), failedVideo, quality)
 
     /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
@@ -61,7 +72,9 @@ class KoiPlayerFactory(
         failedVideo: Boolean = false,
         failedAudio: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
-    ): TranscodeRequest = DirectPlayCheck.transcodeRequest(version, audioIndex, decoderSupport, failedVideo, failedAudio, quality)
+        avoidSlowSoftware: Boolean = true,
+    ): TranscodeRequest =
+        DirectPlayCheck.transcodeRequest(version, audioIndex, support(avoidSlowSoftware), failedVideo, failedAudio, quality)
 
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
     fun warmUp() {
@@ -106,6 +119,8 @@ class KoiPlayerFactory(
             logVideoStats = isDebuggable,
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
+            // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
+            debugExtraDecodeMs = debugVideoDecodeLoad?.let { it::extraMs } ?: { 0 },
         )
             // 首选硬解初始化失败时，回退到下一个可用解码器
             .setEnableDecoderFallback(true)
@@ -224,5 +239,6 @@ class KoiPlayerFactory(
         const val PIXELS_1080P = 1920 * 1080
         const val PIXELS_720P = 1280 * 720
         const val DEBUG_SUBTITLE_LOAD_FILE = "debug/subtitle-extra-ms"
+        const val DEBUG_VIDEO_DECODE_FILE = "debug/video-decode-extra-ms"
     }
 }

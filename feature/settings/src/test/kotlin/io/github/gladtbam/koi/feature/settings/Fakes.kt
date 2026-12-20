@@ -105,6 +105,14 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
     override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
         state.value = state.value.copy(textSubtitleStyle = style)
     }
+
+    override suspend fun recordSlowSoftwareDecoding(key: String) {
+        state.value = state.value.copy(slowSoftwareDecoding = state.value.slowSoftwareDecoding + key)
+    }
+
+    override suspend fun clearSlowSoftwareDecoding() {
+        state.value = state.value.copy(slowSoftwareDecoding = emptySet())
+    }
 }
 
 class FakeServerAuthenticator : ServerAuthenticator {

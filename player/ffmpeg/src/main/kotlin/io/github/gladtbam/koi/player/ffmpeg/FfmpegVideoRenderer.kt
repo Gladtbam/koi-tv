@@ -39,6 +39,8 @@ class FfmpegVideoRenderer(
     eventListener: VideoRendererEventListener?,
     maxDroppedFramesToNotify: Int,
     logStats: Boolean,
+    /** 调试用：每解出一帧额外等这么多毫秒，模拟软解跟不上的慢设备。 */
+    private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DecoderVideoRenderer(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify) {
 
     private val releaseHelper = VideoFrameReleaseHelper(context)
@@ -81,7 +83,7 @@ class FfmpegVideoRenderer(
         cryptoConfig: CryptoConfig?,
     ): Decoder<DecoderInputBuffer, out VideoDecoderOutputBuffer, out DecoderException> {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, MAX_THREADS)
-        return FfmpegVideoDecoder(format, threads).also {
+        return FfmpegVideoDecoder(format, threads, debugExtraDecodeMs).also {
             it.outputMode = outputMode
             decoder = it
         }

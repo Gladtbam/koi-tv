@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -104,6 +105,7 @@ fun SettingsScreen(
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
+        onClearDecodeRecords = viewModel::clearDecodeRecords,
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
         onOpenLicenses = onOpenLicenses,
@@ -124,6 +126,7 @@ internal fun SettingsContent(
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
+    onClearDecodeRecords: () -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -215,6 +218,28 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_lower_quality_on_slow_network)) },
                     supportingContent = { Text(stringResource(R.string.settings_lower_quality_on_slow_network_detail)) },
                     trailingContent = { Switch(checked = uiState.lowerQualityOnSlowNetwork, onCheckedChange = null) },
+                )
+            }
+            item {
+                val records = uiState.slowDecodingRecords
+                ListItem(
+                    selected = false,
+                    onClick = onClearDecodeRecords,
+                    // 没有记录时没什么可清除的
+                    enabled = records > 0,
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "decodeRecords"),
+                    headlineContent = { Text(stringResource(R.string.settings_decode_records)) },
+                    supportingContent = {
+                        Text(
+                            if (records > 0) {
+                                pluralStringResource(R.plurals.settings_decode_records_count, records, records)
+                            } else {
+                                stringResource(R.string.settings_decode_records_empty)
+                            },
+                        )
+                    },
                 )
             }
             item {
@@ -427,6 +452,7 @@ private fun SettingsPreview() {
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},
+            onClearDecodeRecords = {},
             onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
             onOpenLicenses = {},

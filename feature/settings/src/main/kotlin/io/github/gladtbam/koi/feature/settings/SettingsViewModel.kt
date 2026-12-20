@@ -44,6 +44,8 @@ data class SettingsUiState(
     val secondarySubtitlePosition: SecondarySubtitlePosition = PlaybackSettings().secondarySubtitlePosition,
     /** SRT 等文字字幕的样式，在单独的页面里改。 */
     val textSubtitleStyle: TextSubtitleStyle = PlaybackSettings().textSubtitleStyle,
+    /** 记下了几类本机软解跟不上的视频。 */
+    val slowDecodingRecords: Int = 0,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
 }
@@ -86,6 +88,7 @@ class SettingsViewModel @Inject constructor(
             lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
             textSubtitleStyle = settings.textSubtitleStyle,
+            slowDecodingRecords = settings.slowSoftwareDecoding.size,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
@@ -103,6 +106,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
         viewModelScope.launch { playbackSettings.setSecondarySubtitlePosition(position) }
+    }
+
+    fun clearDecodeRecords() {
+        viewModelScope.launch { playbackSettings.clearSlowSoftwareDecoding() }
     }
 
     fun switchTo(key: String) {

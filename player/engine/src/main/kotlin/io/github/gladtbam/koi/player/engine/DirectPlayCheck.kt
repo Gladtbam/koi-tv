@@ -26,6 +26,9 @@ enum class TranscodeReason {
     /** 直接播放时解码出错，换成转码再试。 */
     PLAYBACK_FAILED,
 
+    /** 这台设备 FFmpeg 软解这种视频跟不上（播放中发现的，或者以前记下的）。 */
+    SLOW_DECODING,
+
     /** 原文件超过了选的画质。 */
     QUALITY,
 
@@ -36,6 +39,9 @@ enum class TranscodeReason {
 /** 设备能解码什么。真实设备查 MediaCodec 和 Koi 的 FFmpeg，测试里用假的。 */
 interface DecoderSupport {
     fun canDecodeVideo(video: VideoStream): Boolean
+
+    /** 设备只能用 FFmpeg 软解这个视频，可这台设备以前软解它跟不上，[canDecodeVideo] 因此为 false。 */
+    fun softwareTooSlow(video: VideoStream): Boolean = false
 
     /** [codec] 用服务器的写法，比如 aac、truehd、pcm_s24le。 */
     fun canDecodeAudio(codec: String?): Boolean
@@ -60,7 +66,11 @@ object DirectPlayCheck {
         quality: StreamQuality = StreamQuality.AUTO,
     ): TranscodeReason? {
         if (!containerSupported(version.container)) return TranscodeReason.CONTAINER
-        version.video?.let { if (!support.canDecodeVideo(it)) return TranscodeReason.VIDEO }
+        version.video?.let {
+            if (!support.canDecodeVideo(it)) {
+                return if (support.softwareTooSlow(it)) TranscodeReason.SLOW_DECODING else TranscodeReason.VIDEO
+            }
+        }
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
         if (audio?.isExternal == true) return TranscodeReason.EXTERNAL_AUDIO
         if (audio != null && !support.canDecodeAudio(audio.codec)) return TranscodeReason.AUDIO
@@ -163,7 +173,12 @@ object DirectPlayCheck {
 }
 
 /** 直接播放时出错的是视频还是音频；都不是时是读文件出错。 */
-data class DecodeFailure(val video: Boolean, val audio: Boolean)
+data class DecodeFailure(
+    val video: Boolean,
+    val audio: Boolean,
+    /** 不是出错，是 FFmpeg 软解视频跟不上，见 [SoftwareDecodeWatch]。 */
+    val tooSlow: Boolean = false,
+)
 
 /**
  * 解析文件（3xxx）和解码（4xxx）出错可以靠转码绕过去，返回出错的是哪一路（看出错的渲染器在处理什么）；

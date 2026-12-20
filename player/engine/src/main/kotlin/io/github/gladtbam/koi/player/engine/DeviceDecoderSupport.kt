@@ -17,20 +17,33 @@ import java.util.Locale
  *
  * 第一次查询要读系统的解码器列表，几十到上百毫秒，不要在主线程调用。
  */
-internal class DeviceDecoderSupport : DecoderSupport {
+internal class DeviceDecoderSupport(
+    /** 这台设备 FFmpeg 软解跟不上的视频，见 [SoftwareDecodeKey]。 */
+    private val slowSoftware: () -> Set<String> = { emptySet() },
+) : DecoderSupport {
 
-    override fun canDecodeVideo(video: VideoStream): Boolean {
-        val mimeType = videoMimeType(video.codec) ?: return false
+    override fun canDecodeVideo(video: VideoStream): Boolean = videoDecoding(video) == VideoDecoding.OK
+
+    override fun softwareTooSlow(video: VideoStream): Boolean = videoDecoding(video) == VideoDecoding.TOO_SLOW
+
+    private enum class VideoDecoding { OK, TOO_SLOW, UNSUPPORTED }
+
+    private fun videoDecoding(video: VideoStream): VideoDecoding {
+        val mimeType = videoMimeType(video.codec) ?: return VideoDecoding.UNSUPPORTED
         val width = video.width ?: 0
         val height = video.height ?: 0
         val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
         // 杜比视界没有兼容层，只能用杜比视界解码器
         if (video.dynamicRange == DynamicRange.DOLBY_VISION) {
-            return decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.supportsSize(width, height, frameRate) }
+            val decodable = decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.supportsSize(width, height, frameRate) }
+            return if (decodable) VideoDecoding.OK else VideoDecoding.UNSUPPORTED
         }
-        val profiles = requiredProfiles(mimeType, video) ?: return false
-        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return true
-        return ffmpegCanDecode(mimeType, video.interlaced, width, height, frameRate, FfmpegVideoRenderer::supportsMimeType)
+        val profiles = requiredProfiles(mimeType, video) ?: return VideoDecoding.UNSUPPORTED
+        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return VideoDecoding.OK
+        if (!ffmpegCanDecode(mimeType, video.interlaced, width, height, frameRate, FfmpegVideoRenderer::supportsMimeType)) {
+            return VideoDecoding.UNSUPPORTED
+        }
+        return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) VideoDecoding.TOO_SLOW else VideoDecoding.OK
     }
 
     override fun canDecodeAudio(codec: String?): Boolean {

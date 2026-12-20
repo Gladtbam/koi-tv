@@ -257,6 +257,12 @@ enum class PlayerNotice {
 
     /** 网速不够播放原文件，按网速降了画质。 */
     BANDWIDTH_LOWERED,
+
+    /** 本机软解跟不上，改由服务器转码了。 */
+    SLOW_DECODING_TRANSCODED,
+
+    /** 本机软解跟不上，服务器也帮不上，接着在本机播。 */
+    SLOW_DECODING,
 }
 
 /** 手机发来的消息，显示 [durationMillis] 后消失。 */

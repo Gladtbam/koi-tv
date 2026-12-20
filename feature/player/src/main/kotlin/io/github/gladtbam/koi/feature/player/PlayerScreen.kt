@@ -864,6 +864,8 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
         state.bandwidth?.let { PlaybackInfoFormat.bitrate(it) }.orEmpty(),
         streamQualityText(state.quality),
     )
+    PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
+    PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
 }
 
 @Composable

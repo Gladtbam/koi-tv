@@ -196,6 +196,9 @@ class PlayerViewModel @AssistedInject constructor(
     /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
     private var decodeFailure: DecodeFailure? = null
 
+    /** 这个片子已经提示过本机解码吃力。 */
+    private var slowDecodingNoticed = false
+
     /** 请服务器转码失败的原因；失败过就不再请求，直接播放出错时一起提示。 */
     private var transcodeError: ServerError? = null
 
@@ -643,6 +646,7 @@ class PlayerViewModel @AssistedInject constructor(
 
         this.itemId = detail.item.id
         decodeFailure = null
+        slowDecodingNoticed = false
         transcodeError = null
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
@@ -740,17 +744,26 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private suspend fun chooseSource(session: Session, itemId: String, version: MediaVersion, audioIndex: Int?): SourceChoice {
         val failure = decodeFailure
+        // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播
+        val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
         val reason = if (failure != null) {
-            TranscodeReason.PLAYBACK_FAILED
+            if (failure.tooSlow) TranscodeReason.SLOW_DECODING else TranscodeReason.PLAYBACK_FAILED
         } else {
-            withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audioIndex, currentQuality) }
+            withContext(Dispatchers.Default) {
+                playerFactory.directPlayReason(version, audioIndex, currentQuality, avoidSlowSoftware = avoidSlow)
+            }
                 // 超过的是按网速选的画质
                 ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
         }
         if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
         // 账号的权限不够时不去请求：比如只能转封装的账号要重新编码视频，服务器会给地址，取流时才失败
         val reencodeVideo = withContext(Dispatchers.Default) {
-            playerFactory.reencodesVideo(version, failedVideo = failure?.video == true, quality = currentQuality)
+            playerFactory.reencodesVideo(
+                version,
+                failedVideo = failure?.video == true,
+                quality = currentQuality,
+                avoidSlowSoftware = avoidSlow,
+            )
         }
         if (!permissions.allowsServerStream(reencodeVideo)) {
             return SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED, fromServer = false)
@@ -762,6 +775,7 @@ class PlayerViewModel @AssistedInject constructor(
                 failedVideo = failure?.video == true,
                 failedAudio = failure?.audio == true,
                 quality = currentQuality,
+                avoidSlowSoftware = avoidSlow,
             )
         }
         return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {
@@ -930,6 +944,7 @@ class PlayerViewModel @AssistedInject constructor(
         )
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.secondarySubtitlePosition = secondaryPosition
+        playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
@@ -1035,6 +1050,33 @@ class PlayerViewModel @AssistedInject constructor(
                 ),
             )
         }
+    }
+
+    /**
+     * FFmpeg 软解视频跟不上：记下这类视频，以后直接交给服务器。账号能转码视频时从当前位置改由服务器转码，
+     * 请求不到或不能转码时接着在本机播，提示一次可能卡顿。
+     */
+    private fun onSoftwareDecodeTooSlow(key: String) {
+        applicationScope.launch { playbackSettings.recordSlowSoftwareDecoding(key) }
+        if (canTranscodeVideo == false || decodeFailure != null || transcodeError != null) {
+            noticeSlowDecoding()
+            return
+        }
+        decodeFailure = DecodeFailure(video = true, audio = false, tooSlow = true)
+        noticeWhenStarted = PlayerNotice.SLOW_DECODING_TRANSCODED
+        val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
+        switchSource(audio) {
+            // 原来的播放器还在播，不报错
+            decodeFailure = null
+            noticeWhenStarted = null
+            noticeSlowDecoding()
+        }
+    }
+
+    private fun noticeSlowDecoding() {
+        if (slowDecodingNoticed) return
+        slowDecodingNoticed = true
+        showNotice(PlayerNotice.SLOW_DECODING, LONG_NOTICE_MS)
     }
 
     /** 直接播放解码出错：从出错的位置换成转码接着播。转码也请求不到时显示原来的错误。 */

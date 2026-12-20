@@ -110,6 +110,26 @@ class DataStorePlaybackSettingsRepositoryTest {
     }
 
     @Test
+    fun slowSoftwareDecodingIsRecordedOnceAndCleared() = runTest {
+        val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
+        assertEquals(emptySet<String>(), older.slowSoftwareDecoding)
+        val first = Job()
+        repository(CoroutineScope(coroutineContext + first)).apply {
+            recordSlowSoftwareDecoding("video/wvc1@1080")
+            recordSlowSoftwareDecoding("video/wvc1@1080")
+            recordSlowSoftwareDecoding("video/avc@720")
+        }
+        first.cancelAndJoin()
+
+        val second = Job()
+        val reopened = repository(CoroutineScope(coroutineContext + second))
+        assertEquals(setOf("video/wvc1@1080", "video/avc@720"), reopened.settings.first().slowSoftwareDecoding)
+        reopened.clearSlowSoftwareDecoding()
+        assertEquals(emptySet<String>(), reopened.settings.first().slowSoftwareDecoding)
+        second.cancelAndJoin()
+    }
+
+    @Test
     fun unknownKeysFromNewerVersionsAreIgnored() = runTest {
         val settings = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":false,"later":1}""".byteInputStream())
         assertEquals(PlaybackSettings(autoFrameRate = false), settings)

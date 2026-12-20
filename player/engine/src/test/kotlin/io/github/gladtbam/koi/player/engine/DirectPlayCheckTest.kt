@@ -43,6 +43,20 @@ class DirectPlayCheckTest {
     )
 
     @Test
+    fun `本机软解跟不上的视频单独标出原因，也要重新编码`() {
+        // 记下来的：VC-1 硬解不了，FFmpeg 软解跟不上
+        val slow = object : DecoderSupport by support {
+            override fun canDecodeVideo(video: VideoStream) = video.codec != "vc1" && support.canDecodeVideo(video)
+            override fun softwareTooSlow(video: VideoStream) = video.codec == "vc1"
+        }
+        assertEquals(TranscodeReason.SLOW_DECODING, DirectPlayCheck.reason(version(videoCodec = "vc1"), 1, slow))
+        assertTrue(DirectPlayCheck.reencodesVideo(version(videoCodec = "vc1"), slow))
+        // 容器也读不了时先说容器
+        assertEquals(TranscodeReason.CONTAINER, DirectPlayCheck.reason(version(container = "rmvb", videoCodec = "vc1"), 1, slow))
+        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(bitDepth = 10), 1, slow))
+    }
+
+    @Test
     fun `都能解时直接播放`() {
         assertNull(DirectPlayCheck.reason(version(), audioIndex = 1, support = support))
     }

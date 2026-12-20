@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.model.StreamQuality
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,6 +27,18 @@ class SettingsViewModelTest {
         viewModel.setAutoFrameRate(false)
         assertFalse(playbackSettings.current.autoFrameRate)
         assertFalse(viewModel.uiState.value.autoFrameRate)
+    }
+
+    @Test
+    fun `显示记下了几类软解跟不上的视频，可以清除`() = runTest {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertEquals(0, viewModel.uiState.value.slowDecodingRecords)
+        playbackSettings.recordSlowSoftwareDecoding("video/wvc1@1080")
+        playbackSettings.recordSlowSoftwareDecoding("video/avc@720")
+        assertEquals(2, viewModel.uiState.value.slowDecodingRecords)
+        viewModel.clearDecodeRecords()
+        assertEquals(0, viewModel.uiState.value.slowDecodingRecords)
+        assertTrue(playbackSettings.current.slowSoftwareDecoding.isEmpty())
     }
 
     @Test

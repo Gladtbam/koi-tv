@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.ffmpeg
 
 import android.os.Process
+import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -41,6 +42,8 @@ internal class FfmpegVideoOutputBuffer(
 internal class FfmpegVideoDecoder(
     format: Format,
     threadCount: Int,
+    /** 调试用，见 [FfmpegVideoRenderer]。在解码线程上调用。 */
+    private val debugExtraMs: () -> Int = { 0 },
 ) : Decoder<DecoderInputBuffer, FfmpegVideoOutputBuffer, FfmpegVideoDecoderException> {
 
     private val codecName = checkNotNull(codecNameOf(format.sampleMimeType)) { "Unsupported ${format.sampleMimeType}" }
@@ -292,6 +295,7 @@ internal class FfmpegVideoDecoder(
         var result = nativeReceiveFrame(nativeContext, frameInfo)
         var skip = false
         if (result == RESULT_OK) {
+            debugExtraMs().let { if (it > 0) SystemClock.sleep(it.toLong()) }
             val timeUs = timestamps.onOutput(frameInfo[INFO_TIME_US], frameInfo[INFO_REORDER_DELAY].toInt())
             // 跳转后解码起点到目标位置之间的帧只解不显示，也不用转换
             skip = startTimeUs != C.TIME_UNSET && timeUs < startTimeUs

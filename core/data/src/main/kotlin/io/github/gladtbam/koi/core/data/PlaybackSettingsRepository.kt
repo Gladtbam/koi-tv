@@ -30,6 +30,11 @@ data class PlaybackSettings(
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */
     val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
+    /**
+     * 这台设备 FFmpeg 软解跟不上的视频，按“编码 + 分辨率档位”记（格式见 player:engine 的 SoftwareDecodeKey）。
+     * 以后遇到同类的视频直接交给服务器转码。设置里可以清除。
+     */
+    val slowSoftwareDecoding: Set<String> = emptySet(),
 )
 
 /**
@@ -55,6 +60,11 @@ interface PlaybackSettingsRepository {
     suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
 
     suspend fun setTextSubtitleStyle(style: TextSubtitleStyle)
+
+    /** 记下这台设备软解 [key] 这类视频跟不上，见 [PlaybackSettings.slowSoftwareDecoding]。 */
+    suspend fun recordSlowSoftwareDecoding(key: String)
+
+    suspend fun clearSlowSoftwareDecoding()
 }
 
 /** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
@@ -82,6 +92,14 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
         dataStore.updateData { it.copy(textSubtitleStyle = style) }
+    }
+
+    override suspend fun recordSlowSoftwareDecoding(key: String) {
+        dataStore.updateData { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + key) }
+    }
+
+    override suspend fun clearSlowSoftwareDecoding() {
+        dataStore.updateData { it.copy(slowSoftwareDecoding = emptySet()) }
     }
 }
 

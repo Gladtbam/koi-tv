@@ -29,6 +29,11 @@ class KoiPlayback internal constructor(
 ) {
     private val overlayStats = OverlayFrameStats()
 
+    /** FFmpeg 软解跟不上时调用，参数见 [SoftwareDecodeKey]，每个播放器最多一次。在主线程上调用。 */
+    var onSoftwareDecodeTooSlow: ((key: String) -> Unit)? = null
+
+    private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
+
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
     val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier) {
         primaryTracks(player.currentTracks)
@@ -115,6 +120,7 @@ class KoiPlayback internal constructor(
         fontLoader.cancel()
         playbackFonts.clear()
         diagnostics.release()
+        decodeWatch.release()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
         secondary.release()

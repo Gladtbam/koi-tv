@@ -26,8 +26,11 @@
     <string name="player_transcode_reason_audio">设备不支持该音频编码</string>
     <string name="player_transcode_reason_external_audio">外挂音轨</string>
     <string name="player_transcode_reason_playback_failed">直接播放时解码失败</string>
+    <string name="player_transcode_reason_slow_decoding">本机软件解码跟不上</string>
     <string name="player_transcode_reason_quality">按所选画质</string>
     <string name="player_transcode_reason_bandwidth">网速不足</string>
+    <string name="player_slow_decoding_transcoded">本机软件解码跟不上，已改由服务器转码</string>
+    <string name="player_slow_decoding">本机解码此视频较吃力，播放可能卡顿</string>
     <string name="player_bandwidth_lowered">网速约 %1$s，不足以直接播放原文件，已改用 %2$s</string>
     <string name="player_quality_auto_chosen">网速约 %1$s，已自动选择</string>
     <string name="player_quality_original_note">直接播放原文件，不再根据网速自动降低画质</string>

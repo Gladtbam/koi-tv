@@ -158,6 +158,19 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/subtitle-extra-ms
 adb logcat -s KoiDecoders
 ```
 
+FFmpeg 软解视频时，开始播放、跳转、暂停后继续的头 10 秒不算，之后任意 30 秒里丢帧超过 5% 就算本机跟不上：
+账号能转码视频时从当前位置改由服务器转码，并按“编码 + 分辨率档位”记下来（设置里的“清除解码记录”），以后同类视频直接转码。
+硬解丢帧不管。在快的设备上可以模拟软解跟不上：往调试版的私有目录写一个毫秒数，FFmpeg 每解出一帧额外等这么久，删掉文件就恢复。
+每秒读一次，播放中改动直接生效。
+
+```bash
+adb shell "run-as io.github.gladtbam.koi.debug sh -c 'mkdir -p files/debug && echo 60 > files/debug/video-decode-extra-ms'"
+```
+
+```bash
+adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-ms
+```
+
 ## 界面文字
 
 - 界面上的文字都写在各模块的 `res/values/strings.xml`（英文，默认语言）和 `res/values-zh/strings.xml`（简体中文），不在代码里直接写。加、改、删一条文字时两个文件一起改，名字和占位符（`%1$s` 等）保持一致；只有一边有的，Lint 会报 `MissingTranslation` 或 `ExtraTranslation` 错误。

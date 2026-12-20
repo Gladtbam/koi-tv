@@ -25,7 +25,7 @@ Koi 优先直接播放原文件。设备解不了的视频、音频或容器，�
 | 类型 | 直接播放 |
 | --- | --- |
 | 容器 | MKV、WebM、MP4、MOV、MPEG-TS、AVI、FLV、OGG、MPEG-PS（VOB）。M2TS、RMVB、WMV 等其他容器由服务器转封装 |
-| 视频 | 设备能硬件解码的格式，常见的有 H.264、HEVC、VP9、AV1、MPEG-2、VC-1；10 位、HDR 和杜比视界取决于设备。H.264（包括 10 位的 Hi10P）、VC-1、MPEG-2、MPEG-4 Part 2 设备解不了时用 FFmpeg 软件解码，最高 1080p 30 帧；隔行扫描的交给服务器转码 |
+| 视频 | 设备能硬件解码的格式，常见的有 H.264、HEVC、VP9、AV1、MPEG-2、VC-1；10 位、HDR 和杜比视界取决于设备。H.264（包括 10 位的 Hi10P）、VC-1、MPEG-2、MPEG-4 Part 2 设备解不了时用 FFmpeg 软件解码，最高 1080p 30 帧；隔行扫描的交给服务器转码。软件解码跟不上（持续丢帧）时改由服务器转码，并记下这类视频，以后直接转码；记录可以在设置里清除 |
 | 音频 | 功放或电视支持时，AC-3、E-AC-3、DTS、DTS-HD、TrueHD 直通输出；不直通时用 FFmpeg 解码 AAC、MP3、AC-3、E-AC-3、DTS、TrueHD、FLAC、ALAC、Opus、Vorbis，PCM 直接输出。外挂音轨由服务器合进视频后播放。走服务器时，设备能解的音轨原样保留；在 Jellyfin 上 FLAC、ALAC、Opus、DTS 也原样保留，其余转成 AC-3 或 AAC，选了较低画质时无损音轨也转成有损的 |
 | 字幕 | **ASS/SSA**：内嵌、外挂和外挂 MKS 都由 libass 渲染，MKV 附件、MKS 和 ASS 文件 `[Fonts]` 段里的字体都会用上。**SRT、WebVTT**：内嵌或外挂，样式可以在设置里调整。**PGS**：内嵌（包括压缩过的）或外挂 `.sup`。**VobSub**：只支持内嵌 |
 

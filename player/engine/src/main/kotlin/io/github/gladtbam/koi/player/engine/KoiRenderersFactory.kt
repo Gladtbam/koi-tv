@@ -34,6 +34,8 @@ internal class KoiRenderersFactory(
     private val logVideoStats: Boolean,
     private val subtitleDelay: SubtitleDelay,
     private val secondaryOutput: TextOutput,
+    /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
+    private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
     override fun buildVideoRenderers(
         context: Context,
@@ -62,6 +64,7 @@ internal class KoiRenderersFactory(
             eventListener,
             MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
             logVideoStats,
+            debugExtraDecodeMs,
         )
     }
 
