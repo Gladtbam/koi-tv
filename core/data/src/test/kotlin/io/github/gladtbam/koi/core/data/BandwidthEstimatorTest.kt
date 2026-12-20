@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -54,7 +55,7 @@ class BandwidthEstimatorTest {
         override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
         override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
             error("没用到")
-        override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = error("没用到")
+        override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = error("没用到")
         override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = error("没用到")
         override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> = error("没用到")

@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -109,10 +110,9 @@ internal class EmbyPlaybackService @Inject constructor(
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
         ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
-    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = callEmby(TAG) {
+    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = callEmby(TAG) {
         val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}", session.accessToken)
-        // 没有 Policy 时当作允许，真转不了时服务器会拒绝
-        ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy?.enableVideoPlaybackTranscoding ?: true)
+        ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy.toPlaybackPermissions())
     }
 
     /** Emby 没有后备字体。 */

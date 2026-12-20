@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -92,10 +93,9 @@ internal class JellyfinPlaybackService @Inject constructor(
             ServerResult.Success(Unit)
         }
 
-    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> =
+    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> =
         clients.call(session, TAG) { api ->
-            // 没有 Policy 的服务器（不该出现）当作允许，真转不了时服务器会拒绝
-            ServerResult.Success(api.userApi.getCurrentUser().content.policy?.enableVideoPlaybackTranscoding ?: true)
+            ServerResult.Success(api.userApi.getCurrentUser().content.policy.toPlaybackPermissions())
         }
 
     override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> =

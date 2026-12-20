@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.Flow
 
@@ -18,8 +19,8 @@ interface SessionRepository {
      */
     suspend fun setActive(session: Session)
 
-    /** 记下会话 [key] 的账号能不能转码视频，不改当前会话；没有这个会话时什么也不做。 */
-    suspend fun setCanTranscode(key: String, canTranscode: Boolean)
+    /** 记下会话 [key] 的账号的转封装、转码权限，不改当前会话；没有这个会话时什么也不做。 */
+    suspend fun setPermissions(key: String, permissions: PlaybackPermissions)
 
     /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
     suspend fun switchTo(key: String)

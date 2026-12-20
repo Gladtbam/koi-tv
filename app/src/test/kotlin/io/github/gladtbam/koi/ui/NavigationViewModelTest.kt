@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -72,7 +73,7 @@ class NavigationViewModelTest {
     @Test
     fun `会话里记下转码权限时不重读`() {
         val viewModel = viewModel()
-        active.value = koi.copy(canTranscode = true)
+        active.value = koi.copy(permissions = PlaybackPermissions.ALL)
         assertEquals(listOf(movies), viewModel.libraries.value)
         assertEquals(1, calls)
     }

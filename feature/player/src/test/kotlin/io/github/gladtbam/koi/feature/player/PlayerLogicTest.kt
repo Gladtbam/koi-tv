@@ -61,7 +61,7 @@ class PlayerLogicTest {
 
         assertEquals(
             listOf(true, false, false),
-            audioOptions(version, match, serverStream = false, canTranscode = false).map { it.available },
+            audioOptions(version, match, serverStream = false, viaServer = false).map { it.available },
         )
         assertEquals(listOf(false, true), subtitleOptions(version, match).map { it.available })
         assertEquals(1, selectedAudio(match))
@@ -81,11 +81,11 @@ class PlayerLogicTest {
             subtitles = emptyMap(),
         )
 
-        val direct = audioOptions(version, match, serverStream = false, canTranscode = true)
+        val direct = audioOptions(version, match, serverStream = false, viaServer = true)
         assertEquals(listOf(true, true), direct.map { it.available })
         assertEquals(listOf(false, true), direct.map { it.viaServer })
 
-        val stream = audioOptions(version, match, serverStream = true, canTranscode = true)
+        val stream = audioOptions(version, match, serverStream = true, viaServer = true)
         assertEquals(listOf(true, true), stream.map { it.available })
         assertEquals(listOf(false, false), stream.map { it.viaServer })
     }
@@ -108,7 +108,7 @@ class PlayerLogicTest {
             subtitles = mapOf(TrackMatcher.playerOnlyIndex(2) to ass),
         )
 
-        val audio = audioOptions(version, match, serverStream = false, canTranscode = true)
+        val audio = audioOptions(version, match, serverStream = false, viaServer = true)
         assertEquals(listOf(true, false), audio.map { it.available })
         assertEquals(listOf(false, false), audio.map { it.viaServer })
         assertEquals("ac3", audio[0].track.codec)

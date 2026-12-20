@@ -18,15 +18,15 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
+import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
-import io.github.gladtbam.koi.core.data.FontRulesRepository
-import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.audioIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
@@ -44,6 +44,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -54,6 +55,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.qualityOptions
@@ -204,10 +206,21 @@ class PlayerViewModel @AssistedInject constructor(
     private var quality: StreamQuality? = null
 
     /**
-     * 服务器是否允许这个账号转码视频：不允许时不给选画质，设置里的默认画质和按网速降画质也不用。
-     * 登录时就读好存在会话里（[Session.canTranscode]）；还没读到时为 null，当作允许，真转不了时服务器会拒绝。
+     * 账号让服务器转封装、转码的权限，请服务器之前按 [allowsServerStream] 判断。不能转码视频时不给选画质，
+     * 设置里的默认画质和按网速降画质也不用。登录时就读好存在会话里（[Session.permissions]）；
+     * 还没读到时为 null，当作都允许，真不允许时服务器会拒绝。
      */
-    private var canTranscode: Boolean? = null
+    private var permissions: PlaybackPermissions? = null
+
+    /** 能不能让服务器转码视频；null 表示还没读到，当作能。 */
+    private val canTranscodeVideo: Boolean? get() = permissions?.videoTranscoding
+
+    /**
+     * 直接播放时，设备解不了的音轨和外挂音轨能不能请服务器转：视频正在本地解码，只要原样复制，
+     * 三项权限有一项就行；请求过、服务器拒绝过的不再试。
+     */
+    private val canSwitchViaServer: Boolean
+        get() = transcodeError == null && permissions.allowsServerStream(reencodeVideo = false)
 
     /** 播放中在“画质”里手动选过：之后不再按网速自动调整，自动播放的下一集也一样。 */
     private var qualityPicked = false
@@ -225,10 +238,10 @@ class PlayerViewModel @AssistedInject constructor(
     private var noticeWhenStarted: PlayerNotice? = null
 
     private val currentQuality: StreamQuality
-        get() = if (canTranscode == false) StreamQuality.AUTO else autoQuality ?: quality ?: StreamQuality.AUTO
+        get() = if (canTranscodeVideo == false) StreamQuality.AUTO else autoQuality ?: quality ?: StreamQuality.AUTO
 
     private fun qualityOptions(version: MediaVersion): List<StreamQuality> =
-        if (canTranscode == false) emptyList() else version.qualityOptions()
+        if (canTranscodeVideo == false) emptyList() else version.qualityOptions()
 
     /** 这一集的拖动预览缩略图；服务器没生成时为 null。 */
     private var thumbnails: TrickplayThumbnails? = null
@@ -552,8 +565,8 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
                 return@launch
             }
-            // 登录时读好的；播放中服务器拒绝过转码时，就算会话里还没记下也不再试
-            canTranscode = if (canTranscode == false) false else session.canTranscode
+            // 登录时读好的；播放中服务器连流都不肯给过时，就算会话里还没记下也不再试
+            permissions = permissions.takeIf { it == PlaybackPermissions.NONE } ?: session.permissions
             // 和取条目详情同时量网速，不耽误开始播放；详情页一般已经量好了
             val measuring = async { measureBandwidth(session) }
             // 刚从详情页过来时直接用详情页读到的，不再读一次
@@ -572,16 +585,16 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /** 服务器不让这个账号转码：之后都直接播放，也记进会话，下次不用再试。 */
+    /** 服务器不肯给这个账号转出来的流：之后都直接播放，也记进会话，下次不用再试。 */
     private fun transcodeDenied(session: Session) {
-        canTranscode = false
+        permissions = PlaybackPermissions.NONE
         applicationScope.launch { transcodePermission.denied(session) }
     }
 
     /** 量一下到服务器的网速，条件见 [AutoQuality.shouldMeasure]。 */
     private suspend fun measureBandwidth(session: Session): Long? {
         val settings = playbackSettings.settings.first()
-        if (!AutoQuality.shouldMeasure(settings, quality, qualityPicked, canTranscode)) return null
+        if (!AutoQuality.shouldMeasure(settings, quality, qualityPicked, canTranscodeVideo)) return null
         return bandwidthEstimator.estimate(session)
     }
 
@@ -634,7 +647,7 @@ class PlayerViewModel @AssistedInject constructor(
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
         this.bandwidth = bandwidth
-        autoQuality = AutoQuality.choose(version, bandwidth, canTranscode)
+        autoQuality = AutoQuality.choose(version, bandwidth, canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
@@ -645,7 +658,7 @@ class PlayerViewModel @AssistedInject constructor(
                 }
                 // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
                 else -> {
-                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) transcodeDenied(session)
+                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) transcodeDenied(session)
                     transcodeError = result.error
                     autoQuality = null
                     SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
@@ -667,7 +680,7 @@ class PlayerViewModel @AssistedInject constructor(
         startPlayer(choice.source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
-            audioOptions = audioOptions(version, trackMatch, isServerStream, transcodeError == null),
+            audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
             subtitleOptions = subtitleOptions(version, trackMatch),
             serverStream = serverStreamInfo(choice),
             contentFrameRate = frameRate,
@@ -735,6 +748,13 @@ class PlayerViewModel @AssistedInject constructor(
                 ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
         }
         if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
+        // 账号的权限不够时不去请求：比如只能转封装的账号要重新编码视频，服务器会给地址，取流时才失败
+        val reencodeVideo = withContext(Dispatchers.Default) {
+            playerFactory.reencodesVideo(version, failedVideo = failure?.video == true, quality = currentQuality)
+        }
+        if (!permissions.allowsServerStream(reencodeVideo)) {
+            return SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED, fromServer = false)
+        }
         val request = withContext(Dispatchers.Default) {
             playerFactory.transcodeRequest(
                 version,
@@ -791,7 +811,7 @@ class PlayerViewModel @AssistedInject constructor(
                         expireSession()
                     } else {
                         transcodeError = result.error
-                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED) transcodeDenied(session)
+                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) transcodeDenied(session)
                         updateReady {
                             it.copy(
                                 isBuffering = false,
@@ -959,7 +979,7 @@ class PlayerViewModel @AssistedInject constructor(
         val before = _uiState.value as? PlayerUiState.Ready
         updateReady {
             it.copy(
-                audioOptions = audioOptions(version, trackMatch, isServerStream, transcodeError == null),
+                audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
                 subtitleOptions = subtitleOptions(version, trackMatch),
                 selectedAudio = selectedAudio(trackMatch),
                 selectedSubtitle = selectedSubtitle(trackMatch),
@@ -1120,7 +1140,8 @@ class PlayerViewModel @AssistedInject constructor(
         /** [reason] 为 null 时是直接播放。 */
         data class Ready(val source: PlaybackSource, val reason: TranscodeReason?) : SourceChoice
 
-        data class Failed(val error: ServerError) : SourceChoice
+        /** [fromServer] 为 false 时是 Koi 按账号权限自己判断的，没有问服务器。 */
+        data class Failed(val error: ServerError, val fromServer: Boolean = true) : SourceChoice
     }
 
     private companion object {

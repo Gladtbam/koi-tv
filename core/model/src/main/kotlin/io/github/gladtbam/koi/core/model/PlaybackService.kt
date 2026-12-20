@@ -22,10 +22,10 @@ interface PlaybackService {
     ): ServerResult<PlaybackSource>
 
     /**
-     * 服务器是否允许这个账号转码视频（管理员在用户设置里的“允许视频转码”）。降低画质要转码视频，
-     * 不允许时不给选画质。只换封装、只转音频不算。
+     * 账号让服务器转封装、转码视频、转码音频的权限（管理员在用户设置里勾的那几项）。
+     * 怎么用这三项判断见 [allowsServerStream]。
      */
-    suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean>
+    suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions>
 
     /**
      * 服务器的后备字体：管理员在服务器上指定的字体文件夹，客户端下载后给字幕用。

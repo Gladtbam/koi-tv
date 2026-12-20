@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -17,8 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,7 +65,7 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
         state.value = list.filterNot { it.key == active } to null
     }
 
-    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) {
         val (list, active) = state.value

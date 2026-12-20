@@ -55,7 +55,7 @@ internal class DefaultPlaybackPrefetch(
         if (measuring?.isActive == true) return
         measuring = scope.launch {
             val settings = playbackSettings.settings.first()
-            if (!settings.measuresBandwidth(chosen = null, picked = false, canTranscode = session.canTranscode)) return@launch
+            if (!settings.measuresBandwidth(chosen = null, picked = false, canTranscode = session.permissions?.videoTranscoding)) return@launch
             // 等详情页的图片先下完，免得和它们抢网速、量得偏低
             delay(MEASURE_DELAY_MS)
             bandwidthEstimator.estimate(session)

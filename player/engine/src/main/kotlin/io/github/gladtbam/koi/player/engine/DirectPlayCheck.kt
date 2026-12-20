@@ -69,6 +69,21 @@ object DirectPlayCheck {
     }
 
     /**
+     * 请服务器时视频要不要重新编码：设备解不了、直接播放时视频解码出错（[failedVideo]），或者原文件超过了选的画质
+     * [quality]。要的话账号得有“视频转码”权限；不用的话视频原样复制，有转封装、音频转码权限也行。
+     * 和 [transcodeRequest] 给服务器的条件一致。
+     */
+    fun reencodesVideo(
+        version: MediaVersion,
+        support: DecoderSupport,
+        failedVideo: Boolean = false,
+        quality: StreamQuality = StreamQuality.AUTO,
+    ): Boolean {
+        val video = version.video ?: return false
+        return failedVideo || !support.canDecodeVideo(video) || !quality.fits(version)
+    }
+
+    /**
      * 告诉服务器设备能播什么。视频、音频设备能解就原样转发（只换容器），解不了才转码：
      * 视频转成 H.264，所有设备都能硬解；音频超过两声道时转成 AC-3，保留环绕声，FFmpeg 解起来也不费力。
      * 外挂音轨也一样：服务器把它和视频合成一路流，设备能解、分段也装得下（见 TranscodeRequest.tsAudioCodecs）

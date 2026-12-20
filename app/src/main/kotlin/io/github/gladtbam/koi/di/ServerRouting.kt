@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -193,7 +194,8 @@ internal class RoutingPlaybackService @Inject constructor(
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource> = of(session).transcodeSource(session, itemId, version, request)
 
-    override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = of(session).canTranscodeVideo(session)
+    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> =
+        of(session).playbackPermissions(session)
 
     override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> = of(session).fallbackFonts(session)
 

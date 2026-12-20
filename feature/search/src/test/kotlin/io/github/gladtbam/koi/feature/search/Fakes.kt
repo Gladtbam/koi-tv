@@ -2,17 +2,18 @@ package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.text.NameInitials
-import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.Genre
-import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
@@ -58,7 +59,7 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
     override suspend fun clearActive() {
         active.value = null
     }
-    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 

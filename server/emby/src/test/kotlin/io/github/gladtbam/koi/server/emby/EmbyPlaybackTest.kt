@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.emby
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -169,14 +170,20 @@ class EmbyPlaybackTest {
     }
 
     @Test
-    fun `从用户信息里读出能不能转码视频，没写时当作能`() {
-        val denied = EmbyJson.decodeFromString(
+    fun `从用户信息里读出转封装、转码权限，没写时当作允许`() {
+        val limited = EmbyJson.decodeFromString(
             UserDto.serializer(),
-            """{"Id":"u1","Policy":{"IsAdministrator":false,"EnableVideoPlaybackTranscoding":false}}""",
+            """{"Id":"u1","Policy":{"IsAdministrator":false,"EnablePlaybackRemuxing":true,""" +
+                """"EnableVideoPlaybackTranscoding":false,"EnableAudioPlaybackTranscoding":false}}""",
         )
-        assertEquals(false, denied.policy?.enableVideoPlaybackTranscoding)
+        assertEquals(
+            PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = false),
+            limited.policy.toPlaybackPermissions(),
+        )
         val unknown = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1","Policy":{}}""")
-        assertEquals(true, unknown.policy?.enableVideoPlaybackTranscoding)
+        assertEquals(PlaybackPermissions.ALL, unknown.policy.toPlaybackPermissions())
+        val noPolicy = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1"}""")
+        assertEquals(PlaybackPermissions.ALL, noPolicy.policy.toPlaybackPermissions())
     }
 
     @Test

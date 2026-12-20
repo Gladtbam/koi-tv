@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.login
 
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
@@ -9,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +19,6 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.Dispatchers
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 
@@ -70,7 +71,7 @@ class FakeSessionRepository : SessionRepository {
 
     override suspend fun switchTo(key: String) = error("测试里用不到")
 
-    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = error("测试里用不到")
+    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.fonts
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -14,6 +15,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -24,8 +27,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.io.IOException
 
 class FallbackFontsTest {
 
@@ -47,7 +48,7 @@ class FallbackFontsTest {
         override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
         override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
             error("没用到")
-        override suspend fun canTranscodeVideo(session: Session): ServerResult<Boolean> = error("没用到")
+        override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = error("没用到")
         override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = error("没用到")
         override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> = error("没用到")
@@ -64,7 +65,7 @@ class FallbackFontsTest {
         override suspend fun setActive(session: Session) = Unit
         override suspend fun switchTo(key: String) = Unit
         override suspend fun clearActive() = Unit
-        override suspend fun setCanTranscode(key: String, canTranscode: Boolean) = Unit
+        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = Unit
 
         override suspend fun remove(key: String, next: String?) = Unit
     }

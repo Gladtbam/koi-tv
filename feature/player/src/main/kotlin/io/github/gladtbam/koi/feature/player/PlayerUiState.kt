@@ -209,19 +209,19 @@ private val NETWORK_ERROR_CODES = setOf(
 
 /**
  * [serverStream] 为 true 时播的是服务器转出来的流，里面只有一条音轨，换别的都要请服务器重新转。
- * 直接播放时，设备能解的直接切换；解不了的和外挂的，[canTranscode] 时请服务器转码。
+ * 直接播放时，设备能解的直接切换；解不了的和外挂的，[viaServer] 时请服务器转。
  */
 internal fun audioOptions(
     version: MediaVersion,
     match: TrackMatch,
     serverStream: Boolean,
-    canTranscode: Boolean,
+    viaServer: Boolean,
 ): List<AudioOption> = version.audioTracks.map { track ->
     val inStream = match.audio[track.index]?.supported == true
     when {
         serverStream -> AudioOption(track, available = true)
         inStream -> AudioOption(track, available = true)
-        canTranscode -> AudioOption(track, available = true, viaServer = true)
+        viaServer -> AudioOption(track, available = true, viaServer = true)
         else -> AudioOption(track, available = false)
     }
 } + match.playerOnlyAudio().map { (index, track) ->

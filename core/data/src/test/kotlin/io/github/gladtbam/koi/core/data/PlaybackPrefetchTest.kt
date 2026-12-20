@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -99,8 +100,8 @@ class PlaybackPrefetchTest {
     }
 
     @Test
-    fun `账号不能转码时不量`() = runTest {
-        assertEquals(false, measuredAfterShowing(koi.copy(canTranscode = false), movie))
+    fun `账号不能转码视频时不量`() = runTest {
+        assertEquals(false, measuredAfterShowing(koi.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true)), movie))
     }
 
     @Test

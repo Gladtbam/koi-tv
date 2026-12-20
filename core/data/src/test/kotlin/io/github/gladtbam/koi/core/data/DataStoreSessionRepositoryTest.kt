@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -145,27 +146,27 @@ class DataStoreSessionRepositoryTest {
         repository.setActive(other)
         repository.setActive(session)
 
-        repository.setCanTranscode(other.key, false)
+        repository.setPermissions(other.key, PlaybackPermissions.NONE)
         assertEquals(session, repository.activeSession.first())
-        assertEquals(listOf(other.copy(canTranscode = false), session), repository.sessions.first())
+        assertEquals(listOf(other.copy(permissions = PlaybackPermissions.NONE), session), repository.sessions.first())
 
         // 没有这个账号时什么也不做
-        repository.setCanTranscode("server-1/没有这个人", true)
-        assertEquals(listOf(other.copy(canTranscode = false), session), repository.sessions.first())
+        repository.setPermissions("server-1/没有这个人", PlaybackPermissions.ALL)
+        assertEquals(listOf(other.copy(permissions = PlaybackPermissions.NONE), session), repository.sessions.first())
     }
 
     @Test
     fun `重新登录同一账号时沿用记下的转码权限，直到读到新的`() = runTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
-        repository.setCanTranscode(session.key, false)
+        repository.setPermissions(session.key, PlaybackPermissions.NONE)
 
         val renewed = session.copy(accessToken = "token-2")
         repository.setActive(renewed)
-        assertEquals(renewed.copy(canTranscode = false), repository.activeSession.first())
+        assertEquals(renewed.copy(permissions = PlaybackPermissions.NONE), repository.activeSession.first())
 
-        repository.setActive(renewed.copy(canTranscode = true))
-        assertEquals(true, repository.activeSession.first()?.canTranscode)
+        repository.setActive(renewed.copy(permissions = PlaybackPermissions.ALL))
+        assertEquals(PlaybackPermissions.ALL, repository.activeSession.first()?.permissions)
     }
 
     @Test
@@ -176,7 +177,7 @@ class DataStoreSessionRepositoryTest {
         file().writeText(old)
         val read = repository(backgroundScope).activeSession.first()
         assertEquals(session, read)
-        assertNull(read?.canTranscode)
+        assertNull(read?.permissions)
     }
 
     @Test(expected = CorruptionException::class)

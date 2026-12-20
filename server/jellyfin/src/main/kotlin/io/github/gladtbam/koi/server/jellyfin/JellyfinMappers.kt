@@ -6,11 +6,12 @@ import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
@@ -25,6 +26,7 @@ import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
+import org.jellyfin.sdk.model.api.UserPolicy
 import org.jellyfin.sdk.model.api.VideoRangeType
 
 /** 服务器重新编码图片时的 JPEG 质量。 */
@@ -299,3 +301,12 @@ internal fun imageUrl(baseUrl: String, itemId: UUID, type: ImageType, tag: Strin
     }
     return "$path?tag=$tag&quality=$IMAGE_QUALITY"
 }
+
+/** 没有 Policy 的服务器（不该出现）当作都允许，真不允许时服务器会拒绝。 */
+internal fun UserPolicy?.toPlaybackPermissions(): PlaybackPermissions = this?.let {
+    PlaybackPermissions(
+        remux = it.enablePlaybackRemuxing,
+        videoTranscoding = it.enableVideoPlaybackTranscoding,
+        audioTranscoding = it.enableAudioPlaybackTranscoding,
+    )
+} ?: PlaybackPermissions.ALL

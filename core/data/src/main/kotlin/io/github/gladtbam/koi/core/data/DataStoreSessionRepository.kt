@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.Session
 import java.io.InputStream
 import java.io.OutputStream
@@ -33,7 +34,7 @@ internal class DataStoreSessionRepository(
     override suspend fun setActive(session: Session) {
         dataStore.updateData { stored ->
             val previous = stored.sessions.firstOrNull { it.key == session.key }
-            val saved = if (session.canTranscode == null) session.copy(canTranscode = previous?.canTranscode) else session
+            val saved = if (session.permissions == null) session.copy(permissions = previous?.permissions) else session
             StoredSessions(
                 sessions = stored.sessions.filterNot { it.key == session.key } + saved,
                 activeKey = session.key,
@@ -41,12 +42,12 @@ internal class DataStoreSessionRepository(
         }
     }
 
-    override suspend fun setCanTranscode(key: String, canTranscode: Boolean) {
+    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) {
         dataStore.updateData { stored ->
-            if (stored.sessions.none { it.key == key && it.canTranscode != canTranscode }) {
+            if (stored.sessions.none { it.key == key && it.permissions != permissions }) {
                 stored
             } else {
-                stored.copy(sessions = stored.sessions.map { if (it.key == key) it.copy(canTranscode = canTranscode) else it })
+                stored.copy(sessions = stored.sessions.map { if (it.key == key) it.copy(permissions = permissions) else it })
             }
         }
     }

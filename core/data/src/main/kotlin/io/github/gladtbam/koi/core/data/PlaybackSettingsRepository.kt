@@ -34,8 +34,8 @@ data class PlaybackSettings(
 
 /**
  * 开始播放前要不要量网速：[PlaybackSettings.lowerQualityOnSlowNetwork] 开着、画质是原画、播放中没手动选过画质，
- * 账号也不是确定不能转码。[chosen] 是播放中当前的画质，还没开始播放时为 null，按默认画质；
- * [canTranscode] 为 null 表示还没从服务器读到，当作能转码。
+ * 账号也不是确定不能转码视频（降画质要转码视频）。[chosen] 是播放中当前的画质，还没开始播放时为 null，
+ * 按默认画质；[canTranscode] 为 null 表示还没从服务器读到，当作能转码。
  */
 fun PlaybackSettings.measuresBandwidth(chosen: StreamQuality?, picked: Boolean, canTranscode: Boolean?): Boolean =
     lowerQualityOnSlowNetwork &&

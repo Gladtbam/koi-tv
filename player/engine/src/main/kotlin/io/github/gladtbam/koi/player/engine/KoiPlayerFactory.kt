@@ -47,6 +47,13 @@ class KoiPlayerFactory(
         quality: StreamQuality = StreamQuality.AUTO,
     ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, decoderSupport, quality)
 
+    /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
+    fun reencodesVideo(
+        version: MediaVersion,
+        failedVideo: Boolean = false,
+        quality: StreamQuality = StreamQuality.AUTO,
+    ): Boolean = DirectPlayCheck.reencodesVideo(version, decoderSupport, failedVideo, quality)
+
     /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
         version: MediaVersion,

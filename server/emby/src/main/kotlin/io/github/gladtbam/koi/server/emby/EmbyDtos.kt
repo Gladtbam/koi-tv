@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,9 +42,22 @@ internal data class AuthenticationResultDto(
 @Serializable
 internal data class UserDto(val id: String? = null, val name: String? = null, val policy: UserPolicyDto? = null)
 
-/** 只取用到的权限。 */
+/** 只取用到的权限；没写的当作允许，真不允许时服务器会拒绝。 */
 @Serializable
-internal data class UserPolicyDto(val enableVideoPlaybackTranscoding: Boolean = true)
+internal data class UserPolicyDto(
+    val enablePlaybackRemuxing: Boolean = true,
+    val enableVideoPlaybackTranscoding: Boolean = true,
+    val enableAudioPlaybackTranscoding: Boolean = true,
+)
+
+/** 没有 Policy 时当作都允许。 */
+internal fun UserPolicyDto?.toPlaybackPermissions(): PlaybackPermissions = this?.let {
+    PlaybackPermissions(
+        remux = it.enablePlaybackRemuxing,
+        videoTranscoding = it.enableVideoPlaybackTranscoding,
+        audioTranscoding = it.enableAudioPlaybackTranscoding,
+    )
+} ?: PlaybackPermissions.ALL
 
 /** 局域网发现时服务器的回复。 */
 @Serializable
