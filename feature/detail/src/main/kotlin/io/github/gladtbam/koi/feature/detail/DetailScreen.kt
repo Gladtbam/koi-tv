@@ -52,13 +52,14 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
-import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -201,54 +202,52 @@ private fun PlayableContent(
             }
             if (version == null) return@DetailList
 
+            // 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板
+            val rowModifier = Modifier
+                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+                .widthIn(max = TrackListWidth)
             if (detail.versions.size > 1) {
                 item(key = "versions") {
-                    SectionTitle(stringResource(R.string.detail_versions))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        itemsIndexed(detail.versions, key = { _, it -> it.id }) { index, it ->
-                            FilterChip(
-                                selected = index == state.versionIndex,
-                                onClick = { onSelectVersion(index) },
-                                modifier = Modifier.restorableFocus(focusMemory, "version/${it.id}"),
-                            ) { Text(it.name) }
-                        }
-                    }
+                    ChoiceSettingRow(
+                        title = stringResource(R.string.detail_versions),
+                        value = version.name,
+                        options = detail.versions,
+                        isSelected = { it.id == version.id },
+                        label = { it.name },
+                        onSelect = { chosen -> onSelectVersion(detail.versions.indexOf(chosen)) },
+                        modifier = rowModifier.restorableFocus(focusMemory, "versions"),
+                    )
                 }
             }
-
-            item(key = "audio-title") { SectionTitle(stringResource(R.string.detail_audio)) }
-            items(version.audioTracks, key = { "audio/${version.id}/${it.index}" }) { track ->
-                val text = audioTrackText(track)
-                TrackItem(
-                    headline = text.headline,
-                    supporting = text.supporting,
-                    selected = track.index == state.audioIndex,
-                    onClick = { onSelectAudio(track.index) },
-                    modifier = Modifier.restorableFocus(focusMemory, "audio/${version.id}/${track.index}"),
-                )
+            if (version.audioTracks.isNotEmpty()) {
+                item(key = "audio") {
+                    val selected = version.audioTracks.firstOrNull { it.index == state.audioIndex }
+                    ChoiceSettingRow(
+                        title = stringResource(R.string.detail_audio),
+                        value = selected?.let { audioTrackText(it).headline }.orEmpty(),
+                        options = version.audioTracks,
+                        isSelected = { it.index == state.audioIndex },
+                        label = { audioTrackText(it).headline },
+                        optionDetail = { audioTrackText(it).supporting },
+                        onSelect = { onSelectAudio(it.index) },
+                        modifier = rowModifier.restorableFocus(focusMemory, "audio"),
+                    )
+                }
             }
-
-            item(key = "subtitle-title") { SectionTitle(stringResource(R.string.detail_subtitles)) }
-            item(key = "subtitle-off/${version.id}") {
-                TrackItem(
-                    headline = stringResource(R.string.detail_subtitles_off),
-                    supporting = stringResource(R.string.detail_no_subtitles).takeIf { version.subtitleTracks.isEmpty() },
-                    selected = state.subtitleIndex == null,
-                    onClick = { onSelectSubtitle(null) },
-                    modifier = Modifier.restorableFocus(focusMemory, "subtitle-off/${version.id}"),
-                )
-            }
-            items(version.subtitleTracks, key = { "subtitle/${version.id}/${it.index}" }) { track ->
-                val text = subtitleTrackText(track)
-                TrackItem(
-                    headline = text.headline,
-                    supporting = text.supporting,
-                    selected = track.index == state.subtitleIndex,
-                    onClick = { onSelectSubtitle(track.index) },
-                    modifier = Modifier.restorableFocus(focusMemory, "subtitle/${version.id}/${track.index}"),
+            item(key = "subtitles") {
+                val off = stringResource(R.string.detail_subtitles_off)
+                val noSubtitles = stringResource(R.string.detail_no_subtitles).takeIf { version.subtitleTracks.isEmpty() }
+                val selected = version.subtitleTracks.firstOrNull { it.index == state.subtitleIndex }
+                ChoiceSettingRow(
+                    title = stringResource(R.string.detail_subtitles),
+                    value = selected?.let { subtitleTrackText(it).headline } ?: off,
+                    // 第一项是关闭字幕
+                    options = listOf<SubtitleTrack?>(null) + version.subtitleTracks,
+                    isSelected = { it?.index == state.subtitleIndex },
+                    label = { track -> track?.let { subtitleTrackText(it).headline } ?: off },
+                    optionDetail = { track -> if (track == null) noSubtitles else subtitleTrackText(track).supporting },
+                    onSelect = { onSelectSubtitle(it?.index) },
+                    modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
                 )
             }
         }
@@ -267,25 +266,6 @@ private fun mediaBadges(state: DetailUiState.Playable): List<String> {
         audio?.let { listOfNotNull(audioFormatLabel(it.codec, it.profile), channelsLabel(it.channels)).joinToString(" ") }
             ?.ifEmpty { null },
         styled?.let { stringResource(R.string.detail_styled_subtitles, subtitleFormatLabel(it.codec).orEmpty()) },
-    )
-}
-
-@Composable
-private fun TrackItem(
-    headline: String,
-    supporting: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    TrackListItem(
-        headline = headline,
-        supporting = supporting,
-        selected = selected,
-        onClick = onClick,
-        modifier = modifier
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-            .widthIn(max = TrackListWidth),
     )
 }
 
