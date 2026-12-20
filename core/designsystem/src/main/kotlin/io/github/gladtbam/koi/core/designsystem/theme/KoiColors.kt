@@ -20,6 +20,11 @@ data class KoiColors(
     val playerSidePanel: Color,
     /** 控制栏上没有焦点的按钮底色，半透明，少挡画面。 */
     val osdButton: Color,
+    /**
+     * 叠在视频画面上的次要文字：控制栏的副标题和时间，播放页侧边面板的分组标题和说明。
+     * 普通的灰字（`onSurfaceVariant`）在亮画面上发淡，这里用浅一些的灰，配合 [OnVideoTextShadow]。
+     */
+    val playerTextSecondary: Color,
     /** 设置页和详情页从右侧弹出的选项面板背景，半透明，看得到后面的页面。 */
     val sidePanel: Color,
     /** 同一个面板在后面不压暗时（如文字字幕样式页）用的背景：后面的页面是亮的，面板要更不透明，透出来的程度才和压暗时差不多。 */
@@ -45,6 +50,7 @@ internal val DefaultKoiColors = KoiColors(
     playerPanel = KoiPalette.Panel.copy(alpha = 0.92f),
     playerSidePanel = KoiPalette.Panel.copy(alpha = 0.55f),
     osdButton = KoiPalette.Panel.copy(alpha = 0.45f),
+    playerTextSecondary = KoiPalette.TextOnVideoSecondary,
     sidePanel = KoiPalette.Panel.copy(alpha = 0.85f),
     sidePanelUndimmed = KoiPalette.Panel.copy(alpha = 0.93f),
     progressTrack = Color.White.copy(alpha = 0.20f),

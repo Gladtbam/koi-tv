@@ -23,10 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.positionText
@@ -71,7 +73,7 @@ internal fun ChapterPanel(
             Text(
                 text = stringResource(R.string.player_chapters),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = KoiTheme.colors.playerTextSecondary,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
             )
         }
@@ -81,8 +83,17 @@ internal fun ChapterPanel(
             ListItem(
                 selected = index == current,
                 onClick = { onSelect(chapter) },
-                headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                supportingContent = { Text(positionText(chapter.startMillis)) },
+                headlineContent = {
+                    Text(
+                        title,
+                        style = LocalTextStyle.current.withoutShadowOnDarkContent(),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                supportingContent = {
+                    Text(positionText(chapter.startMillis), style = LocalTextStyle.current.withoutShadowOnDarkContent())
+                },
                 leadingContent = if (withImages) {
                     { ChapterImage(chapter) }
                 } else {

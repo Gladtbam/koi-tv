@@ -26,10 +26,12 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
@@ -120,13 +122,13 @@ internal fun PlaybackInfoPanel(
                 onClick = { onUpload(text.report(state, itemName, diagnostics.snapshot(), screen)) },
                 modifier = Modifier.focusRequester(uploadFocus),
             ) {
-                Text(stringResource(R.string.player_info_upload))
+                Text(stringResource(R.string.player_info_upload), style = LocalTextStyle.current.withoutShadowOnDarkContent())
             }
             uploadStatus(state.diagnosticsUpload)?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = KoiTheme.colors.playerTextSecondary,
                 )
             }
         }
@@ -139,14 +141,14 @@ private fun InfoBlock(section: InfoSection) {
         Text(
             text = section.title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = KoiTheme.colors.playerTextSecondary,
         )
         section.rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = row.label,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = KoiTheme.colors.playerTextSecondary,
                     modifier = Modifier.width(dimensionResource(R.dimen.player_info_label_width)),
                 )
                 Text(text = row.value, style = MaterialTheme.typography.bodySmall)

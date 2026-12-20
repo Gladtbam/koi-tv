@@ -706,42 +706,44 @@ private fun BoxScope.PlaybackContent(
         if (state.isBuffering && state.error == null) {
             Spinner(Modifier.align(Alignment.Center))
         }
-        if (infoVisible) {
-            PlaybackInfoPanel(
-                state = state,
-                diagnostics = diagnostics,
-                onUpload = onUploadDiagnostics,
-                modifier = Modifier.align(Alignment.CenterStart),
-            )
-        }
-        when (panel) {
-            SidePanel.Subtitles -> SubtitlePanel(
-                state = state,
-                onSelectSubtitle = onSelectSubtitle,
-                onSelectSecondarySubtitle = onSelectSecondarySubtitle,
-                onSubtitleDelayChange = onSubtitleDelayChange,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-            SidePanel.Audio -> AudioPanel(
-                state = state,
-                onSelect = onSelectAudio,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-            SidePanel.Quality -> QualityPanel(
-                state = state,
-                onSelect = onSelectQuality,
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-            SidePanel.Chapters -> ChapterPanel(
-                chapters = state.chapters,
-                positionMillis = remember { player.currentPosition },
-                onSelect = {
-                    player.seekTo(it.startMillis)
-                    panel = null
-                },
-                modifier = Modifier.align(Alignment.CenterEnd),
-            )
-            null -> Unit
+        OnVideoPanelTheme {
+            if (infoVisible) {
+                PlaybackInfoPanel(
+                    state = state,
+                    diagnostics = diagnostics,
+                    onUpload = onUploadDiagnostics,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+            }
+            when (panel) {
+                SidePanel.Subtitles -> SubtitlePanel(
+                    state = state,
+                    onSelectSubtitle = onSelectSubtitle,
+                    onSelectSecondarySubtitle = onSelectSecondarySubtitle,
+                    onSubtitleDelayChange = onSubtitleDelayChange,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.Audio -> AudioPanel(
+                    state = state,
+                    onSelect = onSelectAudio,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.Quality -> QualityPanel(
+                    state = state,
+                    onSelect = onSelectQuality,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.Chapters -> ChapterPanel(
+                    chapters = state.chapters,
+                    positionMillis = remember { player.currentPosition },
+                    onSelect = {
+                        player.seekTo(it.startMillis)
+                        panel = null
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                null -> Unit
+            }
         }
         // 提示平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
         // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）

@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -70,6 +69,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
@@ -98,11 +98,6 @@ private val PREVIEW_GAP = 12.dp
  */
 private const val EDGE_ALPHA = 0.55f
 private val FADE_EXTRA = 40.dp
-
-/** 控制栏文字阴影的不透明度和模糊半径。 */
-private const val TEXT_SHADOW_ALPHA = 0.8f
-private const val TEXT_SHADOW_BLUR = 8f
-private const val OSD_SECONDARY_ALPHA = 0.8f
 
 private val BUTTON_SIZE = 48.dp
 private val PLAY_BUTTON_SIZE = 56.dp
@@ -305,19 +300,12 @@ private fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>
     return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
 }
 
-/** 控制栏上叠在画面上的次要文字。灰字在亮画面上看不清，用略透明的白字加阴影。 */
+/** 控制栏上叠在画面上的次要文字。普通的灰字在亮画面上看不清，用浅一些的灰加阴影。 */
 @Composable
-private fun osdSecondaryColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = OSD_SECONDARY_ALPHA)
+private fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
 
 /** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
-@Composable
-private fun osdStyle(style: TextStyle): TextStyle = style.copy(
-    shadow = Shadow(
-        color = KoiTheme.colors.playerScrim.copy(alpha = TEXT_SHADOW_ALPHA),
-        offset = Offset(0f, 2f),
-        blurRadius = TEXT_SHADOW_BLUR,
-    ),
-)
+private fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
 
 /** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
 @Composable

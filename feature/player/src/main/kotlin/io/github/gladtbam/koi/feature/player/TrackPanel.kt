@@ -10,31 +10,33 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.tv.material3.ListItem
-import java.util.Locale
-import kotlin.math.absoluteValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import java.util.Locale
+import kotlin.math.absoluteValue
 
 private val PanelWidth = 420.dp
 
@@ -195,18 +197,21 @@ private fun SubtitleDelayItem(delayMillis: Long, onChange: (Long) -> Unit) {
     ListItem(
         selected = false,
         onClick = { onChange(0) },
-        headlineContent = { Text(stringResource(R.string.player_subtitle_delay)) },
+        headlineContent = {
+            Text(stringResource(R.string.player_subtitle_delay), style = LocalTextStyle.current.withoutShadowOnDarkContent())
+        },
         supportingContent = {
             Text(
                 stringResource(
                     if (delayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
                 ),
+                style = LocalTextStyle.current.withoutShadowOnDarkContent(),
             )
         },
         trailingContent = {
             Text(
                 stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(delayMillis)),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent(),
             )
         },
         modifier = Modifier.onPreviewKeyEvent { event ->
@@ -229,7 +234,7 @@ internal fun SectionTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = KoiTheme.colors.playerTextSecondary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
     )
 }
