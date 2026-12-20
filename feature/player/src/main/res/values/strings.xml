@@ -35,7 +35,7 @@
     <string name="player_info_bandwidth_value">About %1$s</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto_note">Plays the original file when this device can decode it</string>
-    <string name="player_quality_limit_note">The server transcodes when the original file is higher</string>
+    <string name="player_quality_limit_note">Transcoded by the server when the original bitrate is higher</string>
     <string name="player_quality_unavailable">The server can\'t transcode</string>
     <string name="player_exit_hint">Press Back again to stop playing</string>
     <string name="player_back">Back</string>
@@ -45,7 +45,7 @@
     <string name="player_no_next_episode">This is the last episode</string>
     <string name="player_no_previous_episode">This is the first episode</string>
     <string name="player_episode_lookup_failed">Couldn\'t get that episode. Try again later</string>
-    <string name="player_queue_unsupported">Koi has no play queue, it can only play right away</string>
+    <string name="player_queue_unsupported">Koi doesn\'t support play queues and can only play right away</string>
 
     <string name="player_chapters">Chapters</string>
     <string name="player_chapter_number">Chapter %1$d</string>
@@ -90,10 +90,10 @@
     <string name="player_info_level_0">None</string>
     <string name="player_info_level_1">Lower resolution</string>
     <string name="player_info_level_2">Lower resolution, animation at half frame rate</string>
-    <string name="player_info_frames">On screen</string>
-    <string name="player_info_frames_value">Frames: %1$d, late: %2$d, missed: %3$d</string>
+    <string name="player_info_frames">Subtitle frames</string>
+    <string name="player_info_frames_value">%1$d, late %2$d, missed %3$d</string>
     <string name="player_info_fonts">Fonts</string>
-    <string name="player_info_fonts_unknown">Can\'t see substitutions</string>
+    <string name="player_info_fonts_unknown">Substitutions unavailable</string>
     <string name="player_info_fonts_all_found">All found</string>
     <string name="player_info_font_substituted">%1$s → %2$s</string>
     <string name="player_info_font_partial">%1$s is missing characters, filled in with %2$s</string>

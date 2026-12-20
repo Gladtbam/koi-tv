@@ -163,26 +163,26 @@ internal sealed class PageText {
 
     data object Chinese : PageText() {
         override val title = "导入字体到 Koi"
-        override val formIntro = "选字体文件（TTF、OTF、TTC）或字幕组的 zip 字体包，可以一次选好几个。上传后下次播放时生效。"
+        override val formIntro = "选择字体文件（TTF、OTF、TTC）或字幕组的 zip 字体包，可一次选择多个。上传后在下次播放时生效。"
         override val upload = "上传"
-        override val notImported = "没有导入"
-        override val noFiles = "没有收到文件。"
+        override val notImported = "未导入"
+        override val noFiles = "未收到文件。"
         override val uploadMore = "继续上传"
         override val back = "返回"
         override val labelSeparator = "："
-        override val noContentLength = "浏览器没有告诉文件大小，请换一个浏览器再试。"
-        override val notMultipart = "请用页面上的表单上传。"
-        override val interrupted = "上传中断了，请再试一次。"
-        override val tooLarge = "文件太大：一次最多上传 512 MB，单个文件最多 256 MB，单个字体最多 64 MB。"
-        override fun imported(count: Int) = "导入了 $count 个字体"
-        override fun onTv(count: Int) = "电视上已导入 $count 个字体"
+        override val noContentLength = "浏览器未提供文件大小，请换用其他浏览器重试。"
+        override val notMultipart = "请使用页面上的表单上传。"
+        override val interrupted = "上传已中断，请重试。"
+        override val tooLarge = "文件过大：每次最多上传 512 MB，单个文件最多 256 MB，单个字体最多 64 MB。"
+        override fun imported(count: Int) = "已导入 $count 个字体"
+        override fun onTv(count: Int) = "电视上共有 $count 个导入的字体"
         override fun fontLabel(name: String, faces: Int, size: String) =
             if (faces > 1) "$name（等 $faces 个字形，$size）" else "$name（$size）"
         override fun reason(reason: FontRejection) = when (reason) {
             FontRejection.NOT_A_FONT -> "不是字体文件"
-            FontRejection.UNSUPPORTED_FORMAT -> "网页字体格式（WOFF），字幕用不了"
-            FontRejection.TOO_LARGE -> "字体太大"
-            FontRejection.NO_SPACE -> "电视的存储空间不够"
+            FontRejection.UNSUPPORTED_FORMAT -> "网页字体格式（WOFF），字幕无法使用"
+            FontRejection.TOO_LARGE -> "字体过大"
+            FontRejection.NO_SPACE -> "电视存储空间不足"
             FontRejection.FAILED -> "读写出错"
         }
     }

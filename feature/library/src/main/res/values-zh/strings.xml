@@ -23,13 +23,13 @@
     <string name="library_filter_genre">类型</string>
     <string name="library_filter_genre_all">全部类型</string>
     <string name="library_filter_genres_loading">正在加载类型…</string>
-    <string name="library_filter_genres_empty">这个媒体库里的内容没有标注类型。</string>
+    <string name="library_filter_genres_empty">此媒体库中的内容未标注类型。</string>
     <string name="library_filter_empty">没有符合筛选条件的内容。</string>
     <string name="library_filter_clear">清除筛选</string>
 
     <!-- 状态 -->
     <string name="library_loading">正在加载…</string>
-    <string name="library_empty">这里还没有内容。</string>
-    <string name="library_load_more_failed">后面的内容没能加载出来。</string>
-    <string name="library_load_earlier_failed">前面的内容没能加载出来。</string>
+    <string name="library_empty">暂无内容。</string>
+    <string name="library_load_more_failed">后续内容加载失败。</string>
+    <string name="library_load_earlier_failed">前面的内容加载失败。</string>
 </resources>

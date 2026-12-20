@@ -22,10 +22,10 @@
 
     <!-- 读取失败 -->
     <string name="ui_retry">重试</string>
-    <string name="ui_error_unreachable">连不上服务器。请检查网络，或者确认服务器还在运行。</string>
+    <string name="ui_error_unreachable">无法连接服务器。请检查网络，并确认服务器正在运行。</string>
     <string name="ui_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
-    <string name="ui_error_item_not_found">这个条目已经不在服务器上了。</string>
-    <string name="ui_error_unknown">加载失败，请稍后再试。</string>
+    <string name="ui_error_item_not_found">该条目已不在服务器上。</string>
+    <string name="ui_error_unknown">加载失败，请稍后重试。</string>
     <string name="ui_error_transcode_not_allowed">此设备无法解码该视频，且服务器不允许此账号转码。请服务器管理员在用户设置中开启转码。</string>
-    <string name="ui_error_transcode_unavailable">此设备无法解码该视频，服务器当前也无法转码，请稍后再试。</string>
+    <string name="ui_error_transcode_unavailable">此设备无法解码该视频，服务器当前也无法转码，请稍后重试。</string>
 </resources>

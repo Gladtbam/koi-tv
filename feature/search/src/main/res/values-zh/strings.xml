@@ -2,11 +2,11 @@
 <resources>
     <string name="search_label">搜索</string>
     <string name="search_placeholder">片名、剧名或单集名称</string>
-    <string name="search_hint">按确认键输入，会搜索所有媒体库。片名和剧名也可以用拼音首字母搜，比如用 bhzj 找“冰海战记”</string>
+    <string name="search_hint">按确认键输入，将搜索所有媒体库。也可以用拼音首字母搜索片名和剧名，例如 bhzj 可找到“冰海战记”</string>
     <string name="search_voice">语音搜索</string>
     <string name="search_voice_prompt">说出要搜索的名称</string>
     <string name="search_loading">正在搜索…</string>
-    <string name="search_no_results">没有找到“%1$s”</string>
+    <string name="search_no_results">未找到“%1$s”</string>
     <string name="search_row_movies">电影</string>
     <string name="search_row_series">剧集</string>
     <string name="search_row_episodes">单集</string>

@@ -157,7 +157,7 @@
     <string name="fonts_default_value">Default: %1$s</string>
     <string name="fonts_default_sans">Noto Sans CJK</string>
     <string name="fonts_default_serif">Noto Serif CJK</string>
-    <string name="fonts_default_serif_missing">Noto Serif CJK (missing, sans is used for now)</string>
+    <string name="fonts_default_serif_missing">Noto Serif CJK (not installed, sans is used for now)</string>
     <string name="fonts_default_kai">Same as serif</string>
     <string name="fonts_default_rounded">Same as sans</string>
     <string name="fonts_default_monospace">System monospace font</string>

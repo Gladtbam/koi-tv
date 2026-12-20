@@ -75,7 +75,7 @@ class FontUploadServerTest {
             acceptLanguage = "zh-CN,zh;q=0.9,en;q=0.8",
         )
         assertTrue(response.startsWith("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200"))
-        assertTrue(response.contains("导入了 1 个字体"))
+        assertTrue(response.contains("已导入 1 个字体"))
         assertTrue(response.contains("Source Han Sans Regular"))
         assertTrue(response.contains("x.txt：不是字体文件"))
         assertEquals(listOf("思源黑体.otf"), store.fonts.value!!.map { it.fileName })

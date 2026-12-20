@@ -21,10 +21,10 @@
     <string name="detail_audio">音轨</string>
     <string name="detail_subtitles">字幕</string>
     <string name="detail_subtitles_off">关闭字幕</string>
-    <string name="detail_no_subtitles">这个版本没有字幕</string>
+    <string name="detail_no_subtitles">此版本没有字幕</string>
 
     <!-- 剧集 -->
-    <string name="detail_episodes_loading">正在加载这一季…</string>
-    <string name="detail_episodes_failed">这一季读取失败。</string>
-    <string name="detail_no_episodes">这一季没有可以播放的集。</string>
+    <string name="detail_episodes_loading">正在加载本季…</string>
+    <string name="detail_episodes_failed">本季加载失败。</string>
+    <string name="detail_no_episodes">本季没有可播放的剧集。</string>
 </resources>

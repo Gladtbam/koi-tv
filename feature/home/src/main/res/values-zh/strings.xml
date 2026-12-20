@@ -10,6 +10,6 @@
     <string name="home_row_latest">最近添加·%1$s</string>
 
     <!-- 状态 -->
-    <string name="home_empty">这台服务器上还没有你能访问的媒体库。</string>
-    <string name="home_nothing_to_show">还没有看到一半的内容，也没有新添加的内容。可以从左侧打开媒体库。</string>
+    <string name="home_empty">此服务器上没有可访问的媒体库。</string>
+    <string name="home_nothing_to_show">暂无观看中或新添加的内容，可从左侧打开媒体库。</string>
 </resources>
