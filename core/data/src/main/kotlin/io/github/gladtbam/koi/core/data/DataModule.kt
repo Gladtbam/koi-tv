@@ -61,6 +61,18 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun homeLayoutRepository(@ApplicationContext context: Context): HomeLayoutRepository =
+        DataStoreHomeLayoutRepository(
+            DataStoreFactory.create(
+                serializer = StoredHomeLayoutsSerializer,
+                // 文件损坏时当作没改过，首页和导航用默认布局
+                corruptionHandler = ReplaceFileCorruptionHandler { StoredHomeLayouts() },
+                produceFile = { context.dataStoreFile("home_layout.json") },
+            ),
+        )
+
+    @Provides
+    @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(
             DataStoreFactory.create(

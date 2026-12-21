@@ -1,0 +1,128 @@
+package io.github.gladtbam.koi.feature.settings.home
+
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.feature.settings.FakeSessionRepository
+import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
+import io.github.gladtbam.koi.feature.settings.xiaohong
+import io.github.gladtbam.koi.feature.settings.xiaoming
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class HomeLayoutViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val anime = MediaLibrary("anime", "动画", LibraryType.TV_SHOWS, image = null)
+    private val movies = MediaLibrary("movies", "电影", LibraryType.MOVIES, image = null)
+    private val music = MediaLibrary("music", "音乐", LibraryType.MUSIC, image = null)
+
+    private var answer: ServerResult<List<MediaLibrary>> = ServerResult.Success(listOf(anime, music, movies))
+
+    /** 存在内存里的首页布局。 */
+    private val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
+    private val homeLayouts = object : HomeLayoutRepository {
+        override fun layout(accountKey: String): Flow<HomeLayout> = layouts.map { it[accountKey] ?: HomeLayout() }
+
+        override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
+            layouts.value += accountKey to transform(layouts.value[accountKey] ?: HomeLayout())
+        }
+    }
+
+    private val unused = Proxy.newProxyInstance(
+        MediaLibraryService::class.java.classLoader,
+        arrayOf(MediaLibraryService::class.java),
+    ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
+
+    private val service = object : MediaLibraryService by unused {
+        override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = answer
+    }
+
+    private fun viewModel() = HomeLayoutViewModel(
+        FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaoming),
+        // 每次都重新读，不用缓存
+        MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined)),
+        homeLayouts,
+    )
+
+    private fun HomeLayoutViewModel.ready() = uiState.value as HomeLayoutUiState.Ready
+
+    @Test
+    fun `列出默认的行和侧栏里的媒体库，音乐库都不在里面`() {
+        val state = viewModel().ready()
+        assertEquals(
+            listOf(
+                HomeRowItem("resume", HomeRowKind.CONTINUE_WATCHING),
+                HomeRowItem("next-up", HomeRowKind.NEXT_UP),
+                HomeRowItem("favorites", HomeRowKind.FAVORITES),
+                HomeRowItem("latest-anime", HomeRowKind.LATEST, "动画"),
+                HomeRowItem("latest-movies", HomeRowKind.LATEST, "电影"),
+            ),
+            state.rows,
+        )
+        assertEquals(listOf("anime", "movies"), state.libraries.map { it.id })
+        assertFalse(state.customized)
+    }
+
+    @Test
+    fun `移动和隐藏行只存到当前账号，可以恢复默认`() {
+        val viewModel = viewModel()
+        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_TOP)
+        viewModel.onRowAction("resume", HomeRowAction.MOVE_DOWN)
+        viewModel.onRowAction("next-up", HomeRowAction.TOGGLE)
+        val state = viewModel.ready()
+        assertEquals(
+            listOf("latest-movies", "next-up", "resume", "favorites", "latest-anime"),
+            state.rows.map { it.key },
+        )
+        assertFalse(state.rows.first { it.key == "next-up" }.shown)
+        assertTrue(state.customized)
+        assertEquals(setOf(xiaoming.key), layouts.value.keys)
+
+        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_UP)
+        assertEquals("latest-movies", viewModel.ready().rows.first().key)
+        viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_BOTTOM)
+        assertEquals("latest-movies", viewModel.ready().rows.last().key)
+
+        viewModel.reset()
+        assertFalse(viewModel.ready().customized)
+        assertEquals(HomeLayout(), layouts.value[xiaoming.key])
+    }
+
+    @Test
+    fun `侧栏里的媒体库可以不显示`() {
+        val viewModel = viewModel()
+        viewModel.setLibraryShown("anime", false)
+        assertFalse(viewModel.ready().libraries.first { it.id == "anime" }.shown)
+        assertEquals(setOf("anime"), layouts.value.getValue(xiaoming.key).hiddenLibraries)
+        assertTrue(viewModel.ready().customized)
+    }
+
+    @Test
+    fun `读不到媒体库时可以重试`() {
+        answer = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel()
+        assertEquals(HomeLayoutUiState.Failed, viewModel.uiState.value)
+
+        answer = ServerResult.Success(listOf(anime))
+        viewModel.retry()
+        assertEquals(4, viewModel.ready().rows.size)
+    }
+}

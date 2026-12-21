@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -10,11 +11,16 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.browseKind
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -26,11 +32,13 @@ import kotlinx.coroutines.flow.update
  * 令牌失效不在这里处理，首页会发现并退出登录。
  *
  * 和首页共用 [MediaLibraries]：启动时两边同时要，只向服务器读一次。
+ * 在设置里设成不显示的媒体库（[io.github.gladtbam.koi.core.data.HomeLayout.hiddenLibraries]）不列出。
  */
 @HiltViewModel
 class NavigationViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val mediaLibraries: MediaLibraries,
+    private val homeLayouts: HomeLayoutRepository,
 ) : ViewModel() {
 
     private val reloads = MutableStateFlow(0)
@@ -39,10 +47,12 @@ class NavigationViewModel @Inject constructor(
     @Volatile
     private var failed = false
 
+    private val activeSession = sessionRepository.activeSession
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val libraries: StateFlow<List<MediaLibrary>> = combine(
+    private val allLibraries: Flow<List<MediaLibrary>> = combine(
         // 只看换没换账号：会话里记下转码权限之类的不用重读
-        sessionRepository.activeSession.distinctUntilChangedBy { it?.key to it?.accessToken },
+        activeSession.distinctUntilChangedBy { it?.key to it?.accessToken },
         reloads,
     ) { session, _ -> session }
         .transformLatest { session ->
@@ -55,7 +65,16 @@ class NavigationViewModel @Inject constructor(
                 is ServerResult.Failure -> failed = true
             }
         }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val hiddenLibraries: Flow<Set<String>> = activeSession
+        .map { it?.key }
+        .distinctUntilChanged()
+        .flatMapLatest { key -> key?.let { homeLayouts.layout(it).map { layout -> layout.hiddenLibraries } } ?: flowOf(emptySet()) }
+
+    val libraries: StateFlow<List<MediaLibrary>> = combine(allLibraries, hiddenLibraries) { libraries, hidden ->
+        libraries.filter { it.id !in hidden }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** 打开导航时：上次没读到就再读一次。 */
     fun reloadIfFailed() {

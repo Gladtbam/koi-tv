@@ -78,6 +78,7 @@ fun SettingsScreen(
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
+    onOpenHomeLayout: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
@@ -136,6 +137,7 @@ fun SettingsScreen(
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
+        onOpenHomeLayout = onOpenHomeLayout,
         onPreviewScreensaver = onPreviewScreensaver,
         onOpenLicenses = onOpenLicenses,
         onOpenLegalDocument = onOpenLegalDocument,
@@ -166,6 +168,7 @@ internal fun SettingsContent(
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
+    onOpenHomeLayout: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
@@ -391,6 +394,18 @@ internal fun SettingsContent(
                         .restorableFocus(focusMemory, key = "remoteKeys"),
                     headlineContent = { Text(stringResource(R.string.settings_remote_keys)) },
                     supportingContent = { Text(stringResource(R.string.settings_remote_keys_detail)) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenHomeLayout,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "homeLayout"),
+                    headlineContent = { Text(stringResource(R.string.settings_home_layout)) },
+                    supportingContent = { Text(stringResource(R.string.settings_home_layout_detail)) },
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_about)) }
@@ -635,6 +650,7 @@ private fun SettingsPreview() {
             onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
             onOpenRemoteKeys = {},
+            onOpenHomeLayout = {},
             onPreviewScreensaver = {},
             onOpenLicenses = {},
             onOpenLegalDocument = {},

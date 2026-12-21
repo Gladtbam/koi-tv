@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -14,12 +16,14 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,6 +43,9 @@ sealed interface HomeContent {
 
     /** 有媒体库，但没有继续观看、接下来，也没有新添加的内容。媒体库从左侧导航打开。 */
     data object NothingToShow : HomeContent
+
+    /** 首页的每一行都在设置里设成了不显示。 */
+    data object AllRowsHidden : HomeContent
 
     data class Error(val error: ServerError) : HomeContent
 
@@ -76,6 +83,7 @@ enum class CardStyle {
 
 /**
  * 首页按顺序显示：继续观看、接下来、收藏，以及每个视频库最近添加的内容。
+ * 顺序和显示哪些行可以在设置里按账号调整（[HomeLayoutRepository]），不显示的行不向服务器要。
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
@@ -88,6 +96,7 @@ class HomeViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     playbackEvents: PlaybackEvents,
     private val mediaLibraries: MediaLibraries,
+    private val homeLayouts: HomeLayoutRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -97,6 +106,11 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            // 在设置里改了布局：回到首页时已经按新的布局排好
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            homeLayouts.layout(session.key).drop(1).collect { refresh(quiet = true) }
+        }
         viewModelScope.launch {
             playbackEvents.userDataChanged.collect { refresh(quiet = true) }
         }
@@ -142,18 +156,22 @@ class HomeViewModel @Inject constructor(
 
     /** 读取首页内容；令牌失效时返回 null。 */
     private suspend fun load(session: Session): HomeContent? = coroutineScope {
+        val layout = homeLayouts.layout(session.key).first()
+
+        /** 这一行要显示才向服务器要。 */
+        fun fetchIf(key: String, block: suspend () -> ServerResult<List<MediaItem>>): Deferred<ServerResult<List<MediaItem>>>? =
+            if (layout.isRowShown(key)) async { block() } else null
+
         // 和左侧导航共用一次读取
         val librariesCall = async { mediaLibraries.get(session) }
-        val resumeCall = async { libraryService.resumeItems(session, RESUME_LIMIT) }
-        val nextUpCall = async { libraryService.nextUp(session, NEXT_UP_LIMIT) }
-        val favoritesCall = async { libraryService.favorites(session, FAVORITES_LIMIT) }
+        val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
+        val nextUpCall = fetchIf(HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
+        val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
 
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
-                resumeCall.cancel()
-                nextUpCall.cancel()
-                favoritesCall.cancel()
+                listOfNotNull(resumeCall, nextUpCall, favoritesCall).forEach { it.cancel() }
                 return@coroutineScope if (result.error == ServerError.SESSION_EXPIRED) {
                     null
                 } else {
@@ -161,28 +179,32 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
-        val latestCalls = libraries.filter { it.type.isVideo }.map { library ->
-            library to async { libraryService.latestItems(session, library, LATEST_LIMIT) }
+        val latestCalls = libraries.filter { it.type.isVideo }.mapNotNull { library ->
+            fetchIf(HomeRowKeys.latest(library.id)) { libraryService.latestItems(session, library, LATEST_LIMIT) }
+                ?.let { library to it }
         }
-        val resume = resumeCall.await()
-        val nextUp = nextUpCall.await()
-        val favorites = favoritesCall.await()
+        val resume = resumeCall?.await()
+        val nextUp = nextUpCall?.await()
+        val favorites = favoritesCall?.await()
         val latest = latestCalls.map { (library, call) -> library to call.await() }
 
-        val results = listOf(resume, nextUp, favorites) + latest.map { it.second }
+        val results = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second }
         if (results.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
             return@coroutineScope null
         }
         if (libraries.isEmpty()) return@coroutineScope HomeContent.Empty
+        val defaultKeys = HomeRowKeys.defaults(libraries)
+        if (defaultKeys.none(layout::isRowShown)) return@coroutineScope HomeContent.AllRowsHidden
 
-        val rows = buildList {
-            addItemsRow("resume", RowTitle.ContinueWatching, CardStyle.THUMB, resume)
-            addItemsRow("next-up", RowTitle.NextUp, CardStyle.THUMB, nextUp)
-            addItemsRow("favorites", RowTitle.Favorites, CardStyle.POSTER, favorites)
+        val built = buildMap {
+            putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, resume)
+            putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp)
+            putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites)
             for ((library, result) in latest) {
-                addItemsRow("latest-${library.id}", RowTitle.Latest(library.name), library.type.latestStyle, result)
+                putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result)
             }
         }
+        val rows = layout.order(defaultKeys).mapNotNull { built[it] }
         when {
             rows.isNotEmpty() -> HomeContent.Rows(rows)
             // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
@@ -192,15 +214,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun MutableList<HomeRow>.addItemsRow(
+    /** [result] 为 null 表示这一行不显示，没有向服务器要。 */
+    private fun MutableMap<String, HomeRow>.putItemsRow(
         key: String,
         title: RowTitle,
         style: CardStyle,
-        result: ServerResult<List<MediaItem>>,
+        result: ServerResult<List<MediaItem>>?,
     ) {
         // 同一行里条目重复会让列表崩溃，去重一次
         val items = (result as? ServerResult.Success)?.value?.distinctBy { it.id }.orEmpty()
-        if (items.isNotEmpty()) add(HomeRow.Items(key, title, style, items))
+        if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items))
     }
 
     private val LibraryType.latestStyle: CardStyle

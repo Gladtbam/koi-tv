@@ -13,4 +13,5 @@
     <!-- 状态 -->
     <string name="home_empty">此服务器上没有可访问的媒体库。</string>
     <string name="home_nothing_to_show">暂无观看中或新添加的内容，可从左侧打开媒体库。</string>
+    <string name="home_all_rows_hidden">首页的行都已关闭，可在“设置 → 首页和侧栏”里重新打开，也可从左侧打开媒体库。</string>
 </resources>

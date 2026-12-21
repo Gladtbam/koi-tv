@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -11,10 +13,10 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -28,7 +30,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -68,7 +73,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun libraries(session: Session) = libraries
     override suspend fun resumeItems(session: Session, limit: Int) = resume
     override suspend fun nextUp(session: Session, limit: Int) = nextUp
-    override suspend fun favorites(session: Session, limit: Int) = favorites
+    override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> {
+        favoritesRequested++
+        return favorites
+    }
+
+    var favoritesRequested = 0
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("首页用不到")
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
@@ -138,6 +148,18 @@ class FakeMediaLibraryService : MediaLibraryService {
         error("首页用不到")
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> = error("首页用不到")
+}
+
+/** 存在内存里的首页布局。 */
+class FakeHomeLayoutRepository : HomeLayoutRepository {
+    val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
+
+    override fun layout(accountKey: String): Flow<HomeLayout> =
+        layouts.map { it[accountKey] ?: HomeLayout() }.distinctUntilChanged()
+
+    override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
+        layouts.update { it + (accountKey to transform(it[accountKey] ?: HomeLayout())) }
+    }
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

@@ -37,6 +37,10 @@ data object TextSubtitleStyleKey : NavKey
 @Serializable
 data object RemoteKeysKey : NavKey
 
+/** 首页和侧栏：首页各行的顺序和显示、侧栏里的媒体库，从设置页打开。 */
+@Serializable
+data object HomeLayoutKey : NavKey
+
 /** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
 @Serializable
 data object FontsKey : NavKey

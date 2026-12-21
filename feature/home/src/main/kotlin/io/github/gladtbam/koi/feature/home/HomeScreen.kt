@@ -92,6 +92,7 @@ internal fun HomeScreenContent(
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(userName = uiState.userName, serverName = uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
+            HomeContent.AllRowsHidden -> StatusMessage(text = stringResource(R.string.home_all_rows_hidden))
             HomeContent.Empty -> StatusMessage(
                 text = stringResource(R.string.home_empty),
                 primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),

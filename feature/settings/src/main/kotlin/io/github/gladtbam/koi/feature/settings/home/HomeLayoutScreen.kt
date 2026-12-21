@@ -1,0 +1,263 @@
+package io.github.gladtbam.koi.feature.settings.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Switch
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.ui.ChoicePanel
+import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
+import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SectionTitle
+
+/**
+ * 设置里的“首页和侧栏”：按下首页的一行，从右侧选显示或不显示、上下移动；面板不收起，可以连续移动。
+ * 侧栏的媒体库按确认键切换显示。
+ */
+@Composable
+fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    HomeLayoutContent(
+        state = state,
+        onRowAction = viewModel::onRowAction,
+        onLibraryShownChange = viewModel::setLibraryShown,
+        onReset = viewModel::reset,
+        onRetry = viewModel::retry,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun HomeLayoutContent(
+    state: HomeLayoutUiState,
+    onRowAction: (String, HomeRowAction) -> Unit,
+    onLibraryShownChange: (String, Boolean) -> Unit,
+    onReset: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusMemory = rememberFocusMemory()
+    RestoreFocusEffect(focusMemory, state is HomeLayoutUiState.Ready)
+    var editing by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val order = (state as? HomeLayoutUiState.Ready)?.rows?.map { it.key }
+    LaunchedEffect(order) {
+        // 移动后列表按原来第一个看得见的行保持位置，移动的那一行可能被挡住：让它完整露出来，
+        // 移到最上面时连“首页”标题一起露出来
+        val key = editing ?: return@LaunchedEffect
+        val index = order?.indexOf(key)?.takeIf { it >= 0 } ?: return@LaunchedEffect
+        withFrameNanos { }
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.key == "row/$key" }
+        val fullyVisible = item != null && item.offset >= 0 && item.offset + item.size <= info.viewportEndOffset
+        // 列表里第 0 项是“首页”标题，第 index + 1 项是这一行：滚到它的上一项
+        if (!fullyVisible || index == 0) listState.animateScrollToItem(index)
+    }
+
+    Surface(modifier = modifier.fillMaxSize()) {
+        // 标题和说明不跟着列表滚动
+        Column(
+            modifier = Modifier.padding(
+                start = KoiDimens.SafeAreaHorizontal,
+                end = KoiDimens.SafeAreaHorizontal,
+                top = KoiDimens.SafeAreaVertical,
+            ),
+        ) {
+            Text(text = stringResource(R.string.home_layout_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.home_layout_intro),
+                modifier = Modifier
+                    .widthIn(max = ContentMaxWidth)
+                    .padding(vertical = 4.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .widthIn(max = ContentMaxWidth)
+                    .fillMaxHeight()
+                    .focusMemoryContainer(focusMemory)
+                    .focusRestorer(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (state) {
+                    HomeLayoutUiState.Loading -> item(key = "loading") {
+                        Text(
+                            text = stringResource(R.string.home_layout_loading),
+                            modifier = Modifier.padding(top = 16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                    HomeLayoutUiState.Failed -> item(key = "retry") {
+                        ListItem(
+                            selected = false,
+                            onClick = onRetry,
+                            modifier = Modifier.restorableFocus(focusMemory, key = "retry", isDefault = true),
+                            headlineContent = { Text(stringResource(R.string.home_layout_failed)) },
+                            supportingContent = { Text(stringResource(R.string.home_layout_retry)) },
+                        )
+                    }
+                    is HomeLayoutUiState.Ready -> readyItems(
+                        state = state,
+                        focusMemory = focusMemory,
+                        onEdit = { editing = it },
+                        onLibraryShownChange = onLibraryShownChange,
+                        onReset = onReset,
+                    )
+                }
+            }
+        }
+    }
+
+    val ready = state as? HomeLayoutUiState.Ready
+    val editingIndex = ready?.rows?.indexOfFirst { it.key == editing } ?: -1
+    if (ready != null && editingIndex >= 0) {
+        val row = ready.rows[editingIndex]
+        ChoicePanel(
+            title = rowName(row),
+            options = HomeRowAction.entries,
+            isSelected = { false },
+            label = { actionLabel(it, row.shown) },
+            onSelect = { onRowAction(row.key, it) },
+            onDismiss = { editing = null },
+            description = joinWithDot(
+                listOf(
+                    stringResource(R.string.home_layout_position, editingIndex + 1, ready.rows.size),
+                    stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden),
+                ),
+            ),
+            // 留着面板可以连续移动；后面不变暗，看得到这一行移到了哪
+            closeOnSelect = false,
+            dimBehind = false,
+            showSelection = false,
+        )
+    }
+}
+
+private fun LazyListScope.readyItems(
+    state: HomeLayoutUiState.Ready,
+    focusMemory: FocusMemory,
+    onEdit: (String) -> Unit,
+    onLibraryShownChange: (String, Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    item(key = "rows-title") { SectionTitle(stringResource(R.string.home_layout_rows)) }
+    items(state.rows, key = { "row/" + it.key }) { row ->
+        ListItem(
+            selected = false,
+            onClick = { onEdit(row.key) },
+            modifier = Modifier.restorableFocus(focusMemory, key = "row/" + row.key, isDefault = row == state.rows.first()),
+            headlineContent = { Text(rowName(row)) },
+            trailingContent = {
+                Text(stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden))
+            },
+        )
+    }
+    if (state.libraries.isNotEmpty()) {
+        item(key = "sidebar-title") { SectionTitle(stringResource(R.string.home_layout_sidebar)) }
+        items(state.libraries, key = { "library/" + it.id }) { library ->
+            ListItem(
+                selected = false,
+                onClick = { onLibraryShownChange(library.id, !library.shown) },
+                modifier = Modifier.restorableFocus(focusMemory, key = "library/" + library.id),
+                headlineContent = { Text(library.name) },
+                trailingContent = { Switch(checked = library.shown, onCheckedChange = null) },
+            )
+        }
+    }
+    item(key = "reset") {
+        ListItem(
+            selected = false,
+            // 一直可以按：按下后变成不可用的话，焦点会跳走
+            onClick = onReset,
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .restorableFocus(focusMemory, key = "reset"),
+            headlineContent = { Text(stringResource(R.string.home_layout_reset)) },
+            supportingContent = { Text(stringResource(R.string.home_layout_reset_detail)) },
+        )
+    }
+}
+
+@Composable
+private fun rowName(row: HomeRowItem): String = when (row.kind) {
+    HomeRowKind.CONTINUE_WATCHING -> stringResource(R.string.home_layout_row_continue_watching)
+    HomeRowKind.NEXT_UP -> stringResource(R.string.home_layout_row_next_up)
+    HomeRowKind.FAVORITES -> stringResource(R.string.home_layout_row_favorites)
+    HomeRowKind.LATEST -> stringResource(R.string.home_layout_row_latest, row.libraryName.orEmpty())
+}
+
+@Composable
+private fun actionLabel(action: HomeRowAction, shown: Boolean): String = stringResource(
+    when (action) {
+        HomeRowAction.TOGGLE -> if (shown) R.string.home_layout_action_hide else R.string.home_layout_action_show
+        HomeRowAction.MOVE_UP -> R.string.home_layout_action_up
+        HomeRowAction.MOVE_DOWN -> R.string.home_layout_action_down
+        HomeRowAction.MOVE_TOP -> R.string.home_layout_action_top
+        HomeRowAction.MOVE_BOTTOM -> R.string.home_layout_action_bottom
+    },
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun HomeLayoutPreview() {
+    KoiTheme {
+        HomeLayoutContent(
+            state = HomeLayoutUiState.Ready(
+                rows = listOf(
+                    HomeRowItem("resume", HomeRowKind.CONTINUE_WATCHING),
+                    HomeRowItem("next-up", HomeRowKind.NEXT_UP, shown = false),
+                    HomeRowItem("favorites", HomeRowKind.FAVORITES),
+                    HomeRowItem("latest-1", HomeRowKind.LATEST, "动画"),
+                ),
+                libraries = listOf(
+                    SidebarLibraryItem("1", "动画", LibraryType.TV_SHOWS, shown = true),
+                    SidebarLibraryItem("2", "电影", LibraryType.MOVIES, shown = false),
+                ),
+                customized = true,
+                accountKey = "s/1",
+                defaultKeys = emptyList(),
+            ),
+            onRowAction = { _, _ -> },
+            onLibraryShownChange = { _, _ -> },
+            onReset = {},
+            onRetry = {},
+        )
+    }
+}

@@ -1,0 +1,100 @@
+package io.github.gladtbam.koi.core.data
+
+import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class HomeLayoutTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val defaults = listOf("resume", "next-up", "favorites", "latest-a", "latest-b")
+
+    @Test
+    fun `默认行按服务器顺序列出视频库，音乐库没有最近添加`() {
+        val libraries = listOf(
+            MediaLibrary("a", "动画", LibraryType.TV_SHOWS, image = null),
+            MediaLibrary("m", "音乐", LibraryType.MUSIC, image = null),
+            MediaLibrary("b", "电影", LibraryType.MOVIES, image = null),
+        )
+        assertEquals(defaults, HomeRowKeys.defaults(libraries))
+    }
+
+    @Test
+    fun `没改过时用默认顺序`() {
+        assertEquals(defaults, HomeLayout().order(defaults))
+    }
+
+    @Test
+    fun `调整过的行排在前面，新加的媒体库排在最后，已经没有的行不出现`() {
+        val layout = HomeLayout(rowOrder = listOf("latest-b", "gone", "resume", "next-up", "favorites"))
+        assertEquals(
+            listOf("latest-b", "resume", "next-up", "favorites", "latest-a"),
+            layout.order(defaults),
+        )
+    }
+
+    @Test
+    fun `上下移动和移到两头`() {
+        val up = HomeLayout().withRowMoved("favorites", defaults, 1)
+        assertEquals(listOf("resume", "favorites", "next-up", "latest-a", "latest-b"), up.order(defaults))
+
+        val down = up.withRowMoved("resume", defaults, 1)
+        assertEquals(listOf("favorites", "resume", "next-up", "latest-a", "latest-b"), down.order(defaults))
+
+        val bottom = down.withRowMoved("favorites", defaults, Int.MAX_VALUE)
+        assertEquals(listOf("resume", "next-up", "latest-a", "latest-b", "favorites"), bottom.order(defaults))
+
+        val top = bottom.withRowMoved("latest-b", defaults, -1)
+        assertEquals(listOf("latest-b", "resume", "next-up", "latest-a", "favorites"), top.order(defaults))
+    }
+
+    @Test
+    fun `隐藏和重新显示行、媒体库`() {
+        val hidden = HomeLayout().withRowShown("next-up", false).withLibraryShown("a", false)
+        assertFalse(hidden.isRowShown("next-up"))
+        assertFalse(hidden.isLibraryShown("a"))
+        assertTrue(hidden.isRowShown("resume"))
+
+        val shown = hidden.withRowShown("next-up", true).withLibraryShown("a", true)
+        assertEquals(HomeLayout(), shown)
+    }
+
+    @Test
+    fun `各账号分开保存，改回默认的账号不留记录`() = runTest {
+        val file = File(tmp.root, "home_layout.json")
+        fun repository(scope: CoroutineScope) = DataStoreHomeLayoutRepository(
+            DataStoreFactory.create(serializer = StoredHomeLayoutsSerializer, scope = scope, produceFile = { file }),
+        )
+        val first = Job()
+        val repository = repository(CoroutineScope(coroutineContext + first))
+        repository.update("s/xiaoming") { it.withRowShown("resume", false) }
+        repository.update("s/xiaohong") { it.withLibraryShown("a", false) }
+        first.cancelAndJoin()
+
+        val second = Job()
+        val reopened = repository(CoroutineScope(coroutineContext + second))
+        assertFalse(reopened.layout("s/xiaoming").first().isRowShown("resume"))
+        assertTrue(reopened.layout("s/xiaoming").first().isLibraryShown("a"))
+        assertFalse(reopened.layout("s/xiaohong").first().isLibraryShown("a"))
+        assertEquals(HomeLayout(), reopened.layout("s/other").first())
+
+        reopened.update("s/xiaoming") { HomeLayout() }
+        assertFalse(file.readText().contains("s/xiaoming"))
+        assertTrue(file.readText().contains("s/xiaohong"))
+        second.cancelAndJoin()
+    }
+}

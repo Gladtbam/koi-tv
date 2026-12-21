@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.ui
 
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -16,7 +18,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -31,6 +35,17 @@ class NavigationViewModelTest {
     private val server = ServerInfo("server-1", "家里的服务器", "10.11.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
     private val koi = Session(server, userId = "user-1", userName = "koi", accessToken = "token-1")
     private val movies = MediaLibrary("movies", "电影", LibraryType.MOVIES, image = null)
+    private val shows = MediaLibrary("shows", "剧集", LibraryType.TV_SHOWS, image = null)
+
+    /** 存在内存里的首页布局。 */
+    private val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
+    private val homeLayouts = object : HomeLayoutRepository {
+        override fun layout(accountKey: String): Flow<HomeLayout> = layouts.map { it[accountKey] ?: HomeLayout() }
+
+        override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
+            layouts.value += accountKey to transform(layouts.value[accountKey] ?: HomeLayout())
+        }
+    }
 
     private val active = MutableStateFlow<Session?>(koi)
     private var calls = 0
@@ -49,6 +64,7 @@ class NavigationViewModelTest {
     private fun viewModel() = NavigationViewModel(
         proxy<SessionRepository> { name, _ -> check(name == "getActiveSession"); active },
         MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)),
+        homeLayouts,
     )
 
     /** [gate] 不为空时等它完成才返回，模拟还在读。 */
@@ -75,6 +91,18 @@ class NavigationViewModelTest {
         val viewModel = viewModel()
         active.value = koi.copy(permissions = PlaybackPermissions.ALL)
         assertEquals(listOf(movies), viewModel.libraries.value)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `设置里不显示的媒体库不列出，改回来马上出现`() {
+        answer = ServerResult.Success(listOf(movies, shows))
+        layouts.value = mapOf(koi.key to HomeLayout(hiddenLibraries = setOf("movies")))
+        val viewModel = viewModel()
+        assertEquals(listOf(shows), viewModel.libraries.value)
+
+        layouts.value = emptyMap()
+        assertEquals(listOf(movies, shows), viewModel.libraries.value)
         assertEquals(1, calls)
     }
 

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaType
@@ -27,7 +28,9 @@ class HomeViewModelTest {
 
     private val mediaLibraries = MediaLibraries(service, CoroutineScope(Dispatchers.Unconfined))
 
-    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries)
+    private val homeLayouts = FakeHomeLayoutRepository()
+
+    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries, homeLayouts)
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows
@@ -48,6 +51,48 @@ class HomeViewModelTest {
         )
         assertEquals("小明", viewModel.uiState.value.userName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
+    }
+
+    @Test
+    fun `按账号的布局排序，不显示的行不向服务器要`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.favorites = ServerResult.Success(listOf(item("f1", MediaType.SERIES)))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
+        homeLayouts.layouts.value = mapOf(
+            testSession.key to HomeLayout(
+                rowOrder = listOf("latest-shows", "resume"),
+                hiddenRows = setOf("favorites", "latest-movies"),
+            ),
+        )
+
+        val viewModel = viewModel()
+
+        assertEquals(listOf("latest-shows", "resume"), viewModel.rows().map { it.key })
+        assertEquals(listOf(shows.id), service.latestRequested)
+        assertEquals(0, service.favoritesRequested)
+    }
+
+    @Test
+    fun `在设置里改了布局，首页跟着变`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        val viewModel = viewModel()
+        assertEquals(listOf("resume", "latest-movies"), viewModel.rows().map { it.key })
+
+        homeLayouts.update(testSession.key) { it.withRowShown("resume", false) }
+        assertEquals(listOf("latest-movies"), viewModel.rows().map { it.key })
+    }
+
+    @Test
+    fun `每一行都不显示时提示去设置里打开`() = runTest {
+        homeLayouts.layouts.value = mapOf(
+            testSession.key to HomeLayout(
+                hiddenRows = setOf("resume", "next-up", "favorites", "latest-movies", "latest-shows"),
+            ),
+        )
+        assertEquals(HomeContent.AllRowsHidden, viewModel().uiState.value.content)
+        assertTrue(service.latestRequested.isEmpty())
     }
 
     @Test

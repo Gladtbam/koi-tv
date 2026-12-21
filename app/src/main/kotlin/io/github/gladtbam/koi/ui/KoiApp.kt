@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
+import io.github.gladtbam.koi.feature.settings.home.HomeLayoutScreen
 import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
@@ -54,6 +55,7 @@ import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
+import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LibraryKey
@@ -247,6 +249,7 @@ private fun KoiNavigation(root: NavKey) {
                         onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
+                        onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                         onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
@@ -261,6 +264,9 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<RemoteKeysKey> {
                 RemoteKeysScreen()
+            }
+            entry<HomeLayoutKey> {
+                HomeLayoutScreen()
             }
             entry<LicensesKey> {
                 LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })
