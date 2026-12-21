@@ -5,6 +5,10 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.update.AppUpdates
+import io.github.gladtbam.koi.core.data.update.AvailableUpdate
+import io.github.gladtbam.koi.core.data.update.UpdateDownload
+import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
@@ -141,6 +145,57 @@ class FakeServerAuthenticator : ServerAuthenticator {
     override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = emptyFlow()
     override suspend fun logout(session: Session) {
         loggedOut += session.key
+    }
+}
+
+/** 记下调用，状态由测试直接改。 */
+class FakeAppUpdates(
+    override val available: Boolean = true,
+    override val currentVersion: String = "0.8.0",
+    override val currentCommit: String? = null,
+) : AppUpdates {
+    override val autoCheck = MutableStateFlow(true)
+    override val testChannel = MutableStateFlow(false)
+    override val status = MutableStateFlow<UpdateStatus>(UpdateStatus.Idle(null))
+    override val download = MutableStateFlow<UpdateDownload>(UpdateDownload.None)
+    override val prompt = MutableStateFlow<AvailableUpdate?>(null)
+    val calls = mutableListOf<String>()
+
+    override fun checkIfDue() {
+        calls += "checkIfDue"
+    }
+
+    override fun check() {
+        calls += "check"
+    }
+
+    override fun setAutoCheck(enabled: Boolean) {
+        autoCheck.value = enabled
+    }
+
+    override fun setTestChannel(enabled: Boolean) {
+        testChannel.value = enabled
+    }
+
+    override fun dismissPrompt() {
+        prompt.value = null
+    }
+
+    override fun skip(update: AvailableUpdate) {
+        calls += "skip ${update.versionName}"
+        prompt.value = null
+    }
+
+    override fun startDownload(update: AvailableUpdate) {
+        calls += "download ${update.versionName}"
+    }
+
+    override fun reinstall() {
+        calls += "reinstall"
+    }
+
+    override fun cancelDownload() {
+        calls += "cancel"
     }
 }
 

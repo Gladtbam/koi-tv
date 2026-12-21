@@ -32,6 +32,6 @@ class FirstRunNotice @Inject constructor(@ApplicationContext context: Context) {
     private companion object {
         const val PREFS = "koi_first_run"
         const val KEY_VERSION = "notice_version"
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
     }
 }

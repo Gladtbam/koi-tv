@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.update.AppUpdates
+import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -14,6 +16,8 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.feature.settings.update.UpdateSettingsState
+import io.github.gladtbam.koi.feature.settings.update.installedVersionText
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +74,7 @@ class SettingsViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
     private val telemetry: Telemetry,
+    private val updates: AppUpdates,
 ) : ViewModel() {
 
     private val signingOut = MutableStateFlow(false)
@@ -106,6 +111,42 @@ class SettingsViewModel @Inject constructor(
             errorReportsEnabled = consent == TelemetryConsent.ENABLED,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+
+    private val installedVersion = installedVersionText(updates.currentVersion, updates.currentCommit)
+
+    /** “关于”里检查更新的几行。 */
+    val updateState: StateFlow<UpdateSettingsState> = combine(
+        updates.status,
+        updates.download,
+        updates.autoCheck,
+        updates.testChannel,
+    ) { status, download, autoCheck, testChannel ->
+        UpdateSettingsState(status, download, autoCheck, testChannel, installedVersion)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        UpdateSettingsState(
+            updates.status.value,
+            updates.download.value,
+            updates.autoCheck.value,
+            updates.testChannel.value,
+            installedVersion,
+        ),
+    )
+
+    fun checkForUpdates() = updates.check()
+
+    fun setAutoCheckUpdates(enabled: Boolean) = updates.setAutoCheck(enabled)
+
+    fun setTestUpdates(enabled: Boolean) = updates.setTestChannel(enabled)
+
+    fun startUpdate(update: AvailableUpdate) = updates.startDownload(update)
+
+    fun cancelUpdate() = updates.cancelDownload()
+
+    fun reinstallUpdate() = updates.reinstall()
+
+    fun skipUpdate(update: AvailableUpdate) = updates.skip(update)
 
     fun setAutoFrameRate(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }

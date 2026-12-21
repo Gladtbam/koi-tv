@@ -37,10 +37,11 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.PendingCrash
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.update.UpdateDialog
 
 /**
  * 打开 Koi 时的提示：第一次打开时的说明页（不要求同意，有错误报告功能时带开关）；
- * 没开错误报告时崩溃过，问这一份发不发。
+ * 没开错误报告时崩溃过，问这一份发不发；自动检查找到了新版本时提示更新。
  * [suppressed] 为 true 时先不显示，比如用户正从说明页打开隐私政策在看。
  */
 @Composable
@@ -51,6 +52,7 @@ fun StartupPrompt(
     viewModel: StartupPromptViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val download by viewModel.updateDownload.collectAsStateWithLifecycle()
     // 放在 suppressed 判断之前：去看隐私政策再回来，开关保持原样
     var errorReportsOn by rememberSaveable { mutableStateOf(false) }
     if (suppressed) return
@@ -70,6 +72,16 @@ fun StartupPrompt(
             onSend = viewModel::sendCrash,
             onDiscard = viewModel::discardCrash,
             onAlwaysSend = viewModel::alwaysSend,
+        )
+        is StartupPromptState.Update -> UpdateDialog(
+            update = current.update,
+            installedVersion = viewModel.installedVersion,
+            download = download,
+            onUpdate = { viewModel.startUpdate(current.update) },
+            onLater = viewModel::updateLater,
+            onSkip = { viewModel.skipUpdate(current.update) },
+            onCancel = viewModel::cancelUpdate,
+            onReinstall = viewModel::reinstallUpdate,
         )
     }
 }
@@ -134,8 +146,9 @@ private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -
     }
 }
 
+/** 打开 Koi 时各种提示共用的对话框：不能点外面关掉，打开时焦点放在 [content] 给的第一个按钮上。 */
 @Composable
-private fun PromptDialog(
+internal fun PromptDialog(
     onDismiss: () -> Unit,
     maxWidth: Dp = 640.dp,
     content: @Composable (initialFocus: FocusRequester) -> Unit,

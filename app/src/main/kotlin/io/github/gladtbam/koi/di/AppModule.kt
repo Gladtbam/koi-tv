@@ -9,6 +9,9 @@ import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.update.UpdateTarget
+import io.github.gladtbam.koi.core.ui.ApkVariant
+import io.github.gladtbam.koi.core.ui.readAppVersion
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.server.emby.EmbyClientInfo
@@ -52,4 +55,23 @@ object AppModule {
     @Singleton
     fun embyClientInfo(@ApplicationContext context: Context): EmbyClientInfo =
         EmbyClientInfo.create(context, KoiJellyfin.CLIENT_NAME, BuildConfig.VERSION_NAME)
+
+    /** 检查更新用的这个安装包的信息：版本、CI 构建的提交号，以及按位数和版本选安装包用的文件名后缀。 */
+    @Provides
+    @Singleton
+    fun updateTarget(@ApplicationContext context: Context): UpdateTarget {
+        val version = readAppVersion(context)
+        val abi = when (version.variant) {
+            ApkVariant.ARM64 -> "arm64-v8a"
+            ApkVariant.ARM32 -> "armeabi-v7a"
+            ApkVariant.UNIVERSAL, null -> "universal"
+        }
+        val edition = if (BuildConfig.TELEMETRY_BUILD) "" else "-no-telemetry"
+        return UpdateTarget(
+            apiBase = BuildConfig.UPDATE_API.ifEmpty { null },
+            versionName = BuildConfig.VERSION_NAME,
+            commit = version.commit,
+            assetSuffix = "$edition-$abi.apk",
+        )
+    }
 }

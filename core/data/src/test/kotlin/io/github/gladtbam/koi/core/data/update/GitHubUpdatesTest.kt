@@ -1,0 +1,361 @@
+package io.github.gladtbam.koi.core.data.update
+
+import android.content.pm.PackageInstaller
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class GitHubUpdatesTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val api = "https://api.example.invalid/repos/o/r"
+    private val apk = ByteArray(300_000) { (it % 251).toByte() }
+    private val apkSha = MessageDigest.getInstance("SHA-256").digest(apk).joinToString("") { "%02x".format(it) }
+    private val ciCommit = "1234567890abcdef1234567890abcdef12345678"
+    private val dir get() = File(folder.root, "updates")
+
+    private class FakePrefs(
+        override var autoCheck: Boolean = true,
+        override var testChannel: Boolean? = null,
+        override var lastCheckAt: Long = 0,
+        override var skipped: String? = null,
+    ) : UpdatePrefs
+
+    /** 按地址返回内容：没有的地址当作 404；[failing] 里的地址抛 IOException。 */
+    private inner class FakeHttp(
+        val texts: MutableMap<String, String> = mutableMapOf(),
+        val failing: MutableSet<String> = mutableSetOf(),
+        var download: () -> InputStream = { ByteArrayInputStream(apk) },
+    ) : UpdateHttp {
+        val requested = mutableListOf<String>()
+
+        override fun getText(url: String): String? {
+            requested += url
+            if (url in failing) throw IOException("连不上")
+            return texts[url]
+        }
+
+        override fun open(url: String): InputStream {
+            requested += url
+            if (url in failing) throw IOException("连不上")
+            return download()
+        }
+    }
+
+    private fun releaseJson(tag: String, vararg names: String, target: String = "main", digest: Boolean = true): String {
+        val assets = names.joinToString(",") { name ->
+            val digestField = if (digest && name.endsWith(".apk")) ""","digest":"sha256:$apkSha"""" else ""
+            """{"name":"$name","size":${apk.size},"browser_download_url":"https://dl.example.invalid/$name"$digestField}"""
+        }
+        return """{"tag_name":"$tag","target_commitish":"$target","published_at":"2026-12-21T08:00:00Z","assets":[$assets]}"""
+    }
+
+    private var clock = 1_000_000_000_000L
+    private val installed = mutableListOf<File>()
+    private var verifyResult: UpdateError? = null
+
+    private fun updates(
+        scope: TestScope,
+        http: FakeHttp,
+        prefs: FakePrefs = FakePrefs(),
+        commit: String? = null,
+        apiBase: String? = api,
+        free: Long = Long.MAX_VALUE,
+        install: (File) -> Int = {
+            installed += it.copyTo(File(folder.root, "installed-${installed.size}.apk"))
+            installed.size
+        },
+    ) = GitHubUpdates(
+        target = UpdateTarget(apiBase = apiBase, versionName = "0.8.0", commit = commit, assetSuffix = "-arm64-v8a.apk"),
+        prefs = prefs,
+        scope = scope,
+        io = EmptyCoroutineContext,
+        http = http,
+        dir = dir,
+        allocatableBytes = { free },
+        verify = { verifyResult },
+        install = install,
+        abandonSessions = {},
+        now = { clock },
+        log = { _, _ -> },
+    )
+
+    private fun releaseHttp(version: String = "0.9.0") = FakeHttp(
+        texts = mutableMapOf("$api/releases/latest" to releaseJson("v$version", "koi-$version-arm64-v8a.apk")),
+    )
+
+    private fun available(updates: GitHubUpdates) = (updates.status.value as UpdateStatus.Available).update
+
+    @Test
+    fun `自动检查找到新版本时提示`() = runTest {
+        val prefs = FakePrefs()
+        val updates = updates(this, releaseHttp(), prefs)
+        updates.checkIfDue()
+        advanceUntilIdle()
+        val update = available(updates)
+        assertEquals(UpdateChannel.RELEASE, update.channel)
+        assertEquals("0.9.0", update.versionName)
+        assertEquals(apkSha, update.apk.sha256)
+        assertEquals(update, updates.prompt.value)
+        assertEquals(clock, prefs.lastCheckAt)
+    }
+
+    @Test
+    fun `二十四小时内不再自动检查`() = runTest {
+        val http = releaseHttp()
+        val updates = updates(this, http, FakePrefs(lastCheckAt = clock - GitHubUpdates.CHECK_INTERVAL_MS + 1))
+        updates.checkIfDue()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), http.requested)
+        assertTrue(updates.status.value is UpdateStatus.Idle)
+        // 手动检查不受限制
+        updates.check()
+        advanceUntilIdle()
+        assertTrue(updates.status.value is UpdateStatus.Available)
+        // 手动检查找到的不放进启动提示
+        assertNull(updates.prompt.value)
+    }
+
+    @Test
+    fun `关掉自动检查或调试版不检查`() = runTest {
+        val http = releaseHttp()
+        updates(this, http, FakePrefs(autoCheck = false)).checkIfDue()
+        val debug = updates(this, http, apiBase = null)
+        debug.checkIfDue()
+        debug.check()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), http.requested)
+        assertEquals(UpdateStatus.Unavailable, debug.status.value)
+    }
+
+    @Test
+    fun `跳过的版本不再提示`() = runTest {
+        val prefs = FakePrefs()
+        val first = updates(this, releaseHttp(), prefs)
+        first.checkIfDue()
+        advanceUntilIdle()
+        first.skip(checkNotNull(first.prompt.value))
+        assertNull(first.prompt.value)
+
+        clock += GitHubUpdates.CHECK_INTERVAL_MS
+        val again = updates(this, releaseHttp(), prefs)
+        again.checkIfDue()
+        advanceUntilIdle()
+        assertTrue(again.status.value is UpdateStatus.Available)
+        assertNull(again.prompt.value)
+
+        // 更新的版本又会提示
+        clock += GitHubUpdates.CHECK_INTERVAL_MS
+        val newer = updates(this, releaseHttp("0.10.0"), prefs)
+        newer.checkIfDue()
+        advanceUntilIdle()
+        assertEquals("0.10.0", newer.prompt.value?.versionName)
+    }
+
+    @Test
+    fun `没有发布或连不上时`() = runTest {
+        val none = updates(this, FakeHttp())
+        none.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.UpToDate(clock), none.status.value)
+
+        val http = FakeHttp(failing = mutableSetOf("$api/releases/latest"))
+        val offline = updates(this, http)
+        offline.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), offline.status.value)
+
+        val garbled = updates(this, FakeHttp(texts = mutableMapOf("$api/releases/latest" to "<html>")))
+        garbled.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), garbled.status.value)
+    }
+
+    @Test
+    fun `没有摘要时从 SHA256SUMS 找，都没有时不提供更新`() = runTest {
+        val sumsUrl = "https://dl.example.invalid/SHA256SUMS"
+        val http = FakeHttp(
+            texts = mutableMapOf(
+                "$api/releases/latest" to releaseJson("v0.9.0", "koi-0.9.0-arm64-v8a.apk", "SHA256SUMS", digest = false),
+                sumsUrl to "$apkSha  koi-0.9.0-arm64-v8a.apk\n",
+            ),
+        )
+        val updates = updates(this, http)
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(apkSha, available(updates).apk.sha256)
+
+        http.texts.remove(sumsUrl)
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NO_CHECKSUM), updates.status.value)
+    }
+
+    @Test
+    fun `CI 构建默认收测试版，按提交先后判断`() = runTest {
+        val own = "fedcba9876543210fedcba9876543210fedcba98"
+        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit"
+        val http = FakeHttp(
+            texts = mutableMapOf(
+                "$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit),
+                compareUrl to """{"status":"ahead","ahead_by":3}""",
+            ),
+        )
+        val updates = updates(this, http, commit = own.take(7))
+        assertTrue(updates.testChannel.value)
+        updates.check()
+        advanceUntilIdle()
+        val update = available(updates)
+        assertEquals(UpdateChannel.TEST, update.channel)
+        assertEquals(ciCommit.take(7), update.commit)
+        assertEquals("0.9.0", update.versionName)
+
+        // 预发布还没更新到比自己新的提交
+        http.texts[compareUrl] = """{"status":"behind"}"""
+        updates.check()
+        advanceUntilIdle()
+        assertTrue(updates.status.value is UpdateStatus.UpToDate)
+    }
+
+    @Test
+    fun `正式版选了收测试版时用版本标签比较`() = runTest {
+        val http = FakeHttp(
+            texts = mutableMapOf(
+                "$api/releases/latest" to releaseJson("v0.8.0", "koi-0.8.0-arm64-v8a.apk"),
+                "$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit),
+                "$api/compare/v0.8.0...$ciCommit" to """{"status":"ahead"}""",
+            ),
+        )
+        val prefs = FakePrefs()
+        val updates = updates(this, http, prefs)
+        assertEquals(false, updates.testChannel.value)
+        updates.check()
+        advanceUntilIdle()
+        assertTrue(updates.status.value is UpdateStatus.UpToDate)
+
+        // 改成收测试版时马上按新渠道检查
+        updates.setTestChannel(true)
+        advanceUntilIdle()
+        assertEquals(true, prefs.testChannel)
+        assertEquals(UpdateChannel.TEST, available(updates).channel)
+    }
+
+    @Test
+    fun `下载核对后交给系统安装`() = runTest {
+        val updates = updates(this, releaseHttp())
+        updates.check()
+        advanceUntilIdle()
+        updates.startDownload(available(updates))
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertTrue(installed.single().readBytes().contentEquals(apk))
+        // 交给系统后留着核对过的安装包，系统的安装界面被关掉时不用重新下载
+        assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
+        updates.reinstall()
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertEquals(2, installed.size)
+        // 重新打开时作废了第一个会话，系统送来它取消的结果，不理
+
+        // 之前那个会话作废时送来的结果不理
+        updates.onInstallResult(1, PackageInstaller.STATUS_FAILURE_ABORTED, null)
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
+        // 等用户确认时，系统先送来要用户操作的结果
+        updates.onInstallResult(2, PackageInstaller.STATUS_PENDING_USER_ACTION, null)
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+
+        // 用户在系统界面取消：回到没开始的样子，删掉安装包
+        updates.onInstallResult(2, PackageInstaller.STATUS_FAILURE_ABORTED, null)
+        assertEquals(UpdateDownload.None, updates.download.value)
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+        // 不在等安装时不会重新打开
+        updates.reinstall()
+        advanceUntilIdle()
+        assertEquals(2, installed.size)
+
+        updates.startDownload(available(updates))
+        advanceUntilIdle()
+        updates.onInstallResult(3, PackageInstaller.STATUS_FAILURE_CONFLICT, "冲突")
+        assertEquals(UpdateDownload.Failed(UpdateError.INSTALL), updates.download.value)
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `等系统安装时取消，删掉留着的安装包`() = runTest {
+        val updates = updates(this, releaseHttp())
+        updates.check()
+        advanceUntilIdle()
+        updates.startDownload(available(updates))
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        updates.cancelDownload()
+        assertEquals(UpdateDownload.None, updates.download.value)
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `核对不上、签名不同、空间不够时不安装`() = runTest {
+        val http = releaseHttp()
+        val updates = updates(this, http)
+        updates.check()
+        advanceUntilIdle()
+        val update = available(updates)
+
+        http.download = { ByteArrayInputStream(apk.copyOf().also { it[0] = 1 }) }
+        updates.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.CHECKSUM), updates.download.value)
+
+        http.download = { ByteArrayInputStream(apk + apk) }
+        updates.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.CHECKSUM), updates.download.value)
+
+        http.download = { ByteArrayInputStream(apk) }
+        verifyResult = UpdateError.SIGNATURE
+        updates.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.SIGNATURE), updates.download.value)
+        assertEquals(emptyList<File>(), installed)
+        assertEquals(emptyList<File>(), dir.listFiles().orEmpty().toList())
+
+        val full = updates(this, http, free = apk.size.toLong())
+        full.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.NO_SPACE), full.download.value)
+    }
+
+    @Test
+    fun `下载中断和交给系统失败`() = runTest {
+        val http = releaseHttp()
+        val updates = updates(this, http, install = { throw IOException("会话写不进去") })
+        updates.check()
+        advanceUntilIdle()
+        val update = available(updates)
+        updates.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.INSTALL), updates.download.value)
+
+        http.failing += update.apk.url
+        updates.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.NETWORK), updates.download.value)
+        updates.cancelDownload()
+        assertEquals(UpdateDownload.None, updates.download.value)
+    }
+}

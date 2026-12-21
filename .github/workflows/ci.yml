@@ -138,6 +138,93 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # 推送到 main 时把签好名的安装包放进固定的测试版 Release（标签 ci，预发布，不算“最新版本”），
+  # 打开“接收测试版更新”的 Koi 从这里检查更新。每次删掉旧的再在当前提交上重建，Release 的
+  # target_commitish 就是这次的提交号，Koi 用它比较新旧。
+  test-release:
+    name: 更新测试版 Release
+    if: github.event_name == 'push'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: test-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: 确认仍是 main 的最新提交
+        id: head
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main 已有更新的提交（${head::7}），测试版 Release 由那次构建更新"
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v8
+        if: steps.head.outputs.latest == 'true'
+        with:
+          pattern: koi-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/signed
+      # 文件名去掉提交号，改成 koi-ci-<版本>[-no-telemetry]-<架构>.apk，Koi 按这个名字找对应的安装包
+      - name: 整理文件名
+        if: steps.head.outputs.latest == 'true'
+        id: files
+        run: |
+          version_name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          mkdir -p dist
+          count=0
+          for apk in "$RUNNER_TEMP/signed/koi-$version_name-${GITHUB_SHA::7}"*.apk; do
+            name=$(basename "$apk")
+            cp "$apk" "dist/koi-ci-$version_name${name#koi-$version_name-${GITHUB_SHA::7}}"
+            count=$((count + 1))
+          done
+          if [ "$count" -ne 6 ]; then
+            echo "::error::应有 6 个签好名的安装包，实际找到 $count 个"
+            exit 1
+          fi
+          (cd dist && sha256sum koi-ci-*.apk > SHA256SUMS)
+          ls dist
+          echo "version=$version_name" >> "$GITHUB_OUTPUT"
+      # FFmpeg 静态链接在 APK 中，按 LGPL 要求在发布 APK 的位置一并提供其源代码
+      - name: 下载 FFmpeg 源代码
+        if: steps.head.outputs.latest == 'true'
+        run: |
+          version=$(sed -n 's/^FFMPEG_VERSION=//p' player/ffmpeg/build-ffmpeg.sh)
+          sha256=$(sed -n 's/^FFMPEG_SHA256=//p' player/ffmpeg/build-ffmpeg.sh)
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+            -o "dist/ffmpeg-$version.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$version.tar.xz"
+          echo "$sha256  dist/ffmpeg-$version.tar.xz" | sha256sum -c -
+      - name: 重建测试版 Release
+        if: steps.head.outputs.latest == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.files.outputs.version }}
+        run: |
+          short=${GITHUB_SHA::7}
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          main 分支提交 [\`$short\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA) 自动构建的测试版，每次推送到 main 后更新，未经完整测试，可能不稳定。正式版见 [Releases](https://github.com/$GITHUB_REPOSITORY/releases/latest)。
+
+          在 Koi 的“设置 → 关于”中打开“接收测试版更新”后，Koi 会从这里检查更新。
+
+          | 文件 | 适用设备 |
+          | --- | --- |
+          | \`koi-ci-$VERSION-arm64-v8a.apk\` | 64 位系统的电视和盒子 |
+          | \`koi-ci-$VERSION-armeabi-v7a.apk\` | 32 位系统的电视和盒子（多数中低端盒子） |
+          | \`koi-ci-$VERSION-universal.apk\` | 不确定系统位数时使用，同时包含 32 位和 64 位 |
+
+          文件名带 \`no-telemetry\` 的是无遥测版，不含错误报告功能。
+          EOF
+          if gh release view ci >/dev/null 2>&1; then
+            gh release delete ci --cleanup-tag --yes
+          fi
+          gh release create ci dist/* \
+            --prerelease --latest=false --target "$GITHUB_SHA" \
+            --title "Koi 测试版 $VERSION（$short）" --notes-file "$RUNNER_TEMP/notes.md"
+
   # 两种安装包都签完名（或签名失败）后删除暂存的未签名 APK
   cleanup:
     name: 删除未签名的 APK

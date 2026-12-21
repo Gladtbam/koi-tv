@@ -9,11 +9,16 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.data.update.AppUpdates
+import io.github.gladtbam.koi.core.data.update.GitHubUpdates
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 internal object DataModule {
+
+    @Provides
+    fun appUpdates(updates: GitHubUpdates): AppUpdates = updates
 
     @Provides
     @Singleton

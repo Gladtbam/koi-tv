@@ -1,0 +1,378 @@
+package io.github.gladtbam.koi.core.data.update
+
+import android.content.Context
+import android.content.pm.PackageInstaller
+import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * 从 GitHub 的发布里找新版本，下载、核对后交给系统安装。
+ *
+ * 正式版渠道看最新的正式发布，按版本号比较；测试版渠道看标签为 [TEST_RELEASE_TAG] 的预发布（CI 每次构建
+ * main 后替换），按提交的先后比较。CI 构建默认收测试版，其他安装包默认收正式版，设置里可以改。
+ *
+ * 自动检查默认开，打开 Koi 时距上次检查满 24 小时才检查。自动检查找到的新版本放进 [prompt]，进首页后
+ * 提示一次；用户跳过的版本不再提示。下载的安装包核对过 SHA-256、包名、版本和签名才交给系统安装。
+ */
+@Singleton
+class GitHubUpdates internal constructor(
+    private val target: UpdateTarget,
+    private val prefs: UpdatePrefs,
+    private val scope: CoroutineScope,
+    private val io: CoroutineContext,
+    private val http: UpdateHttp,
+    private val dir: File,
+    private val allocatableBytes: (File) -> Long,
+    private val verify: (File) -> UpdateError?,
+    /** 交给系统安装，返回安装会话的编号。 */
+    private val install: (File) -> Int,
+    /** 作废之前交给系统、还没有结果的安装会话。 */
+    private val abandonSessions: () -> Unit,
+    private val now: () -> Long,
+    private val log: (String, Throwable?) -> Unit,
+) : AppUpdates {
+
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        target: UpdateTarget,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(
+        target,
+        SharedUpdatePrefs(context),
+        scope,
+        Dispatchers.IO,
+        GitHubHttp,
+        File(context.cacheDir, "updates"),
+        ImportedFonts.allocatableBytes(context),
+        { ApkVerifier.verify(context, it) },
+        { ApkInstaller.install(context, it) },
+        { ApkInstaller.abandonSessions(context) },
+        System::currentTimeMillis,
+        { message, error -> Log.w(TAG, message, error) },
+    )
+
+    override val available: Boolean get() = target.apiBase != null
+
+    override val currentVersion: String = target.versionName
+
+    override val currentCommit: String? = target.commit?.take(7)
+
+    private val _autoCheck = MutableStateFlow(prefs.autoCheck)
+
+    override val autoCheck: StateFlow<Boolean> = _autoCheck.asStateFlow()
+
+    private val _testChannel = MutableStateFlow(prefs.testChannel ?: (target.buildChannel == UpdateChannel.TEST))
+
+    override val testChannel: StateFlow<Boolean> = _testChannel.asStateFlow()
+
+    private val _status = MutableStateFlow(initialStatus())
+    override val status: StateFlow<UpdateStatus> = _status.asStateFlow()
+
+    private val _download = MutableStateFlow<UpdateDownload>(UpdateDownload.None)
+    override val download: StateFlow<UpdateDownload> = _download.asStateFlow()
+
+    private val _prompt = MutableStateFlow<AvailableUpdate?>(null)
+
+    override val prompt: StateFlow<AvailableUpdate?> = _prompt.asStateFlow()
+
+    private var checkJob: Job? = null
+    private var downloadJob: Job? = null
+
+    /** 下载、核对过的安装包，交给系统安装后留到安装有结果或下次打开 Koi。 */
+    private val apkFile = File(dir, "update.apk")
+
+    /** 正在等结果的安装会话；之前作废的会话也会送来结果，不是这一个的不理。 */
+    @Volatile
+    private var installSession: Int? = null
+
+    init {
+        // 上次下载的安装包和交给系统的会话：安装成功时这个进程已经是新版本，没成功的也不会再有结果
+        scope.launch(io) {
+            clearDownloads()
+            try {
+                abandonSessions()
+            } catch (e: RuntimeException) {
+                log("清理之前的安装会话失败", e)
+            }
+        }
+    }
+
+    override fun checkIfDue() {
+        if (!available || !_autoCheck.value) return
+        val last = prefs.lastCheckAt
+        if (last > 0 && now() - last in 0 until CHECK_INTERVAL_MS) return
+        launchCheck(auto = true)
+    }
+
+    override fun check() {
+        if (available) launchCheck(auto = false)
+    }
+
+    override fun setAutoCheck(enabled: Boolean) {
+        prefs.autoCheck = enabled
+        _autoCheck.value = enabled
+    }
+
+    override fun setTestChannel(enabled: Boolean) {
+        if (_testChannel.value == enabled) return
+        prefs.testChannel = enabled
+        _testChannel.value = enabled
+        synchronized(this) { checkJob?.cancel() }
+        cancelDownload()
+        _prompt.value = null
+        _status.value = initialStatus()
+        check()
+    }
+
+    override fun dismissPrompt() {
+        _prompt.value = null
+    }
+
+    override fun skip(update: AvailableUpdate) {
+        prefs.skipped = update.key
+        _prompt.value = null
+    }
+
+    override fun startDownload(update: AvailableUpdate) {
+        synchronized(this) {
+            if (downloadJob?.isActive == true) return
+            _download.value = UpdateDownload.Downloading(0, update.apk.sizeBytes)
+            val job = scope.launch(io) {
+                _download.value = try {
+                    fetchAndInstall(update)
+                } catch (e: IOException) {
+                    log("下载更新 ${update.apk.name} 失败", e)
+                    UpdateDownload.Failed(UpdateError.NETWORK)
+                }
+            }
+            job.invokeOnCompletion { cause ->
+                if (cause is CancellationException) {
+                    _download.value = UpdateDownload.None
+                    clearDownloads()
+                }
+            }
+            downloadJob = job
+        }
+    }
+
+    override fun reinstall() {
+        synchronized(this) {
+            if (downloadJob?.isActive == true || _download.value != UpdateDownload.Installing) return
+            downloadJob = scope.launch(io) {
+                _download.value = if (apkFile.isFile) handToSystem(apkFile) else UpdateDownload.Failed(UpdateError.INSTALL)
+            }
+        }
+    }
+
+    override fun cancelDownload() {
+        val job = synchronized(this) { downloadJob.also { downloadJob = null } }
+        if (job?.isActive == true) {
+            job.cancel()
+        } else {
+            installSession = null
+            _download.value = UpdateDownload.None
+            apkFile.delete()
+        }
+    }
+
+    /** 系统安装的结果，由 [UpdateInstallReceiver] 转来。 */
+    internal fun onInstallResult(sessionId: Int, status: Int, message: String?) {
+        if (sessionId != installSession) return
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) installSession = null
+        when (status) {
+            // 系统的确认界面已经打开，等用户确认
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> Unit
+            // 用户在系统界面取消了，或者没允许 Koi 安装应用
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                _download.value = UpdateDownload.None
+                apkFile.delete()
+            }
+            else -> {
+                log("系统安装更新失败：$status $message", null)
+                _download.value = UpdateDownload.Failed(UpdateError.INSTALL)
+                apkFile.delete()
+            }
+        }
+    }
+
+    private fun initialStatus(): UpdateStatus =
+        if (available) UpdateStatus.Idle(prefs.lastCheckAt.takeIf { it > 0 }) else UpdateStatus.Unavailable
+
+    private fun launchCheck(auto: Boolean) {
+        synchronized(this) {
+            if (checkJob?.isActive == true) return
+            _status.value = UpdateStatus.Checking
+            val test = _testChannel.value
+            checkJob = scope.launch(io) {
+                val status = try {
+                    find(test)
+                } catch (e: IOException) {
+                    log("检查更新失败", e)
+                    UpdateStatus.Failed(UpdateError.NETWORK)
+                } catch (e: IllegalArgumentException) {
+                    // 返回的内容认不出（包括 JSON 解析失败）
+                    log("检查更新失败：返回的内容认不出", e)
+                    UpdateStatus.Failed(UpdateError.NETWORK)
+                }
+                currentCoroutineContext().ensureActive()
+                prefs.lastCheckAt = now()
+                _status.value = status
+                if (auto && status is UpdateStatus.Available && status.update.key != prefs.skipped) {
+                    _prompt.value = status.update
+                }
+            }
+        }
+    }
+
+    private fun find(test: Boolean): UpdateStatus {
+        val api = checkNotNull(target.apiBase)
+        val checkedAt = now()
+        return if (test) {
+            val body = http.getText("$api/releases/tags/$TEST_RELEASE_TAG") ?: return UpdateStatus.UpToDate(checkedAt)
+            val release = GitHubJson.decodeFromString(GitHubRelease.serializer(), body)
+            val candidate = testCandidate(release, target)
+            if (candidate is Candidate.Found && !isAhead(api, target.ref, checkNotNull(candidate.commit))) {
+                return UpdateStatus.UpToDate(checkedAt)
+            }
+            resolve(candidate, release, UpdateChannel.TEST, checkedAt)
+        } else {
+            val body = http.getText("$api/releases/latest") ?: return UpdateStatus.UpToDate(checkedAt)
+            val release = GitHubJson.decodeFromString(GitHubRelease.serializer(), body)
+            resolve(releaseCandidate(release, target), release, UpdateChannel.RELEASE, checkedAt)
+        }
+    }
+
+    /**
+     * 问 GitHub [head] 是否在 [base] 之后。GitHub 不认识 [base] 时（比如正式版的版本标签已删除）
+     * 无从比较，当作新版本。
+     */
+    private fun isAhead(api: String, base: String, head: String): Boolean {
+        val body = http.getText("$api/compare/$base...$head") ?: return true
+        return GitHubJson.decodeFromString(GitHubComparison.serializer(), body).status == "ahead"
+    }
+
+    private fun resolve(candidate: Candidate, release: GitHubRelease, channel: UpdateChannel, checkedAt: Long): UpdateStatus =
+        when (candidate) {
+            Candidate.None -> UpdateStatus.UpToDate(checkedAt)
+            is Candidate.Error -> UpdateStatus.Failed(candidate.error)
+            is Candidate.Found -> {
+                val checksums = if (candidate.asset.digest == null) {
+                    release.assets.firstOrNull { it.name == CHECKSUMS_FILE }?.let { http.getText(it.url) }
+                } else {
+                    null
+                }
+                val sha256 = sha256Of(candidate.asset, checksums)
+                if (sha256 == null) {
+                    UpdateStatus.Failed(UpdateError.NO_CHECKSUM)
+                } else {
+                    UpdateStatus.Available(
+                        AvailableUpdate(
+                            channel = channel,
+                            versionName = candidate.versionName,
+                            commit = candidate.commit?.take(7),
+                            publishedAt = parseTime(release.publishedAt),
+                            apk = UpdateApk(candidate.asset.name, candidate.asset.url, candidate.asset.size, sha256),
+                        ),
+                    )
+                }
+            }
+        }
+
+    private suspend fun fetchAndInstall(update: AvailableUpdate): UpdateDownload {
+        val apk = update.apk
+        dir.mkdirs()
+        // 系统安装时还要再复制一份
+        if (allocatableBytes(dir) < apk.sizeBytes * 2 + RESERVE_BYTES) return UpdateDownload.Failed(UpdateError.NO_SPACE)
+        val temp = File(dir, "update.apk.part")
+        val file = apkFile
+        var handedToSystem = false
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var received = 0L
+            var reported = 0L
+            http.open(apk.url).use { input ->
+                temp.outputStream().use { output ->
+                    val buffer = ByteArray(BUFFER_BYTES)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        received += read
+                        if (received > apk.sizeBytes) return UpdateDownload.Failed(UpdateError.CHECKSUM)
+                        digest.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                        if (received - reported >= PROGRESS_STEP_BYTES) {
+                            reported = received
+                            _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
+                        }
+                    }
+                }
+            }
+            if (received != apk.sizeBytes || digest.digest().toHex() != apk.sha256) {
+                log("更新 ${apk.name} 和发布的 SHA-256 对不上：收到 $received 字节", null)
+                return UpdateDownload.Failed(UpdateError.CHECKSUM)
+            }
+            if (!temp.renameTo(file)) throw IOException("无法保存下载的安装包")
+            _download.value = UpdateDownload.Verifying
+            verify(file)?.let { return UpdateDownload.Failed(it) }
+            currentCoroutineContext().ensureActive()
+            return handToSystem(file).also { handedToSystem = it == UpdateDownload.Installing }
+        } finally {
+            temp.delete()
+            // 交给系统后先留着：系统的安装界面被关掉时可以重新打开，见 reinstall；下次打开 Koi 时删掉
+            if (!handedToSystem) file.delete()
+        }
+    }
+
+    private fun handToSystem(file: File): UpdateDownload = try {
+        // 安装时会作废之前的会话，系统随后送来它取消的结果：先清掉，那个结果就对不上了
+        installSession = null
+        installSession = install(file)
+        UpdateDownload.Installing
+    } catch (e: IOException) {
+        log("交给系统安装失败", e)
+        UpdateDownload.Failed(UpdateError.INSTALL)
+    } catch (e: SecurityException) {
+        log("交给系统安装失败", e)
+        UpdateDownload.Failed(UpdateError.INSTALL)
+    }
+
+    private fun clearDownloads() {
+        if (downloadJob?.isActive == true) return
+        dir.listFiles()?.forEach { it.delete() }
+    }
+
+    companion object {
+        private const val TAG = "AppUpdates"
+
+        /** 自动检查的间隔：每天最多一次。 */
+        const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
+
+        private const val BUFFER_BYTES = 64 * 1024
+        private const val PROGRESS_STEP_BYTES = 256 * 1024L
+
+        /** 下载并安装后至少还要留这么多空间。 */
+        private const val RESERVE_BYTES = 50L * 1024 * 1024
+
+        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+    }
+}

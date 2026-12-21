@@ -42,6 +42,7 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
@@ -60,6 +61,11 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
+import io.github.gladtbam.koi.feature.settings.update.SettingsUpdateDialog
+import io.github.gladtbam.koi.feature.settings.update.UpdateActions
+import io.github.gladtbam.koi.feature.settings.update.UpdateCheckRequest
+import io.github.gladtbam.koi.feature.settings.update.UpdateSettingsState
+import io.github.gladtbam.koi.feature.settings.update.updateItems
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -78,6 +84,18 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val updateActions = remember(viewModel) {
+        UpdateActions(
+            onCheck = viewModel::checkForUpdates,
+            onAutoCheckChange = viewModel::setAutoCheckUpdates,
+            onTestChannelChange = viewModel::setTestUpdates,
+            onUpdate = viewModel::startUpdate,
+            onCancel = viewModel::cancelUpdate,
+            onReinstall = viewModel::reinstallUpdate,
+            onSkip = viewModel::skipUpdate,
+        )
+    }
     val context = LocalContext.current
     // 不放进 ViewModel：Activity 创建时就要同步读到，存在 SharedPreferences 里
     var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
@@ -117,6 +135,8 @@ fun SettingsScreen(
         onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenLicenses = onOpenLicenses,
         onOpenLegalDocument = onOpenLegalDocument,
+        update = updateState,
+        updateActions = updateActions,
         modifier = modifier,
     )
 }
@@ -143,9 +163,13 @@ internal fun SettingsContent(
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
+    update: UpdateSettingsState = UpdateSettingsState(),
+    updateActions: UpdateActions = UpdateActions(),
 ) {
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
     val focusMemory = rememberFocusMemory()
+    var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
     RestoreFocusEffect(focusMemory, uiState.activeAccount?.key)
 
     Surface(modifier = modifier.fillMaxSize()) {
@@ -341,6 +365,16 @@ internal fun SettingsContent(
                     )
                 }
             }
+            updateItems(
+                state = update,
+                actions = updateActions,
+                focusMemory = focusMemory,
+                onCheck = {
+                    updateCheck = UpdateCheckRequest.REQUESTED
+                    updateActions.onCheck()
+                },
+                onOpenUpdate = { updateDialog = it },
+            )
             if (uiState.errorReportsAvailable) {
                 item {
                     ListItem(
@@ -394,6 +428,15 @@ internal fun SettingsContent(
             }
         }
     }
+    SettingsUpdateDialog(
+        state = update,
+        actions = updateActions,
+        update = updateDialog,
+        request = updateCheck,
+        onRequestChange = { updateCheck = it },
+        onClose = { updateDialog = null },
+        onOpen = { updateDialog = it },
+    )
 }
 
 /**

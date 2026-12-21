@@ -116,6 +116,18 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 每次推送到 `main`，CI 完成检查后为正式版签名，把标准版和无遥测版的各三个安装包分别作为构建产物发布，保留 30 天：在 GitHub 的 Actions 页面打开该次运行，下载 `koi-<versionName>-<提交>-<ABI>` 或 `koi-<versionName>-<提交>-no-telemetry-<ABI>`（需要登录 GitHub）。它们和正式发布的版本使用同一签名，可以直接覆盖安装。未签名的安装包只在签名任务之间传递，签名完成后即删除；PR 的构建不签名，也不发布安装包。
 
+两种版本都签完名后，`test-release` 任务把六个安装包改名为 `koi-ci-<versionName>[-no-telemetry]-<ABI>.apk`，连同 `SHA256SUMS` 和 FFmpeg 源代码放进标签为 `ci` 的预发布（不算“最新版本”）：每次删掉旧的，在这次的提交上重建，Release 的 `target_commitish` 就是这次的完整提交号。打开“接收测试版更新”的 Koi 从这里检查更新：读 `releases/tags/ci`，再用 `compare/<自己的提交或 v<versionName>>...<ci 的提交>` 判断是否更新。推送时 `main` 已有更新的提交，这次就不动它，由那次构建更新。
+
+### 检查更新
+
+正式版和 CI 构建都从 `https://api.github.com/repos/Gladtbam/koi-tv` 检查更新：没开“接收测试版更新”时读 `releases/latest`（不含预发布和草稿），按版本号比较；开了时读 `ci` 预发布，按提交比较。CI 构建默认接收测试版，`v*` 标签发布的正式版和本地构建默认不接收。按当前安装包的类型（标准版或无遥测版、ABI）选同名的安装包，核对 SHA-256（先用 GitHub 给的摘要，再找 `SHA256SUMS`），再确认包名相同、`versionCode` 不低于当前、签名证书一致，然后交给系统安装。
+
+调试版默认不检查更新。要调试，用 `-Pkoi.update.api=<地址>` 指定一个模仿 GitHub 接口的地址，比如在电脑上起一个本地服务，模拟器里用 `http://10.0.2.2:<端口>/repos/Gladtbam/koi-tv`：
+
+```bash
+./gradlew assembleDebug -Pkoi.update.api=http://10.0.2.2:8765/repos/Gladtbam/koi-tv
+```
+
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
 1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在 Wiki 的“版本历史”页加上这个版本的一行。发布说明不列提交，只链接到这一页。

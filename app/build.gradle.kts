@@ -49,6 +49,29 @@ val telemetryDsn: String = (providers.environmentVariable("KOI_TELEMETRY_DSN").o
         }
     }
 
+/**
+ * CI 构建的提交号：CI 通过环境变量 `KOI_BUILD_COMMIT` 传入完整的 40 位提交号；发版构建和本机构建为空。
+ * 带提交号的安装包是测试版，检查更新时默认收测试版，见 core/data 的 update/AppUpdates.kt。
+ */
+val buildCommit: String = providers.environmentVariable("KOI_BUILD_COMMIT")
+    .map { it.trim().lowercase() }
+    .filter { Regex("[0-9a-f]{40}").matches(it) }
+    .getOrElse("")
+
+/** 正式版检查更新用的 GitHub 仓库接口。 */
+val releaseUpdateApi = "https://api.github.com/repos/Gladtbam/koi-tv"
+
+/**
+ * 调试版检查更新用的接口：默认为空，不检查更新（调试版和正式版签名不同，装不上正式版的更新）。
+ * 测试应用内更新时用 `-Pkoi.update.api=<地址>` 指向本机模拟发布接口的服务器。
+ */
+val debugUpdateApi: String = providers.gradleProperty("koi.update.api").map { it.trim() }.getOrElse("")
+    .also { api ->
+        val valid = (api.startsWith("http://") || api.startsWith("https://")) &&
+            api.none { it.isWhitespace() || it == '"' || it == '\\' || it == '$' }
+        if (api.isNotEmpty() && !valid) throw GradleException("koi.update.api 不是有效的地址：$api")
+    }
+
 /** 正式版的签名信息，见 CONTRIBUTING.md 的「正式版签名」。 */
 class ReleaseSigning(val storeFile: File, val storePassword: String, val keyAlias: String, val keyPassword: String)
 
@@ -91,15 +114,14 @@ android {
         versionName = "0.8.0"
         versionCode = versionCodeOf(versionName!!)
 
-        // 构建时的提交号，CI 通过环境变量 KOI_BUILD_COMMIT 传入完整的提交号；本机构建为空。
-        // 写进清单，设置页和播放诊断报告的版本里显示。用完整的 40 位：截短后可能全是数字，会被当成整数
-        manifestPlaceholders["koiBuildCommit"] = providers.environmentVariable("KOI_BUILD_COMMIT")
-            .map { it.trim().lowercase() }
-            .filter { Regex("[0-9a-f]{40}").matches(it) }
-            .getOrElse("")
+        // 构建时的提交号写进清单，设置页和播放诊断报告的版本里显示，检查更新时用来区分测试版。
+        // 用完整的 40 位：截短后可能全是数字，会被当成整数
+        manifestPlaceholders["koiBuildCommit"] = buildCommit
 
         // 无遥测版为空，标准版没配置时也为空
         buildConfigField("String", "TELEMETRY_DSN", "\"${if (telemetryBuild) telemetryDsn else ""}\"")
+        // 检查更新时按它选标准版或无遥测版的安装包
+        buildConfigField("boolean", "TELEMETRY_BUILD", telemetryBuild.toString())
 
         // 依赖里有 x86 的原生库（libass），电视盒子用不到，不打包
         ndk {
@@ -147,12 +169,14 @@ android {
         debug {
             // 调试版可以和正式版同时装在一台设备上
             applicationIdSuffix = ".debug"
+            buildConfigField("String", "UPDATE_API", "\"$debugUpdateApi\"")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "UPDATE_API", "\"$releaseUpdateApi\"")
         }
     }
 }

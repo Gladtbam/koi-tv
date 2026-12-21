@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
@@ -20,8 +21,9 @@ class SettingsViewModelTest {
     private val authenticator = FakeServerAuthenticator()
 
     private val playbackSettings = FakePlaybackSettingsRepository()
+    private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
-    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings, NoTelemetry)
+    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings, NoTelemetry, updates)
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
@@ -119,5 +121,20 @@ class SettingsViewModelTest {
         // 退出后已经改用小明，退出过程中再选小红不会生效
         assertEquals(xiaoming.key, repository.activeKey)
         assertFalse(repository.savedKeys.contains(xiaohong.key))
+    }
+
+    @Test
+    fun `检查更新的几行跟着更新的状态，操作转给更新模块`() {
+        val viewModel = viewModel(FakeSessionRepository(emptyList(), null))
+        assertEquals("0.8.0 · dd3fc36", viewModel.updateState.value.installedVersion)
+        updates.status.value = UpdateStatus.Checking
+        assertEquals(UpdateStatus.Checking, viewModel.updateState.value.status)
+        viewModel.setTestUpdates(true)
+        viewModel.setAutoCheckUpdates(false)
+        assertEquals(true, viewModel.updateState.value.testChannel)
+        assertEquals(false, viewModel.updateState.value.autoCheck)
+        viewModel.checkForUpdates()
+        viewModel.cancelUpdate()
+        assertEquals(listOf("check", "cancel"), updates.calls)
     }
 }
