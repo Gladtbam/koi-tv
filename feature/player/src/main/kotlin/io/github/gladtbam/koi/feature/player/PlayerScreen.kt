@@ -679,10 +679,12 @@ private fun BoxScope.PlaybackContent(
             delay(SEGMENT_POLL_MS)
         }
     }
-    // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示
-    LaunchedEffect(activeSegment) {
-        promptSegment = activeSegment
-        if (activeSegment != null) {
+    // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示。控制栏或面板打开时收起，
+    // 关上时还在片段里就再提示一次：跳过只能在提示显示时按确认键
+    val overlayOpen = controlsVisible || panelVisible || infoVisible
+    LaunchedEffect(activeSegment, overlayOpen) {
+        promptSegment = activeSegment.takeIf { !overlayOpen }
+        if (promptSegment != null) {
             delay(SKIP_PROMPT_MS)
             promptSegment = null
         }
@@ -809,8 +811,6 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panel = SidePanel.Chapters
                 },
-                activeSegment = activeSegment,
-                onSkip = ::skip,
                 loadThumbnail = loadThumbnail,
                 onBottomBarTop = onControlsTopChange,
             )
@@ -965,25 +965,26 @@ private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): 
     )
 }
 
-/** 进入片头、片尾等片段时右下角的提示，按确认键跳过。样子和获得焦点的按钮一样。 */
+/** 进入片头、片尾等片段时右下角的半透明小提示，按确认键跳过。 */
 @Composable
 private fun SkipPrompt(segment: MediaSegment, modifier: Modifier = Modifier) {
+    // 半透明的小提示，不挡画面；和控制栏的按钮一样的底色
     Row(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.inverseSurface, RoundedCornerShape(percent = 50))
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .background(KoiTheme.colors.osdButton, RoundedCornerShape(percent = 50))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(segment.type.skipLabelRes()),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = stringResource(R.string.player_skip_hint),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.inverseOnSurface,
+            style = MaterialTheme.typography.labelSmall,
+            color = KoiTheme.colors.playerTextSecondary,
         )
     }
 }

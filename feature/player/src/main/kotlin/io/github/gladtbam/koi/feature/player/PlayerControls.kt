@@ -61,8 +61,6 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
@@ -101,8 +99,6 @@ private val FADE_EXTRA = 40.dp
 private val BUTTON_SIZE = 48.dp
 private val PLAY_BUTTON_SIZE = 56.dp
 private val BUTTON_GAP = 12.dp
-/** 跳过片头片尾按钮和左边播放按钮之间的距离。 */
-private val BUTTON_GROUP_GAP = 24.dp
 private const val ICON_SCALE = 0.55f
 
 internal const val JUMP_BACK_MS = 10_000L
@@ -134,8 +130,6 @@ internal fun PlayerControls(
     onOpenQuality: () -> Unit,
     onOpenInfo: () -> Unit,
     onOpenChapters: () -> Unit,
-    activeSegment: MediaSegment?,
-    onSkip: (MediaSegment) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
 ) {
@@ -263,18 +257,6 @@ internal fun PlayerControls(
                 OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
                 if (canSwitchEpisode) {
                     OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
-                }
-                activeSegment?.let { segment ->
-                    Button(
-                        onClick = { onSkip(segment) },
-                        colors = ButtonDefaults.colors(
-                            containerColor = KoiTheme.colors.osdButton,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        modifier = Modifier.padding(start = BUTTON_GROUP_GAP - BUTTON_GAP),
-                    ) {
-                        Text(stringResource(segment.type.skipLabelRes()))
-                    }
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
