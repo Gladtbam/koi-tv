@@ -53,3 +53,14 @@ fun LibraryExtension.armOnly() {
     defaultConfig.ndk.abiFilters += KoiAbis.ALL
     lint.disable += "ChromeOsAbiSupport"
 }
+
+/**
+ * 间接依赖有安全问题、上游还没升级时，在这里把版本抬高。Koi 不直接用这些库，只加约束：
+ * 没有模块依赖它们时什么也不加。上游自己用上修好的版本后，删掉对应的一条和版本目录里的版本。
+ */
+internal fun Project.addSecurityConstraints() {
+    val guava = libs.findLibrary("guava").get().get()
+    dependencies.constraints.add("implementation", "${guava.module}:${guava.versionConstraint.requiredVersion}") {
+        because("GHSA-xxph-c9ww-hj94：Media3 1.11 带进来的 Guava 33.3.1 反序列化时按流里的数字分配内存")
+    }
+}

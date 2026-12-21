@@ -22,8 +22,10 @@ tv-material = "1.1.0"
 media3 = "1.11.1"
 # libass 的 Media3 扩展，版本要和 media3 对应：0.6.x 对应 Media3 1.11
 ass-media = "0.6.0-rc01"
-# 只在编译 Media3 的 FFmpeg 代码时用到它的空值注解，和 Media3 依赖的 Guava 用的版本一致
+# 只在编译 Media3 的 FFmpeg 代码时用到它的空值注解，和 Media3 1.11 原本依赖的 Guava 33.3.1 用的版本一致
 checkerframework = "3.43.0"
+# Koi 不直接用 Guava，只把 Media3 带进来的版本抬高到修好安全问题的版本，见 build-logic 的 KoiBuild.kt
+guava = "33.7.2-android"
 
 # 服务器
 jellyfin-sdk = "1.9.4"
@@ -66,6 +68,7 @@ media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", versio
 media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref = "media3" }
 checkerframework-qual = { module = "org.checkerframework:checker-qual", version.ref = "checkerframework" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 ass-media = { module = "io.github.peerless2012:ass-media", version.ref = "ass-media" }
 # libass 的 Kotlin 绑定，ass-media 只在运行时依赖它；Koi 自己的字幕层直接调用
 ass-kt = { module = "io.github.peerless2012:ass-kt", version.ref = "ass-media" }

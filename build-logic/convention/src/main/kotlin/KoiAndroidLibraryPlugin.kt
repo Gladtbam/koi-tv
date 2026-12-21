@@ -10,6 +10,7 @@ class KoiAndroidLibraryPlugin : Plugin<Project> {
             extensions.configure<LibraryExtension> {
                 configureKoiAndroid()
             }
+            addSecurityConstraints()
         }
     }
 }

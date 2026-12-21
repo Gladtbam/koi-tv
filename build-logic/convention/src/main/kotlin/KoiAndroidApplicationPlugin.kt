@@ -11,6 +11,7 @@ class KoiAndroidApplicationPlugin : Plugin<Project> {
                 configureKoiAndroid()
                 defaultConfig.targetSdk = KoiBuild.TARGET_SDK
             }
+            addSecurityConstraints()
         }
     }
 }
