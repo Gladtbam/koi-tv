@@ -137,6 +137,7 @@ fun PlayerScreen(
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
     val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
     // 下面的界面状态跟着重来，提示不能跟着丢
     var keyFeedback by remember { mutableStateOf<KeyFeedback?>(null) }
@@ -200,6 +201,8 @@ fun PlayerScreen(
                             loadThumbnail = viewModel::thumbnail,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
+                            transport = viewModel.transport,
+                            groupWaiting = groupWaiting,
                         )
                     }
                 }
@@ -445,6 +448,8 @@ private fun BoxScope.PlaybackContent(
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
+    transport: PlayerTransport,
+    groupWaiting: Boolean,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
@@ -479,7 +484,7 @@ private fun BoxScope.PlaybackContent(
     }
 
     fun commitScrub() {
-        scrubTarget?.let(player::seekTo)
+        scrubTarget?.let(transport::seekTo)
         scrubTarget = null
     }
 
@@ -487,7 +492,7 @@ private fun BoxScope.PlaybackContent(
     fun seekBy(forward: Boolean, stepMillis: Long) {
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         scrubTarget = null
-        player.seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
+        transport.seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
     }
 
     fun skip(segment: MediaSegment) {
@@ -499,16 +504,10 @@ private fun BoxScope.PlaybackContent(
     fun seekToChapter(next: Boolean) {
         val position = player.currentPosition
         val chapter = if (next) Chapters.next(state.chapters, position) else Chapters.previous(state.chapters, position)
-        chapter?.let { player.seekTo(it.startMillis) }
+        chapter?.let { transport.seekTo(it.startMillis) }
     }
 
-    fun togglePlay() {
-        if (player.isPlaying) {
-            player.pause()
-        } else {
-            player.play()
-        }
-    }
+    fun togglePlay() = transport.togglePlay()
 
     fun openPanel(target: SidePanel) {
         controlsVisible = false
@@ -544,11 +543,11 @@ private fun BoxScope.PlaybackContent(
                 controlsVisible = true
             }
             RemoteAction.PLAY -> if (first) {
-                player.play()
+                transport.play()
                 controlsVisible = true
             }
             RemoteAction.PAUSE -> if (first) {
-                player.pause()
+                transport.pause()
                 controlsVisible = true
             }
             RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
@@ -567,7 +566,7 @@ private fun BoxScope.PlaybackContent(
                 val digit = RemoteKeyBindings.digit(keyCode)
                 digit?.let { RemoteKeys.seekTarget(player.duration, it) }?.let { target ->
                     scrubTarget = null
-                    player.seekTo(target)
+                    transport.seekTo(target)
                     controlsVisible = true
                 }
             }
@@ -807,7 +806,7 @@ private fun BoxScope.PlaybackContent(
                     chapters = state.chapters,
                     positionMillis = remember { player.currentPosition },
                     onSelect = {
-                        player.seekTo(it.startMillis)
+                        transport.seekTo(it.startMillis)
                         panel = null
                     },
                     modifier = Modifier.align(Alignment.CenterEnd),
@@ -819,7 +818,7 @@ private fun BoxScope.PlaybackContent(
         // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
         val feedback = keyFeedback
-        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null || feedback != null)) {
+        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null || feedback != null || groupWaiting)) {
             Column(
                 modifier = if (controlsVisible) {
                     Modifier.align(Alignment.Center)
@@ -830,6 +829,7 @@ private fun BoxScope.PlaybackContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
+                if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
                 if (feedback != null) PlayerHint(keyFeedbackText(feedback, state))

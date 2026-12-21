@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -40,6 +41,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var transcodePermission: TranscodePermission
 
     @Inject
+    lateinit var syncPlay: SyncPlay
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -55,9 +59,12 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         fallbackFonts.start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器
         RemoteControlLauncher(this, remoteControl).start(applicationScope)
+        // 一起看：Koi 在前台时接收组的消息
+        SyncPlayLauncher(this, syncPlay).start(applicationScope)
         registerActivityLifecycleCallbacks(
             AppForeground { visible ->
                 remoteControl.setForeground(visible)
+                syncPlay.setForeground(visible)
                 transcodePermission.setForeground(visible)
             },
         )

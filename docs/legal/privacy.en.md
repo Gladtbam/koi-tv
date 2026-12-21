@@ -15,7 +15,7 @@ This data stays on your TV. It is excluded from system cloud backup and never se
 
 ## What Koi connects to
 
-- Your own Jellyfin or Emby servers: signing in, browsing, playback, progress reports, speed tests and phone remote control all happen between your TV and your server. The developer can't see any of it.
+- Your own Jellyfin or Emby servers: signing in, browsing, playback, progress reports, speed tests, phone remote control and watching together all happen between your TV and your server. The developer can't see any of it. When you join a watch-together group, the other people in the group can see your user name and what the group is playing.
 - Your local network: the sign-in page sends a broadcast to find Jellyfin servers nearby. While the Import fonts page is open, Koi runs an upload page on your local network; it stops when you leave the page.
 - GitHub: only when you download a font pack in settings, Koi downloads Noto fonts from raw.githubusercontent.com. GitHub sees your IP address, and GitHub's privacy statement applies.
 - Voice search uses the system's voice input, handled by the system (for example Google). Koi only receives the recognized text.

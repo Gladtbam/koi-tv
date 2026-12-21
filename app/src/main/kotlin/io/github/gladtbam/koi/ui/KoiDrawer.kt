@@ -63,6 +63,11 @@ fun KoiDrawerScaffold(
     onSelect: (TopLevel) -> Unit,
     onOpen: () -> Unit,
     content: @Composable () -> Unit,
+    /** 一起看那一项的文字；账号不能用一起看时为 null，不显示这一项。 */
+    syncPlayLabel: String? = null,
+    /** 在一起看的组里时为 true，图标用填充的。 */
+    inSyncPlayGroup: Boolean = false,
+    onOpenSyncPlay: () -> Unit = {},
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val selectedItem = remember { FocusRequester() }
@@ -112,6 +117,14 @@ fun KoiDrawerScaffold(
                             selected = isSelected,
                             onClick = { select(TopLevel.Library(library.id)) },
                             modifier = Modifier.selectedFocus(isSelected),
+                        )
+                    }
+                    if (syncPlayLabel != null) {
+                        DrawerItem(
+                            icon = KoiIcons.Group,
+                            label = syncPlayLabel,
+                            selected = inSyncPlayGroup,
+                            onClick = onOpenSyncPlay,
                         )
                     }
                     DrawerItem(

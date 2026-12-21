@@ -5,4 +5,30 @@
     <string name="nav_search">Search</string>
     <string name="nav_home">Home</string>
     <string name="nav_settings">Settings</string>
+    <string name="nav_syncplay">Watch together</string>
+    <string name="nav_syncplay_in_group">Watch together · %1$s</string>
+    <string name="syncplay_intro">Join a group or create one. While you are in a group, pressing Play on a detail page starts it for everyone.</string>
+    <string name="syncplay_loading">Loading groups…</string>
+    <string name="syncplay_load_failed">Couldn\'t load the groups on the server.</string>
+    <string name="syncplay_no_groups">There are no groups on the server yet.</string>
+    <string name="syncplay_in_group">You are in “%1$s”, %2$s: %3$s. Pressing Play on a detail page starts it for everyone.</string>
+    <string name="syncplay_name_separator">, </string>
+    <string name="syncplay_request_failed">That didn\'t work. Try again later.</string>
+    <string name="syncplay_create">Create a group</string>
+    <string name="syncplay_leave">Leave the group</string>
+    <string name="syncplay_group_name">%1$s\'s group</string>
+    <plurals name="syncplay_member_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="syncplay_state_idle">Idle</string>
+    <string name="syncplay_state_waiting">Waiting</string>
+    <string name="syncplay_state_paused">Paused</string>
+    <string name="syncplay_state_playing">Playing</string>
+    <string name="syncplay_notice_joined">Joined “%1$s”</string>
+    <string name="syncplay_notice_left">Left the watch-together group</string>
+    <string name="syncplay_notice_user_joined">%1$s joined</string>
+    <string name="syncplay_notice_user_left">%1$s left</string>
+    <string name="syncplay_notice_group_gone">That group no longer exists</string>
+    <string name="syncplay_notice_access_denied">Someone in the group can\'t access what\'s playing</string>
 </resources>

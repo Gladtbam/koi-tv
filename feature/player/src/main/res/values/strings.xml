@@ -152,4 +152,5 @@
     <string name="player_error_audio_output">Audio output error.</string>
     <string name="player_error_unknown">Playback error.</string>
     <string name="player_error_code">Error code: %1$s</string>
+    <string name="player_group_waiting">Waiting for everyone in the group…</string>
 </resources>

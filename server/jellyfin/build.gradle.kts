@@ -14,6 +14,8 @@ android {
 dependencies {
     api(projects.core.model)
     api(libs.jellyfin.sdk)
+    // 自己的 WebSocket 连接（见 JellyfinSocket），SDK 也用它
+    implementation(libs.okhttp)
 
     testImplementation(libs.junit)
     // 测试里从 JSON 读出 SDK 的模型，SDK 的模型参数太多，不便直接构造

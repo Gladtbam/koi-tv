@@ -151,4 +151,5 @@
     <string name="player_error_audio_output">音频输出出错。</string>
     <string name="player_error_unknown">播放出错。</string>
     <string name="player_error_code">错误代码：%1$s</string>
+    <string name="player_group_waiting">正在等组里的其他人…</string>
 </resources>

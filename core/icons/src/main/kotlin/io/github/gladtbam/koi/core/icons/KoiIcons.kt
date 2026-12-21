@@ -19,6 +19,7 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Tv(R.drawable.ic_tv, R.drawable.ic_tv_filled),
     VideoLibrary(R.drawable.ic_video_library, R.drawable.ic_video_library_filled),
     Folder(R.drawable.ic_folder, R.drawable.ic_folder_filled),
+    Group(R.drawable.ic_group, R.drawable.ic_group_filled),
     Settings(R.drawable.ic_settings, R.drawable.ic_settings_filled),
     Account(R.drawable.ic_account_circle, R.drawable.ic_account_circle_filled),
     Mic(R.drawable.ic_mic, R.drawable.ic_mic_filled),

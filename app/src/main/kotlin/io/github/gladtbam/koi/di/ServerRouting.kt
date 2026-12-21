@@ -35,7 +35,9 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +64,9 @@ internal abstract class ServerRoutingModule {
 
     @Binds
     abstract fun remoteControlService(impl: RoutingRemoteControlService): RemoteControlService
+
+    @Binds
+    abstract fun syncPlayService(impl: RoutingSyncPlayService): SyncPlayService
 }
 
 private fun <T> Map<String, T>.of(type: ServerType): T =
@@ -262,4 +267,49 @@ internal class RoutingRemoteControlService @Inject constructor(
     private val servers: Map<String, @JvmSuppressWildcards RemoteControlService>,
 ) : RemoteControlService {
     override fun commands(session: Session): Flow<RemoteCommand> = servers.of(session.server.type).commands(session)
+}
+
+@Singleton
+internal class RoutingSyncPlayService @Inject constructor(
+    private val servers: Map<String, @JvmSuppressWildcards SyncPlayService>,
+) : SyncPlayService {
+    private fun of(session: Session) = servers.of(session.server.type)
+
+    override suspend fun access(session: Session) = of(session).access(session)
+
+    override suspend fun groups(session: Session) = of(session).groups(session)
+
+    override suspend fun createGroup(session: Session, name: String) = of(session).createGroup(session, name)
+
+    override suspend fun joinGroup(session: Session, groupId: String) = of(session).joinGroup(session, groupId)
+
+    override suspend fun leaveGroup(session: Session) = of(session).leaveGroup(session)
+
+    override suspend fun play(session: Session, itemId: String, startPositionMillis: Long) =
+        of(session).play(session, itemId, startPositionMillis)
+
+    override suspend fun pause(session: Session) = of(session).pause(session)
+
+    override suspend fun unpause(session: Session) = of(session).unpause(session)
+
+    override suspend fun seek(session: Session, positionMillis: Long) = of(session).seek(session, positionMillis)
+
+    override suspend fun nextItem(session: Session, playlistItemId: String) = of(session).nextItem(session, playlistItemId)
+
+    override suspend fun previousItem(session: Session, playlistItemId: String) =
+        of(session).previousItem(session, playlistItemId)
+
+    override suspend fun buffering(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
+        of(session).buffering(session, at, positionMillis, isPlaying, playlistItemId)
+
+    override suspend fun ready(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
+        of(session).ready(session, at, positionMillis, isPlaying, playlistItemId)
+
+    override suspend fun ping(session: Session, pingMillis: Long) = of(session).ping(session, pingMillis)
+
+    override suspend fun setIgnoreWait(session: Session, ignore: Boolean) = of(session).setIgnoreWait(session, ignore)
+
+    override suspend fun serverClock(session: Session) = of(session).serverClock(session)
+
+    override fun events(session: Session) = of(session).events(session)
 }

@@ -14,9 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.merge
 import org.jellyfin.sdk.api.client.extensions.sessionApi
-import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandMessage
 import org.jellyfin.sdk.model.api.GeneralCommandType
@@ -45,6 +43,7 @@ internal val SUPPORTED_COMMANDS = listOf(
 @Singleton
 internal class JellyfinRemoteControl @Inject constructor(
     private val clients: JellyfinClients,
+    private val socket: JellyfinSocket,
 ) : RemoteControlService {
 
     override fun commands(session: Session): Flow<RemoteCommand> = channelFlow {
@@ -65,12 +64,14 @@ internal class JellyfinRemoteControl @Inject constructor(
             retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
         Log.i(TAG, "已声明可以被遥控，开始接收指令")
-        val socket = clients.client(session).webSocket
-        merge(
-            socket.subscribe<PlayMessage>().mapNotNull { it.data?.toRemoteCommand() },
-            socket.subscribe<PlaystateMessage>().mapNotNull { it.data?.toRemoteCommand() },
-            socket.subscribe<GeneralCommandMessage>().mapNotNull { it.data?.toRemoteCommand() },
-        ).collect { send(it) }
+        socket.messages(session).mapNotNull { message ->
+            when (message) {
+                is PlayMessage -> message.data?.toRemoteCommand()
+                is PlaystateMessage -> message.data?.toRemoteCommand()
+                is GeneralCommandMessage -> message.data?.toRemoteCommand()
+                else -> null
+            }
+        }.collect { send(it) }
     }
 
     private companion object {

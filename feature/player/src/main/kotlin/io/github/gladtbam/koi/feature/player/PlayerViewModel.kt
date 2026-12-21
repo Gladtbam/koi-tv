@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.data.audioIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitleIn
+import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
@@ -124,6 +125,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playbackPrefetch: PlaybackPrefetch,
     private val fontRules: FontRulesRepository,
     private val telemetry: Telemetry,
+    syncPlay: SyncPlay,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -274,6 +276,11 @@ class PlayerViewModel @AssistedInject constructor(
         override fun onPlaybackStateChanged(playbackState: Int) {
             updateReady { it.copy(isBuffering = playbackState == Player.STATE_BUFFERING) }
             when (playbackState) {
+                Player.STATE_READY -> group.onReady()
+                Player.STATE_BUFFERING -> group.onBuffering()
+                else -> Unit
+            }
+            when (playbackState) {
                 Player.STATE_READY -> if (!started) {
                     started = true
                     report(PlaybackService::reportStart)
@@ -303,9 +310,56 @@ class PlayerViewModel @AssistedInject constructor(
         override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
     }
 
+    /** 一起看：在组里、播的是组的那一项时跟着组播放。 */
+    private val group = GroupFollower(
+        syncPlay = syncPlay,
+        scope = viewModelScope,
+        player = { exoPlayer },
+        load = { target -> playRequest(target, carry = currentTrackPreference()) },
+        finish = {
+            upNextJob?.cancel()
+            _uiState.value = PlayerUiState.Finished
+        },
+    )
+
+    /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
+    val groupWaiting: StateFlow<Boolean> = group.waiting
+
     init {
+        group.attach()
         load(request, carry = null)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
+    }
+
+    // ---- 播放、暂停、跳转：跟着一起看的组时交给组 ----
+
+    /** 播放页的播放、暂停、跳转都经过这里。 */
+    internal val transport: PlayerTransport = object : PlayerTransport {
+        override fun play() = this@PlayerViewModel.play()
+
+        override fun pause() = this@PlayerViewModel.pause()
+
+        override fun togglePlay() = this@PlayerViewModel.togglePlay()
+
+        override fun seekTo(positionMillis: Long) = this@PlayerViewModel.seekTo(positionMillis)
+    }
+
+    fun play() {
+        if (!group.play()) exoPlayer?.play()
+    }
+
+    fun pause() {
+        if (!group.pause()) exoPlayer?.pause()
+    }
+
+    fun togglePlay() {
+        val player = exoPlayer ?: return
+        if (player.isPlaying) pause() else play()
+    }
+
+    fun seekTo(positionMillis: Long) {
+        val target = positionMillis.coerceAtLeast(0)
+        if (!group.seekTo(target)) exoPlayer?.seekTo(target)
     }
 
     /** 手机遥控：播放别的、暂停、跳转、换集、换音轨和字幕、停止，以及显示消息。 */
@@ -337,13 +391,13 @@ class PlayerViewModel @AssistedInject constructor(
         if (_uiState.value !is PlayerUiState.Ready) return
         val position = player.currentPosition
         when (command.action) {
-            PlaystateAction.PAUSE -> player.pause()
-            PlaystateAction.UNPAUSE -> player.play()
-            PlaystateAction.PLAY_PAUSE -> if (player.isPlaying) player.pause() else player.play()
-            PlaystateAction.SEEK -> command.seekPositionMillis?.let { player.seekTo(it.coerceAtLeast(0)) }
-            PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { player.seekTo((position + it).coerceAtLeast(0)) }
-            PlaystateAction.REWIND -> player.seekTo((position - REMOTE_REWIND_MS).coerceAtLeast(0))
-            PlaystateAction.FAST_FORWARD -> player.seekTo(position + REMOTE_FAST_FORWARD_MS)
+            PlaystateAction.PAUSE -> pause()
+            PlaystateAction.UNPAUSE -> play()
+            PlaystateAction.PLAY_PAUSE -> togglePlay()
+            PlaystateAction.SEEK -> command.seekPositionMillis?.let(::seekTo)
+            PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { seekTo(position + it) }
+            PlaystateAction.REWIND -> seekTo(position - REMOTE_REWIND_MS)
+            PlaystateAction.FAST_FORWARD -> seekTo(position + REMOTE_FAST_FORWARD_MS)
             PlaystateAction.NEXT_TRACK -> playNextEpisode()
             PlaystateAction.PREVIOUS_TRACK -> playPreviousEpisode()
             PlaystateAction.STOP -> Unit
@@ -505,11 +559,20 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 立即播放下一集，不等倒数。 */
     fun playNext() {
+        if (groupNext()) return
         nextEpisode?.let(::playEpisode)
+    }
+
+    /** 跟着一起看的组时让组换到下一项（没有时提示），返回 true；不跟着组时返回 false。 */
+    private fun groupNext(): Boolean {
+        val moved = group.next() ?: return false
+        if (!moved) showNotice(PlayerNotice.NO_NEXT)
+        return true
     }
 
     /** 遥控器的频道 +：播放下一集。还在找下一集时等它找完；没有下一集时提示。不是剧集时什么都不做。 */
     fun playNextEpisode() {
+        if (groupNext()) return
         if (currentEpisode() == null || episodeSwitchJob?.isActive == true) return
         episodeSwitchJob = viewModelScope.launch {
             nextEpisodeJob?.join()
@@ -524,6 +587,10 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 遥控器的频道 −：播放上一集，顺序和下一集一样（跨季）。已经是第一集时提示。不是剧集时什么都不做。 */
     fun playPreviousEpisode() {
+        group.previous()?.let { moved ->
+            if (!moved) showNotice(PlayerNotice.NO_PREVIOUS)
+            return
+        }
         val (episode, seriesId) = currentEpisode() ?: return
         val session = session ?: return
         if (episodeSwitchJob?.isActive == true) return
@@ -576,6 +643,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun load(target: PlaybackRequest, carry: TrackPreference?) {
         this.target = target
         this.carry = carry
+        group.beginLoad(target.itemId)
         switchJob?.cancel()
         _uiState.value = PlayerUiState.Loading
         viewModelScope.launch {
@@ -750,7 +818,8 @@ class PlayerViewModel @AssistedInject constructor(
                 ?: FrameRateSwitch.NotApplied(refreshRate = null)
             holdForDisplay = false
             updateReady { it.copy(frameRateSwitch = result) }
-            exoPlayer?.playWhenReady = true
+            // 跟着一起看的组时等组让大家一起开始
+            if (!group.following) exoPlayer?.playWhenReady = true
         }
     }
 
@@ -881,12 +950,13 @@ class PlayerViewModel @AssistedInject constructor(
         val player = exoPlayer ?: return
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         if (duration == null || segment.endMillis < duration - SKIP_TO_END_TOLERANCE_MS) {
-            player.seekTo(segment.endMillis)
+            seekTo(segment.endMillis)
             return
         }
+        if (groupNext()) return
         viewModelScope.launch {
             nextEpisodeJob?.join()
-            if (nextEpisode != null) playNext() else exoPlayer?.seekTo(duration)
+            if (nextEpisode != null) playNext() else seekTo(duration)
         }
     }
 
@@ -911,6 +981,11 @@ class PlayerViewModel @AssistedInject constructor(
     private fun onEnded() {
         if (_uiState.value !is PlayerUiState.Ready) {
             _uiState.value = PlayerUiState.Finished
+            return
+        }
+        // 跟着一起看的组：组的播放列表还有下一项就让组换过去（每个人都会发，服务器只换一次），没有就退出
+        group.next()?.let { moved ->
+            if (!moved) _uiState.value = PlayerUiState.Finished
             return
         }
         if (upNextJob?.isActive == true) return
@@ -968,7 +1043,9 @@ class PlayerViewModel @AssistedInject constructor(
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(itemId), positionMillis)
         player.prepare()
-        player.playWhenReady = !holdForDisplay
+        group.onPlayerCreated()
+        // 跟着一起看的组时先不播放，缓冲好了等组让大家一起开始
+        player.playWhenReady = !holdForDisplay && !group.following
         _playback.value = playback
     }
 
@@ -1175,6 +1252,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
+        group.onClosed()
         progressJob?.cancel()
         switchJob?.cancel()
         releaseCurrent()

@@ -1,0 +1,307 @@
+package io.github.gladtbam.koi.core.data.syncplay
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.ServerClockReading
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
+import io.github.gladtbam.koi.core.model.SyncPlayCommand
+import io.github.gladtbam.koi.core.model.SyncPlayCommandType
+import io.github.gladtbam.koi.core.model.SyncPlayEvent
+import io.github.gladtbam.koi.core.model.SyncPlayGroup
+import io.github.gladtbam.koi.core.model.SyncPlayGroupState
+import io.github.gladtbam.koi.core.model.SyncPlayQueue
+import io.github.gladtbam.koi.core.model.SyncPlayQueueItem
+import io.github.gladtbam.koi.core.model.SyncPlayQueueReason
+import io.github.gladtbam.koi.core.model.SyncPlayService
+import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SyncPlayTest {
+
+    private val server = ServerInfo("server-1", "家里的服务器", "10.11.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
+    private val koi = Session(server, userId = "user-1", userName = "koi", accessToken = "token-1")
+
+    private val group = SyncPlayGroup("g1", "koi 的一起看", SyncPlayGroupState.IDLE, listOf("koi"))
+    private val joinedAt: Instant = Instant.parse("2026-12-20T10:00:00Z")
+    private val episode1 = SyncPlayQueueItem(itemId = "ep1", playlistItemId = "p1")
+    private val episode2 = SyncPlayQueueItem(itemId = "ep2", playlistItemId = "p2")
+
+    private fun queue(
+        reason: SyncPlayQueueReason,
+        index: Int,
+        lastUpdate: Instant,
+        start: Long = 0,
+    ) = SyncPlayQueue(reason, lastUpdate, listOf(episode1, episode2), index, start)
+
+    private fun command(type: SyncPlayCommandType, emittedAt: Instant, position: Long = 0) =
+        SyncPlayCommand(type, at = emittedAt.plusMillis(500), emittedAt = emittedAt, positionMillis = position, playlistItemId = "p1")
+
+    /** 记下发给服务器的请求；[events] 由测试发出。 */
+    private class Service : SyncPlayService {
+        var access: SyncPlayAccess = SyncPlayAccess.CREATE_AND_JOIN
+        val requests = mutableListOf<String>()
+        val events = MutableSharedFlow<SyncPlayEvent>()
+        var clockGate: CompletableDeferred<Unit>? = null
+        var eventsSubscribed = false
+
+        override suspend fun access(session: Session) = ServerResult.Success(access)
+
+        override suspend fun groups(session: Session) = ServerResult.Success(emptyList<SyncPlayGroup>())
+
+        override suspend fun createGroup(session: Session, name: String) = done("create $name")
+
+        override suspend fun joinGroup(session: Session, groupId: String) = done("join $groupId")
+
+        override suspend fun leaveGroup(session: Session) = done("leave")
+
+        override suspend fun play(session: Session, itemId: String, startPositionMillis: Long) =
+            done("play $itemId $startPositionMillis")
+
+        override suspend fun pause(session: Session) = done("pause")
+
+        override suspend fun unpause(session: Session) = done("unpause")
+
+        override suspend fun seek(session: Session, positionMillis: Long) = done("seek $positionMillis")
+
+        override suspend fun nextItem(session: Session, playlistItemId: String) = done("next $playlistItemId")
+
+        override suspend fun previousItem(session: Session, playlistItemId: String) = done("previous $playlistItemId")
+
+        override suspend fun buffering(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
+            done("buffering $playlistItemId")
+
+        override suspend fun ready(session: Session, at: Instant, positionMillis: Long, isPlaying: Boolean, playlistItemId: String) =
+            done("ready $playlistItemId")
+
+        override suspend fun ping(session: Session, pingMillis: Long) = ServerResult.Success(Unit)
+
+        override suspend fun setIgnoreWait(session: Session, ignore: Boolean) = done("ignoreWait $ignore")
+
+        override suspend fun serverClock(session: Session): ServerResult<ServerClockReading> {
+            clockGate?.await()
+            val now = Instant.parse("2026-12-20T10:00:01Z")
+            return ServerResult.Success(ServerClockReading(now, now))
+        }
+
+        override fun events(session: Session): Flow<SyncPlayEvent> {
+            eventsSubscribed = true
+            return events
+        }
+
+        private fun done(request: String): ServerResult<Unit> {
+            requests += request
+            return ServerResult.Success(Unit)
+        }
+    }
+
+    private class Sessions(session: Session?) : SessionRepository {
+        override val activeSession = MutableStateFlow(session)
+        override val sessions: Flow<List<Session>> = flowOf(listOfNotNull(session))
+
+        override suspend fun setActive(session: Session) = Unit
+
+        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = Unit
+
+        override suspend fun switchTo(key: String) = Unit
+
+        override suspend fun clearActive() = Unit
+
+        override suspend fun remove(key: String, next: String?) = Unit
+    }
+
+    private val service = Service()
+    private val logs = mutableListOf<String>()
+
+    /** 连上服务器（前台、有账号）的 [SyncPlay]。 */
+    private fun TestScope.connected(session: Session? = koi): SyncPlay {
+        val syncPlay = SyncPlay(Sessions(session), service, backgroundScope, ServerClock(), logs::add)
+        syncPlay.start()
+        syncPlay.setForeground(true)
+        runCurrent()
+        return syncPlay
+    }
+
+    private suspend fun join() {
+        service.events.emit(SyncPlayEvent.Joined(group, joinedAt))
+    }
+
+    @Test
+    fun `连上时先离开上次没来得及离开的组`() = runTest {
+        val syncPlay = connected()
+
+        assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
+        assertEquals(listOf("leave"), service.requests)
+        assertTrue(service.eventsSubscribed)
+    }
+
+    @Test
+    fun `账号不能用一起看时不离开也不接收消息`() = runTest {
+        service.access = SyncPlayAccess.NONE
+        val syncPlay = connected()
+
+        assertEquals(SyncPlayAccess.NONE, syncPlay.access.value)
+        assertEquals(emptyList<String>(), service.requests)
+        assertFalse(service.eventsSubscribed)
+    }
+
+    @Test
+    fun `加入后收到播放列表，没有播放页时请应用打开播放页`() = runTest {
+        val syncPlay = connected()
+        val requests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { syncPlay.playRequests.collect { requests += it } }
+        runCurrent()
+
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt, start = 129_000)))
+        runCurrent()
+
+        val state = syncPlay.state.value as SyncPlayState.InGroup
+        assertEquals(group, state.group)
+        assertEquals(episode1, state.queue?.current)
+        assertEquals(listOf(PlaybackRequest(itemId = "ep1", startPositionMillis = 129_000)), requests)
+    }
+
+    @Test
+    fun `晚到的旧播放列表不用，不换集的变动也不重新加载`() = runTest {
+        val syncPlay = connected()
+        val requests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { syncPlay.playRequests.collect { requests += it } }
+        runCurrent()
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))))
+        runCurrent()
+
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt.plusSeconds(5))))
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.OTHER, 1, joinedAt.plusSeconds(20))))
+        runCurrent()
+
+        assertEquals(episode2, (syncPlay.state.value as SyncPlayState.InGroup).queue?.current)
+        assertEquals(listOf(PlaybackRequest(itemId = "ep2", startPositionMillis = 0)), requests)
+    }
+
+    @Test
+    fun `有播放页时播放列表和指令交给播放页，加入之前发出的指令丢掉`() = runTest {
+        val syncPlay = connected()
+        val toPlayer = mutableListOf<GroupPlayerEvent>()
+        val requests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { syncPlay.playerEvents().collect { toPlayer += it } }
+        backgroundScope.launch { syncPlay.playRequests.collect { requests += it } }
+        runCurrent()
+        join()
+        runCurrent()
+
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt)))
+        val stale = command(SyncPlayCommandType.PAUSE, joinedAt.minusSeconds(1))
+        val fresh = command(SyncPlayCommandType.UNPAUSE, joinedAt.plusSeconds(1), position = 2_000)
+        service.events.emit(SyncPlayEvent.Command(stale))
+        service.events.emit(SyncPlayEvent.Command(fresh))
+        runCurrent()
+
+        assertEquals(listOf(GroupPlayerEvent.Load(episode1, 0), GroupPlayerEvent.Command(fresh)), toPlayer)
+        assertEquals(emptyList<PlaybackRequest>(), requests)
+    }
+
+    @Test
+    fun `时钟还没量好时先留着最后一条指令，量好后再交给播放页`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        service.clockGate = gate
+        val syncPlay = connected()
+        val toPlayer = mutableListOf<GroupPlayerEvent>()
+        backgroundScope.launch { syncPlay.playerEvents().collect { toPlayer += it } }
+        runCurrent()
+        join()
+        runCurrent()
+
+        val pause = command(SyncPlayCommandType.PAUSE, joinedAt.plusSeconds(1))
+        val unpause = command(SyncPlayCommandType.UNPAUSE, joinedAt.plusSeconds(2))
+        service.events.emit(SyncPlayEvent.Command(pause))
+        service.events.emit(SyncPlayEvent.Command(unpause))
+        runCurrent()
+        assertEquals(emptyList<GroupPlayerEvent>(), toPlayer)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(GroupPlayerEvent.Command(unpause)), toPlayer)
+    }
+
+    @Test
+    fun `在组里时播放和换集交给组，不在组里由调用方自己播放`() = runTest {
+        val syncPlay = connected()
+        service.requests.clear()
+        assertFalse(syncPlay.playInGroup(PlaybackRequest(itemId = "ep1")))
+        assertFalse(syncPlay.next())
+
+        join()
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEW_PLAYLIST, 0, joinedAt)))
+        runCurrent()
+        assertTrue(syncPlay.playInGroup(PlaybackRequest(itemId = "ep2", startPositionMillis = 3_000)))
+        assertTrue(syncPlay.next())
+        assertFalse(syncPlay.previous())
+        runCurrent()
+
+        assertEquals(listOf("play ep2 3000", "next p1"), service.requests)
+    }
+
+    @Test
+    fun `同一个用户再加入不重复，有人离开时去掉一个`() = runTest {
+        val syncPlay = connected()
+        join()
+        service.events.emit(SyncPlayEvent.UserJoined("koi"))
+        service.events.emit(SyncPlayEvent.UserJoined("家人"))
+        runCurrent()
+        assertEquals(listOf("koi", "家人"), (syncPlay.state.value as SyncPlayState.InGroup).group.participants)
+
+        service.events.emit(SyncPlayEvent.UserLeft("家人"))
+        runCurrent()
+        assertEquals(listOf("koi"), (syncPlay.state.value as SyncPlayState.InGroup).group.participants)
+    }
+
+    @Test
+    fun `退到后台一会儿后断开，还在组里时离开`() = runTest {
+        val syncPlay = connected()
+        join()
+        runCurrent()
+        service.requests.clear()
+
+        syncPlay.setForeground(false)
+        advanceTimeBy(SyncPlay.BACKGROUND_GRACE_MS - 1_000)
+        runCurrent()
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        assertEquals(listOf("leave"), service.requests)
+    }
+
+    @Test
+    fun `服务器说已离开时不再跟着组`() = runTest {
+        val syncPlay = connected()
+        join()
+        runCurrent()
+
+        service.events.emit(SyncPlayEvent.Left)
+        runCurrent()
+
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        assertFalse(syncPlay.playInGroup(PlaybackRequest(itemId = "ep1")))
+    }
+}

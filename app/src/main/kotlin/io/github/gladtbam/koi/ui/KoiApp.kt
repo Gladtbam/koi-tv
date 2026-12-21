@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -23,10 +27,13 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.tv.material3.Surface
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
+import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.data.syncplay.SyncPlayState
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
@@ -143,6 +150,17 @@ private fun KoiNavigation(root: NavKey) {
     // 导航里的媒体库整个应用共用一份，不跟着页面走
     val navigationViewModel: NavigationViewModel = hiltViewModel()
     val libraries by navigationViewModel.libraries.collectAsStateWithLifecycle()
+    // 一起看：入口在导航里，面板盖在页面上
+    val syncPlayViewModel: SyncPlayViewModel = hiltViewModel()
+    val syncPlayAccess by syncPlayViewModel.access.collectAsStateWithLifecycle()
+    val syncPlayState by syncPlayViewModel.state.collectAsStateWithLifecycle()
+    var syncPlayPanelOpen by remember { mutableStateOf(false) }
+    val inGroup = syncPlayState as? SyncPlayState.InGroup
+    val syncPlayLabel = when {
+        syncPlayAccess == SyncPlayAccess.NONE -> null
+        inGroup != null -> stringResource(R.string.nav_syncplay_in_group, inGroup.group.name)
+        else -> stringResource(R.string.nav_syncplay)
+    }
 
     @Composable
     fun WithDrawer(selected: TopLevel, content: @Composable () -> Unit) {
@@ -159,6 +177,9 @@ private fun KoiNavigation(root: NavKey) {
             },
             onOpen = navigationViewModel::reloadIfFailed,
             content = content,
+            syncPlayLabel = syncPlayLabel,
+            inSyncPlayGroup = inGroup != null,
+            onOpenSyncPlay = { syncPlayPanelOpen = true },
         )
     }
 
@@ -251,7 +272,10 @@ private fun KoiNavigation(root: NavKey) {
             entry<ItemDetailKey> { key ->
                 DetailScreen(
                     itemId = key.itemId,
-                    onPlay = { request -> context.startActivity(PlayerActivity.intent(context, request)) },
+                    onPlay = { request ->
+                        // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
+                        if (!syncPlayViewModel.playInGroup(request)) context.startActivity(PlayerActivity.intent(context, request))
+                    },
                     onOpenItem = { backStack.openItem(it) },
                     onOpenPerson = { backStack.openPerson(it) },
                 )
@@ -261,6 +285,10 @@ private fun KoiNavigation(root: NavKey) {
             }
         },
     )
+
+    if (syncPlayPanelOpen && syncPlayLabel != null) {
+        SyncPlayPanel(viewModel = syncPlayViewModel, onDismiss = { syncPlayPanelOpen = false })
+    }
 
     // 第一次打开时的说明页（有错误报告功能时带开关）；没开错误报告时崩溃过，问这一份发不发。从说明页打开隐私政策或使用条款时先不显示
     StartupPrompt(
