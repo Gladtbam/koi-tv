@@ -34,7 +34,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 |---|---|
 | `app` | 应用入口、导航（首页、媒体库和设置左边的导航栏）、依赖注入（按会话的服务器类型选用 Jellyfin 或 Emby）、图片加载；收到手机推送的播放时打开播放页；系统屏保（DreamService，自己提供 Compose 要的生命周期）和设置里的屏保预览页 |
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
-| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（播放结束）；导入的字体、局域网上传字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
+| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（观看记录变了）；导入的字体、局域网上传字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
 | `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
 | `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体、字体包和后备字体的文件夹，字体包的固定版本，按字体名归风格，读字体名 |
@@ -48,7 +48,8 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `feature:screensaver` | 屏保画面：从所有媒体库随机取有背景图的电影和剧集，每张先下载好再淡入（低档设备直接切换），片名和时钟每换一张换到另一侧，免得烧屏 |
 | `feature:search` | 搜索页：搜索所有媒体库，按电影、剧集、单集、视频、合集分行显示；片名和剧名可以用拼音首字母搜（Koi 自己匹配，服务器不支持）；有系统语音输入时可以语音搜索 |
 | `feature:settings` | 设置页：切换、添加和退出账号，自动播放下一集和网速不足时自动降画质的开关，第二条字幕的位置，文字字幕样式（字号、位置、描边和底框、颜色，带预览），字幕字体（导入、字体包、替代规则、最近缺失的字体），遥控器按键（按一下遥控器上的键，再分别选按一下和长按的操作），错误报告的开关，屏保（说明在哪选、按下预览），版本信息，隐私政策和使用条款（构建时从 `docs/legal` 复制），开源许可和许可证原文；第一次打开时的说明页（`FirstRunNotice` 记是否看过，有错误报告功能时带开关）、没开错误报告时崩溃过问这一份发不发 |
-| `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令（SDK 的 WebSocket） |
+| `server:common` | Jellyfin 和 Emby 共用的约定（纯 Kotlin）：时间单位、去掉地址里的令牌、外挂字幕格式、HTTP 状态码换成失败原因、音轨字幕的语言和章节整理 |
+| `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令和一起看的消息（Koi 自己的 WebSocket 连接，见 `JellyfinSocket`） |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
 | `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；视频优先硬件解码、不支持时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
 | `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解码设备不支持的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
@@ -250,7 +251,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 
 ### 常用范围
 
-`app`、`model`、`data`、`designsystem`、`icons`、`ui`、`detail`、`home`、`library`、`login`、`player`、`screensaver`、`search`、`settings`、`subtitle`、`ffmpeg`、`jellyfin`、`emby`、`build-logic`、`deps`。多级可以用斜杠，例如 `server/jellyfin`。
+`app`、`model`、`data`、`designsystem`、`icons`、`ui`、`detail`、`home`、`library`、`login`、`player`、`screensaver`、`search`、`settings`、`subtitle`、`ffmpeg`、`server`、`jellyfin`、`emby`、`build-logic`、`deps`。多级可以用斜杠，例如 `server/jellyfin`。
 
 ### 示例
 
