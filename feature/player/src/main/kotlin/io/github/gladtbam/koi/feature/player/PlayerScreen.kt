@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -99,6 +100,7 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.audioTrackText
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
@@ -964,7 +966,9 @@ private sealed interface KeyFeedback {
     data class SubtitleDelay(override val serial: Int) : KeyFeedback
 }
 
-private fun TrackText.full(): String = listOfNotNull(headline, supporting).joinToString(" · ")
+@Composable
+@ReadOnlyComposable
+private fun TrackText.full(): String = joinWithDot(listOfNotNull(headline, supporting))
 
 @Composable
 private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): String = when (feedback) {

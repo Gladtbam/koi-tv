@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.SyncPlayGroup
 import io.github.gladtbam.koi.core.model.SyncPlayGroupState
 import io.github.gladtbam.koi.core.ui.ChoicePanel
+import io.github.gladtbam.koi.core.ui.joinWithDot
 
 /** 面板里的一行：新建组、加入某个组，或者离开现在的组。 */
 private sealed interface SyncPlayOption {
@@ -71,10 +72,12 @@ fun SyncPlayPanel(viewModel: SyncPlayViewModel, onDismiss: () -> Unit) {
         },
         optionDetail = { option ->
             (option as? SyncPlayOption.Join)?.group?.let { group ->
-                listOf(
-                    pluralStringResource(R.plurals.syncplay_member_count, group.participants.size, group.participants.size),
-                    stringResource(group.state.label()),
-                ).joinToString(" · ")
+                joinWithDot(
+                    listOf(
+                        pluralStringResource(R.plurals.syncplay_member_count, group.participants.size, group.participants.size),
+                        stringResource(group.state.label()),
+                    ),
+                )
             }
         },
         onSelect = { option ->

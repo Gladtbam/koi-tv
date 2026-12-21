@@ -67,7 +67,7 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifi
         item.unplayedCount?.takeIf { it > 0 }?.let { count ->
             Badge(text = count.toString(), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
-        item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+        item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
@@ -84,7 +84,7 @@ fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifie
         modifier = modifier,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.cardTitle())
-        item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+        item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
@@ -105,7 +105,7 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
         if (item.played) {
             Badge(text = stringResource(R.string.ui_played), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
-        item.progress?.let { ProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
+        item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
 
@@ -194,8 +194,9 @@ private fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifi
     }
 }
 
+/** 看到哪儿的细进度条，贴在卡片或图片底边。 */
 @Composable
-private fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
+fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()

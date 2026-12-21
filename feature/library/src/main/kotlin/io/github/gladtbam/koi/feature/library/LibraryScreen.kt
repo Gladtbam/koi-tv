@@ -75,6 +75,7 @@ import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
@@ -377,7 +378,7 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, genres: List<G
             add(genres?.firstOrNull { it.id == id }?.name ?: stringResource(R.string.library_filter_genre))
         }
     }
-    return parts.joinToString(" · ")
+    return joinWithDot(parts)
 }
 
 @Composable

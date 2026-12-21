@@ -89,7 +89,7 @@ fun appVersionText(resources: Resources, info: AppVersionInfo): String {
         if (info.debug) add(resources.getString(R.string.ui_version_debug))
         info.commit?.let(::add)
     }
-    return parts.reduce { joined, part -> resources.getString(R.string.ui_joined_with_dot, joined, part) }
+    return resources.joinWithDot(parts)
 }
 
 /** 当前安装包的版本文字，界面语言变化时跟着变。 */

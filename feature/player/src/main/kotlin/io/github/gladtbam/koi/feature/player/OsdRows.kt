@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +57,7 @@ import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
+import io.github.gladtbam.koi.core.ui.WatchProgressBar
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -290,7 +290,7 @@ private fun ChapterCard(
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 ChapterImage(chapter, number, trickplay, loadThumbnail)
-                progress?.let { ChapterProgress(it, Modifier.align(Alignment.BottomCenter)) }
+                progress?.let { WatchProgressBar(it, Modifier.align(Alignment.BottomCenter)) }
             }
         }
         Text(
@@ -332,23 +332,6 @@ private fun ChapterImage(
             text = number.toString(),
             style = MaterialTheme.typography.headlineMedium,
             color = KoiTheme.colors.playerTextSecondary,
-        )
-    }
-}
-
-@Composable
-private fun ChapterProgress(progress: Float, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .background(KoiTheme.colors.progressTrack),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress)
-                .background(KoiTheme.colors.progressPlayed),
         )
     }
 }

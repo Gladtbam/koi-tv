@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.AudioDecoding
@@ -175,6 +176,8 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
 
     private fun s(id: Int, vararg args: Any): String = resources.getString(id, *args)
 
+    private fun List<String>.dotted(): String = resources.joinWithDot(this)
+
     /** [maxFontRows] 限制列出的替代字体数，null 时全部列出。 */
     fun sections(
         state: PlayerUiState.Ready,
@@ -219,14 +222,14 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
     private fun methodText(stream: ServerStreamInfo?): String {
         if (stream == null) return s(R.string.player_info_direct_play)
         val method = s(if (stream.remux) R.string.player_server_remux else R.string.player_server_transcode)
-        return "$method·${s(stream.reason.textRes())}"
+        return listOf(method, s(stream.reason.textRes())).dotted()
     }
 
     private fun fileText(version: MediaVersion): String = listOfNotNull(
         version.container?.uppercase(),
         version.sizeBytes?.let(PlaybackInfoFormat::size),
         version.bitrate?.let(PlaybackInfoFormat::bitrate),
-    ).joinToString(" · ").ifEmpty { s(R.string.player_info_unknown) }
+    ).dotted().ifEmpty { s(R.string.player_info_unknown) }
 
     private fun videoRows(video: VideoDiagnostics?): List<InfoRow> {
         if (video == null) return listOf(InfoRow(s(R.string.player_info_format), s(R.string.player_info_preparing)))
@@ -236,7 +239,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             video.bitDepth?.let { s(R.string.player_info_bit_depth, it) },
             video.frameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" },
             video.hdr,
-        ).joinToString(" · ")
+        ).dotted()
         return listOf(
             InfoRow(s(R.string.player_info_format), format),
             InfoRow(s(R.string.player_info_decoder), video.decoder?.let(::decoderText) ?: s(R.string.player_info_preparing)),
@@ -250,7 +253,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             audio.codec,
             audio.channels?.let(::channelsText),
             audio.sampleRate?.let(PlaybackInfoFormat::sampleRate),
-        ).joinToString(" · ")
+        ).dotted()
         val decoding = when (val decoding = audio.decoding) {
             AudioDecoding.Passthrough -> s(R.string.player_info_passthrough)
             AudioDecoding.NotNeeded -> s(R.string.player_info_no_decoding)
@@ -261,7 +264,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             if (it.passthrough) {
                 s(R.string.player_info_passthrough_output, it.encoding)
             } else {
-                listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).joinToString(" · ")
+                listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).dotted()
             }
         } ?: s(R.string.player_info_preparing)
         return listOf(
@@ -332,7 +335,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
     private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?): List<InfoRow> = listOf(
         InfoRow(
             s(R.string.player_info_screen),
-            screen?.let { "${it.width}×${it.height} · ${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz" }
+            screen?.let { listOf("${it.width}×${it.height}", "${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz").dotted() }
                 ?: s(R.string.player_info_unknown),
         ),
         InfoRow(

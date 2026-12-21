@@ -43,6 +43,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -195,7 +196,7 @@ internal fun RemoteKeysContent(
         val mode = stringResource(if (edit.longPress) R.string.remote_keys_long_press else R.string.remote_keys_press)
         val hasChoice = RemoteKeyBindings.hasLongPress(bindings.press[key])
         ChoicePanel(
-            title = if (hasChoice) keyRowName(edit.keys) + " · " + mode else keyRowName(edit.keys),
+            title = if (hasChoice) joinWithDot(listOf(keyRowName(edit.keys), mode)) else keyRowName(edit.keys),
             options = if (edit.longPress) RemoteKeyBindings.longPressActionsFor(key) else RemoteKeyBindings.actionsFor(key),
             isSelected = { it == current },
             label = { stringResource(actionLabel(it)) },

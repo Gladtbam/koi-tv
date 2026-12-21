@@ -50,14 +50,14 @@ fun videoCodecLabel(codec: String?): String? = when (val c = codec?.lowercase(Lo
     else -> c.uppercase(Locale.ROOT)
 }
 
-/** 音频格式；带 Atmos 的 TrueHD 和 EAC3 会标出来，DTS 用服务器给的细分类型（如 DTS-HD MA）。 */
+/** 音频格式，写法和播放信息里一致；带 Atmos 的 TrueHD 和 E-AC-3 会标出来，DTS 用服务器给的细分类型（如 DTS-HD MA）。 */
 fun audioFormatLabel(codec: String?, profile: String?): String? {
     val c = codec?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null
     val base = when {
         c == "dts" || c == "dca" -> profile?.takeIf { it.startsWith("DTS", ignoreCase = true) } ?: "DTS"
         c == "truehd" -> "TrueHD"
-        c == "eac3" -> "EAC3"
-        c == "ac3" -> "AC3"
+        c == "eac3" -> "E-AC-3"
+        c == "ac3" -> "AC-3"
         c == "aac" -> "AAC"
         c == "flac" -> "FLAC"
         c == "opus" -> "Opus"
