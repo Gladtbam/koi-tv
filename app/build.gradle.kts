@@ -8,8 +8,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-/** 打包的 ABI 和它在 versionCode 个位上的编号。 */
-val KOI_ABIS = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
+/** 打包的 ABI 和它在 versionCode 个位上的编号：armeabi-v7a 是 1，arm64-v8a 是 2。 */
+val KOI_ABIS = KoiAbis.ALL.withIndex().associate { (index, abi) -> abi to index + 1 }
 
 /**
  * 由 versionName 算出 versionCode：主.次.修订 → (主 × 10000 + 次 × 100 + 修订) × 10，

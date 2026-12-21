@@ -2,15 +2,15 @@ plugins {
     alias(libs.plugins.koi.android.library)
 }
 
-// 和 app 的 abiFilters 一致：FFmpeg 只编这两个 ABI
-val ffmpegAbis = listOf("armeabi-v7a", "arm64-v8a")
+// FFmpeg 只编 app 打包的 ABI
+val ffmpegAbis = KoiAbis.ALL
 val ffmpegOutput = layout.buildDirectory.dir("ffmpeg/out")
 
 android {
     namespace = "io.github.gladtbam.koi.player.ffmpeg"
 
+    armOnly()
     defaultConfig {
-        ndk { abiFilters += ffmpegAbis }
         externalNativeBuild {
             cmake {
                 arguments += "-DFFMPEG_DIR=${ffmpegOutput.get().asFile.absolutePath}"
@@ -22,14 +22,10 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.31.6"
+            version = libs.versions.cmake.get()
         }
     }
 
-    lint {
-        // Koi 面向 ARM 的电视盒子，和 app 一样不编 x86
-        disable += "ChromeOsAbiSupport"
-    }
 }
 
 // 编译 FFmpeg 静态库，供 CMake 链接进 libffmpegJNI.so。

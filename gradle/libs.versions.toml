@@ -4,6 +4,8 @@ agp = "9.5.3"
 # Hilt 2.61 最高只能读 Kotlin 2.4 的元数据，升级 Kotlin 前先确认 Hilt 已支持
 kotlin = "2.4.21"
 ksp = "2.3.16"
+# 编译原生库（libkoiass、FFmpeg 的 JNI）用的 CMake，SDK Manager 里的版本
+cmake = "3.31.6"
 
 # AndroidX
 androidx-activity = "1.13.0"

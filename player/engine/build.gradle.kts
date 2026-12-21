@@ -5,9 +5,8 @@ plugins {
 android {
     namespace = "io.github.gladtbam.koi.player.engine"
 
+    armOnly()
     defaultConfig {
-        // 和 app 的 abiFilters 一致
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -15,14 +14,10 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.31.6"
+            version = libs.versions.cmake.get()
         }
     }
 
-    lint {
-        // Koi 面向 ARM 的电视盒子，和 app 一样不编 x86
-        disable += "ChromeOsAbiSupport"
-    }
     // 单元测试里 android.util.Log 这类调用什么都不做，不报错
     testOptions.unitTests.isReturnDefaultValues = true
 }

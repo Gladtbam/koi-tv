@@ -1,4 +1,4 @@
-import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
@@ -31,28 +31,25 @@ internal val Project.libs: VersionCatalog
 // AGP 内置 Kotlin 支持：Kotlin 的 jvmTarget 默认跟随 compileOptions.targetCompatibility，
 // 所以这里只设置 Java 版本。
 
-internal fun ApplicationExtension.configureKoiAndroid() {
+internal fun CommonExtension.configureKoiAndroid() {
     compileSdk = KoiBuild.COMPILE_SDK
     compileSdkMinor = KoiBuild.COMPILE_SDK_MINOR
     defaultConfig.minSdk = KoiBuild.MIN_SDK
-    compileOptions {
-        sourceCompatibility = KoiBuild.JAVA_VERSION
-        targetCompatibility = KoiBuild.JAVA_VERSION
-    }
-    lint {
-        error += KoiBuild.TRANSLATION_CHECKS
-    }
+    compileOptions.sourceCompatibility = KoiBuild.JAVA_VERSION
+    compileOptions.targetCompatibility = KoiBuild.JAVA_VERSION
+    lint.error += KoiBuild.TRANSLATION_CHECKS
 }
 
-internal fun LibraryExtension.configureKoiAndroid() {
-    compileSdk = KoiBuild.COMPILE_SDK
-    compileSdkMinor = KoiBuild.COMPILE_SDK_MINOR
-    defaultConfig.minSdk = KoiBuild.MIN_SDK
-    compileOptions {
-        sourceCompatibility = KoiBuild.JAVA_VERSION
-        targetCompatibility = KoiBuild.JAVA_VERSION
-    }
-    lint {
-        error += KoiBuild.TRANSLATION_CHECKS
-    }
+/**
+ * 电视盒子只有 ARM，很多低端盒子还是 32 位系统：原生库只编这两个 ABI，app 按它们分包。
+ * 顺序就是 app 的 versionCode 个位上的编号（1、2），不要改。
+ */
+object KoiAbis {
+    val ALL = listOf("armeabi-v7a", "arm64-v8a")
+}
+
+/** 带原生库的模块：只编、只打包 [KoiAbis.ALL]，也就不用 Lint 提醒没有 x86 的 ChromeOS 设备。 */
+fun LibraryExtension.armOnly() {
+    defaultConfig.ndk.abiFilters += KoiAbis.ALL
+    lint.disable += "ChromeOsAbiSupport"
 }
