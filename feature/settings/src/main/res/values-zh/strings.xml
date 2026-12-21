@@ -260,6 +260,7 @@
     <string name="remote_action_audio_panel">音轨面板</string>
     <string name="remote_action_quality_panel">画质面板</string>
     <string name="remote_action_speed_panel">播放速度面板</string>
+    <string name="remote_action_sleep_timer_panel">睡眠定时面板</string>
     <string name="remote_action_chapter_panel">显示章节</string>
     <string name="remote_action_playback_info">播放信息</string>
     <string name="remote_action_next_subtitle">切换字幕</string>

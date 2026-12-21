@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -200,6 +201,8 @@ fun PlayerScreen(
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
                             onSelectSpeed = viewModel::setPlaybackSpeed,
+                            onSelectSleepTimer = viewModel::setSleepTimer,
+                            onDismissSleepPrompt = viewModel::dismissSleepPrompt,
                             onRetry = viewModel::retry,
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
@@ -450,6 +453,8 @@ private fun BoxScope.PlaybackContent(
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
     onSelectSpeed: (Float) -> Unit,
+    onSelectSleepTimer: (SleepTimerOption) -> Unit,
+    onDismissSleepPrompt: () -> Unit,
     onRetry: () -> Unit,
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
@@ -480,6 +485,8 @@ private fun BoxScope.PlaybackContent(
     var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
+    // 取消睡眠定时的那个键，松开时也不再处理
+    var swallowKeyUp by remember { mutableStateOf<Int?>(null) }
     var noAudioNotice by remember { mutableStateOf(false) }
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
@@ -616,6 +623,7 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.AUDIO_PANEL -> if (first) openPanel(SidePanel.Audio)
             RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
             RemoteAction.SPEED_PANEL -> if (first) openPanel(SidePanel.Speed)
+            RemoteAction.SLEEP_TIMER_PANEL -> if (first) openPanel(SidePanel.SleepTimer)
             RemoteAction.CHAPTER_PANEL -> if (first) {
                 panel = null
                 infoVisible = false
@@ -776,7 +784,18 @@ private fun BoxScope.PlaybackContent(
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { event ->
                 interactions++
+                val keyCode = event.nativeKeyEvent.keyCode
                 when {
+                    // 睡眠定时快到时按任意键都是“还在看”：取消定时，这个键不再做别的，松开时也收掉
+                    state.sleepPromptSeconds != null && event.type == KeyEventType.KeyDown -> {
+                        swallowKeyUp = keyCode
+                        onDismissSleepPrompt()
+                        true
+                    }
+                    event.type == KeyEventType.KeyUp && swallowKeyUp == keyCode -> {
+                        swallowKeyUp = null
+                        true
+                    }
                     // 面板和控制栏都在这个能获得焦点的容器里。Compose 把返回键当作“焦点移出这一组”，
                     // 焦点在面板里时第一次返回只会把焦点交给这个容器，BackHandler 收不到，所以先在这里接住
                     event.key == Key.Back -> {
@@ -833,6 +852,10 @@ private fun BoxScope.PlaybackContent(
                 onOpenSpeed = {
                     controlsVisible = false
                     panel = SidePanel.Speed
+                },
+                onOpenSleepTimer = {
+                    controlsVisible = false
+                    panel = SidePanel.SleepTimer
                 },
                 onOpenInfo = {
                     controlsVisible = false
@@ -909,6 +932,11 @@ private fun BoxScope.PlaybackContent(
                     onSelect = onSelectSpeed,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
+                SidePanel.SleepTimer -> SleepTimerPanel(
+                    timer = state.sleepTimer,
+                    onSelect = onSelectSleepTimer,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 null -> Unit
             }
         }
@@ -933,6 +961,15 @@ private fun BoxScope.PlaybackContent(
                 if (feedback != null) PlayerHint(keyFeedbackText(feedback, state))
             }
         }
+        // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间
+        state.sleepPromptSeconds?.let { seconds ->
+            if (state.error == null) {
+                PlayerHint(
+                    text = pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        }
         val prompt = promptSegment
         if (prompt != null && !controlsVisible && !panelVisible && !infoVisible && state.error == null) {
             SkipPrompt(
@@ -952,6 +989,7 @@ private enum class SidePanel {
     Audio,
     Quality,
     Speed,
+    SleepTimer,
 
     /** 在线字幕，从字幕面板进入。 */
     SubtitleSearch,

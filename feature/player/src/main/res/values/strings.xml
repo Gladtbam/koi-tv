@@ -47,6 +47,22 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">For the rest of this viewing. Dolby and DTS audio normally sent to the receiver is decoded on this device while the speed is changed.</string>
     <string name="player_speed_locked">Speed can’t be changed while watching together</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_off">Off</string>
+    <string name="player_sleep_end_of_episode">End of this episode</string>
+    <string name="player_sleep_after_episode">Stops after this episode</string>
+    <plurals name="player_sleep_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="player_sleep_left">
+        <item quantity="one">Stops in %1$d minute</item>
+        <item quantity="other">Stops in %1$d minutes</item>
+    </plurals>
+    <plurals name="player_sleep_prompt">
+        <item quantity="one">Stopping in %1$d second. Press any key to keep watching.</item>
+        <item quantity="other">Stopping in %1$d seconds. Press any key to keep watching.</item>
+    </plurals>
     <string name="player_quality_auto_note">Plays the original file when this device can decode it</string>
     <string name="player_quality_limit_note">Transcoded by the server when the original bitrate is higher</string>
     <string name="player_quality_unavailable">The server can\'t transcode</string>

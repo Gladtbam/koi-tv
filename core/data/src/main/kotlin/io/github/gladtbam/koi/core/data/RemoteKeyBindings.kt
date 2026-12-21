@@ -33,6 +33,7 @@ enum class RemoteAction {
     AUDIO_PANEL,
     QUALITY_PANEL,
     SPEED_PANEL,
+    SLEEP_TIMER_PANEL,
     CHAPTER_PANEL,
     PLAYBACK_INFO,
 

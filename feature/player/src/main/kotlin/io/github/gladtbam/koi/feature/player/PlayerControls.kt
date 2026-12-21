@@ -140,6 +140,7 @@ internal fun PlayerControls(
     onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenSpeed: () -> Unit,
+    onOpenSleepTimer: () -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
@@ -233,6 +234,7 @@ internal fun PlayerControls(
                     Clock(
                         remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
                         speed = state.playbackSpeed,
+                        sleepTimer = state.sleepTimer,
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
@@ -327,6 +329,7 @@ internal fun PlayerControls(
                             OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                         }
                         OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
+                        OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
                         if (state.chapters.isNotEmpty()) {
                             OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
                         }
@@ -381,7 +384,7 @@ private fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoT
 
 /** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
 @Composable
-private fun Clock(remainingMillis: Long?, speed: Float) {
+private fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
     val context = LocalContext.current
     val format = remember(context) { DateFormat.getTimeFormat(context) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -393,14 +396,16 @@ private fun Clock(remainingMillis: Long?, speed: Float) {
     }
     Column(horizontalAlignment = Alignment.End) {
         Text(text = format.format(Date(now)), style = osdStyle(MaterialTheme.typography.headlineMedium))
-        // 变速播放时在“结束于”前面写上速度，结束时间已经按速度算过
+        // 变速播放时在“结束于”前面写上速度，结束时间已经按速度算过；定了睡眠定时也写上
         val speedLabel = if (speed != 1f) speedText(speed) else null
+        val sleepLabel = sleepTimer?.let { sleepTimerText(it, now) }
         val endsAtLabel = remainingMillis?.let {
             stringResource(R.string.player_ends_at, format.format(Date(OsdTime.endsAtMillis(now, it, speed))))
         }
-        if (speedLabel != null || endsAtLabel != null) {
+        val labels = listOfNotNull(speedLabel, sleepLabel, endsAtLabel)
+        if (labels.isNotEmpty()) {
             Text(
-                text = joinWithDot(listOfNotNull(speedLabel, endsAtLabel)),
+                text = joinWithDot(labels),
                 style = osdStyle(MaterialTheme.typography.titleMedium),
                 color = osdSecondaryColor(),
             )

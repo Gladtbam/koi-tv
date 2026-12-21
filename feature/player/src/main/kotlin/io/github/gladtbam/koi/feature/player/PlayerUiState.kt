@@ -65,6 +65,10 @@ sealed interface PlayerUiState {
         val subtitleDelayMillis: Long = 0,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
+        /** 睡眠定时；没定时为 null。 */
+        val sleepTimer: SleepTimer? = null,
+        /** 睡眠定时快到了：还有几秒停止，按任意键取消；没在提示时为 null。 */
+        val sleepPromptSeconds: Int? = null,
         /** 选的画质。 */
         val quality: StreamQuality = StreamQuality.AUTO,
         /** 可选的画质，见 [qualityOptions]；只有 [StreamQuality.AUTO] 时不显示画质按钮。 */

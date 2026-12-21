@@ -191,6 +191,10 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private var playbackSpeed = 1f
 
+    /** 睡眠定时，这次观看内有效，换集也不变；到时间前 [SleepTimers.PROMPT_SECONDS] 秒提示。 */
+    private var sleepTimer: SleepTimer? = null
+    private var sleepJob: Job? = null
+
     /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */
     private var subtitleDelayMillis = 0L
     private var delaySaveJob: Job? = null
@@ -535,6 +539,45 @@ class PlayerViewModel @AssistedInject constructor(
     fun selectSecondarySubtitle(index: Int?) {
         rememberSecondarySubtitle(index)
         applySecondary(index)
+    }
+
+    /**
+     * 设睡眠定时：几分钟后停止播放、退出播放页，或者这一集播完后停止。到时间前先提示，按任意键（[dismissSleepPrompt]）取消。
+     * 用的是实际经过的时间，暂停时也在走。
+     */
+    fun setSleepTimer(option: SleepTimerOption) {
+        sleepJob?.cancel()
+        sleepJob = null
+        val minutes = option.minutes
+        sleepTimer = when {
+            option == SleepTimerOption.END_OF_EPISODE -> SleepTimer.EndOfEpisode
+            minutes != null -> SleepTimer.At(minutes, System.currentTimeMillis() + minutes * MINUTE_MS)
+            else -> null
+        }
+        updateReady { it.copy(sleepTimer = sleepTimer, sleepPromptSeconds = null) }
+        if (minutes == null) return
+        sleepJob = viewModelScope.launch {
+            delay(minutes * MINUTE_MS - SleepTimers.PROMPT_SECONDS * 1_000L)
+            for (seconds in SleepTimers.PROMPT_SECONDS downTo 1) {
+                updateReady { it.copy(sleepPromptSeconds = seconds) }
+                delay(1_000)
+            }
+            stopForSleep()
+        }
+    }
+
+    /** 睡眠定时快到时用户按了键：还有人在看，取消定时。 */
+    fun dismissSleepPrompt() {
+        if ((_uiState.value as? PlayerUiState.Ready)?.sleepPromptSeconds == null) return
+        setSleepTimer(SleepTimerOption.OFF)
+    }
+
+    /** 睡眠定时到了：退出播放页，播放器放掉时照常报告进度。不接着播下一集。 */
+    private fun stopForSleep() {
+        sleepTimer = null
+        sleepJob = null
+        endedJob?.cancel()
+        _uiState.value = PlayerUiState.Finished
     }
 
     /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
@@ -944,6 +987,7 @@ class PlayerViewModel @AssistedInject constructor(
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
+            sleepTimer = sleepTimer,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
             qualityOptions = qualityOptions(version),
@@ -1193,6 +1237,11 @@ class PlayerViewModel @AssistedInject constructor(
     private fun onEnded() {
         if (_uiState.value !is PlayerUiState.Ready) {
             _uiState.value = PlayerUiState.Finished
+            return
+        }
+        // 睡眠定时选了“本集结束”：不播下一集，组里的其他人照常接着看
+        if (sleepTimer == SleepTimer.EndOfEpisode) {
+            stopForSleep()
             return
         }
         // 跟着一起看的组：组的播放列表还有下一项就让组换过去（每个人都会发，服务器只换一次），没有就退出
@@ -1524,6 +1573,8 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     private companion object {
+        const val MINUTE_MS = 60_000L
+
         /** Jellyfin 网页端也是大约 10 秒报告一次。 */
         const val PROGRESS_INTERVAL_MS = 10_000L
 

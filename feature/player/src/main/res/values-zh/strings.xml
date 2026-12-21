@@ -47,6 +47,19 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
+    <string name="player_sleep_timer">睡眠定时</string>
+    <string name="player_sleep_off">关闭</string>
+    <string name="player_sleep_end_of_episode">本集结束</string>
+    <string name="player_sleep_after_episode">本集结束后停止</string>
+    <plurals name="player_sleep_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="player_sleep_left">
+        <item quantity="other">%1$d 分钟后停止</item>
+    </plurals>
+    <plurals name="player_sleep_prompt">
+        <item quantity="other">%1$d 秒后停止播放，按任意键继续观看</item>
+    </plurals>
     <string name="player_quality_auto_note">设备支持时直接播放原文件</string>
     <string name="player_quality_limit_note">原文件码率较高时由服务器转码</string>
     <string name="player_quality_unavailable">服务器无法转码</string>
