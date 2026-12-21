@@ -26,6 +26,9 @@ internal class KoiTrackSelector(context: Context) : DefaultTrackSelector(context
     @Volatile
     private var secondaryGroup: TrackGroup? = null
 
+    /** 渲染器能处理的格式变了（比如变速时不再直通音频）：参数没变，让播放器重新选一次轨道。 */
+    fun reselect() = invalidate(parameters)
+
     /** 在主线程上调用。[group] 为 null 时不显示第二条。 */
     fun setSecondaryTextGroup(group: TrackGroup?) {
         if (secondaryGroup == group) return

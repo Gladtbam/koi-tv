@@ -32,6 +32,7 @@ enum class RemoteAction {
     SUBTITLE_PANEL,
     AUDIO_PANEL,
     QUALITY_PANEL,
+    SPEED_PANEL,
     CHAPTER_PANEL,
     PLAYBACK_INFO,
 

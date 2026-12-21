@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -59,7 +60,8 @@ internal class DropWindow {
 
 /**
  * 盯着 FFmpeg 软解的视频，跟不上时调用 [onTooSlow]，参数见 [SoftwareDecodeKey]，每个播放器最多一次。
- * 硬解的不管：硬解丢帧多半是刷新率、系统卡顿这些原因，换成服务器转码也不一定好。在主线程上用。
+ * 硬解的不管：硬解丢帧多半是刷新率、系统卡顿这些原因，换成服务器转码也不一定好。
+ * 变速播放时不算：快放时每秒要解的帧更多，跟不上是快放的事，正常速度时不一定跟不上。在主线程上用。
  */
 @OptIn(UnstableApi::class)
 internal class SoftwareDecodeWatch(
@@ -100,6 +102,8 @@ internal class SoftwareDecodeWatch(
         // 缓冲后、暂停后继续都会先停再播
         override fun onIsPlayingChanged(isPlaying: Boolean) = restart()
 
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) = restart()
+
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
@@ -135,7 +139,7 @@ internal class SoftwareDecodeWatch(
     }
 
     private fun update() {
-        val active = ffmpeg && !fired && player.isPlaying
+        val active = ffmpeg && !fired && player.isPlaying && player.playbackParameters.speed == 1f
         if (active && !polling) {
             polling = true
             handler.postDelayed(poll, POLL_MS)

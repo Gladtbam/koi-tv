@@ -266,6 +266,7 @@
     <string name="remote_action_subtitle_panel">Subtitle panel</string>
     <string name="remote_action_audio_panel">Audio panel</string>
     <string name="remote_action_quality_panel">Quality panel</string>
+    <string name="remote_action_speed_panel">Speed panel</string>
     <string name="remote_action_chapter_panel">Show chapters</string>
     <string name="remote_action_playback_info">Playback info</string>
     <string name="remote_action_next_subtitle">Next subtitle</string>

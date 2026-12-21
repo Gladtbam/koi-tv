@@ -86,6 +86,7 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.TranscodeReason
@@ -138,6 +139,7 @@ internal fun PlayerControls(
     onOpenSubtitles: () -> Unit,
     onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
+    onOpenSpeed: () -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
@@ -230,7 +232,7 @@ internal fun PlayerControls(
                     Spacer(modifier = Modifier.width(24.dp))
                     Clock(
                         remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
-                        speed = player.playbackParameters.speed,
+                        speed = state.playbackSpeed,
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
@@ -324,6 +326,7 @@ internal fun PlayerControls(
                         if (state.qualityOptions.size > 1) {
                             OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                         }
+                        OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
                         if (state.chapters.isNotEmpty()) {
                             OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
                         }
@@ -390,10 +393,14 @@ private fun Clock(remainingMillis: Long?, speed: Float) {
     }
     Column(horizontalAlignment = Alignment.End) {
         Text(text = format.format(Date(now)), style = osdStyle(MaterialTheme.typography.headlineMedium))
-        if (remainingMillis != null) {
-            val endsAt = OsdTime.endsAtMillis(now, remainingMillis, speed)
+        // 变速播放时在“结束于”前面写上速度，结束时间已经按速度算过
+        val speedLabel = if (speed != 1f) speedText(speed) else null
+        val endsAtLabel = remainingMillis?.let {
+            stringResource(R.string.player_ends_at, format.format(Date(OsdTime.endsAtMillis(now, it, speed))))
+        }
+        if (speedLabel != null || endsAtLabel != null) {
             Text(
-                text = stringResource(R.string.player_ends_at, format.format(Date(endsAt))),
+                text = joinWithDot(listOfNotNull(speedLabel, endsAtLabel)),
                 style = osdStyle(MaterialTheme.typography.titleMedium),
                 color = osdSecondaryColor(),
             )

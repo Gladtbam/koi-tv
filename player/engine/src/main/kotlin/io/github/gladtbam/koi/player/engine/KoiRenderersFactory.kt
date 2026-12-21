@@ -26,6 +26,8 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间。
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  *
+ * 变速播放时 [passthroughAllowed] 为 false，压缩音频不再直通，改用 FFmpeg 解码，见 [KoiPlayback.playbackSpeed]。
+ *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  * 字幕渲染器有两个：第二个显示第二条字幕，输出交给 [secondaryOutput]，见 [KoiTrackSelector]。
  */
@@ -34,6 +36,7 @@ internal class KoiRenderersFactory(
     private val logVideoStats: Boolean,
     private val subtitleDelay: SubtitleDelay,
     private val secondaryOutput: TextOutput,
+    private val passthroughAllowed: () -> Boolean = { true },
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
@@ -90,6 +93,7 @@ internal class KoiRenderersFactory(
             eventListener,
             audioSink,
             directOnly,
+            passthroughAllowed,
         )
         out += mediaCodecRenderer(directOnly = true)
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)

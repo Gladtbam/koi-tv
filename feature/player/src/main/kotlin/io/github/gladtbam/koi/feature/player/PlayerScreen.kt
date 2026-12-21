@@ -199,6 +199,7 @@ fun PlayerScreen(
                             onSearchSubtitles = viewModel::searchRemoteSubtitles,
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
+                            onSelectSpeed = viewModel::setPlaybackSpeed,
                             onRetry = viewModel::retry,
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
@@ -448,6 +449,7 @@ private fun BoxScope.PlaybackContent(
     onSearchSubtitles: (String) -> Unit,
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
+    onSelectSpeed: (Float) -> Unit,
     onRetry: () -> Unit,
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
@@ -613,6 +615,7 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.SUBTITLE_PANEL -> if (first) openPanel(SidePanel.Subtitles)
             RemoteAction.AUDIO_PANEL -> if (first) openPanel(SidePanel.Audio)
             RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
+            RemoteAction.SPEED_PANEL -> if (first) openPanel(SidePanel.Speed)
             RemoteAction.CHAPTER_PANEL -> if (first) {
                 panel = null
                 infoVisible = false
@@ -827,6 +830,10 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panel = SidePanel.Quality
                 },
+                onOpenSpeed = {
+                    controlsVisible = false
+                    panel = SidePanel.Speed
+                },
                 onOpenInfo = {
                     controlsVisible = false
                     infoVisible = true
@@ -897,6 +904,11 @@ private fun BoxScope.PlaybackContent(
                     onSelect = onSelectQuality,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
+                SidePanel.Speed -> SpeedPanel(
+                    speed = state.playbackSpeed,
+                    onSelect = onSelectSpeed,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 null -> Unit
             }
         }
@@ -939,6 +951,7 @@ private enum class SidePanel {
     Subtitles,
     Audio,
     Quality,
+    Speed,
 
     /** 在线字幕，从字幕面板进入。 */
     SubtitleSearch,
@@ -1027,6 +1040,7 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
     PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
+    PlayerNotice.SPEED_LOCKED_IN_GROUP -> stringResource(R.string.player_speed_locked)
     PlayerNotice.SWITCH_FAILED -> stringResource(
         when (state.switchError) {
             ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_switch_failed_not_allowed

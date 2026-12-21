@@ -19,6 +19,9 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
  * - [directOnly] 为 false：用设备自带的解码器，给 FFmpeg 解不了的格式兜底。
  *
  * 配置设备解码器的输入缓冲区时，FLAC 按 STREAMINFO 里的最大帧大小来，见 [FlacInputSize]。
+ *
+ * [passthroughAllowed] 为 false 时，[directOnly] 的实例不再直通 AC-3 这类压缩音频（PCM 照样接），改由后面的渲染器解码：
+ * 直通的音频不能变速，变速播放时要先解码成 PCM，见 [KoiPlayback.playbackSpeed]。
  */
 internal class KoiMediaCodecAudioRenderer(
     context: Context,
@@ -29,6 +32,7 @@ internal class KoiMediaCodecAudioRenderer(
     eventListener: AudioRendererEventListener?,
     private val audioSink: AudioSink,
     private val directOnly: Boolean,
+    private val passthroughAllowed: () -> Boolean = { true },
 ) : MediaCodecAudioRenderer(
     context,
     codecAdapterFactory,
@@ -42,8 +46,11 @@ internal class KoiMediaCodecAudioRenderer(
 
     override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int {
         // 要解码的留给后面的渲染器
-        if (directOnly && MimeTypes.isAudio(format.sampleMimeType) && !audioSink.supportsFormat(format)) {
-            return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+        if (directOnly && MimeTypes.isAudio(format.sampleMimeType)) {
+            val passthrough = format.sampleMimeType != MimeTypes.AUDIO_RAW
+            if (!audioSink.supportsFormat(format) || (passthrough && !passthroughAllowed())) {
+                return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+            }
         }
         return super.supportsFormat(mediaCodecSelector, format)
     }

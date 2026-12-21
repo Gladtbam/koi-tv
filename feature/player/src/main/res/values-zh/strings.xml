@@ -42,6 +42,11 @@
     <string name="player_info_bandwidth">网速</string>
     <string name="player_info_bandwidth_value">约 %1$s</string>
     <string name="player_quality">画质</string>
+    <string name="player_speed">播放速度</string>
+    <string name="player_speed_normal">正常</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
+    <string name="player_speed_locked">一起看时不能改变播放速度</string>
     <string name="player_quality_auto_note">设备支持时直接播放原文件</string>
     <string name="player_quality_limit_note">原文件码率较高时由服务器转码</string>
     <string name="player_quality_unavailable">服务器无法转码</string>

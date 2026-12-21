@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.datasource.HttpDataSource
@@ -184,6 +185,12 @@ class PlayerViewModel @AssistedInject constructor(
     /** 记音轨和字幕的偏好用的分组，见 [trackPreferenceGroup]。 */
     private var preferenceGroup: String? = null
 
+    /**
+     * 播放速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。
+     * 跟着一起看的组时固定为 1。
+     */
+    private var playbackSpeed = 1f
+
     /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */
     private var subtitleDelayMillis = 0L
     private var delaySaveJob: Job? = null
@@ -314,6 +321,11 @@ class PlayerViewModel @AssistedInject constructor(
                 Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
             }
+        }
+
+        // 音轨只能直通时播放器会把速度改回 1，界面按实际的速度显示
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            updateReady { it.copy(playbackSpeed = playbackParameters.speed) }
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -523,6 +535,17 @@ class PlayerViewModel @AssistedInject constructor(
     fun selectSecondarySubtitle(index: Int?) {
         rememberSecondarySubtitle(index)
         applySecondary(index)
+    }
+
+    /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
+    fun setPlaybackSpeed(speed: Float) {
+        if (group.following) {
+            showNotice(PlayerNotice.SPEED_LOCKED_IN_GROUP)
+            return
+        }
+        playbackSpeed = speed
+        _playback.value?.playbackSpeed = speed
+        updateReady { it.copy(playbackSpeed = speed) }
     }
 
     /**
@@ -782,7 +805,8 @@ class PlayerViewModel @AssistedInject constructor(
     private fun load(target: PlaybackRequest, carry: TrackPreference?) {
         this.target = target
         this.carry = carry
-        group.beginLoad(target.itemId)
+        // 一起看时大家都按正常速度播
+        if (group.beginLoad(target.itemId)) playbackSpeed = 1f
         switchJob?.cancel()
         remoteSubtitleJob?.cancel()
         loadJob?.cancel()
@@ -919,6 +943,7 @@ class PlayerViewModel @AssistedInject constructor(
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
+            playbackSpeed = playbackSpeed,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
             qualityOptions = qualityOptions(version),
@@ -1220,6 +1245,7 @@ class PlayerViewModel @AssistedInject constructor(
             substituteRules = substituteRules,
         )
         playback.subtitleDelayMillis = subtitleDelayMillis
+        playback.playbackSpeed = playbackSpeed
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
         val player = playback.player

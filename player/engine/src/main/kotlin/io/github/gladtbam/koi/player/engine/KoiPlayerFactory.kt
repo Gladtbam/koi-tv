@@ -124,6 +124,7 @@ class KoiPlayerFactory(
         val subtitleDelay = SubtitleDelay()
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
+        val speedControl = PlaybackSpeedControl(trackSelector)
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
         val renderersFactory = KoiRenderersFactory(
@@ -131,6 +132,7 @@ class KoiPlayerFactory(
             logVideoStats = isDebuggable,
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
+            passthroughAllowed = { speedControl.passthroughAllowed },
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
             debugExtraDecodeMs = debugVideoDecodeLoad?.let { it::extraMs } ?: { 0 },
         )
@@ -176,6 +178,7 @@ class KoiPlayerFactory(
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
         assHandler.init(player)
+        speedControl.attach(player)
         // libass-android 按第一个选中的 ASS 轨道定当前字幕，第二条字幕也被播放器标成选中，
         // 所以不让它直接听播放器，由这里转一手，轨道里去掉第二条。它听的就是下面这几个回调
         player.removeListener(assHandler)
@@ -207,6 +210,7 @@ class KoiPlayerFactory(
             subtitleDelay = subtitleDelay,
             trackSelector = trackSelector,
             secondary = secondary,
+            speedControl = speedControl,
         )
     }
 

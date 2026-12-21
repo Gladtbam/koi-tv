@@ -42,6 +42,11 @@
     <string name="player_info_bandwidth">Network</string>
     <string name="player_info_bandwidth_value">About %1$s</string>
     <string name="player_quality">Quality</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_speed_normal">Normal</string>
+    <string name="player_speed_value">%1$s×</string>
+    <string name="player_speed_note">For the rest of this viewing. Dolby and DTS audio normally sent to the receiver is decoded on this device while the speed is changed.</string>
+    <string name="player_speed_locked">Speed can’t be changed while watching together</string>
     <string name="player_quality_auto_note">Plays the original file when this device can decode it</string>
     <string name="player_quality_limit_note">Transcoded by the server when the original bitrate is higher</string>
     <string name="player_quality_unavailable">The server can\'t transcode</string>

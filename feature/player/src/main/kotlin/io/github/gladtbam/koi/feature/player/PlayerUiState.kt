@@ -63,6 +63,8 @@ sealed interface PlayerUiState {
         val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
         /** 字幕相对视频的延迟，正数让字幕晚出现。 */
         val subtitleDelayMillis: Long = 0,
+        /** 实际的播放速度，1 是正常速度。 */
+        val playbackSpeed: Float = 1f,
         /** 选的画质。 */
         val quality: StreamQuality = StreamQuality.AUTO,
         /** 可选的画质，见 [qualityOptions]；只有 [StreamQuality.AUTO] 时不显示画质按钮。 */
@@ -268,6 +270,9 @@ enum class PlayerNotice {
 
     /** 在线搜到的字幕下载好了，已经换上。 */
     SUBTITLE_DOWNLOADED,
+
+    /** 跟着一起看的组时不能改播放速度。 */
+    SPEED_LOCKED_IN_GROUP,
 
     /** 换画质或换音轨时服务器不肯给新的流，原来的接着播；原因在 [PlayerUiState.Ready.switchError]。 */
     SWITCH_FAILED,

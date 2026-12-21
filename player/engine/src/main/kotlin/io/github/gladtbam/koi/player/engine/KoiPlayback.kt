@@ -26,6 +26,7 @@ class KoiPlayback internal constructor(
     private val subtitleDelay: SubtitleDelay,
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
+    private val speedControl: PlaybackSpeedControl,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -108,6 +109,15 @@ class KoiPlayback internal constructor(
         set(value) = subtitleDelay.set(value * 1000)
 
     /**
+     * 播放速度，1 是正常速度。在主线程上设置。直通给功放的压缩音频（杜比、DTS 等）不能变速，
+     * 速度不是 1 时改由 FFmpeg 解码，换解码方式时声音会停顿一下，改回 1 时恢复直通。
+     * 实际速度看 `player.playbackParameters`：这条音轨解不了、只能直通时会停在 1。
+     */
+    var playbackSpeed: Float
+        get() = speedControl.requested
+        set(value) = speedControl.set(value)
+
+    /**
      * 交给过 libass 的字体（片子里的附件，或者转码时下载的），同一个片子换播放器时交给 [KoiPlayerFactory.create]，
      * 不用再下载。要在 [release] 之前取。
      */
@@ -121,6 +131,7 @@ class KoiPlayback internal constructor(
         playbackFonts.clear()
         diagnostics.release()
         decodeWatch.release()
+        speedControl.release()
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
         secondary.release()
