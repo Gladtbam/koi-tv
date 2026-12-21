@@ -834,15 +834,3 @@ private fun MediaBadge(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-            .padding(top = 12.dp),
-        style = MaterialTheme.typography.titleMedium,
-    )
-}

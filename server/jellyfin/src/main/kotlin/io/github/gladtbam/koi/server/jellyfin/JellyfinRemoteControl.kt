@@ -37,8 +37,8 @@ internal val SUPPORTED_COMMANDS = listOf(
 )
 
 /**
- * 通过 SDK 的 WebSocket 接收遥控指令。先声明能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
- * WebSocket 由 SDK 管理，收集时连接，断了自己重连，请求头里带令牌。
+ * 接收手机发来的遥控指令。先声明能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
+ * 指令从 [JellyfinSocket] 来：Koi 自己的 WebSocket 连接，有人收集时连接，断了自己重连。
  */
 @Singleton
 internal class JellyfinRemoteControl @Inject constructor(

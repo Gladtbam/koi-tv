@@ -35,7 +35,7 @@ fun KoiTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** 访问业务语义颜色：`KoiTheme.colors.warning`。 */
+/** 访问业务语义颜色：`KoiTheme.colors.playerScrim`。 */
 object KoiTheme {
     val colors: KoiColors
         @Composable

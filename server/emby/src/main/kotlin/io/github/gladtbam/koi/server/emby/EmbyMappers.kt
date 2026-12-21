@@ -34,8 +34,6 @@ import java.time.format.DateTimeParseException
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90
 
-/** Emby 的时长单位是 100 纳秒。 */
-
 private const val TYPE_EPISODE = "Episode"
 private const val TYPE_SEASON = "Season"
 private const val TYPE_SERIES = "Series"

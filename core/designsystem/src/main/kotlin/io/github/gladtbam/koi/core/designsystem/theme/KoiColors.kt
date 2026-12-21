@@ -7,9 +7,6 @@ import androidx.compose.ui.graphics.Color
 /** ColorScheme 之外、按业务语义命名的颜色。 */
 @Immutable
 data class KoiColors(
-    val textDisabled: Color,
-    val success: Color,
-    val warning: Color,
     /** 视频画面以外的黑边。和界面背景不同，用纯黑，电视上才看不出边界。 */
     val videoBackground: Color,
     /** 播放控制栏底部的遮罩。 */
@@ -42,9 +39,6 @@ data class KoiColors(
 )
 
 internal val DefaultKoiColors = KoiColors(
-    textDisabled = KoiPalette.TextDisabled,
-    success = KoiPalette.Success,
-    warning = KoiPalette.Warning,
     videoBackground = Color.Black,
     playerScrim = Color.Black.copy(alpha = 0.65f),
     playerPanel = KoiPalette.Panel.copy(alpha = 0.92f),

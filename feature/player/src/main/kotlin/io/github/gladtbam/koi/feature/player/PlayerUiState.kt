@@ -273,5 +273,5 @@ enum class PlayerNotice {
     SWITCH_FAILED,
 }
 
-/** 手机发来的消息，显示 [durationMillis] 后消失。 */
-data class RemoteMessage(val header: String?, val text: String, val durationMillis: Long)
+/** 手机发来的消息；什么时候消失由 PlayerViewModel 按手机给的时长定。 */
+data class RemoteMessage(val header: String?, val text: String)

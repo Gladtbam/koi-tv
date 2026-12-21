@@ -429,7 +429,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun showRemoteMessage(command: RemoteCommand.DisplayMessage) {
         remoteMessageJob?.cancel()
         val duration = (command.timeoutMillis ?: REMOTE_MESSAGE_MS).coerceIn(REMOTE_MESSAGE_MIN_MS, REMOTE_MESSAGE_MAX_MS)
-        _remoteMessage.value = RemoteMessage(command.header?.takeIf { it.isNotBlank() }, command.text, duration)
+        _remoteMessage.value = RemoteMessage(command.header?.takeIf { it.isNotBlank() }, command.text)
         remoteMessageJob = viewModelScope.launch {
             delay(duration)
             _remoteMessage.value = null
@@ -1503,8 +1503,6 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 播放页切换刷新率最多等这么久（等系统换好约 5 秒，再等电视出画面）。 */
         const val DISPLAY_MODE_TIMEOUT_MS = 8_000L
-
-        /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
 
         /** 顶部提示显示这么久。 */
         const val NOTICE_MS = 3_000L

@@ -64,7 +64,7 @@ private const val TAG = "JellyfinSyncPlay"
 private const val EPISODE_QUEUE_LIMIT = 100
 
 /**
- * Jellyfin 的一起看。请求走 SDK 的 SyncPlay 接口，服务器的消息从 SDK 的 WebSocket 来（和手机遥控共用一个连接）。
+ * Jellyfin 的一起看。请求走 SDK 的 SyncPlay 接口，服务器的消息从 [JellyfinSocket] 来（和手机遥控共用一个连接）。
  *
  * SDK 收发时间时按系统时区转换成不带时区的 LocalDateTime，这里换回 Instant；
  * 收到的时间带着时区，发出的时间也带着本地时区偏移，服务器那边不会算错。
@@ -190,7 +190,7 @@ internal class JellyfinSyncPlayService @Inject constructor(
         // 一个收集者按收到的顺序处理：“已加入”要在播放列表之前，状态要和指令保持先后
         return socket.messages(session).mapNotNull { message ->
             when (message) {
-                is SyncPlayGroupUpdateMessage -> message.data?.toEvent()
+                is SyncPlayGroupUpdateMessage -> message.data.toEvent()
                 is SyncPlayCommandMessage -> message.data?.toCommand()?.let(SyncPlayEvent::Command)
                 else -> null
             }
@@ -241,7 +241,6 @@ internal fun GroupUpdate.toEvent(): SyncPlayEvent? = when (this) {
     is SyncPlayUserLeftUpdate -> SyncPlayEvent.UserLeft(data)
     is SyncPlayStateUpdate -> SyncPlayEvent.StateChanged(data.state.toState())
     is SyncPlayPlayQueueUpdate -> SyncPlayEvent.QueueChanged(data.toQueue())
-    else -> null
 }
 
 internal fun PlayQueueUpdate.toQueue(): SyncPlayQueue = SyncPlayQueue(

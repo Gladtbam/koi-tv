@@ -2,11 +2,11 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="search_label">Search</string>
     <string name="search_placeholder">Movie, show or episode title</string>
-    <string name="search_hint">Press OK to type. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\"</string>
+    <string name="search_hint">Press OK to type. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for “冰海战记”</string>
     <string name="search_voice">Voice search</string>
     <string name="search_voice_prompt">Say what to search for</string>
     <string name="search_loading">Searching…</string>
-    <string name="search_no_results">Nothing found for \"%1$s\"</string>
+    <string name="search_no_results">Nothing found for “%1$s”</string>
     <string name="search_row_movies">Movies</string>
     <string name="search_row_series">Shows</string>
     <string name="search_row_episodes">Episodes</string>

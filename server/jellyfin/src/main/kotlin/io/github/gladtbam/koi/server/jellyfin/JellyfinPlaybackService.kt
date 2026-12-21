@@ -62,8 +62,6 @@ import org.jellyfin.sdk.model.api.TranscodeSeekInfo
 import org.jellyfin.sdk.model.api.TranscodingProfile
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
-/** Jellyfin 的时长单位是 100 纳秒。 */
-
 /** Jellyfin 用 -1 表示关闭字幕。 */
 private const val SUBTITLES_OFF = -1
 

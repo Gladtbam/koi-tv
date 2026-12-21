@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 
 /*
- * 界面只认 core:model 里的三个接口。Jellyfin 和 Emby 各自把实现按服务器类型放进映射表，
+ * 界面只认 core:model 里的服务器接口（登录、媒体库、播放、遥控、一起看）。Jellyfin 和 Emby 各自把实现按服务器类型放进映射表，
  * 这里按会话里记下的服务器类型选用。
  */
 

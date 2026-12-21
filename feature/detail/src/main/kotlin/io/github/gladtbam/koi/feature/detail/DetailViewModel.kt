@@ -333,14 +333,8 @@ class DetailViewModel @AssistedInject constructor(
                     playbackPrefetch.itemShown(session, detail)
                 }
             }
-            shownItem()?.let { loadRelated(session, it) }
+            currentItem()?.let { loadRelated(session, it) }
         }
-    }
-
-    private fun shownItem(): MediaItem? = when (val state = _uiState.value) {
-        is DetailUiState.Playable -> state.detail.item
-        is DetailUiState.Series -> state.detail.item
-        else -> null
     }
 
     /**
@@ -397,7 +391,7 @@ class DetailViewModel @AssistedInject constructor(
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             // 下面几行卡片上的进度和看过标记也可能变了
-            shownItem()?.let { loadRelated(session, it) }
+            currentItem()?.let { loadRelated(session, it) }
             when (current) {
                 is DetailUiState.Playable -> {
                     val result = libraryService.itemDetail(session, current.detail.item.id)

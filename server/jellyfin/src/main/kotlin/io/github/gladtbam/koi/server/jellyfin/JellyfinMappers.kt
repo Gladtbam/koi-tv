@@ -45,8 +45,6 @@ import org.jellyfin.sdk.model.api.VideoRangeType
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90
 
-/** Jellyfin 的时长单位是 100 纳秒。 */
-
 internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
     val userData = userData
     val position = userData?.playbackPositionTicks ?: 0L
