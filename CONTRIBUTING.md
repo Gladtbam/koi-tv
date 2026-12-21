@@ -152,6 +152,12 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 | `KOI_SIGNING_KEYSTORE_BASE64` | 密钥库文件的 base64 |
 | `KOI_SIGNING_STORE_PASSWORD` | 密钥库密码 |
 
+## 依赖的安全告警
+
+仓库开着 Dependabot 安全告警，没开自动升级版本的 PR：好几组依赖要一起升（AGP、Kotlin、KSP 和 Hilt；Media3 和 libass 的 Media3 扩展），单独升一个多半编不过。依赖版本照 `libs.versions.toml` 里的注释手动成组升级。
+
+GitHub 不解析 Gradle 脚本，CI 的“提交依赖”任务在推送 `main` 时把各模块正式版的运行时依赖报给 GitHub，告警才覆盖得到 Gradle 依赖。FFmpeg 从源码包编译，不在其中。
+
 ## 调试字幕渲染
 
 调试版每 10 秒在日志里写一次 ASS 字幕层的统计：上屏和漏掉的帧数、libass 每帧的耗时、提交时离视频帧上屏还剩多少时间，以及当前的降级档位和预渲染队列。降级档位变化时也会写一条。
