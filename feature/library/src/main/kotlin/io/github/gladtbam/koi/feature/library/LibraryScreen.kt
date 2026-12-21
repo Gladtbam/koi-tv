@@ -15,13 +15,14 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +69,7 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -79,7 +81,6 @@ import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
-import io.github.gladtbam.koi.core.ui.R as UiR
 
 /** 卡片之间的间距。海报 128dp 加 16dp 间距，1080p 电视上一行正好 6 张。 */
 private val CardGap = 16.dp
@@ -172,6 +173,8 @@ internal fun LibraryScreenContent(
     val content = uiState.content
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     val filterChipFocus = remember { FocusRequester() }
+    // 请求网格本身的焦点时，焦点进到屏幕上的第一张卡片
+    val gridFocus = remember { FocusRequester() }
     // 焦点所在的卡片，用来在跳转栏上标出当前字母
     // 换了排序或筛选，原来焦点所在的卡片不在这批内容里了，跳转栏先不高亮字母
     var focusedItemId by remember(uiState.sort, uiState.filter) { mutableStateOf<String?>(null) }
@@ -180,7 +183,12 @@ internal fun LibraryScreenContent(
 
     if (content is LibraryContent.Items || content == LibraryContent.Empty) {
         // 换排序时焦点在排序按钮上，内容换了也不去动它
-        RestoreFocusEffect(focusMemory, key = uiState.sort) {
+        RestoreFocusEffect(
+            memory = focusMemory,
+            key = uiState.sort,
+            // 记住的卡片没了（比如“没看过”里刚看完的那部），默认的第一张又滚出了屏幕：放到屏幕上的第一张
+            onNotRestored = { gridFocus.tryRequestFocus() },
+        ) {
             val items = content as? LibraryContent.Items ?: return@RestoreFocusEffect
             val id = focusMemory.restoreKey?.removePrefix(ITEM_FOCUS_PREFIX) ?: return@RestoreFocusEffect
             val index = items.gridIndexOf(id)
@@ -245,6 +253,7 @@ internal fun LibraryScreenContent(
                             content = content,
                             landscape = landscape,
                             gridState = gridState,
+                            gridFocus = gridFocus,
                             focusMemory = focusMemory,
                             jumpFocus = uiState.jumpFocus,
                             onItemFocused = { focusedItemId = it },
@@ -376,6 +385,7 @@ private fun ItemGrid(
     content: LibraryContent.Items,
     landscape: Boolean,
     gridState: LazyGridState,
+    gridFocus: FocusRequester,
     focusMemory: FocusMemory,
     jumpFocus: JumpFocus?,
     onItemFocused: (String) -> Unit,
@@ -385,6 +395,10 @@ private fun ItemGrid(
     val currentActions by rememberUpdatedState(actions)
     // 网格状态按排序和筛选各一份，跟着它换：换了以后原来那张卡片不在这批内容里了
     var focusedItemId by remember(gridState) { mutableStateOf<String?>(null) }
+    // 焦点所在卡片的位置：刷新后这张卡片不在了（比如“没看过”里刚看完的那部），焦点交给现在这个位置上的卡片
+    var focusedIndex by remember(gridState) { mutableIntStateOf(0) }
+    var gridHasFocus by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val lastFocusedRequester = remember { FocusRequester() }
     // 数量变了也要再看一次：读完一页还停在末尾附近时接着读
     LaunchedEffect(gridState) {
@@ -422,6 +436,24 @@ private fun ItemGrid(
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
+            .focusRequester(gridFocus)
+            .onFocusChanged { state ->
+                val lost = gridHasFocus && !state.hasFocus
+                gridHasFocus = state.hasFocus
+                // 焦点是因为卡片没了才离开网格的（移到别处时那张卡片还在）
+                val shown = currentContent
+                val gone = focusedItemId?.let { id -> shown.items.none { it.id == id } } == true
+                if (lost && gone && shown.items.isNotEmpty()) {
+                    val target = shown.items[focusedIndex.coerceIn(0, shown.items.lastIndex)]
+                    focusedItemId = target.id
+                    scope.launch {
+                        val index = shown.gridIndexOf(target.id)
+                        if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+                        withFrameNanos { }
+                        lastFocusedRequester.tryRequestFocus()
+                    }
+                }
+            }
             // 从左侧导航、跳转栏或排序按钮按方向键移回来时，回到原来那张卡片。不用 focusRestorer：
             // 代码直接请求某张卡片的焦点（字母跳转、从详情页返回）它也会改到原来那张
             .focusProperties {
@@ -460,7 +492,7 @@ private fun ItemGrid(
                 )
             }
         }
-        items(content.items, key = { it.id }) { item ->
+        itemsIndexed(content.items, key = { _, item -> item.id }) { index, item ->
             val cardModifier = Modifier
                 .restorableFocus(
                     memory = focusMemory,
@@ -473,6 +505,7 @@ private fun ItemGrid(
                 .onFocusChanged {
                     if (it.isFocused) {
                         focusedItemId = item.id
+                        focusedIndex = index
                         onItemFocused(item.id)
                     }
                 }

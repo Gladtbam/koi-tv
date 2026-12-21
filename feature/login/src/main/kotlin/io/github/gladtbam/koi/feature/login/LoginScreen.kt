@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -33,6 +34,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
  * 登录：左边用户名和密码，右边快速连接代码。
@@ -73,15 +75,19 @@ internal fun LoginContent(
     password: TextFieldState = rememberTextFieldState(),
 ) {
     val usernameFocus = remember { FocusRequester() }
+    val signInFocus = remember { FocusRequester() }
     val submit: () -> Unit = {
         if (username.text.isBlank()) {
-            usernameFocus.requestFocus()
+            usernameFocus.tryRequestFocus()
         } else {
             onSignIn(username.text.toString(), password.text.toString())
         }
     }
 
-    LaunchedEffect(Unit) { usernameFocus.requestFocus() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        usernameFocus.tryRequestFocus()
+    }
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
@@ -122,7 +128,7 @@ internal fun LoginContent(
                         imeAction = ImeAction.Done,
                         onImeAction = submit,
                     )
-                    Button(onClick = submit) {
+                    Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
                         Text(
                             text = stringResource(
                                 if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
@@ -136,7 +142,14 @@ internal fun LoginContent(
                         text = stringResource(R.string.login_quick_connect_title),
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    QuickConnectPanel(state = uiState.quickConnect, onRetry = onRetryQuickConnect)
+                    QuickConnectPanel(
+                        state = uiState.quickConnect,
+                        // 重试后这个按钮会消失，右边一栏再没有能获得焦点的控件：先把焦点交给“登录”
+                        onRetry = {
+                            signInFocus.tryRequestFocus()
+                            onRetryQuickConnect()
+                        },
+                    )
                 }
             }
         }

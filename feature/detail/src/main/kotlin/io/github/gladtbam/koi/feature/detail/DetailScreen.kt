@@ -237,7 +237,13 @@ private fun PlayableContent(
                             modifier = Modifier.restorableFocus(focusMemory, "series", isDefault = version == null),
                         ) { Text(stringResource(R.string.detail_go_to_series)) }
                     }
-                    FavoriteButton(item.favorite, onToggleFavorite, focusMemory)
+                    // 没有能播放的版本、也不是单集时，焦点默认放在收藏上，不然整页没有焦点
+                    FavoriteButton(
+                        favorite = item.favorite,
+                        onToggle = onToggleFavorite,
+                        focusMemory = focusMemory,
+                        isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
+                    )
                     Button(
                         onClick = onTogglePlayed,
                         modifier = Modifier.restorableFocus(focusMemory, "played"),
@@ -451,6 +457,7 @@ private fun SeriesContent(
     val detail = state.detail
     val target = state.playTarget
     val listState = rememberLazyListState()
+    val playFocus = remember { FocusRequester() }
     // 焦点在某一集上时，上面的简介换成这一集的；离开单集那一排时换回剧集的
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
     val hasEpisodes = (state.episodes as? EpisodeList.Loaded)?.items?.isNotEmpty() == true
@@ -461,7 +468,8 @@ private fun SeriesContent(
                 InfoSection(
                     detail = detail,
                     mediaBadges = emptyList(),
-                    buttonsEntry = FocusRequester.Default,
+                    // 从季或单集那一排按上键回到“播放”，和电影页一样
+                    buttonsEntry = if (target != null) playFocus else FocusRequester.Default,
                     actionFailed = actionFailed,
                     overview = focusedEpisode?.overview ?: detail.overview,
                     // 简介在剧集和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
@@ -477,10 +485,19 @@ private fun SeriesContent(
                         }
                         Button(
                             onClick = onPlay,
-                            modifier = Modifier.restorableFocus(focusMemory, "play", isDefault = true),
+                            modifier = Modifier
+                                .focusRequester(playFocus)
+                                .restorableFocus(focusMemory, "play", isDefault = true),
                         ) { Text(label) }
                     }
-                    FavoriteButton(detail.item.favorite, onToggleFavorite, focusMemory)
+                    // 没有播放按钮、没有季可选、读出来也没有单集时，焦点默认放在收藏上
+                    FavoriteButton(
+                        favorite = detail.item.favorite,
+                        onToggle = onToggleFavorite,
+                        focusMemory = focusMemory,
+                        isDefault = target == null && state.seasons.size <= 1 &&
+                            (state.episodes as? EpisodeList.Loaded)?.items?.isEmpty() == true,
+                    )
                     MarkPlayedButton(
                         series = detail.item,
                         // 只有一季时标记整部剧就够了
@@ -549,7 +566,11 @@ private fun EpisodesSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.detail_episodes_failed), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onRetry) { Text(stringResource(UiR.string.ui_retry)) }
+            // 没有播放按钮、也没有季可选时，读失败了焦点就放在这里
+            Button(
+                onClick = onRetry,
+                modifier = Modifier.restorableFocus(focusMemory, "episodesRetry", isDefault = defaultFocusFirst),
+            ) { Text(stringResource(UiR.string.ui_retry)) }
         }
         is EpisodeList.Loaded -> if (episodes.items.isEmpty()) {
             EpisodesMessage(stringResource(R.string.detail_no_episodes))
@@ -730,8 +751,8 @@ private fun InfoSection(
 }
 
 @Composable
-private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory: FocusMemory) {
-    Button(onClick = onToggle, modifier = Modifier.restorableFocus(focusMemory, "favorite")) {
+private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory: FocusMemory, isDefault: Boolean = false) {
+    Button(onClick = onToggle, modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault)) {
         Text(stringResource(if (favorite) R.string.detail_unfavorite else R.string.detail_favorite))
     }
 }

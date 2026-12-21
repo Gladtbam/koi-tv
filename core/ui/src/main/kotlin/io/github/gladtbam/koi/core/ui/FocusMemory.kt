@@ -36,14 +36,26 @@ class FocusMemory internal constructor(private val saved: MutableState<String?>)
     /** 焦点在页面的外层容器里；页面没有用 [focusMemoryContainer] 时一直是 false。 */
     internal var containerHasFocus = false
 
+    /** 第一次恢复之前，焦点已经被移到了页面里的某个控件上（比如内容还在读时用户按了方向键）。 */
+    internal var placedBeforeRestore = false
+
+    /** 正在由 [restore] 放焦点，这时获得焦点不算用户移过去的。 */
+    private var restoring = false
+
     internal fun onFocused(key: String) {
         saved.value = key
+        if (!restored && !restoring) placedBeforeRestore = true
     }
 
-    /** 焦点放回上次的控件，那个控件不在时放到默认控件上。 */
-    fun restore() {
-        if (restoreKey != null && restoreRequester.tryRequestFocus()) return
-        defaultRequester.tryRequestFocus()
+    /** 焦点放回上次的控件，那个控件不在时放到默认控件上。两个都没能放上时返回 false。 */
+    fun restore(): Boolean {
+        restoring = true
+        try {
+            if (restoreKey != null && restoreRequester.tryRequestFocus()) return true
+            return defaultRequester.tryRequestFocus()
+        } finally {
+            restoring = false
+        }
     }
 }
 
@@ -75,14 +87,25 @@ fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
  * 记住的控件在滚动列表里、还没显示出来时请求不到焦点，[beforeRestore] 先把它滚到屏幕上。
  */
 @Composable
-fun RestoreFocusEffect(memory: FocusMemory, key: Any?, beforeRestore: suspend () -> Unit = {}) {
+fun RestoreFocusEffect(
+    memory: FocusMemory,
+    key: Any?,
+    /** 记住的控件和默认控件都没能拿到焦点时（比如记住的卡片没了、默认的第一张又滚出了屏幕）调用。 */
+    onNotRestored: () -> Unit = {},
+    beforeRestore: suspend () -> Unit = {},
+) {
     val currentBeforeRestore by rememberUpdatedState(beforeRestore)
+    val currentOnNotRestored by rememberUpdatedState(onNotRestored)
     LaunchedEffect(memory, key) {
-        if (memory.restored && memory.containerHasFocus) return@LaunchedEffect
+        // 焦点还在页面上：恢复过了，或者第一次恢复之前用户已经自己移到了页面里的某个控件上，都不去动它
+        if (memory.containerHasFocus && (memory.restored || memory.placedBeforeRestore)) {
+            memory.restored = true
+            return@LaunchedEffect
+        }
         currentBeforeRestore()
         // 等一帧，让控件先排好版、挂上焦点请求器
         withFrameNanos { }
-        memory.restore()
+        if (!memory.restore()) currentOnNotRestored()
         memory.restored = true
     }
 }

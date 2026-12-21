@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -24,7 +25,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 /** 一个按钮：文字和点击动作。 */
 data class StatusAction(val label: String, val onClick: () -> Unit)
 
-/** 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上。 */
+/** 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。 */
 @Composable
 fun StatusMessage(
     text: String,
@@ -33,8 +34,13 @@ fun StatusMessage(
     secondaryAction: StatusAction? = null,
 ) {
     val primaryFocus = remember { FocusRequester() }
-    if (primaryAction != null) {
-        LaunchedEffect(Unit) { primaryFocus.requestFocus() }
+    val secondaryFocus = remember { FocusRequester() }
+    if (primaryAction != null || secondaryAction != null) {
+        LaunchedEffect(Unit) {
+            // 等一帧，按钮排好版、挂上请求器再要焦点
+            withFrameNanos { }
+            if (!primaryFocus.tryRequestFocus()) secondaryFocus.tryRequestFocus()
+        }
     }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -50,7 +56,7 @@ fun StatusMessage(
                     }
                 }
                 secondaryAction?.let { action ->
-                    Button(onClick = action.onClick) { Text(action.label) }
+                    Button(onClick = action.onClick, modifier = Modifier.focusRequester(secondaryFocus)) { Text(action.label) }
                 }
             }
         }

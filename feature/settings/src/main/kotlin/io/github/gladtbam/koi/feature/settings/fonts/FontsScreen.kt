@@ -300,9 +300,9 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
         }
     }
     item {
+        // 同步中也不禁用：按下后按钮还有焦点，禁用了焦点会跳走；同步中再按不做什么
         Button(
-            onClick = onSync,
-            enabled = status?.syncing != true,
+            onClick = { if (status?.syncing != true) onSync() },
             modifier = Modifier
                 .padding(top = 8.dp)
                 .restorableFocus(focusMemory, key = "sync"),

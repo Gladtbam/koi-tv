@@ -41,6 +41,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 选择服务器：左边是局域网里自动发现的服务器，右边手动输入地址。 */
 @Composable
@@ -78,17 +79,20 @@ internal fun ServerSelectContent(
     var addressFocused by remember { mutableStateOf(false) }
 
     val submit: () -> Unit = {
-        if (address.text.isBlank()) addressFocus.requestFocus() else onConnect(address.text.toString())
+        if (address.text.isBlank()) addressFocus.tryRequestFocus() else onConnect(address.text.toString())
     }
 
-    LaunchedEffect(Unit) { addressFocus.requestFocus() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        addressFocus.tryRequestFocus()
+    }
     // 发现第一台服务器时，如果用户还没开始输入地址，就把焦点移过去，按确认键即可连接
     val hasDiscovered = uiState.discovered.isNotEmpty()
     LaunchedEffect(hasDiscovered) {
         if (hasDiscovered && addressFocused && address.text.isEmpty()) {
             // 列表项在下一帧排版后才存在，等一帧再移焦点
             withFrameNanos { }
-            firstServerFocus.requestFocus()
+            firstServerFocus.tryRequestFocus()
         }
     }
 
@@ -127,7 +131,13 @@ internal fun ServerSelectContent(
                         else -> HintText(stringResource(R.string.login_discovered_none))
                     }
                     if (!uiState.searching) {
-                        Button(onClick = onDiscoverAgain) {
+                        // 搜索时这个按钮会消失：先把焦点交给地址输入框，找到服务器后再移到第一台上
+                        Button(
+                            onClick = {
+                                addressFocus.tryRequestFocus()
+                                onDiscoverAgain()
+                            },
+                        ) {
                             Text(text = stringResource(R.string.login_discover_again))
                         }
                     }

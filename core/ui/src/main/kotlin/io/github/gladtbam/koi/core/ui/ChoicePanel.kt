@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,9 +132,13 @@ fun <T> ChoicePanel(
         val focusIndex = options.indexOfFirst(isSelected).coerceAtLeast(0)
         // 选项多时选中的那一项可能在屏幕外，没排版出来就拿不到焦点：一开始就滚到它上面几行
         val listState = rememberLazyListState(initialFirstVisibleItemIndex = (focusIndex - 3).coerceAtLeast(0))
-        LaunchedEffect(Unit) {
+        // 选项可能是后来才读出来的，焦点所在的那一项也可能被换掉（比如加入组以后只剩“离开”）：
+        // 选项变了、面板里又没有焦点时，再把焦点放上去
+        var listHasFocus by remember { mutableStateOf(false) }
+        LaunchedEffect(options) {
+            // 等一帧，新选项排好版、焦点变化也传过来了再看
             withFrameNanos { }
-            firstFocus.tryRequestFocus()
+            if (!listHasFocus) firstFocus.tryRequestFocus()
         }
         val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
@@ -164,7 +169,9 @@ fun <T> ChoicePanel(
                     }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onFocusChanged { listHasFocus = it.hasFocus },
                         contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
                     ) {
                         itemsIndexed(options) { index, option ->

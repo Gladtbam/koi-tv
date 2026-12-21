@@ -12,6 +12,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
+    implementation(projects.core.ui)
 
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

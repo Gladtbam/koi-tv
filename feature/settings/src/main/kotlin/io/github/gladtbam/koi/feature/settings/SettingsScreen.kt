@@ -309,9 +309,8 @@ internal fun SettingsContent(
                 val records = uiState.slowDecodingRecords
                 ListItem(
                     selected = false,
-                    onClick = onClearDecodeRecords,
-                    // 没有记录时没什么可清除的
-                    enabled = records > 0,
+                    // 没有记录时没什么可清除的。不禁用：清除后这一行还有焦点，禁用了焦点会跳走
+                    onClick = { if (records > 0) onClearDecodeRecords() },
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "decodeRecords"),

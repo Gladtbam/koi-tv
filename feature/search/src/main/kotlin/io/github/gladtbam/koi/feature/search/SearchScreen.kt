@@ -54,13 +54,14 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.PosterCard
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
  * 搜索页：上面是输入框，下面每一类结果一行。
@@ -189,7 +190,7 @@ internal fun SearchContent(
                     error = content.error,
                     // 重试后这个按钮会消失，先把焦点交给输入框，免得焦点丢掉
                     onRetry = {
-                        field.requestFocus()
+                        field.tryRequestFocus()
                         onRetry()
                     },
                 )

@@ -12,6 +12,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -1054,7 +1056,18 @@ private fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> 
     }
     StatusMessage(
         text = message,
-        modifier = Modifier.background(KoiTheme.colors.playerScrim),
+        modifier = Modifier
+            .background(KoiTheme.colors.playerScrim)
+            // 焦点在一组控件里时 Compose 把返回键当作“焦点移出这一组”，下面不让移出，返回键就被吃掉了：在这里接住
+            .onPreviewKeyEvent { event ->
+                if (event.key != Key.Back) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onExit()
+                true
+            }
+            // 出错时控制栏可能还开着、在这一层下面：焦点不能移出这一层跑到它上面去
+            // this.onExit：同名的参数 onExit 会挡住焦点属性
+            .focusProperties { this.onExit = { cancelFocusChange() } }
+            .focusGroup(),
         primaryAction = if (error == PlayerError.NoMedia) null else StatusAction(stringResource(UiR.string.ui_retry), onRetry),
         secondaryAction = StatusAction(stringResource(R.string.player_back), onExit),
     )
