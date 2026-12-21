@@ -101,11 +101,15 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(listOfNotNull(thumbnails)) },
-    // 有些版本的 Emby 只在版本（媒体源）上给章节，和找片头片尾时一样取第一个版本的
-    chapters = (chapters?.takeIf { it.isNotEmpty() } ?: mediaSources?.firstOrNull()?.chapters).orEmpty()
-        .toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
+    chapters = markerChapters.toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
+    // 片头片尾也标在这些章节里，播放时不用为了它们再读一次条目
+    segments = markerSegments(markerChapters, runTimeTicks).takeIf { mediaSources?.isNotEmpty() == true },
 )
+
+/** 条目的章节，包括片头片尾标记。有些版本的 Emby 只在版本（媒体源）上给章节，这时取第一个版本的。 */
+internal val BaseItemDto.markerChapters: List<ChapterDto>
+    get() = chapters?.takeIf { it.isNotEmpty() } ?: mediaSources?.firstOrNull()?.chapters.orEmpty()
 
 /** 没有 ID 的人物打不开人物页，跳过。 */
 internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {

@@ -109,6 +109,16 @@ class EmbyMappersTest {
     }
 
     @Test
+    fun `视频的详情带着片头片尾，播放时不用再读一次；剧集没有`() {
+        val item = EmbyJson.decodeFromString<BaseItemDto>(episodeJson)
+        val withCredits = item.copy(chapters = item.chapters.orEmpty() + ChapterDto(13900000000, "Credits", markerType = "CreditsStart"))
+        val segments = withCredits.toItemDetail(base).segments
+        assertEquals(markerSegments(withCredits.markerChapters, withCredits.runTimeTicks), segments)
+        assertTrue(segments!!.isNotEmpty())
+        assertNull(BaseItemDto(id = "400", name = "剧", type = "Series").toItemDetail(base).segments)
+    }
+
+    @Test
     fun `只有一个从头开始的章节等于没有章节`() {
         assertEquals(emptyList<Chapter>(), listOf(ChapterDto(0, "章节 1", markerType = "Chapter")).toChapters())
     }

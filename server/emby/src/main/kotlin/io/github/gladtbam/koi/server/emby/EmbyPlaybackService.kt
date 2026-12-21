@@ -187,8 +187,7 @@ internal class EmbyPlaybackService @Inject constructor(
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
             val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
             val item = EmbyJson.decodeFromString<BaseItemDto>(body)
-            val chapters = item.chapters?.takeIf { it.isNotEmpty() } ?: item.mediaSources?.firstOrNull()?.chapters.orEmpty()
-            ServerResult.Success(markerSegments(chapters, item.runTimeTicks))
+            ServerResult.Success(markerSegments(item.markerChapters, item.runTimeTicks))
         }
 
     /**

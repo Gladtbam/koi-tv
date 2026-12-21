@@ -937,7 +937,7 @@ class PlayerViewModel @AssistedInject constructor(
         val lowered = autoQuality
         noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
         noticedAutoQuality = lowered
-        loadSegments(session, detail.item.id, chapters, runTime)
+        loadSegments(session, detail, chapters, runTime)
         findNextEpisode(session, detail.item)
         loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
@@ -1091,11 +1091,12 @@ class PlayerViewModel @AssistedInject constructor(
         showNotice(PlayerNotice.SWITCH_FAILED)
     }
 
-    /** 服务器标了片段就换成服务器的；取不到时继续用章节名推断的。 */
-    private fun loadSegments(session: Session, itemId: String, chapters: List<Chapter>, runTime: Long?) {
+    /** 服务器标了片段就换成服务器的；取不到时继续用章节名推断的。详情里已经带着时不再问服务器。 */
+    private fun loadSegments(session: Session, detail: ItemDetail, chapters: List<Chapter>, runTime: Long?) {
         segmentsJob?.cancel()
         segmentsJob = viewModelScope.launch {
-            val server = (playbackService.mediaSegments(session, itemId) as? ServerResult.Success)?.value.orEmpty()
+            val server = detail.segments
+                ?: (playbackService.mediaSegments(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
             if (server.isNotEmpty()) updateReady { it.copy(skipSegments = SkipSegments.resolve(server, chapters, runTime)) }
         }
     }
