@@ -39,7 +39,7 @@ class TextShadowTest {
         assertFalse(KoiPalette.TextPrimary.isDark())
         assertFalse(KoiPalette.TextOnVideoSecondary.isDark())
         assertFalse(KoiPalette.TextPrimary.copy(alpha = 0.8f).isDark())
-        assertTrue(KoiPalette.Background.isDark())
+        KoiThemeStyle.entries.forEach { assertTrue(it.palette.background.isDark()) }
         assertTrue(Color.Black.isDark())
     }
 }

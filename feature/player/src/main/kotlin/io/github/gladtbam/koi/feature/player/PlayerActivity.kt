@@ -10,6 +10,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -37,8 +39,9 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
+        KoiThemeSetting.applyWindowBackground(this)
         setContent {
-            KoiTheme {
+            KoiTheme(style = savedKoiThemeStyle()) {
                 val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
                     creationCallback = { factory -> factory.create(request) },
                 )

@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.ui.KoiApp
 
 @AndroidEntryPoint
@@ -20,8 +22,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        KoiThemeSetting.applyWindowBackground(this)
         setContent {
-            KoiTheme {
+            KoiTheme(style = savedKoiThemeStyle()) {
                 KoiApp()
             }
         }

@@ -38,23 +38,25 @@ data class KoiColors(
     val subtitleBackground: Color,
 )
 
-internal val DefaultKoiColors = KoiColors(
+internal fun koiColors(palette: ThemePalette) = KoiColors(
     videoBackground = Color.Black,
     playerScrim = Color.Black.copy(alpha = 0.65f),
-    playerPanel = KoiPalette.Panel.copy(alpha = 0.92f),
-    playerSidePanel = KoiPalette.Panel.copy(alpha = 0.55f),
-    osdButton = KoiPalette.Panel.copy(alpha = 0.45f),
+    playerPanel = palette.panel.copy(alpha = 0.92f),
+    playerSidePanel = palette.panel.copy(alpha = 0.55f),
+    osdButton = palette.panel.copy(alpha = 0.45f),
     playerTextSecondary = KoiPalette.TextOnVideoSecondary,
-    sidePanel = KoiPalette.Panel.copy(alpha = 0.85f),
-    sidePanelUndimmed = KoiPalette.Panel.copy(alpha = 0.93f),
+    sidePanel = palette.panel.copy(alpha = 0.85f),
+    sidePanelUndimmed = palette.panel.copy(alpha = 0.93f),
     progressTrack = Color.White.copy(alpha = 0.20f),
     progressBuffered = Color.White.copy(alpha = 0.40f),
-    progressPlayed = KoiPalette.Primary,
+    progressPlayed = palette.primary,
     segmentMarker = KoiPalette.Warning,
     subtitleText = Color.White,
     subtitleTextYellow = Color(0xFFFFE45C),
     subtitleEdge = Color.Black,
     subtitleBackground = Color.Black.copy(alpha = 0.6f),
 )
+
+internal val DefaultKoiColors = koiColors(BluePalette)
 
 val LocalKoiColors = staticCompositionLocalOf { DefaultKoiColors }

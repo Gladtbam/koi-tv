@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -45,6 +46,9 @@ import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.HdrVideoMode
@@ -59,6 +63,7 @@ import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.streamQualityText
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummary
 import io.github.gladtbam.koi.feature.settings.update.SettingsUpdateDialog
@@ -115,6 +120,8 @@ fun SettingsScreen(
         uiState = uiState,
         appVersion = rememberAppVersionText(),
         appLanguage = appLanguage,
+        themeStyle = savedKoiThemeStyle(),
+        onThemeStyleChange = { KoiThemeSetting.set(context, it) },
         onAppLanguageChange = { language ->
             if (AppLanguageSetting.set(context, language)) {
                 appLanguage = language
@@ -152,6 +159,8 @@ internal fun SettingsContent(
     uiState: SettingsUiState,
     appVersion: String,
     appLanguage: AppLanguage,
+    themeStyle: KoiThemeStyle,
+    onThemeStyleChange: (KoiThemeStyle) -> Unit,
     onAppLanguageChange: (AppLanguage) -> Unit,
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
@@ -181,6 +190,15 @@ internal fun SettingsContent(
     var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
     var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
     RestoreFocusEffect(focusMemory, uiState.activeAccount?.key)
+    // 换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行，主题只能从这里换
+    val themeRowFocus = remember { FocusRequester() }
+    var shownTheme by remember { mutableStateOf(themeStyle) }
+    LaunchedEffect(themeStyle) {
+        if (themeStyle == shownTheme) return@LaunchedEffect
+        shownTheme = themeStyle
+        withFrameNanos { }
+        themeRowFocus.tryRequestFocus()
+    }
 
     Surface(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -224,6 +242,23 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "language"),
+                )
+            }
+            item {
+                // 选了马上换，不用重建页面
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_theme),
+                    value = stringResource(themeText(themeStyle).first),
+                    options = KoiThemeStyle.entries,
+                    isSelected = { it == themeStyle },
+                    label = { stringResource(themeText(it).first) },
+                    optionDetail = { style -> themeText(style).second?.let { stringResource(it) } },
+                    onSelect = onThemeStyleChange,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .focusRequester(themeRowFocus)
+                        .restorableFocus(focusMemory, key = "theme"),
                 )
             }
             item {
@@ -597,6 +632,14 @@ private fun InfoRow(label: String, value: String) {
 }
 
 /** 第二条字幕位置的名称和说明。 */
+private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
+    KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
+    KoiThemeStyle.KOI_RED -> R.string.theme_koi_red to null
+    KoiThemeStyle.MATCHA -> R.string.theme_matcha to null
+    KoiThemeStyle.LAVENDER -> R.string.theme_lavender to null
+    KoiThemeStyle.BLACK -> R.string.theme_black to R.string.theme_black_detail
+}
+
 private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (language) {
     AppLanguage.SYSTEM -> R.string.settings_language_system to R.string.settings_language_system_detail
     AppLanguage.ENGLISH -> R.string.settings_language_english to null
@@ -634,6 +677,8 @@ private fun SettingsPreview() {
             ),
             appVersion = "0.8.0·64 位",
             appLanguage = AppLanguage.SYSTEM,
+            themeStyle = KoiThemeStyle.BLUE,
+            onThemeStyleChange = {},
             onAppLanguageChange = {},
             onSwitchAccount = {},
             onAddAccount = {},

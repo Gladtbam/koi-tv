@@ -10,6 +10,14 @@
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_general">General</string>
     <string name="settings_language">Language</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_blue">Blue</string>
+    <string name="theme_blue_detail">Default</string>
+    <string name="theme_koi_red">Koi red</string>
+    <string name="theme_matcha">Matcha green</string>
+    <string name="theme_lavender">Lavender</string>
+    <string name="theme_black">Black</string>
+    <string name="theme_black_detail">Pure black background for OLED TVs. On some LCD TVs the darkest parts may lose detail</string>
     <string name="settings_language_system">Follow system</string>
     <string name="settings_language_system_detail">Simplified Chinese when the system language is Chinese, English otherwise.</string>
     <!-- 语言名用它自己的文字写，不翻译 -->
