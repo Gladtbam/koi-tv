@@ -66,6 +66,7 @@ import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
+import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
 private const val TRANSITION_MILLIS = 150
@@ -246,6 +247,7 @@ private fun KoiNavigation(root: NavKey) {
                         onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
+                        onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                         onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
                     )

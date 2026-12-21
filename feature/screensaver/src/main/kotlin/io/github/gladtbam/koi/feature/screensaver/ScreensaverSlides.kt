@@ -1,0 +1,94 @@
+package io.github.gladtbam.koi.feature.screensaver
+
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import javax.inject.Inject
+
+/**
+ * 屏保的一页。[item] 为 null 表示还没有图可放（没登录、服务器连不上、媒体库里没有背景图），只显示时钟。
+ * [index] 每页加一，用来换文字的位置，免得一直显示在同一处烧屏。
+ */
+data class ScreensaverSlide(val item: MediaItem?, val index: Int)
+
+/**
+ * 屏保轮流显示的内容：从当前账号的所有媒体库里随机取一批有背景图的电影和剧集，一张张放，放完再取一批。
+ * 每张图先下载好再换上，换的时候不会先黑一下；下载失败的跳过。
+ */
+class ScreensaverSlides @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    private val libraryService: MediaLibraryService,
+) {
+
+    /**
+     * 每隔 [SLIDE_MILLIS] 给出下一页。[preload] 下载一张图，成功时返回 true。
+     *
+     * 一张图都还没放过时取不到就给出只有时钟的一页，隔 [RETRY_MILLIS] 再试；放过图以后取不到（比如网络断了一下）
+     * 就继续显示上一张，不换成只有时钟。
+     */
+    fun slides(preload: suspend (ItemImage) -> Boolean): Flow<ScreensaverSlide> = flow {
+        val queue = ArrayDeque<MediaItem>()
+        var index = 0
+        var lastId: String? = null
+        while (true) {
+            val item = next(queue, lastId, preload)
+            when {
+                item != null -> {
+                    emit(ScreensaverSlide(item, index++))
+                    lastId = item.id
+                    delay(SLIDE_MILLIS)
+                }
+                lastId == null -> {
+                    emit(ScreensaverSlide(null, index++))
+                    delay(RETRY_MILLIS)
+                }
+                else -> delay(RETRY_MILLIS)
+            }
+        }
+    }
+
+    /** 下一张下载好了的图；最多试 [MAX_ATTEMPTS] 张，都不行时返回 null。 */
+    private suspend fun next(
+        queue: ArrayDeque<MediaItem>,
+        lastId: String?,
+        preload: suspend (ItemImage) -> Boolean,
+    ): MediaItem? {
+        repeat(MAX_ATTEMPTS) {
+            if (queue.isEmpty() && !refill(queue)) return null
+            val item = queue.removeFirst()
+            // 新的一批是重新随机的，第一张可能正好是刚放过的那张
+            if (item.id == lastId) return@repeat
+            val image = item.backdrop ?: return@repeat
+            if (preload(image)) return item
+        }
+        return null
+    }
+
+    /** 取一批新的；没登录、出错或一张都没有时返回 false。 */
+    private suspend fun refill(queue: ArrayDeque<MediaItem>): Boolean {
+        val session = sessionRepository.activeSession.first() ?: return false
+        val items = (libraryService.randomBackdrops(session, BATCH_SIZE) as? ServerResult.Success)?.value
+        queue.addAll(items.orEmpty().filter { it.backdrop != null })
+        return queue.isNotEmpty()
+    }
+
+    internal companion object {
+        /** 一张图显示多久。 */
+        const val SLIDE_MILLIS = 20_000L
+
+        /** 取不到图时隔多久再试。 */
+        const val RETRY_MILLIS = 30_000L
+
+        /** 一次取多少项：一批大约放 10 分钟。 */
+        const val BATCH_SIZE = 30
+
+        /** 连着下载失败几张就先不试了，免得服务器出问题时一直请求。 */
+        const val MAX_ATTEMPTS = 5
+    }
+}

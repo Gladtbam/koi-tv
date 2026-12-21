@@ -12,6 +12,8 @@
     <string name="settings_language">界面语言</string>
     <string name="settings_language_system">跟随系统</string>
     <string name="settings_language_system_detail">系统语言为中文时显示简体中文，其他语言时显示英文。</string>
+    <string name="settings_screensaver">屏保</string>
+    <string name="settings_screensaver_detail">电视空闲时轮流显示媒体库里的背景图。在电视的设置 → 设备偏好设置 → 屏保里选择 Koi。按确认键预览</string>
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>

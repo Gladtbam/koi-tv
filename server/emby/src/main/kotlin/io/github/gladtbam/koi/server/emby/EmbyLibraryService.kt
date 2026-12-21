@@ -80,6 +80,29 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
 
+    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Series",
+                "ImageTypes" to "Backdrop",
+                "SortBy" to "Random",
+                "Limit" to limit,
+                "EnableUserData" to false,
+                "EnableImageTypes" to "Backdrop",
+                "ImageTypeLimit" to 1,
+                // Emby 的列表默认不带年份，要明确请求
+                "Fields" to "ProductionYear",
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            result.items.map { it.toMediaItem(session.server.baseUrl) }.filter { it.backdrop != null },
+        )
+    }
+
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             userItemState(session, "FavoriteItems", itemId, add = favorite)

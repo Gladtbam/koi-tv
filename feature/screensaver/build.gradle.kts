@@ -1,0 +1,22 @@
+plugins {
+    alias(libs.plugins.koi.android.library)
+    alias(libs.plugins.koi.android.compose)
+    alias(libs.plugins.koi.hilt)
+}
+
+android {
+    namespace = "io.github.gladtbam.koi.feature.screensaver"
+}
+
+dependencies {
+    implementation(projects.core.data)
+    implementation(projects.core.designsystem)
+    implementation(projects.core.model)
+
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.coil.compose)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

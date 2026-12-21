@@ -33,6 +33,26 @@
             android:name="io.github.gladtbam.koi.BUILD_COMMIT"
             android:value="${koiBuildCommit}" />
 
+        <!-- 系统屏保：电视的设置 → 设备偏好设置 → 屏保里可以选 Koi -->
+        <service
+            android:name=".screensaver.KoiDreamService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.dream"
+                android:resource="@xml/koi_dream" />
+        </service>
+
+        <activity
+            android:name=".screensaver.ScreensaverPreviewActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Koi" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">

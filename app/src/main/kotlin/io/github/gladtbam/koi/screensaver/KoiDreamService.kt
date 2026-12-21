@@ -1,0 +1,81 @@
+package io.github.gladtbam.koi.screensaver
+
+import android.service.dreams.DreamService
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.feature.screensaver.Screensaver
+import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
+import io.github.gladtbam.koi.player.engine.DeviceTier
+import javax.inject.Inject
+
+/**
+ * 系统屏保：在电视的设置 → 设备偏好设置 → 屏保里选 Koi 后，电视空闲时轮流显示媒体库里的背景图。
+ * 按任意键退出（不是可交互的屏保）。
+ *
+ * DreamService 不是 Activity，Compose 要的生命周期和状态保存在这里自己提供。
+ */
+@AndroidEntryPoint
+class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
+
+    @Inject
+    lateinit var slides: ScreensaverSlides
+
+    @Inject
+    lateinit var deviceTier: DeviceTier
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateController = SavedStateRegistryController.create(this)
+
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isInteractive = false
+        isFullscreen = true
+        // 设置里选了界面语言时，屏保的文字（类型、日期）也用它
+        val view = ComposeView(AppLanguageSetting.localized(this)).apply {
+            setViewTreeLifecycleOwner(this@KoiDreamService)
+            setViewTreeSavedStateRegistryOwner(this@KoiDreamService)
+            setContent {
+                KoiTheme {
+                    Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
+                }
+            }
+        }
+        setContentView(view)
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    override fun onDreamingStopped() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        super.onDreamingStopped()
+    }
+
+    override fun onDestroy() {
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        super.onDestroy()
+    }
+}

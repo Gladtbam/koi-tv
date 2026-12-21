@@ -120,6 +120,8 @@ class FakeMediaLibraryService : MediaLibraryService {
         return ServerResult.Success(genreList)
     }
 
+    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
+
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("媒体库页用不到")

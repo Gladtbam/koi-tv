@@ -92,6 +92,24 @@ internal class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
 
+    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            recursive = true,
+            includeItemTypes = BACKDROP_TYPES,
+            imageTypes = listOf(ImageType.BACKDROP),
+            sortBy = listOf(ItemSortBy.RANDOM),
+            limit = limit,
+            enableUserData = false,
+            enableImageTypes = listOf(ImageType.BACKDROP),
+            imageTypeLimit = 1,
+            enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(
+            result.items.map { it.toMediaItem(session.server.baseUrl) }.filter { it.backdrop != null },
+        )
+    }
+
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
             val id = UUID.fromString(itemId)
@@ -513,6 +531,9 @@ internal class JellyfinLibraryService @Inject constructor(
 
         /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
         val CARD_IMAGE_TYPES = listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP)
+
+        /** 屏保轮流显示的类型。 */
+        val BACKDROP_TYPES = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
 
         /** 首页“收藏”一行列出的类型。 */
         val FAVORITE_TYPES = listOf(

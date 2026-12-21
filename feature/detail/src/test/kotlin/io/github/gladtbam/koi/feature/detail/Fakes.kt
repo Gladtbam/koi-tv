@@ -112,6 +112,8 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
 
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> {

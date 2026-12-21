@@ -71,5 +71,16 @@ object AppLanguageSetting {
         }
     }
 
+    /**
+     * 不是 Activity 的界面（系统屏保）用的 Context：选了固定语言时换成这种语言，跟随系统时原样返回。
+     * 不改进程的默认语言，免得影响同一进程里正在显示的页面。和 [applyTo] 一样，APK 里有全部语言，不用先下载。
+     */
+    @SuppressLint("AppBundleLocaleChanges")
+    fun localized(context: Context): Context {
+        val locales = get(context).languageTag?.let(LocaleList::forLanguageTags) ?: return context
+        val configuration = Configuration(context.resources.configuration).apply { setLocales(locales) }
+        return context.createConfigurationContext(configuration)
+    }
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

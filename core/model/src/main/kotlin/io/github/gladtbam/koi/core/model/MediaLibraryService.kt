@@ -20,6 +20,9 @@ interface MediaLibraryService {
     /** 所有媒体库里收藏的电影、剧集、单集、视频和合集，按名称排序，最多 [limit] 项。 */
     suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
+    /** 所有媒体库里有背景大图的电影和剧集，随机顺序，最多 [limit] 项；屏保用。 */
+    suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>>
+
     /** 收藏或取消收藏一个条目。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
     suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit>
 

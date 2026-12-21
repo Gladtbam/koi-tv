@@ -206,6 +206,7 @@ dependencies {
     implementation(projects.feature.library)
     implementation(projects.feature.login)
     implementation(projects.feature.player)
+    implementation(projects.feature.screensaver)
     implementation(projects.feature.search)
     implementation(projects.feature.settings)
     implementation(projects.player.engine)

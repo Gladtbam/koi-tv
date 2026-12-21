@@ -109,6 +109,8 @@ class FakeMediaLibraryService : MediaLibraryService {
     /** 搜过的词，按顺序，每个词只记一次。 */
     val searchedQueries: List<String> get() = requests.map { it.first }.distinct()
 
+    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
+
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("搜索页用不到")

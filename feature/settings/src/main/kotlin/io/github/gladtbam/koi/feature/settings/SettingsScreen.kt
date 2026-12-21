@@ -78,6 +78,7 @@ fun SettingsScreen(
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
+    onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
@@ -133,6 +134,7 @@ fun SettingsScreen(
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
+        onPreviewScreensaver = onPreviewScreensaver,
         onOpenLicenses = onOpenLicenses,
         onOpenLegalDocument = onOpenLegalDocument,
         update = updateState,
@@ -160,6 +162,7 @@ internal fun SettingsContent(
     onOpenTextSubtitleStyle: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
+    onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
@@ -214,6 +217,19 @@ internal fun SettingsContent(
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "language"),
+                )
+            }
+            item {
+                // 系统屏保要在电视自己的设置里选，这里说明在哪选，按下预览
+                ListItem(
+                    selected = false,
+                    onClick = onPreviewScreensaver,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "screensaver"),
+                    headlineContent = { Text(stringResource(R.string.settings_screensaver)) },
+                    supportingContent = { Text(stringResource(R.string.settings_screensaver_detail)) },
                 )
             }
             item { SectionTitle(stringResource(R.string.settings_playback)) }
@@ -590,6 +606,7 @@ private fun SettingsPreview() {
             onOpenTextSubtitleStyle = {},
             onOpenFonts = {},
             onOpenRemoteKeys = {},
+            onPreviewScreensaver = {},
             onOpenLicenses = {},
             onOpenLegalDocument = {},
         )
