@@ -57,6 +57,8 @@ sealed interface PlayerUiState {
         val skipSegments: List<MediaSegment> = emptyList(),
         /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
         val trickplay: TrickplayInfo? = null,
+        /** 这一季的每一集，控制栏下方“本季剧集”那一排用；不是剧集或者还没读到时为空。 */
+        val seasonEpisodes: List<MediaItem> = emptyList(),
         /** SRT 等文字字幕的样式，开始播放时从设置读。 */
         val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
         /** 字幕相对视频的延迟，正数让字幕晚出现。 */

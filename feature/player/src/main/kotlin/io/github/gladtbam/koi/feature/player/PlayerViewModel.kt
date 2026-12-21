@@ -196,6 +196,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 按频道键切换剧集；切换中再按不重复找。 */
     private var episodeSwitchJob: Job? = null
+
+    /** 读这一季的每一集，给控制栏下方的“本季剧集”用。 */
+    private var seasonEpisodesJob: Job? = null
     private var noticeJob: Job? = null
 
     /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
@@ -912,6 +915,7 @@ class PlayerViewModel @AssistedInject constructor(
         noticedAutoQuality = lowered
         loadSegments(session, detail.item.id, chapters, runTime)
         findNextEpisode(session, detail.item)
+        loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
             progressJob = viewModelScope.launch {
                 while (isActive) {
@@ -1090,6 +1094,31 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 第 [thumbnailIndex] 张拖动预览缩略图；没有或者取不到时为 null。 */
     suspend fun thumbnail(thumbnailIndex: Int): ImageBitmap? = thumbnails?.thumbnail(thumbnailIndex)
+
+    /** 读不到（出错、令牌失效）时控制栏下方没有“本季剧集”那一排，不提示。 */
+    private fun loadSeasonEpisodes(session: Session, item: MediaItem) {
+        seasonEpisodesJob?.cancel()
+        val seriesId = item.seriesId
+        val seasonId = item.seasonId
+        if (item.type != MediaType.EPISODE || seriesId == null || seasonId == null) return
+        seasonEpisodesJob = viewModelScope.launch {
+            val episodes = (libraryService.episodes(session, seriesId, seasonId) as? ServerResult.Success)?.value
+                ?: return@launch
+            updateReady { if (it.item.id == item.id) it.copy(seasonEpisodes = episodes) else it }
+        }
+    }
+
+    /**
+     * 控制栏下方“本季剧集”里选了一集：跟着一起看的组时让整个组换过去，否则自己换过去，
+     * 从那一集上次看到的地方开始。选的是正在播的这一集时不动。
+     */
+    fun playSeasonEpisode(episode: MediaItem) {
+        val current = (_uiState.value as? PlayerUiState.Ready)?.item ?: return
+        if (episode.id == current.id) return
+        val request = PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0)
+        if (group.playItem(request)) return
+        playEpisode(episode)
+    }
 
     /** 找不到下一集（出错、令牌失效）时当作没有下一集，播完就退出；令牌失效由播放请求去发现。 */
     private fun findNextEpisode(session: Session, item: MediaItem) {

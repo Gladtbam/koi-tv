@@ -54,6 +54,8 @@
     <string name="player_queue_unsupported">Koi 不支持播放队列，只能立即播放</string>
 
     <string name="player_chapters">章节</string>
+    <string name="player_season_episodes">本季剧集</string>
+    <string name="player_now_playing">正在播放</string>
     <string name="player_chapter_number">第 %1$d 章</string>
     <string name="player_skip_intro">跳过片头</string>
     <string name="player_skip_outro">跳过片尾</string>

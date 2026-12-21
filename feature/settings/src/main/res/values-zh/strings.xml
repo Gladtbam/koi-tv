@@ -259,7 +259,7 @@
     <string name="remote_action_subtitle_panel">字幕面板</string>
     <string name="remote_action_audio_panel">音轨面板</string>
     <string name="remote_action_quality_panel">画质面板</string>
-    <string name="remote_action_chapter_panel">章节面板</string>
+    <string name="remote_action_chapter_panel">显示章节</string>
     <string name="remote_action_playback_info">播放信息</string>
     <string name="remote_action_next_subtitle">切换字幕</string>
     <string name="remote_action_next_audio">切换音轨</string>

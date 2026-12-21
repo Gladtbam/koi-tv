@@ -84,6 +84,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -199,6 +200,7 @@ fun PlayerScreen(
                             onPreviousEpisode = viewModel::playPreviousEpisode,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
                             onSkip = viewModel::skip,
+                            onPlayEpisode = viewModel::playSeasonEpisode,
                             loadThumbnail = viewModel::thumbnail,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
@@ -447,6 +449,7 @@ private fun BoxScope.PlaybackContent(
     onPreviousEpisode: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
     onSkip: (MediaSegment) -> Unit,
+    onPlayEpisode: (MediaItem) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
@@ -457,8 +460,10 @@ private fun BoxScope.PlaybackContent(
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
     var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
-    // 右侧面板：字幕、音轨、画质，或者章节；同时只开一个
+    // 右侧面板：字幕、音轨、画质；同时只开一个
     var panel by remember { mutableStateOf<SidePanel?>(null) }
+    // 控制栏下方焦点所在的那一排（章节、本季剧集）；焦点在进度条或按钮上时为 null
+    var osdRow by remember { mutableStateOf<OsdRow?>(null) }
     val panelVisible = panel != null
     val locale = LocalConfiguration.current.locales[0]
     // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
@@ -600,7 +605,12 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.SUBTITLE_PANEL -> if (first) openPanel(SidePanel.Subtitles)
             RemoteAction.AUDIO_PANEL -> if (first) openPanel(SidePanel.Audio)
             RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
-            RemoteAction.CHAPTER_PANEL -> if (first) openPanel(SidePanel.Chapters)
+            RemoteAction.CHAPTER_PANEL -> if (first) {
+                panel = null
+                infoVisible = false
+                controlsVisible = true
+                osdRow = OsdRow.CHAPTERS
+            }
             RemoteAction.PLAYBACK_INFO -> if (first) {
                 infoVisible = !infoVisible
                 if (infoVisible) {
@@ -695,8 +705,9 @@ private fun BoxScope.PlaybackContent(
             commitScrub()
         }
     }
-    LaunchedEffect(controlsVisible, state.isPlaying, scrubTarget, interactions) {
-        if (controlsVisible && state.isPlaying && scrubTarget == null) {
+    // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
+    LaunchedEffect(controlsVisible, state.isPlaying, scrubTarget, interactions, osdRow) {
+        if (controlsVisible && state.isPlaying && scrubTarget == null && osdRow == null) {
             delay(CONTROLS_TIMEOUT_MS)
             controlsVisible = false
         }
@@ -718,12 +729,16 @@ private fun BoxScope.PlaybackContent(
             exitArmed = false
         }
     }
+    LaunchedEffect(controlsVisible) {
+        if (!controlsVisible) osdRow = null
+    }
     LaunchedEffect(controlsVisible, panelVisible, infoVisible, state.error) {
         // 等一帧，让控件先挂上焦点请求器
         withFrameNanos { }
         when {
             state.error != null -> Unit
-            controlsVisible -> seekBarFocus.tryRequestFocus()
+            // 直接打开到章节那一排时，焦点由控制栏给到当前章节
+            controlsVisible -> if (osdRow == null) seekBarFocus.tryRequestFocus()
             !panelVisible && !infoVisible -> rootFocus.tryRequestFocus()
         }
     }
@@ -734,6 +749,7 @@ private fun BoxScope.PlaybackContent(
             panelVisible -> panel = panel?.parent
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
+            controlsVisible && osdRow != null -> osdRow = null
             controlsVisible -> controlsVisible = false
             promptSegment != null -> promptSegment = null
             exitArmed -> onExit()
@@ -807,9 +823,15 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     infoVisible = true
                 },
-                onOpenChapters = {
+                row = osdRow,
+                onRowChange = { osdRow = it },
+                onSelectChapter = {
+                    transport.seekTo(it.startMillis)
                     controlsVisible = false
-                    panel = SidePanel.Chapters
+                },
+                onSelectEpisode = {
+                    onPlayEpisode(it)
+                    controlsVisible = false
                 },
                 loadThumbnail = loadThumbnail,
                 onBottomBarTop = onControlsTopChange,
@@ -866,15 +888,6 @@ private fun BoxScope.PlaybackContent(
                     onSelect = onSelectQuality,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
-                SidePanel.Chapters -> ChapterPanel(
-                    chapters = state.chapters,
-                    positionMillis = remember { player.currentPosition },
-                    onSelect = {
-                        transport.seekTo(it.startMillis)
-                        panel = null
-                    },
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
                 null -> Unit
             }
         }
@@ -917,7 +930,6 @@ private enum class SidePanel {
     Subtitles,
     Audio,
     Quality,
-    Chapters,
 
     /** 在线字幕，从字幕面板进入。 */
     SubtitleSearch,

@@ -3,9 +3,11 @@ package io.github.gladtbam.koi.feature.player
 import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,15 +26,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +51,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -71,6 +79,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SegmentType
@@ -78,6 +87,7 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
 import kotlin.math.roundToInt
@@ -93,7 +103,7 @@ private val PREVIEW_GAP = 12.dp
  * 上下渐隐在屏幕边缘的不透明度，和往里多延伸的距离。
  * 遮罩只压暗一点，不挡画面；亮画面上的字靠 [osdStyle] 的阴影看清。
  */
-private const val EDGE_ALPHA = 0.55f
+internal const val EDGE_ALPHA = 0.55f
 private val FADE_EXTRA = 40.dp
 
 private val BUTTON_SIZE = 48.dp
@@ -129,7 +139,10 @@ internal fun PlayerControls(
     onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenInfo: () -> Unit,
-    onOpenChapters: () -> Unit,
+    row: OsdRow?,
+    onRowChange: (OsdRow?) -> Unit,
+    onSelectChapter: (Chapter) -> Unit,
+    onSelectEpisode: (MediaItem) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
 ) {
@@ -142,133 +155,206 @@ internal fun PlayerControls(
     val scrim = KoiTheme.colors.playerScrim
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
+    val buttonsFocus = remember { FocusRequester() }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = true)))
-                .padding(
-                    start = KoiDimens.SafeAreaHorizontal,
-                    end = KoiDimens.SafeAreaHorizontal,
-                    top = KoiDimens.SafeAreaVertical,
-                    bottom = FADE_EXTRA,
-                ),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isEpisode) item.seriesName.orEmpty() else item.name,
-                    style = osdStyle(MaterialTheme.typography.headlineMedium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (isEpisode) {
-                    Text(
-                        text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
-                        style = osdStyle(MaterialTheme.typography.titleMedium),
-                        color = osdSecondaryColor(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                state.serverStream?.let {
-                    Text(
-                        text = serverStreamText(it),
-                        style = osdStyle(MaterialTheme.typography.labelLarge),
-                        color = osdSecondaryColor(),
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(24.dp))
-            Clock(
-                remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
-                speed = player.playbackParameters.speed,
-            )
+    // 下方的章节、本季剧集。“当前那一项”按打开控制栏时的位置算，控制栏开着时不跟着变
+    val openPosition = remember { player.currentPosition }
+    val episodes = state.seasonEpisodes
+    val currentChapter = remember(state.chapters) {
+        state.chapters.indexOfLast { it.startMillis <= openPosition }.coerceAtLeast(0)
+    }
+    val currentEpisode = remember(episodes, item.id) { episodes.indexOfFirst { it.id == item.id }.coerceAtLeast(0) }
+    val rows = buildList {
+        if (state.chapters.isNotEmpty()) add(OsdRow.CHAPTERS)
+        if (episodes.size > 1) add(OsdRow.EPISODES)
+    }
+    val chapterFocus = remember(currentChapter) { OsdRowFocus(currentChapter) }
+    val episodeFocus = remember(currentEpisode) { OsdRowFocus(currentEpisode) }
+    val rowFocus = mapOf(OsdRow.CHAPTERS to chapterFocus, OsdRow.EPISODES to episodeFocus)
+    var rowsFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(row) {
+        withFrameNanos { }
+        when {
+            // 从下面回到按钮时，回到原来那个按钮
+            row == null -> if (rowsFocused) buttonsFocus.tryRequestFocus()
+            row in rows -> rowFocus.getValue(row).enter()
         }
-        Spacer(modifier = Modifier.weight(1f))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = false)))
-                .padding(
-                    start = KoiDimens.SafeAreaHorizontal,
-                    end = KoiDimens.SafeAreaHorizontal,
-                    top = FADE_EXTRA,
-                    bottom = KoiDimens.SafeAreaVertical,
-                ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // 字幕移到进度条上方，不和下面的进度条、时间、按钮重叠
-            Box(modifier = Modifier.onGloballyPositioned { onBottomBarTop(it.positionInRoot().y) }) {
-                // 拖动时在进度条上方、对着目标位置显示预览
-                if (scrubTarget != null && duration != null) {
-                    AboveAnchor(fraction = (scrubTarget.toFloat() / duration).coerceIn(0f, 1f)) {
-                        ScrubPreview(
-                            positionMillis = scrubTarget,
+    }
+    // 焦点在哪一排，整个控制栏就往上移到露出那一排
+    val rowBottoms = remember { mutableStateMapOf<OsdRow, Int>() }
+    val scroll by animateIntAsState(targetValue = row?.let { rowBottoms[it] } ?: 0, label = "osdRows")
+    val currentScroll by rememberUpdatedState(scroll)
+
+    // 下方的几排挂在屏幕下边外面，往上移时露出来
+    Layout(
+        modifier = Modifier.fillMaxSize().clipToBounds(),
+        content = {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = true)))
+                        .padding(
+                            start = KoiDimens.SafeAreaHorizontal,
+                            end = KoiDimens.SafeAreaHorizontal,
+                            top = KoiDimens.SafeAreaVertical,
+                            bottom = FADE_EXTRA,
+                        ),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isEpisode) item.seriesName.orEmpty() else item.name,
+                            style = osdStyle(MaterialTheme.typography.headlineMedium),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (isEpisode) {
+                            Text(
+                                text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
+                                style = osdStyle(MaterialTheme.typography.titleMedium),
+                                color = osdSecondaryColor(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        state.serverStream?.let {
+                            Text(
+                                text = serverStreamText(it),
+                                style = osdStyle(MaterialTheme.typography.labelLarge),
+                                color = osdSecondaryColor(),
+                                maxLines = 1,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(24.dp))
+                    Clock(
+                        remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
+                        speed = player.playbackParameters.speed,
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = false)))
+                        .padding(
+                            start = KoiDimens.SafeAreaHorizontal,
+                            end = KoiDimens.SafeAreaHorizontal,
+                            top = FADE_EXTRA,
+                            bottom = KoiDimens.SafeAreaVertical,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // 字幕移到进度条上方，不和下面的进度条、时间、按钮重叠
+                    // 往上移时不报告：字幕留在原来的位置，下方的几排盖着它
+                    Box(modifier = Modifier.onGloballyPositioned { if (currentScroll == 0) onBottomBarTop(it.positionInRoot().y) }) {
+                        // 拖动时在进度条上方、对着目标位置显示预览
+                        if (scrubTarget != null && duration != null) {
+                            AboveAnchor(fraction = (scrubTarget.toFloat() / duration).coerceIn(0f, 1f)) {
+                                ScrubPreview(
+                                    positionMillis = scrubTarget,
+                                    chapters = state.chapters,
+                                    trickplay = state.trickplay,
+                                    loadThumbnail = loadThumbnail,
+                                )
+                            }
+                        }
+                        SeekBar(
+                            positionMillis = shownPosition,
+                            bufferedMillis = progress.bufferedPositionMs,
+                            durationMillis = duration,
                             chapters = state.chapters,
-                            trickplay = state.trickplay,
-                            loadThumbnail = loadThumbnail,
+                            segments = state.skipSegments,
+                            focusRequester = seekBarFocus,
+                            downTarget = playFocus,
+                            onScrub = onScrub,
+                            onCenter = onSeekBarCenter,
                         )
                     }
+                    Row {
+                        Text(text = positionText(shownPosition), style = osdStyle(MaterialTheme.typography.bodyLarge))
+                        Spacer(modifier = Modifier.weight(1f))
+                        if (duration != null) {
+                            Text(
+                                text = stringResource(R.string.player_remaining, positionText(OsdTime.remainingMillis(shownPosition, duration))),
+                                style = osdStyle(MaterialTheme.typography.bodyLarge),
+                                color = osdSecondaryColor(),
+                            )
+                        }
+                    }
+                    // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            // 从下面回来时回到原来那个按钮；focusRestorer 要配 focusGroup 才生效
+                            .focusRequester(buttonsFocus)
+                            .focusRestorer(playFocus)
+                            .focusGroup()
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && rows.isNotEmpty()) {
+                                    onRowChange(rows.first())
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+                    ) {
+                        if (canSwitchEpisode) {
+                            OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
+                        }
+                        OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
+                        OsdButton(
+                            icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
+                            label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                            onClick = onTogglePlay,
+                            size = PLAY_BUTTON_SIZE,
+                            modifier = Modifier.focusRequester(playFocus),
+                        )
+                        OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
+                        OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
+                        if (canSwitchEpisode) {
+                            OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
+                        OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
+                        if (state.qualityOptions.size > 1) {
+                            OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
+                        }
+                        if (state.chapters.isNotEmpty()) {
+                            OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
+                        }
+                        OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
+                    }
                 }
-                SeekBar(
-                    positionMillis = shownPosition,
-                    bufferedMillis = progress.bufferedPositionMs,
-                    durationMillis = duration,
-                    chapters = state.chapters,
-                    segments = state.skipSegments,
-                    focusRequester = seekBarFocus,
-                    downTarget = playFocus,
-                    onScrub = onScrub,
-                    onCenter = onSeekBarCenter,
-                )
             }
-            Row {
-                Text(text = positionText(shownPosition), style = osdStyle(MaterialTheme.typography.bodyLarge))
-                Spacer(modifier = Modifier.weight(1f))
-                if (duration != null) {
-                    Text(
-                        text = stringResource(R.string.player_remaining, positionText(OsdTime.remainingMillis(shownPosition, duration))),
-                        style = osdStyle(MaterialTheme.typography.bodyLarge),
-                        color = osdSecondaryColor(),
-                    )
-                }
-            }
-            // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-            ) {
-                if (canSwitchEpisode) {
-                    OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
-                }
-                OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
-                OsdButton(
-                    icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
-                    label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                    onClick = onTogglePlay,
-                    size = PLAY_BUTTON_SIZE,
-                    modifier = Modifier.focusRequester(playFocus),
-                )
-                OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
-                OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
-                if (canSwitchEpisode) {
-                    OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
-                OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
-                if (state.qualityOptions.size > 1) {
-                    OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
-                }
-                if (state.chapters.isNotEmpty()) {
-                    OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), onOpenChapters)
-                }
-                OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
-            }
+            OsdRows(
+                rows = rows,
+                focus = rowFocus,
+                chapters = state.chapters,
+                currentChapter = currentChapter,
+                positionMillis = openPosition,
+                durationMillis = duration,
+                trickplay = state.trickplay,
+                loadThumbnail = loadThumbnail,
+                episodes = episodes,
+                currentEpisodeId = item.id,
+                onMove = onRowChange,
+                onRowBottom = { which, bottom -> rowBottoms[which] = bottom },
+                onSelectChapter = onSelectChapter,
+                onSelectEpisode = onSelectEpisode,
+                modifier = Modifier.onFocusChanged { rowsFocused = it.hasFocus },
+            )
+        },
+    ) { measurables, constraints ->
+        val main = measurables[0].measure(constraints)
+        val below = measurables[1].measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            main.place(0, -scroll)
+            below.place(0, constraints.maxHeight - scroll)
         }
     }
 }

@@ -207,6 +207,9 @@ internal class GroupFollower(
 
     fun previous(): Boolean? = if (following) syncPlay.previous() else null
 
+    /** 跟着组时让整个组从 [request] 开始播，返回 true；不跟着组时返回 false，由播放页自己换。 */
+    fun playItem(request: PlaybackRequest): Boolean = following && syncPlay.playInGroup(request)
+
     // ---- 组的指令 ----
 
     private fun onEvent(event: GroupPlayerEvent) {

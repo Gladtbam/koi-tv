@@ -54,6 +54,8 @@
     <string name="player_queue_unsupported">Koi doesn\'t support play queues and can only play right away</string>
 
     <string name="player_chapters">Chapters</string>
+    <string name="player_season_episodes">This season</string>
+    <string name="player_now_playing">Now playing</string>
     <string name="player_chapter_number">Chapter %1$d</string>
     <string name="player_skip_intro">Skip intro</string>
     <string name="player_skip_outro">Skip credits</string>
