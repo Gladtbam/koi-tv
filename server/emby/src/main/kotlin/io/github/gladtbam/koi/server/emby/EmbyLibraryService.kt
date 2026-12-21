@@ -93,8 +93,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "EnableUserData" to false,
                 "EnableImageTypes" to "Backdrop",
                 "ImageTypeLimit" to 1,
-                // Emby 的列表默认不带年份，要明确请求
-                "Fields" to "ProductionYear",
+                "Fields" to CARD_FIELDS,
                 "EnableTotalRecordCount" to false,
             ),
         )
@@ -291,7 +290,7 @@ internal class EmbyLibraryService @Inject constructor(
             val result = items(
                 session,
                 "/Shows/${encode(seriesId)}/Episodes",
-                CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "Overview"),
+                CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "$CARD_FIELDS,Overview"),
             )
             ServerResult.Success(result.items.filterNot { it.isVirtual }.map { it.toMediaItem(session.server.baseUrl) })
         }
@@ -497,11 +496,15 @@ internal class EmbyLibraryService @Inject constructor(
         /** 找下一集时往后看几集，跳过中间缺文件的集。 */
         const val NEXT_EPISODE_LOOKAHEAD = 6
 
-        /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
+        /** 卡片要用的字段：电影和剧集的卡片下面显示年份。Emby 的列表默认不带年份，要明确请求。 */
+        const val CARD_FIELDS = "ProductionYear"
+
+        /** 卡片用得到的图片类型（其他类型的图片标签不用下载）和字段。另外要字段时接在 [CARD_FIELDS] 后面，不要盖掉它。 */
         val CARD_QUERY: Map<String, Any?> = mapOf(
             "EnableUserData" to true,
             "EnableImageTypes" to "Primary,Thumb,Backdrop",
             "ImageTypeLimit" to 1,
+            "Fields" to CARD_FIELDS,
         )
     }
 }
