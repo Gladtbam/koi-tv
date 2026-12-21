@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -260,6 +261,20 @@ internal class RoutingPlaybackService @Inject constructor(
         width: Int,
         index: Int,
     ): ServerResult<ByteArray> = of(session).trickplayTile(session, itemId, mediaSourceId, width, index)
+
+    override suspend fun searchRemoteSubtitles(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        language: String,
+    ): ServerResult<List<RemoteSubtitle>> = of(session).searchRemoteSubtitles(session, itemId, version, language)
+
+    override suspend fun downloadRemoteSubtitle(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        subtitleId: String,
+    ): ServerResult<Int?> = of(session).downloadRemoteSubtitle(session, itemId, version, subtitleId)
 }
 
 @Singleton

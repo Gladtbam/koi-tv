@@ -152,4 +152,27 @@
     <string name="player_error_unknown">播放出错。</string>
     <string name="player_error_code">错误代码：%1$s</string>
     <string name="player_group_waiting">正在等组里的其他人…</string>
+    <string name="player_subtitle_search_online">搜索在线字幕</string>
+    <string name="player_subtitle_search_online_detail">由服务器从字幕网站下载</string>
+    <string name="player_subtitle_search_title">在线字幕</string>
+    <string name="player_subtitle_search_language">语言</string>
+    <string name="player_subtitle_searching">正在搜索…</string>
+    <string name="player_subtitle_search_empty">没有找到字幕</string>
+    <string name="player_subtitle_search_empty_detail">可以换一种语言再搜；也可能是服务器没有配置字幕插件。</string>
+    <string name="player_subtitle_search_failed">搜索失败，按确认键重试</string>
+    <string name="player_subtitle_downloading">服务器正在下载字幕…</string>
+    <string name="player_subtitle_waiting">正在等服务器添加字幕…</string>
+    <string name="player_subtitle_download_failed">下载失败</string>
+    <string name="player_subtitle_not_appeared">字幕还没有出现</string>
+    <string name="player_subtitle_not_appeared_detail">服务器已经保存，但还没更新完这个条目。稍后可以在字幕列表里找到它。</string>
+    <string name="player_subtitle_switch_failed">无法切换到新字幕</string>
+    <plurals name="player_subtitle_downloads">
+        <item quantity="other">%1$s 次下载</item>
+    </plurals>
+    <string name="player_subtitle_rating">评分 %1$s</string>
+    <string name="player_subtitle_hash_match">匹配此文件</string>
+    <string name="player_subtitle_machine_translated">机器翻译</string>
+    <string name="player_subtitle_error_not_allowed">此账号没有管理字幕的权限。</string>
+    <string name="player_subtitle_error_server">服务器无法搜索或下载字幕，请检查服务器的字幕插件设置。</string>
+    <string name="player_subtitle_downloaded">已切换到下载的字幕</string>
 </resources>

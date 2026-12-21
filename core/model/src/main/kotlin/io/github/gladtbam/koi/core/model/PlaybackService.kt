@@ -66,6 +66,29 @@ interface PlaybackService {
         index: Int,
     ): ServerResult<ByteArray>
 
+    /**
+     * 让服务器在字幕网站上搜索 [version] 的字幕。[language] 是三个字母的语言代码（ISO 639-2，比如 chi、eng、jpn）。
+     * 服务器没装字幕插件时结果为空；账号没有权限时失败为 [ServerError.NOT_ALLOWED]。
+     */
+    suspend fun searchRemoteSubtitles(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        language: String,
+    ): ServerResult<List<RemoteSubtitle>>
+
+    /**
+     * 让服务器下载 [subtitleId]（来自 [searchRemoteSubtitles]）并存成这个版本的外挂字幕。
+     * 返回新字幕在版本里的序号：Emby 会告诉，Jellyfin 不告诉（为 null），要重新读条目找出多了哪条。
+     * 服务器存好以后还要刷新一下条目，新字幕才出现在条目的字幕里。
+     */
+    suspend fun downloadRemoteSubtitle(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        subtitleId: String,
+    ): ServerResult<Int?>
+
     suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit>
 
     suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit>

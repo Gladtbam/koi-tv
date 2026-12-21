@@ -65,8 +65,12 @@ class TranscodePermission internal constructor(
 
     /**
      * 服务器连流都不肯给（三项都没有）时记下，之后直接播放原文件；权限恢复后，下次启动或切换账号时会重新读到。
+     * 管理字幕的权限和转码无关，照旧保留。
      */
-    suspend fun denied(session: Session) = sessionRepository.setPermissions(session.key, PlaybackPermissions.NONE)
+    suspend fun denied(session: Session) = sessionRepository.setPermissions(
+        session.key,
+        PlaybackPermissions.NONE.copy(remoteSubtitles = session.permissions?.remoteSubtitles == true),
+    )
 
     private companion object {
         const val TAG = "TranscodePermission"

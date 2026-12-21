@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
@@ -32,6 +33,7 @@ import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PersonKind
+import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import org.jellyfin.sdk.model.api.UserPolicy
 import org.jellyfin.sdk.model.api.VideoRangeType
@@ -352,5 +354,36 @@ internal fun UserPolicy?.toPlaybackPermissions(): PlaybackPermissions = this?.le
         remux = it.enablePlaybackRemuxing,
         videoTranscoding = it.enableVideoPlaybackTranscoding,
         audioTranscoding = it.enableAudioPlaybackTranscoding,
+        // 服务器只看这一项，管理员也要打开（UserPermissionHandler）
+        remoteSubtitles = it.enableSubtitleManagement,
     )
 } ?: PlaybackPermissions.ALL
+
+/** 搜到的字幕；没有编号的下载不了，跳过。 */
+internal fun RemoteSubtitleInfo.toRemoteSubtitle(): RemoteSubtitle? {
+    val id = id?.takeIf { it.isNotBlank() } ?: return null
+    return RemoteSubtitle(
+        id = id,
+        name = name?.takeIf { it.isNotBlank() } ?: id,
+        provider = providerName,
+        format = format,
+        language = threeLetterIsoLanguageName,
+        author = author,
+        comment = comment,
+        downloadCount = downloadCount,
+        rating = communityRating,
+        isForced = forced == true,
+        isHearingImpaired = hearingImpaired == true,
+        machineTranslated = machineTranslated == true || aiTranslated == true,
+    )
+}
+
+/**
+ * 版本的编号是 32 位十六进制、不带连字符的 Jellyfin 条目编号（多版本时每个版本是一个条目），
+ * 换成 UUID；不是这种格式时返回 null。
+ */
+internal fun jellyfinIdOrNull(id: String): UUID? {
+    val hex = id.replace("-", "")
+    if (hex.length != 32 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    return UUID.fromString("${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}")
+}

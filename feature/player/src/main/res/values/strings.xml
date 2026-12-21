@@ -153,4 +153,28 @@
     <string name="player_error_unknown">Playback error.</string>
     <string name="player_error_code">Error code: %1$s</string>
     <string name="player_group_waiting">Waiting for everyone in the group…</string>
+    <string name="player_subtitle_search_online">Search online subtitles</string>
+    <string name="player_subtitle_search_online_detail">The server downloads them from subtitle sites</string>
+    <string name="player_subtitle_search_title">Online subtitles</string>
+    <string name="player_subtitle_search_language">Language</string>
+    <string name="player_subtitle_searching">Searching…</string>
+    <string name="player_subtitle_search_empty">No subtitles found</string>
+    <string name="player_subtitle_search_empty_detail">Try another language. The server may also have no subtitle plugin set up.</string>
+    <string name="player_subtitle_search_failed">Search failed. Press OK to try again</string>
+    <string name="player_subtitle_downloading">The server is downloading the subtitle…</string>
+    <string name="player_subtitle_waiting">Waiting for the server to add the subtitle…</string>
+    <string name="player_subtitle_download_failed">Download failed</string>
+    <string name="player_subtitle_not_appeared">The subtitle hasn\'t appeared yet</string>
+    <string name="player_subtitle_not_appeared_detail">The server saved it but hasn\'t finished updating this item. It will be in the subtitle list later.</string>
+    <string name="player_subtitle_switch_failed">Couldn\'t switch to the new subtitle</string>
+    <plurals name="player_subtitle_downloads">
+        <item quantity="one">%1$s download</item>
+        <item quantity="other">%1$s downloads</item>
+    </plurals>
+    <string name="player_subtitle_rating">Rating %1$s</string>
+    <string name="player_subtitle_hash_match">Matches this file</string>
+    <string name="player_subtitle_machine_translated">Machine translated</string>
+    <string name="player_subtitle_error_not_allowed">This account isn\'t allowed to manage subtitles.</string>
+    <string name="player_subtitle_error_server">The server couldn\'t search or download subtitles. Check its subtitle plugin settings.</string>
+    <string name="player_subtitle_downloaded">Switched to the downloaded subtitle</string>
 </resources>

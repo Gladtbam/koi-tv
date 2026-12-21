@@ -50,6 +50,7 @@ internal fun SubtitlePanel(
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
+    onSearchOnline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 打开时焦点放在当前字幕上；它不在屏幕上时放在第一行
@@ -110,6 +111,18 @@ internal fun SubtitlePanel(
                 )
             }
         }
+        // 只有账号确实能让服务器管理字幕时才有，读不到权限时也不显示
+        if (state.remoteSubtitlesAllowed) {
+            item(key = "search-online") {
+                TrackListItem(
+                    headline = stringResource(R.string.player_subtitle_search_online),
+                    supporting = stringResource(R.string.player_subtitle_search_online_detail),
+                    selected = false,
+                    onClick = onSearchOnline,
+                    showRadio = false,
+                )
+            }
+        }
     }
 }
 
@@ -155,7 +168,7 @@ private fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequeste
 }
 
 @Composable
-private fun PanelColumn(modifier: Modifier, content: LazyListScope.() -> Unit) {
+internal fun PanelColumn(modifier: Modifier, content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = modifier
             .fillMaxHeight()

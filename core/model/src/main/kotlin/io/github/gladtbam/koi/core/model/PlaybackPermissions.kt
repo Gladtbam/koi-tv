@@ -3,9 +3,9 @@ package io.github.gladtbam.koi.core.model
 import kotlinx.serialization.Serializable
 
 /**
- * 账号让服务器处理播放的三项权限，对应服务器用户设置里的“允许转封装”“允许视频转码”“允许音频转码”。
- *
- * 判断用的是服务器实际的规则（Jellyfin 的 MediaInfoHelper 和 TranscodeManager），见 [allowsServerStream]。
+ * 账号在播放时能请服务器做的事：转封装、转码视频、转码音频三项对应服务器用户设置里的“允许转封装”
+ * “允许视频转码”“允许音频转码”，判断用的是服务器实际的规则（Jellyfin 的 MediaInfoHelper 和
+ * TranscodeManager），见 [allowsServerStream]。另外一项是在线搜索、下载字幕。
  */
 @Serializable
 data class PlaybackPermissions(
@@ -13,8 +13,14 @@ data class PlaybackPermissions(
     val remux: Boolean,
     val videoTranscoding: Boolean,
     val audioTranscoding: Boolean,
+    /**
+     * 让服务器在字幕网站上搜索、下载字幕：Jellyfin 是用户设置里的“允许管理字幕”，Emby 是管理员或“允许管理字幕”。
+     * 只有确实有这项权限时才显示入口，旧版本存下的会话没有这一项，当作没有，下次读权限时补上。
+     */
+    val remoteSubtitles: Boolean = false,
 ) {
     companion object {
+        /** 转封装、转码视频、转码音频都允许；不含 [remoteSubtitles]。 */
         val ALL = PlaybackPermissions(remux = true, videoTranscoding = true, audioTranscoding = true)
         val NONE = PlaybackPermissions(remux = false, videoTranscoding = false, audioTranscoding = false)
     }

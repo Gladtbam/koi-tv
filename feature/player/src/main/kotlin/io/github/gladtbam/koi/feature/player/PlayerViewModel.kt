@@ -31,6 +31,7 @@ import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.audioIn
+import io.github.gladtbam.koi.core.data.closestIn
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitleIn
@@ -57,10 +58,12 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.allowsServerStream
@@ -222,6 +225,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 正在换播放方式（换成转码、转码时换音轨）。 */
     private var switchJob: Job? = null
+
+    /** 在线搜索、下载字幕；换一集时取消。 */
+    private var remoteSubtitleJob: Job? = null
 
     /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
     private var quality: StreamQuality? = null
@@ -542,6 +548,113 @@ class PlayerViewModel @AssistedInject constructor(
         applicationScope.launch { playbackMemory.rememberSecondarySubtitle(session, group, track?.traits()) }
     }
 
+    /** 让服务器按 [language]（三个字母的代码）在字幕网站上搜这一集的字幕。正在下载时不打断。 */
+    fun searchRemoteSubtitles(language: String) {
+        val session = session ?: return
+        val version = version ?: return
+        val itemId = itemId ?: return
+        val ready = _uiState.value as? PlayerUiState.Ready ?: return
+        if (!ready.remoteSubtitlesAllowed) return
+        val phase = ready.remoteSubtitles?.phase
+        if (phase is RemoteSubtitlePhase.Downloading || phase is RemoteSubtitlePhase.Waiting) return
+        remoteSubtitleJob?.cancel()
+        updateReady { it.copy(remoteSubtitles = RemoteSubtitleSearch(language, RemoteSubtitlePhase.Searching)) }
+        remoteSubtitleJob = viewModelScope.launch {
+            val search = when (val result = playbackService.searchRemoteSubtitles(session, itemId, version, language)) {
+                is ServerResult.Success ->
+                    RemoteSubtitleSearch(language, RemoteSubtitlePhase.Done, result.value.sortedForDisplay())
+                is ServerResult.Failure -> {
+                    if (result.error == ServerError.SESSION_EXPIRED) {
+                        expireSession()
+                        return@launch
+                    }
+                    RemoteSubtitleSearch(language, RemoteSubtitlePhase.SearchFailed(result.error))
+                }
+            }
+            updateReady { it.copy(remoteSubtitles = search) }
+        }
+    }
+
+    /**
+     * 让服务器下载 [subtitle] 存成外挂字幕，等它出现在条目里，再从当前位置换上它，并按剧记下。
+     * 服务器存好后要刷新条目，新字幕才出现，所以隔一会儿读一次条目，最多等 [REMOTE_SUBTITLE_WAIT_POLLS] 次。
+     */
+    fun downloadRemoteSubtitle(subtitle: RemoteSubtitle) {
+        val session = session ?: return
+        val version = version ?: return
+        val itemId = itemId ?: return
+        val search = (_uiState.value as? PlayerUiState.Ready)?.remoteSubtitles ?: return
+        if (search.phase.busy) return
+        fun phase(phase: RemoteSubtitlePhase) =
+            updateReady { it.copy(remoteSubtitles = it.remoteSubtitles?.copy(phase = phase)) }
+        remoteSubtitleJob?.cancel()
+        phase(RemoteSubtitlePhase.Downloading(subtitle))
+        remoteSubtitleJob = viewModelScope.launch {
+            val newIndex = when (val result = playbackService.downloadRemoteSubtitle(session, itemId, version, subtitle.id)) {
+                is ServerResult.Success -> result.value
+                is ServerResult.Failure -> {
+                    if (result.error == ServerError.SESSION_EXPIRED) expireSession() else phase(RemoteSubtitlePhase.DownloadFailed(result.error))
+                    return@launch
+                }
+            }
+            playbackPrefetch.forget(session, itemId)
+            phase(RemoteSubtitlePhase.Waiting(subtitle))
+            val found = waitForDownloadedSubtitle(session, itemId, version, newIndex)
+            if (found == null) {
+                phase(RemoteSubtitlePhase.NotAppeared)
+                return@launch
+            }
+            switchToDownloadedSubtitle(found.first, found.second)
+        }
+    }
+
+    private suspend fun waitForDownloadedSubtitle(
+        session: Session,
+        itemId: String,
+        before: MediaVersion,
+        newIndex: Int?,
+    ): Pair<MediaVersion, SubtitleTrack>? {
+        repeat(REMOTE_SUBTITLE_WAIT_POLLS) { attempt ->
+            if (attempt > 0) delay(REMOTE_SUBTITLE_WAIT_INTERVAL_MS)
+            val detail = (libraryService.itemDetail(session, itemId) as? ServerResult.Success)?.value ?: return@repeat
+            val updated = detail.versions.firstOrNull { it.id == before.id } ?: return@repeat
+            downloadedSubtitle(before, updated, newIndex)?.let { return updated to it }
+        }
+        return null
+    }
+
+    /**
+     * 换成多了新字幕的 [updated]，从当前位置换一个播放器接着播，字幕选 [track]。
+     * 序号可能变了：音轨和第二条字幕按特征在新的版本里重新找。
+     */
+    private fun switchToDownloadedSubtitle(updated: MediaVersion, track: SubtitleTrack) {
+        val old = version ?: return
+        val audio = (if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedAudio else wantedAudio)
+        val newAudio = audio?.let { index -> old.audioTracks.firstOrNull { it.index == index } }
+            ?.traits()?.closestIn(updated.audioTracks)?.index ?: audio
+        val newSecondary = currentSecondary()
+            ?.let { index -> old.subtitleTracks.firstOrNull { it.index == index } }
+            ?.traits()?.closestIn(updated.subtitleTracks.filter { it.index != track.index })?.index
+        version = updated
+        updateReady { it.copy(version = updated) }
+        switchSource(
+            audioIndex = newAudio,
+            subtitle = track.index,
+            secondary = newSecondary,
+            onSuccess = {
+                rememberSubtitle(track.index)
+                updateReady { it.copy(remoteSubtitles = null) }
+                showNotice(PlayerNotice.SUBTITLE_DOWNLOADED)
+            },
+            onFailure = { error ->
+                version = old
+                updateReady {
+                    it.copy(version = old, remoteSubtitles = it.remoteSubtitles?.copy(phase = RemoteSubtitlePhase.SwitchFailed(error)))
+                }
+            },
+        )
+    }
+
     /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
     fun uploadDiagnostics(report: String) {
         val session = session ?: return
@@ -645,6 +758,7 @@ class PlayerViewModel @AssistedInject constructor(
         this.carry = carry
         group.beginLoad(target.itemId)
         switchJob?.cancel()
+        remoteSubtitleJob?.cancel()
         _uiState.value = PlayerUiState.Loading
         viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -789,6 +903,7 @@ class PlayerViewModel @AssistedInject constructor(
                 frameRate == null -> FrameRateSwitch.UnknownFrameRate
                 else -> FrameRateSwitch.Pending
             },
+            remoteSubtitlesAllowed = session.permissions?.remoteSubtitles == true,
         )
         if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
         val lowered = autoQuality
@@ -881,18 +996,29 @@ class PlayerViewModel @AssistedInject constructor(
     private fun serverStreamInfo(choice: SourceChoice.Ready): ServerStreamInfo? =
         choice.reason?.let { ServerStreamInfo(choice.source.remux, it) }
 
+    /** 现在显示的字幕；播放器还没读出文件里的轨道时是想要的那条。 */
+    private fun currentSubtitle(): Int? =
+        if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedSubtitle else wantedSubtitle
+
+    private fun currentSecondary(): Int? =
+        if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedSecondarySubtitle else wantedSecondary
+
     /**
-     * 从当前位置换一种方式接着播，音轨换成 [audioIndex]：重新判断能不能直接播放，不能就请服务器转码。
-     * 拿到新地址再换播放器；请求失败时旧的播放器不动，调用 [onFailure]。
+     * 从当前位置换一种方式接着播，音轨换成 [audioIndex]、字幕换成 [subtitle] 和 [secondary]（默认不变）：
+     * 重新判断能不能直接播放，不能就请服务器转码。拿到新地址再换播放器，调用 [onSuccess]；
+     * 请求失败时旧的播放器不动，调用 [onFailure]。
      */
-    private fun switchSource(audioIndex: Int?, onFailure: (ServerError) -> Unit = ::showTranscodeError) {
+    private fun switchSource(
+        audioIndex: Int?,
+        subtitle: Int? = currentSubtitle(),
+        secondary: Int? = currentSecondary(),
+        onSuccess: () -> Unit = {},
+        onFailure: (ServerError) -> Unit = ::showTranscodeError,
+    ) {
         val session = session ?: return
         val version = version ?: return
         val itemId = itemId ?: return
         val position = exoPlayer?.currentPosition ?: target.startPositionMillis
-        val ready = _uiState.value as? PlayerUiState.Ready
-        val subtitle = if (initialTracksApplied) ready?.selectedSubtitle else wantedSubtitle
-        val secondary = if (initialTracksApplied) ready?.selectedSecondarySubtitle else wantedSecondary
         // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
         val carriedFonts = _playback.value?.loadedFonts().orEmpty()
         updateReady { it.copy(isBuffering = true) }
@@ -907,6 +1033,7 @@ class PlayerViewModel @AssistedInject constructor(
                     useSource(result)
                     startPlayer(result.source, itemId, position, carriedFonts)
                     updateReady { it.copy(error = null, serverStream = serverStreamInfo(result)) }
+                    onSuccess()
                 }
                 is SourceChoice.Failed -> {
                     if (result.error == ServerError.SESSION_EXPIRED) {
@@ -1342,6 +1469,10 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 停止调整字幕延迟这么久后才存下。 */
         const val SUBTITLE_DELAY_SAVE_DELAY_MS = 1_000L
+
+        /** 服务器下载好字幕后，隔这么久读一次条目，看新字幕出来没有；一共等约 20 秒。 */
+        const val REMOTE_SUBTITLE_WAIT_INTERVAL_MS = 2_000L
+        const val REMOTE_SUBTITLE_WAIT_POLLS = 11
         const val HTTP_UNAUTHORIZED = 401
     }
 }

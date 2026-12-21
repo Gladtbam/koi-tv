@@ -83,6 +83,9 @@ enum class ServerError {
     /** 这种服务器没有这项功能，比如 Emby 不能由客户端上传日志。 */
     NOT_SUPPORTED,
 
+    /** 账号没有这项权限，服务器拒绝了（HTTP 403），比如没有“允许管理字幕”时搜索在线字幕。 */
+    NOT_ALLOWED,
+
     UNKNOWN,
 }
 

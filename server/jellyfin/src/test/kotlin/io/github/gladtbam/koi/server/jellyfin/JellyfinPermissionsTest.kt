@@ -38,8 +38,21 @@ class JellyfinPermissionsTest {
     }
 
     @Test
+    fun `管理字幕的权限只看允许管理字幕这一项`() {
+        fun policy(enabled: Boolean) = json.decodeFromString(
+            UserPolicy.serializer(),
+            """{$REQUIRED,"EnablePlaybackRemuxing":true,"EnableVideoPlaybackTranscoding":true,""" +
+                """"EnableAudioPlaybackTranscoding":true,"EnableSubtitleManagement":$enabled}""",
+        )
+        assertEquals(true, policy(true).toPlaybackPermissions().remoteSubtitles)
+        assertEquals(false, policy(false).toPlaybackPermissions().remoteSubtitles)
+    }
+
+    @Test
     fun `没有策略时当作都允许`() {
         val policy: UserPolicy? = null
         assertEquals(PlaybackPermissions.ALL, policy.toPlaybackPermissions())
+        // 管理字幕不在“都允许”里，读不到就不显示入口
+        assertEquals(false, policy.toPlaybackPermissions().remoteSubtitles)
     }
 }

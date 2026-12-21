@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -131,6 +132,42 @@ internal class JellyfinPlaybackService @Inject constructor(
                 if (e.status == HTTP_NOT_FOUND) ServerResult.Success(emptyList()) else throw e
             }
         }
+
+    override suspend fun searchRemoteSubtitles(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        language: String,
+    ): ServerResult<List<RemoteSubtitle>> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        forbiddenAsNotAllowed {
+            val results = api.subtitleApi.searchRemoteSubtitles(itemId = subtitleTarget(itemId, version), language = language).content
+            ServerResult.Success(results.mapNotNull { it.toRemoteSubtitle() })
+        }
+    }
+
+    override suspend fun downloadRemoteSubtitle(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        subtitleId: String,
+    ): ServerResult<Int?> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        forbiddenAsNotAllowed {
+            // 存好后服务器排队刷新条目，新字幕稍后才出现在条目里；不告诉新字幕的序号
+            api.subtitleApi.downloadRemoteSubtitles(itemId = subtitleTarget(itemId, version), subtitleId = subtitleId)
+            ServerResult.Success(null)
+        }
+    }
+
+    /** 多版本时每个版本是一个条目，字幕存到这个版本的文件旁边。 */
+    private fun subtitleTarget(itemId: String, version: MediaVersion): UUID =
+        jellyfinIdOrNull(version.id) ?: UUID.fromString(itemId)
+
+    /** 账号没有“允许管理字幕”时服务器返回 403。 */
+    private inline fun <T> forbiddenAsNotAllowed(block: () -> ServerResult<T>): ServerResult<T> = try {
+        block()
+    } catch (e: InvalidStatusException) {
+        if (e.status == HTTP_FORBIDDEN) ServerResult.Failure(ServerError.NOT_ALLOWED) else throw e
+    }
 
     override suspend fun trickplayTile(
         session: Session,

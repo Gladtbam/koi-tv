@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -85,6 +86,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -191,6 +193,8 @@ fun PlayerScreen(
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onSelectSecondarySubtitle = viewModel::selectSecondarySubtitle,
                             onSubtitleDelayChange = viewModel::setSubtitleDelay,
+                            onSearchSubtitles = viewModel::searchRemoteSubtitles,
+                            onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
                             onRetry = viewModel::retry,
                             onPlayNext = viewModel::playNext,
@@ -438,6 +442,8 @@ private fun BoxScope.PlaybackContent(
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: (Long) -> Unit,
+    onSearchSubtitles: (String) -> Unit,
+    onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
     onRetry: () -> Unit,
     onPlayNext: () -> Unit,
@@ -458,6 +464,7 @@ private fun BoxScope.PlaybackContent(
     // 右侧面板：字幕、音轨、画质，或者章节；同时只开一个
     var panel by remember { mutableStateOf<SidePanel?>(null) }
     val panelVisible = panel != null
+    val locale = LocalConfiguration.current.locales[0]
     // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
     val canPickQuality = state.qualityOptions.size > 1
     LaunchedEffect(canPickQuality) {
@@ -689,7 +696,7 @@ private fun BoxScope.PlaybackContent(
     fun onBack() {
         when {
             state.error != null || showingUpNext -> onExit()
-            panelVisible -> panel = null
+            panelVisible -> panel = panel?.parent
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
             controlsVisible -> controlsVisible = false
@@ -790,6 +797,26 @@ private fun BoxScope.PlaybackContent(
                     onSelectSubtitle = onSelectSubtitle,
                     onSelectSecondarySubtitle = onSelectSecondarySubtitle,
                     onSubtitleDelayChange = onSubtitleDelayChange,
+                    onSearchOnline = {
+                        // 第一次打开按界面语言搜；搜过的话保留上次的结果
+                        if (state.remoteSubtitles == null) onSearchSubtitles(SubtitleSearchLanguages.default(locale))
+                        panel = SidePanel.SubtitleSearch
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.SubtitleSearch -> SubtitleSearchPanel(
+                    search = state.remoteSubtitles,
+                    onPickLanguage = { panel = SidePanel.SubtitleLanguages },
+                    onRetry = { onSearchSubtitles(state.remoteSubtitles?.language ?: SubtitleSearchLanguages.default(locale)) },
+                    onDownload = onDownloadSubtitle,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.SubtitleLanguages -> SubtitleLanguagePanel(
+                    selected = state.remoteSubtitles?.language,
+                    onSelect = {
+                        onSearchSubtitles(it)
+                        panel = SidePanel.SubtitleSearch
+                    },
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 SidePanel.Audio -> AudioPanel(
@@ -857,8 +884,27 @@ private fun BoxScope.PlaybackContent(
     }
 }
 
-/** 播放页右侧的面板。 */
-private enum class SidePanel { Subtitles, Audio, Quality, Chapters }
+/** 播放页右侧的面板。[parent] 是按返回键回到的面板，null 表示收起。 */
+private enum class SidePanel {
+    Subtitles,
+    Audio,
+    Quality,
+    Chapters,
+
+    /** 在线字幕，从字幕面板进入。 */
+    SubtitleSearch,
+
+    /** 在线字幕的搜索语言。 */
+    SubtitleLanguages,
+    ;
+
+    val parent: SidePanel?
+        get() = when (this) {
+            SubtitleSearch -> Subtitles
+            SubtitleLanguages -> SubtitleSearch
+            else -> null
+        }
+}
 
 /** 按键直接换了字幕、音轨或者调了字幕时间。[serial] 每次都不同，连按时提示重新计时。 */
 private sealed interface KeyFeedback {
@@ -969,6 +1015,7 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     )
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
+    PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
 }
 
 @Composable

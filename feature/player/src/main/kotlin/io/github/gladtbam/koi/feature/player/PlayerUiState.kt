@@ -75,6 +75,10 @@ sealed interface PlayerUiState {
         val autoQuality: Boolean = false,
         /** 顶部的提示（比如按频道键没切成上一集、下一集），过一会儿自己消失。 */
         val notice: PlayerNotice? = null,
+        /** 账号能让服务器在线搜索、下载字幕，字幕面板里显示入口；读不到权限时为 false。 */
+        val remoteSubtitlesAllowed: Boolean = false,
+        /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
+        val remoteSubtitles: RemoteSubtitleSearch? = null,
     ) : PlayerUiState
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
@@ -262,6 +266,9 @@ enum class PlayerNotice {
 
     /** 本机软解跟不上，服务器也帮不上，接着在本机播。 */
     SLOW_DECODING,
+
+    /** 在线搜到的字幕下载好了，已经换上。 */
+    SUBTITLE_DOWNLOADED,
 }
 
 /** 手机发来的消息，显示 [durationMillis] 后消失。 */

@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -11,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -202,6 +204,53 @@ class EmbyPlaybackTest {
         assertEquals(PlaybackPermissions.ALL, unknown.policy.toPlaybackPermissions())
         val noPolicy = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1"}""")
         assertEquals(PlaybackPermissions.ALL, noPolicy.policy.toPlaybackPermissions())
+    }
+
+    @Test
+    fun `管理员或者允许管理字幕时才能在线搜索字幕`() {
+        fun policy(body: String) = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1","Policy":{$body}}""")
+            .policy.toPlaybackPermissions().remoteSubtitles
+        assertEquals(true, policy(""""IsAdministrator":true,"EnableSubtitleManagement":false"""))
+        assertEquals(true, policy(""""IsAdministrator":false,"EnableSubtitleManagement":true"""))
+        assertEquals(false, policy(""""IsAdministrator":false,"EnableSubtitleManagement":false"""))
+        assertEquals(false, policy(""))
+        val noPolicy = EmbyJson.decodeFromString(UserDto.serializer(), """{"Id":"u1"}""")
+        assertEquals(false, noPolicy.policy.toPlaybackPermissions().remoteSubtitles)
+    }
+
+    @Test
+    fun `搜到的字幕换成 Koi 的模型，下载结果里有新字幕的序号`() {
+        val results = EmbyJson.decodeFromString(
+            ListSerializer(RemoteSubtitleInfoDto.serializer()),
+            """
+            [
+              {"ThreeLetterISOLanguageName":"chi","Id":"os-42","ProviderName":"Open Subtitles","Name":"异国日记 01.ass",
+               "Format":"ass","Author":"字幕组","Comment":"","DateCreated":"2025-01-01T00:00:00.0000000Z",
+               "CommunityRating":7.5,"DownloadCount":88,"IsHashMatch":true,"IsForced":false,"IsHearingImpaired":false,
+               "Language":"zh"},
+              {"Name":"没有编号"}
+            ]
+            """.trimIndent(),
+        )
+        assertEquals(
+            listOf(
+                RemoteSubtitle(
+                    id = "os-42",
+                    name = "异国日记 01.ass",
+                    provider = "Open Subtitles",
+                    format = "ass",
+                    language = "chi",
+                    author = "字幕组",
+                    comment = "",
+                    downloadCount = 88,
+                    rating = 7.5f,
+                    hashMatch = true,
+                ),
+            ),
+            results.mapNotNull { it.toRemoteSubtitle() },
+        )
+        assertEquals(7, EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), """{"NewIndex":7}""").newIndex)
+        assertEquals(null, EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), "{}").newIndex)
     }
 
     @Test

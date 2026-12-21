@@ -21,6 +21,9 @@ interface PlaybackPrefetch {
 
     /** 刚在详情页读到的 [itemId] 的详情，播放页直接用；超过 [DefaultPlaybackPrefetch.RECENT_MS] 或没读过时为 null。 */
     fun recentDetail(session: Session, itemId: String): ItemDetail?
+
+    /** 播放页改了 [itemId]（比如下载了字幕），记下的详情过时了，丢掉。 */
+    fun forget(session: Session, itemId: String) {}
 }
 
 @Singleton
@@ -60,6 +63,10 @@ internal class DefaultPlaybackPrefetch(
             delay(MEASURE_DELAY_MS)
             bandwidthEstimator.estimate(session)
         }
+    }
+
+    override fun forget(session: Session, itemId: String) {
+        synchronized(recent) { recent.removeAll { it.account == session.key && it.detail.item.id == itemId } }
     }
 
     override fun recentDetail(session: Session, itemId: String): ItemDetail? = synchronized(recent) {

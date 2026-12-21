@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
@@ -21,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.ListSerializer
 
 /** Emby 用 -1 表示关闭字幕。 */
 private const val SUBTITLES_OFF = -1
@@ -111,6 +113,52 @@ internal class EmbyPlaybackService @Inject constructor(
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
         ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
+    override suspend fun searchRemoteSubtitles(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        language: String,
+    ): ServerResult<List<RemoteSubtitle>> = callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
+        forbiddenAsNotAllowed {
+            val body = http.get(
+                session.server.baseUrl,
+                "/Items/${encode(itemId)}/RemoteSearch/Subtitles/${encode(language)}",
+                session.accessToken,
+                query = mapOf("MediaSourceId" to version.id),
+            )
+            val results = EmbyJson.decodeFromString(ListSerializer(RemoteSubtitleInfoDto.serializer()), body)
+            ServerResult.Success(results.mapNotNull { it.toRemoteSubtitle() })
+        }
+    }
+
+    override suspend fun downloadRemoteSubtitle(
+        session: Session,
+        itemId: String,
+        version: MediaVersion,
+        subtitleId: String,
+    ): ServerResult<Int?> = callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
+        forbiddenAsNotAllowed {
+            val body = http.post(
+                session.server.baseUrl,
+                "/Items/${encode(itemId)}/RemoteSearch/Subtitles/${encode(subtitleId)}",
+                session.accessToken,
+                body = null,
+                query = mapOf("MediaSourceId" to version.id),
+            )
+            // 旧版本可能什么都不返回
+            val index = body.takeIf { it.isNotBlank() }
+                ?.let { EmbyJson.decodeFromString(SubtitleDownloadResultDto.serializer(), it).newIndex }
+            ServerResult.Success(index)
+        }
+    }
+
+    /** 账号没有管理字幕的权限时服务器返回 403。 */
+    private inline fun <T> forbiddenAsNotAllowed(block: () -> ServerResult<T>): ServerResult<T> = try {
+        block()
+    } catch (e: EmbyStatusException) {
+        if (e.status == HTTP_FORBIDDEN) ServerResult.Failure(ServerError.NOT_ALLOWED) else throw e
+    }
+
     override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = callEmby(TAG) {
         val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}", session.accessToken)
         ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy.toPlaybackPermissions())
@@ -166,6 +214,7 @@ internal class EmbyPlaybackService @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyPlaybackService"
+        const val HTTP_FORBIDDEN = 403
     }
 }
 

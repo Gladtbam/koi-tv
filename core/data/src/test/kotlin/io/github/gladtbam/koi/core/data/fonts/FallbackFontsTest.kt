@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -55,6 +56,18 @@ class FallbackFontsTest {
         override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> = error("没用到")
         override suspend fun trickplayTile(session: Session, itemId: String, mediaSourceId: String, width: Int, index: Int) =
             error("没用到")
+        override suspend fun searchRemoteSubtitles(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            language: String,
+        ): ServerResult<List<RemoteSubtitle>> = error("没用到")
+        override suspend fun downloadRemoteSubtitle(
+            session: Session,
+            itemId: String,
+            version: MediaVersion,
+            subtitleId: String,
+        ): ServerResult<Int?> = error("没用到")
         override suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
     }

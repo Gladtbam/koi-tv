@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -42,12 +43,14 @@ internal data class AuthenticationResultDto(
 @Serializable
 internal data class UserDto(val id: String? = null, val name: String? = null, val policy: UserPolicyDto? = null)
 
-/** 只取用到的权限；没写的当作允许，真不允许时服务器会拒绝。 */
+/** 只取用到的权限；转码几项没写的当作允许，真不允许时服务器会拒绝。管理字幕没写的当作没有，不显示入口。 */
 @Serializable
 internal data class UserPolicyDto(
     val enablePlaybackRemuxing: Boolean = true,
     val enableVideoPlaybackTranscoding: Boolean = true,
     val enableAudioPlaybackTranscoding: Boolean = true,
+    val isAdministrator: Boolean = false,
+    val enableSubtitleManagement: Boolean = false,
 )
 
 /** 没有 Policy 时当作都允许。 */
@@ -56,8 +59,49 @@ internal fun UserPolicyDto?.toPlaybackPermissions(): PlaybackPermissions = this?
         remux = it.enablePlaybackRemuxing,
         videoTranscoding = it.enableVideoPlaybackTranscoding,
         audioTranscoding = it.enableAudioPlaybackTranscoding,
+        remoteSubtitles = it.isAdministrator || it.enableSubtitleManagement,
     )
 } ?: PlaybackPermissions.ALL
+
+/** 字幕网站上搜到的一条字幕（Emby 的 RemoteSubtitleInfo）。 */
+@Serializable
+internal data class RemoteSubtitleInfoDto(
+    val id: String? = null,
+    val name: String? = null,
+    val providerName: String? = null,
+    val format: String? = null,
+    val threeLetterISOLanguageName: String? = null,
+    val author: String? = null,
+    val comment: String? = null,
+    val communityRating: Float? = null,
+    val downloadCount: Int? = null,
+    val isHashMatch: Boolean = false,
+    val isForced: Boolean = false,
+    val isHearingImpaired: Boolean = false,
+)
+
+/** 没有编号的下载不了，跳过。 */
+internal fun RemoteSubtitleInfoDto.toRemoteSubtitle(): RemoteSubtitle? {
+    val id = id?.takeIf { it.isNotBlank() } ?: return null
+    return RemoteSubtitle(
+        id = id,
+        name = name?.takeIf { it.isNotBlank() } ?: id,
+        provider = providerName,
+        format = format,
+        language = threeLetterISOLanguageName,
+        author = author,
+        comment = comment,
+        downloadCount = downloadCount,
+        rating = communityRating,
+        hashMatch = isHashMatch,
+        isForced = isForced,
+        isHearingImpaired = isHearingImpaired,
+    )
+}
+
+/** 下载字幕的结果：新字幕在版本里的序号。 */
+@Serializable
+internal data class SubtitleDownloadResultDto(val newIndex: Int? = null)
 
 /** 局域网发现时服务器的回复。 */
 @Serializable
