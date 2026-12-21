@@ -111,7 +111,7 @@ android {
     defaultConfig {
         applicationId = "io.github.gladtbam.koi"
         // 发版只改 versionName，versionCode 由它算出，见文件末尾的 versionCodeOf
-        versionName = "0.8.0"
+        versionName = "0.10.0"
         versionCode = versionCodeOf(versionName!!)
 
         // 构建时的提交号写进清单，设置页和播放诊断报告的版本里显示，检查更新时用来区分测试版。
