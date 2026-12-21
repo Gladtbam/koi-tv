@@ -135,10 +135,14 @@ fun <T> ChoicePanel(
         // 选项可能是后来才读出来的，焦点所在的那一项也可能被换掉（比如加入组以后只剩“离开”）：
         // 选项变了、面板里又没有焦点时，再把焦点放上去
         var listHasFocus by remember { mutableStateOf(false) }
+        var initialFocusPlaced by remember { mutableStateOf(false) }
         LaunchedEffect(options) {
             // 等一帧，新选项排好版、焦点变化也传过来了再看
             withFrameNanos { }
-            if (!listHasFocus) firstFocus.tryRequestFocus()
+            // 刚打开时对话框会自己把焦点给第一项，这时也要挪到选中的那一项上
+            if (!initialFocusPlaced || !listHasFocus) {
+                if (firstFocus.tryRequestFocus()) initialFocusPlaced = true
+            }
         }
         val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
