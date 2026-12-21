@@ -22,6 +22,8 @@
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
     <string name="settings_auto_play_next">Auto-play next episode</string>
     <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
+    <string name="settings_night_mode">Night mode</string>
+    <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">Koi knows whether this device can decode HDR, but not whether the TV supports it. If HDR videos look washed out, have the server convert them to SDR</string>
@@ -268,6 +270,7 @@
     <string name="remote_action_quality_panel">Quality panel</string>
     <string name="remote_action_speed_panel">Speed panel</string>
     <string name="remote_action_sleep_timer_panel">Sleep timer panel</string>
+    <string name="remote_action_toggle_night_mode">Toggle night mode</string>
     <string name="remote_action_chapter_panel">Show chapters</string>
     <string name="remote_action_playback_info">Playback info</string>
     <string name="remote_action_next_subtitle">Next subtitle</string>

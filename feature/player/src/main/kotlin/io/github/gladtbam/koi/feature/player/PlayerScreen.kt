@@ -106,6 +106,7 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.player.engine.AudioDecoding
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import io.github.gladtbam.koi.player.engine.SubtitleLayouts
@@ -203,6 +204,7 @@ fun PlayerScreen(
                             onSelectSpeed = viewModel::setPlaybackSpeed,
                             onSelectSleepTimer = viewModel::setSleepTimer,
                             onDismissSleepPrompt = viewModel::dismissSleepPrompt,
+                            onNightModeChange = viewModel::setNightMode,
                             onRetry = viewModel::retry,
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
@@ -455,6 +457,7 @@ private fun BoxScope.PlaybackContent(
     onSelectSpeed: (Float) -> Unit,
     onSelectSleepTimer: (SleepTimerOption) -> Unit,
     onDismissSleepPrompt: () -> Unit,
+    onNightModeChange: (Boolean) -> Unit,
     onRetry: () -> Unit,
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
@@ -624,6 +627,11 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
             RemoteAction.SPEED_PANEL -> if (first) openPanel(SidePanel.Speed)
             RemoteAction.SLEEP_TIMER_PANEL -> if (first) openPanel(SidePanel.SleepTimer)
+            RemoteAction.TOGGLE_NIGHT_MODE -> if (first) {
+                val enabled = !state.nightMode
+                onNightModeChange(enabled)
+                showFeedback { KeyFeedback.NightMode(enabled, it) }
+            }
             RemoteAction.CHAPTER_PANEL -> if (first) {
                 panel = null
                 infoVisible = false
@@ -920,6 +928,11 @@ private fun BoxScope.PlaybackContent(
                 SidePanel.Audio -> AudioPanel(
                     state = state,
                     onSelect = onSelectAudio,
+                    onNightModeChange = onNightModeChange,
+                    // 打开面板时看一眼当前音轨是不是直通给功放的
+                    passthrough = remember(state.selectedAudio) {
+                        diagnostics.snapshot().audio?.decoding is AudioDecoding.Passthrough
+                    },
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 SidePanel.Quality -> QualityPanel(
@@ -1015,6 +1028,8 @@ private sealed interface KeyFeedback {
     data class Audio(val index: Int, override val serial: Int) : KeyFeedback
 
     data class SubtitleDelay(override val serial: Int) : KeyFeedback
+
+    data class NightMode(val enabled: Boolean, override val serial: Int) : KeyFeedback
 }
 
 @Composable
@@ -1037,6 +1052,7 @@ private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): 
         R.string.player_key_subtitle_delay,
         stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
     )
+    is KeyFeedback.NightMode -> stringResource(if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off)
 }
 
 /** 进入片头、片尾等片段时右下角的半透明小提示，按确认键跳过。 */

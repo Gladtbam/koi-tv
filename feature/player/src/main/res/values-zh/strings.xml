@@ -47,6 +47,11 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
+    <string name="player_night_mode">夜间模式</string>
+    <string name="player_night_mode_hint">压低响的、抬高轻的，小音量也听得清对白</string>
+    <string name="player_night_mode_passthrough">这条音轨直接交给功放，夜间模式不起作用，请在功放上开启</string>
+    <string name="player_key_night_mode_on">夜间模式：开</string>
+    <string name="player_key_night_mode_off">夜间模式：关</string>
     <string name="player_sleep_timer">睡眠定时</string>
     <string name="player_sleep_off">关闭</string>
     <string name="player_sleep_end_of_episode">本集结束</string>

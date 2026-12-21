@@ -65,6 +65,8 @@ sealed interface PlayerUiState {
         val subtitleDelayMillis: Long = 0,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
+        /** 夜间模式开着，见设置里的同名开关。 */
+        val nightMode: Boolean = false,
         /** 睡眠定时；没定时为 null。 */
         val sleepTimer: SleepTimer? = null,
         /** 睡眠定时快到了：还有几秒停止，按任意键取消；没在提示时为 null。 */

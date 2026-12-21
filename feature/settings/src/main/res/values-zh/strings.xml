@@ -19,6 +19,8 @@
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
     <string name="settings_auto_play_next">自动播放下一集</string>
     <string name="settings_auto_play_next_detail">一集播完后直接播放下一集；关闭后播完即退出播放</string>
+    <string name="settings_night_mode">夜间模式</string>
+    <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_hdr_video">HDR 视频</string>
     <string name="settings_hdr_video_detail">Koi 能判断设备能否解码 HDR，但不知道电视是否支持。HDR 视频画面发灰时，可以改为交给服务器转为 SDR</string>
@@ -261,6 +263,7 @@
     <string name="remote_action_quality_panel">画质面板</string>
     <string name="remote_action_speed_panel">播放速度面板</string>
     <string name="remote_action_sleep_timer_panel">睡眠定时面板</string>
+    <string name="remote_action_toggle_night_mode">开关夜间模式</string>
     <string name="remote_action_chapter_panel">显示章节</string>
     <string name="remote_action_playback_info">播放信息</string>
     <string name="remote_action_next_subtitle">切换字幕</string>

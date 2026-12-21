@@ -42,6 +42,8 @@ data class PlaybackSettings(
     val remoteLongPressBindings: Map<Int, String> = emptyMap(),
     /** 剧集播完后马上播下一集；关掉时播完就退出播放。 */
     val autoPlayNext: Boolean = true,
+    /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
+    val nightMode: Boolean = false,
 )
 
 /**
@@ -78,6 +80,8 @@ interface PlaybackSettingsRepository {
     suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction)
 
     suspend fun setAutoPlayNext(enabled: Boolean)
+
+    suspend fun setNightMode(enabled: Boolean)
 
     /** 遥控器按键全部恢复默认。 */
     suspend fun resetRemoteKeys()
@@ -131,6 +135,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setAutoPlayNext(enabled: Boolean) {
         dataStore.updateData { it.copy(autoPlayNext = enabled) }
+    }
+
+    override suspend fun setNightMode(enabled: Boolean) {
+        dataStore.updateData { it.copy(nightMode = enabled) }
     }
 
     override suspend fun resetRemoteKeys() {

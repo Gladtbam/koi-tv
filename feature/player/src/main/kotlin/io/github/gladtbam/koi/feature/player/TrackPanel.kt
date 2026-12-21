@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -131,6 +132,9 @@ internal fun SubtitlePanel(
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
+    onNightModeChange: (Boolean) -> Unit,
+    /** 当前音轨直通给功放，夜间模式对它不起作用。 */
+    passthrough: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val selectedFocus = remember { FocusRequester() }
@@ -155,7 +159,27 @@ internal fun AudioPanel(
                     .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier),
             )
         }
+        item(key = "night-mode") { NightModeItem(state.nightMode, passthrough, onNightModeChange) }
     }
+}
+
+/** 夜间模式的开关，按确认键切换，改了马上生效，也记进设置。 */
+@Composable
+private fun NightModeItem(enabled: Boolean, passthrough: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        selected = false,
+        onClick = { onChange(!enabled) },
+        headlineContent = {
+            Text(stringResource(R.string.player_night_mode), style = LocalTextStyle.current.withoutShadowOnDarkContent())
+        },
+        supportingContent = {
+            Text(
+                stringResource(if (passthrough) R.string.player_night_mode_passthrough else R.string.player_night_mode_hint),
+                style = LocalTextStyle.current.withoutShadowOnDarkContent(),
+            )
+        },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
+    )
 }
 
 /** 打开面板时焦点放在当前选中的一项；它不在屏幕上时放在第一项。 */

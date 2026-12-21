@@ -126,6 +126,7 @@ fun SettingsScreen(
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
+        onNightModeChange = viewModel::setNightMode,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
@@ -155,6 +156,7 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
+    onNightModeChange: (Boolean) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
@@ -258,6 +260,18 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_auto_play_next)) },
                     supportingContent = { Text(stringResource(R.string.settings_auto_play_next_detail)) },
                     trailingContent = { Switch(checked = uiState.autoPlayNext, onCheckedChange = null) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onNightModeChange(!uiState.nightMode) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "nightMode"),
+                    headlineContent = { Text(stringResource(R.string.settings_night_mode)) },
+                    supportingContent = { Text(stringResource(R.string.settings_night_mode_detail)) },
+                    trailingContent = { Switch(checked = uiState.nightMode, onCheckedChange = null) },
                 )
             }
             item {
@@ -611,6 +625,7 @@ private fun SettingsPreview() {
             onSignOut = {},
             onAutoFrameRateChange = {},
             onAutoPlayNextChange = {},
+            onNightModeChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},

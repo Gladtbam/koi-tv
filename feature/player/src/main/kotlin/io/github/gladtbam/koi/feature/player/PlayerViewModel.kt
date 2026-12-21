@@ -96,6 +96,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -190,6 +191,9 @@ class PlayerViewModel @AssistedInject constructor(
      * 跟着一起看的组时固定为 1。
      */
     private var playbackSpeed = 1f
+
+    /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
+    private var nightMode = false
 
     /** 睡眠定时，这次观看内有效，换集也不变；到时间前 [SleepTimers.PROMPT_SECONDS] 秒提示。 */
     private var sleepTimer: SleepTimer? = null
@@ -364,6 +368,13 @@ class PlayerViewModel @AssistedInject constructor(
     val groupWaiting: StateFlow<Boolean> = group.waiting
 
     init {
+        viewModelScope.launch {
+            playbackSettings.settings.map { it.nightMode }.distinctUntilChanged().collect { enabled ->
+                nightMode = enabled
+                _playback.value?.nightMode = enabled
+                updateReady { it.copy(nightMode = enabled) }
+            }
+        }
         group.attach()
         load(request, carry = null)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
@@ -578,6 +589,11 @@ class PlayerViewModel @AssistedInject constructor(
         sleepJob = null
         endedJob?.cancel()
         _uiState.value = PlayerUiState.Finished
+    }
+
+    /** 开关夜间模式，记进设置，以后播放都按它。 */
+    fun setNightMode(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setNightMode(enabled) }
     }
 
     /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
@@ -987,6 +1003,7 @@ class PlayerViewModel @AssistedInject constructor(
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
+            nightMode = nightMode,
             sleepTimer = sleepTimer,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
@@ -1295,6 +1312,7 @@ class PlayerViewModel @AssistedInject constructor(
         )
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
+        playback.nightMode = nightMode
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
         val player = playback.player

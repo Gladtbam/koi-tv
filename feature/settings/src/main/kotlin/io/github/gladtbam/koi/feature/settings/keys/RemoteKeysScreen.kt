@@ -340,6 +340,7 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.QUALITY_PANEL -> R.string.remote_action_quality_panel
     RemoteAction.SPEED_PANEL -> R.string.remote_action_speed_panel
     RemoteAction.SLEEP_TIMER_PANEL -> R.string.remote_action_sleep_timer_panel
+    RemoteAction.TOGGLE_NIGHT_MODE -> R.string.remote_action_toggle_night_mode
     RemoteAction.CHAPTER_PANEL -> R.string.remote_action_chapter_panel
     RemoteAction.PLAYBACK_INFO -> R.string.remote_action_playback_info
     RemoteAction.NEXT_SUBTITLE -> R.string.remote_action_next_subtitle

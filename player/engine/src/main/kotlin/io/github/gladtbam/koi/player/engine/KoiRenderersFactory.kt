@@ -8,6 +8,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
@@ -28,6 +29,8 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  *
  * 变速播放时 [passthroughAllowed] 为 false，压缩音频不再直通，改用 FFmpeg 解码，见 [KoiPlayback.playbackSpeed]。
  *
+ * 解码出来的 PCM 在送去输出前经过 [nightMode]（夜间模式，关着时不改动声音）。
+ *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  * 字幕渲染器有两个：第二个显示第二条字幕，输出交给 [secondaryOutput]，见 [KoiTrackSelector]。
  */
@@ -37,6 +40,7 @@ internal class KoiRenderersFactory(
     private val subtitleDelay: SubtitleDelay,
     private val secondaryOutput: TextOutput,
     private val passthroughAllowed: () -> Boolean = { true },
+    private val nightMode: NightModeAudioProcessor = NightModeAudioProcessor(),
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
@@ -70,6 +74,17 @@ internal class KoiRenderersFactory(
             debugExtraDecodeMs,
         )
     }
+
+    // 和父类一样建 DefaultAudioSink，再加上夜间模式
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioOutputPlaybackParameters: Boolean,
+    ): AudioSink = DefaultAudioSink.Builder(context)
+        .setEnableFloatOutput(enableFloatOutput)
+        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+        .setAudioProcessors(arrayOf(nightMode))
+        .build()
 
     override fun buildAudioRenderers(
         context: Context,

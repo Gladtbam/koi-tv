@@ -46,6 +46,8 @@ data class SettingsUiState(
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
     /** 剧集播完后马上播下一集。 */
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
+    /** 夜间模式，播放页的音轨面板里也能开关。 */
+    val nightMode: Boolean = PlaybackSettings().nightMode,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
     val lowerQualityOnSlowNetwork: Boolean = PlaybackSettings().lowerQualityOnSlowNetwork,
@@ -103,6 +105,7 @@ class SettingsViewModel @Inject constructor(
             signingOut = signingOut,
             autoFrameRate = settings.autoFrameRate,
             autoPlayNext = settings.autoPlayNext,
+            nightMode = settings.nightMode,
             defaultQuality = settings.defaultQuality,
             lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
@@ -157,6 +160,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoPlayNext(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoPlayNext(enabled) }
+    }
+
+    fun setNightMode(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setNightMode(enabled) }
     }
 
     fun setLowerQualityOnSlowNetwork(enabled: Boolean) {

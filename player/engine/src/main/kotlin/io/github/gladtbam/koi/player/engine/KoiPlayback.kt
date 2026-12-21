@@ -27,6 +27,7 @@ class KoiPlayback internal constructor(
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
     private val speedControl: PlaybackSpeedControl,
+    private val nightModeProcessor: NightModeAudioProcessor,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -116,6 +117,16 @@ class KoiPlayback internal constructor(
     var playbackSpeed: Float
         get() = speedControl.requested
         set(value) = speedControl.set(value)
+
+    /**
+     * 夜间模式：压低响的、抬高轻的，音量起伏变小。马上生效，几十毫秒内渐变过去。
+     * 只对本机解码的音频有效，直通给功放的杜比、DTS 不受影响。
+     */
+    var nightMode: Boolean
+        get() = nightModeProcessor.enabled
+        set(value) {
+            nightModeProcessor.enabled = value
+        }
 
     /**
      * 交给过 libass 的字体（片子里的附件，或者转码时下载的），同一个片子换播放器时交给 [KoiPlayerFactory.create]，

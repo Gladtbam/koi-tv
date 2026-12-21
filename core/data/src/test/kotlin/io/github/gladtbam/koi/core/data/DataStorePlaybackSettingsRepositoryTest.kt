@@ -41,6 +41,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         repository.setRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL)
         repository.setRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL)
         repository.setAutoPlayNext(false)
+        repository.setNightMode(true)
         first.cancelAndJoin()
 
         val second = Job()
@@ -50,6 +51,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         val savedLong = reopened.settings.first().remoteLongPressBindings
         assertEquals(RemoteAction.QUALITY_PANEL, RemoteKeyBindings.resolveLongPress(saved, savedLong)[android.view.KeyEvent.KEYCODE_DPAD_UP])
         assertEquals(false, reopened.settings.first().autoPlayNext)
+        assertEquals(true, reopened.settings.first().nightMode)
         reopened.resetRemoteKeys()
         assertTrue(reopened.settings.first().remoteKeyBindings.isEmpty())
         assertTrue(reopened.settings.first().remoteLongPressBindings.isEmpty())

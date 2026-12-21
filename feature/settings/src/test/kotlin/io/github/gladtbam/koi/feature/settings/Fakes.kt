@@ -131,6 +131,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(autoPlayNext = enabled)
     }
 
+    override suspend fun setNightMode(enabled: Boolean) {
+        state.value = state.value.copy(nightMode = enabled)
+    }
+
     override suspend fun resetRemoteKeys() {
         state.value = state.value.copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap())
     }

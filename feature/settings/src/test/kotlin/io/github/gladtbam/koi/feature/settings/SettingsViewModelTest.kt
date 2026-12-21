@@ -35,6 +35,15 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `夜间模式默认关着，打开后保存下来`() {
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertFalse(viewModel.uiState.value.nightMode)
+        viewModel.setNightMode(true)
+        assertTrue(playbackSettings.current.nightMode)
+        assertTrue(viewModel.uiState.value.nightMode)
+    }
+
+    @Test
     fun `显示记下了几类软解跟不上的视频，可以清除`() = runTest {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
         assertEquals(0, viewModel.uiState.value.slowDecodingRecords)

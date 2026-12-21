@@ -44,6 +44,9 @@ enum class RemoteAction {
     NEXT_AUDIO,
     SUBTITLE_EARLIER,
     SUBTITLE_LATER,
+
+    /** 打开或关掉夜间模式。 */
+    TOGGLE_NIGHT_MODE,
     EXIT,
 
     /** 不做任何事，按键交给系统。 */
