@@ -55,4 +55,5 @@
     <string name="person_died">%1$s 去世</string>
     <string name="detail_collection_row">合集：%1$s</string>
     <string name="detail_similar">更多类似</string>
+    <string name="detail_extras">预告片和花絮</string>
 </resources>

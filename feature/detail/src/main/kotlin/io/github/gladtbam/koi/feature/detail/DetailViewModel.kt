@@ -66,8 +66,9 @@ sealed interface DetailUiState {
     ) : DetailUiState
 }
 
-/** 详情页下面的“所属合集”和“更多类似”。读不到的部分为空，页面上就不显示。 */
+/** 详情页下面的预告片和花絮、所属合集和更多类似。读不到的部分为空，页面上就不显示。 */
 data class RelatedItems(
+    val extras: List<MediaItem> = emptyList(),
     val collections: List<CollectionRow> = emptyList(),
     val similar: List<MediaItem> = emptyList(),
 )
@@ -279,6 +280,10 @@ class DetailViewModel @AssistedInject constructor(
         state.selectedSeasonId?.let { selectSeason(it) }
     }
 
+    /** 预告片或花絮：直接播放，看过一半的从上次的位置继续。 */
+    fun extraPlayRequest(extra: MediaItem): PlaybackRequest =
+        PlaybackRequest(itemId = extra.id, startPositionMillis = extra.resumePositionMillis ?: 0)
+
     /** 剧集主按钮：播放接下来该看的一集，看过一半的从上次的位置继续。音轨和字幕用服务器的默认选择。 */
     fun seriesPlayRequest(): PlaybackRequest? {
         val target = (_uiState.value as? DetailUiState.Series)?.playTarget ?: return null
@@ -338,10 +343,13 @@ class DetailViewModel @AssistedInject constructor(
         relatedJob?.cancel()
         relatedJob = viewModelScope.launch {
             val similar = async { libraryService.similarItems(session, item.id, SIMILAR_LIMIT) }
+            val extras = async { libraryService.extras(session, item.id) }
             val collections = collectionRows(session, item.id)
             val similarItems = (similar.await() as? ServerResult.Success)?.value
+            val extraItems = (extras.await() as? ServerResult.Success)?.value
             _related.update { current ->
                 RelatedItems(
+                    extras = extraItems ?: current.extras,
                     collections = collections ?: current.collections,
                     similar = similarItems?.filter { it.type in OPENABLE_TYPES } ?: current.similar,
                 )
@@ -394,7 +402,7 @@ class DetailViewModel @AssistedInject constructor(
                     // 剧集和各季的看过、收藏状态也可能变了（标记了整部剧或一季），一起读
                     val (detailResult, seasonsResult, nextUp) = coroutineScope {
                         val detail = async { libraryService.itemDetail(session, seriesId) }
-                        val seasons = async { libraryService.seasons(session, seriesId) }
+                        val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
                         val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
                         Triple(detail.await(), seasons.await(), nextUp.await())
                     }
@@ -440,7 +448,7 @@ class DetailViewModel @AssistedInject constructor(
         playbackPrefetch.itemShown(session, detail)
         val seriesId = detail.item.id
         val (seasonsResult, nextUpResult) = coroutineScope {
-            val seasons = async { libraryService.seasons(session, seriesId) }
+            val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
             val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
             seasons.await() to nextUp.await()
         }
@@ -511,6 +519,12 @@ class DetailViewModel @AssistedInject constructor(
 
     private companion object {
         const val ACTION_FAILED_MILLIS = 3_000L
+
+        /** 特别篇（第 0 季）排在正片季后面；服务器一般把它放在最前。 */
+        fun ServerResult<List<MediaItem>>.specialsLast(): ServerResult<List<MediaItem>> = when (this) {
+            is ServerResult.Success -> ServerResult.Success(value.sortedBy { it.seasonNumber == 0 })
+            is ServerResult.Failure -> this
+        }
 
         /** 有所属合集和相似条目的类型。单集和季跟着剧集，不单独列。 */
         val RELATED_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.VIDEO)

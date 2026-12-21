@@ -166,6 +166,8 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("媒体库页用不到")
+
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> = error("媒体库页用不到")
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

@@ -55,4 +55,5 @@
     <string name="person_died">Died %1$s</string>
     <string name="detail_collection_row">Collection: %1$s</string>
     <string name="detail_similar">More like this</string>
+    <string name="detail_extras">Trailers &amp; extras</string>
 </resources>

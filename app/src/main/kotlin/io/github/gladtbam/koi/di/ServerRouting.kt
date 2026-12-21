@@ -199,6 +199,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         of(session).similarItems(session, itemId, limit)
+
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
+        of(session).extras(session, itemId)
 }
 
 @Singleton

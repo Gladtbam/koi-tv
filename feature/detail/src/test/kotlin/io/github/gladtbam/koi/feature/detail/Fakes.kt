@@ -107,6 +107,7 @@ class FakeMediaLibraryService : MediaLibraryService {
     val collectionContents = mutableMapOf<String, ServerResult<List<String>>>()
     val similar = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     val itemsById = mutableMapOf<String, MediaItem>()
+    val extras = mutableMapOf<String, ServerResult<List<MediaItem>>>()
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
@@ -187,6 +188,9 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         similar[itemId] ?: ServerResult.Success(emptyList())
+
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
+        extras[itemId] ?: ServerResult.Success(emptyList())
 }
 
 class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {

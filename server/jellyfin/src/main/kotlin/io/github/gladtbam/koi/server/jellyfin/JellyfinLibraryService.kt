@@ -20,6 +20,8 @@ import io.github.gladtbam.koi.core.model.Session
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -485,6 +487,17 @@ internal class JellyfinLibraryService @Inject constructor(
                 limit = limit,
             ).content
             ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val id = UUID.fromString(itemId)
+            val (trailers, features) = coroutineScope {
+                val trailers = async { api.libraryApi.getLocalTrailers(itemId = id, userId = session.userUuid).content }
+                val features = async { api.libraryApi.getSpecialFeatures(itemId = id, userId = session.userUuid).content }
+                trailers.await() to features.await()
+            }
+            ServerResult.Success((trailers + features).map { it.toMediaItem(session.server.baseUrl) })
         }
 
     private suspend fun <T> call(

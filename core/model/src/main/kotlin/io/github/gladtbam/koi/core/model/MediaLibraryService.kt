@@ -122,4 +122,10 @@ interface MediaLibraryService {
 
     /** 服务器按类型、演职人员等算出的和 [itemId] 相似的条目，最多 [limit] 项，带卡片要用的图片和观看状态。 */
     suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>>
+
+    /**
+     * 电影或剧集附带的本地预告片和花絮（幕后、访谈、删减片段等），预告片在前。都是可以直接播放的视频；
+     * 网上的预告片（比如 YouTube 链接）不在里面。
+     */
+    suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>>
 }

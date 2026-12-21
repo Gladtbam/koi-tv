@@ -3,6 +3,8 @@
     <!-- Episode numbers -->
     <string name="ui_episode_code">S%1$d E%2$d</string>
     <string name="ui_episode_number">Episode %1$d</string>
+    <string name="ui_special_number">Special %1$d</string>
+    <string name="ui_specials">Specials</string>
     <string name="ui_joined_with_dot">%1$s · %2$s</string>
     <string name="ui_played">Watched</string>
 

@@ -85,6 +85,7 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.resolutionLabel
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.seasonName
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import kotlinx.coroutines.launch
@@ -140,6 +141,7 @@ fun DetailScreen(
                     onTogglePlayed = viewModel::togglePlayed,
                     actionFailed = actionFailed,
                     related = related,
+                    onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },
                 )
             }
             is DetailUiState.Series -> {
@@ -156,6 +158,7 @@ fun DetailScreen(
                     onSetPlayed = viewModel::setPlayed,
                     actionFailed = actionFailed,
                     related = related,
+                    onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },
                 )
             }
         }
@@ -180,6 +183,7 @@ private fun PlayableContent(
     onTogglePlayed: () -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
+    onPlayExtra: (MediaItem) -> Unit,
 ) {
     val detail = state.detail
     val item = detail.item
@@ -240,7 +244,7 @@ private fun PlayableContent(
             if (version != null) {
                 trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
             }
-            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson)
+            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson, onPlayExtra)
         }
     }
 }
@@ -304,14 +308,28 @@ private fun LazyListScope.trackRows(
     }
 }
 
-/** 页面最下面依次是所属合集（每个合集一行）、演职人员和更多类似；没有的不显示。 */
+/** 页面最下面依次是预告片和花絮、所属合集（每个合集一行）、演职人员和更多类似；没有的不显示。 */
 private fun LazyListScope.relatedSections(
     people: List<CastMember>,
     related: RelatedItems,
     focusMemory: FocusMemory,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
+    onPlayExtra: (MediaItem) -> Unit,
 ) {
+    if (related.extras.isNotEmpty()) {
+        item(key = "extras") {
+            CardRow(title = stringResource(R.string.detail_extras), modifier = Modifier.showWholeOnFocus()) {
+                items(related.extras, key = { it.id }) { extra ->
+                    EpisodeCard(
+                        item = extra,
+                        onClick = { onPlayExtra(extra) },
+                        modifier = Modifier.restorableFocus(focusMemory, "extra/${extra.id}"),
+                    )
+                }
+            }
+        }
+    }
     related.collections.forEach { row ->
         item(key = "collection/${row.collection.id}") {
             ItemsRow(
@@ -423,6 +441,7 @@ private fun SeriesContent(
     onSetPlayed: (itemId: String, played: Boolean) -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
+    onPlayExtra: (MediaItem) -> Unit,
 ) {
     val detail = state.detail
     val target = state.playTarget
@@ -483,7 +502,7 @@ private fun SeriesContent(
                                     key = "season/${season.id}",
                                     isDefault = target == null && season.id == state.selectedSeasonId,
                                 ),
-                            ) { Text(season.name) }
+                            ) { Text(seasonName(season)) }
                         }
                     }
                 }
@@ -499,7 +518,7 @@ private fun SeriesContent(
                     onEpisodeFocused = { focusedEpisode = it },
                 )
             }
-            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson)
+            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson, onPlayExtra)
         }
     }
 }
@@ -726,8 +745,8 @@ private fun MarkPlayedButton(
         add(MarkPlayed(series.id, played = true, seasonName = null))
         add(MarkPlayed(series.id, played = false, seasonName = null))
         if (season != null) {
-            add(MarkPlayed(season.id, played = true, seasonName = season.name))
-            add(MarkPlayed(season.id, played = false, seasonName = season.name))
+            add(MarkPlayed(season.id, played = true, seasonName = seasonName(season)))
+            add(MarkPlayed(season.id, played = false, seasonName = seasonName(season)))
         }
     }
     ChoicePanel(

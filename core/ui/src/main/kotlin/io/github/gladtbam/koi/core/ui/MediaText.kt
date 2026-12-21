@@ -10,18 +10,39 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import java.util.Locale
 
-/** 单集编号，比如“第 1 季第 3 集”；没有集号时为 null。 */
+/** 单集编号，比如“第 1 季第 3 集”；特别篇（第 0 季）是“特别篇 3”；没有集号时为 null。 */
 @Composable
 @ReadOnlyComposable
 fun episodeCode(item: MediaItem): String? {
     val season = item.seasonNumber
     val episode = item.episodeNumber ?: return null
-    return if (season != null) {
-        stringResource(R.string.ui_episode_code, season, episode)
+    return when (season) {
+        null -> stringResource(R.string.ui_episode_number, episode)
+        0 -> stringResource(R.string.ui_special_number, episode)
+        else -> stringResource(R.string.ui_episode_code, season, episode)
+    }
+}
+
+/**
+ * 季里的集号，比如“第 3 集”。特别篇是“特别篇 3”：服务器把特别篇按播出顺序插进正片季时，
+ * 它和正片的集号会重复，要分开写。没有集号时为 null。
+ */
+@Composable
+@ReadOnlyComposable
+fun episodeNumberText(item: MediaItem): String? {
+    val episode = item.episodeNumber ?: return null
+    return if (item.seasonNumber == 0) {
+        stringResource(R.string.ui_special_number, episode)
     } else {
         stringResource(R.string.ui_episode_number, episode)
     }
 }
+
+/** 季名。特别篇（第 0 季）统一叫“特别篇”，服务器给的名字可能是英文的 Specials。 */
+@Composable
+@ReadOnlyComposable
+fun seasonName(season: MediaItem): String =
+    if (season.seasonNumber == 0) stringResource(R.string.ui_specials) else season.name
 
 /** 片长，比如“1 小时 58 分钟”“24 分钟”。 */
 @Composable

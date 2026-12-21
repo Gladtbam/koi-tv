@@ -293,6 +293,20 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `列出预告片和花絮，点了直接播放，看过一半的接着播`() = runTest {
+        val trailer = MediaItem(id = "t1", type = MediaType.VIDEO, name = "预告片")
+        val featurette = MediaItem(id = "f1", type = MediaType.VIDEO, name = "幕后花絮", resumePositionMillis = 90_000L)
+        service.extras["movie"] = ServerResult.Success(listOf(trailer, featurette))
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+
+        val viewModel = viewModel("movie")
+
+        assertEquals(listOf(trailer, featurette), viewModel.related.value.extras)
+        assertEquals(PlaybackRequest(itemId = "t1"), viewModel.extraPlayRequest(trailer))
+        assertEquals(PlaybackRequest(itemId = "f1", startPositionMillis = 90_000L), viewModel.extraPlayRequest(featurette))
+    }
+
+    @Test
     fun `合集只有它自己时不显示这一行，合集读不到时也照常显示详情`() = runTest {
         service.collections = ServerResult.Success(listOf(MediaItem(id = "c1", type = MediaType.FOLDER, name = "只有一部")))
         service.collectionContents["c1"] = ServerResult.Success(listOf("movie"))
@@ -361,6 +375,8 @@ class DetailViewModelTest {
 
         assertEquals("s1", state.selectedSeasonId)
         assertEquals("e1", state.playTarget?.id)
+        // 特别篇排到正片季后面
+        assertEquals(listOf("s1", "s0"), state.seasons.map { it.id })
         // 剧集页的主按钮会播放某一集，也先准备好
         assertEquals(listOf("series"), prefetch.shown)
     }

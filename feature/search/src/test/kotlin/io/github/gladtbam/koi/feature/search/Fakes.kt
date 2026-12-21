@@ -165,6 +165,8 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("搜索页用不到")
+
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> = error("搜索页用不到")
 }
 
 /** 直接在当前线程算缩写，测试里不切线程。名称用拉丁字母写，缩写取每个词的首字母。 */

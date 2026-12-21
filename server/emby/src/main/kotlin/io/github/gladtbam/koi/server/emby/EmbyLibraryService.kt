@@ -444,6 +444,19 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
         }
 
+    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val base = "/Users/${encode(session.userId)}/Items/${encode(itemId)}"
+            val (trailers, features) = coroutineScope {
+                val trailers = async { http.get(session.server.baseUrl, "$base/LocalTrailers", session.accessToken) }
+                val features = async { http.get(session.server.baseUrl, "$base/SpecialFeatures", session.accessToken) }
+                trailers.await() to features.await()
+            }
+            val items = EmbyJson.decodeFromString<List<BaseItemDto>>(trailers) +
+                EmbyJson.decodeFromString<List<BaseItemDto>>(features)
+            ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
+        }
+
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
         EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))
 
