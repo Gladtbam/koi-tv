@@ -15,7 +15,9 @@ import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import okhttp3.Call
 import okhttp3.Callback
@@ -123,10 +125,13 @@ internal class EmbyHttp(
         return socketClient.newWebSocket(request, listener)
     }
 
+    /** 读回应时还要从网络收数据，在 IO 线程上读：调用方常在主线程。 */
     suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
-        client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->
-            if (!response.isSuccessful) throw EmbyStatusException(response.code, "$path → ${response.code}")
-            response.body.bytes()
+        withContext(Dispatchers.IO) {
+            client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->
+                if (!response.isSuccessful) throw EmbyStatusException(response.code, "$path → ${response.code}")
+                response.body.bytes()
+            }
         }
 
     private suspend fun execute(
@@ -136,9 +141,11 @@ internal class EmbyHttp(
         token: String?,
         query: Map<String, Any?>,
         body: String?,
-    ): String = client.newCall(request(baseUrl, method, path, token, query, body)).await().use { response ->
-        if (!response.isSuccessful) throw EmbyStatusException(response.code, "$method $path → ${response.code}")
-        response.body.string()
+    ): String = withContext(Dispatchers.IO) {
+        client.newCall(request(baseUrl, method, path, token, query, body)).await().use { response ->
+            if (!response.isSuccessful) throw EmbyStatusException(response.code, "$method $path → ${response.code}")
+            response.body.string()
+        }
     }
 
     private fun request(
@@ -194,6 +201,7 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { conti
 
 /**
  * 调用 Emby 接口，把异常换成界面能显示的失败原因。取消协程的异常照常抛出。
+ * 请求、读回应和解析 JSON 都在 IO 线程上做：调用方大多在主线程，回应大时在主线程读网络会被系统当成错误。
  *
  * @param unauthorized 服务器返回 401 时的含义：登录时是密码错误，已登录后是令牌失效。
  * @param notFound 服务器返回 404 时的含义：连接时说明这个地址上不是 Emby，已登录后一般是条目不存在。
@@ -204,7 +212,7 @@ internal suspend fun <T> callEmby(
     notFound: ServerError = ServerError.UNKNOWN,
     block: suspend () -> ServerResult<T>,
 ): ServerResult<T> = try {
-    block()
+    withContext(Dispatchers.IO) { block() }
 } catch (e: CancellationException) {
     throw e
 } catch (e: EmbyStatusException) {

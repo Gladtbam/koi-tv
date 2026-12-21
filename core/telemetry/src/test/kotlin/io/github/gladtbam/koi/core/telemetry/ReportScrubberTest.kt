@@ -26,6 +26,11 @@ class ReportScrubberTest {
             """DeviceId="<redacted>", PlaySessionId=<redacted>""",
             ReportScrubber.text("""DeviceId="abc123", PlaySessionId=def456"""),
         )
+        assertEquals("""{"AccessToken":"<redacted>"}""", ReportScrubber.text("""{"AccessToken":"0123abcd"}"""))
+        assertEquals(
+            "Unexpected JSON token at offset 3. JSON input: <redacted>",
+            ReportScrubber.text("""Unexpected JSON token at offset 3. JSON input: {"User":{"Name":"小明"},"AccessToken":"x"}"""),
+        )
     }
 
     @Test
@@ -38,12 +43,24 @@ class ReportScrubberTest {
             "failed to connect to <host>/<host> after 8000ms",
             ReportScrubber.text("failed to connect to media.example.org/192.168.1.20:8096 after 8000ms"),
         )
+        assertEquals(
+            "failed to connect to /<host> (port 8096) from /<host> (port 41234)",
+            ReportScrubber.text("failed to connect to /2408:8207::5 (port 8096) from /2408:8207:24a0::1b (port 41234)"),
+        )
+        assertEquals("at 12:34:56.789", ReportScrubber.text("at 12:34:56.789"))
+        assertEquals("Foo::bar", ReportScrubber.text("Foo::bar"))
     }
 
     @Test
     fun `去掉媒体路径，保留应用和系统路径`() {
         assertEquals("open <path> failed", ReportScrubber.text("open /mnt/remote/Anime/某部动画/S01E01.mkv failed"))
         assertEquals("open <path> failed", ReportScrubber.text("""open D:\Media\Movie.mkv failed"""))
+        assertEquals(
+            "open <path> failed: ENOENT",
+            ReportScrubber.text("open /mnt/media/Movie (2020)/Movie (2020).mkv failed: ENOENT"),
+        )
+        assertEquals("open <path> failed", ReportScrubber.text("""open D:\My Media\Movie (2020).mkv failed"""))
+        assertEquals("list <path> failed", ReportScrubber.text("list /mnt/media/Some Show/Season failed"))
         assertEquals(
             "/data/user/0/io.github.gladtbam.koi/files/fonts/a.ttf",
             ReportScrubber.text("/data/user/0/io.github.gladtbam.koi/files/fonts/a.ttf"),
@@ -63,6 +80,8 @@ class ReportScrubberTest {
         assertEquals("<host>/...", ReportScrubber.threadName("example.org/...", APP))
         assertEquals("OkHttp <url>", ReportScrubber.threadName("OkHttp https://media.example.org/...", APP))
         assertEquals("OkHttp <host>", ReportScrubber.threadName("OkHttp media.example.org", APP))
+        assertEquals("OkHttp <host> ping", ReportScrubber.threadName("OkHttp media.example.org ping", APP))
+        assertEquals("OkHttp <host>[3] onStream", ReportScrubber.threadName("OkHttp media.example.org[3] onStream", APP))
         assertEquals("dtbam.koi.debug", ReportScrubber.threadName("dtbam.koi.debug", APP))
         assertEquals("kotlinx.coroutines.DefaultExecutor", ReportScrubber.threadName("kotlinx.coroutines.DefaultExecutor", APP))
         assertEquals("Binder:15119_1", ReportScrubber.threadName("Binder:15119_1", APP))
@@ -78,6 +97,7 @@ class ReportScrubberTest {
             user = User().apply { id = "installation-id" }
             contexts.setDevice(Device().apply { id = "installation-id" })
             threads = listOf(SentryThread().apply { name = "mby.example.org" })
+            setTag("thread", "OkHttp media.example.org")
         }
         ReportScrubber.event(event, APP)
         assertEquals("GET <url>", event.message?.formatted)
@@ -88,6 +108,7 @@ class ReportScrubberTest {
         assertNull(event.user)
         assertNull(event.contexts.device?.id)
         assertEquals("<host>", event.threads!!.single().name)
+        assertEquals("OkHttp <host>", event.getTag("thread"))
     }
 
     private companion object {

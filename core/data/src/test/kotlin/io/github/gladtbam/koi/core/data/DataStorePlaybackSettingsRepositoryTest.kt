@@ -173,6 +173,14 @@ class DataStorePlaybackSettingsRepositoryTest {
         assertEquals(PlaybackSettings(autoFrameRate = false), settings)
     }
 
+    @Test
+    fun unreadableValuesFallBackToDefaultsInsteadOfResettingTheFile() = runTest {
+        val settings = PlaybackSettingsSerializer.readFrom(
+            """{"autoFrameRate":false,"defaultQuality":"P8K_999M","hdrVideo":"LATER"}""".byteInputStream(),
+        )
+        assertEquals(PlaybackSettings(autoFrameRate = false), settings)
+    }
+
     @Test(expected = CorruptionException::class)
     fun brokenFileIsReportedAsCorrupt() = runTest {
         PlaybackSettingsSerializer.readFrom("{".byteInputStream())

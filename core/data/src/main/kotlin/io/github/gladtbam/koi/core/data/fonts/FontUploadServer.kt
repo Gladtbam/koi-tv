@@ -92,7 +92,11 @@ class FontUploadServer internal constructor(
                 continue
             }
             if (!connections.tryAcquire()) {
-                socket.use { respond(it.getOutputStream(), 503, "text/plain", "busy".toByteArray()) }
+                try {
+                    socket.use { respond(it.getOutputStream(), 503, "text/plain", "busy".toByteArray()) }
+                } catch (e: IOException) {
+                    Log.w(TAG, "回应忙时出错", e)
+                }
                 continue
             }
             Thread({
@@ -112,6 +116,9 @@ class FontUploadServer internal constructor(
                 handle(BufferedInputStream(it.getInputStream()), BufferedOutputStream(it.getOutputStream()))
             }
         } catch (e: IOException) {
+            Log.w(TAG, "处理请求出错", e)
+        } catch (e: RuntimeException) {
+            // 局域网里谁都能发请求，请求再怪也不能让 Koi 崩溃
             Log.w(TAG, "处理请求出错", e)
         }
     }

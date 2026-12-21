@@ -191,7 +191,8 @@ internal fun markerSegments(chapters: List<ChapterDto>, runTimeTicks: Long?): Li
         val start = first(MARKER_COMMERCIALS_START, from) ?: break
         val end = first(MARKER_COMMERCIALS_END, start) ?: break
         add(SegmentType.COMMERCIAL, start, end)
-        from = end
+        // 结束标记和开始标记在同一时刻时 end == start，不往后挪就会一直找到同一对
+        from = maxOf(end, start + 1)
     }
     return segments.sortedBy { it.startMillis }
 }

@@ -166,7 +166,7 @@ internal class MultipartReader(private val input: InputStream, boundary: String)
             return contentType.split(';').map { it.trim() }
                 .firstOrNull { it.startsWith("boundary=", ignoreCase = true) }
                 ?.substringAfter('=')?.trim()?.removeSurrounding("\"")
-                ?.takeIf { it.isNotEmpty() }
+                ?.takeIf { it.isNotEmpty() && it.length <= MAX_BOUNDARY_CHARS }
         }
 
         /**

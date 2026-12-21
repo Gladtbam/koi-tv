@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 /** 最近一次播放里找不到、用了替代字体的字体。[item] 是在哪个片子里遇到的。 */
 @Serializable
@@ -89,7 +88,7 @@ internal data class StoredFontRules(
 
 internal object StoredFontRulesSerializer : Serializer<StoredFontRules> {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson
 
     override val defaultValue: StoredFontRules = StoredFontRules()
 

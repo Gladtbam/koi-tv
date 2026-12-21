@@ -162,7 +162,7 @@ class ImportedFonts internal constructor(
                 name,
                 if (readHeader(temp) in WEB_FONT_HEADERS) FontRejection.UNSUPPORTED_FORMAT else FontRejection.NOT_A_FONT,
             )
-            if (target.exists()) target.delete()
+            // 改名会直接替换同名的旧字体；先删旧的的话，改名失败时旧的也没了
             if (!temp.renameTo(target)) return rejected(name, FontRejection.FAILED)
             return FontImportReport(listOf(LocalFont(target.name, target.length(), info.faces)), emptyList())
         } catch (e: IOException) {

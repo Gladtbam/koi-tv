@@ -230,6 +230,12 @@ class PlayerViewModel @AssistedInject constructor(
     /** 正在换播放方式（换成转码、转码时换音轨）。 */
     private var switchJob: Job? = null
 
+    /**
+     * 正在读条目、选播放方式。新的加载开始时取消旧的：两次加载都走到建播放器那一步时，
+     * 先建的那个没人释放，会在后台一直播（比如在本季剧集里很快连选两集）。
+     */
+    private var loadJob: Job? = null
+
     /** 在线搜索、下载字幕；换一集时取消。 */
     private var remoteSubtitleJob: Job? = null
 
@@ -763,8 +769,9 @@ class PlayerViewModel @AssistedInject constructor(
         group.beginLoad(target.itemId)
         switchJob?.cancel()
         remoteSubtitleJob?.cancel()
+        loadJob?.cancel()
         _uiState.value = PlayerUiState.Loading
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
             if (session == null) {
                 _uiState.value = PlayerUiState.Finished

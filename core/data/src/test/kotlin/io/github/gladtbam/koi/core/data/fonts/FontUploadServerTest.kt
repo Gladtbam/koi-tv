@@ -107,4 +107,14 @@ class FontUploadServerTest {
         val response = request("POST /upload HTTP/1.1\r\nContent-Length: 2\r\n\r\nhi".toByteArray())
         assertTrue(response.startsWith("HTTP/1.1 400"))
     }
+
+    @Test
+    fun `分隔符太长时当作不是表单上传，不抛异常`() {
+        val boundary = "a".repeat(201)
+        val response = request(
+            "POST /upload HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=$boundary\r\nContent-Length: 2\r\n\r\nhi"
+                .toByteArray(),
+        )
+        assertTrue(response.startsWith("HTTP/1.1 400"))
+    }
 }

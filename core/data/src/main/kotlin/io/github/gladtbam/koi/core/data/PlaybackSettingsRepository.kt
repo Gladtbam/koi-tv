@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 /** 播放相关的设置。新加的项要给默认值，旧版本存下的文件才读得出来。 */
 @Serializable
@@ -152,7 +151,7 @@ internal class DataStorePlaybackSettingsRepository(
 
 internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson
 
     override val defaultValue: PlaybackSettings = PlaybackSettings()
 

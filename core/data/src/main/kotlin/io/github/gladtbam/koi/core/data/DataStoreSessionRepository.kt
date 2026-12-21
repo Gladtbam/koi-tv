@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 
 /**
  * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
@@ -88,7 +87,7 @@ internal data class StoredSessions(
 
 internal object StoredSessionsSerializer : Serializer<StoredSessions> {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson
 
     override val defaultValue: StoredSessions = StoredSessions()
 

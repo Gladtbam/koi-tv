@@ -152,6 +152,20 @@ class EmbyMappersTest {
     }
 
     @Test
+    fun `广告的开始和结束标记在同一时刻时跳过这一对，接着找下一对`() {
+        val chapters = listOf(
+            marker(600, "CommercialsStart"),
+            marker(600, "CommercialsEnd"),
+            marker(900, "CommercialsStart"),
+            marker(960, "CommercialsEnd"),
+        )
+        assertEquals(
+            listOf(MediaSegment(SegmentType.COMMERCIAL, 900_000, 960_000)),
+            markerSegments(chapters, runTimeTicks = null),
+        )
+    }
+
+    @Test
     fun `没有标记、片尾不知道到哪结束时没有片段`() {
         assertEquals(emptyList<MediaSegment>(), markerSegments(listOf(ChapterDto(0, "OP")), runTimeTicks = 100))
         assertEquals(emptyList<MediaSegment>(), markerSegments(listOf(marker(1300, "CreditsStart")), runTimeTicks = null))

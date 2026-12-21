@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontFileInfo
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -12,6 +13,12 @@ import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -27,13 +34,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** 一台服务器的后备字体同步情况，设置页显示。 */
 data class FallbackFontStatus(
@@ -77,7 +77,7 @@ class FallbackFonts internal constructor(
     ) : this(FontDirs.fallbackRoot(context), playbackService, sessionRepository, ::httpDownload, System::currentTimeMillis)
 
     private val mutex = Mutex()
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson
 
     private val _status = MutableStateFlow<Map<String, FallbackFontStatus>>(emptyMap())
 
@@ -142,21 +142,35 @@ class FallbackFonts internal constructor(
                 kept += entry
                 continue
             }
-            val temp = File.createTempFile("fallback", ".tmp", staging)
+            // 旧文件还在时，这次没换成新的就先接着用旧的
+            val keepOld = { if (old != null && local.exists()) kept += old }
+            val temp = try {
+                File.createTempFile("fallback", ".tmp", staging)
+            } catch (e: IOException) {
+                Log.w(TAG, "建不了临时文件", e)
+                failed++
+                keepOld()
+                continue
+            }
             try {
                 download(playbackService.fallbackFontFile(session, font.name), temp)
                 if (FontFileInfo.read(temp) == null) {
                     Log.w(TAG, "不是能用的字体：${font.name}")
                     failed++
+                    keepOld()
                     continue
                 }
-                if (local.exists()) local.delete()
-                if (temp.renameTo(local)) kept += entry else failed++
+                // 改名会直接替换旧文件；先删旧的的话，改名失败时旧的也没了
+                if (temp.renameTo(local)) {
+                    kept += entry
+                } else {
+                    failed++
+                    keepOld()
+                }
             } catch (e: IOException) {
                 Log.w(TAG, "下载失败：${font.name}", e)
                 failed++
-                // 旧文件还在就先接着用
-                if (old != null && local.exists()) kept += old
+                keepOld()
             } finally {
                 temp.delete()
             }

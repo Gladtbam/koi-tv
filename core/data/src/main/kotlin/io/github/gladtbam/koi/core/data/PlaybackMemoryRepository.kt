@@ -7,7 +7,6 @@ import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -109,7 +108,7 @@ private inline fun <V> Map<String, V>.newest(limit: Int, crossinline updatedAt: 
 
 internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = StoredJson
 
     override val defaultValue: PlaybackMemory = PlaybackMemory()
 
