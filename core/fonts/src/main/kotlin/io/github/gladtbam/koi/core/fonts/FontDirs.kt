@@ -37,6 +37,18 @@ object FontDirs {
     /** 写了一半的文件放在这里，写完再改名放进 [dir]。要和 [dir] 在同一个分区上，改名才不用复制。 */
     fun staging(dir: File): File = File(dir.parentFile, ".staging")
 
+    /**
+     * 删掉 [staging] 里很久没动过的文件：导入或下载到一半时 Koi 被系统关掉，留下的文件没人删，
+     * 一个可能有几十 MB。正在写的文件一直在变，不会被删。
+     */
+    fun clearStaleStaging(staging: File, nowMillis: Long = System.currentTimeMillis()) {
+        staging.listFiles().orEmpty()
+            .filter { it.isFile && nowMillis - it.lastModified() > STALE_STAGING_MS }
+            .forEach { it.delete() }
+    }
+
+    private const val STALE_STAGING_MS = 60 * 60 * 1000L
+
     /** 文件夹名只留字母、数字和 `-_.`，服务器 ID 一般本来就是这样。 */
     internal fun safeName(name: String): String =
         name.map { if (it.isLetterOrDigit() || it in "-_.") it else '_' }.joinToString("").ifEmpty { "_" }

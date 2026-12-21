@@ -4,6 +4,9 @@ import androidx.media3.common.Format
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.RendererConfiguration
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SampleStream
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -74,6 +77,31 @@ internal class DelayedTextRenderer(
 
     override fun resetPosition(positionUs: Long, sampleStreamIsResetToKeyFrame: Boolean) {
         super.resetPosition(positionUs - delay.delayUs, sampleStreamIsResetToKeyFrame)
+    }
+
+    // 启用时渲染器也会按这个位置重置，和 render、resetPosition 一样要挪，不然开始播放后的第一句可能按没挪的位置判断
+    override fun enable(
+        configuration: RendererConfiguration,
+        formats: Array<out Format>,
+        stream: SampleStream,
+        positionUs: Long,
+        joining: Boolean,
+        mayRenderStartOfStream: Boolean,
+        startPositionUs: Long,
+        offsetUs: Long,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+    ) {
+        super.enable(
+            configuration,
+            formats,
+            stream,
+            positionUs - delay.delayUs,
+            joining,
+            mayRenderStartOfStream,
+            startPositionUs,
+            offsetUs,
+            mediaPeriodId,
+        )
     }
 
     private companion object {

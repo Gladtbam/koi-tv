@@ -32,9 +32,12 @@ internal class EmbyPlaybackService @Inject constructor(
     private val http: EmbyHttp,
 ) : PlaybackService {
 
-    /** 最近一次下载的缩略图文件。一部片子的 BIF 有几 MB，只留一份。 */
+    /**
+     * 最近一次下载的缩略图文件。一部片子的 BIF 有几 MB，只留一份。
+     * 解析不了时也记下来（值为 null），不然拖动时每换一张缩略图都会再下载一次整个文件。
+     */
     private val bifLock = Mutex()
-    private var cachedBif: Pair<String, BifFile>? = null
+    private var cachedBif: Pair<String, BifFile?>? = null
 
     override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource {
         val base = session.server.baseUrl.trimEnd('/')
@@ -198,14 +201,17 @@ internal class EmbyPlaybackService @Inject constructor(
     ): ServerResult<ByteArray> = callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
         val key = "${session.server.id}/$itemId/$mediaSourceId/$width"
         val bif = bifLock.withLock {
-            cachedBif?.takeIf { it.first == key }?.second ?: run {
+            val cached = cachedBif
+            if (cached != null && cached.first == key) {
+                cached.second
+            } else {
                 val bytes = http.bytes(
                     session.server.baseUrl,
                     "/Videos/${encode(itemId)}/index.bif",
                     session.accessToken,
                     mapOf("Width" to width, "MediaSourceId" to mediaSourceId),
                 )
-                BifFile.parse(bytes)?.also { cachedBif = key to it }
+                BifFile.parse(bytes).also { cachedBif = key to it }
             }
         }
         val image = bif?.image(index) ?: return@callEmby ServerResult.Failure(ServerError.ITEM_NOT_FOUND)

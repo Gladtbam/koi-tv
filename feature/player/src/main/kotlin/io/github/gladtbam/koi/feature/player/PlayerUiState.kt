@@ -75,6 +75,8 @@ sealed interface PlayerUiState {
         val autoQuality: Boolean = false,
         /** 顶部的提示（比如按频道键没切成上一集、下一集），过一会儿自己消失。 */
         val notice: PlayerNotice? = null,
+        /** 最近一次换画质、换音轨失败的原因，提示 [PlayerNotice.SWITCH_FAILED] 时用。 */
+        val switchError: ServerError? = null,
         /** 账号能让服务器在线搜索、下载字幕，字幕面板里显示入口；读不到权限时为 false。 */
         val remoteSubtitlesAllowed: Boolean = false,
         /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
@@ -266,6 +268,9 @@ enum class PlayerNotice {
 
     /** 在线搜到的字幕下载好了，已经换上。 */
     SUBTITLE_DOWNLOADED,
+
+    /** 换画质或换音轨时服务器不肯给新的流，原来的接着播；原因在 [PlayerUiState.Ready.switchError]。 */
+    SWITCH_FAILED,
 }
 
 /** 手机发来的消息，显示 [durationMillis] 后消失。 */

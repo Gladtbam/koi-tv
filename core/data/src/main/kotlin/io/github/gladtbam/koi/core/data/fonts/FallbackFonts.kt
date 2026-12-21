@@ -21,7 +21,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -108,23 +111,33 @@ class FallbackFonts internal constructor(
         _status.update { if (serverId in it) it else it + (serverId to loaded) }
     }
 
-    /** 和服务器同步一次。同一时间只有一次同步。 */
+    /**
+     * 和服务器同步一次。同一时间只有一次同步。
+     * 切换账号时同步会被取消：每下载完一个字体看一次，不再接着下载旧账号的字体，也不再显示“同步中”。
+     */
     suspend fun sync(session: Session) = mutex.withLock {
         val serverId = session.server.id
         load(serverId)
         _status.update { it + (serverId to (it[serverId] ?: FallbackFontStatus()).copy(syncing = true)) }
-        val result = playbackService.fallbackFonts(session)
-        val status = withContext(Dispatchers.IO) {
-            when (result) {
-                is ServerResult.Success -> syncFiles(session, result.value)
-                // 连不上时保留已经同步的字体
-                is ServerResult.Failure -> statusFromDisk(serverId).copy(error = result.error)
+        try {
+            val result = playbackService.fallbackFonts(session)
+            val status = withContext(Dispatchers.IO) {
+                when (result) {
+                    is ServerResult.Success -> syncFiles(session, result.value)
+                    // 连不上时保留已经同步的字体
+                    is ServerResult.Failure -> statusFromDisk(serverId).copy(error = result.error)
+                }
+            }
+            _status.update { it + (serverId to status) }
+        } finally {
+            if (_status.value[serverId]?.syncing == true) {
+                val onDisk = withContext(NonCancellable + Dispatchers.IO) { statusFromDisk(serverId) }
+                _status.update { it + (serverId to onDisk) }
             }
         }
-        _status.update { it + (serverId to status) }
     }
 
-    private fun syncFiles(session: Session, remote: List<RemoteFont>): FallbackFontStatus {
+    private suspend fun syncFiles(session: Session, remote: List<RemoteFont>): FallbackFontStatus {
         val serverId = session.server.id
         val dir = FontDirs.fallbackDir(root, serverId)
         val staging = FontDirs.staging(dir)
@@ -135,6 +148,7 @@ class FallbackFonts internal constructor(
         dir.mkdirs()
         staging.mkdirs()
         for (font in plan.wanted) {
+            currentCoroutineContext().ensureActive()
             val local = File(dir, ImportedFonts.safeFileName(font.name))
             val old = previous?.fonts?.firstOrNull { it.name == font.name }
             val entry = IndexEntry(font.name, local.name, font.sizeBytes, font.modifiedMillis)

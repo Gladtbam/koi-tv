@@ -174,10 +174,13 @@ class GitHubUpdatesTest {
         assertEquals(UpdateStatus.UpToDate(clock), none.status.value)
 
         val http = FakeHttp(failing = mutableSetOf("$api/releases/latest"))
-        val offline = updates(this, http)
+        val offlinePrefs = FakePrefs()
+        val offline = updates(this, http, offlinePrefs)
         offline.check()
         advanceUntilIdle()
         assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), offline.status.value)
+        // 连不上不算检查过，下次打开时还会自动检查
+        assertEquals(0L, offlinePrefs.lastCheckAt)
 
         val garbled = updates(this, FakeHttp(texts = mutableMapOf("$api/releases/latest" to "<html>")))
         garbled.check()

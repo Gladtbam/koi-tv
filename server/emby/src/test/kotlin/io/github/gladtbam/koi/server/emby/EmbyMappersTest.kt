@@ -212,6 +212,10 @@ class EmbyMappersTest {
     fun `没有文件的集和季`() {
         assertTrue(BaseItemDto(id = "1", locationType = "Virtual").isVirtual)
         assertTrue(!BaseItemDto(id = "1", locationType = "FileSystem").isVirtual)
+        // 单集直接放在剧集文件夹里时，补出来的季是 Virtual，但里面有单集
+        assertTrue(BaseItemDto(id = "1", locationType = "Virtual", childCount = 0).isEmptyVirtualSeason)
+        assertTrue(!BaseItemDto(id = "1", locationType = "Virtual", childCount = 12).isEmptyVirtualSeason)
+        assertTrue(!BaseItemDto(id = "1", locationType = "FileSystem").isEmptyVirtualSeason)
     }
 
     @Test

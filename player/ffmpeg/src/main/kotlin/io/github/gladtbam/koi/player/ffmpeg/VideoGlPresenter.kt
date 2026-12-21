@@ -19,6 +19,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * FFmpeg 解出的画面的显示线程：把 Y、U、V 平面上传成纹理，在着色器里转成 RGB，画到视频的 Surface 上。
@@ -57,6 +58,12 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
     private val textureHeights = IntArray(3)
 
     private val stats = Stats()
+
+    /** 上屏线程来不及画、丢掉的帧，等播放线程取走记进丢帧数。 */
+    private val droppedSinceTaken = AtomicInteger()
+
+    /** 上次取以来上屏线程丢掉的帧数。在播放线程上调用。 */
+    fun takeDropped(): Int = droppedSinceTaken.getAndSet(0)
 
     /** 交给 GL 线程上屏，之后由它负责释放 [buffer]。在播放线程上调用。 */
     fun present(buffer: FfmpegVideoOutputBuffer, surface: Surface, releaseTimeNs: Long) {
@@ -124,6 +131,7 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
             }
             for (old in dropped) old.buffer.release()
             stats.dropped += dropped.size
+            if (dropped.isNotEmpty()) droppedSinceTaken.addAndGet(dropped.size)
             frame ?: return
             try {
                 if (failure == null) draw(frame)

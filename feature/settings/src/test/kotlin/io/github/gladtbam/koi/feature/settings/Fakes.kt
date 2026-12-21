@@ -109,8 +109,8 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(secondarySubtitlePosition = position)
     }
 
-    override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
-        state.value = state.value.copy(textSubtitleStyle = style)
+    override suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
+        state.value = state.value.copy(textSubtitleStyle = transform(state.value.textSubtitleStyle))
     }
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {

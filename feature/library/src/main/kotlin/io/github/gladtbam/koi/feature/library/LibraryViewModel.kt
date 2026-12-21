@@ -106,6 +106,9 @@ class LibraryViewModel @AssistedInject constructor(
 
     /** 同一时间只读一段内容：换排序、换筛选或跳转会取消正在读的那一页。 */
     private var loadJob: Job? = null
+
+    /** 后台刷新时又有条目变了：这次读到的可能是变化之前的，刷新完再刷新一次。 */
+    private var refreshAgain = false
     private var namesJob: Job? = null
     private var genresJob: Job? = null
     private var jumpSerial = 0
@@ -203,6 +206,7 @@ class LibraryViewModel @AssistedInject constructor(
     /** 读服务器列表里从 [start] 开始的 [limit] 项，替换掉现在显示的内容。 */
     private fun fetchWindow(start: Int, limit: Int, focusItemId: String?) {
         loadJob?.cancel()
+        refreshAgain = false
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
         loadJob = viewModelScope.launch {
@@ -271,12 +275,15 @@ class LibraryViewModel @AssistedInject constructor(
 
     /** 重新读一遍已经显示的那一段，替换掉原来的；读取失败时什么都不改。 */
     private fun refreshQuietly() {
-        if (loadJob?.isActive == true) return
+        if (loadJob?.isActive == true) {
+            refreshAgain = true
+            return
+        }
         val content = _uiState.value.content as? LibraryContent.Items ?: return
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
-        // 按看没看过筛选时，看完的可能不再符合条件，字母跳转的名单也要跟着更新
-        if (filter.played != PlayedFilter.ALL) loadNames()
+        // 按看没看过、只看收藏筛选时，看完或取消收藏的可能不再符合条件，字母跳转的名单也要跟着更新
+        if (filter.played != PlayedFilter.ALL || filter.favoritesOnly) loadNames()
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             val start = content.startIndex
@@ -290,6 +297,13 @@ class LibraryViewModel @AssistedInject constructor(
                     }
                 }
                 is ServerResult.Failure -> onFailure(result.error) {}
+            }
+        }.also { job ->
+            job.invokeOnCompletion { cause ->
+                if (cause == null && refreshAgain) {
+                    refreshAgain = false
+                    refreshQuietly()
+                }
             }
         }
     }

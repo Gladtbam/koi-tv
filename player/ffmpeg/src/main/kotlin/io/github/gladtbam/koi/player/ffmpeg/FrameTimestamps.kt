@@ -35,6 +35,9 @@ internal class FrameTimestamps(decodeOrder: Boolean) {
     private var lastOutputUs = C.TIME_UNSET
     private var backwardOutputs = 0
 
+    /** 上一次回走以来往前走的帧数，够多了就忘掉之前的回走。 */
+    private var forwardOutputs = 0
+
     /** 送一包前调用。 */
     fun onInput(timeUs: Long) {
         if (lastInputUs != C.TIME_UNSET) {
@@ -57,7 +60,11 @@ internal class FrameTimestamps(decodeOrder: Boolean) {
         } else {
             if (lastOutputUs != C.TIME_UNSET && frameTimeUs != NO_TIME && frameTimeUs < lastOutputUs) {
                 backwardOutputs++
+                forwardOutputs = 0
                 if (backwardOutputs >= BACKWARD_OUTPUTS_TO_SWITCH) decodeOrder = true
+            } else if (++forwardOutputs >= FORWARD_OUTPUTS_TO_FORGET) {
+                // 隔了很久的两处坏数据不算：真按解码顺序送的流每组 B 帧都会回走
+                backwardOutputs = 0
             }
             if (frameTimeUs == NO_TIME) nextAfterLast() else frameTimeUs
         }
@@ -90,6 +97,9 @@ internal class FrameTimestamps(decodeOrder: Boolean) {
 
         /** 正常的流出帧时间不会往回走；回走两次才改，免得一次坏数据就切换。 */
         private const val BACKWARD_OUTPUTS_TO_SWITCH = 2
+
+        /** 连着这么多帧往前走，就忘掉之前的回走（约两秒）。 */
+        private const val FORWARD_OUTPUTS_TO_FORGET = 60
 
         /**
          * 事先就知道时间是解码顺序的：MKV 里的 VC-1（只能用 VfW 兼容模式存）和 AVI 里的视频。

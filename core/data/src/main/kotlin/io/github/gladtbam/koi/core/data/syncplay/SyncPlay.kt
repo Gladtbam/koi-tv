@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.model.SyncPlayQueueItem
 import io.github.gladtbam.koi.core.model.SyncPlayQueueReason
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -113,9 +114,8 @@ class SyncPlay internal constructor(
     @Volatile
     private var joinedAt: Instant? = null
 
-    /** 时钟还没量到时收到的最后一条指令。 */
-    @Volatile
-    private var pendingCommand: SyncPlayCommand? = null
+    /** 时钟还没量到时收到的最后一条指令。量时钟和收指令不在同一个线程上，取和放都要一次完成。 */
+    private val pendingCommand = AtomicReference<SyncPlayCommand?>(null)
 
     /** 当前账号能不能用一起看；Emby 和没有权限的账号是 NONE，入口不显示。 */
     val access: StateFlow<SyncPlayAccess> = _access.asStateFlow()
@@ -169,8 +169,10 @@ class SyncPlay internal constructor(
             // 这里自己不在组里，就先离开一次。本来就不在组里时服务器什么也不做
             if (_state.value !is SyncPlayState.InGroup) service.leaveGroup(current)
             coroutineScope {
-                launch { keepClockInSync(current) }
+                val clockJob = launch { keepClockInSync(current) }
                 service.events(current).collect(::onEvent)
+                // 事件流自己结束了（令牌失效、服务器断开）：量时钟的循环不会自己停，不停的话走不到下面离开组
+                clockJob.cancel()
             }
         } finally {
             // 断开时还在组里：离开，免得组一直等这台设备
@@ -206,17 +208,14 @@ class SyncPlay internal constructor(
         if (result !is ServerResult.Success) return
         clock.add(sent, result.value, received)
         if (_state.value is SyncPlayState.InGroup) service.ping(current, clock.pingMillis)
-        pendingCommand?.let {
-            pendingCommand = null
-            deliver(it)
-        }
+        pendingCommand.getAndSet(null)?.let(::deliver)
     }
 
     internal fun onEvent(event: SyncPlayEvent) {
         when (event) {
             is SyncPlayEvent.Joined -> {
                 joinedAt = event.at
-                pendingCommand = null
+                pendingCommand.set(null)
                 _state.value = SyncPlayState.InGroup(event.group)
                 _notices.tryEmit(SyncPlayNotice.Joined(event.group.name))
             }
@@ -272,7 +271,9 @@ class SyncPlay internal constructor(
         if (_state.value !is SyncPlayState.InGroup) return
         if (joinedAt?.let { command.emittedAt.isBefore(it) } == true) return
         if (!clock.hasSample) {
-            pendingCommand = command
+            pendingCommand.set(command)
+            // 量时钟可能就在刚才量完、取走了等着的命令：那就不用等下一次了
+            if (clock.hasSample) pendingCommand.getAndSet(null)?.let(::deliver)
             return
         }
         deliver(command)
@@ -285,7 +286,7 @@ class SyncPlay internal constructor(
     private fun leftGroup() {
         _state.value = SyncPlayState.Off
         joinedAt = null
-        pendingCommand = null
+        pendingCommand.set(null)
         clock.reset()
     }
 

@@ -59,6 +59,9 @@ class PersonViewModel @AssistedInject constructor(
 
     private var loadJob: Job? = null
 
+    /** 后台刷新时又有作品变了：这次读到的可能是变化之前的，刷新完再刷新一次。 */
+    private var refreshAgain = false
+
     init {
         load()
         // 看完或标记了某部作品，卡片上的进度和已看标记跟着更新
@@ -71,6 +74,7 @@ class PersonViewModel @AssistedInject constructor(
 
     private fun load() {
         loadJob?.cancel()
+        refreshAgain = false
         _uiState.value = PersonUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
@@ -95,7 +99,11 @@ class PersonViewModel @AssistedInject constructor(
 
     /** 只重新读作品，不显示加载中；读取失败就保留现在的内容。 */
     private fun refreshItemsQuietly() {
-        if (loadJob?.isActive == true || _uiState.value !is PersonUiState.Loaded) return
+        if (_uiState.value !is PersonUiState.Loaded) return
+        if (loadJob?.isActive == true) {
+            refreshAgain = true
+            return
+        }
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             when (val works = libraryService.personItems(session, personId, ITEM_LIMIT)) {
@@ -103,6 +111,13 @@ class PersonViewModel @AssistedInject constructor(
                     if (state is PersonUiState.Loaded) personLoaded(state.person, works.value) else state
                 }
                 is ServerResult.Failure -> if (works.error == ServerError.SESSION_EXPIRED) sessionRepository.clearActive()
+            }
+        }.also { job ->
+            job.invokeOnCompletion { cause ->
+                if (cause == null && refreshAgain) {
+                    refreshAgain = false
+                    refreshItemsQuietly()
+                }
             }
         }
     }

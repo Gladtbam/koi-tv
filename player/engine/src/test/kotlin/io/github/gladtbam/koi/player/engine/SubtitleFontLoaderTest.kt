@@ -101,7 +101,12 @@ class SubtitleFontLoaderTest {
         assertEquals(listOf("a.ttf"), added)
 
         release.countDown()
-        assertTrue(loader.awaitLoaded(5_000))
+        // 已经等过一次（超时了）：换一条外挂字幕再来等时不再等，之后到的字体直接交给 libass
+        val again = System.nanoTime()
+        loader.awaitLoaded(5_000)
+        assertTrue(System.nanoTime() - again < TimeUnit.SECONDS.toNanos(1))
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (added.size < 2 && System.nanoTime() < deadline) Thread.sleep(10)
         assertEquals(listOf("a.ttf", "slow.ttf"), added)
     }
 

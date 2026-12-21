@@ -41,6 +41,12 @@ private const val TYPE_VIDEO = "Video"
 /** 服务器按剧集资料补出来、实际没有文件的集和季。 */
 internal val BaseItemDto.isVirtual: Boolean get() = locationType.equals("Virtual", ignoreCase = true)
 
+/**
+ * 没有可播放内容的季。单集直接放在剧集文件夹里（没有季文件夹）时，服务器补出来的季也是 Virtual，
+ * 但里面有真的单集，要留着；所以只去掉里面什么都没有的。
+ */
+internal val BaseItemDto.isEmptyVirtualSeason: Boolean get() = isVirtual && (childCount ?: 0) == 0
+
 /** 按顺序排好的单集 [episodes] 里，[episodeId] 前面最近的一个有文件的集；没有时为 null。 */
 internal fun playableBefore(episodes: List<BaseItemDto>, episodeId: String): BaseItemDto? {
     val index = episodes.indexOfFirst { it.id == episodeId }
@@ -87,15 +93,16 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     genres = genres.orEmpty(),
     officialRating = officialRating?.takeIf { it.isNotBlank() },
     communityRating = communityRating,
-    endYear = endDate?.take(YEAR_LENGTH)?.toIntOrNull(),
+    // 和人物的生卒日期一样按日历日期取年份
+    endYear = calendarDate(endDate)?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(listOfNotNull(thumbnails)) },
-    chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
+    // 有些版本的 Emby 只在版本（媒体源）上给章节，和找片头片尾时一样取第一个版本的
+    chapters = (chapters?.takeIf { it.isNotEmpty() } ?: mediaSources?.firstOrNull()?.chapters).orEmpty()
+        .toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
 )
-
-private const val YEAR_LENGTH = 4
 
 /** 没有 ID 的人物打不开人物页，跳过。 */
 internal fun PersonDto.toCastMember(baseUrl: String): CastMember? {

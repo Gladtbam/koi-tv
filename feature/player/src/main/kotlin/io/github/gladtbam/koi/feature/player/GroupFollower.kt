@@ -14,9 +14,10 @@ import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -97,8 +98,13 @@ internal class GroupFollower(
     private val finish: () -> Unit,
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
-    /** 正在播的组的那一项；不跟着组时为 null。 */
-    private var item: SyncPlayQueueItem? = null
+    /** 正在播的组的那一项；不跟着组时为 null。放在 StateFlow 里，不跟着组了 [waiting] 也马上跟着变。 */
+    private val followed = MutableStateFlow<SyncPlayQueueItem?>(null)
+    private var item: SyncPlayQueueItem?
+        get() = followed.value
+        set(value) {
+            followed.value = value
+        }
 
     /** 下一次加载时要跟着的一项（组让换一项时先记下）。 */
     private var pendingItem: SyncPlayQueueItem? = null
@@ -114,9 +120,9 @@ internal class GroupFollower(
     val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
 
     /** 跟着组、组正在等有人缓冲好时为 true，播放页提示一下，免得以为卡住了。 */
-    val waiting: StateFlow<Boolean> = syncPlay.state
-        .map { state -> item != null && state is SyncPlayState.InGroup && state.group.state == SyncPlayGroupState.WAITING }
-        .stateIn(scope, SharingStarted.Eagerly, false)
+    val waiting: StateFlow<Boolean> = combine(syncPlay.state, followed) { state, current ->
+        current != null && state is SyncPlayState.InGroup && state.group.state == SyncPlayGroupState.WAITING
+    }.stateIn(scope, SharingStarted.Eagerly, false)
 
     fun attach() {
         scope.launch { syncPlay.playerEvents().collect(::onEvent) }

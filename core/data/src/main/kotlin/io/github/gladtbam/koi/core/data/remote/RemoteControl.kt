@@ -71,7 +71,8 @@ class RemoteControl @Inject constructor(
             .distinctUntilChanged()
         scope.launch {
             combine(sessionRepository.activeSession, connected) { session, visible -> session.takeIf { visible } }
-                .distinctUntilChangedBy { it?.key }
+                // 重新登录同一个账号时令牌变了，旧令牌的连接会被服务器断开，要用新令牌重连
+                .distinctUntilChangedBy { it?.let { s -> s.key to s.accessToken } }
                 .collectLatest { session -> session?.let { service.commands(it).collect(::dispatch) } }
         }
     }

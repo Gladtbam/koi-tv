@@ -102,6 +102,10 @@ class FfmpegVideoRenderer(
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
         renderPositionUs = positionUs
         renderElapsedRealtimeUs = elapsedRealtimeUs
+        // 解码出来、交给上屏线程后又来不及画的帧，父类只当作画出来了。记进丢帧数，
+        // 播放信息里的丢帧和“软解跟不上”的判断才看得到上屏这一步卡住的情况
+        val droppedOnScreen = presenter.takeDropped()
+        if (droppedOnScreen > 0) updateDroppedBufferCounters(0, droppedOnScreen)
         super.render(positionUs + HANDOFF_LEAD_US, elapsedRealtimeUs)
     }
 

@@ -61,6 +61,16 @@ class FrameTimestampsTest {
     }
 
     @Test
+    fun `隔了很久的两次回走不算`() {
+        val timestamps = FrameTimestamps(decodeOrder = false)
+        timestamps.onOutput(slot(10), reorderDelay = 0)
+        timestamps.onOutput(slot(9), reorderDelay = 0)
+        (11..80).forEach { timestamps.onOutput(slot(it), reorderDelay = 0) }
+        timestamps.onOutput(slot(79), reorderDelay = 0)
+        assertFalse(timestamps.decodeOrder)
+    }
+
+    @Test
     fun `跳转后时间变早不算往回走`() {
         val timestamps = FrameTimestamps(decodeOrder = false)
         timestamps.onOutput(slot(100), reorderDelay = 0)

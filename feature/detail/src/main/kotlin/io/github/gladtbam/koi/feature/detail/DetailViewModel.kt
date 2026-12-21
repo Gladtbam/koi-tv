@@ -115,6 +115,12 @@ class DetailViewModel @AssistedInject constructor(
     private var loadJob: Job? = null
     private var episodesJob: Job? = null
     private var relatedJob: Job? = null
+
+    /**
+     * 后台刷新时又有了变化（比如收藏完马上标记看过）：这次刷新读到的可能是变化之前的，
+     * 刷新完再刷新一次。
+     */
+    private var refreshAgain = false
     private var actionFailedJob: Job? = null
 
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
@@ -270,7 +276,9 @@ class DetailViewModel @AssistedInject constructor(
 
     fun selectSeason(seasonId: String) {
         val state = _uiState.value as? DetailUiState.Series ?: return
-        if (state.selectedSeasonId == seasonId && state.episodes !is EpisodeList.Failed) return
+        // 已经选中、也没有失败时不用重读；显示正在加载却没有在读（被打断了）时重读
+        val stuck = state.episodes is EpisodeList.Loading && episodesJob?.isActive != true
+        if (state.selectedSeasonId == seasonId && state.episodes !is EpisodeList.Failed && !stuck) return
         _uiState.value = state.copy(selectedSeasonId = seasonId, episodes = EpisodeList.Loading)
         loadEpisodes(state.detail.item.id, seasonId)
     }
@@ -295,6 +303,7 @@ class DetailViewModel @AssistedInject constructor(
     private fun load() {
         loadJob?.cancel()
         episodesJob?.cancel()
+        refreshAgain = false
         _uiState.value = DetailUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
@@ -380,7 +389,10 @@ class DetailViewModel @AssistedInject constructor(
      * 读取失败就保留现在的内容。
      */
     private fun refreshQuietly() {
-        if (loadJob?.isActive == true) return
+        if (loadJob?.isActive == true) {
+            refreshAgain = true
+            return
+        }
         val current = _uiState.value
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
@@ -420,12 +432,26 @@ class DetailViewModel @AssistedInject constructor(
                         state.copy(
                             detail = detail ?: state.detail,
                             seasons = seasons ?: state.seasons,
-                            playTarget = if (nextUpFailed) state.playTarget else target,
+                            // 没有接下来该看的一集时先用这一季的第一集，免得主按钮消失一下（焦点会跟着跑掉）
+                            playTarget = when {
+                                nextUpFailed -> state.playTarget
+                                target != null -> target
+                                else -> (state.episodes as? EpisodeList.Loaded)?.items?.firstOrNull()
+                            },
                         )
                     }
-                    current.selectedSeasonId?.let { loadEpisodes(seriesId, it, quiet = true) }
+                    // 刷新期间换了季时，新选的那一季正在读，不打断它
+                    val selected = (_uiState.value as? DetailUiState.Series)?.selectedSeasonId
+                    if (selected != null && selected == current.selectedSeasonId) loadEpisodes(seriesId, selected, quiet = true)
                 }
                 else -> Unit
+            }
+        }.also { job ->
+            job.invokeOnCompletion { cause ->
+                if (cause == null && refreshAgain) {
+                    refreshAgain = false
+                    refreshQuietly()
+                }
             }
         }
     }

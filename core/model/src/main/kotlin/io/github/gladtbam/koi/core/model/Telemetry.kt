@@ -32,7 +32,10 @@ interface Telemetry {
     /** 报告一次播放问题；用户没开错误报告时什么都不做。 */
     fun reportPlaybackIssue(issue: PlaybackIssue)
 
-    /** 发出 [pendingCrash] 这一份，不管成没成功都从电视上删掉。返回是否发出。 */
+    /**
+     * 发出 [pendingCrash] 这一份，不管成没成功都从电视上删掉。返回是否交给了发送：
+     * 等不到网络时这一份可能发不出去（没开错误报告时不留到下次再发）。
+     */
     suspend fun sendPendingCrash(): Boolean
 
     /** 不发，删掉 [pendingCrash]。 */

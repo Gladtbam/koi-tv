@@ -75,9 +75,13 @@ internal class SubtitleFontLoader(
 
     /**
      * 等字体都准备好（下载失败的跳过），最多等 [timeoutMillis]，然后把准备好的交给 libass；之后到的直接交。
-     * 都准备好了返回 true。
+     * 都准备好了返回 true。已经等过一次（每条外挂字幕都会来等）就不再等：之后到的字体本来就直接交给 libass，
+     * 再等只会让换的那条字幕晚出来。
      */
     internal fun awaitLoaded(timeoutMillis: Long): Boolean {
+        synchronized(waiting) {
+            if (delivering) return loaded.count == 0L
+        }
         val done = loaded.await(timeoutMillis, TimeUnit.MILLISECONDS)
         synchronized(waiting) {
             delivering = true

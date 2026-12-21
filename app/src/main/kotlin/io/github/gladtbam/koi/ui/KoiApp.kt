@@ -125,8 +125,8 @@ private fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
     }
 }
 
-/** 搜索结果里点了一项：合集进媒体库页，其他的打开详情。 */
-private fun MutableList<NavKey>.openSearchResult(item: MediaItem) {
+/** 首页或搜索结果里点了一项：合集和文件夹（比如收藏的合集）进媒体库页，其他的打开详情。 */
+private fun MutableList<NavKey>.openMediaItem(item: MediaItem) {
     if (item.type == MediaType.FOLDER) {
         add(LibraryKey(item.id, item.name, BrowseKind.FOLDER))
     } else {
@@ -220,7 +220,7 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
-                    HomeScreen(onItemClick = { backStack.openItem(it.id) })
+                    HomeScreen(onItemClick = { backStack.openMediaItem(it) })
                 }
             }
             entry<LibraryKey> { key ->
@@ -237,7 +237,7 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
-                    SearchScreen(onItemClick = { backStack.openSearchResult(it) })
+                    SearchScreen(onItemClick = { backStack.openMediaItem(it) })
                 }
             }
             entry<SettingsKey> {

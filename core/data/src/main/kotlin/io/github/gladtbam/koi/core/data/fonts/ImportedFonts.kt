@@ -67,6 +67,11 @@ class ImportedFonts internal constructor(
         allocatableBytes(context),
     )
 
+    init {
+        // 导入的字体和字体包共用这个文件夹
+        FontDirs.clearStaleStaging(staging)
+    }
+
     private val _fonts = MutableStateFlow<List<LocalFont>?>(null)
 
     /** 已导入的字体，按字体名排序；还没读过文件夹时为 null。 */

@@ -140,6 +140,12 @@ class PlayerViewModel @AssistedInject constructor(
     private val _uiState = MutableStateFlow<PlayerUiState>(PlayerUiState.Loading)
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
+    /**
+     * 最近一次播放中的界面状态。一集播完时界面先变成 [PlayerUiState.Finished]，之后才放掉播放器、报告播放结束，
+     * 那时还要知道放的是哪一集、用的哪条音轨和字幕。
+     */
+    private var lastReady: PlayerUiState.Ready? = null
+
     private val _playback = MutableStateFlow<KoiPlayback?>(null)
 
     /** 开始播放前为 null。 */
@@ -448,11 +454,14 @@ class PlayerViewModel @AssistedInject constructor(
                 wantedSecondary = it.selectedSecondarySubtitle
             }
         }
+        // 已经下载好的片源字体交给新的播放器，不用再下载一遍
+        val carriedFonts = old.loadedFonts()
         old.player.removeListener(listener)
         recordMissingFonts(old)
+        if (old.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
         old.release()
         updateReady { it.copy(error = null, isBuffering = true) }
-        startPlayer(source, itemId, position)
+        startPlayer(source, itemId, position, carriedFonts)
     }
 
     /**
@@ -486,11 +495,13 @@ class PlayerViewModel @AssistedInject constructor(
         updateReady { it.copy(quality = quality, autoQuality = false) }
         if (quality == previous) return
         val audio = ((_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio).forServer()
+        val forItem = itemId
         viewModelScope.launch {
             if (!isServerStream && decodeFailure == null) {
                 val reason = withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audio, quality) }
                 if (reason == null) return@launch
             }
+            if (itemId != forItem) return@launch
             switchSource(audio) { error ->
                 this@PlayerViewModel.quality = previousChoice
                 autoQuality = previousAuto
@@ -697,8 +708,11 @@ class PlayerViewModel @AssistedInject constructor(
     fun playNextEpisode() {
         if (groupNext()) return
         if (currentEpisode() == null || episodeSwitchJob?.isActive == true) return
+        val forItem = itemId
         episodeSwitchJob = viewModelScope.launch {
             nextEpisodeJob?.join()
+            // 等的时候已经换成别的了（比如一起看的组换了一项），这次按键作废
+            if (itemId != forItem) return@launch
             val next = nextEpisode
             when {
                 next != null -> playEpisode(next)
@@ -718,7 +732,9 @@ class PlayerViewModel @AssistedInject constructor(
         val session = session ?: return
         if (episodeSwitchJob?.isActive == true) return
         episodeSwitchJob = viewModelScope.launch {
-            when (val result = libraryService.previousEpisode(session, seriesId, episode.id)) {
+            val result = libraryService.previousEpisode(session, seriesId, episode.id)
+            if (itemId != episode.id) return@launch
+            when (result) {
                 is ServerResult.Success -> result.value?.let(::playEpisode) ?: showNotice(PlayerNotice.NO_PREVIOUS)
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     expireSession()
@@ -916,6 +932,7 @@ class PlayerViewModel @AssistedInject constructor(
             },
             remoteSubtitlesAllowed = session.permissions?.remoteSubtitles == true,
         )
+        lastReady = _uiState.value as PlayerUiState.Ready
         if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
         val lowered = autoQuality
         noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
@@ -1068,8 +1085,10 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
+    /** 换画质、换音轨失败：原来的播放器还在播，只提示一下，不挡住画面。 */
     private fun showTranscodeError(error: ServerError) {
-        updateReady { it.copy(error = PlayerError.Load(error)) }
+        updateReady { it.copy(switchError = error) }
+        showNotice(PlayerNotice.SWITCH_FAILED)
     }
 
     /** 服务器标了片段就换成服务器的；取不到时继续用章节名推断的。 */
@@ -1093,9 +1112,12 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         if (groupNext()) return
+        val forItem = itemId
         viewModelScope.launch {
             nextEpisodeJob?.join()
-            if (nextEpisode != null && playbackSettings.settings.first().autoPlayNext) playNext() else seekTo(duration)
+            val autoPlayNext = playbackSettings.settings.first().autoPlayNext
+            if (itemId != forItem) return@launch
+            if (nextEpisode != null && autoPlayNext) playNext() else seekTo(duration)
         }
     }
 
@@ -1372,7 +1394,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun currentReport(positionMillis: Long, isPaused: Boolean): PlaybackReport? {
         val version = version ?: return null
         val itemId = itemId ?: return null
-        val ready = _uiState.value as? PlayerUiState.Ready
+        val ready = readyForCurrentItem()
         return PlaybackReport(
             itemId = itemId,
             mediaSourceId = version.id,
@@ -1395,7 +1417,12 @@ class PlayerViewModel @AssistedInject constructor(
 
     private inline fun updateReady(transform: (PlayerUiState.Ready) -> PlayerUiState.Ready) {
         _uiState.update { if (it is PlayerUiState.Ready) transform(it) else it }
+        (_uiState.value as? PlayerUiState.Ready)?.let { lastReady = it }
     }
+
+    /** 正在播放的这一集的界面状态；已经变成 Finished 时用播完前的那个。 */
+    private fun readyForCurrentItem(): PlayerUiState.Ready? =
+        _uiState.value as? PlayerUiState.Ready ?: lastReady?.takeIf { it.item.id == itemId }
 
     /** 用户开了错误报告时报告一次播放问题，带上格式和解码情况。在主线程上调用，要在放掉播放器之前。 */
     private fun reportIssue(kind: PlaybackIssueKind, errorCode: Int? = null, extra: Map<String, String> = emptyMap()) {
@@ -1420,7 +1447,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。要在放掉播放器之前取。 */
     private fun recordMissingFonts(playback: KoiPlayback) {
-        val item = (_uiState.value as? PlayerUiState.Ready)?.item ?: return
+        val item = readyForCurrentItem()?.item ?: return
         val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
         if (names.isEmpty()) return
         // 和界面语言无关的写法：记下来以后，换了界面语言也照样显示

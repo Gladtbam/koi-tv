@@ -19,7 +19,7 @@ import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.net.URLEncoder
-import java.time.ZoneOffset
+import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
@@ -267,10 +267,10 @@ private fun KoiPlayMethod.toJellyfin(): PlayMethod = when (this) {
     KoiPlayMethod.TRANSCODE -> PlayMethod.TRANSCODE
 }
 
-/** 服务器给的修改时间是 UTC。 */
+/** SDK 已经把服务器给的 UTC 时间换成了本机时区的时间，按本机时区换回来；不然换时区后会以为字体都改过了。 */
 internal fun FontFile.toRemoteFont(): RemoteFont? {
     val name = name?.takeIf { it.isNotBlank() } ?: return null
-    return RemoteFont(name, size, dateModified.toInstant(ZoneOffset.UTC).toEpochMilli())
+    return RemoteFont(name, size, dateModified.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 }
 
 /** 令牌放在请求头里。文件名按路径的一段编码，空格是 %20。 */

@@ -66,6 +66,9 @@ class SentryTelemetry @Inject constructor(
     @Volatile
     private var collecting = false
 
+    /** 开、关 Sentry 都在这个锁里做：只发一份的时候用户正好开了错误报告，不能把刚开的关掉。 */
+    private val sentryLock = Any()
+
     override fun start() {
         if (!available) return
         installCrashRecorder()
@@ -116,11 +119,14 @@ class SentryTelemetry @Inject constructor(
         sendLock.withLock {
             val record = _pendingCrash.value ?: return@withLock false
             deletePending()
-            val sendOnce = !collecting
-            if (sendOnce) initSentry(collect = false)
+            val sendOnce = synchronized(sentryLock) {
+                if (!collecting) initSentry(collect = false)
+                !collecting
+            }
             val id = runCatching { Sentry.captureEvent(record.toSentryEvent()) }.getOrDefault(SentryId.EMPTY_ID)
             Sentry.flush(FLUSH_TIMEOUT_MS)
-            if (sendOnce) Sentry.close()
+            // 发的时候用户开了错误报告：Sentry 已经换成收集所有报告的那个，不关
+            if (sendOnce) synchronized(sentryLock) { if (!collecting) Sentry.close() }
             id != SentryId.EMPTY_ID
         }
     }
@@ -130,16 +136,20 @@ class SentryTelemetry @Inject constructor(
     }
 
     private fun startCollecting() {
-        if (collecting) return
-        initSentry(collect = true)
-        collecting = true
+        synchronized(sentryLock) {
+            if (collecting) return
+            initSentry(collect = true)
+            collecting = true
+        }
     }
 
     private fun stopCollecting() {
-        if (!collecting) return
-        collecting = false
-        Sentry.close()
-        deleteSentryCache()
+        synchronized(sentryLock) {
+            if (!collecting) return
+            collecting = false
+            Sentry.close()
+            deleteSentryCache()
+        }
     }
 
     /**

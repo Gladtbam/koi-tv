@@ -33,6 +33,10 @@ internal inline fun <T> callJellyfin(
     // 服务器返回的数据缺少必需的字段
     Log.w(tag, "Jellyfin 返回的数据不完整", e)
     ServerResult.Failure(ServerError.UNKNOWN)
+} catch (e: IllegalArgumentException) {
+    // 条目 ID 不是 Jellyfin 的格式，比如刚从 Emby 账号切换过来、页面还拿着 Emby 的 ID
+    Log.w(tag, "参数不对", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
 }
 
 /**
@@ -54,7 +58,8 @@ internal fun ApiClientException.toServerError(
     }
     is SecureConnectionException -> ServerError.SECURE_CONNECTION_FAILED
     is TimeoutException -> ServerError.UNREACHABLE
-    is InvalidContentException -> ServerError.NOT_A_SERVER
+    // 返回的不是预期的 JSON：连接时说明这个地址上不是 Jellyfin，登录后是服务器返回的数据不对
+    is InvalidContentException -> if (notFound == ServerError.NOT_A_SERVER) ServerError.NOT_A_SERVER else ServerError.UNKNOWN
     // 其余是网络层错误，例如连接被拒绝、域名解析失败
     else -> ServerError.UNREACHABLE
 }

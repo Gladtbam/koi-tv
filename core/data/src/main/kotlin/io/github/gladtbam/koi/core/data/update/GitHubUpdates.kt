@@ -234,7 +234,8 @@ class GitHubUpdates internal constructor(
                     UpdateStatus.Failed(UpdateError.NETWORK)
                 }
                 currentCoroutineContext().ensureActive()
-                prefs.lastCheckAt = now()
+                // 连不上不算检查过：电视刚开机网络还没好时，下次打开再查，不用等一天
+                if (status != UpdateStatus.Failed(UpdateError.NETWORK)) prefs.lastCheckAt = now()
                 _status.value = status
                 if (auto && status is UpdateStatus.Available && status.update.key != prefs.skipped) {
                     _prompt.value = status.update

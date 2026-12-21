@@ -55,7 +55,7 @@ internal class SubtitleFrame private constructor(
         val h = frameHeight.toFloat()
         SubtitleLayout.of(
             (0 until count)
-                .filter { height[it] <= h * TALL_IMAGE_FRACTION }
+                .filter { !isTall(height[it], frameHeight) }
                 .map { SubtitleBox(x[it] / w, y[it] / h, (x[it] + width[it]) / w, (y[it] + height[it]) / h) },
         )
     }
@@ -83,11 +83,14 @@ internal class SubtitleFrame private constructor(
         /** 没有字幕。所有空帧都是这一个对象，显示线程靠它判断屏幕已经是空的。 */
         val EMPTY = SubtitleFrame(0, 0, IntArray(0), IntArray(0), IntArray(0), IntArray(0), IntArray(0), null, null, 0)
 
-        /** 高于画面这个比例的图不算进 [layout]。 */
+        /** 高于画面这个比例的图不算进 [layout]，[compose] 时也不挪动。 */
         const val TALL_IMAGE_FRACTION = 0.35f
 
+        /** 整屏的遮罩、画框之类的图：不是一行行的字，排版时不算、避让时也不挪。 */
+        internal fun isTall(imageHeight: Int, frameHeight: Int): Boolean = imageHeight > frameHeight * TALL_IMAGE_FRACTION
+
         /**
-         * 把几帧拼成一帧，各自按上下两半挪动（中心在中线以上的图算上半）。几帧要按同样的尺寸排版。
+         * 把几帧拼成一帧，各自按上下两半挪动（中心在中线以上的图算上半）；很高的图（[isTall]）不挪。几帧要按同样的尺寸排版。
          * 新的一帧引用着拼进来的帧，不复制纹理；调用方原有的引用不变。都是空帧时返回 [EMPTY]（不带 [layouts]）。
          */
         fun compose(parts: List<Part>, layouts: SubtitleLayouts?): SubtitleFrame {
@@ -115,8 +118,13 @@ internal class SubtitleFrame private constructor(
                 val half = frame.frameHeight / 2f
                 for (i in 0 until frame.count) {
                     val isTop = frame.y[i] + frame.height[i] / 2f < half
+                    val dy = when {
+                        isTall(frame.height[i], frame.frameHeight) -> 0
+                        isTop -> part.topDy
+                        else -> part.bottomDy
+                    }
                     x[at] = frame.x[i]
-                    y[at] = frame.y[i] + if (isTop) part.topDy else part.bottomDy
+                    y[at] = frame.y[i] + dy
                     width[at] = frame.width[i]
                     height[at] = frame.height[i]
                     color[at] = frame.color[i]
@@ -141,6 +149,20 @@ internal class SubtitleFrame private constructor(
                 layouts = layouts,
             )
         }
+
+        /** 已经上传好纹理的一帧，每张图是 [boxes] 里的 x、y、宽、高。测试排版用，不碰 GL。 */
+        internal fun ofTextures(frameWidth: Int, frameHeight: Int, boxes: List<IntArray>): SubtitleFrame = SubtitleFrame(
+            frameWidth = frameWidth,
+            frameHeight = frameHeight,
+            x = IntArray(boxes.size) { boxes[it][0] },
+            y = IntArray(boxes.size) { boxes[it][1] },
+            width = IntArray(boxes.size) { boxes[it][2] },
+            height = IntArray(boxes.size) { boxes[it][3] },
+            color = IntArray(boxes.size),
+            textures = IntArray(boxes.size) { it + 1 },
+            bitmaps = null,
+            bytes = 0,
+        )
 
         /**
          * 把 libass 的输出转成一帧。[type] 是 [TEXTURE][AssTexType.TEXTURE] 时纹理已经由 libass 建好；

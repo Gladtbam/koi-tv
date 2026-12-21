@@ -61,8 +61,12 @@ class SyncPlayViewModel @Inject constructor(
 
     /** 打开面板时读一次服务器上的组。 */
     fun refresh() {
-        loadJob?.cancel()
         _requestFailed.value = false
+        loadGroups()
+    }
+
+    private fun loadGroups() {
+        loadJob?.cancel()
         _groups.value = GroupList.Loading
         loadJob = viewModelScope.launch {
             _groups.value = when (val result = syncPlay.groups()) {
@@ -80,8 +84,10 @@ class SyncPlayViewModel @Inject constructor(
     fun leave() {
         _requestFailed.value = false
         viewModelScope.launch {
-            _requestFailed.value = syncPlay.leave() is ServerResult.Failure
-            refresh()
+            val failed = syncPlay.leave() is ServerResult.Failure
+            loadGroups()
+            // 重新读组列表不能把“没有发出去”的提示清掉
+            _requestFailed.value = failed
         }
     }
 

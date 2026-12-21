@@ -102,7 +102,7 @@ class DataStorePlaybackSettingsRepositoryTest {
             color = TextSubtitleColor.YELLOW,
         )
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setTextSubtitleStyle(style)
+        repository(CoroutineScope(coroutineContext + first)).updateTextSubtitleStyle { style }
         first.cancelAndJoin()
 
         val second = Job()

@@ -511,7 +511,11 @@ private fun BoxScope.PlaybackContent(
     fun seekToChapter(next: Boolean) {
         val position = player.currentPosition
         val chapter = if (next) Chapters.next(state.chapters, position) else Chapters.previous(state.chapters, position)
-        chapter?.let { transport.seekTo(it.startMillis) }
+        chapter?.let {
+            // 还没跳过去的拖动作废，不然过一会儿又跳回拖动的位置
+            scrubTarget = null
+            transport.seekTo(it.startMillis)
+        }
     }
 
     /**
@@ -826,6 +830,7 @@ private fun BoxScope.PlaybackContent(
                 row = osdRow,
                 onRowChange = { osdRow = it },
                 onSelectChapter = {
+                    scrubTarget = null
                     transport.seekTo(it.startMillis)
                     controlsVisible = false
                 },
@@ -1016,6 +1021,13 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
     PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
+    PlayerNotice.SWITCH_FAILED -> stringResource(
+        when (state.switchError) {
+            ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_switch_failed_not_allowed
+            ServerError.UNREACHABLE -> R.string.player_switch_failed_unreachable
+            else -> R.string.player_switch_failed
+        },
+    )
 }
 
 @Composable

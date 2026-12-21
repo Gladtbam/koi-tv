@@ -142,6 +142,8 @@ internal data class BaseItemDto(
     val status: String? = null,
     /** Virtual 是服务器按剧集资料补出来、实际没有文件的集或季。 */
     val locationType: String? = null,
+    /** 文件夹（季）里有几项；请求时要在 Fields 里加 ChildCount。 */
+    val childCount: Int? = null,
     val userData: UserDataDto? = null,
     val imageTags: Map<String, String>? = null,
     val backdropImageTags: List<String>? = null,

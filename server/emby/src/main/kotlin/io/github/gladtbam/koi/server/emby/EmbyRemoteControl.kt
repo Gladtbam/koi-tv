@@ -98,6 +98,11 @@ internal class EmbyRemoteControl @Inject constructor(
                         }
                     }
 
+                    // 服务器主动关闭时要回应一下，不然 OkHttp 不算关完，要等心跳超时才发现断了
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(NORMAL_CLOSURE, null)
+                    }
+
                     override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                         closed.complete(null)
                     }
@@ -134,6 +139,7 @@ internal class EmbyRemoteControl @Inject constructor(
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val PING_INTERVAL_SECONDS = 30L
         const val HTTP_UNAUTHORIZED = 401
+        const val NORMAL_CLOSURE = 1000
         const val KEEP_ALIVE = """{"MessageType":"KeepAlive"}"""
     }
 }

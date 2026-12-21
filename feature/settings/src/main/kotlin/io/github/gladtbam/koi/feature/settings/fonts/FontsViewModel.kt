@@ -154,8 +154,13 @@ class FontsViewModel @Inject constructor(
         viewModelScope.launch { activeSession.filterNotNull().collect { fallbackFonts.load(it.server.id) } }
     }
 
+    /** 页面要不要上传服务开着。在后台线程上启动，启动完再看一眼：启动期间页面已经不要了就关掉。 */
+    @Volatile
+    private var uploadWanted = false
+
     /** 开始接收上传。网络可能变（比如换了 Wi-Fi），所以每隔几秒重新读一次地址。 */
     fun startUpload() {
+        uploadWanted = true
         if (addressJob?.isActive == true) return
         addressJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -163,6 +168,10 @@ class FontsViewModel @Inject constructor(
             } catch (e: IOException) {
                 Log.w(TAG, "上传服务启动失败", e)
                 upload.value = UploadState.Failed
+                return@launch
+            }
+            if (!uploadWanted) {
+                uploadServer.stop()
                 return@launch
             }
             while (isActive) {
@@ -173,6 +182,7 @@ class FontsViewModel @Inject constructor(
     }
 
     fun stopUpload() {
+        uploadWanted = false
         addressJob?.cancel()
         addressJob = null
         uploadServer.stop()
@@ -209,6 +219,7 @@ class FontsViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        uploadWanted = false
         uploadServer.stop()
     }
 

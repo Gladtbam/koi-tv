@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.search
 
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -23,8 +24,9 @@ class SearchViewModelTest {
 
     private val sessions = FakeSessionRepository(testSession)
     private val service = FakeMediaLibraryService()
+    private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder())
+    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), playbackEvents)
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)
@@ -234,6 +236,25 @@ class SearchViewModelTest {
         viewModel.retry()
         runCurrent()
         assertTrue(viewModel.uiState.value.content is SearchContent.Results)
+    }
+
+    @Test
+    fun `看完或标记了某一项后在后台重新搜，出错时保留原来的结果`() = runTest {
+        service.results["86" to SearchCategory.SERIES] = listOf(item("86", MediaType.SERIES))
+        val viewModel = viewModel()
+        viewModel.submit("86")
+        runCurrent()
+        val before = service.requests.size
+
+        playbackEvents.onUserDataChanged("86")
+        runCurrent()
+        assertEquals(before + SearchCategory.entries.size, service.requests.size)
+        assertTrue(viewModel.uiState.value.content is SearchContent.Results)
+
+        SearchCategory.entries.forEach { service.failures[it] = ServerError.UNREACHABLE }
+        playbackEvents.onUserDataChanged("86")
+        runCurrent()
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("86")), viewModel.rows())
     }
 
     @Test

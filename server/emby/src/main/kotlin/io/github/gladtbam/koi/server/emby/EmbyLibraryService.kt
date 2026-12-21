@@ -281,8 +281,12 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val result = items(session, "/Shows/${encode(seriesId)}/Seasons", CARD_QUERY + mapOf("UserId" to session.userId))
-            ServerResult.Success(result.items.filterNot { it.isVirtual }.map { it.toMediaItem(session.server.baseUrl) })
+            val result = items(
+                session,
+                "/Shows/${encode(seriesId)}/Seasons",
+                CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount"),
+            )
+            ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.map { it.toMediaItem(session.server.baseUrl) })
         }
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =

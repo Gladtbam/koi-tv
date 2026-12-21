@@ -70,7 +70,8 @@ interface PlaybackSettingsRepository {
 
     suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
 
-    suspend fun setTextSubtitleStyle(style: TextSubtitleStyle)
+    /** 在保存着的样式上改：连着改几项时每次都基于上一次改完的，不会互相覆盖。 */
+    suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle)
 
     suspend fun setHdrVideo(mode: HdrVideoMode)
 
@@ -114,8 +115,8 @@ internal class DataStorePlaybackSettingsRepository(
         dataStore.updateData { it.copy(secondarySubtitlePosition = position) }
     }
 
-    override suspend fun setTextSubtitleStyle(style: TextSubtitleStyle) {
-        dataStore.updateData { it.copy(textSubtitleStyle = style) }
+    override suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
+        dataStore.updateData { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) }
     }
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {

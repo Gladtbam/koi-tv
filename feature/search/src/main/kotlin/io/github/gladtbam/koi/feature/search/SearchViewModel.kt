@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -65,6 +66,7 @@ class SearchViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val indexBuilder: InitialsIndexBuilder,
+    playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -72,6 +74,9 @@ class SearchViewModel @Inject constructor(
 
     private val typed = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** 看完或标记了某一项：在后台重新搜一次，结果卡片上的进度和看过标记跟着更新。 */
+    private val refreshed = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
     /** 名称表和它属于的账号。放在 viewModelScope 里读，搜索词变了、这次搜索作废时也不中断。 */
     private var nameIndex: Pair<Session, Deferred<List<IndexedName>?>>? = null
@@ -81,10 +86,17 @@ class SearchViewModel @Inject constructor(
             merge(
                 typed.debounce { if (it.isEmpty()) 0L else DEBOUNCE_MILLIS }.map { Request(it, force = false) },
                 submitted.map { Request(it, force = true) },
+                refreshed.map { Request(it, force = true, quiet = true) },
             )
                 // 已经搜过（或正在搜）这个词时，输入停下来不用再搜一次；按搜索键和重试总是重新搜
                 .filter { it.force || it.query != _uiState.value.query }
-                .collectLatest { search(it.query) }
+                .collectLatest { search(it.query, it.quiet) }
+        }
+        viewModelScope.launch {
+            playbackEvents.userDataChanged.collect {
+                val state = _uiState.value
+                if (state.content is SearchContent.Results) refreshed.tryEmit(state.query)
+            }
         }
     }
 
@@ -104,12 +116,13 @@ class SearchViewModel @Inject constructor(
         submitted.tryEmit(typed.value)
     }
 
-    private suspend fun search(query: String) {
+    /** [quiet] 为 true 时是后台刷新：不显示正在搜索，搜不到或出错时保留现在的结果。 */
+    private suspend fun search(query: String, quiet: Boolean = false) {
         if (query.isEmpty()) {
             _uiState.value = SearchUiState()
             return
         }
-        _uiState.value = SearchUiState(query, SearchContent.Loading)
+        if (!quiet) _uiState.value = SearchUiState(query, SearchContent.Loading)
         val session = sessionRepository.activeSession.first() ?: return
         val (results, byInitials) = coroutineScope {
             val initials = if (InitialsSearch.accepts(query)) async { initialsMatches(session, query) } else null
@@ -136,6 +149,7 @@ class SearchViewModel @Inject constructor(
             failure != null -> SearchContent.Error(failure)
             else -> SearchContent.NoResults
         }
+        if (quiet && content !is SearchContent.Results) return
         _uiState.value = SearchUiState(query, content)
     }
 
@@ -164,7 +178,7 @@ class SearchViewModel @Inject constructor(
         return index
     }
 
-    private data class Request(val query: String, val force: Boolean)
+    private data class Request(val query: String, val force: Boolean, val quiet: Boolean = false)
 
     internal companion object {
         /** 停止输入多久后开始搜。电视上打字慢，太短会每个字都搜一次。 */

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi
 import android.app.Application
 import android.content.Intent
 import android.widget.Toast
+import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlayNotice
 import io.github.gladtbam.koi.feature.player.PlayerActivity
@@ -36,12 +37,16 @@ internal class SyncPlayLauncher(
         }
     }
 
-    private fun SyncPlayNotice.text(): String = when (this) {
-        is SyncPlayNotice.Joined -> application.getString(R.string.syncplay_notice_joined, groupName)
-        SyncPlayNotice.Left -> application.getString(R.string.syncplay_notice_left)
-        is SyncPlayNotice.UserJoined -> application.getString(R.string.syncplay_notice_user_joined, userName)
-        is SyncPlayNotice.UserLeft -> application.getString(R.string.syncplay_notice_user_left, userName)
-        SyncPlayNotice.GroupGone -> application.getString(R.string.syncplay_notice_group_gone)
-        SyncPlayNotice.LibraryAccessDenied -> application.getString(R.string.syncplay_notice_access_denied)
+    /** 按设置里选的界面语言取文字：应用本身的资源跟着系统语言走。 */
+    private fun SyncPlayNotice.text(): String {
+        val context = AppLanguageSetting.localized(application)
+        return when (this) {
+            is SyncPlayNotice.Joined -> context.getString(R.string.syncplay_notice_joined, groupName)
+            SyncPlayNotice.Left -> context.getString(R.string.syncplay_notice_left)
+            is SyncPlayNotice.UserJoined -> context.getString(R.string.syncplay_notice_user_joined, userName)
+            is SyncPlayNotice.UserLeft -> context.getString(R.string.syncplay_notice_user_left, userName)
+            SyncPlayNotice.GroupGone -> context.getString(R.string.syncplay_notice_group_gone)
+            SyncPlayNotice.LibraryAccessDenied -> context.getString(R.string.syncplay_notice_access_denied)
+        }
     }
 }
