@@ -145,7 +145,12 @@ fun DetailScreen(
                 )
             }
             is DetailUiState.Series -> {
-                RestoreFocusEffect(focusMemory, state.detail.item.id)
+                // 没看过的剧服务器给不出接下来该看的一集，播放按钮要等单集列表读出来才有（播第一集），
+                // 所以单集列表读完后才定默认焦点给谁（见 SeriesContent），那时再恢复一次。焦点已经在页面上时不动
+                RestoreFocusEffect(
+                    memory = focusMemory,
+                    key = Triple(state.detail.item.id, state.playTarget != null, state.episodes is EpisodeList.Loading),
+                )
                 SeriesContent(
                     state = state,
                     focusMemory = focusMemory,
@@ -500,7 +505,10 @@ private fun SeriesContent(
                                 modifier = Modifier.restorableFocus(
                                     memory = focusMemory,
                                     key = "season/${season.id}",
-                                    isDefault = target == null && season.id == state.selectedSeasonId,
+                                    // 单集列表还在读时不定：读完可能就有了播放按钮
+                                    isDefault = target == null &&
+                                        state.episodes !is EpisodeList.Loading &&
+                                        season.id == state.selectedSeasonId,
                                 ),
                             ) { Text(seasonName(season)) }
                         }
