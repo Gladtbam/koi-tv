@@ -44,6 +44,8 @@ data class SettingsUiState(
     val signingOut: Boolean = false,
     /** 开始播放前按片源帧率切换屏幕刷新率。 */
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
+    /** 剧集播完后马上播下一集。 */
+    val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
     val lowerQualityOnSlowNetwork: Boolean = PlaybackSettings().lowerQualityOnSlowNetwork,
@@ -100,6 +102,7 @@ class SettingsViewModel @Inject constructor(
             },
             signingOut = signingOut,
             autoFrameRate = settings.autoFrameRate,
+            autoPlayNext = settings.autoPlayNext,
             defaultQuality = settings.defaultQuality,
             lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
@@ -150,6 +153,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoFrameRate(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
+    }
+
+    fun setAutoPlayNext(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setAutoPlayNext(enabled) }
     }
 
     fun setLowerQualityOnSlowNetwork(enabled: Boolean) {

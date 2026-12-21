@@ -43,6 +43,10 @@ data class PlaybackSettings(
      * 以后去掉某个操作时旧文件照样读得出来，见 [RemoteKeyBindings.resolve]。
      */
     val remoteKeyBindings: Map<Int, String> = emptyMap(),
+    /** 长按和默认不同的对应，格式同 [remoteKeyBindings]，见 [RemoteKeyBindings.resolveLongPress]。 */
+    val remoteLongPressBindings: Map<Int, String> = emptyMap(),
+    /** 剧集播完后马上播下一集；关掉时播完就退出播放。 */
+    val autoPlayNext: Boolean = true,
 )
 
 /**
@@ -71,8 +75,13 @@ interface PlaybackSettingsRepository {
 
     suspend fun setHdrVideo(mode: HdrVideoMode)
 
-    /** 把 [keys] 都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
+    /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
     suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction)
+
+    /** 把 [keys] 长按都设成 [action]，见 [RemoteKeyBindings.withLongPressAction]。 */
+    suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction)
+
+    suspend fun setAutoPlayNext(enabled: Boolean)
 
     /** 遥控器按键全部恢复默认。 */
     suspend fun resetRemoteKeys()
@@ -118,8 +127,18 @@ internal class DataStorePlaybackSettingsRepository(
         dataStore.updateData { it.copy(remoteKeyBindings = RemoteKeyBindings.withAction(it.remoteKeyBindings, keys, action)) }
     }
 
+    override suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction) {
+        dataStore.updateData {
+            it.copy(remoteLongPressBindings = RemoteKeyBindings.withLongPressAction(it.remoteLongPressBindings, keys, action))
+        }
+    }
+
+    override suspend fun setAutoPlayNext(enabled: Boolean) {
+        dataStore.updateData { it.copy(autoPlayNext = enabled) }
+    }
+
     override suspend fun resetRemoteKeys() {
-        dataStore.updateData { it.copy(remoteKeyBindings = emptyMap()) }
+        dataStore.updateData { it.copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap()) }
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {

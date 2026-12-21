@@ -125,6 +125,7 @@ fun SettingsScreen(
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
+        onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
@@ -153,6 +154,7 @@ internal fun SettingsContent(
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
+    onAutoPlayNextChange: (Boolean) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
@@ -244,6 +246,18 @@ internal fun SettingsContent(
                     supportingContent = { Text(stringResource(R.string.settings_auto_frame_rate_detail)) },
                     // 整行可以按，开关只是显示状态
                     trailingContent = { Switch(checked = uiState.autoFrameRate, onCheckedChange = null) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onAutoPlayNextChange(!uiState.autoPlayNext) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "autoPlayNext"),
+                    headlineContent = { Text(stringResource(R.string.settings_auto_play_next)) },
+                    supportingContent = { Text(stringResource(R.string.settings_auto_play_next_detail)) },
+                    trailingContent = { Switch(checked = uiState.autoPlayNext, onCheckedChange = null) },
                 )
             }
             item {
@@ -597,6 +611,7 @@ private fun SettingsPreview() {
             onAddAccount = {},
             onSignOut = {},
             onAutoFrameRateChange = {},
+            onAutoPlayNextChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},

@@ -19,12 +19,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.FontRulesRepository
+import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
-import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleChoice
@@ -106,7 +106,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 播放一个条目：设备能解就从服务器直接拉原文件，解不了就请服务器转码，按请求选好音轨和字幕，并向服务器报告播放进度。
- * 转码时字幕不烧进画面，仍由 Koi 渲染。剧集的一集播完后倒数几秒自动播放下一集，音轨和字幕照着这一集的选。
+ * 转码时字幕不烧进画面，仍由 Koi 渲染。剧集的一集播完后，设置里开着自动播放下一集时直接播下一集，音轨和字幕照着这一集的选。
  * 用户在播放中选的音轨和字幕按剧记下，下次没指定时照着选；调过的字幕延迟按文件记下。
  *
  * 播放器跟着 ViewModel 走，页面重建时不会中断；退出时在应用级作用域里报告播放结束，
@@ -146,9 +146,9 @@ class PlayerViewModel @AssistedInject constructor(
     val playback: StateFlow<KoiPlayback?> = _playback.asStateFlow()
 
     /** 播放页遥控器按键对应的操作，设置里改了马上生效。 */
-    val keyBindings: StateFlow<Map<Int, RemoteAction>> = playbackSettings.settings
-        .map { RemoteKeyBindings.resolve(it.remoteKeyBindings) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteKeyBindings.DEFAULTS)
+    val keyBindings: StateFlow<KeyBindings> = playbackSettings.settings
+        .map { RemoteKeyBindings.resolveAll(it.remoteKeyBindings, it.remoteLongPressBindings) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()))
 
     private val _remoteMessage = MutableStateFlow<RemoteMessage?>(null)
 
@@ -188,7 +188,8 @@ class PlayerViewModel @AssistedInject constructor(
     /** 这一集之后的一集，开始播放时就去找好；不是剧集或者已经是最后一集时为 null。 */
     private var nextEpisode: MediaItem? = null
     private var nextEpisodeJob: Job? = null
-    private var upNextJob: Job? = null
+    /** 播完后等找下一集、决定播下一集还是退出。 */
+    private var endedJob: Job? = null
 
     /** 找下一集时服务器出错；按频道键时据此提示，不说成已经是最后一集。 */
     private var nextEpisodeFailed = false
@@ -323,7 +324,7 @@ class PlayerViewModel @AssistedInject constructor(
         player = { exoPlayer },
         load = { target -> playRequest(target, carry = currentTrackPreference()) },
         finish = {
-            upNextJob?.cancel()
+            endedJob?.cancel()
             _uiState.value = PlayerUiState.Finished
         },
     )
@@ -389,7 +390,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun onRemotePlaystate(command: RemoteCommand.Playstate) {
         if (command.action == PlaystateAction.STOP) {
-            upNextJob?.cancel()
+            endedJob?.cancel()
             _uiState.value = PlayerUiState.Finished
             return
         }
@@ -670,8 +671,8 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /** 立即播放下一集，不等倒数。 */
-    fun playNext() {
+    /** 播放下一集；跟着一起看的组时让组换到下一项。 */
+    private fun playNext() {
         if (groupNext()) return
         nextEpisode?.let(::playEpisode)
     }
@@ -736,8 +737,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 换成播 [target]。[carry] 是没有指定音轨、字幕时照着选的偏好。 */
     private fun playRequest(target: PlaybackRequest, carry: TrackPreference?) {
-        upNextJob?.cancel()
-        upNextJob = null
+        endedJob?.cancel()
+        endedJob = null
         // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
         releaseCurrent()
         load(target, carry)
@@ -1070,8 +1071,8 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /**
-     * 跳过 [segment]：跳到它结束的地方。片段一直到片尾时（片尾曲、预告），有下一集就直接播下一集，
-     * 没有就当作播完了。
+     * 跳过 [segment]：跳到它结束的地方。片段一直到片尾时（片尾曲、预告），设置里开着自动播放下一集、
+     * 也有下一集时直接播下一集，否则跳到片尾，当作播完了。
      */
     fun skip(segment: MediaSegment) {
         val player = exoPlayer ?: return
@@ -1083,7 +1084,7 @@ class PlayerViewModel @AssistedInject constructor(
         if (groupNext()) return
         viewModelScope.launch {
             nextEpisodeJob?.join()
-            if (nextEpisode != null) playNext() else seekTo(duration)
+            if (nextEpisode != null && playbackSettings.settings.first().autoPlayNext) playNext() else seekTo(duration)
         }
     }
 
@@ -1104,7 +1105,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /** 播完了：有下一集就倒数后自动播放，没有就退出。 */
+    /** 播完了：设置里开着自动播放下一集、也有下一集时马上播下一集，否则退出。 */
     private fun onEnded() {
         if (_uiState.value !is PlayerUiState.Ready) {
             _uiState.value = PlayerUiState.Finished
@@ -1115,20 +1116,16 @@ class PlayerViewModel @AssistedInject constructor(
             if (!moved) _uiState.value = PlayerUiState.Finished
             return
         }
-        if (upNextJob?.isActive == true) return
-        upNextJob = viewModelScope.launch {
+        if (endedJob?.isActive == true) return
+        endedJob = viewModelScope.launch {
             // 片子很短或者服务器慢时，播完了可能还没找到下一集，等它找完
             nextEpisodeJob?.join()
             val next = nextEpisode
-            if (next == null) {
+            if (next != null && playbackSettings.settings.first().autoPlayNext) {
+                playEpisode(next)
+            } else {
                 _uiState.value = PlayerUiState.Finished
-                return@launch
             }
-            for (seconds in UP_NEXT_COUNTDOWN_SECONDS downTo 1) {
-                updateReady { it.copy(upNext = UpNext(next, seconds)) }
-                delay(1_000)
-            }
-            playNext()
         }
     }
 
@@ -1444,7 +1441,6 @@ class PlayerViewModel @AssistedInject constructor(
         const val DISPLAY_MODE_TIMEOUT_MS = 8_000L
 
         /** 一集播完后等这么多秒再播下一集，留时间按返回退出。 */
-        const val UP_NEXT_COUNTDOWN_SECONDS = 10
 
         /** 顶部提示显示这么久。 */
         const val NOTICE_MS = 3_000L

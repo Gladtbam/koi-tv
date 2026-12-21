@@ -24,8 +24,17 @@ class RemoteKeysViewModel @Inject constructor(
         .map { it.remoteKeyBindings }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    /** 长按和默认不同的部分，见 [io.github.gladtbam.koi.core.data.PlaybackSettings.remoteLongPressBindings]。 */
+    val longPressOverrides: StateFlow<Map<Int, String>> = playbackSettings.settings
+        .map { it.remoteLongPressBindings }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     fun setAction(keys: Collection<Int>, action: RemoteAction) {
         viewModelScope.launch { playbackSettings.setRemoteKeyAction(keys, action) }
+    }
+
+    fun setLongPressAction(keys: Collection<Int>, action: RemoteAction) {
+        viewModelScope.launch { playbackSettings.setRemoteLongPressAction(keys, action) }
     }
 
     fun reset() {
@@ -33,32 +42,41 @@ class RemoteKeysViewModel @Inject constructor(
     }
 }
 
-/** 列表里的一行：一个键，或者对应同一个操作的 0–9 十个数字键。 */
-internal data class KeyRow(val keys: List<Int>, val action: RemoteAction)
+/**
+ * 列表里的一行：一个键，或者按一下和长按都相同的 0–9 十个数字键。
+ * [longPress] 为 null 表示这个键没有长按（按一下是按住连续执行的操作），没设长按时是 [RemoteAction.NONE]。
+ */
+internal data class KeyRow(val keys: List<Int>, val action: RemoteAction, val longPress: RemoteAction? = RemoteAction.NONE)
 
 /**
  * 列出默认有对应的键和自己加的键：方向键和确认键在前，然后是数字键、其他默认的键，最后是自己加的。
- * 十个数字键对应同一个操作时合成一行，改这一行就是一起改。
+ * 十个数字键对应相同时合成一行，改这一行就是一起改。
  */
-internal fun keyRows(overrides: Map<Int, String>): List<KeyRow> {
-    val resolved = RemoteKeyBindings.resolve(overrides)
-    fun actionOf(key: Int) = resolved[key] ?: RemoteAction.NONE
+internal fun keyRows(overrides: Map<Int, String>, longPressOverrides: Map<Int, String> = emptyMap()): List<KeyRow> {
+    val bindings = RemoteKeyBindings.resolveAll(overrides, longPressOverrides)
+    fun rowOf(keys: List<Int>): KeyRow {
+        val key = keys.first()
+        val press = bindings.press[key]
+        val longPress = if (RemoteKeyBindings.hasLongPress(press)) bindings.longPress[key] ?: RemoteAction.NONE else null
+        return KeyRow(keys, press ?: RemoteAction.NONE, longPress)
+    }
     val rows = mutableListOf<KeyRow>()
-    RemoteKeyBindings.NAVIGATION_KEYS.forEach { rows += KeyRow(listOf(it), actionOf(it)) }
+    RemoteKeyBindings.NAVIGATION_KEYS.forEach { rows += rowOf(listOf(it)) }
     val digits = RemoteKeyBindings.DIGIT_KEYS
-    if (digits.map(::actionOf).distinct().size == 1) {
-        rows += KeyRow(digits, actionOf(digits.first()))
+    val digitRows = digits.map { rowOf(listOf(it)) }
+    if (digitRows.map { it.action to it.longPress }.distinct().size == 1) {
+        rows += rowOf(digits)
     } else {
-        digits.forEach { rows += KeyRow(listOf(it), actionOf(it)) }
+        rows += digitRows
     }
     val listed = RemoteKeyBindings.NAVIGATION_KEYS + digits
-    val others = RemoteKeyBindings.DEFAULTS.keys.filter { it !in listed }
-    others.forEach { rows += KeyRow(listOf(it), actionOf(it)) }
-    overrides.keys
+    val others = (RemoteKeyBindings.DEFAULTS.keys + RemoteKeyBindings.LONG_PRESS_DEFAULTS.keys).filter { it !in listed }.distinct()
+    others.forEach { rows += rowOf(listOf(it)) }
+    (overrides.keys + longPressOverrides.keys)
         .map(RemoteKeyBindings::canonical)
         .filter { it !in listed && it !in others && !RemoteKeyBindings.isReserved(it) }
         .distinct()
         .sorted()
-        .forEach { rows += KeyRow(listOf(it), actionOf(it)) }
+        .forEach { rows += rowOf(listOf(it)) }
     return rows
 }

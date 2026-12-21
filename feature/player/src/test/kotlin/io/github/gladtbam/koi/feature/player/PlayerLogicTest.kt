@@ -32,6 +32,14 @@ class PlayerLogicTest {
     }
 
     @Test
+    fun 一大步是片长的10分之1_最多10分钟() {
+        assertEquals(144_000L, SeekSteps.bigStepMillis(1_440_000))
+        assertEquals(600_000L, SeekSteps.bigStepMillis(7_200_000))
+        assertEquals(600_000L, SeekSteps.bigStepMillis(null))
+        assertEquals(600_000L, SeekSteps.bigStepMillis(0))
+    }
+
+    @Test
     fun `按错误代码分类`() {
         assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
         assertEquals(PlaybackErrorKind.NETWORK, playbackErrorKind(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))

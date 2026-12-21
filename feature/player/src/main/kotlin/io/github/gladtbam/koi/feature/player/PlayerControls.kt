@@ -125,6 +125,7 @@ internal fun PlayerControls(
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
+    onStop: () -> Unit,
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
@@ -258,6 +259,7 @@ internal fun PlayerControls(
                     size = PLAY_BUTTON_SIZE,
                     modifier = Modifier.focusRequester(playFocus),
                 )
+                OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
                 OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
                 if (canSwitchEpisode) {
                     OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)

@@ -25,6 +25,7 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Mic(R.drawable.ic_mic, R.drawable.ic_mic_filled),
     PlayArrow(R.drawable.ic_play_arrow, R.drawable.ic_play_arrow_filled),
     Pause(R.drawable.ic_pause, R.drawable.ic_pause_filled),
+    Stop(R.drawable.ic_stop, R.drawable.ic_stop_filled),
     SkipPrevious(R.drawable.ic_skip_previous, R.drawable.ic_skip_previous_filled),
     SkipNext(R.drawable.ic_skip_next, R.drawable.ic_skip_next_filled),
     Replay10(R.drawable.ic_replay_10, R.drawable.ic_replay_10_filled),

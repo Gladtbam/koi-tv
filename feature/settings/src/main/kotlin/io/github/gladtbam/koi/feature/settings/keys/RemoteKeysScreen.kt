@@ -50,27 +50,50 @@ import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 
 /**
- * 设置里的遥控器按键：列出各个键在播放页做什么，按下一行从右侧选操作。
+ * 设置里的遥控器按键：列出各个键在播放页做什么，按下一行先选“按一下”或“长按”，再从右侧选操作。
  * “添加按键”先按一下遥控器上的键，再给它选操作，遥控器上任何键都能用。
  */
 @Composable
 fun RemoteKeysScreen(modifier: Modifier = Modifier, viewModel: RemoteKeysViewModel = hiltViewModel()) {
     val overrides by viewModel.overrides.collectAsStateWithLifecycle()
-    RemoteKeysContent(overrides = overrides, onSetAction = viewModel::setAction, onReset = viewModel::reset, modifier = modifier)
+    val longPressOverrides by viewModel.longPressOverrides.collectAsStateWithLifecycle()
+    RemoteKeysContent(
+        overrides = overrides,
+        longPressOverrides = longPressOverrides,
+        onSetAction = viewModel::setAction,
+        onSetLongPressAction = viewModel::setLongPressAction,
+        onReset = viewModel::reset,
+        modifier = modifier,
+    )
 }
+
+/** 正在给 [keys] 选操作：[longPress] 为 true 时选长按的，否则选按一下的。 */
+private data class KeyEdit(val keys: List<Int>, val longPress: Boolean)
 
 @Composable
 internal fun RemoteKeysContent(
     overrides: Map<Int, String>,
+    longPressOverrides: Map<Int, String>,
     onSetAction: (List<Int>, RemoteAction) -> Unit,
+    onSetLongPressAction: (List<Int>, RemoteAction) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
     var capturing by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<List<Int>?>(null) }
-    val rows = remember(overrides) { keyRows(overrides) }
+    // 先选按一下还是长按（[choosing]），再选操作（[editing]）；没有长按的键直接选按一下的操作
+    var choosing by remember { mutableStateOf<List<Int>?>(null) }
+    var editing by remember { mutableStateOf<KeyEdit?>(null) }
+    val rows = remember(overrides, longPressOverrides) { keyRows(overrides, longPressOverrides) }
+    val bindings = remember(overrides, longPressOverrides) { RemoteKeyBindings.resolveAll(overrides, longPressOverrides) }
+    fun open(keys: List<Int>) {
+        if (RemoteKeyBindings.hasLongPress(bindings.press[keys.first()])) {
+            choosing = keys
+        } else {
+            editing = KeyEdit(keys, longPress = false)
+        }
+    }
 
     Surface(modifier = modifier.fillMaxSize()) {
         // 标题和说明不跟着列表滚动
@@ -110,11 +133,15 @@ internal fun RemoteKeysContent(
                 }
                 items(rows, key = { it.keys.joinToString() }) { row ->
                     val key = "key/" + row.keys.joinToString()
+                    val longPress = row.longPress?.takeIf { it != RemoteAction.NONE }
                     ListItem(
                         selected = false,
-                        onClick = { editing = row.keys },
+                        onClick = { open(row.keys) },
                         modifier = Modifier.restorableFocus(focusMemory, key = key),
                         headlineContent = { Text(keyRowName(row.keys)) },
+                        supportingContent = longPress?.let {
+                            { Text(stringResource(R.string.remote_keys_long_press_value, stringResource(actionLabel(it)))) }
+                        },
                         trailingContent = { Text(stringResource(actionLabel(row.action))) },
                     )
                 }
@@ -138,23 +165,56 @@ internal fun RemoteKeysContent(
         KeyCaptureDialog(
             onCaptured = { keyCode ->
                 capturing = false
-                editing = listOf(keyCode)
+                open(listOf(keyCode))
             },
             onDismiss = { capturing = false },
         )
     }
-    editing?.let { keys ->
-        val current = RemoteKeyBindings.resolve(overrides)[keys.first()] ?: RemoteAction.NONE
+    choosing?.let { keys ->
+        val key = keys.first()
         ChoicePanel(
             title = keyRowName(keys),
-            options = RemoteKeyBindings.actionsFor(keys.first()),
+            options = listOf(false, true),
+            isSelected = { false },
+            label = { stringResource(if (it) R.string.remote_keys_long_press else R.string.remote_keys_press) },
+            optionDetail = { longPress ->
+                val action = (if (longPress) bindings.longPress[key] else bindings.press[key]) ?: RemoteAction.NONE
+                stringResource(actionLabel(action))
+            },
+            onSelect = { editing = KeyEdit(keys, longPress = it) },
+            onDismiss = { choosing = null },
+            description = stringResource(
+                if (RemoteKeyBindings.isNavigation(key)) R.string.remote_keys_navigation_note else R.string.remote_keys_other_note,
+            ),
+            showSelection = false,
+        )
+    }
+    editing?.let { edit ->
+        val key = edit.keys.first()
+        val current = (if (edit.longPress) bindings.longPress[key] else bindings.press[key]) ?: RemoteAction.NONE
+        val mode = stringResource(if (edit.longPress) R.string.remote_keys_long_press else R.string.remote_keys_press)
+        val hasChoice = RemoteKeyBindings.hasLongPress(bindings.press[key])
+        ChoicePanel(
+            title = if (hasChoice) keyRowName(edit.keys) + " · " + mode else keyRowName(edit.keys),
+            options = if (edit.longPress) RemoteKeyBindings.longPressActionsFor(key) else RemoteKeyBindings.actionsFor(key),
             isSelected = { it == current },
             label = { stringResource(actionLabel(it)) },
-            onSelect = { onSetAction(keys, it) },
-            onDismiss = { editing = null },
-            description = stringResource(
-                if (RemoteKeyBindings.isNavigation(keys.first())) R.string.remote_keys_navigation_note else R.string.remote_keys_other_note,
-            ),
+            optionDetail = { actionDetail(it)?.let { res -> stringResource(res) } },
+            // 选好后整个收起；按返回键回到选按一下还是长按
+            onSelect = {
+                if (edit.longPress) onSetLongPressAction(edit.keys, it) else onSetAction(edit.keys, it)
+                choosing = null
+            },
+            onDismiss = {
+                editing = null
+                if (hasChoice) choosing = edit.keys
+            },
+            description = when {
+                edit.longPress -> stringResource(R.string.remote_keys_long_press_note)
+                hasChoice -> null
+                RemoteKeyBindings.isNavigation(key) -> stringResource(R.string.remote_keys_navigation_note)
+                else -> stringResource(R.string.remote_keys_other_note)
+            },
         )
     }
 }
@@ -268,6 +328,8 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.SEEK_FORWARD -> R.string.remote_action_seek_forward
     RemoteAction.PREVIOUS_CHAPTER -> R.string.remote_action_previous_chapter
     RemoteAction.NEXT_CHAPTER -> R.string.remote_action_next_chapter
+    RemoteAction.CHAPTER_OR_BIG_STEP_BACK -> R.string.remote_action_chapter_or_big_step_back
+    RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.remote_action_chapter_or_big_step_forward
     RemoteAction.JUMP_BY_DIGIT -> R.string.remote_action_jump_by_digit
     RemoteAction.PREVIOUS_EPISODE -> R.string.remote_action_previous_episode
     RemoteAction.NEXT_EPISODE -> R.string.remote_action_next_episode
@@ -283,4 +345,11 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.SUBTITLE_LATER -> R.string.remote_action_subtitle_later
     RemoteAction.EXIT -> R.string.remote_action_exit
     RemoteAction.NONE -> R.string.remote_action_none
+}
+
+/** 操作名字下面的一行说明；不用说明的为 null。 */
+@StringRes
+private fun actionDetail(action: RemoteAction): Int? = when (action) {
+    RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.remote_action_big_step_detail
+    else -> null
 }

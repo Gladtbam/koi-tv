@@ -2,6 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
+    <string name="player_stop">Stop</string>
     <string name="player_previous_episode">Previous episode</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_back_10">Back 10 seconds</string>
@@ -46,8 +47,6 @@
     <string name="player_quality_unavailable">The server can\'t transcode</string>
     <string name="player_exit_hint">Press Back again to stop playing</string>
     <string name="player_back">Back</string>
-    <string name="player_up_next_countdown">Next episode in %1$d s</string>
-    <string name="player_play_now">Play now</string>
     <string name="player_no_audio">This device can\'t decode this video\'s audio, so it\'s playing without sound.</string>
     <string name="player_no_next_episode">This is the last episode</string>
     <string name="player_no_previous_episode">This is the first episode</string>

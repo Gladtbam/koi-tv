@@ -19,6 +19,16 @@ internal object SeekSteps {
     /** 跳到片尾前留一点，免得一跳就直接播完退出。 */
     private const val END_MARGIN_MS = 1_000L
 
+    /** 一大步是片长的这么多 %，最多 [BIG_STEP_MAX_MS]，照 Kodi 的默认。 */
+    private const val BIG_STEP_PERCENT = 10
+    private const val BIG_STEP_MAX_MS = 600_000L
+
+    /** 上下键没有章节时走的一大步：片长的 10%，最多 10 分钟。片长不知道时按 10 分钟。 */
+    fun bigStepMillis(durationMillis: Long?): Long {
+        val duration = durationMillis?.takeIf { it > 0 } ?: return BIG_STEP_MAX_MS
+        return (duration * BIG_STEP_PERCENT / 100).coerceAtMost(BIG_STEP_MAX_MS)
+    }
+
     /** 这次按键走多远；返回 null 表示这次重复不走。 */
     fun stepMillis(repeatCount: Int): Long? = when {
         repeatCount == 0 -> SHORT_STEP_MS

@@ -2,6 +2,7 @@
 <resources>
     <string name="player_play">播放</string>
     <string name="player_pause">暂停</string>
+    <string name="player_stop">停止</string>
     <string name="player_previous_episode">上一集</string>
     <string name="player_next_episode">下一集</string>
     <string name="player_back_10">后退 10 秒</string>
@@ -46,8 +47,6 @@
     <string name="player_quality_unavailable">服务器无法转码</string>
     <string name="player_exit_hint">再按一次返回键退出播放</string>
     <string name="player_back">返回</string>
-    <string name="player_up_next_countdown">%1$d 秒后播放下一集</string>
-    <string name="player_play_now">立即播放</string>
     <string name="player_no_audio">此设备无法解码该视频的音轨，当前播放没有声音。</string>
     <string name="player_no_next_episode">已是最后一集</string>
     <string name="player_no_previous_episode">已是第一集</string>

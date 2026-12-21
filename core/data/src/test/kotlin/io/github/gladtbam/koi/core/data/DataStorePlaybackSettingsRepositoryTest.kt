@@ -39,14 +39,22 @@ class DataStorePlaybackSettingsRepositoryTest {
         val first = Job()
         val repository = repository(CoroutineScope(coroutineContext + first))
         repository.setRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL)
+        repository.setRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL)
+        repository.setAutoPlayNext(false)
         first.cancelAndJoin()
 
         val second = Job()
         val reopened = repository(CoroutineScope(coroutineContext + second))
         val saved = reopened.settings.first().remoteKeyBindings
         assertEquals(RemoteAction.AUDIO_PANEL, RemoteKeyBindings.resolve(saved)[android.view.KeyEvent.KEYCODE_MENU])
+        val savedLong = reopened.settings.first().remoteLongPressBindings
+        assertEquals(RemoteAction.QUALITY_PANEL, RemoteKeyBindings.resolveLongPress(saved, savedLong)[android.view.KeyEvent.KEYCODE_DPAD_UP])
+        assertEquals(false, reopened.settings.first().autoPlayNext)
         reopened.resetRemoteKeys()
         assertTrue(reopened.settings.first().remoteKeyBindings.isEmpty())
+        assertTrue(reopened.settings.first().remoteLongPressBindings.isEmpty())
+        // 重置按键不动其他设置
+        assertEquals(false, reopened.settings.first().autoPlayNext)
         second.cancelAndJoin()
     }
 

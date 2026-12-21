@@ -17,6 +17,8 @@
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
+    <string name="settings_auto_play_next">自动播放下一集</string>
+    <string name="settings_auto_play_next_detail">一集播完后直接播放下一集；关闭后播完即退出播放</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_hdr_video">HDR 视频</string>
     <string name="settings_hdr_video_detail">Koi 能判断设备能否解码 HDR，但不知道电视是否支持。HDR 视频画面发灰时，可以改为交给服务器转为 SDR</string>
@@ -193,11 +195,15 @@
     <string name="settings_remote_keys">遥控器按键</string>
     <string name="settings_remote_keys_detail">设置播放时各个键做什么</string>
     <string name="remote_keys_title">遥控器按键</string>
-    <string name="remote_keys_intro">设置播放时遥控器各个键做什么。方向键和确认键只在控制栏收起时按这里执行，控制栏或面板打开时用来移动焦点；出现“跳过片头”等提示时，确认键用来跳过。返回键、主页键和音量键不能设置。</string>
+    <string name="remote_keys_intro">设置播放时遥控器各个键做什么，每个键可以分别设置按一下和长按。方向键和确认键只在控制栏收起时按这里执行，控制栏或面板打开时用来移动焦点；出现“跳过片头”等提示时，确认键用来跳过。返回键、主页键和音量键不能设置。</string>
     <string name="remote_keys_add">添加按键</string>
     <string name="remote_keys_add_detail">按下遥控器上的键，再选它做什么</string>
     <string name="remote_keys_reset">恢复默认</string>
     <string name="remote_keys_reset_detail">清除所有自定义的按键</string>
+    <string name="remote_keys_press">按一下</string>
+    <string name="remote_keys_long_press">长按</string>
+    <string name="remote_keys_long_press_value">长按：%1$s</string>
+    <string name="remote_keys_long_press_note">按住约半秒算长按。键设了长按时，按一下在松开时才执行。</string>
     <string name="remote_keys_navigation_note">控制栏收起时生效；控制栏或面板打开时，这个键用来移动焦点。</string>
     <string name="remote_keys_other_note">播放时生效，控制栏或面板打开时也一样。</string>
     <string name="remote_keys_capture_title">请按下要设置的键</string>
@@ -243,6 +249,9 @@
     <string name="remote_action_seek_forward">前进 30 秒</string>
     <string name="remote_action_previous_chapter">上一章</string>
     <string name="remote_action_next_chapter">下一章</string>
+    <string name="remote_action_chapter_or_big_step_back">上一章或后退一大步</string>
+    <string name="remote_action_chapter_or_big_step_forward">下一章或前进一大步</string>
+    <string name="remote_action_big_step_detail">没有章节时跳过片长的十分之一，最多 10 分钟</string>
     <string name="remote_action_jump_by_digit">跳到片长的几成（1 为 10%，0 为开头）</string>
     <string name="remote_action_previous_episode">上一集</string>
     <string name="remote_action_next_episode">下一集</string>
@@ -256,7 +265,7 @@
     <string name="remote_action_next_audio">切换音轨</string>
     <string name="remote_action_subtitle_earlier">字幕提前 0.1 秒</string>
     <string name="remote_action_subtitle_later">字幕延后 0.1 秒</string>
-    <string name="remote_action_exit">退出播放</string>
+    <string name="remote_action_exit">停止播放</string>
     <string name="remote_action_none">无操作</string>
     <string name="settings_error_reports">错误报告</string>
     <string name="settings_error_reports_detail">把崩溃、卡住和播放问题的出错信息发给开发者，帮助修复问题；不含片名、服务器地址和账号</string>

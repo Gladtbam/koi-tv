@@ -121,8 +121,18 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(remoteKeyBindings = RemoteKeyBindings.withAction(state.value.remoteKeyBindings, keys, action))
     }
 
+    override suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction) {
+        state.value = state.value.copy(
+            remoteLongPressBindings = RemoteKeyBindings.withLongPressAction(state.value.remoteLongPressBindings, keys, action),
+        )
+    }
+
+    override suspend fun setAutoPlayNext(enabled: Boolean) {
+        state.value = state.value.copy(autoPlayNext = enabled)
+    }
+
     override suspend fun resetRemoteKeys() {
-        state.value = state.value.copy(remoteKeyBindings = emptyMap())
+        state.value = state.value.copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap())
     }
 
     override suspend fun recordSlowSoftwareDecoding(key: String) {

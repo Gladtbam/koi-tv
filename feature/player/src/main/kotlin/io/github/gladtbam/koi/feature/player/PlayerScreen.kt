@@ -60,7 +60,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -75,10 +74,10 @@ import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
-import androidx.tv.material3.Button
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -97,7 +96,6 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.audioTrackText
-import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
@@ -197,7 +195,6 @@ fun PlayerScreen(
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
                             onRetry = viewModel::retry,
-                            onPlayNext = viewModel::playNext,
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
@@ -434,7 +431,7 @@ private fun SubtitleLayer(
 private fun BoxScope.PlaybackContent(
     state: PlayerUiState.Ready,
     player: Player,
-    keyBindings: Map<Int, RemoteAction>,
+    keyBindings: KeyBindings,
     keyFeedback: KeyFeedback?,
     onKeyFeedback: ((Int) -> KeyFeedback) -> Unit,
     diagnostics: PlaybackDiagnostics,
@@ -446,7 +443,6 @@ private fun BoxScope.PlaybackContent(
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
     onRetry: () -> Unit,
-    onPlayNext: () -> Unit,
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
@@ -478,8 +474,7 @@ private fun BoxScope.PlaybackContent(
     var interactions by remember { mutableIntStateOf(0) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
-    val playNextFocus = remember { FocusRequester() }
-    val showingUpNext = state.upNext != null
+    val keyPress = remember { KeyPressTracker() }
 
     KeepScreenOn(state.isPlaying)
 
@@ -514,6 +509,24 @@ private fun BoxScope.PlaybackContent(
         chapter?.let { transport.seekTo(it.startMillis) }
     }
 
+    /**
+     * 上下键（Kodi 的 ChapterOrBigStep）：有两个以上章节、前后还有章节时跳到上一章、下一章，
+     * 否则后退、前进一大步。都打开控制栏，看得到跳到了哪里。
+     */
+    fun chapterOrBigStep(forward: Boolean) {
+        val position = player.currentPosition
+        val chapter = state.chapters.takeIf { it.size > 1 }?.let {
+            if (forward) Chapters.next(it, position) else Chapters.previous(it, position)
+        }
+        if (chapter != null) {
+            scrubTarget = null
+            transport.seekTo(chapter.startMillis)
+        } else {
+            seekBy(forward, SeekSteps.bigStepMillis(player.duration.takeIf { it != C.TIME_UNSET }))
+        }
+        controlsVisible = true
+    }
+
     fun togglePlay() = transport.togglePlay()
 
     fun openPanel(target: SidePanel) {
@@ -536,13 +549,11 @@ private fun BoxScope.PlaybackContent(
     }
 
     /**
-     * 执行按键 [keyCode] 绑定的 [action]（见设置里的遥控器按键）。快退快进和调字幕时间按住会连续执行，
-     * 其他的按住只算一次。
+     * 执行按键 [keyCode] 绑定的 [action]（见设置里的遥控器按键）。[repeatCount] 是按住时的第几次重复：
+     * 快退快进和调字幕时间按住会连续执行，其他的按住只算一次。现在做不了时返回 false，按键交给系统。
      */
-    fun perform(action: RemoteAction, keyCode: Int, event: KeyEvent): Boolean {
+    fun perform(action: RemoteAction, keyCode: Int, repeatCount: Int): Boolean {
         if (!canPerform(action)) return false
-        if (event.type != KeyEventType.KeyDown) return true
-        val repeatCount = event.nativeKeyEvent.repeatCount
         val first = repeatCount == 0
         when (action) {
             RemoteAction.PLAY_PAUSE -> if (first) {
@@ -569,6 +580,8 @@ private fun BoxScope.PlaybackContent(
             }
             RemoteAction.PREVIOUS_CHAPTER -> if (first) seekToChapter(next = false)
             RemoteAction.NEXT_CHAPTER -> if (first) seekToChapter(next = true)
+            RemoteAction.CHAPTER_OR_BIG_STEP_BACK -> if (first) chapterOrBigStep(forward = false)
+            RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> if (first) chapterOrBigStep(forward = true)
             RemoteAction.JUMP_BY_DIGIT -> if (first) {
                 val digit = RemoteKeyBindings.digit(keyCode)
                 digit?.let { RemoteKeys.seekTarget(player.duration, it) }?.let { target ->
@@ -617,12 +630,43 @@ private fun BoxScope.PlaybackContent(
         return true
     }
 
+    /**
+     * 按设置里的对应处理 [keyCode] 的一个事件，按一下和长按的区分见 [KeyPressTracker]。
+     * 返回 false 表示这个键没有对应或者现在做不了，交给系统。
+     */
+    fun dispatch(keyCode: Int, event: KeyEvent): Boolean {
+        val press = keyBindings.press[keyCode]
+        val longPress = keyBindings.longPress[keyCode]
+        if (press == null && longPress == null) return false
+        return when (event.type) {
+            KeyEventType.KeyDown -> {
+                val repeatCount = event.nativeKeyEvent.repeatCount
+                when (keyPress.onDown(keyCode, repeatCount, hasLongPress = longPress != null)) {
+                    KeyPressTracker.Outcome.PRESS_NOW -> press != null && perform(press, keyCode, repeatCount)
+                    KeyPressTracker.Outcome.LONG_PRESS -> {
+                        longPress?.let { perform(it, keyCode, repeatCount = 0) }
+                        true
+                    }
+                    else -> true
+                }
+            }
+            KeyEventType.KeyUp -> when (keyPress.onUp(keyCode)) {
+                KeyPressTracker.Outcome.PRESS -> {
+                    press?.let { perform(it, keyCode, repeatCount = 0) }
+                    true
+                }
+                KeyPressTracker.Outcome.IGNORE -> press != null && canPerform(press)
+                else -> true
+            }
+            else -> false
+        }
+    }
+
     /** 方向键和确认键以外的键：控制栏、面板打开时也按绑定执行。方向键和确认键在下面 onKeyEvent 里处理。 */
     fun onBoundKey(event: KeyEvent): Boolean {
         val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
         if (RemoteKeyBindings.isNavigation(keyCode)) return false
-        val action = keyBindings[keyCode] ?: return false
-        return perform(action, keyCode, event)
+        return dispatch(keyCode, event)
     }
 
     // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧
@@ -672,22 +716,11 @@ private fun BoxScope.PlaybackContent(
             exitArmed = false
         }
     }
-    // 一集播完要播下一集时收起控制栏和面板，只留下一集的提示
-    LaunchedEffect(showingUpNext) {
-        if (showingUpNext) {
-            controlsVisible = false
-            panel = null
-            infoVisible = false
-            scrubTarget = null
-            exitArmed = false
-        }
-    }
-    LaunchedEffect(controlsVisible, panelVisible, infoVisible, state.error, showingUpNext) {
+    LaunchedEffect(controlsVisible, panelVisible, infoVisible, state.error) {
         // 等一帧，让控件先挂上焦点请求器
         withFrameNanos { }
         when {
             state.error != null -> Unit
-            showingUpNext -> playNextFocus.tryRequestFocus()
             controlsVisible -> seekBarFocus.tryRequestFocus()
             !panelVisible && !infoVisible -> rootFocus.tryRequestFocus()
         }
@@ -695,7 +728,7 @@ private fun BoxScope.PlaybackContent(
 
     fun onBack() {
         when {
-            state.error != null || showingUpNext -> onExit()
+            state.error != null -> onExit()
             panelVisible -> panel = panel?.parent
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
@@ -721,22 +754,25 @@ private fun BoxScope.PlaybackContent(
                         if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
                         true
                     }
-                    else -> state.error == null && !showingUpNext && onBoundKey(event)
+                    else -> state.error == null && onBoundKey(event)
                 }
             }
             .onKeyEvent { event ->
                 // 控制栏和面板收起时，方向键和确认键按绑定执行；打开时它们用来移动焦点
-                if (controlsVisible || panelVisible || infoVisible || state.error != null || showingUpNext) return@onKeyEvent false
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
                 if (!RemoteKeyBindings.isNavigation(keyCode)) return@onKeyEvent false
+                // 长按打开了控制栏时，松开的那一下也在这里收掉
+                if (event.type == KeyEventType.KeyUp && keyPress.isPending(keyCode)) return@onKeyEvent dispatch(keyCode, event)
+                if (controlsVisible || panelVisible || infoVisible || state.error != null) return@onKeyEvent false
                 val prompt = promptSegment
                 if (prompt != null && keyCode == RemoteKeyBindings.CONFIRM) {
-                    if (event.nativeKeyEvent.repeatCount == 0) skip(prompt)
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        keyPress.cancel()
+                        skip(prompt)
+                    }
                     return@onKeyEvent true
                 }
-                val action = keyBindings[keyCode] ?: return@onKeyEvent false
-                perform(action, keyCode, event)
+                dispatch(keyCode, event)
             }
             .focusable(),
     ) {
@@ -749,6 +785,7 @@ private fun BoxScope.PlaybackContent(
                 onScrub = ::scrub,
                 onSeekBarCenter = { if (scrubTarget != null) commitScrub() else togglePlay() },
                 onTogglePlay = ::togglePlay,
+                onStop = onExit,
                 onSeekBy = ::seekBy,
                 onPreviousEpisode = onPreviousEpisode,
                 onNextEpisode = onNextEpisode,
@@ -863,21 +900,12 @@ private fun BoxScope.PlaybackContent(
             }
         }
         val prompt = promptSegment
-        if (prompt != null && !controlsVisible && !panelVisible && !infoVisible && !showingUpNext && state.error == null) {
+        if (prompt != null && !controlsVisible && !panelVisible && !infoVisible && state.error == null) {
             SkipPrompt(
                 segment = prompt,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
-            )
-        }
-        state.upNext?.let {
-            UpNextPanel(
-                upNext = it,
-                playNowFocus = playNextFocus,
-                onPlayNow = onPlayNext,
-                onExit = onExit,
-                modifier = Modifier.align(Alignment.BottomEnd),
             )
         }
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
@@ -957,47 +985,6 @@ private fun SkipPrompt(segment: MediaSegment, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.inverseOnSurface,
         )
-    }
-}
-
-/** 一集播完后的倒数：下一集是哪一集，马上播或者退出。 */
-@Composable
-private fun UpNextPanel(
-    upNext: UpNext,
-    playNowFocus: FocusRequester,
-    onPlayNow: () -> Unit,
-    onExit: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val episode = upNext.episode
-    Column(
-        modifier = modifier
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
-            .widthIn(max = 520.dp)
-            .background(KoiTheme.colors.playerPanel, RoundedCornerShape(12.dp))
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.player_up_next_countdown, upNext.secondsLeft),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = listOfNotNull(episodeCode(episode), episode.name.takeIf { it.isNotBlank() }).joinToString("·"),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-            modifier = Modifier.padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Button(onClick = onPlayNow, modifier = Modifier.focusRequester(playNowFocus)) {
-                Text(stringResource(R.string.player_play_now))
-            }
-            Button(onClick = onExit) { Text(stringResource(R.string.player_back)) }
-        }
     }
 }
 

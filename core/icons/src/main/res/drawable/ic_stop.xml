@@ -1,0 +1,11 @@
+<!-- Material Symbols（Apache-2.0），Koi 改过：tint 改用框架的 ?android:attr/colorControlNormal。见 core/icons/ICONS.md -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960"
+    android:tint="?android:attr/colorControlNormal">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M322,322L322,322L322,638L322,638L322,322ZM247,713L247,247L713,247L713,713L247,713ZM322,638L638,638L638,322L322,322L322,638Z"/>
+</vector>

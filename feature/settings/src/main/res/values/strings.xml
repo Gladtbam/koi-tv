@@ -20,6 +20,8 @@
     <string name="settings_playback">Playback</string>
     <string name="settings_auto_frame_rate">Match screen refresh rate</string>
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
+    <string name="settings_auto_play_next">Auto-play next episode</string>
+    <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">Koi knows whether this device can decode HDR, but not whether the TV supports it. If HDR videos look washed out, have the server convert them to SDR</string>
@@ -200,11 +202,15 @@
     <string name="settings_remote_keys">Remote buttons</string>
     <string name="settings_remote_keys_detail">Choose what each button does during playback</string>
     <string name="remote_keys_title">Remote buttons</string>
-    <string name="remote_keys_intro">What each remote button does during playback. The arrow buttons and OK follow these settings only while the controls are hidden. While the controls or a panel are open they move the focus, and while a prompt such as “Skip intro” is showing, OK skips. Back, Home and the volume buttons can\'t be changed.</string>
+    <string name="remote_keys_intro">What each remote button does during playback. Each button can do one thing when pressed and another when held. The arrow buttons and OK follow these settings only while the controls are hidden. While the controls or a panel are open they move the focus, and while a prompt such as “Skip intro” is showing, OK skips. Back, Home and the volume buttons can\'t be changed.</string>
     <string name="remote_keys_add">Add a button</string>
     <string name="remote_keys_add_detail">Press a button on the remote, then choose what it does</string>
     <string name="remote_keys_reset">Reset to default</string>
     <string name="remote_keys_reset_detail">Clear all custom buttons</string>
+    <string name="remote_keys_press">Press</string>
+    <string name="remote_keys_long_press">Long press</string>
+    <string name="remote_keys_long_press_value">Long press: %1$s</string>
+    <string name="remote_keys_long_press_note">Holding the button for about half a second counts as a long press. While a button has a long press, a short press takes effect when you let go.</string>
     <string name="remote_keys_navigation_note">Works while the controls are hidden. While the controls or a panel are open, this button moves the focus.</string>
     <string name="remote_keys_other_note">Works during playback, also while the controls or a panel are open.</string>
     <string name="remote_keys_capture_title">Press the button to set</string>
@@ -250,6 +256,9 @@
     <string name="remote_action_seek_forward">Forward 30 seconds</string>
     <string name="remote_action_previous_chapter">Previous chapter</string>
     <string name="remote_action_next_chapter">Next chapter</string>
+    <string name="remote_action_chapter_or_big_step_back">Previous chapter or big step back</string>
+    <string name="remote_action_chapter_or_big_step_forward">Next chapter or big step forward</string>
+    <string name="remote_action_big_step_detail">Without chapters, jumps a tenth of the length, up to 10 minutes</string>
     <string name="remote_action_jump_by_digit">Jump to a tenth of the video (1 = 10%, 0 = start)</string>
     <string name="remote_action_previous_episode">Previous episode</string>
     <string name="remote_action_next_episode">Next episode</string>
@@ -263,7 +272,7 @@
     <string name="remote_action_next_audio">Next audio track</string>
     <string name="remote_action_subtitle_earlier">Subtitles 0.1 s earlier</string>
     <string name="remote_action_subtitle_later">Subtitles 0.1 s later</string>
-    <string name="remote_action_exit">Exit playback</string>
+    <string name="remote_action_exit">Stop playback</string>
     <string name="remote_action_none">Nothing</string>
     <string name="settings_error_reports">Error reports</string>
     <string name="settings_error_reports_detail">Send crash, freeze and playback problem details to the developer to help fix them. No titles, server addresses or accounts</string>
