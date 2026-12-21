@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -142,7 +143,6 @@ internal class JellyfinSocket @Inject constructor(
         const val RETRY_MAX_MS = 60_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val CLOSE_NORMAL = 1000
-        const val HTTP_UNAUTHORIZED = 401
         val KEEP_ALIVE: String = ApiSerializer.encodeSocketMessage(InboundKeepAliveMessage())
     }
 }

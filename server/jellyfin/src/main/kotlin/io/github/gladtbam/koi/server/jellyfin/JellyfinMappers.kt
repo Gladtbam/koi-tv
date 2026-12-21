@@ -21,6 +21,10 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.normalizedChapters
+import io.github.gladtbam.koi.server.common.trackLanguage
+import io.github.gladtbam.koi.server.common.trackTitle
 import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -42,7 +46,6 @@ import org.jellyfin.sdk.model.api.VideoRangeType
 private const val IMAGE_QUALITY = 90
 
 /** Jellyfin 的时长单位是 100 纳秒。 */
-private const val TICKS_PER_MILLISECOND = 10_000L
 
 internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
     val userData = userData
@@ -131,18 +134,14 @@ internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonD
  * 只有一个从头开始的章节时等于没有章节。章节图片按服务器列表里的序号取，所以先编号再排序；
  * [image] 由序号和图片标签给出图片。
  */
-internal fun List<ChapterInfo>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> {
-    val chapters = mapIndexed { index, chapter ->
+internal fun List<ChapterInfo>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> =
+    mapIndexed { index, chapter ->
         Chapter(
             startMillis = chapter.startPositionTicks / TICKS_PER_MILLISECOND,
             name = chapter.name?.trim()?.ifEmpty { null },
             image = chapter.imageTag?.let { image(index, it) },
         )
-    }
-        .sortedBy { it.startMillis }
-        .distinctBy { it.startMillis }
-    return if (chapters.size <= 1) emptyList() else chapters
-}
+    }.normalizedChapters()
 
 /**
  * 服务器按版本 ID 和宽度给出缩略图信息。版本 ID 在这里可能带也可能不带连字符，比较时统一去掉；
@@ -210,8 +209,8 @@ private fun MediaStream.toAudioTrack() = AudioTrack(
     index = index,
     codec = codec,
     profile = profile,
-    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
-    title = title?.takeIf { it.isNotBlank() },
+    language = trackLanguage(language),
+    title = trackTitle(title),
     channels = channels,
     isDefault = isDefault,
     isExternal = isExternal,
@@ -220,8 +219,8 @@ private fun MediaStream.toAudioTrack() = AudioTrack(
 private fun MediaStream.toSubtitleTrack() = SubtitleTrack(
     index = index,
     codec = codec,
-    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
-    title = title?.takeIf { it.isNotBlank() },
+    language = trackLanguage(language),
+    title = trackTitle(title),
     isDefault = isDefault,
     isForced = isForced,
     isExternal = isExternal,

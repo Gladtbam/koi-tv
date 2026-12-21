@@ -8,6 +8,8 @@ import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
@@ -138,7 +140,6 @@ internal class EmbyRemoteControl @Inject constructor(
         const val RETRY_MAX_MS = 60_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val PING_INTERVAL_SECONDS = 30L
-        const val HTTP_UNAUTHORIZED = 401
         const val NORMAL_CLOSURE = 1000
         const val KEEP_ALIVE = """{"MessageType":"KeepAlive"}"""
     }

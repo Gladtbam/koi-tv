@@ -22,6 +22,10 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.normalizedChapters
+import io.github.gladtbam.koi.server.common.trackLanguage
+import io.github.gladtbam.koi.server.common.trackTitle
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -31,7 +35,6 @@ import java.time.format.DateTimeParseException
 private const val IMAGE_QUALITY = 90
 
 /** Emby 的时长单位是 100 纳秒。 */
-internal const val TICKS_PER_MILLISECOND = 10_000L
 
 private const val TYPE_EPISODE = "Episode"
 private const val TYPE_SEASON = "Season"
@@ -153,8 +156,8 @@ internal fun calendarDate(value: String?): LocalDate? {
  * 普通章节。Emby 把片头片尾的标记也放在章节列表里，这里去掉。只有一个从头开始的章节时等于没有章节。
  * 章节图片按服务器给的章节序号取，没有序号时用列表里的位置。
  */
-internal fun List<ChapterDto>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> {
-    val chapters = mapIndexedNotNull { position, chapter ->
+internal fun List<ChapterDto>.toChapters(image: (index: Int, tag: String) -> ItemImage? = { _, _ -> null }): List<Chapter> =
+    mapIndexedNotNull { position, chapter ->
         if (!chapter.isPlainChapter) return@mapIndexedNotNull null
         val index = chapter.chapterIndex ?: position
         Chapter(
@@ -162,11 +165,7 @@ internal fun List<ChapterDto>.toChapters(image: (index: Int, tag: String) -> Ite
             name = chapter.name?.trim()?.ifEmpty { null },
             image = chapter.imageTag?.let { image(index, it) },
         )
-    }
-        .sortedBy { it.startMillis }
-        .distinctBy { it.startMillis }
-    return if (chapters.size <= 1) emptyList() else chapters
-}
+    }.normalizedChapters()
 
 private val ChapterDto.isPlainChapter: Boolean
     get() = markerType == null || markerType.equals("Chapter", ignoreCase = true)
@@ -281,8 +280,8 @@ private fun MediaStreamDto.toAudioTrack() = AudioTrack(
     index = index,
     codec = codec,
     profile = profile,
-    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
-    title = title?.takeIf { it.isNotBlank() },
+    language = trackLanguage(language),
+    title = trackTitle(title),
     channels = channels,
     isDefault = isDefault,
     isExternal = isExternal,
@@ -291,8 +290,8 @@ private fun MediaStreamDto.toAudioTrack() = AudioTrack(
 private fun MediaStreamDto.toSubtitleTrack() = SubtitleTrack(
     index = index,
     codec = codec,
-    language = language?.takeIf { it.isNotBlank() && !it.equals("und", ignoreCase = true) },
-    title = title?.takeIf { it.isNotBlank() },
+    language = trackLanguage(language),
+    title = trackTitle(title),
     isDefault = isDefault,
     isForced = isForced,
     isExternal = isExternal,

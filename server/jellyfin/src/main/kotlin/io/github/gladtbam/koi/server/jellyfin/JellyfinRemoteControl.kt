@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.delay
@@ -27,7 +28,6 @@ import org.jellyfin.sdk.model.api.PlaystateMessage
 import org.jellyfin.sdk.model.api.PlaystateRequest
 
 private const val TAG = "JellyfinRemote"
-private const val TICKS_PER_MILLISECOND = 10_000L
 
 /** 手机上能用的通用指令。音量由电视自己管，不声明。 */
 internal val SUPPORTED_COMMANDS = listOf(

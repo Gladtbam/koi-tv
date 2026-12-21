@@ -18,9 +18,13 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
+import io.github.gladtbam.koi.server.common.HTTP_NOT_FOUND
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.withoutToken
 import java.net.URLEncoder
 import java.time.ZoneId
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,7 +63,6 @@ import org.jellyfin.sdk.model.api.TranscodingProfile
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 /** Jellyfin 的时长单位是 100 纳秒。 */
-private const val TICKS_PER_MILLISECOND = 10_000L
 
 /** Jellyfin 用 -1 表示关闭字幕。 */
 private const val SUBTITLES_OFF = -1
@@ -256,8 +259,6 @@ internal class JellyfinPlaybackService @Inject constructor(
 
     private companion object {
         const val TAG = "JellyfinPlaybackService"
-        const val HTTP_FORBIDDEN = 403
-        const val HTTP_NOT_FOUND = 404
     }
 }
 
@@ -461,24 +462,3 @@ internal fun MediaSegmentType.toSegmentType(): SegmentType? = when (this) {
     MediaSegmentType.UNKNOWN -> null
 }
 
-/** 去掉地址里的令牌参数（Jellyfin 用 ApiKey，旧版用 api_key）。 */
-internal fun withoutToken(path: String): String {
-    val query = path.substringAfter('?', missingDelimiterValue = "")
-    if (query.isEmpty()) return path
-    val kept = query.split('&').filterNot {
-        val name = it.substringBefore('=')
-        name.equals("ApiKey", ignoreCase = true) || name.equals("api_key", ignoreCase = true)
-    }
-    val base = path.substringBefore('?')
-    return if (kept.isEmpty()) base else "$base?${kept.joinToString("&")}"
-}
-
-/** 外挂字幕请求时用的格式；Koi 不支持的（比如 VobSub）返回 null。 */
-internal fun externalSubtitleFormat(codec: String?): String? = when (codec?.lowercase(Locale.ROOT)) {
-    "ass" -> "ass"
-    "ssa" -> "ssa"
-    "subrip", "srt" -> "srt"
-    "webvtt", "vtt" -> "vtt"
-    "pgssub", "pgs", "hdmv_pgs_subtitle", "sup" -> "sup"
-    else -> null
-}

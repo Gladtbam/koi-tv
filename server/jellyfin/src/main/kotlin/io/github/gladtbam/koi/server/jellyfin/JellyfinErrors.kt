@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.jellyfin
 import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.server.common.httpStatusError
 import kotlin.coroutines.cancellation.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
@@ -51,11 +52,7 @@ internal fun ApiClientException.toServerError(
     unauthorized: ServerError = ServerError.INVALID_CREDENTIALS,
     notFound: ServerError = ServerError.NOT_A_SERVER,
 ): ServerError = when (this) {
-    is InvalidStatusException -> when (status) {
-        401 -> unauthorized
-        404 -> notFound
-        else -> ServerError.UNKNOWN
-    }
+    is InvalidStatusException -> httpStatusError(status, unauthorized, notFound)
     is SecureConnectionException -> ServerError.SECURE_CONNECTION_FAILED
     is TimeoutException -> ServerError.UNREACHABLE
     // 返回的不是预期的 JSON：连接时说明这个地址上不是 Jellyfin，登录后是服务器返回的数据不对

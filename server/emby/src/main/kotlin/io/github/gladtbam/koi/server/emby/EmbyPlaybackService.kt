@@ -17,7 +17,10 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
-import java.util.Locale
+import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.withoutToken
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -220,7 +223,6 @@ internal class EmbyPlaybackService @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyPlaybackService"
-        const val HTTP_FORBIDDEN = 403
     }
 }
 
@@ -267,16 +269,6 @@ internal fun subtitleFiles(
     }
 
 private const val FORMAT_SUP = "sup"
-
-/** 外挂字幕给播放器的格式；Koi 不支持的（比如 VobSub）返回 null。 */
-internal fun externalSubtitleFormat(codec: String?): String? = when (codec?.lowercase(Locale.ROOT)) {
-    "ass" -> "ass"
-    "ssa" -> "ssa"
-    "subrip", "srt" -> "srt"
-    "webvtt", "vtt" -> "vtt"
-    "pgssub", "pgs", "hdmv_pgs_subtitle", "sup" -> FORMAT_SUP
-    else -> null
-}
 
 /**
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），也不要 Emby 的“直接串流”
@@ -384,16 +376,3 @@ private val ASS_FORMATS = setOf("ass", "ssa")
 
 private fun String.withLeadingSlash() = if (startsWith('/')) this else "/$this"
 
-/** 去掉地址里的令牌参数（api_key，也可能写成 ApiKey 或 X-Emby-Token）。 */
-internal fun withoutToken(path: String): String {
-    val query = path.substringAfter('?', missingDelimiterValue = "")
-    if (query.isEmpty()) return path
-    val kept = query.split('&').filterNot {
-        val name = it.substringBefore('=')
-        name.equals("api_key", ignoreCase = true) ||
-            name.equals("ApiKey", ignoreCase = true) ||
-            name.equals("X-Emby-Token", ignoreCase = true)
-    }
-    val base = path.substringBefore('?')
-    return if (kept.isEmpty()) base else "$base?${kept.joinToString("&")}"
-}

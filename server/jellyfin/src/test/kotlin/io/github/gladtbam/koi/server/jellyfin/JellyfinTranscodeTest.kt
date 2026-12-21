@@ -214,11 +214,4 @@ class JellyfinTranscodeTest {
         )
         assertEquals(ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE), transcode(response = response(transcodingUrl = null)))
     }
-
-    @Test
-    fun `去掉令牌参数，其余参数原样保留`() {
-        assertEquals("/a/b.m3u8?x=1&y=2", withoutToken("/a/b.m3u8?ApiKey=t&x=1&api_key=t&y=2"))
-        assertEquals("/a/b.m3u8", withoutToken("/a/b.m3u8?ApiKey=t"))
-        assertEquals("/a/b.m3u8", withoutToken("/a/b.m3u8"))
-    }
 }

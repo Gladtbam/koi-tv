@@ -254,13 +254,6 @@ class EmbyPlaybackTest {
     }
 
     @Test
-    fun `去掉地址里各种写法的令牌参数`() {
-        assertEquals("/a?b=1&c=2", withoutToken("/a?api_key=x&b=1&ApiKey=y&c=2&X-Emby-Token=z"))
-        assertEquals("/a", withoutToken("/a?api_key=x"))
-        assertEquals("/a", withoutToken("/a"))
-    }
-
-    @Test
     fun `进度报告的字段名首字母大写，不发送空字段`() {
         val json = EmbyJson.encodeToString(
             PlaybackProgressDto.serializer(),

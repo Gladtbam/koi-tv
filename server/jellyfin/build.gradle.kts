@@ -13,6 +13,7 @@ android {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.server.common)
     api(libs.jellyfin.sdk)
     // 自己的 WebSocket 连接（见 JellyfinSocket），SDK 也用它
     implementation(libs.okhttp)

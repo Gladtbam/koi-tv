@@ -7,6 +7,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.httpStatusError
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -217,13 +218,7 @@ internal suspend fun <T> callEmby(
     throw e
 } catch (e: EmbyStatusException) {
     Log.w(tag, "调用 Emby 接口失败：${e.message}")
-    ServerResult.Failure(
-        when (e.status) {
-            401 -> unauthorized
-            404 -> notFound
-            else -> ServerError.UNKNOWN
-        },
-    )
+    ServerResult.Failure(httpStatusError(e.status, unauthorized, notFound))
 } catch (e: SSLException) {
     Log.w(tag, "无法建立安全连接", e)
     ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)

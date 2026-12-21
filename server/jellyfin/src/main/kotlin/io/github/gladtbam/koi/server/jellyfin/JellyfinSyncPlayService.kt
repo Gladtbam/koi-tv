@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.SyncPlayQueue
 import io.github.gladtbam.koi.core.model.SyncPlayQueueItem
 import io.github.gladtbam.koi.core.model.SyncPlayQueueReason
 import io.github.gladtbam.koi.core.model.SyncPlayService
+import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -58,7 +59,6 @@ import org.jellyfin.sdk.model.api.SyncPlayUserJoinedUpdate
 import org.jellyfin.sdk.model.api.SyncPlayUserLeftUpdate
 
 private const val TAG = "JellyfinSyncPlay"
-private const val TICKS_PER_MILLISECOND = 10_000L
 
 /** 从一集开始一起看时，播放列表里最多放这么多集（这一集和后面的）。 */
 private const val EPISODE_QUEUE_LIMIT = 100
