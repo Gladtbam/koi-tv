@@ -8,15 +8,10 @@ import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 /**
@@ -29,51 +24,23 @@ import kotlinx.coroutines.sync.withPermit
 @Singleton
 class CollectionIndex internal constructor(
     private val libraryService: MediaLibraryService,
-    private val scope: CoroutineScope,
-    private val now: () -> Long,
+    scope: CoroutineScope,
+    now: () -> Long,
 ) {
 
     @Inject
     constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
-    private class Build(val sessionKey: String, val token: String, val result: Deferred<ServerResult<Map<String, List<CollectionContents>>>>) {
-        @Volatile
-        var finishedAtMillis = 0L
-    }
-
-    private val mutex = Mutex()
-    private var build: Build? = null
+    // 索引可能很大，只留当前账号的
+    private val builds = SharedServerRequests<Map<String, List<CollectionContents>>>(scope, now, CACHE_MS, maxAccounts = 1)
 
     /** 包含 [itemId] 的合集，按合集名称排序；不在任何合集里时为空。 */
-    suspend fun collectionsContaining(session: Session, itemId: String): ServerResult<List<CollectionContents>> {
-        val current = mutex.withLock {
-            build?.takeIf { it.sessionKey == session.key && it.token == session.accessToken && it.usable() }
-                ?: start(session).also { build = it }
-        }
-        return when (val result = current.result.await()) {
+    suspend fun collectionsContaining(session: Session, itemId: String): ServerResult<List<CollectionContents>> =
+        when (val result = builds.get(session) { index(session) }) {
             is ServerResult.Success -> ServerResult.Success(result.value[itemId].orEmpty())
             is ServerResult.Failure -> result
         }
-    }
-
-    /** 还在建，或者建好了还没过期。被取消、失败的都不用。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun Build.usable(): Boolean = when {
-        result.isActive -> true
-        result.isCancelled -> false
-        else -> result.getCompleted() is ServerResult.Success && now() - finishedAtMillis < CACHE_MS
-    }
-
-    private fun start(session: Session): Build {
-        lateinit var build: Build
-        val result = scope.async(start = CoroutineStart.LAZY) {
-            index(session).also { build.finishedAtMillis = now() }
-        }
-        build = Build(session.key, session.accessToken, result)
-        result.start()
-        return build
-    }
 
     private suspend fun index(session: Session): ServerResult<Map<String, List<CollectionContents>>> {
         val collections = when (val result = libraryService.collections(session)) {

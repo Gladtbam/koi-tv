@@ -169,12 +169,12 @@ class LibraryViewModelTest {
         viewModel.loadMore()
 
         service.items = listOf(item("new")) + movies(100)
-        playbackEvents.onPlaybackStopped("m1")
+        playbackEvents.onUserDataChanged("m1")
         assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 100), service.requests.last())
         assertEquals("new", viewModel.items().items.first().id)
 
         service.failures += ServerError.UNREACHABLE
-        playbackEvents.onPlaybackStopped("m1")
+        playbackEvents.onUserDataChanged("m1")
         assertEquals("new", viewModel.items().items.first().id)
     }
 
@@ -371,7 +371,7 @@ class LibraryViewModelTest {
         val viewModel = viewModel()
         viewModel.jumpTo('C')
 
-        playbackEvents.onPlaybackStopped("C1")
+        playbackEvents.onUserDataChanged("C1")
         assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 60, 90), service.requests.last())
         assertEquals(60, viewModel.items().startIndex)
         assertEquals(90, viewModel.items().items.size)
@@ -381,12 +381,12 @@ class LibraryViewModelTest {
     fun `按看没看过筛选时，播放结束后跳转栏的名单也重读`() = runTest {
         service.items = lettered()
         val viewModel = viewModel()
-        playbackEvents.onPlaybackStopped("A1")
+        playbackEvents.onUserDataChanged("A1")
         assertEquals(1, service.nameRequests.size)
 
         viewModel.selectPlayed(PlayedFilter.UNPLAYED)
         assertEquals(2, service.nameRequests.size)
-        playbackEvents.onPlaybackStopped("A1")
+        playbackEvents.onUserDataChanged("A1")
         assertEquals(3, service.nameRequests.size)
     }
 }

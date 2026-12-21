@@ -60,7 +60,7 @@ class DataStoreSessionRepositoryTest {
         assertEquals(renewed, repository.activeSession.first())
 
         // 旧令牌不能留在文件里
-        repository.clearActive()
+        repository.expire(renewed.key)
         assertNull(repository.activeSession.first())
     }
 
@@ -68,7 +68,7 @@ class DataStoreSessionRepositoryTest {
     fun `退出登录后当前会话为空`() = runTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
-        repository.clearActive()
+        repository.expire(session.key)
         assertNull(repository.activeSession.first())
     }
 
@@ -130,13 +130,23 @@ class DataStoreSessionRepositoryTest {
     }
 
     @Test
-    fun `令牌失效时只删当前账号`() = runTest {
+    fun `令牌失效时只删失效的那个账号`() = runTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
         repository.setActive(other)
-        repository.clearActive()
+        repository.expire(other.key)
         assertNull(repository.activeSession.first())
         assertEquals(listOf(session), repository.sessions.first())
+    }
+
+    @Test
+    fun `换了账号以后，旧账号的令牌失效不影响新账号`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.setActive(other)
+        repository.expire(session.key)
+        assertEquals(other, repository.activeSession.first())
+        assertEquals(listOf(other), repository.sessions.first())
     }
 
     @Test

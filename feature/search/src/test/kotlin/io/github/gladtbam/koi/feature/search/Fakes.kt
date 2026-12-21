@@ -57,7 +57,7 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
         active.value = session
     }
     override suspend fun switchTo(key: String) = error("测试里用不到")
-    override suspend fun clearActive() {
+    override suspend fun expire(key: String) {
         active.value = null
     }
     override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")

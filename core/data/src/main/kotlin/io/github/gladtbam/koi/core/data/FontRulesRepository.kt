@@ -1,17 +1,13 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 /** 最近一次播放里找不到、用了替代字体的字体。[item] 是在哪个片子里遇到的。 */
 @Serializable
@@ -86,21 +82,4 @@ internal data class StoredFontRules(
     val missing: List<MissingFont> = emptyList(),
 )
 
-internal object StoredFontRulesSerializer : Serializer<StoredFontRules> {
-
-    private val json = StoredJson
-
-    override val defaultValue: StoredFontRules = StoredFontRules()
-
-    override suspend fun readFrom(input: InputStream): StoredFontRules = try {
-        json.decodeFromString(StoredFontRules.serializer(), input.readBytes().decodeToString())
-    } catch (e: SerializationException) {
-        throw CorruptionException("无法解析保存的字体替代规则", e)
-    } catch (e: IllegalArgumentException) {
-        throw CorruptionException("无法解析保存的字体替代规则", e)
-    }
-
-    override suspend fun writeTo(t: StoredFontRules, output: OutputStream) {
-        output.write(json.encodeToString(StoredFontRules.serializer(), t).encodeToByteArray())
-    }
-}
+internal object StoredFontRulesSerializer : Serializer<StoredFontRules> by StoredJsonSerializer(StoredFontRules.serializer(), StoredFontRules(), "字体替代规则")

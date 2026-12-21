@@ -83,11 +83,11 @@ class HomeViewModelTest {
         assertTrue(viewModel.rows().none { it.key == "resume" })
 
         service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
-        playbackEvents.onPlaybackStopped("r1")
+        playbackEvents.onUserDataChanged("r1")
         assertEquals("resume", viewModel.rows().first().key)
 
         service.libraries = ServerResult.Failure(ServerError.UNREACHABLE)
-        playbackEvents.onPlaybackStopped("r1")
+        playbackEvents.onUserDataChanged("r1")
         assertEquals("resume", viewModel.rows().first().key)
     }
 

@@ -119,7 +119,7 @@ class HomeViewModel @Inject constructor(
                 )
             }
             when (val loaded = load(session)) {
-                null -> sessionRepository.clearActive()
+                null -> sessionRepository.expire(session.key)
                 else -> _uiState.update {
                     val keep = quiet && loaded is HomeContent.Error && it.content is HomeContent.Rows
                     if (keep) it else it.copy(content = loaded)
@@ -134,8 +134,9 @@ class HomeViewModel @Inject constructor(
         loadJob?.cancel()
         viewModelScope.launch {
             // 先通知服务器再删本地会话：会话一删，这个页面马上关闭，协程也随之取消
-            sessionRepository.activeSession.first()?.let { authenticator.logout(it) }
-            sessionRepository.clearActive()
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            authenticator.logout(session)
+            sessionRepository.expire(session.key)
         }
     }
 

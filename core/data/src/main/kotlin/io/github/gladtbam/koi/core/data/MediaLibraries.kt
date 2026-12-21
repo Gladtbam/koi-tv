@@ -7,12 +7,6 @@ import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * 账号的媒体库列表。侧边导航和首页都要，启动时会同时要：同一账号同时要时只向服务器读一次，
@@ -23,47 +17,18 @@ import kotlinx.coroutines.sync.withLock
 @Singleton
 class MediaLibraries internal constructor(
     private val libraryService: MediaLibraryService,
-    private val scope: CoroutineScope,
-    private val now: () -> Long,
+    scope: CoroutineScope,
+    now: () -> Long,
 ) {
 
     @Inject
     constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
-    private class Request(val token: String, val result: Deferred<ServerResult<List<MediaLibrary>>>) {
-        @Volatile
-        var finishedAtMillis = 0L
-    }
+    private val requests = SharedServerRequests<List<MediaLibrary>>(scope, now, CACHE_MS)
 
-    private val mutex = Mutex()
-    private val requests = HashMap<String, Request>()
-
-    suspend fun get(session: Session): ServerResult<List<MediaLibrary>> {
-        val request = mutex.withLock {
-            requests[session.key]?.takeIf { it.token == session.accessToken && it.usable() }
-                ?: start(session).also { requests[session.key] = it }
-        }
-        return request.result.await()
-    }
-
-    /** 还在读，或者读成功了还没过期。被取消、出了异常的都不用。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun Request.usable(): Boolean = when {
-        result.isActive -> true
-        result.isCancelled -> false
-        else -> result.getCompleted() is ServerResult.Success && now() - finishedAtMillis < CACHE_MS
-    }
-
-    private fun start(session: Session): Request {
-        lateinit var request: Request
-        val result = scope.async(start = CoroutineStart.LAZY) {
-            libraryService.libraries(session).also { request.finishedAtMillis = now() }
-        }
-        request = Request(session.accessToken, result)
-        result.start()
-        return request
-    }
+    suspend fun get(session: Session): ServerResult<List<MediaLibrary>> =
+        requests.get(session) { libraryService.libraries(session) }
 
     internal companion object {
         const val CACHE_MS = 5 * 60 * 1000L

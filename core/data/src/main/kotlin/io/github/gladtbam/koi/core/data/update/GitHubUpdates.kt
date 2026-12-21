@@ -5,7 +5,14 @@ import android.content.pm.PackageInstaller
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.DownloadCheck
+import io.github.gladtbam.koi.core.data.downloadVerified
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
+import java.io.File
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,12 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
-import java.io.IOException
-import java.security.MessageDigest
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.coroutines.CoroutineContext
 
 /**
  * 从 GitHub 的发布里找新版本，下载、核对后交给系统安装。
@@ -307,32 +308,20 @@ class GitHubUpdates internal constructor(
         val file = apkFile
         var handedToSystem = false
         try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            var received = 0L
-            var reported = 0L
-            http.open(apk.url).use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER_BYTES)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        received += read
-                        if (received > apk.sizeBytes) return UpdateDownload.Failed(UpdateError.CHECKSUM)
-                        digest.update(buffer, 0, read)
-                        output.write(buffer, 0, read)
-                        if (received - reported >= PROGRESS_STEP_BYTES) {
-                            reported = received
-                            _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
-                        }
-                    }
+            val check = http.open(apk.url).use { input ->
+                downloadVerified(input, temp, apk.sizeBytes, apk.sha256) { received ->
+                    _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
                 }
             }
-            if (received != apk.sizeBytes || digest.digest().toHex() != apk.sha256) {
-                log("更新 ${apk.name} 和发布的 SHA-256 对不上：收到 $received 字节", null)
-                return UpdateDownload.Failed(UpdateError.CHECKSUM)
+            when (check) {
+                DownloadCheck.OK -> Unit
+                DownloadCheck.WRITE_FAILED -> return UpdateDownload.Failed(UpdateError.NO_SPACE)
+                DownloadCheck.MISMATCH -> {
+                    log("更新 ${apk.name} 和发布的 SHA-256 对不上", null)
+                    return UpdateDownload.Failed(UpdateError.CHECKSUM)
+                }
             }
-            if (!temp.renameTo(file)) throw IOException("无法保存下载的安装包")
+            if (!temp.renameTo(file)) return UpdateDownload.Failed(UpdateError.NO_SPACE)
             _download.value = UpdateDownload.Verifying
             verify(file)?.let { return UpdateDownload.Failed(it) }
             currentCoroutineContext().ensureActive()
@@ -368,12 +357,8 @@ class GitHubUpdates internal constructor(
         /** 自动检查的间隔：每天最多一次。 */
         const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
-        private const val BUFFER_BYTES = 64 * 1024
-        private const val PROGRESS_STEP_BYTES = 256 * 1024L
 
         /** 下载并安装后至少还要留这么多空间。 */
         private const val RESERVE_BYTES = 50L * 1024 * 1024
-
-        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
     }
 }

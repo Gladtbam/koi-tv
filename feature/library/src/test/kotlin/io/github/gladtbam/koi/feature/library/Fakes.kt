@@ -180,7 +180,7 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
         activeSession.value = session
     }
 
-    override suspend fun clearActive() {
+    override suspend fun expire(key: String) {
         activeSession.value = null
     }
 

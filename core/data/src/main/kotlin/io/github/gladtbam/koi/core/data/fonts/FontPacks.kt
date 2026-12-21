@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.DownloadCheck
+import io.github.gladtbam.koi.core.data.downloadVerified
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontPack
 import java.io.File
@@ -12,7 +14,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
@@ -20,8 +21,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -128,30 +127,18 @@ class FontPacks internal constructor(
         if (allocatableBytes(staging) < spec.sizeBytes + RESERVE_BYTES) return FontPackState.Failed(FontPackError.NO_SPACE)
         val temp = File(staging, "pack-${spec.fileName}.part")
         try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            var received = 0L
-            var reported = 0L
-            open(spec.url).use { input ->
-                temp.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER_BYTES)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        received += read
-                        if (received > spec.sizeBytes) return FontPackState.Failed(FontPackError.CHECKSUM)
-                        digest.update(buffer, 0, read)
-                        output.write(buffer, 0, read)
-                        if (received - reported >= PROGRESS_STEP_BYTES) {
-                            reported = received
-                            set(pack, FontPackState.Downloading(received, spec.sizeBytes))
-                        }
-                    }
+            val check = open(spec.url).use { input ->
+                downloadVerified(input, temp, spec.sizeBytes, spec.sha256) { received ->
+                    set(pack, FontPackState.Downloading(received, spec.sizeBytes))
                 }
             }
-            if (received != spec.sizeBytes || digest.digest().toHex() != spec.sha256) {
-                log("字体包 ${spec.fileName} 和固定的版本对不上：收到 $received 字节", null)
-                return FontPackState.Failed(FontPackError.CHECKSUM)
+            when (check) {
+                DownloadCheck.OK -> Unit
+                DownloadCheck.WRITE_FAILED -> return FontPackState.Failed(FontPackError.STORAGE)
+                DownloadCheck.MISMATCH -> {
+                    log("字体包 ${spec.fileName} 和固定的版本对不上", null)
+                    return FontPackState.Failed(FontPackError.CHECKSUM)
+                }
             }
             dir.mkdirs()
             return if (temp.renameTo(File(dir, spec.fileName))) {
@@ -174,16 +161,12 @@ class FontPacks internal constructor(
 
     companion object {
         private const val TAG = "FontPacks"
-        private const val BUFFER_BYTES = 64 * 1024
-        private const val PROGRESS_STEP_BYTES = 256 * 1024L
 
         /** 下载后至少还要留这么多空间，不把存储占满。 */
         const val RESERVE_BYTES = 50L * 1024 * 1024
 
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
-
-        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
         private fun httpOpen(url: String): InputStream {
             val connection = URL(url).openConnection() as HttpURLConnection

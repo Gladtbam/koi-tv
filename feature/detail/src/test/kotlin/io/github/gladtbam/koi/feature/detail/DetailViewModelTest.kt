@@ -155,7 +155,7 @@ class DetailViewModelTest {
         service.details["movie"] = ServerResult.Success(
             detail(movie.copy(resumePositionMillis = 1_200_000), listOf(version("4k"))),
         )
-        playbackEvents.onPlaybackStopped("movie")
+        playbackEvents.onUserDataChanged("movie")
 
         val state = viewModel.playable()
         assertEquals(1_200_000L, state.detail.item.resumePositionMillis)
@@ -177,7 +177,7 @@ class DetailViewModelTest {
         val viewModel = viewModel("movie")
 
         service.details["movie"] = ServerResult.Failure(ServerError.UNREACHABLE)
-        playbackEvents.onPlaybackStopped("movie")
+        playbackEvents.onUserDataChanged("movie")
 
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
     }
@@ -354,7 +354,7 @@ class DetailViewModelTest {
 
         service.nextUp = ServerResult.Success(episode("e3", seasonId = "s2"))
         service.episodes["s1"] = ServerResult.Success(listOf(episode("e1", "s1", resume = 30_000), episode("e2", "s1")))
-        playbackEvents.onPlaybackStopped("e1")
+        playbackEvents.onUserDataChanged("e1")
 
         val state = viewModel.series()
         assertEquals("e3", state.playTarget?.id)

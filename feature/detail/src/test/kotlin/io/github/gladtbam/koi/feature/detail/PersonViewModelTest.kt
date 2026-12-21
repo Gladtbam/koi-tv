@@ -102,7 +102,7 @@ class PersonViewModelTest {
         assertTrue(viewModel.loaded().movies.single().played)
 
         service.personWorks["p1"] = ServerResult.Failure(ServerError.UNREACHABLE)
-        playbackEvents.onPlaybackStopped("m1")
+        playbackEvents.onUserDataChanged("m1")
         assertTrue(viewModel.loaded().movies.single().played)
         assertEquals(3, service.personItemRequests)
     }

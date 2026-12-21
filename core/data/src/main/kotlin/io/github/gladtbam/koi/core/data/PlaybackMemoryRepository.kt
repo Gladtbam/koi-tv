@@ -1,14 +1,10 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * 播放时记下的选择：每部剧（电影各算一部）选的音轨和字幕，每个文件调过的字幕延迟。
@@ -106,21 +102,4 @@ internal class DataStorePlaybackMemoryRepository(
 private inline fun <V> Map<String, V>.newest(limit: Int, crossinline updatedAt: (V) -> Long): Map<String, V> =
     if (size <= limit) this else entries.sortedByDescending { updatedAt(it.value) }.take(limit).associate { it.toPair() }
 
-internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> {
-
-    private val json = StoredJson
-
-    override val defaultValue: PlaybackMemory = PlaybackMemory()
-
-    override suspend fun readFrom(input: InputStream): PlaybackMemory = try {
-        json.decodeFromString(PlaybackMemory.serializer(), input.readBytes().decodeToString())
-    } catch (e: SerializationException) {
-        throw CorruptionException("无法解析保存的播放记忆", e)
-    } catch (e: IllegalArgumentException) {
-        throw CorruptionException("无法解析保存的播放记忆", e)
-    }
-
-    override suspend fun writeTo(t: PlaybackMemory, output: OutputStream) {
-        output.write(json.encodeToString(PlaybackMemory.serializer(), t).encodeToByteArray())
-    }
-}
+internal object PlaybackMemorySerializer : Serializer<PlaybackMemory> by StoredJsonSerializer(PlaybackMemory.serializer(), PlaybackMemory(), "播放记忆")

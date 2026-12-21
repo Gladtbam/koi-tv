@@ -122,7 +122,7 @@ class SyncPlayTest {
 
         override suspend fun switchTo(key: String) = Unit
 
-        override suspend fun clearActive() = Unit
+        override suspend fun expire(key: String) = Unit
 
         override suspend fun remove(key: String, next: String?) = Unit
     }

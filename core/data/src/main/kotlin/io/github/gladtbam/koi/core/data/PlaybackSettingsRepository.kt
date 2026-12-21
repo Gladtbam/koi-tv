@@ -1,18 +1,14 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 /** 播放相关的设置。新加的项要给默认值，旧版本存下的文件才读得出来。 */
 @Serializable
@@ -150,21 +146,4 @@ internal class DataStorePlaybackSettingsRepository(
     }
 }
 
-internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> {
-
-    private val json = StoredJson
-
-    override val defaultValue: PlaybackSettings = PlaybackSettings()
-
-    override suspend fun readFrom(input: InputStream): PlaybackSettings = try {
-        json.decodeFromString(PlaybackSettings.serializer(), input.readBytes().decodeToString())
-    } catch (e: SerializationException) {
-        throw CorruptionException("无法解析保存的播放设置", e)
-    } catch (e: IllegalArgumentException) {
-        throw CorruptionException("无法解析保存的播放设置", e)
-    }
-
-    override suspend fun writeTo(t: PlaybackSettings, output: OutputStream) {
-        output.write(json.encodeToString(PlaybackSettings.serializer(), t).encodeToByteArray())
-    }
-}
+internal object PlaybackSettingsSerializer : Serializer<PlaybackSettings> by StoredJsonSerializer(PlaybackSettings.serializer(), PlaybackSettings(), "播放设置")

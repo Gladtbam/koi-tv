@@ -25,8 +25,11 @@ interface SessionRepository {
     /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
     suspend fun switchTo(key: String)
 
-    /** 删除当前会话（令牌失效时用），回到未登录状态。 */
-    suspend fun clearActive()
+    /**
+     * 删除会话 [key]（令牌失效或退出登录时用）；是当前会话时回到未登录状态。
+     * 只删这一个：请求发出后用户可能已经换了账号，不能把换上的账号也登出。
+     */
+    suspend fun expire(key: String)
 
     /**
      * 删除会话 [key]。删的是当前会话时改用 [next]，[next] 为 null 或不存在时回到未登录状态。

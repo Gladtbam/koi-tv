@@ -16,17 +16,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 @Singleton
 class PlaybackEvents @Inject constructor() {
 
-    private val stopped = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val changed = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** 观看记录变了的条目 ID。 */
-    val userDataChanged: SharedFlow<String> = stopped.asSharedFlow()
+    val userDataChanged: SharedFlow<String> = changed.asSharedFlow()
 
-    fun onPlaybackStopped(itemId: String) {
-        stopped.tryEmit(itemId)
-    }
-
-    /** 收藏或看过的标记改了。 */
+    /** 条目 [itemId] 的观看进度、收藏或看过的标记变了，服务器已经存下。 */
     fun onUserDataChanged(itemId: String) {
-        stopped.tryEmit(itemId)
+        changed.tryEmit(itemId)
     }
 }

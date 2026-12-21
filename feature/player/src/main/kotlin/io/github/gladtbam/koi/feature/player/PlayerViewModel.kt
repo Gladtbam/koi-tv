@@ -804,7 +804,7 @@ class PlayerViewModel @AssistedInject constructor(
                 is ServerResult.Failure -> {
                     measuring.cancel()
                     if (result.error == ServerError.SESSION_EXPIRED) {
-                        expireSession()
+                        expireSession(session)
                     } else {
                         _uiState.value = PlayerUiState.Failed(PlayerError.Load(result.error))
                     }
@@ -1386,8 +1386,8 @@ class PlayerViewModel @AssistedInject constructor(
             .any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == HTTP_UNAUTHORIZED }
 
     /** 登录失效：删掉会话后退出播放，主页面会回到登录。 */
-    private suspend fun expireSession() {
-        sessionRepository.clearActive()
+    private suspend fun expireSession(session: Session? = this.session) {
+        session?.let { sessionRepository.expire(it.key) }
         _uiState.value = PlayerUiState.Finished
     }
 
@@ -1479,7 +1479,7 @@ class PlayerViewModel @AssistedInject constructor(
             // 报告结束时服务器也会停掉这次播放的转码
             applicationScope.launch {
                 playbackService.reportStopped(session, report)
-                playbackEvents.onPlaybackStopped(report.itemId)
+                playbackEvents.onUserDataChanged(report.itemId)
             }
         } else if (session != null && isServerStream) {
             // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码

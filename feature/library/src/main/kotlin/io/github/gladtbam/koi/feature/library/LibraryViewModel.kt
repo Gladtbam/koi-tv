@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -225,7 +226,7 @@ class LibraryViewModel @AssistedInject constructor(
                         )
                     }
                 }
-                is ServerResult.Failure -> onFailure(result.error) {
+                is ServerResult.Failure -> onFailure(session, result.error) {
                     _uiState.update { it.copy(content = LibraryContent.Error(result.error), jumpFocus = null) }
                 }
             }
@@ -245,7 +246,7 @@ class LibraryViewModel @AssistedInject constructor(
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.append(result.value, start).orEmpty())
                 }
-                is ServerResult.Failure -> onFailure(result.error) {
+                is ServerResult.Failure -> onFailure(session, result.error) {
                     updateItems { it.copy(loadingMore = false, loadMoreFailed = true) }
                 }
             }
@@ -266,7 +267,7 @@ class LibraryViewModel @AssistedInject constructor(
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.prepend(result.value, start))
                 }
-                is ServerResult.Failure -> onFailure(result.error) {
+                is ServerResult.Failure -> onFailure(session, result.error) {
                     updateItems { it.copy(loadingEarlier = false, loadEarlierFailed = true) }
                 }
             }
@@ -296,7 +297,7 @@ class LibraryViewModel @AssistedInject constructor(
                         state
                     }
                 }
-                is ServerResult.Failure -> onFailure(result.error) {}
+                is ServerResult.Failure -> onFailure(session, result.error) {}
             }
         }.also { job ->
             job.invokeOnCompletion { cause ->
@@ -376,8 +377,8 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     /** 令牌失效时退出登录，其他错误交给 [otherwise]。 */
-    private suspend fun onFailure(error: ServerError, otherwise: () -> Unit) {
-        if (error == ServerError.SESSION_EXPIRED) sessionRepository.clearActive() else otherwise()
+    private suspend fun onFailure(session: Session, error: ServerError, otherwise: () -> Unit) {
+        if (error == ServerError.SESSION_EXPIRED) sessionRepository.expire(session.key) else otherwise()
     }
 
     private inline fun updateItems(transform: (LibraryContent.Items) -> LibraryContent.Items) {

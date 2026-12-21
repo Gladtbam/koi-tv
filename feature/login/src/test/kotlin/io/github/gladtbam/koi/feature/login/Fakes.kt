@@ -65,7 +65,7 @@ class FakeSessionRepository : SessionRepository {
         activeSession.value = session
     }
 
-    override suspend fun clearActive() {
+    override suspend fun expire(key: String) {
         activeSession.value = null
     }
 

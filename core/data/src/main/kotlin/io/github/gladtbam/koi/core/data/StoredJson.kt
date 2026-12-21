@@ -1,6 +1,12 @@
 package io.github.gladtbam.koi.core.data
 
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.Serializer
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * 读写本机设置文件用的 JSON。
@@ -11,4 +17,28 @@ import kotlinx.serialization.json.Json
 internal val StoredJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
+}
+
+/**
+ * 用 [StoredJson] 读写一个设置文件。读不懂时抛 [CorruptionException]，由 DataStore 换成默认值。
+ *
+ * @param what 这个文件存的是什么，用在出错信息里。
+ */
+internal class StoredJsonSerializer<T>(
+    private val serializer: KSerializer<T>,
+    override val defaultValue: T,
+    private val what: String,
+) : Serializer<T> {
+
+    override suspend fun readFrom(input: InputStream): T = try {
+        StoredJson.decodeFromString(serializer, input.readBytes().decodeToString())
+    } catch (e: SerializationException) {
+        throw CorruptionException("无法解析保存的$what", e)
+    } catch (e: IllegalArgumentException) {
+        throw CorruptionException("无法解析保存的$what", e)
+    }
+
+    override suspend fun writeTo(t: T, output: OutputStream) {
+        output.write(StoredJson.encodeToString(serializer, t).encodeToByteArray())
+    }
 }

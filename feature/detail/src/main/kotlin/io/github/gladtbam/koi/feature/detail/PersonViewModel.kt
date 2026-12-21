@@ -84,7 +84,7 @@ class PersonViewModel @AssistedInject constructor(
             val failure = (person as? ServerResult.Failure) ?: (works as? ServerResult.Failure)
             if (failure != null) {
                 if (failure.error == ServerError.SESSION_EXPIRED) {
-                    sessionRepository.clearActive()
+                    sessionRepository.expire(session.key)
                 } else {
                     _uiState.value = PersonUiState.Error(failure.error)
                 }
@@ -110,7 +110,7 @@ class PersonViewModel @AssistedInject constructor(
                 is ServerResult.Success -> _uiState.update { state ->
                     if (state is PersonUiState.Loaded) personLoaded(state.person, works.value) else state
                 }
-                is ServerResult.Failure -> if (works.error == ServerError.SESSION_EXPIRED) sessionRepository.clearActive()
+                is ServerResult.Failure -> if (works.error == ServerError.SESSION_EXPIRED) sessionRepository.expire(session.key)
             }
         }.also { job ->
             job.invokeOnCompletion { cause ->

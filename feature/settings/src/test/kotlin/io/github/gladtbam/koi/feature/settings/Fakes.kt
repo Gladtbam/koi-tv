@@ -67,7 +67,7 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
         state.value = list to (if (list.any { it.key == key }) key else active)
     }
 
-    override suspend fun clearActive() {
+    override suspend fun expire(key: String) {
         val (list, active) = state.value
         state.value = list.filterNot { it.key == active } to null
     }

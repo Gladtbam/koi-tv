@@ -1,17 +1,13 @@
 package io.github.gladtbam.koi.core.data
 
-import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.Session
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 
 /**
  * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
@@ -57,14 +53,7 @@ internal class DataStoreSessionRepository(
         }
     }
 
-    override suspend fun clearActive() {
-        dataStore.updateData { stored ->
-            StoredSessions(
-                sessions = stored.sessions.filterNot { it.key == stored.activeKey },
-                activeKey = null,
-            )
-        }
-    }
+    override suspend fun expire(key: String) = remove(key, next = null)
 
     override suspend fun remove(key: String, next: String?) {
         dataStore.updateData { stored ->
@@ -85,21 +74,4 @@ internal data class StoredSessions(
     val activeKey: String? = null,
 )
 
-internal object StoredSessionsSerializer : Serializer<StoredSessions> {
-
-    private val json = StoredJson
-
-    override val defaultValue: StoredSessions = StoredSessions()
-
-    override suspend fun readFrom(input: InputStream): StoredSessions = try {
-        json.decodeFromString(StoredSessions.serializer(), input.readBytes().decodeToString())
-    } catch (e: SerializationException) {
-        throw CorruptionException("无法解析保存的会话", e)
-    } catch (e: IllegalArgumentException) {
-        throw CorruptionException("无法解析保存的会话", e)
-    }
-
-    override suspend fun writeTo(t: StoredSessions, output: OutputStream) {
-        output.write(json.encodeToString(StoredSessions.serializer(), t).encodeToByteArray())
-    }
-}
+internal object StoredSessionsSerializer : Serializer<StoredSessions> by StoredJsonSerializer(StoredSessions.serializer(), StoredSessions(), "会话")

@@ -132,7 +132,7 @@ class SearchViewModel @Inject constructor(
             fromServer to (initials?.await() ?: emptyMap())
         }
         if (results.any { (_, result) -> result is ServerResult.Failure && result.error == ServerError.SESSION_EXPIRED }) {
-            sessionRepository.clearActive()
+            sessionRepository.expire(session.key)
             return
         }
         val rows = results.mapNotNull { (category, result) ->
