@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.settings
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.text.format.Formatter
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.data.LanguagePreference
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitleUsage
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -103,6 +105,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
+    val localSubtitles by viewModel.localSubtitleUsage.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateActions = remember(viewModel) {
         UpdateActions(
@@ -164,6 +167,8 @@ fun SettingsScreen(
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
         onClearDecodeRecords = viewModel::clearDecodeRecords,
+        localSubtitles = localSubtitles,
+        onClearLocalSubtitles = viewModel::clearLocalSubtitles,
         onHdrVideoChange = viewModel::setHdrVideo,
         onErrorReportsChange = viewModel::setErrorReports,
         onOpenTextSubtitleStyle = onOpenTextSubtitleStyle,
@@ -205,6 +210,8 @@ internal fun SettingsContent(
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
     onClearDecodeRecords: () -> Unit,
+    localSubtitles: LocalSubtitleUsage?,
+    onClearLocalSubtitles: () -> Unit,
     onHdrVideoChange: (HdrVideoMode) -> Unit,
     onErrorReportsChange: (Boolean) -> Unit,
     onOpenTextSubtitleStyle: () -> Unit,
@@ -223,6 +230,7 @@ internal fun SettingsContent(
 ) {
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
     val focusMemory = rememberFocusMemory()
+    var clearedLocalSubtitles by remember { mutableStateOf(false) }
     var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
     var unlocking by remember { mutableStateOf<AccountItem?>(null) }
     var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
@@ -483,6 +491,19 @@ internal fun SettingsContent(
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "hdrVideo"),
                 )
+            }
+            // 没有传过字幕时不列出。刚清除时保留这一行，焦点不会跳走
+            if (localSubtitles != null && (localSubtitles.count > 0 || clearedLocalSubtitles)) {
+                item {
+                    LocalSubtitlesRow(
+                        usage = localSubtitles,
+                        onClear = {
+                            clearedLocalSubtitles = true
+                            onClearLocalSubtitles()
+                        },
+                        modifier = Modifier.restorableFocus(focusMemory, key = "localSubtitles"),
+                    )
+                }
             }
             item {
                 val records = uiState.slowDecodingRecords
@@ -853,6 +874,37 @@ private fun SkipSettingRow(
     )
 }
 
+/** 从手机传来的字幕占了多少空间，按两次确认键全部删除。 */
+@Composable
+private fun LocalSubtitlesRow(usage: LocalSubtitleUsage, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    var confirming by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = {
+            if (confirming) onClear()
+            confirming = !confirming && usage.count > 0
+        },
+        modifier = modifier
+            .widthIn(max = ContentMaxWidth)
+            .onFocusChanged { if (!it.hasFocus) confirming = false },
+        headlineContent = { Text(stringResource(R.string.settings_local_subtitles)) },
+        supportingContent = {
+            Text(
+                when {
+                    usage.count == 0 -> stringResource(R.string.settings_local_subtitles_empty)
+                    confirming -> stringResource(R.string.settings_local_subtitles_confirm)
+                    else -> pluralStringResource(
+                        R.plurals.settings_local_subtitles_usage,
+                        usage.count,
+                        usage.count,
+                        Formatter.formatShortFileSize(LocalContext.current, usage.bytes),
+                    )
+                },
+            )
+        },
+    )
+}
+
 private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
     SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
     SkipMode.AUTO -> R.string.settings_skip_auto to R.string.settings_skip_auto_detail
@@ -934,6 +986,8 @@ private fun SettingsPreview() {
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},
             onClearDecodeRecords = {},
+            localSubtitles = LocalSubtitleUsage(3, 1_200_000),
+            onClearLocalSubtitles = {},
             onHdrVideoChange = {},
             onErrorReportsChange = {},
             onOpenTextSubtitleStyle = {},

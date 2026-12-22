@@ -34,10 +34,19 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.closestIn
+import io.github.gladtbam.koi.core.data.lan.LanPageController
+import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.preferredSubtitle
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
+import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
+import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
+import io.github.gladtbam.koi.core.data.subtitles.SubtitleUpload
+import io.github.gladtbam.koi.core.data.subtitles.SubtitleUploadServer
+import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
@@ -92,6 +101,7 @@ import io.github.gladtbam.koi.player.engine.mimeType
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
 import io.github.gladtbam.koi.player.engine.toPlayerTracks
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,6 +149,8 @@ class PlayerViewModel @AssistedInject constructor(
     private val transcodePermission: TranscodePermission,
     private val playbackPrefetch: PlaybackPrefetch,
     private val fontRules: FontRulesRepository,
+    private val localSubtitles: LocalSubtitles,
+    private val subtitleUploads: SubtitleUploadServer,
     private val telemetry: Telemetry,
     syncPlay: SyncPlay,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
@@ -187,6 +199,17 @@ class PlayerViewModel @AssistedInject constructor(
     private var session: Session? = null
     private var version: MediaVersion? = null
     private var source: PlaybackSource? = null
+
+    /** 从手机传来的、这一集能用的字幕，已经加在 [version] 的字幕里。 */
+    private var itemSubtitles = ItemSubtitles.EMPTY
+
+    /** 没有为这一集单独选过时会用的字幕：删掉正在用的那条传来的字幕后换成它。 */
+    private var automaticSubtitle: Int? = null
+
+    private val subtitlePage = LanPageController(subtitleUploads, viewModelScope)
+
+    /** 收字幕的局域网网页，只在“从手机添加字幕”面板显示时开着。 */
+    val subtitlePageState: StateFlow<LanPageState> = subtitlePage.state
 
     /** 这次播放让本机的解码器把 HDR 转成 SDR，见 [HdrOutput.SDR_ON_DEVICE]。 */
     private var convertHdr = false
@@ -465,6 +488,7 @@ class PlayerViewModel @AssistedInject constructor(
         group.attach()
         load(request)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
+        viewModelScope.launch { subtitleUploads.uploads.collect(::onSubtitlesUploaded) }
     }
 
     // ---- 播放、暂停、跳转：跟着一起看的组时交给组 ----
@@ -631,7 +655,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** [index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
     fun selectSubtitle(index: Int?) {
-        rememberSubtitle(index)
+        itemId?.let { rememberSubtitle(it, index) }
         applySubtitle(index)
         val secondary = (_uiState.value as? PlayerUiState.Ready)?.selectedSecondarySubtitle
         if (secondary != null && (index == null || index == secondary)) selectSecondarySubtitle(null)
@@ -786,9 +810,13 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** 用户选的字幕（或关闭字幕）按剧记下。 */
-    private fun rememberSubtitle(index: Int?) {
+    private fun rememberSubtitle(itemId: String, index: Int?) {
         val session = session ?: return
         val group = preferenceGroup ?: return
+        // 传来的字幕只有这一集有，按集记；也不改变这部剧其他集用的字幕
+        val local = index?.takeIf(LocalSubtitles::isLocal)?.let { i -> itemSubtitles.files.firstOrNull { it.trackIndex == i } ?: return }
+        remember { localSubtitles.select(SubtitleItem(session.server.id, itemId), local?.id) }
+        if (local != null) return
         val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
         remember { playbackMemory.rememberSubtitle(session, group, track?.traits()) }
     }
@@ -796,6 +824,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun rememberSecondarySubtitle(index: Int?) {
         val session = session ?: return
         val group = preferenceGroup ?: return
+        if (index != null && LocalSubtitles.isLocal(index)) return
         val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
         remember { playbackMemory.rememberSecondarySubtitle(session, group, track?.traits()) }
     }
@@ -869,7 +898,7 @@ class PlayerViewModel @AssistedInject constructor(
         repeat(REMOTE_SUBTITLE_WAIT_POLLS) { attempt ->
             if (attempt > 0) delay(REMOTE_SUBTITLE_WAIT_INTERVAL_MS)
             val detail = (libraryService.itemDetail(session, itemId) as? ServerResult.Success)?.value ?: return@repeat
-            val updated = detail.versions.firstOrNull { it.id == before.id } ?: return@repeat
+            val updated = detail.versions.firstOrNull { it.id == before.id }?.withLocalSubtitles(itemSubtitles.files) ?: return@repeat
             downloadedSubtitle(before, updated, newIndex)?.let { return updated to it }
         }
         return null
@@ -894,7 +923,7 @@ class PlayerViewModel @AssistedInject constructor(
             subtitle = track.index,
             secondary = newSecondary,
             onSuccess = {
-                rememberSubtitle(track.index)
+                itemId?.let { rememberSubtitle(it, track.index) }
                 updateReady { it.copy(remoteSubtitles = null) }
                 showNotice(PlayerNotice.SUBTITLE_DOWNLOADED)
             },
@@ -905,6 +934,58 @@ class PlayerViewModel @AssistedInject constructor(
                 }
             },
         )
+    }
+
+    /** “从手机添加字幕”面板打开时开着网页，收起或离开播放页时关掉。 */
+    fun openSubtitlePage() = subtitlePage.start()
+
+    fun closeSubtitlePage() = subtitlePage.stop()
+
+    /** 收到了传来的字幕：从当前位置换上最后一条。传给别的集的（刚换了集）只存着。 */
+    private suspend fun onSubtitlesUploaded(upload: SubtitleUpload) {
+        val added = upload.added.lastOrNull() ?: return
+        val session = session ?: return
+        val old = version ?: return
+        if (upload.item != SubtitleItem(session.server.id, itemId ?: return)) return
+        val files = localSubtitles.load(upload.item)
+        if (version !== old) return
+        val audio = if (initialTracksApplied) (_uiState.value as? PlayerUiState.Ready)?.selectedAudio else wantedAudio
+        // 同名的换成了新的一条，序号也换了
+        val secondary = currentSecondary()?.takeIf { index -> !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index } }
+        useLocalSubtitles(files)
+        switchSource(audioIndex = audio, subtitle = added.trackIndex, secondary = secondary, onSuccess = { showNotice(PlayerNotice.SUBTITLE_ADDED) })
+    }
+
+    /** 删掉一条传来的字幕。正在用它时换成这一集自动选的字幕。 */
+    fun deleteLocalSubtitle(subtitle: LocalSubtitle) {
+        val session = session ?: return
+        val item = SubtitleItem(session.server.id, itemId ?: return)
+        val index = subtitle.trackIndex
+        if (currentSecondary() == index) applySecondary(null)
+        if (currentSubtitle() == index) {
+            wantedSubtitle = automaticSubtitle
+            applySubtitle(automaticSubtitle)
+        }
+        useLocalSubtitles(ItemSubtitles(itemSubtitles.files - subtitle, selectedId = null))
+        // 播放器里还有这条轨道，按新的 [version] 重新对应后就不列出来了
+        exoPlayer?.let { onTracks(it.currentTracks) }
+        applicationScope.launch { localSubtitles.delete(item, subtitle.id) }
+    }
+
+    private fun useLocalSubtitles(subtitles: ItemSubtitles) {
+        itemSubtitles = subtitles
+        val updated = version?.withLocalSubtitles(subtitles.files) ?: return
+        version = updated
+        updateReady { it.copy(version = updated, localSubtitles = subtitles.files) }
+    }
+
+    /** 上传网页上写的片名。和界面语言无关：看网页的是手机，语言跟着手机的浏览器走。 */
+    private fun uploadTitle(item: MediaItem): String {
+        val series = item.seriesName ?: return item.name
+        val season = item.seasonNumber
+        val episode = item.episodeNumber
+        val code = if (season != null && episode != null) String.format(Locale.ROOT, "S%02dE%02d", season, episode) else null
+        return listOfNotNull(series, code, item.name).joinToString(" ")
     }
 
     /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
@@ -1127,12 +1208,18 @@ class PlayerViewModel @AssistedInject constructor(
         target: PlaybackRequest,
         bandwidth: Long?,
     ) {
-        val version = detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull()
-        if (version == null) {
+        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull())
+            // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
+            ?.withLocalSubtitles(emptyList())
+        if (fileVersion == null) {
             _uiState.value = PlayerUiState.Failed(PlayerError.NoMedia)
             return
         }
         this.session = session
+        val subtitleItem = SubtitleItem(session.server.id, detail.item.id)
+        itemSubtitles = localSubtitles.load(subtitleItem)
+        subtitleUploads.target = SubtitleUploadServer.Target(subtitleItem, uploadTitle(detail.item))
+        val version = fileVersion.withLocalSubtitles(itemSubtitles.files)
         this.version = version
         substituteRules = fontRules.rules.first()
         val group = detail.item.trackPreferenceGroup
@@ -1147,17 +1234,20 @@ class PlayerViewModel @AssistedInject constructor(
         val remembered = playbackMemory.trackPreference(session, group)
         val settings = playbackSettings.settings.first()
         val automaticAudio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
-        val automaticSubtitle = version.preferredSubtitle(listOfNotNull(remembered), settings.languages)
+        // 为这一集传过字幕、上次也用着它时接着用；只对这一集有效，不影响别的集
+        val automaticSubtitle = itemSubtitles.selected?.trackIndex
+            ?: fileVersion.preferredSubtitle(listOfNotNull(remembered), settings.languages)
+        this.automaticSubtitle = fileVersion.preferredSubtitle(listOfNotNull(remembered), settings.languages)
         wantedAudio = target.audioStreamIndex ?: automaticAudio
         wantedSubtitle = when (val index = target.subtitleStreamIndex) {
             null -> automaticSubtitle
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
-        wantedSecondary = remembered?.secondarySubtitleIn(version, wantedSubtitle)
+        wantedSecondary = remembered?.secondarySubtitleIn(fileVersion, wantedSubtitle)
         // 手机上点播时总会带着轨道。既不是 Koi 会选的、也不是服务器默认的，才是用户特意选的，接下来几集也照着选
         wantedAudio?.let { if (it != automaticAudio && it != version.initialAudio()) rememberAudio(it) }
-        if (wantedSubtitle != automaticSubtitle && wantedSubtitle != version.initialSubtitle()) rememberSubtitle(wantedSubtitle)
+        if (wantedSubtitle != automaticSubtitle && wantedSubtitle != version.initialSubtitle()) rememberSubtitle(detail.item.id, wantedSubtitle)
         delaySaveJob = null
         subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id)
 
@@ -1217,6 +1307,7 @@ class PlayerViewModel @AssistedInject constructor(
             version = version,
             chapters = chapters,
             // 先按章节名推断，服务器的片段到了再换
+            localSubtitles = itemSubtitles.files,
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             skipPreferences = settings.skipPreferences,
             trickplay = thumbnails?.info,
@@ -1604,7 +1695,9 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     private fun PlaybackSource.toMedia3Item(itemId: String): Media3Item {
-        val subtitles = externalSubtitles.mapNotNull { subtitle ->
+        // 传来的字幕由这里加，服务器按 [version] 列出的不算
+        val files = externalSubtitles.filterNot { LocalSubtitles.isLocal(it.index) } + itemSubtitles.files.map { it.toExternal() }
+        val subtitles = files.mapNotNull { subtitle ->
             val mimeType = subtitle.mimeType() ?: return@mapNotNull null
             Media3Item.SubtitleConfiguration.Builder(subtitle.url.toUri())
                 .setId(TrackMatcher.externalSubtitleId(subtitle.index))
@@ -1812,6 +1905,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun onCleared() {
         group.onClosed()
+        subtitlePage.stop()
         progressJob?.cancel()
         switchJob?.cancel()
         releaseCurrent()

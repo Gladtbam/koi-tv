@@ -86,6 +86,8 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
@@ -150,6 +152,7 @@ fun PlayerScreen(
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
     val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
     // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
@@ -213,6 +216,10 @@ fun PlayerScreen(
                             onSubtitleLookChange = viewModel::updateSubtitleLook,
                             onSearchSubtitles = viewModel::searchRemoteSubtitles,
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
+                            subtitlePage = subtitlePage,
+                            onOpenSubtitlePage = viewModel::openSubtitlePage,
+                            onCloseSubtitlePage = viewModel::closeSubtitlePage,
+                            onDeleteLocalSubtitle = viewModel::deleteLocalSubtitle,
                             onSelectQuality = viewModel::selectQuality,
                             onSelectSpeed = viewModel::setPlaybackSpeed,
                             onSelectPictureSize = viewModel::setPictureSize,
@@ -493,6 +500,10 @@ private fun BoxScope.PlaybackContent(
     onSubtitleLookChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
     onSearchSubtitles: (String) -> Unit,
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
+    subtitlePage: LanPageState,
+    onOpenSubtitlePage: () -> Unit,
+    onCloseSubtitlePage: () -> Unit,
+    onDeleteLocalSubtitle: (LocalSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onSelectPictureSize: (PictureSize) -> Unit,
@@ -976,11 +987,20 @@ private fun BoxScope.PlaybackContent(
                     onSelectSecondarySubtitle = onSelectSecondarySubtitle,
                     onSubtitleDelayChange = onSubtitleDelayChange,
                     onSubtitleLookChange = onSubtitleLookChange,
+                    onAddFromPhone = { panel = SidePanel.LocalSubtitles },
                     onSearchOnline = {
                         // 第一次打开按界面语言搜；搜过的话保留上次的结果
                         if (state.remoteSubtitles == null) onSearchSubtitles(SubtitleSearchLanguages.default(locale))
                         panel = SidePanel.SubtitleSearch
                     },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+                SidePanel.LocalSubtitles -> LocalSubtitlePanel(
+                    page = subtitlePage,
+                    subtitles = state.localSubtitles,
+                    onOpen = onOpenSubtitlePage,
+                    onClose = onCloseSubtitlePage,
+                    onDelete = onDeleteLocalSubtitle,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 SidePanel.SubtitleSearch -> SubtitleSearchPanel(
@@ -1089,6 +1109,9 @@ private enum class SidePanel {
     PictureSize,
     SleepTimer,
 
+    /** 从手机添加字幕，从字幕面板进入。 */
+    LocalSubtitles,
+
     /** 在线字幕，从字幕面板进入。 */
     SubtitleSearch,
 
@@ -1098,7 +1121,7 @@ private enum class SidePanel {
 
     val parent: SidePanel?
         get() = when (this) {
-            SubtitleSearch -> Subtitles
+            LocalSubtitles, SubtitleSearch -> Subtitles
             SubtitleLanguages -> SubtitleSearch
             else -> null
         }
@@ -1179,6 +1202,7 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
     PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
+    PlayerNotice.SUBTITLE_ADDED -> stringResource(R.string.player_subtitle_added_notice)
     PlayerNotice.SPEED_LOCKED_IN_GROUP -> stringResource(R.string.player_speed_locked)
     PlayerNotice.SWITCH_FAILED -> stringResource(
         when (state.switchError) {

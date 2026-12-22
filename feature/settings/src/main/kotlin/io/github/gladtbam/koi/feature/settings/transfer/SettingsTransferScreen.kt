@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.transfer.SettingsImport
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -30,7 +31,6 @@ import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.Paragraph
 import io.github.gladtbam.koi.feature.settings.lan.LanAddress
-import io.github.gladtbam.koi.feature.settings.lan.LanPageState
 
 @Composable
 fun SettingsTransferScreen(modifier: Modifier = Modifier, viewModel: SettingsTransferViewModel = hiltViewModel()) {

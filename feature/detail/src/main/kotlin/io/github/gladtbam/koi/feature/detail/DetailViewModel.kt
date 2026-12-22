@@ -17,6 +17,9 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.preferredSubtitle
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
+import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
+import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -95,6 +98,7 @@ class DetailViewModel @AssistedInject constructor(
     private val playbackEvents: PlaybackEvents,
     private val playbackPrefetch: PlaybackPrefetch,
     private val collectionIndex: CollectionIndex,
+    private val localSubtitles: LocalSubtitles,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -132,6 +136,9 @@ class DetailViewModel @AssistedInject constructor(
     /** 设置里的首选语言，没有为这部剧选过时照着选。 */
     private var languages = LanguagePreference()
 
+    /** 从手机传来的字幕里上次用的那条的序号；用的是片子自己的字幕时为 null。 */
+    private var localSubtitleIndex: Int? = null
+
     private fun preferences(): List<TrackPreference> = listOfNotNull(trackPreference)
 
     init {
@@ -151,7 +158,7 @@ class DetailViewModel @AssistedInject constructor(
         state.copy(
             versionIndex = index,
             audioIndex = version.preferredAudio(preferences(), languages),
-            subtitleIndex = version.preferredSubtitle(preferences(), languages),
+            subtitleIndex = localSubtitleIndex ?: version.preferredSubtitle(preferences(), languages),
         )
     }
 
@@ -169,6 +176,14 @@ class DetailViewModel @AssistedInject constructor(
     fun selectSubtitle(index: Int?) {
         val state = _uiState.value as? DetailUiState.Playable ?: return
         updatePlayable { it.copy(subtitleIndex = index) }
+        // 从手机传来的字幕只有这一集有，按集记，不改变这部剧其他集用的字幕
+        localSubtitleIndex = index?.takeIf(LocalSubtitles::isLocal)
+        val localId = localSubtitleIndex?.let(LocalSubtitles::idOf)
+        applicationScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            localSubtitles.select(SubtitleItem(session.server.id, state.detail.item.id), localId)
+        }
+        if (localId != null) return
         val traits = index?.let { i -> state.version?.subtitleTracks?.firstOrNull { it.index == i }?.traits() ?: return }
         trackPreference = (trackPreference ?: TrackPreference()).withSubtitle(traits)
         remember(state) { session, group -> playbackMemory.rememberSubtitle(session, group, traits) }
@@ -329,15 +344,17 @@ class DetailViewModel @AssistedInject constructor(
                     loadSeries(session, series, preferredSeasonId = detail.item.id)
                 }
                 else -> {
+                    val (shown, localIndex) = detail.withLocalSubtitles(session)
+                    localSubtitleIndex = localIndex
                     val version = detail.versions.firstOrNull()
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
                     languages = playbackSettings.settings.first().languages
                     _uiState.value = DetailUiState.Playable(
-                        detail = detail,
+                        detail = shown,
                         versionIndex = 0,
                         audioIndex = version?.preferredAudio(preferences(), languages),
-                        subtitleIndex = version?.preferredSubtitle(preferences(), languages),
+                        subtitleIndex = localIndex ?: version?.preferredSubtitle(preferences(), languages),
                     )
                     playbackPrefetch.itemShown(session, detail)
                 }
@@ -409,7 +426,15 @@ class DetailViewModel @AssistedInject constructor(
                         return@launch
                     }
                     val detail = (result as? ServerResult.Success)?.value ?: return@launch
-                    updatePlayable { it.withDetail(detail) }
+                    val (shown, localIndex) = detail.withLocalSubtitles(session)
+                    // 刚才播放时传了字幕、删了字幕或者换了别的字幕
+                    val changed = localIndex != localSubtitleIndex
+                    localSubtitleIndex = localIndex
+                    updatePlayable { state ->
+                        val updated = state.withDetail(shown)
+                        if (!changed) return@updatePlayable updated
+                        updated.copy(subtitleIndex = localIndex ?: updated.version?.preferredSubtitle(preferences(), languages))
+                    }
                     playbackPrefetch.itemShown(session, detail)
                 }
                 is DetailUiState.Series -> {
@@ -459,6 +484,12 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
+    /** 各个版本里加上从手机传来的字幕，以及上次用的那条的序号。 */
+    private suspend fun ItemDetail.withLocalSubtitles(session: Session): Pair<ItemDetail, Int?> {
+        val local = localSubtitles.load(SubtitleItem(session.server.id, item.id))
+        return copy(versions = versions.map { it.withLocalSubtitles(local.files) }) to local.selected?.trackIndex
+    }
+
     /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择。 */
     private fun DetailUiState.Playable.withDetail(detail: ItemDetail): DetailUiState.Playable {
         val index = detail.versions.indexOfFirst { it.id == version?.id }
@@ -468,7 +499,7 @@ class DetailViewModel @AssistedInject constructor(
             detail = detail,
             versionIndex = 0,
             audioIndex = first?.preferredAudio(preferences(), languages),
-            subtitleIndex = first?.preferredSubtitle(preferences(), languages),
+            subtitleIndex = localSubtitleIndex ?: first?.preferredSubtitle(preferences(), languages),
         )
     }
 

@@ -15,13 +15,14 @@ import io.github.gladtbam.koi.core.data.fonts.FontPacks
 import io.github.gladtbam.koi.core.data.fonts.FontUploadServer
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import io.github.gladtbam.koi.core.data.fonts.LocalFont
+import io.github.gladtbam.koi.core.data.lan.LanPageController
+import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontPack
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.feature.settings.lan.LanPageController
-import io.github.gladtbam.koi.feature.settings.lan.LanPageState
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** 当前账号的服务器和它的后备字体。 */
 data class ServerFonts(val serverName: String, val type: ServerType, val status: FallbackFontStatus?)

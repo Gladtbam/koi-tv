@@ -40,6 +40,7 @@ import io.github.gladtbam.koi.core.data.fonts.FontPackState
 import io.github.gladtbam.koi.core.data.fonts.FontRejection
 import io.github.gladtbam.koi.core.data.fonts.LocalFont
 import io.github.gladtbam.koi.core.data.fonts.RejectedFont
+import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.FontFace
@@ -58,11 +59,10 @@ import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import io.github.gladtbam.koi.feature.settings.lan.LanAddress
-import io.github.gladtbam.koi.feature.settings.lan.LanPageState
-import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun FontsScreen(modifier: Modifier = Modifier, viewModel: FontsViewModel = hiltViewModel()) {

@@ -69,6 +69,12 @@
     <string name="hdr_video_sdr">交给服务器转为 SDR</string>
     <string name="hdr_video_sdr_detail">服务器开启了色调映射，颜色才正常</string>
     <string name="settings_lower_quality_on_slow_network">网速不足时自动降低画质</string>
+    <string name="settings_local_subtitles">从手机添加的字幕</string>
+    <plurals name="settings_local_subtitles_usage">
+        <item quantity="other">%1$d 个文件，共 %2$s。按确认键全部删除</item>
+    </plurals>
+    <string name="settings_local_subtitles_confirm">再按一次确认键，全部删除</string>
+    <string name="settings_local_subtitles_empty">已全部删除</string>
     <string name="settings_decode_records">清除解码记录</string>
     <string name="settings_decode_records_empty">暂无记录。本机软件解码跟不上的视频会记在这里，下次直接由服务器转码</string>
     <plurals name="settings_decode_records_count">

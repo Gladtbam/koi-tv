@@ -1,7 +1,7 @@
-package io.github.gladtbam.koi.feature.settings.lan
+package io.github.gladtbam.koi.core.data.lan
 
 import android.util.Log
-import io.github.gladtbam.koi.core.data.lan.LanServer
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.IOException
 
 /** 局域网网页的状态。 */
 sealed interface LanPageState {
@@ -25,7 +24,7 @@ sealed interface LanPageState {
 }
 
 /** 电视上的页面显示时开着 [server]（[start]），离开时关掉（[stop]），不在后台一直开着端口。 */
-internal class LanPageController(private val server: LanServer, private val scope: CoroutineScope) {
+class LanPageController(private val server: LanServer, private val scope: CoroutineScope) {
 
     private val _state = MutableStateFlow<LanPageState>(LanPageState.Starting)
     val state: StateFlow<LanPageState> = _state.asStateFlow()

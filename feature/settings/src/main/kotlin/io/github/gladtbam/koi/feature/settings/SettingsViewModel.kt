@@ -10,6 +10,8 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitleUsage
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.DialogueBoost
@@ -29,6 +31,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -96,11 +99,32 @@ class SettingsViewModel @Inject constructor(
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
+    private val localSubtitles: LocalSubtitles,
 ) : ViewModel() {
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
     fun setPosterSize(size: PosterSize) = posterSizeSetting.set(size)
+
+    private val _localSubtitleUsage = MutableStateFlow<LocalSubtitleUsage?>(null)
+
+    /** 从手机传来的字幕一共多少；还没读时为 null。 */
+    val localSubtitleUsage: StateFlow<LocalSubtitleUsage?> = _localSubtitleUsage.asStateFlow()
+
+    init {
+        refreshLocalSubtitles()
+    }
+
+    private fun refreshLocalSubtitles() {
+        viewModelScope.launch { _localSubtitleUsage.value = localSubtitles.usage() }
+    }
+
+    fun clearLocalSubtitles() {
+        viewModelScope.launch {
+            localSubtitles.clear()
+            _localSubtitleUsage.value = localSubtitles.usage()
+        }
+    }
 
     private val signingOut = MutableStateFlow(false)
 

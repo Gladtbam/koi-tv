@@ -5,6 +5,8 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
+import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
@@ -13,8 +15,11 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import java.io.File
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +27,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class DetailViewModelTest {
 
@@ -37,9 +43,13 @@ class DetailViewModelTest {
 
     private val settings = FakePlaybackSettingsRepository()
 
+    @get:Rule
+    val folder = TemporaryFolder()
+    private val localSubtitles by lazy { LocalSubtitles(folder.root, io = EmptyCoroutineContext) }
+
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
+        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles,
     )
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -330,10 +340,31 @@ class DetailViewModelTest {
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
+            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles,
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())
+    }
+
+    @Test
+    fun `从手机传来的字幕列在字幕里，默认选上次用的那条`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val item = SubtitleItem(sessions.activeSession.first()!!.server.id, "movie")
+        val file = File(folder.root, "upload.tmp").apply { writeText("1\n00:00:01,000 --> 00:00:02,000\n你好\n") }
+        localSubtitles.import(item, "传来的.srt", file)
+        val index = localSubtitles.load(item).files.single().trackIndex
+
+        val viewModel = viewModel("movie")
+        assertEquals(index, viewModel.playable().subtitleIndex)
+        assertEquals("传来的", viewModel.playable().version!!.subtitleTracks.last().title)
+        assertEquals(index, viewModel.playRequest(fromStart = true)!!.subtitleStreamIndex)
+
+        // 换成片子自己的字幕：下次打开也不用传来的
+        viewModel.selectSubtitle(null)
+        assertNull(viewModel("movie").playable().subtitleIndex)
+        // 按集记，不影响这部剧其他集
+        viewModel.selectSubtitle(index)
+        assertEquals(index, viewModel("movie").playable().subtitleIndex)
     }
 
     // ---- 剧集 ----

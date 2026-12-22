@@ -59,6 +59,7 @@ internal fun SubtitlePanel(
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: ((Long) -> Long) -> Unit,
     onSubtitleLookChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
+    onAddFromPhone: () -> Unit,
     onSearchOnline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -162,6 +163,15 @@ internal fun SubtitlePanel(
                     onClick = { onSelectSecondarySubtitle(option.track.index) },
                 )
             }
+        }
+        item(key = "add-from-phone") {
+            TrackListItem(
+                headline = stringResource(R.string.player_subtitle_add_from_phone),
+                supporting = stringResource(R.string.player_subtitle_add_from_phone_detail),
+                selected = false,
+                onClick = onAddFromPhone,
+                showRadio = false,
+            )
         }
         // 只有账号确实能让服务器管理字幕时才有，读不到权限时也不显示
         if (state.remoteSubtitlesAllowed) {

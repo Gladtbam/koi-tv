@@ -218,6 +218,17 @@
     <string name="player_error_code">錯誤代碼：%1$s</string>
     <string name="player_reconnecting">網路已斷開，正在重新連線…</string>
     <string name="player_group_waiting">正在等群組裡的其他人…</string>
+    <string name="player_subtitle_add_from_phone">從手機新增字幕</string>
+    <string name="player_subtitle_add_from_phone_detail">用手機或電腦的瀏覽器上傳字幕檔案</string>
+    <string name="player_subtitle_add_hint">支援 ASS、SRT、VTT 和 SUP。檔案只儲存在電視上，只用於這部影片</string>
+    <string name="player_subtitle_added">已新增</string>
+    <string name="player_subtitle_added_notice">已切換到新增的字幕</string>
+    <string name="player_subtitle_delete_hint">%1$s·按確定鍵刪除</string>
+    <string name="player_subtitle_delete_confirm">再按一次確定鍵刪除</string>
+    <string name="player_subtitle_page_starting">正在啟動…</string>
+    <string name="player_subtitle_page_failed">無法開啟上傳頁面</string>
+    <string name="player_subtitle_page_no_network">未連線區域網路</string>
+    <string name="player_subtitle_page_open">在同一網路的裝置上開啟：</string>
     <string name="player_subtitle_search_online">搜尋線上字幕</string>
     <string name="player_subtitle_search_online_detail">由伺服器從字幕網站下載</string>
     <string name="player_subtitle_search_title">線上字幕</string>

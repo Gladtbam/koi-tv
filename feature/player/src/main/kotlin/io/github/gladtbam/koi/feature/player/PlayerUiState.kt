@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.data.cjkVariant
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
@@ -19,7 +20,6 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
-import io.github.gladtbam.koi.player.engine.TrackMatcher
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.playerOnlyAudio
 import io.github.gladtbam.koi.player.engine.playerOnlySubtitles
@@ -58,6 +58,8 @@ sealed interface PlayerUiState {
         val diagnosticsUpload: DiagnosticsUpload = DiagnosticsUpload.Idle,
         /** 章节，进度条上画出分界，拖动时显示章节名。 */
         val chapters: List<Chapter> = emptyList(),
+        /** 从手机传来的字幕，也在 [subtitleOptions] 里。 */
+        val localSubtitles: List<LocalSubtitle> = emptyList(),
         /** 可以跳过的片头、片尾等片段，见 [SkipSegments]。 */
         val skipSegments: List<MediaSegment> = emptyList(),
         /** 各种片段怎么跳过。 */
@@ -264,8 +266,8 @@ internal fun subtitleOptions(version: MediaVersion, match: TrackMatch): List<Sub
             SubtitleOption(track.toSubtitleTrack(index), available = track.supported)
         }
 
-/** 发给服务器的轨道序号：只有播放器读到的轨道服务器不认识，不发。 */
-internal fun Int?.forServer(): Int? = this?.takeUnless(TrackMatcher::isPlayerOnly)
+/** 发给服务器的轨道序号：只有播放器读到的轨道、从手机传来的字幕服务器不认识（序号是负数），不发。 */
+internal fun Int?.forServer(): Int? = this?.takeIf { it >= 0 }
 
 /** 播放器当前选中的轨道，换算成服务器序号。 */
 internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstOrNull { it.value.selected }?.key
@@ -298,6 +300,9 @@ enum class PlayerNotice {
 
     /** 在线搜到的字幕下载好了，已经换上。 */
     SUBTITLE_DOWNLOADED,
+
+    /** 从手机传来的字幕已经换上。 */
+    SUBTITLE_ADDED,
 
     /** 跟着一起看的组时不能改播放速度。 */
     SPEED_LOCKED_IN_GROUP,

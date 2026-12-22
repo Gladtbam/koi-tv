@@ -222,6 +222,17 @@
     <string name="player_error_code">Error code: %1$s</string>
     <string name="player_reconnecting">Connection lost. Reconnecting…</string>
     <string name="player_group_waiting">Waiting for everyone in the group…</string>
+    <string name="player_subtitle_add_from_phone">Add subtitles from phone</string>
+    <string name="player_subtitle_add_from_phone_detail">Upload a file from a browser on your phone or computer</string>
+    <string name="player_subtitle_add_hint">ASS, SRT, VTT and SUP. Files stay on this TV and only apply to this video</string>
+    <string name="player_subtitle_added">Added</string>
+    <string name="player_subtitle_added_notice">Switched to the added subtitles</string>
+    <string name="player_subtitle_delete_hint">%1$s · Press OK to delete</string>
+    <string name="player_subtitle_delete_confirm">Press OK again to delete</string>
+    <string name="player_subtitle_page_starting">Starting…</string>
+    <string name="player_subtitle_page_failed">Couldn\'t open the upload page</string>
+    <string name="player_subtitle_page_no_network">Not connected to a local network</string>
+    <string name="player_subtitle_page_open">Open this address on the same network:</string>
     <string name="player_subtitle_search_online">Search online subtitles</string>
     <string name="player_subtitle_search_online_detail">The server downloads them from subtitle sites</string>
     <string name="player_subtitle_search_title">Online subtitles</string>

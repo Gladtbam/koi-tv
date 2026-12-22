@@ -218,6 +218,17 @@
     <string name="player_error_code">错误代码：%1$s</string>
     <string name="player_reconnecting">网络已断开，正在重新连接…</string>
     <string name="player_group_waiting">正在等组里的其他人…</string>
+    <string name="player_subtitle_add_from_phone">从手机添加字幕</string>
+    <string name="player_subtitle_add_from_phone_detail">用手机或电脑的浏览器上传字幕文件</string>
+    <string name="player_subtitle_add_hint">支持 ASS、SRT、VTT 和 SUP。文件只保存在电视上，只用于这个视频</string>
+    <string name="player_subtitle_added">已添加</string>
+    <string name="player_subtitle_added_notice">已切换到添加的字幕</string>
+    <string name="player_subtitle_delete_hint">%1$s·按确认键删除</string>
+    <string name="player_subtitle_delete_confirm">再按一次确认键删除</string>
+    <string name="player_subtitle_page_starting">正在启动…</string>
+    <string name="player_subtitle_page_failed">无法打开上传页面</string>
+    <string name="player_subtitle_page_no_network">未连接局域网</string>
+    <string name="player_subtitle_page_open">在同一网络的设备上打开：</string>
     <string name="player_subtitle_search_online">搜索在线字幕</string>
     <string name="player_subtitle_search_online_detail">由服务器从字幕网站下载</string>
     <string name="player_subtitle_search_title">在线字幕</string>

@@ -9,17 +9,17 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.data.lan.LanPageController
+import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.transfer.SettingsImport
 import io.github.gladtbam.koi.core.data.transfer.SettingsTransferServer
 import io.github.gladtbam.koi.core.data.transfer.ThemeStore
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
-import io.github.gladtbam.koi.feature.settings.lan.LanPageController
-import io.github.gladtbam.koi.feature.settings.lan.LanPageState
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
 /** 导出和导入设置页：页面显示时在局域网里开着下载和上传的网页，离开时停止。 */
 @HiltViewModel
