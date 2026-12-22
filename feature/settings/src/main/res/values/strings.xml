@@ -410,4 +410,22 @@
     <string name="transfer_not_settings">The file isn\'t a Koi settings file, or it is damaged.</string>
     <string name="transfer_too_new">The settings file comes from a newer version of Koi. Update Koi first.</string>
     <string name="transfer_failed">Couldn\'t save the settings. Check the storage space on the TV and try again.</string>
+    <string name="settings_server_addresses_detail">LAN and internet addresses for “%1$s”, chosen automatically when Koi opens</string>
+    <string name="server_addresses_title">Server addresses</string>
+    <string name="server_addresses_intro">When Koi opens, it tries the addresses of “%1$s” from top to bottom and uses the first one that connects. Put the LAN address at the top.</string>
+    <string name="server_addresses_current">In use</string>
+    <string name="server_addresses_add_label">New address</string>
+    <string name="server_addresses_add_placeholder">For example https://nas.example.com</string>
+    <string name="server_addresses_add">Add</string>
+    <string name="server_addresses_adding">Connecting…</string>
+    <string name="server_addresses_add_anyway">Add anyway</string>
+    <string name="server_addresses_remove">Remove</string>
+    <string name="server_addresses_added">Added.</string>
+    <string name="server_addresses_duplicate">This address is already in the list.</string>
+    <string name="server_addresses_other_server">This address belongs to a different server.</string>
+    <string name="server_addresses_error_invalid">This isn’t a valid address.</string>
+    <string name="server_addresses_error_not_a_server">There’s no Jellyfin or Emby server at this address.</string>
+    <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can’t be verified.</string>
+    <string name="server_addresses_error_unreachable">Can’t connect to this address.</string>
+    <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it’s correct, you can add it anyway.</string>
 </resources>

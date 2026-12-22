@@ -175,6 +175,8 @@ class FakeServerAuthenticator : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
     override suspend fun connect(address: String): ServerResult<ServerInfo> = error("测试里用不到")
+    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = error("测试里用不到")
+
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
         error("测试里用不到")
     override suspend fun isQuickConnectEnabled(server: ServerInfo) = false

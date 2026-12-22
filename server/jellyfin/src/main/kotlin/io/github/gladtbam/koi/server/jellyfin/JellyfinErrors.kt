@@ -86,6 +86,19 @@ internal fun List<RecommendedServerIssue>.toServerError(): ServerError {
     return ISSUE_PRIORITY.firstOrNull { it in errors } ?: ServerError.UNREACHABLE
 }
 
+/**
+ * 去掉一个候选地址的问题里推出来的那一条：读不到服务器信息时，SDK 除了写明连不上，还会加一条“没有版本号”，
+ * 照它算就成了“地址上不是 Jellyfin”。
+ */
+internal fun List<RecommendedServerIssue>.withoutImpliedIssues(): List<RecommendedServerIssue> {
+    val noAnswer = any {
+        it is RecommendedServerIssue.ServerUnreachable ||
+            it is RecommendedServerIssue.SecureConnectionFailed ||
+            it is RecommendedServerIssue.MissingSystemInfo
+    }
+    return if (noAnswer) filterNot { it == RecommendedServerIssue.MissingVersion } else this
+}
+
 private val ISSUE_PRIORITY = listOf(
     ServerError.UNSUPPORTED_VERSION,
     ServerError.NOT_A_SERVER,

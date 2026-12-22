@@ -101,6 +101,8 @@ internal class RoutingServerAuthenticator @Inject constructor(
         }
     }
 
+    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = servers.of(server.type).isServerAt(server, address)
+
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String): ServerResult<Session> =
         servers.of(server.type).authenticateByName(server, username, password)
 
@@ -112,7 +114,13 @@ internal class RoutingServerAuthenticator @Inject constructor(
     override suspend fun logout(session: Session) = servers.of(session.server.type).logout(session)
 
     private companion object {
-        val TRY_EMBY_AFTER = setOf(ServerError.NOT_A_SERVER, ServerError.UNSUPPORTED_VERSION)
+        /** 地址本身没写错就再按 Emby 试一次：两家试的端口和路径不完全一样，也有只接受其中一种的反向代理。 */
+        val TRY_EMBY_AFTER = setOf(
+            ServerError.NOT_A_SERVER,
+            ServerError.UNSUPPORTED_VERSION,
+            ServerError.UNREACHABLE,
+            ServerError.SECURE_CONNECTION_FAILED,
+        )
     }
 }
 

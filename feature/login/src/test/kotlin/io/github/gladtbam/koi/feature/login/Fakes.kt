@@ -51,6 +51,8 @@ class FakeServerAuthenticator : ServerAuthenticator {
         return connectResult
     }
 
+    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = error("测试里用不到")
+
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) = signInResult
 
     override suspend fun isQuickConnectEnabled(server: ServerInfo) = quickConnectEnabled

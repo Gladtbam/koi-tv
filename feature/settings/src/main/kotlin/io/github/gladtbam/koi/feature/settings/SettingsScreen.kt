@@ -90,6 +90,7 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -162,6 +163,7 @@ fun SettingsScreen(
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenHomeLayout = onOpenHomeLayout,
+        onOpenServerAddresses = onOpenServerAddresses,
         onOpenTransfer = onOpenTransfer,
         onPreviewScreensaver = onPreviewScreensaver,
         onOpenLicenses = onOpenLicenses,
@@ -199,6 +201,7 @@ internal fun SettingsContent(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -265,6 +268,19 @@ internal fun SettingsContent(
                         account = account,
                         actions = accountLockActions,
                         modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
+                    )
+                }
+            }
+            uiState.activeAccount?.let { account ->
+                item {
+                    ListItem(
+                        selected = false,
+                        onClick = onOpenServerAddresses,
+                        modifier = Modifier
+                            .widthIn(max = ContentMaxWidth)
+                            .restorableFocus(focusMemory, key = "serverAddresses"),
+                        headlineContent = { Text(stringResource(R.string.server_addresses_title)) },
+                        supportingContent = { Text(stringResource(R.string.settings_server_addresses_detail, account.serverName)) },
                     )
                 }
             }
@@ -836,6 +852,7 @@ private fun SettingsPreview() {
             onOpenFonts = {},
             onOpenRemoteKeys = {},
             onOpenHomeLayout = {},
+            onOpenServerAddresses = {},
             onOpenTransfer = {},
             onPreviewScreensaver = {},
             onOpenLicenses = {},

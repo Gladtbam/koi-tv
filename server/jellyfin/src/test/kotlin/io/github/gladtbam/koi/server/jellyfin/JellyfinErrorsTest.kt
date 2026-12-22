@@ -66,6 +66,16 @@ class JellyfinErrorsTest {
     }
 
     @Test
+    fun `连不上时 SDK 附带的没有版本号不算`() {
+        val unreachable = listOf(RecommendedServerIssue.ServerUnreachable(TimeoutException()), RecommendedServerIssue.MissingVersion)
+        assertEquals(ServerError.UNREACHABLE, unreachable.withoutImpliedIssues().toServerError())
+
+        // 连上了、回应里没有版本号，才说明不是 Jellyfin
+        val noVersion = listOf(RecommendedServerIssue.MissingVersion)
+        assertEquals(ServerError.NOT_A_SERVER, noVersion.withoutImpliedIssues().toServerError())
+    }
+
+    @Test
     fun `没有任何候选地址时算作连不上`() {
         assertEquals(ServerError.UNREACHABLE, emptyList<RecommendedServerIssue>().toServerError())
     }

@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
@@ -42,6 +43,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var transcodePermission: TranscodePermission
 
     @Inject
+    lateinit var serverAddresses: ServerAddresses
+
+    @Inject
     lateinit var syncPlay: SyncPlay
 
     @Inject
@@ -57,6 +61,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         telemetry.start()
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
+        // 服务器有几个地址时，打开 Koi 选一个连得上的
+        serverAddresses.start(applicationScope)
         // 打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次账号的转码权限，播放前就知道能不能请求转码
         transcodePermission.start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
@@ -70,6 +76,7 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
                 remoteControl.setForeground(visible)
                 syncPlay.setForeground(visible)
                 transcodePermission.setForeground(visible)
+                serverAddresses.setForeground(visible)
                 accountGate.setForeground(visible)
             },
         )

@@ -93,6 +93,10 @@ internal class EmbyAuthenticator @Inject constructor(
         }
     }
 
+    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = withContext(Dispatchers.IO) {
+        (probe(address) as? ServerResult.Success)?.value?.id == server.id
+    }
+
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
         val body = http.get(baseUrl, "/System/Info/Public", token = null)
         val info = try {

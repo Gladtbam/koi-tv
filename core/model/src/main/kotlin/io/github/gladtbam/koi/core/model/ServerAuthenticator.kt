@@ -15,6 +15,9 @@ interface ServerAuthenticator {
     /** 按用户输入的地址找到可用的服务器。地址可以省略协议和端口。 */
     suspend fun connect(address: String): ServerResult<ServerInfo>
 
+    /** [address]（完整的地址）上是不是服务器 [server]，用服务器 ID 认。连不上时也是 false。 */
+    suspend fun isServerAt(server: ServerInfo, address: String): Boolean
+
     /** 用用户名和密码登录。密码可以为空。 */
     suspend fun authenticateByName(
         server: ServerInfo,

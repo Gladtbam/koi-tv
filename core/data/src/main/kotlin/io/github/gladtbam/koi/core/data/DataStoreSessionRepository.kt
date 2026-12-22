@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.Session
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -21,7 +22,8 @@ import kotlinx.serialization.Serializable
 internal class DataStoreSessionRepository(
     private val dataStore: DataStore<StoredSessions>,
 ) : SessionRepository,
-    AccountStore {
+    AccountStore,
+    ServerAddressStore {
 
     override val activeSession: Flow<Session?> = dataStore.data
         .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
@@ -34,7 +36,10 @@ internal class DataStoreSessionRepository(
     override suspend fun setActive(session: Session) {
         dataStore.updateData { stored ->
             val previous = stored.sessions.firstOrNull { it.key == session.key }
-            val saved = if (session.permissions == null) session.copy(permissions = previous?.permissions) else session
+            val saved = session.copy(
+                permissions = session.permissions ?: previous?.permissions,
+                server = session.server.withKnownAddresses(stored.sessions),
+            )
             stored.copy(
                 sessions = stored.sessions.filterNot { it.key == session.key } + saved,
                 activeKey = session.key,
@@ -96,9 +101,33 @@ internal class DataStoreSessionRepository(
 
     override suspend fun checkPin(key: String, pin: String): Boolean = dataStore.data.first().pins[key]?.matches(pin) == true
 
+    override suspend fun setAddresses(serverId: String, addresses: List<String>) = updateServer(serverId) { server ->
+        server.copy(
+            baseUrl = server.baseUrl.takeIf { it in addresses } ?: addresses.first(),
+            addresses = addresses.takeIf { it.size > 1 }.orEmpty(),
+        )
+    }
+
+    override suspend fun useAddress(serverId: String, address: String) = updateServer(serverId) { server ->
+        if (address in server.addresses) server.copy(baseUrl = address) else server
+    }
+
+    private suspend fun updateServer(serverId: String, transform: (ServerInfo) -> ServerInfo) {
+        dataStore.updateData { stored ->
+            stored.copy(sessions = stored.sessions.map { if (it.server.id == serverId) it.copy(server = transform(it.server)) else it })
+        }
+    }
+
     override suspend fun setAskOnStart(enabled: Boolean) {
         dataStore.updateData { it.copy(askOnStart = enabled) }
     }
+}
+
+/** 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。 */
+private fun ServerInfo.withKnownAddresses(sessions: List<Session>): ServerInfo {
+    if (addresses.isNotEmpty()) return this
+    val known = sessions.firstOrNull { it.server.id == id && it.server.addresses.isNotEmpty() }?.server?.addresses ?: return this
+    return copy(addresses = (known + baseUrl).distinct())
 }
 
 @Serializable

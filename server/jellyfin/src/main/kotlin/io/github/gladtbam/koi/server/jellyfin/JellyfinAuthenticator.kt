@@ -28,6 +28,7 @@ import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
+import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
 
@@ -55,7 +56,9 @@ class JellyfinAuthenticator @Inject constructor(
             val best = candidates
                 .filter { it.score != RecommendedServerInfoScore.BAD }
                 .minWithOrNull(compareBy({ it.score.ordinal }, { it.responseTime }))
-                ?: return@callJellyfin ServerResult.Failure(candidates.flatMap { it.issues }.toServerError())
+                ?: return@callJellyfin ServerResult.Failure(
+                    candidates.flatMap { it.issues.toList().withoutImpliedIssues() }.toServerError(),
+                )
 
             val systemInfo = best.systemInfo.getOrNull()
                 ?: return@callJellyfin ServerResult.Failure(ServerError.NOT_A_SERVER)
@@ -69,6 +72,13 @@ class JellyfinAuthenticator @Inject constructor(
                 ),
             )
         }
+    }
+
+    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = withContext(Dispatchers.IO) {
+        val result = callJellyfin(TAG) {
+            ServerResult.Success(jellyfin.createApi(baseUrl = address).systemApi.getPublicSystemInfo().content.id)
+        }
+        (result as? ServerResult.Success)?.value == server.id
     }
 
     override suspend fun authenticateByName(

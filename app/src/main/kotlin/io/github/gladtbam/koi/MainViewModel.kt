@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
+import io.github.gladtbam.koi.core.data.ServerAddresses
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
 sealed interface AuthState {
@@ -27,10 +29,13 @@ sealed interface AuthState {
 
 /** 用哪个账号登录决定显示哪组页面：登录、切换账号、退出登录都只改会话，页面跟着切换。 */
 @HiltViewModel
-class MainViewModel @Inject constructor(gate: AccountGate) : ViewModel() {
+class MainViewModel @Inject constructor(gate: AccountGate, addresses: ServerAddresses) : ViewModel() {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val authState: StateFlow<AuthState> = gate.state
-        .map { state ->
+        .mapLatest { state ->
+            // 服务器有几个地址时先选好再进首页，不然首页会用上次的地址去读，在外面打开时要等到超时
+            if (state is AccountGateState.Entered) addresses.prepare(state.account)
             when (state) {
                 AccountGateState.SignedOut -> AuthState.LoggedOut
                 AccountGateState.Choosing -> AuthState.ChoosingAccount

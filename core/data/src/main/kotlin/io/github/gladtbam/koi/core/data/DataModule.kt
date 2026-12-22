@@ -39,6 +39,12 @@ internal object DataModule {
     internal fun accountStore(repository: DataStoreSessionRepository): AccountStore = repository
 
     @Provides
+    internal fun serverAddressStore(repository: DataStoreSessionRepository): ServerAddressStore = repository
+
+    @Provides
+    internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses
+
+    @Provides
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
 
     @Provides

@@ -53,6 +53,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
@@ -69,6 +70,7 @@ import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
+import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
@@ -268,6 +270,7 @@ private fun KoiNavigation(root: NavKey) {
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
+                        onOpenServerAddresses = { backStack.add(ServerAddressesKey) },
                         onOpenTransfer = { backStack.add(SettingsTransferKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
@@ -286,6 +289,9 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<HomeLayoutKey> {
                 HomeLayoutScreen()
+            }
+            entry<ServerAddressesKey> {
+                ServerAddressesScreen()
             }
             entry<SettingsTransferKey> {
                 SettingsTransferScreen()

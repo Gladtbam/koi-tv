@@ -19,9 +19,16 @@ data class ServerInfo(
     val name: String,
     val version: String,
     val type: ServerType,
-    /** 实际连通的地址，已补全协议和端口，例如 `http://192.168.1.10:8096`。 */
+    /** 实际连通的地址，已补全协议和端口，例如 `http://192.168.1.10:8096`。所有请求都用它。 */
     val baseUrl: String,
-)
+    /**
+     * 用户给这台服务器填的几个地址（比如局域网和外网），按尝试的先后；[baseUrl] 是其中正在用的一个。
+     * 没有另外填过地址时是空的，见 [allAddresses]。
+     */
+    val addresses: List<String> = emptyList(),
+) {
+    val allAddresses: List<String> get() = addresses.ifEmpty { listOf(baseUrl) }
+}
 
 /** 局域网里自动发现的服务器。还没连接过，只知道名字和地址。 */
 data class DiscoveredServer(
