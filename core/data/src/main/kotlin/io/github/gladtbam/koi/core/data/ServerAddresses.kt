@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import android.os.SystemClock
 import android.util.Log
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -12,10 +13,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
@@ -51,7 +51,8 @@ sealed interface AddAddressResult {
  * 同一台服务器的几个地址，比如家里用局域网的、在外面用外网的。
  *
  * 打开 Koi（启动或者从后台切回来）时按顺序试，用第一个连得上的，换地址不用重新登录：令牌是服务器给的，
- * 和地址无关。用地址之前先核对服务器 ID，免得在别的网络里把令牌发给碰巧用同一个局域网地址的设备。
+ * 和地址无关。进首页之前先核对服务器 ID，免得在别的网络里把令牌发给碰巧用同一个局域网地址的设备；
+ * 自己连服务器的后台功能要等核对完才开始，见 [ReadySession]。离开一会儿再切回来时，已经打开的页面不等核对。
  */
 interface ServerAddresses {
 
@@ -67,16 +68,25 @@ interface ServerAddresses {
     /** 连一下 [address]，是同一台服务器时加到列表最后。地址可以省略协议和端口。 */
     suspend fun add(server: ServerInfo, address: String): AddAddressResult
 
-    /** 换成 [addresses]（调整了顺序、删掉了几个或者加上没检查过的），再重新选一次。不能为空。 */
-    suspend fun save(server: ServerInfo, addresses: List<String>)
+    /**
+     * 修改地址列表（调整顺序、删掉几个或者加上没检查过的），再重新选一次。[transform] 拿到的是保存着的列表，
+     * 不能返回空列表。
+     */
+    suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>)
+
+    /** 核对的结果变了时发出，之后要重新问 [isChecked]。 */
+    val checks: Flow<Any>
+
+    /** [server] 现在的地址核对过了，可以带着令牌去连。只有一个地址的服务器不核对。 */
+    fun isChecked(server: ServerInfo): Boolean
 }
 
 /** 会话里保存的服务器地址。同一台服务器上的几个账号一起改。 */
 internal interface ServerAddressStore {
-    suspend fun setAddresses(serverId: String, addresses: List<String>)
+    suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>)
 
-    /** 改用 [address]；它不在列表里时什么也不做。 */
-    suspend fun useAddress(serverId: String, address: String)
+    /** 改用列表里的 [stored]，它不在列表里时什么也不做。[address] 和它不同时（补上了端口）替换掉它。 */
+    suspend fun useAddress(serverId: String, stored: String, address: String)
 }
 
 @Singleton
@@ -97,10 +107,24 @@ internal class DefaultServerAddresses(
     /** 启动时进首页之前和切到前台时都会选，排队做，后一次发现刚选过就跳过。 */
     private val mutex = Mutex()
 
-    /** 服务器 ID 对应上次选好地址的时间。 */
-    private val selectedAt = mutableMapOf<String, Long>()
+    /** 核对过的地址和核对的时间，键是服务器 ID。 */
+    private val checked = MutableStateFlow(emptyMap<String, Checked>())
+
+    /** 服务器 ID 对应上次一个都连不上的时间。 */
+    private val failedAt = mutableMapOf<String, Long>()
+
+    @Volatile
+    private var leftAt: Long? = null
+
+    override val checks: Flow<Any> = checked
+
+    override fun isChecked(server: ServerInfo): Boolean =
+        server.addresses.size < 2 || checked.value[server.id]?.address == server.baseUrl
 
     override fun setForeground(visible: Boolean) {
+        val away = leftAt?.let { elapsedMillis() - it }
+        leftAt = if (visible) null else elapsedMillis()
+        if (visible && away != null && away >= ReadySession.AWAY_AFTER_MS) checked.value = emptyMap()
         this.visible.value = visible
     }
 
@@ -123,71 +147,84 @@ internal class DefaultServerAddresses(
         when (val result = authenticator.connect(address)) {
             is ServerResult.Success -> when {
                 result.value.id != server.id || result.value.type != server.type -> AddAddressResult.OtherServer
-                result.value.baseUrl in server.allAddresses -> AddAddressResult.Duplicate
+                result.value.baseUrl in known(server) -> AddAddressResult.Duplicate
                 else -> {
-                    save(server, server.allAddresses + result.value.baseUrl)
+                    update(server) { it + result.value.baseUrl }
                     AddAddressResult.Added
                 }
             }
             is ServerResult.Failure -> AddAddressResult.Failed(
                 error = result.error,
-                unverifiedAddress = completeAddress(address)
-                    ?.takeIf { result.error in MAY_WORK_ELSEWHERE && it !in server.allAddresses },
+                unverifiedAddress = completeAddress(address)?.takeIf { result.error in MAY_WORK_ELSEWHERE && it !in known(server) },
             )
         }
 
-    override suspend fun save(server: ServerInfo, addresses: List<String>) {
-        require(addresses.isNotEmpty())
-        store.setAddresses(server.id, addresses.distinct())
+    override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) {
+        // 原来只有一个地址时一直在用它，加上第二个后不用等核对完，免得连着的手机遥控断开一下
+        if (server.addresses.size < 2) checked.update { it + (server.id to Checked(server.baseUrl, elapsedMillis())) }
+        store.updateAddresses(server.id, transform)
         val key = sessions.sessions.first().firstOrNull { it.server.id == server.id }?.key ?: return
         select(key, force = true)
     }
 
-    /** 选好了、不用选时返回 true，几个地址都连不上时返回 false（接着用原来的）。 */
+    private suspend fun known(server: ServerInfo): List<String> =
+        sessions.sessions.first().filter { it.server.id == server.id }.flatMap { it.server.allAddresses }
+
+    /** 选好了、不用选时返回 true，几个地址都用不了时返回 false。 */
     private suspend fun select(key: String, force: Boolean = false): Boolean = mutex.withLock {
         val server = sessions.sessions.first().firstOrNull { it.key == key }?.server ?: return true
         if (server.addresses.size < 2) return true
-        val last = selectedAt[server.id]
-        if (!force && last != null && elapsedMillis() - last < RECENT_MILLIS) return true
-        val address = firstReachable(server)
-        if (address == null) {
-            log("服务器的 ${server.addresses.size} 个地址都连不上")
+        if (!force) {
+            checked.value[server.id]?.let { if (elapsedMillis() - it.at < RECENT_MILLIS) return true }
+            // 启动时后台和首页会一前一后来选，前一次刚等到超时，后一次不用再等一遍
+            failedAt[server.id]?.let { if (elapsedMillis() - it < FAILED_RECENTLY_MILLIS) return false }
+        }
+        val results = checkAll(server)
+        val (stored, address) = server.addresses.firstNotNullOfOrNull { stored ->
+            (results[stored] as? AddressCheck.Found)?.let { stored to it.address }
+        } ?: run {
+            log("服务器的 ${server.addresses.size} 个地址都用不了")
+            failedAt[server.id] = elapsedMillis()
+            checked.update { it - server.id }
+            // 正在用的地址上是别的设备：先换成一个没有回应的，页面的请求就不会把令牌发给它。
+            // 几个地址上都有别的设备回应时（比如酒店网络的登录页）没有更好的可换
+            if (results[server.baseUrl] == AddressCheck.OtherServer) {
+                server.addresses.firstOrNull { results[it] == AddressCheck.NoAnswer }?.let { store.useAddress(server.id, it, it) }
+            }
             return false
         }
-        selectedAt[server.id] = elapsedMillis()
+        failedAt.remove(server.id)
         // 日志会进错误报告，不写地址
-        if (address != server.baseUrl) log("改用服务器的第 ${server.addresses.indexOf(address) + 1} 个地址")
-        store.useAddress(server.id, address)
+        if (address != server.baseUrl) log("改用服务器的第 ${server.addresses.indexOf(stored) + 1} 个地址")
+        checked.update { it + (server.id to Checked(address, elapsedMillis())) }
+        store.useAddress(server.id, stored, address)
         return true
     }
 
-    /** 几个地址同时试。排在前面的优先，但最多等它 [PREFER_EARLIER]：连不上的局域网地址要等到超时才知道。 */
-    private suspend fun firstReachable(server: ServerInfo): String? = coroutineScope {
-        val reachable = MutableStateFlow(emptySet<String>())
+    /**
+     * 几个地址同时检查，有结果就返回，还没结果的不在里面。排在前面的优先，但最多等它 [PREFER_EARLIER]：
+     * 连不上的局域网地址要等到超时才知道。
+     */
+    private suspend fun checkAll(server: ServerInfo): Map<String, AddressCheck> = coroutineScope {
+        val results = MutableStateFlow(emptyMap<String, AddressCheck>())
         val probes = server.addresses.map { address ->
             launch {
-                if (withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.isServerAt(server, address) } == true) {
-                    reachable.update { it + address }
-                }
+                val result = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, address) } ?: AddressCheck.NoAnswer
+                results.update { it + (address to result) }
             }
         }
         withTimeoutOrNull(PREFER_EARLIER) {
             server.addresses.zip(probes).forEach { (address, probe) ->
                 probe.join()
-                if (address in reachable.value) return@withTimeoutOrNull
+                if (results.value[address] is AddressCheck.Found) return@withTimeoutOrNull
             }
         }
-        if (reachable.value.isEmpty()) {
-            val any = async { reachable.first { it.isNotEmpty() } }
-            val all = launch { probes.joinAll() }
-            select {
-                any.onAwait {}
-                all.onJoin {}
-            }
-        }
+        val decided = results.first { found -> found.size == server.addresses.size || found.values.any { it is AddressCheck.Found } }
         coroutineContext.cancelChildren()
-        server.addresses.firstOrNull { it in reachable.value }
+        decided
     }
+
+    private data class Checked(val address: String, val at: Long)
 
     private companion object {
         const val TAG = "ServerAddresses"
@@ -200,6 +237,9 @@ internal class DefaultServerAddresses(
 
         /** 这么久以内选过就不再选。 */
         const val RECENT_MILLIS = 10_000L
+
+        /** 这么久以内刚发现都用不了，就不再等一遍；要比 [RETRY_INTERVAL] 短。 */
+        const val FAILED_RECENTLY_MILLIS = 3_000L
     }
 }
 

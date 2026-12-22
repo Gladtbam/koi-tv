@@ -44,7 +44,10 @@ internal class DataStoreSessionRepository(
                 sessions = stored.sessions.filterNot { it.key == session.key } + saved,
                 activeKey = session.key,
                 pins = stored.pins - session.key,
-            )
+            ).withServer(saved.server.id) { server ->
+                // 这次登录用了新的地址时，这台服务器上的其他账号也有
+                if (saved.server.addresses.isEmpty()) server else server.copy(addresses = saved.server.addresses)
+            }
         }
     }
 
@@ -101,20 +104,28 @@ internal class DataStoreSessionRepository(
 
     override suspend fun checkPin(key: String, pin: String): Boolean = dataStore.data.first().pins[key]?.matches(pin) == true
 
-    override suspend fun setAddresses(serverId: String, addresses: List<String>) = updateServer(serverId) { server ->
-        server.copy(
-            baseUrl = server.baseUrl.takeIf { it in addresses } ?: addresses.first(),
-            addresses = addresses.takeIf { it.size > 1 }.orEmpty(),
-        )
-    }
-
-    override suspend fun useAddress(serverId: String, address: String) = updateServer(serverId) { server ->
-        if (address in server.addresses) server.copy(baseUrl = address) else server
-    }
-
-    private suspend fun updateServer(serverId: String, transform: (ServerInfo) -> ServerInfo) {
+    override suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>) {
         dataStore.updateData { stored ->
-            stored.copy(sessions = stored.sessions.map { if (it.server.id == serverId) it.copy(server = transform(it.server)) else it })
+            val known = stored.sessions.filter { it.server.id == serverId }.flatMap { it.server.allAddresses }.distinct()
+            if (known.isEmpty()) return@updateData stored
+            val addresses = transform(known).distinct()
+            require(addresses.isNotEmpty())
+            stored.withServer(serverId) { server ->
+                server.copy(
+                    baseUrl = server.baseUrl.takeIf { it in addresses } ?: addresses.first(),
+                    addresses = addresses.takeIf { it.size > 1 }.orEmpty(),
+                )
+            }
+        }
+    }
+
+    override suspend fun useAddress(serverId: String, stored: String, address: String) {
+        dataStore.updateData { sessions ->
+            sessions.withServer(serverId) { server ->
+                if (stored !in server.addresses) return@withServer server
+                val addresses = server.addresses.map { if (it == stored) address else it }.distinct()
+                server.copy(baseUrl = address, addresses = addresses.takeIf { it.size > 1 }.orEmpty())
+            }
         }
     }
 
@@ -138,6 +149,9 @@ internal data class StoredSessions(
     val pins: Map<String, StoredPin> = emptyMap(),
     val askOnStart: Boolean = true,
 )
+
+private fun StoredSessions.withServer(serverId: String, transform: (ServerInfo) -> ServerInfo): StoredSessions =
+    copy(sessions = sessions.map { if (it.server.id == serverId) it.copy(server = transform(it.server)) else it })
 
 /**
  * 加盐后的 PIN。四位数字挡不住拿到这个文件的人，何况令牌也在里面；

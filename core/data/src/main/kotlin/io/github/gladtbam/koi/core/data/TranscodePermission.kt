@@ -8,11 +8,7 @@ import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -24,34 +20,19 @@ import kotlinx.coroutines.launch
 @Singleton
 class TranscodePermission internal constructor(
     private val sessionRepository: SessionRepository,
+    private val readySession: ReadySession,
     private val playbackService: PlaybackService,
     private val log: (String) -> Unit,
 ) {
 
     @Inject
-    constructor(sessionRepository: SessionRepository, playbackService: PlaybackService) :
-        this(sessionRepository, playbackService, { Log.w(TAG, it) })
-
-    private var visible = false
-
-    /** 打开过几次 Koi：启动算一次，每次从后台切回来再加一次。 */
-    private val opens = MutableStateFlow(0)
-
-    /** 有没有 Koi 的页面在显示。在主线程上调用。 */
-    fun setForeground(visible: Boolean) {
-        if (visible && !this.visible) opens.update { it + 1 }
-        this.visible = visible
-    }
+    constructor(sessionRepository: SessionRepository, readySession: ReadySession, playbackService: PlaybackService) :
+        this(sessionRepository, readySession, playbackService, { Log.w(TAG, it) })
 
     /** 应用启动时调用。 */
     fun start(scope: CoroutineScope) {
-        scope.launch {
-            // 重新登录同一个账号时令牌会变，也读一次；只是记下权限时不会再读
-            val account = sessionRepository.activeSession.distinctUntilChangedBy(::identity)
-            combine(account, opens) { session, opened -> session?.takeIf { opened > 0 }?.let { it to opened } }
-                .distinctUntilChangedBy { it?.let { (session, opened) -> identity(session) to opened } }
-                .collectLatest { it?.let { (session, _) -> refresh(session) } }
-        }
+        // 只是记下权限时不会再读
+        scope.launch { readySession.whileVisible.collectLatest { it?.let { session -> refresh(session) } } }
     }
 
     /** 从服务器读一次，存进会话。读不到时保留上次的结果。 */
@@ -74,7 +55,5 @@ class TranscodePermission internal constructor(
 
     private companion object {
         const val TAG = "TranscodePermission"
-
-        fun identity(session: Session?) = session?.let { it.key to it.accessToken }
     }
 }

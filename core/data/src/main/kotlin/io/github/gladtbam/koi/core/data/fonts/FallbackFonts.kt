@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.fonts
 import android.content.Context
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.FontDirs
@@ -29,7 +30,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -68,6 +68,7 @@ class FallbackFonts internal constructor(
     private val root: File,
     private val playbackService: PlaybackService,
     private val sessionRepository: SessionRepository,
+    private val readySession: ReadySession,
     private val download: (RemoteFile, File) -> Unit,
     private val now: () -> Long,
 ) {
@@ -77,7 +78,8 @@ class FallbackFonts internal constructor(
         @ApplicationContext context: Context,
         playbackService: PlaybackService,
         sessionRepository: SessionRepository,
-    ) : this(FontDirs.fallbackRoot(context), playbackService, sessionRepository, ::httpDownload, System::currentTimeMillis)
+        readySession: ReadySession,
+    ) : this(FontDirs.fallbackRoot(context), playbackService, sessionRepository, readySession, ::httpDownload, System::currentTimeMillis)
 
     private val mutex = Mutex()
     private val json = StoredJson
@@ -95,7 +97,7 @@ class FallbackFonts internal constructor(
             }
         }
         scope.launch {
-            sessionRepository.activeSession.distinctUntilChangedBy { it?.key }.collectLatest { session ->
+            readySession.session.collectLatest { session ->
                 if (session == null) return@collectLatest
                 // 让首页先加载
                 delay(START_DELAY_MS)

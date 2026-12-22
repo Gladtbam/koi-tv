@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.core.data.fonts
 
+import io.github.gladtbam.koi.core.data.FakeAddresses
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
@@ -19,6 +21,7 @@ import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -92,7 +95,7 @@ class FallbackFontsTest {
 
     private val root by lazy { File(folder.root, "fallback-fonts") }
     private val fonts by lazy {
-        FallbackFonts(root, service, NoSessions, { file, target ->
+        FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { file, target ->
             val name = file.url.substringAfterLast('/')
             if (failDownloads) throw IOException("断网")
             downloaded += name
@@ -171,7 +174,7 @@ class FallbackFontsTest {
     fun `重新打开应用时读出上次的同步记录`() = runTest {
         publish("a.ttf" to testFont("A"))
         fonts.sync(session)
-        val reopened = FallbackFonts(root, service, NoSessions, { _, _ -> error("不该下载") }, { 0L })
+        val reopened = FallbackFonts(root, service, NoSessions, ReadySession(emptyFlow(), emptyFlow(), FakeAddresses()) { 0L }, { _, _ -> error("不该下载") }, { 0L })
         reopened.load("srv1")
         assertEquals(listOf("A"), reopened.status.value.getValue("srv1").fonts.map { it.faces.first().family })
         assertEquals(1_000L, reopened.status.value.getValue("srv1").lastSyncMillis)

@@ -1,14 +1,14 @@
 package io.github.gladtbam.koi.core.data.fonts
 
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
 
 class FontUploadServerTest {
 
@@ -104,6 +104,15 @@ class FontUploadServerTest {
         assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-Hans-HK"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(null))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(""))
+    }
+
+    @Test
+    fun `别的网站不能往这里提交，自己的表单可以`() {
+        fun post(origin: String) = request("POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nContent-Length: 2\r\n\r\nhi".toByteArray())
+        assertTrue(post("https://evil.example.com").startsWith("HTTP/1.1 403"))
+        assertTrue(post("null").startsWith("HTTP/1.1 403"))
+        // 来源没问题，接着看内容，这里不是表单
+        assertTrue(post("http://192.168.1.20:8790").startsWith("HTTP/1.1 400"))
     }
 
     @Test

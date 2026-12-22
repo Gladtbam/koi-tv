@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.home
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -190,7 +191,7 @@ class FakeServerAuthenticator : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
     override suspend fun connect(address: String): ServerResult<ServerInfo> = error("首页用不到")
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = error("测试里用不到")
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = error("测试里用不到")
 
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
         error("首页用不到")

@@ -4,6 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -101,7 +102,7 @@ internal class RoutingServerAuthenticator @Inject constructor(
         }
     }
 
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = servers.of(server.type).isServerAt(server, address)
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = servers.of(server.type).checkAddress(server, address)
 
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String): ServerResult<Session> =
         servers.of(server.type).authenticateByName(server, username, password)

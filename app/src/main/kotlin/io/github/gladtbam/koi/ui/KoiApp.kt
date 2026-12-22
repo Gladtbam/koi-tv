@@ -166,7 +166,8 @@ private fun KoiNavigation(root: NavKey) {
     val syncPlayViewModel: SyncPlayViewModel = hiltViewModel()
     val syncPlayAccess by syncPlayViewModel.access.collectAsStateWithLifecycle()
     val syncPlayState by syncPlayViewModel.state.collectAsStateWithLifecycle()
-    var syncPlayPanelOpen by remember { mutableStateOf(false) }
+    // 换了起点（换账号、回到选账号）时收起
+    var syncPlayPanelOpen by remember(root) { mutableStateOf(false) }
     val inGroup = syncPlayState as? SyncPlayState.InGroup
     val syncPlayLabel = when {
         syncPlayAccess == SyncPlayAccess.NONE -> null

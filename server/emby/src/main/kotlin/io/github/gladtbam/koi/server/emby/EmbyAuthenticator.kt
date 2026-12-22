@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -9,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.checkCandidates
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -93,8 +95,13 @@ internal class EmbyAuthenticator @Inject constructor(
         }
     }
 
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = withContext(Dispatchers.IO) {
-        (probe(address) as? ServerResult.Success)?.value?.id == server.id
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
+        checkCandidates(server.id, embyCandidates(address)) { candidate ->
+            when (val result = probe(candidate)) {
+                is ServerResult.Success -> ServerResult.Success(result.value.id)
+                is ServerResult.Failure -> result
+            }
+        }
     }
 
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {

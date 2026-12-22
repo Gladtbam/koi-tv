@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.server.common
 
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -44,5 +47,26 @@ class ServerConventionsTest {
         val b = Chapter(startMillis = 5_000, name = "B", image = null)
         assertEquals(listOf(a, b), listOf(b, a, a.copy(name = "A2")).normalizedChapters())
         assertEquals(emptyList<Chapter>(), listOf(a, a.copy(name = "again")).normalizedChapters())
+    }
+
+    @Test
+    fun `没写端口时再试默认端口`() {
+        assertEquals(listOf("http://nas.local", "http://nas.local:8096"), withDefaultPort("http://nas.local"))
+        assertEquals(listOf("https://nas.local/jf", "https://nas.local:8920/jf"), withDefaultPort("https://nas.local/jf"))
+        assertEquals(listOf("http://nas.local:80"), withDefaultPort("http://nas.local:80"))
+        assertEquals(listOf("nas.local"), withDefaultPort("nas.local"))
+    }
+
+    @Test
+    fun `几个候选地址里有要找的服务器就算找到，有别的回应时不当作连不上`() = runBlocking {
+        suspend fun check(vararg answers: ServerResult<String?>) =
+            checkCandidates("server-1", answers.indices.map { "http://nas:$it" }) { answers[it.substringAfterLast(':').toInt()] }
+
+        val unreachable = ServerResult.Failure(ServerError.UNREACHABLE)
+        val page = ServerResult.Failure(ServerError.NOT_A_SERVER)
+        assertEquals(AddressCheck.Found("http://nas:1"), check(page, ServerResult.Success("server-1")))
+        assertEquals(AddressCheck.OtherServer, check(unreachable, ServerResult.Success("server-2")))
+        assertEquals(AddressCheck.OtherServer, check(page, unreachable))
+        assertEquals(AddressCheck.NoAnswer, check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)))
     }
 }

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.screensaver
 
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -26,6 +27,7 @@ data class ScreensaverSlide(val item: MediaItem?, val index: Int)
 class ScreensaverSlides @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val gate: AccountGate,
+    private val addresses: ServerAddresses,
     private val libraryService: MediaLibraryService,
 ) {
 
@@ -75,7 +77,10 @@ class ScreensaverSlides @Inject constructor(
 
     /** 取一批新的；没登录、出错或一张都没有时返回 false。 */
     private suspend fun refill(queue: ArrayDeque<MediaItem>): Boolean {
-        val session = sessionRepository.activeSession.first()?.takeIf { gate.isOpen(it.key) } ?: return false
+        val key = sessionRepository.activeSession.first()?.key?.takeIf { gate.isOpen(it) } ?: return false
+        // 屏保启动时 Koi 可能没在运行，服务器有几个地址时先选一个
+        addresses.prepare(key)
+        val session = sessionRepository.activeSession.first()?.takeIf { it.key == key } ?: return false
         val items = (libraryService.randomBackdrops(session, BATCH_SIZE) as? ServerResult.Success)?.value
         queue.addAll(items.orEmpty().filter { it.backdrop != null })
         return queue.isNotEmpty()

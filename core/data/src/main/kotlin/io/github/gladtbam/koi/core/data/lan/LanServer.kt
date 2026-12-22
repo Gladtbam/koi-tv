@@ -107,6 +107,11 @@ abstract class LanServer internal constructor(private val name: String, private 
     /** 处理一个请求，测试也用它。 */
     internal fun handle(input: InputStream, output: OutputStream) {
         val request = readRequest(input) ?: return respond(output, 400, "text/plain", "bad request".toByteArray())
+        // 只收这个网页自己的表单：别的网站也能让用户的浏览器往这里提交
+        val origin = request.headers["origin"]
+        if (request.method == "POST" && origin != null && origin.substringAfter("://") != request.headers["host"]) {
+            return respond(output, 403, "text/plain", "forbidden".toByteArray())
+        }
         val lang = PageLanguage.fromAcceptLanguage(request.headers["accept-language"])
         if (!answer(request, lang, input, output)) respond(output, 404, "text/plain", "not found".toByteArray())
     }
@@ -238,7 +243,7 @@ abstract class LanServer internal constructor(private val name: String, private 
         const val MAX_FIELD_BYTES = 64L * 1024
 
         val STATUS_TEXT = mapOf(
-            200 to "OK", 400 to "Bad Request", 404 to "Not Found", 411 to "Length Required",
+            200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",
             413 to "Payload Too Large", 503 to "Service Unavailable",
         )
 

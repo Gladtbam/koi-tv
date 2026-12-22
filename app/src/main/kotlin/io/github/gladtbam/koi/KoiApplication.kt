@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
@@ -55,6 +56,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
+    @Inject
+    lateinit var readySession: ReadySession
+
     override fun onCreate() {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
@@ -73,11 +77,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         SyncPlayLauncher(this, syncPlay).start(applicationScope)
         registerActivityLifecycleCallbacks(
             AppForeground { visible ->
-                remoteControl.setForeground(visible)
-                syncPlay.setForeground(visible)
-                transcodePermission.setForeground(visible)
-                serverAddresses.setForeground(visible)
                 accountGate.setForeground(visible)
+                readySession.setForeground(visible)
             },
         )
     }

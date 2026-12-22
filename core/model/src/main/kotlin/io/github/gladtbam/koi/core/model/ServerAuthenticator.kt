@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * 连接和登录服务器。
  *
- * 界面只依赖这个接口，Jellyfin 和以后的 Emby 各自实现一份。
+ * 界面只依赖这个接口，Jellyfin 和 Emby 各自实现一份。
  */
 interface ServerAuthenticator {
 
@@ -15,8 +15,11 @@ interface ServerAuthenticator {
     /** 按用户输入的地址找到可用的服务器。地址可以省略协议和端口。 */
     suspend fun connect(address: String): ServerResult<ServerInfo>
 
-    /** [address]（完整的地址）上是不是服务器 [server]，用服务器 ID 认。连不上时也是 false。 */
-    suspend fun isServerAt(server: ServerInfo, address: String): Boolean
+    /**
+     * [address]（写了协议的地址）上是不是服务器 [server]，用服务器 ID 认，不带令牌。
+     * 没写端口时也试服务器的默认端口。
+     */
+    suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck
 
     /** 用用户名和密码登录。密码可以为空。 */
     suspend fun authenticateByName(
@@ -37,6 +40,18 @@ interface ServerAuthenticator {
 
     /** 通知服务器注销这个会话，让令牌失效。网络不通时直接放弃，不抛异常。 */
     suspend fun logout(session: Session)
+}
+
+/** 一个地址上有没有要找的那台服务器。 */
+sealed interface AddressCheck {
+    /** 是它，用 [address] 连接；原来的地址没写端口时，这里可能补上了默认端口。 */
+    data class Found(val address: String) : AddressCheck
+
+    /** 有回应，但不是它。把令牌发过去就泄露了。 */
+    data object OtherServer : AddressCheck
+
+    /** 连不上，或者 HTTPS 证书验证不了：请求发不出去。 */
+    data object NoAnswer : AddressCheck
 }
 
 /** 调用服务器接口的结果。失败时只带界面需要的原因，不带异常。 */

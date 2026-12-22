@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -39,6 +39,7 @@ class NavigationViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
+    private val readySession: ReadySession,
 ) : ViewModel() {
 
     private val reloads = MutableStateFlow(0)
@@ -47,19 +48,18 @@ class NavigationViewModel @Inject constructor(
     @Volatile
     private var failed = false
 
-    private val activeSession = sessionRepository.activeSession
+    /** 列表是哪个账号的。 */
+    private var shownAccount: String? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val allLibraries: Flow<List<MediaLibrary>> = combine(
-        // 只看换没换账号：会话里记下转码权限之类的不用重读
-        activeSession.distinctUntilChangedBy { it?.key to it?.accessToken },
-        reloads,
-    ) { session, _ -> session }
+    private val allLibraries: Flow<List<MediaLibrary>> = combine(readySession.session, reloads) { session, _ -> session }
         .transformLatest { session ->
-            // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库
-            emit(emptyList())
-            failed = false
+            // 还没选账号，或者正在重新核对服务器的地址：页面还在，列表先留着
             if (session == null) return@transformLatest
+            // 换账号时先清空，不要在新账号的页面上显示上一个账号的媒体库
+            if (session.key != shownAccount) emit(emptyList())
+            shownAccount = session.key
+            failed = false
             when (val loaded = mediaLibraries.get(session)) {
                 is ServerResult.Success -> emit(loaded.value.filter { it.type.browseKind != null })
                 is ServerResult.Failure -> failed = true
@@ -67,7 +67,7 @@ class NavigationViewModel @Inject constructor(
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val hiddenLibraries: Flow<Set<String>> = activeSession
+    private val hiddenLibraries: Flow<Set<String>> = sessionRepository.activeSession
         .map { it?.key }
         .distinctUntilChanged()
         .flatMapLatest { key -> key?.let { homeLayouts.layout(it).map { layout -> layout.hiddenLibraries } } ?: flowOf(emptySet()) }

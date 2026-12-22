@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
@@ -51,7 +52,7 @@ class FakeServerAuthenticator : ServerAuthenticator {
         return connectResult
     }
 
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = error("测试里用不到")
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = error("测试里用不到")
 
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) = signInResult
 

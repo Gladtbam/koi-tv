@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
@@ -175,7 +176,7 @@ class FakeServerAuthenticator : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
     override suspend fun connect(address: String): ServerResult<ServerInfo> = error("测试里用不到")
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = error("测试里用不到")
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = error("测试里用不到")
 
     override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
         error("测试里用不到")

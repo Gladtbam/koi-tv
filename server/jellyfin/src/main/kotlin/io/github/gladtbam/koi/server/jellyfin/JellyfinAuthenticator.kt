@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -9,6 +10,8 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.checkCandidates
+import io.github.gladtbam.koi.server.common.withDefaultPort
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.seconds
@@ -33,8 +36,8 @@ import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
 
 /*
- * 设备 ID 由 SDK 按 ANDROID_ID 生成，所有用户共用。Jellyfin 会让同一设备 ID 的旧令牌失效，
- * 现在只保留一个当前会话所以没有影响；以后做多账号切换时，要按用户区分设备 ID。
+ * 设备 ID 由 SDK 按 ANDROID_ID 生成，几个账号共用。Jellyfin 登录时只注销同一个用户在这台设备上的旧令牌，
+ * 同一台服务器上的两个账号互不影响（见服务器的 SessionManager.GetAuthorizationToken）。
  */
 
 @Singleton
@@ -74,11 +77,12 @@ class JellyfinAuthenticator @Inject constructor(
         }
     }
 
-    override suspend fun isServerAt(server: ServerInfo, address: String): Boolean = withContext(Dispatchers.IO) {
-        val result = callJellyfin(TAG) {
-            ServerResult.Success(jellyfin.createApi(baseUrl = address).systemApi.getPublicSystemInfo().content.id)
+    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
+        checkCandidates(server.id, withDefaultPort(address)) { candidate ->
+            callJellyfin(TAG) {
+                ServerResult.Success(jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id)
+            }
         }
-        (result as? ServerResult.Success)?.value == server.id
     }
 
     override suspend fun authenticateByName(

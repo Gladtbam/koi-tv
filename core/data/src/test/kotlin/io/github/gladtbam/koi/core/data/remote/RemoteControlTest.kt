@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.core.data.remote
 
-import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.readySession
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -32,18 +33,6 @@ class RemoteControlTest {
         accessToken = "t",
     )
 
-    private class FakeSessions(initial: Session?) : SessionRepository {
-        val active = MutableStateFlow(initial)
-        override val activeSession: Flow<Session?> = active
-        override val sessions: Flow<List<Session>> = MutableStateFlow(emptyList())
-        override suspend fun setActive(session: Session) = Unit
-        override suspend fun switchTo(key: String) = Unit
-        override suspend fun expire(key: String) = Unit
-        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = Unit
-
-        override suspend fun remove(key: String, next: String?) = Unit
-    }
-
     private class FakeService : RemoteControlService {
         val commands = MutableSharedFlow<RemoteCommand>(extraBufferCapacity = 8)
         val connected = mutableListOf<String>()
@@ -56,47 +45,47 @@ class RemoteControlTest {
     @Test
     fun `只在前台且登录了时连接，退到后台过一会儿才断开`() = runTest {
         val service = FakeService()
-        val remote = RemoteControl(FakeSessions(session), service)
-        remote.start(backgroundScope)
+        val ready = readySession(flowOf(session))
+        RemoteControl(ready, service).start(backgroundScope)
         runCurrent()
         assertEquals(0, service.open)
 
-        remote.setForeground(true)
+        ready.setForeground(true)
         runCurrent()
         assertEquals(listOf("s1/u1"), service.connected)
 
         // 换页面时短暂没有页面显示，不断开
-        remote.setForeground(false)
-        advanceTimeBy(RemoteControl.BACKGROUND_GRACE_MS / 2)
-        remote.setForeground(true)
+        ready.setForeground(false)
+        advanceTimeBy(ReadySession.AWAY_AFTER_MS / 2)
+        ready.setForeground(true)
         runCurrent()
         assertEquals(1, service.open)
         assertEquals(1, service.connected.size)
 
-        remote.setForeground(false)
-        advanceTimeBy(RemoteControl.BACKGROUND_GRACE_MS + 1)
+        ready.setForeground(false)
+        advanceTimeBy(ReadySession.AWAY_AFTER_MS + 1)
         runCurrent()
         assertEquals(0, service.open)
     }
 
     @Test
     fun `退出登录时断开`() = runTest {
-        val sessions = FakeSessions(session)
+        val active = MutableStateFlow<Session?>(session)
         val service = FakeService()
-        val remote = RemoteControl(sessions, service)
-        remote.start(backgroundScope)
-        remote.setForeground(true)
+        val ready = readySession(active)
+        RemoteControl(ready, service).start(backgroundScope)
+        ready.setForeground(true)
         runCurrent()
         assertEquals(1, service.open)
 
-        sessions.active.value = null
+        active.value = null
         runCurrent()
         assertEquals(0, service.open)
     }
 
     @Test
     fun `没有播放页时播放指令要求打开播放页，其他指令只转发消息`() = runTest {
-        val remote = RemoteControl(FakeSessions(session), FakeService())
+        val remote = RemoteControl(readySession(flowOf(session)), FakeService())
         val requests = mutableListOf<PlaybackRequest>()
         val messages = mutableListOf<String>()
         backgroundScope.launch { remote.playRequests.collect { requests += it } }
@@ -114,7 +103,7 @@ class RemoteControlTest {
 
     @Test
     fun `有播放页时所有指令都交给它，播放页关了以后又由应用处理`() = runTest {
-        val remote = RemoteControl(FakeSessions(session), FakeService())
+        val remote = RemoteControl(readySession(flowOf(session)), FakeService())
         val requests = mutableListOf<PlaybackRequest>()
         val toPlayer = mutableListOf<RemoteCommand>()
         backgroundScope.launch { remote.playRequests.collect { requests += it } }

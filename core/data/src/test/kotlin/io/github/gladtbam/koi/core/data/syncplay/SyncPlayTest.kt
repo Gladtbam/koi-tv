@@ -1,7 +1,7 @@
 package io.github.gladtbam.koi.core.data.syncplay
 
-import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.readySession
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerClockReading
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -22,7 +22,6 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -112,29 +111,16 @@ class SyncPlayTest {
         }
     }
 
-    private class Sessions(session: Session?) : SessionRepository {
-        override val activeSession = MutableStateFlow(session)
-        override val sessions: Flow<List<Session>> = flowOf(listOfNotNull(session))
-
-        override suspend fun setActive(session: Session) = Unit
-
-        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = Unit
-
-        override suspend fun switchTo(key: String) = Unit
-
-        override suspend fun expire(key: String) = Unit
-
-        override suspend fun remove(key: String, next: String?) = Unit
-    }
-
     private val service = Service()
     private val logs = mutableListOf<String>()
+    private lateinit var ready: ReadySession
 
     /** 连上服务器（前台、有账号）的 [SyncPlay]。 */
     private fun TestScope.connected(session: Session? = koi): SyncPlay {
-        val syncPlay = SyncPlay(Sessions(session), service, backgroundScope, ServerClock(), logs::add)
+        val ready = readySession(flowOf(session)).also { ready = it }
+        val syncPlay = SyncPlay(ready, service, backgroundScope, ServerClock(), logs::add)
         syncPlay.start()
-        syncPlay.setForeground(true)
+        ready.setForeground(true)
         runCurrent()
         return syncPlay
     }
@@ -281,8 +267,8 @@ class SyncPlayTest {
         runCurrent()
         service.requests.clear()
 
-        syncPlay.setForeground(false)
-        advanceTimeBy(SyncPlay.BACKGROUND_GRACE_MS - 1_000)
+        ready.setForeground(false)
+        advanceTimeBy(ReadySession.AWAY_AFTER_MS - 1_000)
         runCurrent()
         assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
 

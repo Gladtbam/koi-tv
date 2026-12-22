@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -9,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import java.io.File
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,12 +19,12 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 private const val LAN = "http://192.168.1.10:8096"
 private const val WAN = "https://nas.example.com"
@@ -37,11 +39,11 @@ class ServerAddressesTest {
     private val xiaohong = Session(server, userId = "user-2", userName = "小红", accessToken = "token-2")
 
     /** [answers] 里没有的地址一直不回应，和连不上的局域网地址一样。 */
-    private class Network(val answers: MutableMap<String, suspend () -> Boolean>) : ServerAuthenticator {
+    private class Network(val answers: MutableMap<String, suspend () -> AddressCheck>) : ServerAuthenticator {
         val probed = mutableListOf<String>()
         var connectResult: ServerResult<ServerInfo> = ServerResult.Failure(ServerError.UNREACHABLE)
 
-        override suspend fun isServerAt(server: ServerInfo, address: String): Boolean {
+        override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck {
             probed += address
             return answers[address]?.invoke() ?: awaitCancellation()
         }
@@ -78,11 +80,11 @@ class ServerAddressesTest {
     fun `局域网地址连得上就用它，即使外网先回应`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
-            useAddress("server-1", WAN)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+            useAddress("server-1", WAN, WAN)
         }
-        network.answers[LAN] = { delay(800).let { true } }
-        network.answers[WAN] = { true }
+        network.answers[LAN] = { delay(800).let { AddressCheck.Found(LAN) } }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
 
         addresses(repository).prepare(xiaoming.key)
         assertEquals(LAN, repository.current())
@@ -92,9 +94,9 @@ class ServerAddressesTest {
     fun `局域网地址没回应时改用外网，只等一会儿`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
         }
-        network.answers[WAN] = { true }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
 
         val start = currentTime
         addresses(repository).prepare(xiaoming.key)
@@ -106,10 +108,10 @@ class ServerAddressesTest {
     fun `同一个地址上是别的服务器时不用`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
         }
-        network.answers[LAN] = { false }
-        network.answers[WAN] = { delay(2_000).let { true } }
+        network.answers[LAN] = { AddressCheck.OtherServer }
+        network.answers[WAN] = { delay(2_000).let { AddressCheck.Found(WAN) } }
 
         addresses(repository).prepare(xiaoming.key)
         assertEquals(WAN, repository.current())
@@ -119,7 +121,7 @@ class ServerAddressesTest {
     fun `都连不上时不换，网络恢复后自己再试`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
         }
         val addresses = addresses(repository)
         addresses.prepare(xiaoming.key)
@@ -128,7 +130,7 @@ class ServerAddressesTest {
         addresses.start(backgroundScope)
         addresses.setForeground(true)
         delay(6_000)
-        network.answers[WAN] = { true }
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
         assertEquals(WAN, repository.activeSession.first { it?.server?.baseUrl != LAN }?.server?.baseUrl)
     }
 
@@ -139,7 +141,7 @@ class ServerAddressesTest {
             setActive(xiaohong)
         }
         network.connectResult = ServerResult.Success(server.copy(baseUrl = WAN))
-        network.answers[LAN] = { true }
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
 
         assertEquals(AddAddressResult.Added, addresses(repository).add(server, "nas.example.com"))
         assertEquals(List(2) { listOf(LAN, WAN) }, repository.sessions.first().map { it.server.addresses })
@@ -172,9 +174,9 @@ class ServerAddressesTest {
     fun `删掉正在用的地址后换成剩下的，只剩一个时不再是列表`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
         }
-        addresses(repository).save(repository.activeSession.first()!!.server, listOf(WAN))
+        addresses(repository).update(repository.activeSession.first()!!.server) { it - LAN }
         assertEquals(server.copy(baseUrl = WAN), repository.activeSession.first()?.server)
     }
 
@@ -182,12 +184,87 @@ class ServerAddressesTest {
     fun `重新登录时沿用填过的地址，加上这次用的`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)
-            setAddresses("server-1", listOf(LAN, WAN))
+            updateAddresses("server-1") { listOf(LAN, WAN) }
             setActive(xiaohong.copy(server = server.copy(baseUrl = "http://nas.local:8096")))
         }
         val saved = repository.activeSession.first()!!.server
         assertEquals("http://nas.local:8096", saved.baseUrl)
-        assertEquals(listOf(LAN, WAN, "http://nas.local:8096"), saved.addresses)
+        assertEquals(List(2) { listOf(LAN, WAN, "http://nas.local:8096") }, repository.sessions.first().map { it.server.addresses })
+        // 另一个账号正在用的地址不变
+        assertEquals(LAN, repository.sessions.first().first { it.key == xiaoming.key }.server.baseUrl)
+    }
+
+    @Test
+    fun `正在用的地址上是别的服务器、别的地址连不上时，换成连不上的那个`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        network.answers[LAN] = { AddressCheck.OtherServer }
+        val addresses = addresses(repository)
+        addresses.prepare(xiaoming.key)
+        assertEquals(WAN, repository.current())
+        assertFalse(addresses.isChecked(repository.activeSession.first()!!.server))
+    }
+
+    @Test
+    fun `核对过才算，离开一会儿再回来要重新核对`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        // 只有一个地址的不核对
+        assertTrue(addresses.isChecked(server))
+
+        repository.updateAddresses("server-1") { listOf(LAN, WAN) }
+        val saved = repository.activeSession.first()!!.server
+        assertFalse(addresses.isChecked(saved))
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        addresses.prepare(xiaoming.key)
+        assertTrue(addresses.isChecked(saved))
+        assertFalse(addresses.isChecked(saved.copy(baseUrl = WAN)))
+
+        addresses.setForeground(false)
+        delay(ReadySession.AWAY_AFTER_MS)
+        addresses.setForeground(true)
+        assertFalse(addresses.isChecked(saved))
+    }
+
+    @Test
+    fun `刚发现都连不上时不再等一遍`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        addresses.prepare(xiaoming.key)
+        val start = currentTime
+        addresses.prepare(xiaoming.key)
+        assertEquals(start, currentTime)
+    }
+
+    @Test
+    fun `没写端口的地址第一次连上时补上端口`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf("http://nas.local", WAN) }
+        }
+        network.answers["http://nas.local"] = { AddressCheck.Found("http://nas.local:8096") }
+        addresses(repository).prepare(xiaoming.key)
+        val saved = repository.activeSession.first()!!.server
+        assertEquals("http://nas.local:8096", saved.baseUrl)
+        assertEquals(listOf("http://nas.local:8096", WAN), saved.addresses)
+    }
+
+    @Test
+    fun `修改时用保存着的列表，不会盖掉同时做的修改`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val before = repository.activeSession.first()!!.server
+        val addresses = addresses(repository)
+        addresses.update(before) { it - WAN }
+        addresses.update(before) { it + "http://nas.local:8096" }
+        assertEquals(listOf(LAN, "http://nas.local:8096"), repository.activeSession.first()!!.server.addresses)
     }
 
     @Test

@@ -2,7 +2,7 @@ package io.github.gladtbam.koi.core.data.syncplay
 
 import android.util.Log
 import io.github.gladtbam.koi.core.data.ApplicationScope
-import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -32,13 +32,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
-import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,7 +81,7 @@ sealed interface GroupPlayerEvent {
  */
 @Singleton
 class SyncPlay internal constructor(
-    private val sessionRepository: SessionRepository,
+    private val readySession: ReadySession,
     private val service: SyncPlayService,
     private val scope: CoroutineScope,
     val clock: ServerClock,
@@ -93,12 +90,11 @@ class SyncPlay internal constructor(
 
     @Inject
     constructor(
-        sessionRepository: SessionRepository,
+        readySession: ReadySession,
         service: SyncPlayService,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(sessionRepository, service, scope, ServerClock(), { Log.w(TAG, it) })
+    ) : this(readySession, service, scope, ServerClock(), { Log.w(TAG, it) })
 
-    private val foreground = MutableStateFlow(false)
     private val attachedPlayers = MutableStateFlow(0)
     private val _access = MutableStateFlow(SyncPlayAccess.NONE)
     private val _state = MutableStateFlow<SyncPlayState>(SyncPlayState.Off)
@@ -132,31 +128,16 @@ class SyncPlay internal constructor(
         .onSubscription { attachedPlayers.update { it + 1 } }
         .onCompletion { attachedPlayers.update { it - 1 } }
 
-    /** 应用有页面显示着时为 true。 */
-    fun setForeground(value: Boolean) {
-        foreground.value = value
-    }
-
     /** 应用启动时调用。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun start() {
-        // 切换页面时会短暂没有页面显示，退到后台一会儿后才断开
-        val connected = foreground
-            .transformLatest { visible ->
-                if (!visible) delay(BACKGROUND_GRACE_MS)
-                emit(visible)
-            }
-            .distinctUntilChanged()
         scope.launch {
-            combine(sessionRepository.activeSession, connected) { session, visible -> session.takeIf { visible } }
-                .distinctUntilChangedBy { it?.let { s -> s.key to s.accessToken } }
-                .collectLatest { current ->
-                    if (current == null) {
-                        _access.value = SyncPlayAccess.NONE
-                    } else {
-                        connect(current)
-                    }
+            readySession.whileVisible.collectLatest { current ->
+                if (current == null) {
+                    _access.value = SyncPlayAccess.NONE
+                } else {
+                    connect(current)
                 }
+            }
         }
     }
 
@@ -362,7 +343,6 @@ class SyncPlay internal constructor(
 
     internal companion object {
         private const val TAG = "SyncPlay"
-        const val BACKGROUND_GRACE_MS = 30_000L
         const val GREEDY_SAMPLES = 4
         const val GREEDY_INTERVAL_MS = 1_000L
         const val STEADY_INTERVAL_MS = 60_000L

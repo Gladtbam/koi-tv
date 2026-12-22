@@ -55,12 +55,13 @@ internal class JellyfinSocket @Inject constructor(
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    private val connections = HashMap<Pair<String, String>, SharedFlow<OutboundWebSocketMessage>>()
+    /** 换令牌、换地址都要重新连，所以键里都有。 */
+    private val connections = HashMap<Triple<String, String, String>, SharedFlow<OutboundWebSocketMessage>>()
 
     /** [session] 的连接上收到的消息（心跳除外），按收到的顺序。同一个会话的几个收集者共用一条连接。 */
     @Synchronized
     fun messages(session: Session): Flow<OutboundWebSocketMessage> =
-        connections.getOrPut(session.key to session.accessToken) {
+        connections.getOrPut(Triple(session.key, session.accessToken, session.server.baseUrl)) {
             connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
         }
 

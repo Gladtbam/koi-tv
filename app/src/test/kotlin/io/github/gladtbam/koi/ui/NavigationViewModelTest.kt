@@ -1,8 +1,12 @@
 package io.github.gladtbam.koi.ui
 
+import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -61,11 +65,22 @@ class NavigationViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = NavigationViewModel(
-        proxy<SessionRepository> { name, _ -> check(name == "getActiveSession"); active },
-        MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)),
-        homeLayouts,
-    )
+    /** 账号选好了没有、服务器的地址核对过没有。 */
+    private val gateState = MutableStateFlow<AccountGateState>(AccountGateState.Entered(koi.key))
+
+    private fun viewModel(): NavigationViewModel {
+        val sessions = proxy<SessionRepository> { name, _ -> check(name == "getActiveSession"); active }
+        return NavigationViewModel(
+            sessions,
+            MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)),
+            homeLayouts,
+            ReadySession(
+                sessions,
+                proxy<AccountGate> { name, _ -> check(name == "getState"); gateState },
+                proxy<ServerAddresses> { name, _ -> if (name == "getChecks") MutableStateFlow(0) else true },
+            ),
+        )
+    }
 
     /** [gate] 不为空时等它完成才返回，模拟还在读。 */
     private fun serviceWithGate() = object : MediaLibraryService by unused {
@@ -116,6 +131,27 @@ class NavigationViewModelTest {
         viewModel.reloadIfFailed()
         assertEquals(listOf(movies), viewModel.libraries.value)
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun `没选好账号时不读，重新核对地址时列表还在`() {
+        gateState.value = AccountGateState.Choosing
+        val viewModel = viewModel()
+        assertEquals(0, calls)
+
+        gateState.value = AccountGateState.Entered(koi.key)
+        assertEquals(listOf(movies), viewModel.libraries.value)
+        gateState.value = AccountGateState.Choosing
+        assertEquals(listOf(movies), viewModel.libraries.value)
+    }
+
+    @Test
+    fun `换了服务器地址时再读`() {
+        answer = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel()
+        answer = ServerResult.Success(listOf(movies))
+        active.value = koi.copy(server = server.copy(baseUrl = "https://nas.example.com"))
+        assertEquals(listOf(movies), viewModel.libraries.value)
     }
 
     private companion object {

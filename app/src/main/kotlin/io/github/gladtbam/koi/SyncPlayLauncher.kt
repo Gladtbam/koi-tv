@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.widget.Toast
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlayNotice
 import io.github.gladtbam.koi.feature.player.PlayerActivity
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 把一起看接到应用上：组开始播一项而没有播放页时打开播放页，有人加入、离开等弹出提示。
- * 有页面显示时才连接服务器，由 [AppForeground] 告诉 [SyncPlay]。
+ * 有页面显示、选好了账号时才连接服务器，见 [ReadySession]。
  */
 internal class SyncPlayLauncher(
     private val application: Application,

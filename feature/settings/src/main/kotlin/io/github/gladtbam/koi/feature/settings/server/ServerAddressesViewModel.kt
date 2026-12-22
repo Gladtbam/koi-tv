@@ -63,15 +63,16 @@ class ServerAddressesViewModel @Inject constructor(
         viewModelScope.launch {
             val server = server() ?: return@launch
             result.value = AddAddressResult.Added
-            serverAddresses.save(server, server.allAddresses + address)
+            serverAddresses.update(server) { it + address }
         }
     }
 
     fun onAction(address: String, action: AddressAction) {
         viewModelScope.launch {
             val server = server() ?: return@launch
-            val changed = server.allAddresses.after(address, action)
-            if (changed != server.allAddresses) serverAddresses.save(server, changed)
+            if (server.allAddresses.after(address, action) != server.allAddresses) {
+                serverAddresses.update(server) { it.after(address, action) }
+            }
         }
     }
 

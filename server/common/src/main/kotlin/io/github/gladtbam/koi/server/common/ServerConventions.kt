@@ -1,8 +1,13 @@
 package io.github.gladtbam.koi.server.common
 
+import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** 服务器的时间单位是 100 纳秒（.NET 的 tick），一毫秒是 10000 个。 */
 const val TICKS_PER_MILLISECOND = 10_000L
@@ -57,3 +62,52 @@ fun List<Chapter>.normalizedChapters(): List<Chapter> {
     val chapters = sortedBy { it.startMillis }.distinctBy { it.startMillis }
     return if (chapters.size <= 1) emptyList() else chapters
 }
+
+private const val DEFAULT_HTTP_PORT = 8096
+private const val DEFAULT_HTTPS_PORT = 8920
+
+/** 写了协议的 [address]，没写端口时再加上默认端口的那个：Jellyfin 和 Emby 默认都是 8096（HTTPS 是 8920）。 */
+fun withDefaultPort(address: String): List<String> {
+    val scheme = address.substringBefore("://", missingDelimiterValue = "").lowercase(Locale.ROOT)
+    val port = when (scheme) {
+        "http" -> DEFAULT_HTTP_PORT
+        "https" -> DEFAULT_HTTPS_PORT
+        else -> return listOf(address)
+    }
+    val rest = address.substringAfter("://")
+    val authority = rest.substringBefore('/')
+    if (Regex(":\\d+$").containsMatchIn(authority)) return listOf(address)
+    return listOf(address, "$scheme://$authority:$port${rest.removePrefix(authority)}")
+}
+
+/**
+ * 同时检查几个候选地址，见 [ServerAuthenticator.checkAddress]。[serverIdAt] 不带令牌，返回那里的服务器的 ID。
+ * 有一个是要找的就行；都不是时，只要有一个有别的回应就算是别的服务器。
+ */
+suspend fun checkCandidates(
+    serverId: String,
+    candidates: List<String>,
+    serverIdAt: suspend (address: String) -> ServerResult<String?>,
+): AddressCheck = coroutineScope {
+    val checks = candidates.map { address ->
+        async {
+            when (val result = serverIdAt(address)) {
+                is ServerResult.Success ->
+                    if (result.value == serverId) AddressCheck.Found(address) else AddressCheck.OtherServer
+                is ServerResult.Failure ->
+                    if (result.error in NOTHING_SENT) AddressCheck.NoAnswer else AddressCheck.OtherServer
+            }
+        }
+    }
+    val results = checks.map { check ->
+        val result = check.await()
+        if (result is AddressCheck.Found) {
+            checks.forEach { it.cancel() }
+            return@coroutineScope result
+        }
+        result
+    }
+    if (AddressCheck.OtherServer in results) AddressCheck.OtherServer else AddressCheck.NoAnswer
+}
+
+private val NOTHING_SENT = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)
