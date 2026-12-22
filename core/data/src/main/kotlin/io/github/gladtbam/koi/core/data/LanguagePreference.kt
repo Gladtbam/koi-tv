@@ -1,0 +1,93 @@
+package io.github.gladtbam.koi.core.data
+
+import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.SubtitleTrack
+import kotlinx.serialization.Serializable
+
+/**
+ * 设置里选的首选语言，用在没有单独为这部剧（或电影）选过音轨、字幕的时候。
+ * 语言用 BCP 47 写法，可选的见 [AUDIO_LANGUAGES] 和 [SUBTITLE_LANGUAGES]。
+ */
+@Serializable
+data class LanguagePreference(
+    /** 首选的音轨语言；null 时听服务器的。 */
+    val audio: String? = null,
+    /** 首选的字幕语言，[SUBTITLES_OFF] 是不显示字幕；null 时听服务器的。 */
+    val subtitle: String? = null,
+    /** 片子里没有首选语言的字幕时不显示字幕；false 时听服务器的。 */
+    val hideOtherSubtitles: Boolean = false,
+) {
+    companion object {
+        const val SUBTITLES_OFF = "off"
+
+        private const val SIMPLIFIED = "zh-Hans"
+        private const val TRADITIONAL = "zh-Hant"
+        private const val CHINESE = "zh"
+        private const val CANTONESE = "yue"
+
+        private val OTHERS = listOf("fr", "de", "es", "pt", "it", "ru", "th", "vi")
+        val AUDIO_LANGUAGES = listOf("ja", CHINESE, CANTONESE, "en", "ko") + OTHERS
+        val SUBTITLE_LANGUAGES = listOf(SIMPLIFIED, TRADITIONAL, "ja", "en", "ko") + OTHERS
+
+        private val COMMENTARY = Regex("commentary|评论|評論|解说|解說|コメンタリ", RegexOption.IGNORE_CASE)
+        private val CANTONESE_TITLE = Regex("粤|粵|cantonese", RegexOption.IGNORE_CASE)
+    }
+
+    /** [version] 里该用的音轨；没设首选语言，或者没有这种语言时返回 null。 */
+    fun audioIn(version: MediaVersion): Int? {
+        val wanted = audio ?: return null
+        return version.audioTracks
+            .filter { it.isIn(wanted) }
+            .maxByOrNull {
+                // 外挂音轨要请服务器合进来，有内嵌的就用内嵌的
+                score(!it.isCommentary, 4) + score(!it.isExternal, 2) + score(it.isDefault, 1)
+            }
+            ?.index
+    }
+
+    /** [version] 里该用的字幕；返回 [SubtitleChoice.Default] 时听服务器的。 */
+    fun subtitleIn(version: MediaVersion): SubtitleChoice {
+        val wanted = subtitle ?: return SubtitleChoice.Default
+        if (wanted == SUBTITLES_OFF) return SubtitleChoice.Off
+        val match = version.subtitleTracks
+            .filter { it.isIn(wanted) }
+            .maxByOrNull {
+                // 只有强制字幕（翻译外语对白和招牌）的那条放最后；简繁写法对得上的优先，说不准的次之
+                score(!it.isForced, 32) + it.scriptScore(wanted) + score(!it.isHearingImpaired, 2) + score(it.isDefault, 1)
+            }
+        return when {
+            match != null -> SubtitleChoice.Track(match.index)
+            hideOtherSubtitles -> SubtitleChoice.Off
+            else -> SubtitleChoice.Default
+        }
+    }
+
+    /** 港片的国语、粤语音轨常常都标成中文，靠标题分。 */
+    private fun AudioTrack.isIn(wanted: String): Boolean {
+        val cantonese = sameLanguage(language, CANTONESE) ||
+            (sameLanguage(language, CHINESE) && title?.let(CANTONESE_TITLE::containsMatchIn) == true)
+        return when (wanted) {
+            CANTONESE -> cantonese
+            CHINESE -> !cantonese && sameLanguage(language, CHINESE)
+            else -> sameLanguage(language, wanted)
+        }
+    }
+
+    private val AudioTrack.isCommentary: Boolean get() = title?.let(COMMENTARY::containsMatchIn) == true
+
+    private fun SubtitleTrack.isIn(wanted: String): Boolean = when (wanted) {
+        SIMPLIFIED, TRADITIONAL -> isChinese()
+        else -> sameLanguage(language, wanted)
+    }
+
+    private fun SubtitleTrack.scriptScore(wanted: String): Int {
+        val variant = cjkVariant()
+        return when (wanted) {
+            SIMPLIFIED -> if (variant == CjkVariant.SC) 16 else score(variant == null, 8)
+            TRADITIONAL -> if (variant == CjkVariant.TC || variant == CjkVariant.HK) 16 else score(variant == null, 8)
+            else -> 0
+        }
+    }
+}

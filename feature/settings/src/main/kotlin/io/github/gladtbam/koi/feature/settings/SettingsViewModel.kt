@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
@@ -54,6 +55,7 @@ data class SettingsUiState(
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
+    val languages: LanguagePreference = PlaybackSettings().languages,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
     val lowerQualityOnSlowNetwork: Boolean = PlaybackSettings().lowerQualityOnSlowNetwork,
@@ -116,6 +118,7 @@ class SettingsViewModel @Inject constructor(
             autoFrameRate = settings.autoFrameRate,
             autoPlayNext = settings.autoPlayNext,
             nightMode = settings.nightMode,
+            languages = settings.languages,
             defaultQuality = settings.defaultQuality,
             lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
             secondarySubtitlePosition = settings.secondarySubtitlePosition,
@@ -170,6 +173,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoPlayNext(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoPlayNext(enabled) }
+    }
+
+    fun setLanguages(languages: LanguagePreference) {
+        viewModelScope.launch { playbackSettings.setLanguages(languages) }
     }
 
     fun setNightMode(enabled: Boolean) {

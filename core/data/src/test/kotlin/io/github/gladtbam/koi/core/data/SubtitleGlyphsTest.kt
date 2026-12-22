@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.player.engine
+package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import org.junit.Assert.assertEquals
@@ -17,6 +17,8 @@ class SubtitleGlyphsTest {
         assertEquals(CjkVariant.HK, cjkVariantOf("zh_Hant_HK", null))
         assertEquals(CjkVariant.SC, cjkVariantOf("chs", null))
         assertEquals(CjkVariant.TC, cjkVariantOf("cht", null))
+        assertEquals(CjkVariant.TC, cjkVariantOf("hi", "zh-TW"))
+        assertNull(cjkVariantOf("hi", "zh"))
     }
 
     @Test

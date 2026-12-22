@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
@@ -43,6 +44,7 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -60,6 +62,7 @@ import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.languageDisplayName
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -145,6 +148,7 @@ fun SettingsScreen(
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
+        onLanguagesChange = viewModel::setLanguages,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
         onSecondarySubtitlePositionChange = viewModel::setSecondarySubtitlePosition,
@@ -180,6 +184,7 @@ internal fun SettingsContent(
     onAutoFrameRateChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onLanguagesChange: (LanguagePreference) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
     onSecondarySubtitlePositionChange: (SecondarySubtitlePosition) -> Unit,
@@ -417,6 +422,50 @@ internal fun SettingsContent(
                         )
                     },
                 )
+            }
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_audio_language),
+                    value = audioLanguageText(uiState.languages.audio),
+                    options = listOf(null) + LanguagePreference.AUDIO_LANGUAGES,
+                    isSelected = { it == uiState.languages.audio },
+                    label = { audioLanguageText(it) },
+                    onSelect = { onLanguagesChange(uiState.languages.copy(audio = it)) },
+                    panelDescription = stringResource(R.string.settings_audio_language_detail),
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "audioLanguage"),
+                )
+            }
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_subtitle_language),
+                    value = subtitleLanguageText(uiState.languages.subtitle),
+                    options = listOf(null, LanguagePreference.SUBTITLES_OFF) + LanguagePreference.SUBTITLE_LANGUAGES,
+                    isSelected = { it == uiState.languages.subtitle },
+                    label = { subtitleLanguageText(it) },
+                    onSelect = { onLanguagesChange(uiState.languages.copy(subtitle = it)) },
+                    panelDescription = stringResource(R.string.settings_subtitle_language_detail),
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "subtitleLanguage"),
+                )
+            }
+            // 选了具体语言才用得上
+            if (uiState.languages.subtitle != null && uiState.languages.subtitle != LanguagePreference.SUBTITLES_OFF) {
+                item {
+                    val hideOthers = uiState.languages.hideOtherSubtitles
+                    ListItem(
+                        selected = false,
+                        onClick = { onLanguagesChange(uiState.languages.copy(hideOtherSubtitles = !hideOthers)) },
+                        modifier = Modifier
+                            .widthIn(max = ContentMaxWidth)
+                            .restorableFocus(focusMemory, key = "hideOtherSubtitles"),
+                        headlineContent = { Text(stringResource(R.string.settings_hide_other_subtitles)) },
+                        supportingContent = { Text(stringResource(R.string.settings_hide_other_subtitles_detail)) },
+                        trailingContent = { Switch(checked = hideOthers, onCheckedChange = null) },
+                    )
+                }
             }
             item {
                 ChoiceSettingRow(
@@ -713,6 +762,14 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+@Composable
+private fun audioLanguageText(language: String?): String =
+    languageDisplayName(language, LocalConfiguration.current.locales[0]) ?: stringResource(R.string.settings_language_server)
+
+@Composable
+private fun subtitleLanguageText(language: String?): String =
+    if (language == LanguagePreference.SUBTITLES_OFF) stringResource(R.string.settings_subtitle_language_off) else audioLanguageText(language)
+
 private fun hdrVideoText(mode: HdrVideoMode): Pair<Int, Int> = when (mode) {
     HdrVideoMode.AUTO -> R.string.hdr_video_auto to R.string.hdr_video_auto_detail
     HdrVideoMode.ORIGINAL -> R.string.hdr_video_original to R.string.hdr_video_original_detail
@@ -749,6 +806,7 @@ private fun SettingsPreview() {
             onAutoFrameRateChange = {},
             onAutoPlayNextChange = {},
             onNightModeChange = {},
+            onLanguagesChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},
             onSecondarySubtitlePositionChange = {},

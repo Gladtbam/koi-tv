@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.detail
 import io.github.gladtbam.koi.core.data.AudioTrackTraits
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -20,6 +22,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PersonDetail
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -27,9 +30,9 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,6 +217,17 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }
+
+/** 只有读设置有用，详情页不改设置。 */
+class FakePlaybackSettingsRepository(
+    initial: PlaybackSettings = PlaybackSettings(),
+) : PlaybackSettingsRepository by unused() {
+    override val settings = MutableStateFlow(initial)
+}
+
+/** 接口里测试用不到的方法，调用就报错。 */
+private inline fun <reified T : Any> unused(): T =
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ -> error("测试里用不到 ${method.name}") } as T
 
 /** 存在内存里的播放记忆，键和真实实现一样按用户和剧集分开。 */
 class FakePlaybackMemoryRepository : PlaybackMemoryRepository {

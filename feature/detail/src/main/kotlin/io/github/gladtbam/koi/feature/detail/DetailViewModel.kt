@@ -8,9 +8,11 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.CollectionIndex
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.preferredAudio
@@ -88,6 +90,7 @@ class DetailViewModel @AssistedInject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val playbackMemory: PlaybackMemoryRepository,
+    private val playbackSettings: PlaybackSettingsRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val playbackEvents: PlaybackEvents,
     private val playbackPrefetch: PlaybackPrefetch,
@@ -126,6 +129,11 @@ class DetailViewModel @AssistedInject constructor(
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
     private var trackPreference: TrackPreference? = null
 
+    /** 设置里的首选语言，没有为这部剧选过时照着选。 */
+    private var languages = LanguagePreference()
+
+    private fun preferences(): List<TrackPreference> = listOfNotNull(trackPreference)
+
     init {
         load()
         viewModelScope.launch {
@@ -142,8 +150,8 @@ class DetailViewModel @AssistedInject constructor(
         val version = state.detail.versions.getOrNull(index) ?: return@updatePlayable state
         state.copy(
             versionIndex = index,
-            audioIndex = version.preferredAudio(trackPreference),
-            subtitleIndex = version.preferredSubtitle(trackPreference),
+            audioIndex = version.preferredAudio(preferences(), languages),
+            subtitleIndex = version.preferredSubtitle(preferences(), languages),
         )
     }
 
@@ -324,11 +332,12 @@ class DetailViewModel @AssistedInject constructor(
                     val version = detail.versions.firstOrNull()
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
+                    languages = playbackSettings.settings.first().languages
                     _uiState.value = DetailUiState.Playable(
                         detail = detail,
                         versionIndex = 0,
-                        audioIndex = version?.preferredAudio(preference),
-                        subtitleIndex = version?.preferredSubtitle(preference),
+                        audioIndex = version?.preferredAudio(preferences(), languages),
+                        subtitleIndex = version?.preferredSubtitle(preferences(), languages),
                     )
                     playbackPrefetch.itemShown(session, detail)
                 }
@@ -458,8 +467,8 @@ class DetailViewModel @AssistedInject constructor(
         return copy(
             detail = detail,
             versionIndex = 0,
-            audioIndex = first?.preferredAudio(trackPreference),
-            subtitleIndex = first?.preferredSubtitle(trackPreference),
+            audioIndex = first?.preferredAudio(preferences(), languages),
+            subtitleIndex = first?.preferredSubtitle(preferences(), languages),
         )
     }
 

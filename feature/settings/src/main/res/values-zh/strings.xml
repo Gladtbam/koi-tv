@@ -60,6 +60,14 @@
         <item quantity="other">%1$d 类视频本机软件解码跟不上。当前账号没有视频转码权限，仍在本机播放。清除后重新判断</item>
     </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">画质为原画时，开始播放前测量到服务器的网速；原文件码率超出网速时，由服务器转码为较低画质。播放中手动选择画质后不再自动调整</string>
+    <string name="settings_audio_language">首选音轨语言</string>
+    <string name="settings_audio_language_detail">片子里有这种语言的音轨时默认使用，没有时按服务器的选择。为某部剧单独选过的音轨优先</string>
+    <string name="settings_subtitle_language">首选字幕语言</string>
+    <string name="settings_subtitle_language_detail">片子里有这种语言的字幕时默认显示。为某部剧单独选过的字幕优先</string>
+    <string name="settings_language_server">由服务器决定</string>
+    <string name="settings_subtitle_language_off">不显示字幕</string>
+    <string name="settings_hide_other_subtitles">没有首选语言的字幕时不显示字幕</string>
+    <string name="settings_hide_other_subtitles_detail">关闭时，没有首选语言的字幕就按服务器的选择显示</string>
     <string name="settings_secondary_subtitle_position">第二条字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放时的“字幕”面板中选择第二条字幕后生效。ASS 字幕保留原有样式，只调整上下位置</string>
     <string name="secondary_position_avoid">原位置</string>

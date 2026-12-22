@@ -42,6 +42,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         repository.setRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL)
         repository.setAutoPlayNext(false)
         repository.setNightMode(true)
+        repository.setLanguages(LanguagePreference(audio = "ja", subtitle = "zh-Hans"))
         repository.setAudioDelay(-150)
         first.cancelAndJoin()
 
@@ -53,6 +54,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         assertEquals(RemoteAction.QUALITY_PANEL, RemoteKeyBindings.resolveLongPress(saved, savedLong)[android.view.KeyEvent.KEYCODE_DPAD_UP])
         assertEquals(false, reopened.settings.first().autoPlayNext)
         assertEquals(true, reopened.settings.first().nightMode)
+        assertEquals(LanguagePreference(audio = "ja", subtitle = "zh-Hans"), reopened.settings.first().languages)
         assertEquals(-150L, reopened.settings.first().audioDelayMillis)
         reopened.resetRemoteKeys()
         assertTrue(reopened.settings.first().remoteKeyBindings.isEmpty())

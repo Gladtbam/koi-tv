@@ -28,14 +28,14 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.data.SubtitleChoice
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.TranscodePermission
-import io.github.gladtbam.koi.core.data.audioIn
+import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.closestIn
+import io.github.gladtbam.koi.core.data.preferredAudio
+import io.github.gladtbam.koi.core.data.preferredSubtitle
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.secondarySubtitleIn
-import io.github.gladtbam.koi.core.data.subtitleIn
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
@@ -68,8 +68,6 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.allowsServerStream
-import io.github.gladtbam.koi.core.model.initialAudio
-import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -81,7 +79,6 @@ import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
 import io.github.gladtbam.koi.player.engine.TranscodeReason
-import io.github.gladtbam.koi.player.engine.cjkVariant
 import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.mimeType
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
@@ -976,24 +973,17 @@ class PlayerViewModel @AssistedInject constructor(
         // 换集时画面比例不用重新读：刚选的可能还没存完
         if (group != preferenceGroup) pictureSize = playbackMemory.pictureSize(session, group)
         preferenceGroup = group
-        // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、服务器的默认选择
+        // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、设置里的首选语言、服务器的默认选择
         val preferences = buildList {
             carry?.let(::add)
             if (target.audioStreamIndex == null || target.subtitleStreamIndex == null) {
                 playbackMemory.trackPreference(session, group)?.let(::add)
             }
         }
-        wantedAudio = target.audioStreamIndex
-            ?: preferences.firstNotNullOfOrNull { it.audioIn(version) }
-            ?: version.initialAudio()
+        val settings = playbackSettings.settings.first()
+        wantedAudio = target.audioStreamIndex ?: version.preferredAudio(preferences, settings.languages)
         wantedSubtitle = when (val index = target.subtitleStreamIndex) {
-            null -> when (
-                val choice = preferences.map { it.subtitleIn(version) }.firstOrNull { it != SubtitleChoice.Default }
-            ) {
-                SubtitleChoice.Off -> null
-                is SubtitleChoice.Track -> choice.index
-                SubtitleChoice.Default, null -> version.initialSubtitle()
-            }
+            null -> version.preferredSubtitle(preferences, settings.languages)
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
@@ -1006,7 +996,6 @@ class PlayerViewModel @AssistedInject constructor(
         decodeFailure = null
         slowDecodingNoticed = false
         transcodeError = null
-        val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
         if (audioDelayMillis == null) audioDelayMillis = settings.audioDelayMillis
         this.bandwidth = bandwidth

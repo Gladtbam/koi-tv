@@ -90,13 +90,14 @@ class TrackPreferenceTest {
             audio = listOf(audio(1, "chi"), audio(2, "jpn")),
             subtitles = listOf(subtitle(3, "chi", "简体"), subtitle(4, "chi", "繁體")),
         ).copy(defaultAudioIndex = 1, defaultSubtitleIndex = 3)
-        assertEquals(1, tracks.preferredAudio(null))
-        assertEquals(3, tracks.preferredSubtitle(null))
+        val languages = LanguagePreference()
+        assertEquals(1, tracks.preferredAudio(emptyList(), languages))
+        assertEquals(3, tracks.preferredSubtitle(emptyList(), languages))
         val preference = TrackPreference(audio = audio(9, "jpn").traits(), subtitle = subtitle(9, "chi", "繁體").traits())
-        assertEquals(2, tracks.preferredAudio(preference))
-        assertEquals(4, tracks.preferredSubtitle(preference))
-        assertEquals(1, tracks.preferredAudio(TrackPreference(audio = audio(9, "eng").traits())))
-        assertNull(tracks.preferredSubtitle(TrackPreference(subtitlesOff = true)))
+        assertEquals(2, tracks.preferredAudio(listOf(preference), languages))
+        assertEquals(4, tracks.preferredSubtitle(listOf(preference), languages))
+        assertEquals(1, tracks.preferredAudio(listOf(TrackPreference(audio = audio(9, "eng").traits())), languages))
+        assertNull(tracks.preferredSubtitle(listOf(TrackPreference(subtitlesOff = true)), languages))
     }
 
     @Test

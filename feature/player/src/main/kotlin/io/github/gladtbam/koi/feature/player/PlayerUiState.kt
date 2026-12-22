@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.PlaybackException
+import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
@@ -16,7 +17,6 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
 import io.github.gladtbam.koi.player.engine.TranscodeReason
-import io.github.gladtbam.koi.player.engine.cjkVariant
 import io.github.gladtbam.koi.player.engine.playerOnlyAudio
 import io.github.gladtbam.koi.player.engine.playerOnlySubtitles
 import io.github.gladtbam.koi.player.engine.toAudioTrack

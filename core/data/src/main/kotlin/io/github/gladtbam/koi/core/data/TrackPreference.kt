@@ -6,8 +6,8 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
-import kotlinx.serialization.Serializable
 import java.util.Locale
+import kotlinx.serialization.Serializable
 
 /**
  * 想用的音轨和字幕：一部剧（或一部电影）上次选的，或者这一集正在用的。
@@ -83,17 +83,22 @@ sealed interface SubtitleChoice {
     data class Track(val index: Int) : SubtitleChoice
 }
 
-/** 按偏好选音轨，没有偏好或找不到时用服务器的默认选择。 */
-fun MediaVersion.preferredAudio(preference: TrackPreference?): Int? =
-    preference?.audioIn(this) ?: initialAudio()
+/**
+ * 选音轨：依次按 [preferences]（为这部剧选过的）、设置里的首选语言 [languages]、服务器的默认选择，
+ * 前面的没有或找不到时才看后面的。
+ */
+fun MediaVersion.preferredAudio(preferences: List<TrackPreference>, languages: LanguagePreference): Int? =
+    preferences.firstNotNullOfOrNull { it.audioIn(this) } ?: languages.audioIn(this) ?: initialAudio()
 
-/** 按偏好选字幕，null 表示不显示字幕；没有偏好或找不到时用服务器的默认选择。 */
-fun MediaVersion.preferredSubtitle(preference: TrackPreference?): Int? =
-    when (val choice = preference?.subtitleIn(this)) {
+/** 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]。 */
+fun MediaVersion.preferredSubtitle(preferences: List<TrackPreference>, languages: LanguagePreference): Int? {
+    val choices = preferences.asSequence().map { it.subtitleIn(this) } + sequenceOf(languages).map { it.subtitleIn(this) }
+    return when (val choice = choices.firstOrNull { it != SubtitleChoice.Default }) {
         SubtitleChoice.Off -> null
         is SubtitleChoice.Track -> choice.index
         SubtitleChoice.Default, null -> initialSubtitle()
     }
+}
 
 /**
  * [version] 里该用的第二条字幕：和记下的最像、又不是第一条 [primary] 的那条。
@@ -131,13 +136,13 @@ fun SubtitleTrackTraits.closestIn(candidates: List<SubtitleTrack>): SubtitleTrac
                 score(isHearingImpaired == it.isHearingImpaired, 1)
         }
 
-private fun score(matches: Boolean, points: Int) = if (matches) points else 0
+internal fun score(matches: Boolean, points: Int) = if (matches) points else 0
 
 private fun sameText(a: String?, b: String?): Boolean =
     a?.trim().orEmpty().equals(b?.trim().orEmpty(), ignoreCase = true)
 
 /** 主语言相同：chi、zho、zh、zh-TW 都算中文；两条都没标语言也算相同。 */
-private fun sameLanguage(a: String?, b: String?): Boolean = languageKey(a) == languageKey(b)
+internal fun sameLanguage(a: String?, b: String?): Boolean = languageKey(a) == languageKey(b)
 
 /** 统一成 ISO 639-2 的术语代码。 */
 private fun languageKey(code: String?): String? {

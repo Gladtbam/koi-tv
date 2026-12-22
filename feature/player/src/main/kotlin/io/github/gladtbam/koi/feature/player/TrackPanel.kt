@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -54,13 +56,15 @@ internal fun SubtitlePanel(
     onSearchOnline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 打开时焦点放在当前字幕上；它不在屏幕上时放在第一行
+    // 打开时焦点放在当前字幕上
     val selectedFocus = remember { FocusRequester() }
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
+    // 当前字幕前面有标题、字幕时间、关闭字幕三行
+    val listState = rememberPanelListState(3 + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
 
-    PanelColumn(modifier) {
+    PanelColumn(modifier, listState) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
@@ -151,8 +155,10 @@ internal fun AudioPanel(
     FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
     val viaServer = stringResource(R.string.player_track_via_server)
+    // 当前音轨前面有标题一行
+    val listState = rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
 
-    PanelColumn(modifier) {
+    PanelColumn(modifier, listState) {
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
         itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
             val selected = state.selectedAudio == option.track.index
@@ -202,7 +208,12 @@ private fun NightModeItem(enabled: Boolean, passthrough: Boolean, onChange: (Boo
     )
 }
 
-/** 打开面板时焦点放在当前选中的一项；它不在屏幕上时放在第一项。 */
+/** 一打开就滚到选中的第 [selectedItem] 行上面几行：选项多时它可能在屏幕外，没排版出来就拿不到焦点。 */
+@Composable
+private fun rememberPanelListState(selectedItem: Int): LazyListState =
+    rememberLazyListState(initialFirstVisibleItemIndex = (selectedItem - 3).coerceAtLeast(0))
+
+/** 打开面板时焦点放在当前选中的一项；没有选中的时放在第一项。 */
 @Composable
 private fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequester) {
     LaunchedEffect(Unit) {
@@ -212,8 +223,13 @@ private fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequeste
 }
 
 @Composable
-internal fun PanelColumn(modifier: Modifier, content: LazyListScope.() -> Unit) {
+internal fun PanelColumn(
+    modifier: Modifier,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
     LazyColumn(
+        state = state,
         modifier = modifier
             .fillMaxHeight()
             .width(PanelWidth)

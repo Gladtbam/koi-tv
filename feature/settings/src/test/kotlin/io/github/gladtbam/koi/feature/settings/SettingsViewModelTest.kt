@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
@@ -42,6 +43,9 @@ class SettingsViewModelTest {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
         assertFalse(viewModel.uiState.value.nightMode)
         viewModel.setNightMode(true)
+        val languages = LanguagePreference(audio = "ja", subtitle = "zh-Hans", hideOtherSubtitles = true)
+        viewModel.setLanguages(languages)
+        assertEquals(languages, viewModel.uiState.value.languages)
         assertTrue(playbackSettings.current.nightMode)
         assertTrue(viewModel.uiState.value.nightMode)
     }

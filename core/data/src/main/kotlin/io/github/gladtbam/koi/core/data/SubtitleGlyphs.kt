@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.player.engine
+package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -22,6 +22,8 @@ internal fun cjkVariantOf(language: String?, title: String?): CjkVariant? {
         "chs" -> return CjkVariant.SC
         "cht" -> return CjkVariant.TC
     }
+    // 外挂字幕的文件名里有别的标记时（比如 .hi.zh-TW，hi 是听障），服务器会把语言放进标题
+    chineseTag(title)?.let { tag -> chineseVariantOf(tag.drop(1))?.let { return it } }
     val titleText = title?.lowercase().orEmpty()
     val titleTokens = titleText.split(NON_LATIN_ALNUM).filterTo(HashSet()) { it.isNotEmpty() }
     chineseVariantOfTitle(titleText, titleTokens)?.let { return it }
@@ -35,6 +37,16 @@ internal fun cjkVariantOf(language: String?, title: String?): CjkVariant? {
         else -> null
     }
 }
+
+/** [text] 整个就是中文的语言代码（zh、zh-TW、chi 等）时拆成一段段返回，不是时返回 null。 */
+private fun chineseTag(text: String?): List<String>? =
+    text?.trim()?.lowercase()?.replace('_', '-')?.split('-')?.takeIf { it.first() in CHINESE_CODES }
+
+/** 是不是中文字幕：看语言代码，再看标题里写没写简体、繁体或者中文的语言代码。 */
+internal fun SubtitleTrack.isChinese(): Boolean =
+    chineseTag(language) != null || chineseTag(title) != null || cjkVariant() in CHINESE_VARIANTS
+
+private val CHINESE_VARIANTS = setOf(CjkVariant.SC, CjkVariant.TC, CjkVariant.HK)
 
 /** 粤语字幕一般用香港繁体。 */
 private fun chineseVariantOf(subtags: List<String>): CjkVariant? = when {

@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.feature.detail
 
 import io.github.gladtbam.koi.core.data.CollectionIndex
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -33,8 +35,10 @@ class DetailViewModelTest {
     private val memory = FakePlaybackMemoryRepository()
     private val prefetch = FakePlaybackPrefetch()
 
+    private val settings = FakePlaybackSettingsRepository()
+
     private fun viewModel(itemId: String) = DetailViewModel(
-        itemId, sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
+        itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
         CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
     )
 
@@ -44,6 +48,16 @@ class DetailViewModelTest {
     private fun DetailViewModel.series() = uiState.value as DetailUiState.Series
 
     // ---- 可播放的条目 ----
+
+    @Test
+    fun `没有为这部片子选过时按设置里的首选语言`() = runTest {
+        val dual = version("4k", audio = listOf(audio(1), audio(2).copy(language = "eng")), defaultAudio = 1)
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
+        settings.settings.value = PlaybackSettings(languages = LanguagePreference(audio = "en", subtitle = LanguagePreference.SUBTITLES_OFF))
+        val viewModel = viewModel("movie")
+        assertEquals(2, viewModel.playable().audioIndex)
+        assertNull(viewModel.playable().subtitleIndex)
+    }
 
     @Test
     fun `音轨和字幕默认用服务器选的`() = runTest {
@@ -315,7 +329,7 @@ class DetailViewModelTest {
 
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
-            "movie", sessions, service, memory, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
+            "movie", sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
             CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)),
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)

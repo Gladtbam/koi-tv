@@ -49,6 +49,8 @@ data class PlaybackSettings(
      * 所以不按片子记，对所有视频都用同一个值。
      */
     val audioDelayMillis: Long = 0,
+    /** 首选的音轨和字幕语言，单独为某部剧选过的优先。 */
+    val languages: LanguagePreference = LanguagePreference(),
 ) {
     companion object {
         /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
@@ -94,6 +96,8 @@ interface PlaybackSettingsRepository {
     suspend fun setNightMode(enabled: Boolean)
 
     suspend fun setAudioDelay(millis: Long)
+
+    suspend fun setLanguages(languages: LanguagePreference)
 
     /** 遥控器按键全部恢复默认。 */
     suspend fun resetRemoteKeys()
@@ -158,6 +162,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setAudioDelay(millis: Long) {
         dataStore.updateData { it.copy(audioDelayMillis = millis) }
+    }
+
+    override suspend fun setLanguages(languages: LanguagePreference) {
+        dataStore.updateData { it.copy(languages = languages) }
     }
 
     override suspend fun resetRemoteKeys() {

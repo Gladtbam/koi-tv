@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.settings
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.AccountLockSettings
+import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteAction
@@ -137,6 +138,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setAutoPlayNext(enabled: Boolean) {
         state.value = state.value.copy(autoPlayNext = enabled)
+    }
+
+    override suspend fun setLanguages(languages: LanguagePreference) {
+        state.value = state.value.copy(languages = languages)
     }
 
     override suspend fun setNightMode(enabled: Boolean) {

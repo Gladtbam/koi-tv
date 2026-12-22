@@ -65,6 +65,14 @@
         <item quantity="other">%1$d kinds of video are too slow to software-decode on this device. This account can\'t transcode video, so they still play on this device. Clear to check again</item>
     </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">When quality is Original, measures the network speed to the server before playback starts. If the original file\'s bitrate is too high, the server transcodes to a lower quality. Choosing a quality during playback turns this off for that video</string>
+    <string name="settings_audio_language">Preferred audio language</string>
+    <string name="settings_audio_language_detail">Used by default when a video has audio in this language; otherwise the server decides. Audio you picked for a series takes priority</string>
+    <string name="settings_subtitle_language">Preferred subtitle language</string>
+    <string name="settings_subtitle_language_detail">Shown by default when a video has subtitles in this language. Subtitles you picked for a series take priority</string>
+    <string name="settings_language_server">Server default</string>
+    <string name="settings_subtitle_language_off">No subtitles</string>
+    <string name="settings_hide_other_subtitles">Hide subtitles in other languages</string>
+    <string name="settings_hide_other_subtitles_detail">When off and there are no subtitles in the preferred language, the server decides</string>
     <string name="settings_secondary_subtitle_position">Second subtitle position</string>
     <string name="settings_secondary_subtitle_position_detail">Used when you pick a second subtitle under Subtitles during playback. ASS subtitles keep their own style and only move up or down</string>
     <string name="secondary_position_avoid">Original position</string>
