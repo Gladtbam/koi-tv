@@ -45,10 +45,10 @@ class PlayerActivity : ComponentActivity() {
                 val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
                     creationCallback = { factory -> factory.create(request) },
                 )
-                // 换刷新率要用这个页面的窗口，在这里处理。换下一集时上一次还没换完的不再等
+                // 换显示模式要用这个页面的窗口，在这里处理。换下一集时上一次还没换完的不再等
                 LaunchedEffect(viewModel) {
                     viewModel.displayModeRequest.filterNotNull().collectLatest { request ->
-                        request.complete(displayModeSwitcher.switchFor(request.frameRate))
+                        request.complete(displayModeSwitcher.switchFor(request.target))
                     }
                 }
                 PlayerScreen(viewModel = viewModel, onExit = ::finish)

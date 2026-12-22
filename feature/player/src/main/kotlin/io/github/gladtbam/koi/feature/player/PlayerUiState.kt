@@ -144,7 +144,7 @@ sealed interface DiagnosticsUpload {
     data class Failed(val error: ServerError) : DiagnosticsUpload
 }
 
-/** 开始播放前按片源帧率切换屏幕刷新率的结果，播放信息里显示。 */
+/** 开始播放前按片源切换屏幕刷新率和分辨率的结果，播放信息里显示。 */
 sealed interface FrameRateSwitch {
     /** 设置里关掉了。 */
     data object Disabled : FrameRateSwitch
@@ -155,23 +155,24 @@ sealed interface FrameRateSwitch {
     /** 正在切换。 */
     data object Pending : FrameRateSwitch
 
-    /** 现在的刷新率已经合适。 */
+    /** 现在的显示模式已经合适。 */
     data object AlreadyMatching : FrameRateSwitch
 
-    /** 屏幕没有合适的刷新率（只换刷新率，不换分辨率）。 */
+    /** 屏幕没有合适的显示模式。 */
     data object NoMatchingMode : FrameRateSwitch
 
-    data class Switched(val refreshRate: Float) : FrameRateSwitch
+    /** [resolution] 是换到的分辨率，没换分辨率时为 null。 */
+    data class Switched(val refreshRate: Float, val resolution: String? = null) : FrameRateSwitch
 
     /** 请求换到 [refreshRate] 了，屏幕一直没换过去（有的盒子不支持）；播放页没回应时为 null。 */
-    data class NotApplied(val refreshRate: Float?) : FrameRateSwitch
+    data class NotApplied(val refreshRate: Float?, val resolution: String? = null) : FrameRateSwitch
 }
 
 /**
- * 开始播放前请播放页换屏幕刷新率。播放页换好（或判断不用换、换不了）后调用 [complete]。
+ * 开始播放前请播放页按 [target] 换屏幕的显示模式。播放页换好（或判断不用换、换不了）后调用 [complete]。
  * 每次请求是一个新对象，连着两集帧率一样也会再收到。
  */
-class DisplayModeRequest(val frameRate: Float) {
+class DisplayModeRequest internal constructor(internal val target: DisplayTarget) {
     internal val result = CompletableDeferred<FrameRateSwitch>()
 
     fun complete(result: FrameRateSwitch) {

@@ -164,6 +164,7 @@ fun SettingsScreen(
         onAddAccount = onAddAccount,
         onSignOut = viewModel::signOut,
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
+        onMatchResolutionChange = viewModel::setMatchResolution,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
         onDolbyDigitalOutputChange = viewModel::setDolbyDigitalOutput,
@@ -213,6 +214,7 @@ internal fun SettingsContent(
     onAddAccount: () -> Unit,
     onSignOut: () -> Unit,
     onAutoFrameRateChange: (Boolean) -> Unit,
+    onMatchResolutionChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onDolbyDigitalOutputChange: (Boolean) -> Unit,
@@ -415,6 +417,18 @@ internal fun SettingsContent(
                     supportingContent = { Text(stringResource(R.string.settings_auto_frame_rate_detail)) },
                     // 整行可以按，开关只是显示状态
                     trailingContent = { Switch(checked = uiState.autoFrameRate, onCheckedChange = null) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onMatchResolutionChange(!uiState.matchResolution) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "matchResolution"),
+                    headlineContent = { Text(stringResource(R.string.settings_match_resolution)) },
+                    supportingContent = { Text(stringResource(R.string.settings_match_resolution_detail)) },
+                    trailingContent = { Switch(checked = uiState.matchResolution, onCheckedChange = null) },
                 )
             }
             item {
@@ -1109,6 +1123,7 @@ private fun SettingsPreview() {
             onAddAccount = {},
             onSignOut = {},
             onAutoFrameRateChange = {},
+            onMatchResolutionChange = {},
             onAutoPlayNextChange = {},
             onNightModeChange = {},
             onDolbyDigitalOutputChange = {},

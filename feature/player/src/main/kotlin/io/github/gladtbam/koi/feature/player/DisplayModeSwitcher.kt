@@ -12,7 +12,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 按片源帧率换屏幕刷新率：给播放页的窗口指定显示模式（`preferredDisplayModeId`），Android 6 起都能用，
+ * 按片源换屏幕的刷新率和分辨率：给播放页的窗口指定显示模式（`preferredDisplayModeId`），Android 6 起都能用，
  * 大多数电视盒子也只认这种方式。离开播放页时窗口没了，系统自动换回原来的模式。
  *
  * Android 11 起 Media3 会告诉系统视频的帧率，但系统只在能无缝切换时才换；这里明确要求换。
@@ -24,16 +24,16 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
     private val displayManager = activity.getSystemService(DisplayManager::class.java)
 
     /** 在主线程上调用。换的时候要等系统换好、电视出画面，最多几秒。 */
-    suspend fun switchFor(frameRate: Float): FrameRateSwitch {
+    suspend fun switchFor(target: DisplayTarget): FrameRateSwitch {
         val display = activity.window.decorView.display
             ?: displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             ?: return FrameRateSwitch.NoMatchingMode
         val current = display.mode.toSpec()
         val modes = display.supportedModes.map { it.toSpec() }
-        return when (val choice = RefreshRateMatcher.pick(frameRate, current, modes)) {
+        return when (val choice = RefreshRateMatcher.pick(target, current, modes)) {
             RefreshRateChoice.AlreadyMatching -> FrameRateSwitch.AlreadyMatching
             RefreshRateChoice.NoMatchingMode -> {
-                Log.i(TAG, "片源 $frameRate fps，屏幕没有合适的刷新率：$modes")
+                Log.i(TAG, "片源 $target，屏幕没有合适的模式：$modes")
                 FrameRateSwitch.NoMatchingMode
             }
             is RefreshRateChoice.Switch -> switchTo(display.displayId, current, choice.mode)
@@ -41,7 +41,8 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
     }
 
     private suspend fun switchTo(displayId: Int, from: DisplayModeSpec, mode: DisplayModeSpec): FrameRateSwitch {
-        Log.i(TAG, "切换刷新率 ${from.refreshRate} Hz -> ${mode.refreshRate} Hz")
+        Log.i(TAG, "切换显示模式 $from -> $mode")
+        val resolution = "${mode.width}×${mode.height}".takeIf { mode.width != from.width || mode.height != from.height }
         val changed = withTimeoutOrNull(MODE_CHANGE_TIMEOUT_MS) {
             awaitMode(displayId, mode.id) {
                 val window = activity.window
@@ -49,12 +50,12 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
             }
         } != null
         if (!changed) {
-            Log.w(TAG, "等了 $MODE_CHANGE_TIMEOUT_MS ms，屏幕没有换到 ${mode.refreshRate} Hz")
-            return FrameRateSwitch.NotApplied(mode.refreshRate)
+            Log.w(TAG, "等了 $MODE_CHANGE_TIMEOUT_MS ms，屏幕没有换到 $mode")
+            return FrameRateSwitch.NotApplied(mode.refreshRate, resolution)
         }
         // 系统报告换好了，电视的 HDMI 还要重新同步一会才出画面，免得开头一两秒只有声音
         delay(SETTLE_MS)
-        return FrameRateSwitch.Switched(mode.refreshRate)
+        return FrameRateSwitch.Switched(mode.refreshRate, resolution)
     }
 
     /** 先开始监听，再调用 [request]，等屏幕换到 [modeId]。 */

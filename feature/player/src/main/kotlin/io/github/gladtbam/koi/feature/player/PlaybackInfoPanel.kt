@@ -396,15 +396,18 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         InfoRow(s(R.string.player_info_refresh_rate), frameRateSwitchText(state.frameRateSwitch)),
     )
 
+    private fun modeText(refreshRate: Float, resolution: String?): String =
+        listOfNotNull(resolution, "${PlaybackInfoFormat.frameRate(refreshRate)} Hz").dotted()
+
     private fun frameRateSwitchText(switch: FrameRateSwitch): String = when (switch) {
         FrameRateSwitch.Disabled -> s(R.string.player_info_frame_rate_disabled)
         FrameRateSwitch.UnknownFrameRate -> s(R.string.player_info_frame_rate_unknown)
         FrameRateSwitch.Pending -> s(R.string.player_info_frame_rate_pending)
         FrameRateSwitch.AlreadyMatching -> s(R.string.player_info_frame_rate_matching)
         FrameRateSwitch.NoMatchingMode -> s(R.string.player_info_frame_rate_no_mode)
-        is FrameRateSwitch.Switched -> s(R.string.player_info_frame_rate_switched, PlaybackInfoFormat.frameRate(switch.refreshRate))
+        is FrameRateSwitch.Switched -> s(R.string.player_info_frame_rate_switched, modeText(switch.refreshRate, switch.resolution))
         is FrameRateSwitch.NotApplied -> switch.refreshRate
-            ?.let { s(R.string.player_info_frame_rate_not_applied, PlaybackInfoFormat.frameRate(it)) }
+            ?.let { s(R.string.player_info_frame_rate_not_applied, modeText(it, switch.resolution)) }
             ?: s(R.string.player_info_frame_rate_no_response)
     }
 

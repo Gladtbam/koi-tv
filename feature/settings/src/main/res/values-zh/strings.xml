@@ -47,6 +47,8 @@
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
+    <string name="settings_match_resolution">跟随片源切换分辨率</string>
+    <string name="settings_match_resolution_detail">例如在 4K 电视上播放 1080p 影片时输出 1080p，由电视放大。切换时屏幕可能黑屏一两秒</string>
     <string name="settings_auto_play_next">自动播放下一集</string>
     <string name="settings_auto_play_next_detail">一集播完后直接播放下一集；关闭后播完即退出播放</string>
     <string name="settings_skip_intro">跳过片头</string>

@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
 data class PlaybackSettings(
     /** 开始播放前按片源的帧率切换屏幕刷新率，24p 的片子在 60 Hz 屏幕上不会一顿一顿的。 */
     val autoFrameRate: Boolean = true,
+    /** 开始播放前按视频的大小切换输出的分辨率，由电视或功放来放大。 */
+    val matchResolution: Boolean = false,
     /** 开始播放时用的画质，播放中还可以换。 */
     val defaultQuality: StreamQuality = StreamQuality.AUTO,
     /**

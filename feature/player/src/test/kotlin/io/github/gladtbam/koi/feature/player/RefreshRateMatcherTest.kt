@@ -71,4 +71,55 @@ class RefreshRateMatcherTest {
         assertEquals(RefreshRateChoice.NoMatchingMode, pick(0f, hz60, hz24))
         assertEquals(RefreshRateChoice.NoMatchingMode, pick(1000f, hz60, hz24))
     }
+
+    // ---- 跟随片源切换分辨率 ----
+
+    private val uhd60 = mode(20, 60f, 3840, 2160)
+    private val uhd24 = mode(21, 23.976f, 3840, 2160)
+    private val hd720 = mode(22, 60f, 1280, 720)
+    private val wide = mode(23, 24f, 4096, 2160)
+    private val allModes = listOf(uhd60, uhd24, hz60, hz23976, hz50, hd720, wide)
+
+    private fun pickFor(target: DisplayTarget, current: DisplayModeSpec, modes: List<DisplayModeSpec> = allModes) =
+        RefreshRateMatcher.pick(target, current, modes)
+
+    @Test
+    fun `1080p 片源在 4K 输出时换到 1080p，刷新率一起换`() {
+        assertEquals(RefreshRateChoice.Switch(hz23976), pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60))
+        // 宽银幕、4:3 的也按 1080p
+        assertEquals(RefreshRateChoice.Switch(hz23976), pickFor(DisplayTarget(23.976f, 1920, 800), uhd60))
+        assertEquals(RefreshRateChoice.Switch(hz23976), pickFor(DisplayTarget(23.976f, 1440, 1080), uhd60))
+    }
+
+    @Test
+    fun `4K 片源在 1080p 输出时换到 4K，不换到更宽的 4096`() {
+        assertEquals(RefreshRateChoice.Switch(uhd24), pickFor(DisplayTarget(23.976f, 3840, 1600), hz60))
+        assertEquals(RefreshRateChoice.Switch(uhd24), pickFor(DisplayTarget(23.976f, 7680, 4320), hz60))
+    }
+
+    @Test
+    fun `低分辨率的片源用 1080p，不用 720p`() {
+        assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(null, 1280, 720), uhd60))
+        assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(null, 720, 480), uhd60))
+    }
+
+    @Test
+    fun `不按帧率换时保持现在的刷新率，没有这样的模式就不换`() {
+        assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(null, 1920, 1080), uhd60))
+        assertEquals(RefreshRateChoice.NoMatchingMode, pickFor(DisplayTarget(null, 3840, 2160), hz60, listOf(hz60, uhd24)))
+    }
+
+    @Test
+    fun `要的分辨率里没有合适的刷新率时留在现在的分辨率`() {
+        assertEquals(RefreshRateChoice.Switch(uhd24), pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, uhd24, hz60)))
+        // 哪个分辨率都没有合适的刷新率，分辨率对上就行
+        assertEquals(RefreshRateChoice.Switch(hz60), pickFor(DisplayTarget(23.976f, 1920, 1080), uhd60, listOf(uhd60, hz60)))
+    }
+
+    @Test
+    fun `没要求换分辨率、分辨率已经对的只看刷新率`() {
+        assertEquals(RefreshRateChoice.Switch(uhd24), pickFor(DisplayTarget(23.976f), uhd60))
+        assertEquals(RefreshRateChoice.AlreadyMatching, pickFor(DisplayTarget(null, 1920, 1080), hz60))
+        assertEquals(RefreshRateChoice.Switch(hz23976), pickFor(DisplayTarget(23.976f, 1920, 1080), hz60))
+    }
 }

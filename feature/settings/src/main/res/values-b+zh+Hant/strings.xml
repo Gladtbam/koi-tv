@@ -47,6 +47,8 @@
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自動切換螢幕更新率</string>
     <string name="settings_auto_frame_rate_detail">開始播放前依片源影格率切換螢幕更新率，讓每秒 24 影格的電影和動畫播放更流暢。切換時畫面可能會黑一兩秒</string>
+    <string name="settings_match_resolution">依片源切換解析度</string>
+    <string name="settings_match_resolution_detail">例如在 4K 電視上播放 1080p 影片時輸出 1080p，由電視放大。切換時畫面可能會黑一兩秒</string>
     <string name="settings_auto_play_next">自動播放下一集</string>
     <string name="settings_auto_play_next_detail">一集播完後直接播放下一集；關閉後播完即離開播放</string>
     <string name="settings_skip_intro">跳過片頭</string>

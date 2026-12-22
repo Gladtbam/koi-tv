@@ -61,6 +61,8 @@ data class SettingsUiState(
     val askAccountOnStart: Boolean = true,
     /** 开始播放前按片源帧率切换屏幕刷新率。 */
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
+    /** 开始播放前按视频的大小切换输出的分辨率。 */
+    val matchResolution: Boolean = PlaybackSettings().matchResolution,
     /** 剧集播完后马上播下一集。 */
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
     val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
@@ -163,6 +165,7 @@ class SettingsViewModel @Inject constructor(
             signingOut = signingOut,
             askAccountOnStart = lock.askOnStart,
             autoFrameRate = settings.autoFrameRate,
+            matchResolution = settings.matchResolution,
             autoPlayNext = settings.autoPlayNext,
             skipPreferences = settings.skipPreferences,
             seekSeconds = settings.seekSeconds,
@@ -221,6 +224,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoFrameRate(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
+    }
+
+    fun setMatchResolution(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.update { it.copy(matchResolution = enabled) } }
     }
 
     fun setAutoPlayNext(enabled: Boolean) {

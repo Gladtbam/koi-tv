@@ -194,7 +194,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val _displayModeRequest = MutableStateFlow<DisplayModeRequest?>(null)
 
-    /** 开始播放前要播放页切换的屏幕刷新率，见 [DisplayModeRequest]。 */
+    /** 开始播放前要播放页切换的显示模式，见 [DisplayModeRequest]。 */
     val displayModeRequest: StateFlow<DisplayModeRequest?> = _displayModeRequest.asStateFlow()
 
     /** 等屏幕切换刷新率时先不开始播放，播放器照样加载。 */
@@ -1324,9 +1324,17 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
         val autoFrameRate = settings.autoFrameRate
-        val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
+        val frameRate = version.video?.frameRate?.takeIf { autoFrameRate && it in RefreshRateMatcher.FRAME_RATE_RANGE }
+        // 选了较低的画质时，服务器转出来的画面不超过它的上限
+        val outputSize = version.video?.takeIf { settings.matchResolution }
+        val displayTarget = DisplayTarget(
+            frameRate = frameRate,
+            width = outputSize?.width?.let { minOf(it, currentQuality.maxWidth ?: it) },
+            height = outputSize?.height?.let { minOf(it, currentQuality.maxHeight ?: it) },
+        )
+        val switchDisplay = frameRate != null || displayTarget.width != null
         displayModeJob?.cancel()
-        holdForDisplay = autoFrameRate && frameRate != null
+        holdForDisplay = switchDisplay
         (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds)
         val startPosition = if (target.exactPosition) {
             target.startPositionMillis
@@ -1364,14 +1372,14 @@ class PlayerViewModel @AssistedInject constructor(
             bandwidth = bandwidth,
             autoQuality = autoQuality != null,
             frameRateSwitch = when {
-                !autoFrameRate -> FrameRateSwitch.Disabled
-                frameRate == null -> FrameRateSwitch.UnknownFrameRate
-                else -> FrameRateSwitch.Pending
+                switchDisplay -> FrameRateSwitch.Pending
+                autoFrameRate -> FrameRateSwitch.UnknownFrameRate
+                else -> FrameRateSwitch.Disabled
             },
             remoteSubtitlesAllowed = session.permissions?.remoteSubtitles == true,
         )
         lastReady = _uiState.value as PlayerUiState.Ready
-        if (autoFrameRate && frameRate != null) switchDisplayMode(frameRate)
+        if (switchDisplay) switchDisplayMode(displayTarget)
         val lowered = autoQuality
         noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
         noticedAutoQuality = lowered
@@ -1390,11 +1398,11 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /**
-     * 请播放页把屏幕刷新率换成适合 [frameRate] 的，换好（或者不用换、换不了）再开始播放。
-     * 换刷新率时电视要黑屏一两秒，这期间播放器照样加载，不会白等。播放页一直没回应时也照常开始。
+     * 请播放页把屏幕换成适合 [target] 的显示模式，换好（或者不用换、换不了）再开始播放。
+     * 换的时候电视要黑屏一两秒，这期间播放器照样加载，不会白等。播放页一直没回应时也照常开始。
      */
-    private fun switchDisplayMode(frameRate: Float) {
-        val request = DisplayModeRequest(frameRate)
+    private fun switchDisplayMode(target: DisplayTarget) {
+        val request = DisplayModeRequest(target)
         displayModeJob = viewModelScope.launch {
             _displayModeRequest.value = request
             val result = withTimeoutOrNull(DISPLAY_MODE_TIMEOUT_MS) { request.result.await() }
