@@ -178,7 +178,11 @@ class KoiPlayerFactory(
             .withAssSupport(assHandler)
 
         // 外层再包一层，本地文件和 content:// 地址也能播
-        val dataSource = DefaultDataSource.Factory(context, httpDataSource(httpHeaders, READ_TIMEOUT_MS))
+        val networkRecovery = NetworkRecovery()
+        val dataSource = DefaultDataSource.Factory(
+            context,
+            httpDataSource(httpHeaders, READ_TIMEOUT_MS).setTransferListener(networkRecovery),
+        )
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = DefaultDataSource.Factory(context, httpDataSource(httpHeaders, SUBTITLE_READ_TIMEOUT_MS))
         val playbackFonts = PlaybackFonts(assHandler::addFont)
@@ -195,7 +199,7 @@ class KoiPlayerFactory(
             assHandler = assHandler,
             fonts = playbackFonts,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
-        )
+        ).setLoadErrorHandlingPolicy(networkRecovery)
 
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
@@ -215,6 +219,7 @@ class KoiPlayerFactory(
             .build()
         assHandler.init(player)
         speedControl.attach(player)
+        networkRecovery.attach(player)
         // libass-android 按第一个选中的 ASS 轨道定当前字幕，第二条字幕也被播放器标成选中，
         // 所以不让它直接听播放器，由这里转一手，轨道里去掉第二条。它听的就是下面这几个回调
         player.removeListener(assHandler)
@@ -251,6 +256,7 @@ class KoiPlayerFactory(
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
             displayHdr = displayHdr,
+            reconnecting = networkRecovery.reconnecting,
         )
     }
 

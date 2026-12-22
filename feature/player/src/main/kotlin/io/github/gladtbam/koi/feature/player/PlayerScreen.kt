@@ -143,6 +143,7 @@ fun PlayerScreen(
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
     val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
+    val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
     // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
     // 下面的界面状态跟着重来，提示不能跟着丢
     var keyFeedback by remember { mutableStateOf<KeyFeedback?>(null) }
@@ -217,6 +218,7 @@ fun PlayerScreen(
                             onExit = onExit,
                             transport = viewModel.transport,
                             groupWaiting = groupWaiting,
+                            reconnecting = reconnecting,
                         )
                     }
                 }
@@ -471,6 +473,7 @@ private fun BoxScope.PlaybackContent(
     onExit: () -> Unit,
     transport: PlayerTransport,
     groupWaiting: Boolean,
+    reconnecting: Boolean,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
     // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
@@ -893,7 +896,14 @@ private fun BoxScope.PlaybackContent(
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
         if (state.isBuffering && state.error == null) {
-            Spinner(Modifier.align(Alignment.Center))
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Spinner()
+                if (reconnecting) PlayerHint(stringResource(R.string.player_reconnecting))
+            }
         }
         OnVideoPanelTheme {
             if (infoVisible) {

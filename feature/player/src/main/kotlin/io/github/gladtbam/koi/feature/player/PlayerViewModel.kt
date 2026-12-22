@@ -90,6 +90,7 @@ import io.github.gladtbam.koi.player.engine.toPlayerTracks
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -99,6 +100,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -377,6 +380,12 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
+
+    /** 播放中断网、正在重新连接。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val reconnecting: StateFlow<Boolean> = _playback
+        .flatMapLatest { it?.reconnecting ?: flowOf(false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     init {
         viewModelScope.launch {

@@ -198,6 +198,7 @@
     <string name="player_error_audio_output">Audio output error.</string>
     <string name="player_error_unknown">Playback error.</string>
     <string name="player_error_code">Error code: %1$s</string>
+    <string name="player_reconnecting">Connection lost. Reconnecting…</string>
     <string name="player_group_waiting">Waiting for everyone in the group…</string>
     <string name="player_subtitle_search_online">Search online subtitles</string>
     <string name="player_subtitle_search_online_detail">The server downloads them from subtitle sites</string>

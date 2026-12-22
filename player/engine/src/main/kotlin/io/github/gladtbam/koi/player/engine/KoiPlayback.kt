@@ -31,6 +31,8 @@ class KoiPlayback internal constructor(
     private val audioDelay: AudioDelay,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
+    /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
+    val reconnecting: StateFlow<Boolean>,
 ) {
     private val overlayStats = OverlayFrameStats()
 
