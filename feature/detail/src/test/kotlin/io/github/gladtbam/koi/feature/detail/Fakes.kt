@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import kotlinx.coroutines.Dispatchers
@@ -237,6 +238,8 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
 
+    override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
+    override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
 }
 

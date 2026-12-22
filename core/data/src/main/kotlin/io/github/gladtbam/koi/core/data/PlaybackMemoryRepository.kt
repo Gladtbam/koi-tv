@@ -2,12 +2,13 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 /**
- * 播放时记下的选择：每部剧（电影各算一部）选的音轨和字幕，每个文件调过的字幕延迟。
+ * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕和画面比例，每个文件调过的字幕延迟。
  *
  * 只记用户自己选的，服务器默认给的不记：某一集没有记下的语言、用了服务器的默认选择时，不会把记下的覆盖掉。
  */
@@ -24,6 +25,12 @@ interface PlaybackMemoryRepository {
     /** 同时显示的第二条字幕，[subtitle] 为 null 表示不要第二条。 */
     suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?)
 
+    /** [group] 上选过的画面比例，没选过是原比例。 */
+    suspend fun pictureSize(session: Session, group: String): PictureSize
+
+    /** 记下画面比例；选回原比例就删掉这条。 */
+    suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize)
+
     /** 这个文件（[itemId] 的 [versionId] 版本）调过的字幕延迟，没调过是 0。 */
     suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long
 
@@ -37,10 +44,15 @@ internal data class PlaybackMemory(
     val tracks: Map<String, RememberedTracks> = emptyMap(),
     /** 键是"服务器/条目/版本"：时间轴对不上是文件本身的问题，同一台服务器上的用户共用。 */
     val subtitleDelays: Map<String, RememberedDelay> = emptyMap(),
+    /** 键和 [tracks] 一样。 */
+    val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
 )
 
 @Serializable
 internal data class RememberedTracks(val preference: TrackPreference, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedPictureSize(val size: PictureSize, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
@@ -63,6 +75,21 @@ internal class DataStorePlaybackMemoryRepository(
 
     override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) =
         updateTracks(session, group) { it.withSecondarySubtitle(subtitle) }
+
+    override suspend fun pictureSize(session: Session, group: String): PictureSize =
+        dataStore.data.first().pictureSizes[trackKey(session, group)]?.size ?: PictureSize.ORIGINAL
+
+    override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val sizes = if (size == PictureSize.ORIGINAL) {
+                memory.pictureSizes - key
+            } else {
+                (memory.pictureSizes + (key to RememberedPictureSize(size, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(pictureSizes = sizes)
+        }
+    }
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long =
         dataStore.data.first().subtitleDelays[delayKey(session, itemId, versionId)]?.delayMillis ?: 0

@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -92,6 +93,20 @@ class DataStorePlaybackMemoryRepositoryTest {
         assertEquals(-1500, repository.subtitleDelayMillis(session(), "item", "v"))
         repository.rememberSubtitleDelay(session(), "item", "v", 0)
         assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))
+        assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `画面比例按用户和剧分别记，选回原比例就删掉`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        assertEquals(PictureSize.ORIGINAL, repository.pictureSize(session(), "series"))
+        repository.rememberPictureSize(session(), "series", PictureSize.FILL)
+        assertEquals(PictureSize.FILL, repository.pictureSize(session(), "series"))
+        assertEquals(PictureSize.ORIGINAL, repository.pictureSize(session(), "other"))
+        assertEquals(PictureSize.ORIGINAL, repository.pictureSize(session(user = "u2"), "series"))
+        repository.rememberPictureSize(session(), "series", PictureSize.ORIGINAL)
         assertEquals("{}", file().readText())
         job.cancelAndJoin()
     }

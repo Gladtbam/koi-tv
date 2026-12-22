@@ -3,3 +3,9 @@
 -keepclassmembers class io.github.peerless2012.ass.Ass {
     long nativeAss;
 }
+
+# AssMargins 用反射读 AssRender 的渲染器指针和锁，规则同上
+-keepclassmembers class io.github.peerless2012.ass.AssRender {
+    long nativeRender;
+    java.util.concurrent.locks.ReentrantLock lock;
+}

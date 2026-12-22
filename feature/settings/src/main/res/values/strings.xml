@@ -277,6 +277,7 @@
     <string name="remote_action_audio_panel">Audio panel</string>
     <string name="remote_action_quality_panel">Quality panel</string>
     <string name="remote_action_speed_panel">Speed panel</string>
+    <string name="remote_action_picture_size_panel">Picture size panel</string>
     <string name="remote_action_sleep_timer_panel">Sleep timer panel</string>
     <string name="remote_action_toggle_night_mode">Toggle night mode</string>
     <string name="remote_action_chapter_panel">Show chapters</string>

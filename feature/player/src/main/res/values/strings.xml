@@ -42,6 +42,16 @@
     <string name="player_info_bandwidth">Network</string>
     <string name="player_info_bandwidth_value">About %1$s</string>
     <string name="player_quality">Quality</string>
+    <string name="player_picture_size">Picture size</string>
+    <string name="player_picture_size_original">Original</string>
+    <string name="player_picture_size_original_detail">Shows the whole picture, with black bars if needed</string>
+    <string name="player_picture_size_fill">Fill screen</string>
+    <string name="player_picture_size_fill_detail">Keeps proportions and crops what doesn’t fit</string>
+    <string name="player_picture_size_zoom">Zoom 1.33×</string>
+    <string name="player_picture_size_zoom_detail">Crops black bars that are part of the video</string>
+    <string name="player_picture_size_stretch">Stretch</string>
+    <string name="player_picture_size_stretch_detail">Distorts the picture. For videos with a wrong aspect ratio</string>
+    <string name="player_picture_size_note">Remembered for each series or movie</string>
     <string name="player_speed">Speed</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_speed_value">%1$s×</string>

@@ -116,36 +116,37 @@ internal data class TextCueMetrics(
 }
 
 /**
- * Media3 字幕所在的层和视频画面的关系。画在视频那一层的就是视频画面；16:9 画布的图形字幕画在整个屏幕上，
- * 视频居中、上下可能有黑边，位置要换算到视频画面上才能和 libass 字幕比。
+ * Media3 字幕所在的层和 libass 字幕层的关系。两边都在屏幕上居中，高度可能不同，位置要换算到 libass 字幕层上才能比：
+ * 一般的字幕画在原比例的画面上，16:9 画布的图形字幕画在整个屏幕上，见 [PictureLayout]。
  */
 internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Float = 1f) {
 
-    /** 这一层上的范围换算成视频画面上的。 */
-    fun toVideo(box: SubtitleBox): SubtitleBox =
+    /** 这一层上的范围换算成 libass 字幕层上的。 */
+    fun toLibass(box: SubtitleBox): SubtitleBox =
         box.copy(top = (box.top - offsetY) / scaleY, bottom = (box.bottom - offsetY) / scaleY)
 
-    /** 视频画面上挪 [dy]，在这一层上挪多少。 */
-    fun fromVideo(dy: Float): Float = dy * scaleY
+    /** 在 libass 字幕层上挪 [dy]，在这一层上挪多少。 */
+    fun fromLibass(dy: Float): Float = dy * scaleY
 
     companion object {
-        val VIDEO = CueLayer()
+        /** 和 libass 字幕层一样大。 */
+        val SAME = CueLayer()
 
-        /** 视频高 [videoHeight]、居中放在高 [screenHeight] 的屏幕上。 */
-        fun screen(videoHeight: Float, screenHeight: Float): CueLayer {
-            if (videoHeight <= 0f || screenHeight <= 0f) return VIDEO
-            val scale = videoHeight / screenHeight
+        /** libass 字幕层高 [libassHeight]，这一层高 [layerHeight]。 */
+        fun centered(libassHeight: Float, layerHeight: Float): CueLayer {
+            if (libassHeight <= 0f || layerHeight <= 0f) return SAME
+            val scale = libassHeight / layerHeight
             return CueLayer(offsetY = (1f - scale) / 2, scaleY = scale)
         }
     }
 }
 
-/** 几组字幕合起来在视频画面上的范围。 */
+/** 几组字幕合起来在 libass 字幕层上的范围。 */
 @UnstableApi
 internal fun cueLayout(groups: List<Pair<List<Cue>, CueLayer>>, metrics: TextCueMetrics = TextCueMetrics.DEFAULT): SubtitleLayout =
-    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it, metrics)?.let(layer::toVideo) } })
+    SubtitleLayout.of(groups.flatMap { (cues, layer) -> cues.mapNotNull { CuePlacement.box(it, metrics)?.let(layer::toLibass) } })
 
-/** 按上下两半分别挪 [topDy]、[bottomDy]（视频画面高度的比例）。 */
+/** 按上下两半分别挪 [topDy]、[bottomDy]（libass 字幕层高度的比例）。 */
 @UnstableApi
 internal fun List<Cue>.shifted(
     layer: CueLayer,
@@ -155,19 +156,19 @@ internal fun List<Cue>.shifted(
 ): List<Cue> {
     if (topDy == 0f && bottomDy == 0f) return this
     return map { cue ->
-        val box = CuePlacement.box(cue, metrics)?.let(layer::toVideo) ?: return@map cue
+        val box = CuePlacement.box(cue, metrics)?.let(layer::toLibass) ?: return@map cue
         val dy = if (CuePlacement.isTop(box)) topDy else bottomDy
-        CuePlacement.shift(cue, layer.fromVideo(dy), metrics)
+        CuePlacement.shift(cue, layer.fromLibass(dy), metrics)
     }
 }
 
 /**
- * 控制栏打开时下半字幕的底边最低能到哪，按视频画面高度的比例，见 [SubtitlePlacement.shifts]。
- * 视频在屏幕上居中显示（上下可能有黑边），[controlsTop] 是控制栏上边缘在屏幕上的位置；
+ * 控制栏打开时下半字幕的底边最低能到哪，按 libass 字幕层高度的比例，见 [SubtitlePlacement.shifts]。
+ * 字幕层（高 [layerHeight]）在屏幕上居中，上下可能有黑边，[controlsTop] 是控制栏上边缘在屏幕上的位置；
  * 控制栏收起时（null）或尺寸还不知道时不限制。最多移到画面中线，免得和上半的字幕混在一起。
  */
-internal fun subtitleBottomLimit(controlsTop: Float?, screenHeight: Int, videoHeight: Int): Float {
-    if (controlsTop == null || screenHeight <= 0 || videoHeight <= 0) return SubtitlePlacement.NO_LIMIT
-    val videoTop = (screenHeight - videoHeight) / 2f
-    return ((controlsTop - videoTop) / videoHeight).coerceIn(SubtitleLayout.HALF, SubtitlePlacement.NO_LIMIT)
+internal fun subtitleBottomLimit(controlsTop: Float?, screenHeight: Int, layerHeight: Int): Float {
+    if (controlsTop == null || screenHeight <= 0 || layerHeight <= 0) return SubtitlePlacement.NO_LIMIT
+    val layerTop = (screenHeight - layerHeight) / 2f
+    return ((controlsTop - layerTop) / layerHeight).coerceIn(SubtitleLayout.HALF, SubtitlePlacement.NO_LIMIT)
 }

@@ -265,7 +265,7 @@ internal class AssPrerenderer(
             return SubtitleFrame.EMPTY
         }
         // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
-        render.setFrameSize(frameWidth, frameHeight)
+        setFrame(render, frameWidth, frameHeight)
         var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
@@ -309,7 +309,7 @@ internal class AssPrerenderer(
             // 第二条按第一条同样的视频尺寸和排版尺寸画，两条的字才一样大、位置对得上
             val videoSize = assHandler.videoSize
             if (videoSize.width > 0 && videoSize.height > 0) render.setStorageSize(videoSize.width, videoSize.height)
-            render.setFrameSize(frameWidth, frameHeight)
+            setFrame(render, frameWidth, frameHeight)
             var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
             if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
                 invalidate(render, frameWidth, frameHeight)
@@ -381,6 +381,12 @@ internal class AssPrerenderer(
             composedLast = frame
         }
         composedKey = key
+    }
+
+    /** 画布尺寸，画面有一部分被裁掉时还有画面伸出画布多少。 */
+    private fun setFrame(render: AssRender, frameWidth: Int, frameHeight: Int) {
+        render.setFrameSize(frameWidth, frameHeight)
+        if (secondary.pictureCropped) AssMargins.apply(render, frameWidth, frameHeight, secondary.pictureCrop)
     }
 
     /** 改一次帧尺寸再改回来，libass 会重新配置，下一帧一定给出完整的图片。字形缓存也会清空，只在需要时用。 */

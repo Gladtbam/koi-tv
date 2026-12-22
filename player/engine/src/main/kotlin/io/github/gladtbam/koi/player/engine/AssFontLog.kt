@@ -16,24 +16,28 @@ data class FontSubstitution(
     val missingGlyphs: Int,
 )
 
-/** libass 的消息回调换成 libkoiass.so 里的，记下选字体的结果。 */
-internal object AssMessages {
-    private const val TAG = "AssMessages"
+/** libkoiass.so：Koi 直接调用 libass 的部分。 */
+internal object KoiAssLibrary {
+    private const val TAG = "KoiAssLibrary"
 
-    private val loaded: Boolean = try {
+    val loaded: Boolean = try {
         System.loadLibrary("koiass")
         true
     } catch (e: UnsatisfiedLinkError) {
-        Log.w(TAG, "libkoiass.so 加载失败，播放信息里没有字体替代情况", e)
+        Log.w(TAG, "libkoiass.so 加载失败，播放信息里没有字体替代情况，裁掉画面时字幕位置不准", e)
         false
     }
+}
+
+/** libass 的消息回调换成 libkoiass.so 里的，记下选字体的结果。 */
+internal object AssMessages {
 
     /** 返回这次的编号，取消息时用；装不上时返回 0。 */
-    fun install(library: Long): Int = if (loaded) nativeInstall(library) else 0
+    fun install(library: Long): Int = if (KoiAssLibrary.loaded) nativeInstall(library) else 0
 
     /** 取走新记下的消息；[token] 已经不是最近一次的时返回 null。 */
     fun drain(token: Int): List<String>? =
-        if (loaded) nativeDrain(token)?.map { it.decodeToString() } else null
+        if (KoiAssLibrary.loaded) nativeDrain(token)?.map { it.decodeToString() } else null
 
     @JvmStatic
     private external fun nativeInstall(library: Long): Int

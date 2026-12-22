@@ -48,6 +48,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaybackIssue
@@ -191,6 +192,9 @@ class PlayerViewModel @AssistedInject constructor(
      * 跟着一起看的组时固定为 1。
      */
     private var playbackSpeed = 1f
+
+    /** 画面比例，按剧记住，换集时重新读。 */
+    private var pictureSize = PictureSize.ORIGINAL
 
     /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
     private var nightMode = false
@@ -650,6 +654,16 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
+    /** 换画面比例，马上生效，这部剧以后都用它。 */
+    fun setPictureSize(size: PictureSize) {
+        if (size == pictureSize) return
+        pictureSize = size
+        updateReady { it.copy(pictureSize = size) }
+        val session = session ?: return
+        val group = preferenceGroup ?: return
+        applicationScope.launch { playbackMemory.rememberPictureSize(session, group, size) }
+    }
+
     /** 用户选的音轨按剧记下。服务器默认给的不记，见 [PlaybackMemoryRepository]。 */
     private fun rememberAudio(index: Int) {
         val session = session ?: return
@@ -947,6 +961,8 @@ class PlayerViewModel @AssistedInject constructor(
         this.version = version
         substituteRules = fontRules.rules.first()
         val group = detail.item.trackPreferenceGroup
+        // 换集时画面比例不用重新读：刚选的可能还没存完
+        if (group != preferenceGroup) pictureSize = playbackMemory.pictureSize(session, group)
         preferenceGroup = group
         // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、服务器的默认选择
         val preferences = buildList {
@@ -1026,6 +1042,7 @@ class PlayerViewModel @AssistedInject constructor(
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
+            pictureSize = pictureSize,
             nightMode = nightMode,
             audioDelayMillis = audioDelayMillis ?: 0,
             sleepTimer = sleepTimer,

@@ -67,10 +67,10 @@ class CuePlacementTest {
     @Test
     fun `一组字幕按上下两半分别挪`() {
         val cues = listOf(text("对白").build(), text("注释").setLine(0.1f, Cue.LINE_TYPE_FRACTION).build())
-        val moved = cues.shifted(CueLayer.VIDEO, topDy = 0.2f, bottomDy = -0.1f)
+        val moved = cues.shifted(CueLayer.SAME, topDy = 0.2f, bottomDy = -0.1f)
         assertNear(0.82f, moved[0].line)
         assertNear(0.3f, moved[1].line)
-        val layout = cueLayout(listOf(cues to CueLayer.VIDEO))
+        val layout = cueLayout(listOf(cues to CueLayer.SAME))
         assertTrue(checkNotNull(layout.bottom).top > 0.5f)
         assertNear(0.1f, checkNotNull(layout.top).top)
     }
@@ -78,13 +78,13 @@ class CuePlacementTest {
     @Test
     fun `整个屏幕上的位置换算到居中的视频画面上`() {
         // 2.4:1 的视频放在 16:9 的屏幕上，视频高是屏幕的 0.74
-        val layer = CueLayer.screen(videoHeight = 800f, screenHeight = 1080f)
+        val layer = CueLayer.centered(libassHeight = 800f, layerHeight = 1080f)
         val onScreen = SubtitleBox(0.3f, 0.9f, 0.7f, 0.95f)
-        val inVideo = layer.toVideo(onScreen)
+        val inVideo = layer.toLibass(onScreen)
         val offset = (1080f - 800f) / 2 / 1080f
         assertNear((0.9f - offset) * 1080f / 800f, inVideo.top)
         // 视频画面上挪 0.1，屏幕上只挪 0.1 × 800 / 1080
-        assertNear(0.1f * 800f / 1080f, layer.fromVideo(0.1f))
+        assertNear(0.1f * 800f / 1080f, layer.fromLibass(0.1f))
     }
 
     @Test

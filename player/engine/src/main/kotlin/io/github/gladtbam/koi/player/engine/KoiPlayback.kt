@@ -51,7 +51,8 @@ class KoiPlayback internal constructor(
 
     /**
      * 叠在视频上的 ASS 字幕层，每次调用都新建一个，同一时间只能有一个在界面上。
-     * 要放在和视频画面一样大的位置：libass 按这个 View 的尺寸排版，字幕的位置和大小才和画面对得上。
+     * 要放在和视频画面看得见的部分一样大的位置：libass 按这个 View 的尺寸排版，字幕的位置和大小才和画面对得上。
+     * 画面放大、有一部分在屏幕外时，还要设 [pictureCrop]。
      * 字幕按每一帧视频的时间戳提前渲染，和这一帧在同一次屏幕刷新时显示；设备跟不上时自动降低字幕的分辨率和动画帧率。
      */
     fun createAssSubtitleView(context: Context): View = AssOverlayView(
@@ -86,12 +87,17 @@ class KoiPlayback internal constructor(
         set(value) = secondary.setPosition(value)
 
     /**
-     * 下半字幕的底边最低能到哪，按视频画面高度的比例：控制栏打开时设成控制栏上边缘的位置，
+     * 下半字幕的底边最低能到哪，按 [createAssSubtitleView] 那一层高度的比例：控制栏打开时设成控制栏上边缘的位置，
      * 对白移到控制栏上方；收起时设回 [SubtitlePlacement.NO_LIMIT]。在主线程上设置，暂停时也会重画。
      */
     var subtitleBottomLimit: Float
         get() = secondary.bottomLimit
         set(value) = secondary.setBottomLimit(value)
+
+    /** 画面放大后裁掉了多少，ASS 字幕据此摆：特效字跟着画面，对白留在看得见的范围里。在主线程上设置。 */
+    var pictureCrop: PictureCrop
+        get() = secondary.pictureCrop
+        set(value) = secondary.setPictureCrop(value)
 
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
     val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues

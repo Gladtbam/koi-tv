@@ -42,6 +42,16 @@
     <string name="player_info_bandwidth">网速</string>
     <string name="player_info_bandwidth_value">约 %1$s</string>
     <string name="player_quality">画质</string>
+    <string name="player_picture_size">画面比例</string>
+    <string name="player_picture_size_original">原比例</string>
+    <string name="player_picture_size_original_detail">完整显示画面，比例不同时留黑边</string>
+    <string name="player_picture_size_fill">放大铺满</string>
+    <string name="player_picture_size_fill_detail">不变形，超出屏幕的部分裁掉</string>
+    <string name="player_picture_size_zoom">放大 1.33 倍</string>
+    <string name="player_picture_size_zoom_detail">裁掉片源自带的黑边</string>
+    <string name="player_picture_size_stretch">拉伸铺满</string>
+    <string name="player_picture_size_stretch_detail">画面会变形，用于比例标错的片源</string>
+    <string name="player_picture_size_note">按剧集或电影分别记住</string>
     <string name="player_speed">播放速度</string>
     <string name="player_speed_normal">正常</string>
     <string name="player_speed_value">%1$s×</string>

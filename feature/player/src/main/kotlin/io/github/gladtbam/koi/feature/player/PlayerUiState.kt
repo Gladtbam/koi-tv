@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -65,6 +66,8 @@ sealed interface PlayerUiState {
         val subtitleDelayMillis: Long = 0,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
+        /** 画面怎么放进屏幕，按剧记住。 */
+        val pictureSize: PictureSize = PictureSize.ORIGINAL,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
         /** 声音相对画面的延迟，正数让声音晚出现，对所有视频都一样。 */

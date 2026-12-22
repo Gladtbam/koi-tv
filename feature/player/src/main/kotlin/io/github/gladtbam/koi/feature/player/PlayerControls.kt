@@ -140,6 +140,7 @@ internal fun PlayerControls(
     onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenSpeed: () -> Unit,
+    onOpenPictureSize: () -> Unit,
     onOpenSleepTimer: () -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
@@ -328,6 +329,7 @@ internal fun PlayerControls(
                         if (state.qualityOptions.size > 1) {
                             OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                         }
+                        OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture_size), onOpenPictureSize)
                         OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
                         OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
                         if (state.chapters.isNotEmpty()) {

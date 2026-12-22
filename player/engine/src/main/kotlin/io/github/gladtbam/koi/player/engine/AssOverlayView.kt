@@ -19,7 +19,7 @@ import java.io.File
  * 渲染跟着视频帧走：[AssPrerenderer] 按预测的帧时间提前排版，每帧视频送显前，
  * [AssOverlayRenderer] 取出这一帧的字幕，指定同一个上屏时间提交。缓冲区按档位限制像素数，放大交给合成器。
  *
- * 要放在和视频画面一样大的位置，libass 按这个尺寸排版。
+ * 要放在和视频画面看得见的部分一样大的位置，libass 按这个尺寸排版；画面有一部分在屏幕外时另外设置 [PictureCrop]。
  */
 @SuppressLint("ViewConstructor")
 internal class AssOverlayView(

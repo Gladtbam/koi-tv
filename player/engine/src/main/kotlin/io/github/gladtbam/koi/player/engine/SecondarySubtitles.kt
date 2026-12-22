@@ -48,12 +48,22 @@ internal class SecondarySubtitles(
         private set
 
     /**
-     * 下半字幕的底边最低能到哪（视频画面高度的比例），见 [SubtitlePlacement.shifts]。
+     * 下半字幕的底边最低能到哪（字幕层高度的比例），见 [SubtitlePlacement.shifts]。
      * 控制栏打开时由界面设成控制栏上边缘的位置，收起时恢复为 [SubtitlePlacement.NO_LIMIT]。
      * 只有一条字幕时也按它摆。
      */
     @Volatile
     var bottomLimit: Float = SubtitlePlacement.NO_LIMIT
+        private set
+
+    /** 画面放大后裁掉了多少，见 [PictureCrop]。只有一条字幕时也要用。 */
+    @Volatile
+    var pictureCrop: PictureCrop = PictureCrop.NONE
+        private set
+
+    /** 这次播放裁过画面，libass 的边距可能不是 0；一直没裁过时不用去设。 */
+    @Volatile
+    var pictureCropped: Boolean = false
         private set
 
     /** Media3 画的两条字幕的原始范围，界面算好交过来。 */
@@ -94,6 +104,13 @@ internal class SecondarySubtitles(
         val value = limit.coerceIn(0f, SubtitlePlacement.NO_LIMIT)
         if (bottomLimit == value) return
         bottomLimit = value
+        notifyChanged()
+    }
+
+    fun setPictureCrop(crop: PictureCrop) {
+        if (pictureCrop == crop) return
+        pictureCropped = true
+        pictureCrop = crop
         notifyChanged()
     }
 
