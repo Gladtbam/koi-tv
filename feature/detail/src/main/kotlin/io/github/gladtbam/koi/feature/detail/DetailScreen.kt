@@ -52,6 +52,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.SuggestionChip
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.canMarkPlayedUpTo
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -103,6 +104,7 @@ private val TrackListWidth = 520.dp
  *
  * @param onPlay 开始播放。
  * @param onOpenItem 打开另一个条目的详情，比如剧集里的一集、单集所属的剧集。
+ * @param onItemMenu 在单集卡片上按住确认键，打开卡片菜单。
  */
 @Composable
 fun DetailScreen(
@@ -111,6 +113,7 @@ fun DetailScreen(
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
     onOpenFacet: (TitleFacet) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(itemId) },
@@ -143,6 +146,7 @@ fun DetailScreen(
                     onSelectSubtitle = viewModel::selectSubtitle,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTogglePlayed = viewModel::togglePlayed,
+                    onMarkPlayedUpTo = viewModel::markPlayedUpTo,
                     actionFailed = actionFailed,
                     related = related,
                     onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },
@@ -166,6 +170,7 @@ fun DetailScreen(
                     onRetryEpisodes = viewModel::retryEpisodes,
                     onToggleFavorite = viewModel::toggleFavorite,
                     onSetPlayed = viewModel::setPlayed,
+                    onItemMenu = onItemMenu,
                     actionFailed = actionFailed,
                     related = related,
                     onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },
@@ -192,6 +197,7 @@ private fun PlayableContent(
     onSelectSubtitle: (Int?) -> Unit,
     onToggleFavorite: () -> Unit,
     onTogglePlayed: () -> Unit,
+    onMarkPlayedUpTo: () -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
     onPlayExtra: (MediaItem) -> Unit,
@@ -250,12 +256,7 @@ private fun PlayableContent(
                         focusMemory = focusMemory,
                         isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
                     )
-                    Button(
-                        onClick = onTogglePlayed,
-                        modifier = Modifier.restorableFocus(focusMemory, "played"),
-                    ) {
-                        Text(stringResource(if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played))
-                    }
+                    PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
                 }
             }
             if (version != null) {
@@ -476,6 +477,7 @@ private fun SeriesContent(
     onRetryEpisodes: () -> Unit,
     onToggleFavorite: () -> Unit,
     onSetPlayed: (itemId: String, played: Boolean) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
     onPlayExtra: (MediaItem) -> Unit,
@@ -565,6 +567,7 @@ private fun SeriesContent(
                     // 只有一季、又没有可播放的集时，让第一集获得默认焦点
                     defaultFocusFirst = target == null && state.seasons.size <= 1,
                     onOpenItem = onOpenItem,
+                    onItemMenu = onItemMenu,
                     onRetry = onRetryEpisodes,
                     onEpisodeFocused = { focusedEpisode = it },
                 )
@@ -580,6 +583,7 @@ private fun EpisodesSection(
     focusMemory: FocusMemory,
     defaultFocusFirst: Boolean,
     onOpenItem: (String) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     onRetry: () -> Unit,
     /** 焦点移到某一集上时是这一集，移出单集那一排时是 null。 */
     onEpisodeFocused: (MediaItem?) -> Unit,
@@ -614,6 +618,7 @@ private fun EpisodesSection(
                     EpisodeCard(
                         item = episode,
                         onClick = { onOpenItem(episode.id) },
+                        onLongClick = { onItemMenu(episode) },
                         modifier = Modifier
                             .restorableFocus(
                                 memory = focusMemory,
@@ -781,6 +786,32 @@ private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory:
     Button(onClick = onToggle, modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault)) {
         Text(stringResource(if (favorite) R.string.detail_unfavorite else R.string.detail_favorite))
     }
+}
+
+/**
+ * 标记看过或没看过。单集还可以连之前的一起标记，按下从右侧弹出面板；电影和视频按一下就改。
+ */
+@Composable
+private fun PlayedButton(item: MediaItem, onTogglePlayed: () -> Unit, onMarkPlayedUpTo: () -> Unit, focusMemory: FocusMemory) {
+    val markText = stringResource(if (item.played) R.string.detail_mark_unplayed else R.string.detail_mark_played)
+    val upToText = stringResource(R.string.detail_mark_played_up_to)
+    var open by remember { mutableStateOf(false) }
+    Button(
+        onClick = { if (item.canMarkPlayedUpTo) open = true else onTogglePlayed() },
+        modifier = Modifier.restorableFocus(focusMemory, "played"),
+    ) {
+        Text(if (item.canMarkPlayedUpTo) stringResource(R.string.detail_watched_status) else markText)
+    }
+    if (!open) return
+    ChoicePanel(
+        title = stringResource(R.string.detail_watched_status),
+        options = listOf(false, true),
+        isSelected = { false },
+        label = { upTo -> if (upTo) upToText else markText },
+        onSelect = { upTo -> if (upTo) onMarkPlayedUpTo() else onTogglePlayed() },
+        onDismiss = { open = false },
+        showSelection = false,
+    )
 }
 
 /** 剧集页标记看过：按下从右侧弹出面板，整部剧或选中的那一季标记为看过或没看过。 */

@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.canMarkPlayedUpTo
+import io.github.gladtbam.koi.core.data.markPlayedUpTo
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
@@ -39,6 +41,9 @@ enum class CardAction {
     PLAY_FROM_START,
     MARK_PLAYED,
     MARK_UNPLAYED,
+
+    /** 这一集和之前的都标记为看过。 */
+    MARK_PLAYED_UP_TO,
     ADD_FAVORITE,
     REMOVE_FAVORITE,
     OPEN_SERIES,
@@ -63,6 +68,8 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
         // 标记整部剧会改掉每一集的记录，不放在打开菜单时焦点所在的第一项，免得多按一下就改了
         addAll(if (wholeSeries) listOfNotNull(favorite, mark) else listOfNotNull(mark, favorite))
     }
+    // 会改掉很多集的记录，不放在单集的“标记为已看”旁边
+    if (item.canMarkPlayedUpTo) add(CardAction.MARK_PLAYED_UP_TO)
     if (item.type == MediaType.EPISODE && item.seriesId != null) add(CardAction.OPEN_SERIES)
     if (inResumeRow) add(CardAction.REMOVE_FROM_RESUME)
 }
@@ -98,6 +105,8 @@ class CardMenuViewModel @Inject constructor(
         when (action) {
             CardAction.MARK_PLAYED -> save(id) { libraryService.setPlayed(it, id, true) }
             CardAction.MARK_UNPLAYED -> save(id) { libraryService.setPlayed(it, id, false) }
+            // 出错时前面的可能已经标记了，也要刷新
+            CardAction.MARK_PLAYED_UP_TO -> save(id, refreshOnFailure = true) { libraryService.markPlayedUpTo(it, target.item) }
             CardAction.ADD_FAVORITE -> save(id) { libraryService.setFavorite(it, id, true) }
             CardAction.REMOVE_FAVORITE -> save(id) { libraryService.setFavorite(it, id, false) }
             CardAction.REMOVE_FROM_RESUME -> save(id) { libraryService.removeFromResume(it, id) }
@@ -105,7 +114,7 @@ class CardMenuViewModel @Inject constructor(
         }
     }
 
-    private fun save(itemId: String, block: suspend (Session) -> ServerResult<Unit>) {
+    private fun save(itemId: String, refreshOnFailure: Boolean = false, block: suspend (Session) -> ServerResult<Unit>) {
         applicationScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             when (val result = block(session)) {
@@ -114,6 +123,7 @@ class CardMenuViewModel @Inject constructor(
                     sessionRepository.expire(session.key)
                 } else {
                     _failed.tryEmit(Unit)
+                    if (refreshOnFailure) playbackEvents.onUserDataChanged(itemId)
                 }
             }
         }

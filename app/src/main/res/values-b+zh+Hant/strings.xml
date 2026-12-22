@@ -37,6 +37,7 @@
     <string name="card_menu_play_from_start">從頭播放</string>
     <string name="card_menu_mark_played">標記為已看</string>
     <string name="card_menu_mark_unplayed">標記為未看</string>
+    <string name="card_menu_mark_played_up_to">這一集和之前的都標記為已看</string>
     <string name="card_menu_add_favorite">收藏</string>
     <string name="card_menu_remove_favorite">取消收藏</string>
     <string name="card_menu_open_series">前往影集</string>

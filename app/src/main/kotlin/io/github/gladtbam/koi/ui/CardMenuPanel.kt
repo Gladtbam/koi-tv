@@ -46,6 +46,7 @@ internal fun CardMenuPanel(
                 CardAction.PLAY_FROM_START -> stringResource(R.string.card_menu_play_from_start)
                 CardAction.MARK_PLAYED -> stringResource(R.string.card_menu_mark_played)
                 CardAction.MARK_UNPLAYED -> stringResource(R.string.card_menu_mark_unplayed)
+                CardAction.MARK_PLAYED_UP_TO -> stringResource(R.string.card_menu_mark_played_up_to)
                 CardAction.ADD_FAVORITE -> stringResource(R.string.card_menu_add_favorite)
                 CardAction.REMOVE_FAVORITE -> stringResource(R.string.card_menu_remove_favorite)
                 CardAction.OPEN_SERIES -> stringResource(R.string.card_menu_open_series)

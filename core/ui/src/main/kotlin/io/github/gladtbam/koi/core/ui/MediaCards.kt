@@ -105,7 +105,7 @@ fun ThumbCard(
 
 /** 剧集页里的单集卡片：标题是集名，不重复剧名。 */
 @Composable
-fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val number = episodeNumberText(item)
     val runtime = item.runTimeMillis?.let { durationText(it) }
     CardWithCaption(
@@ -115,6 +115,7 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
         subtitle = listOfNotNull(number, runtime).joinToString("·").ifEmpty { null },
         onClick = onClick,
         modifier = modifier,
+        onLongClick = onLongClick,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.name)
         if (item.played) {

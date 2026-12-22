@@ -11,6 +11,7 @@
     <string name="detail_unfavorite">Remove favorite</string>
     <string name="detail_mark_played">Mark watched</string>
     <string name="detail_mark_unplayed">Mark unwatched</string>
+    <string name="detail_mark_played_up_to">Mark this and earlier episodes as watched</string>
     <string name="detail_watched_status">Watched status</string>
     <string name="detail_mark_series_played">Mark the whole series watched</string>
     <string name="detail_mark_series_unplayed">Mark the whole series unwatched</string>

@@ -40,6 +40,7 @@
     <string name="card_menu_play_from_start">Play from start</string>
     <string name="card_menu_mark_played">Mark watched</string>
     <string name="card_menu_mark_unplayed">Mark unwatched</string>
+    <string name="card_menu_mark_played_up_to">Mark this and earlier episodes as watched</string>
     <string name="card_menu_add_favorite">Add to favorites</string>
     <string name="card_menu_remove_favorite">Remove from favorites</string>
     <string name="card_menu_open_series">Go to show</string>

@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.markPlayedUpTo
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.preferredSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
@@ -233,6 +234,12 @@ class DetailViewModel @AssistedInject constructor(
         saveUserData(item.id, revert = { updateItem(item.id) { item } }) { session ->
             libraryService.setPlayed(session, item.id, played)
         }
+    }
+
+    /** 单集：这一集和之前的都标记为看过。 */
+    fun markPlayedUpTo() {
+        val episode = (_uiState.value as? DetailUiState.Playable)?.detail?.item ?: return
+        saveUserData(episode.id, revert = {}) { session -> libraryService.markPlayedUpTo(session, episode) }
     }
 
     /** 剧集页：把整部剧或某一季 [itemId] 标记为看过或没看过。存下后刷新单集列表和主按钮。 */

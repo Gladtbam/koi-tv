@@ -11,6 +11,7 @@
     <string name="detail_unfavorite">取消收藏</string>
     <string name="detail_mark_played">标记为已看</string>
     <string name="detail_mark_unplayed">标记为未看</string>
+    <string name="detail_mark_played_up_to">这一集和之前的都标记为已看</string>
     <string name="detail_watched_status">观看状态</string>
     <string name="detail_mark_series_played">整部剧标记为已看</string>
     <string name="detail_mark_series_unplayed">整部剧标记为未看</string>

@@ -29,6 +29,14 @@ class CardMenuTest {
     }
 
     @Test
+    fun `知道是哪一季的单集可以连之前的一起标记`() {
+        val actions = CardMenuTarget(started.copy(seasonId = "s1")).actions()
+        assertEquals(CardAction.OPEN_SERIES, actions.last())
+        assertEquals(actions.size - 2, actions.indexOf(CardAction.MARK_PLAYED_UP_TO))
+        assertEquals(-1, CardMenuTarget(started).actions().indexOf(CardAction.MARK_PLAYED_UP_TO))
+    }
+
+    @Test
     fun `没开始看的电影、看过又收藏了的剧`() {
         assertEquals(
             listOf(CardAction.PLAY, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),
