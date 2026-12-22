@@ -33,6 +33,12 @@ interface MediaLibraryService {
     suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit>
 
     /**
+     * 把一个条目从“继续观看”里移除，不改看过的标记。再看它时会重新出现。
+     * Emby 只是不再列出，进度还在；Jellyfin 没有这个功能，只能清掉进度。
+     */
+    suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit>
+
+    /**
      * 媒体库页的内容：媒体库、合集或文件夹 [parentId] 里按 [kind] 列出、符合 [filter] 的条目，按 [sort] 排序，
      * 从第 [startIndex] 项开始取最多 [limit] 项。[parentId] 不存在时返回 [ServerError.ITEM_NOT_FOUND]。
      */

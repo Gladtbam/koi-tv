@@ -51,9 +51,16 @@ private val CardShape = RoundedCornerShape(8.dp)
  * 竖版海报卡片：电影、剧集。
  *
  * [fillWidth] 为 true 时宽度占满所在的格子、高度按比例算，媒体库网格按屏宽排列时用；否则是固定的 [PosterWidth]。
+ * [onLongClick] 在按住确认键时调用，用来打开卡片菜单。
  */
 @Composable
-fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false) {
+fun PosterCard(
+    item: MediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
     CardWithCaption(
         width = PosterWidth,
         height = PosterHeight,
@@ -61,6 +68,7 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifi
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = false),
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
     ) {
         MediaImage(image = item.poster, fallbackText = item.cardTitle())
@@ -71,9 +79,15 @@ fun PosterCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth] 同 [PosterCard]。 */
+/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth]、[onLongClick] 同 [PosterCard]。 */
 @Composable
-fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifier, fillWidth: Boolean = false) {
+fun ThumbCard(
+    item: MediaItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+) {
     CardWithCaption(
         width = ThumbWidth,
         height = ThumbHeight,
@@ -81,6 +95,7 @@ fun ThumbCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modifie
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier,
     ) {
         MediaImage(image = item.thumb, fallbackText = item.cardTitle())
@@ -134,6 +149,7 @@ private fun CardWithCaption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     image: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -142,6 +158,7 @@ private fun CardWithCaption(
     ) {
         Card(
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = if (fillWidth) {
                 modifier.fillMaxWidth().aspectRatio(width / height)
             } else {

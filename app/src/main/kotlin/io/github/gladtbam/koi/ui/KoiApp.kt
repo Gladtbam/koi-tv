@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
@@ -196,6 +197,16 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     // 换了起点（换账号、回到选账号）时收起
     var syncPlayPanelOpen by remember(root) { mutableStateOf(false) }
     val inGroup = syncPlayState as? SyncPlayState.InGroup
+    // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
+    val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
+    var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
+    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false) {
+        cardMenu = CardMenuTarget(item, inResumeRow).takeIf { it.actions().isNotEmpty() }
+    }
+    // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
+    fun play(request: PlaybackRequest) {
+        if (!syncPlayViewModel.playInGroup(request)) context.startActivity(PlayerActivity.intent(context, request))
+    }
     val syncPlayLabel = when {
         syncPlayAccess == SyncPlayAccess.NONE -> null
         inGroup != null -> stringResource(R.string.nav_syncplay_in_group, inGroup.group.name)
@@ -262,7 +273,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
-                    HomeScreen(onItemClick = { backStack.openMediaItem(it) })
+                    HomeScreen(onItemClick = { backStack.openMediaItem(it) }, onItemMenu = ::openCardMenu)
                 }
             }
             entry<LibraryKey> { key ->
@@ -274,6 +285,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         landscape = key.landscape,
                         facet = key.facet,
                         onItemClick = { backStack.openLibraryItem(key, it) },
+                        onItemMenu = { openCardMenu(it) },
                         onOpenUpcoming = { backStack.add(UpcomingKey(key.parentId, key.name)) },
                     )
                 }
@@ -288,7 +300,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
-                    SearchScreen(onItemClick = { backStack.openMediaItem(it) })
+                    SearchScreen(onItemClick = { backStack.openMediaItem(it) }, onItemMenu = { openCardMenu(it) })
                 }
             }
             entry<SettingsKey> {
@@ -337,10 +349,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             entry<ItemDetailKey> { key ->
                 DetailScreen(
                     itemId = key.itemId,
-                    onPlay = { request ->
-                        // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
-                        if (!syncPlayViewModel.playInGroup(request)) context.startActivity(PlayerActivity.intent(context, request))
-                    },
+                    onPlay = ::play,
                     onOpenItem = { backStack.openItem(it) },
                     onOpenPerson = { backStack.openPerson(it) },
                     onOpenFacet = { backStack.openFacet(it) },
@@ -350,6 +359,14 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                 PersonScreen(personId = key.personId, onOpenItem = { backStack.openItem(it) })
             }
         },
+    )
+
+    CardMenuPanel(
+        target = cardMenu,
+        viewModel = cardMenuViewModel,
+        onPlay = { target, fromStart -> play(target.playRequest(fromStart)) },
+        onOpenSeries = { backStack.openItem(it) },
+        onDismiss = { cardMenu = null },
     )
 
     if (syncPlayPanelOpen && syncPlayLabel != null) {

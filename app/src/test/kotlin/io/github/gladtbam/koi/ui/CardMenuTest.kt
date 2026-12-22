@@ -1,0 +1,54 @@
+package io.github.gladtbam.koi.ui
+
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CardMenuTest {
+
+    private fun item(type: MediaType) = MediaItem(id = "1", type = type, name = "条目")
+
+    private val started = item(MediaType.EPISODE).copy(seriesId = "series", resumePositionMillis = 90_000)
+
+    @Test
+    fun `看了一半的单集`() {
+        assertEquals(
+            listOf(
+                CardAction.RESUME,
+                CardAction.PLAY_FROM_START,
+                CardAction.MARK_PLAYED,
+                CardAction.ADD_FAVORITE,
+                CardAction.OPEN_SERIES,
+                CardAction.REMOVE_FROM_RESUME,
+            ),
+            CardMenuTarget(started, inResumeRow = true).actions(),
+        )
+        // 不在“继续观看”里就没有移除
+        assertEquals(CardAction.OPEN_SERIES, CardMenuTarget(started).actions().last())
+    }
+
+    @Test
+    fun `没开始看的电影、看过又收藏了的剧`() {
+        assertEquals(
+            listOf(CardAction.PLAY, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),
+            CardMenuTarget(item(MediaType.MOVIE)).actions(),
+        )
+        assertEquals(
+            listOf(CardAction.REMOVE_FAVORITE, CardAction.MARK_UNPLAYED),
+            CardMenuTarget(item(MediaType.SERIES).copy(played = true, favorite = true)).actions(),
+        )
+    }
+
+    @Test
+    fun `合集只能收藏，别的不打开菜单`() {
+        assertEquals(listOf(CardAction.ADD_FAVORITE), CardMenuTarget(item(MediaType.FOLDER)).actions())
+        assertEquals(emptyList<CardAction>(), CardMenuTarget(item(MediaType.OTHER)).actions())
+    }
+
+    @Test
+    fun `从头播放不带进度`() {
+        assertEquals(90_000, CardMenuTarget(started).playRequest(fromStart = false).startPositionMillis)
+        assertEquals(0, CardMenuTarget(started).playRequest(fromStart = true).startPositionMillis)
+    }
+}

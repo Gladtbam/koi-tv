@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchScreen(
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -120,6 +121,7 @@ fun SearchScreen(
         textState = textState,
         onSubmit = { viewModel.submit(textState.text.toString()) },
         onRetry = viewModel::retry,
+        onItemMenu = onItemMenu,
         onItemClick = {
             viewModel.onResultOpened()
             onItemClick(it)
@@ -152,6 +154,7 @@ internal fun SearchContent(
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     history: List<String> = emptyList(),
     onHistoryClick: (String) -> Unit = {},
@@ -239,9 +242,9 @@ internal fun SearchContent(
                     items(row.items, key = { it.id }) { item ->
                         val cardModifier = Modifier.restorableFocus(focusMemory, key = "${row.category}/${item.id}")
                         if (row.category.landscape) {
-                            ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                            ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = { onItemMenu(item) })
                         } else {
-                            PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                            PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = { onItemMenu(item) })
                         }
                     }
                 }
@@ -378,6 +381,7 @@ private fun SearchResultsPreview() {
             onSubmit = {},
             onRetry = {},
             onItemClick = {},
+            onItemMenu = {},
         )
     }
 }

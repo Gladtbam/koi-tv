@@ -131,6 +131,8 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("媒体库页用不到")
 
+    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> = error("媒体库页用不到")
+
     override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
         error("媒体库页用不到")
 

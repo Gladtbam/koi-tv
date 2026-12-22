@@ -40,6 +40,7 @@ import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
 import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
 @Singleton
 internal class JellyfinLibraryService @Inject constructor(
@@ -134,6 +135,17 @@ internal class JellyfinLibraryService @Inject constructor(
             } else {
                 api.userDataApi.markUnplayedItem(itemId = id, userId = session.userUuid)
             }
+            ServerResult.Success(Unit)
+        }
+
+    // Jellyfin 按有没有播放进度列“继续观看”，没有单独隐藏的接口。只清进度，看过的标记不动
+    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            api.userDataApi.updateItemUserData(
+                itemId = UUID.fromString(itemId),
+                userId = session.userUuid,
+                data = UpdateUserItemDataDto(playbackPositionTicks = 0),
+            )
             ServerResult.Success(Unit)
         }
 

@@ -117,6 +117,18 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(Unit)
         }
 
+    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            http.post(
+                session.server.baseUrl,
+                "/Users/${encode(session.userId)}/Items/${encode(itemId)}/HideFromResume",
+                session.accessToken,
+                body = null,
+                query = mapOf("Hide" to true),
+            )
+            ServerResult.Success(Unit)
+        }
+
     /** 收藏和看过的标记：POST 加上，DELETE 去掉。 */
     private suspend fun userItemState(session: Session, kind: String, itemId: String, add: Boolean) {
         val path = "/Users/${encode(session.userId)}/$kind/${encode(itemId)}"

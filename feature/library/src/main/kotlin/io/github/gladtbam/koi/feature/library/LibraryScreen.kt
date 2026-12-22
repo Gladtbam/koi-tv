@@ -102,6 +102,7 @@ private const val MAX_SUMMARY_PARTS = 2
 @Stable
 internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
+    val onItemMenu: (MediaItem) -> Unit,
     val onOpenUpcoming: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectFilter: (BrowseFilter) -> Unit,
@@ -128,6 +129,7 @@ fun LibraryScreen(
     title: String,
     landscape: Boolean,
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
     onOpenUpcoming: () -> Unit,
     modifier: Modifier = Modifier,
     facet: TitleFacet? = null,
@@ -137,9 +139,10 @@ fun LibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onItemClick, onOpenUpcoming) {
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming) {
         LibraryActions(
             onItemClick = onItemClick,
+            onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
             onSelectSort = viewModel::selectSort,
             onSelectFilter = viewModel::selectFilter,
@@ -546,9 +549,21 @@ private fun ItemGrid(
                     }
                 }
             if (landscape) {
-                ThumbCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier, fillWidth = true)
+                ThumbCard(
+                    item,
+                    onClick = { actions.onItemClick(item) },
+                    modifier = cardModifier,
+                    fillWidth = true,
+                    onLongClick = { actions.onItemMenu(item) },
+                )
             } else {
-                PosterCard(item, onClick = { actions.onItemClick(item) }, modifier = cardModifier, fillWidth = true)
+                PosterCard(
+                    item,
+                    onClick = { actions.onItemClick(item) },
+                    modifier = cardModifier,
+                    fillWidth = true,
+                    onLongClick = { actions.onItemMenu(item) },
+                )
             }
         }
         if (content.loadingMore || content.loadMoreFailed) {
@@ -648,6 +663,7 @@ private fun LibraryPreview() {
             landscape = false,
             actions = LibraryActions(
                 onItemClick = {},
+                onItemMenu = {},
                 onOpenUpcoming = {},
                 onSelectSort = {},
                 onSelectFilter = {},

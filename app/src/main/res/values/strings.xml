@@ -32,4 +32,19 @@
     <string name="syncplay_notice_user_left">%1$s left</string>
     <string name="syncplay_notice_group_gone">That group no longer exists</string>
     <string name="syncplay_notice_access_denied">Someone in the group can\'t access what\'s playing</string>
+
+    <!-- Card menu, opened by holding OK on a card -->
+    <string name="card_menu_failed">Couldn\'t save to the server. Try again later.</string>
+    <string name="card_menu_resume">Resume from %1$s</string>
+    <string name="card_menu_play">Play</string>
+    <string name="card_menu_play_from_start">Play from start</string>
+    <string name="card_menu_mark_played">Mark watched</string>
+    <string name="card_menu_mark_unplayed">Mark unwatched</string>
+    <string name="card_menu_add_favorite">Add to favorites</string>
+    <string name="card_menu_remove_favorite">Remove from favorites</string>
+    <string name="card_menu_open_series">Go to show</string>
+    <string name="card_menu_remove_from_resume">Remove from Continue Watching</string>
+    <string name="card_menu_remove_clears_progress">Its watch progress will be cleared</string>
+    <string name="card_menu_mark_whole_series">Every episode of the show</string>
+    <string name="card_menu_mark_whole_season">Every episode of the season</string>
 </resources>

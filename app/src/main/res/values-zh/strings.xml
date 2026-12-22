@@ -29,4 +29,19 @@
     <string name="syncplay_notice_user_left">%1$s 离开了一起看</string>
     <string name="syncplay_notice_group_gone">这个组已经没有了</string>
     <string name="syncplay_notice_access_denied">组里在播的内容，有人没有权限看</string>
+
+    <!-- 按住确认键打开的卡片菜单 -->
+    <string name="card_menu_failed">没能保存到服务器，请稍后重试。</string>
+    <string name="card_menu_resume">从 %1$s 继续</string>
+    <string name="card_menu_play">播放</string>
+    <string name="card_menu_play_from_start">从头播放</string>
+    <string name="card_menu_mark_played">标记为已看</string>
+    <string name="card_menu_mark_unplayed">标记为未看</string>
+    <string name="card_menu_add_favorite">收藏</string>
+    <string name="card_menu_remove_favorite">取消收藏</string>
+    <string name="card_menu_open_series">前往剧集</string>
+    <string name="card_menu_remove_from_resume">从“继续观看”中移除</string>
+    <string name="card_menu_remove_clears_progress">播放进度会一起清除</string>
+    <string name="card_menu_mark_whole_series">整部剧的每一集</string>
+    <string name="card_menu_mark_whole_season">这一季的每一集</string>
 </resources>

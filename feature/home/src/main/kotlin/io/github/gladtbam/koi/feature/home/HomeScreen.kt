@@ -25,9 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -49,6 +52,7 @@ import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
 import io.github.gladtbam.koi.core.ui.PosterWidth
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -60,13 +64,14 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import io.github.gladtbam.koi.core.ui.R as UiR
 
 @Composable
 fun HomeScreen(
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -74,6 +79,7 @@ fun HomeScreen(
     HomeScreenContent(
         uiState = uiState,
         onItemClick = onItemClick,
+        onItemMenu = onItemMenu,
         onRetry = viewModel::refresh,
         onLogout = viewModel::logout,
         modifier = modifier,
@@ -84,6 +90,7 @@ fun HomeScreen(
 internal fun HomeScreenContent(
     uiState: HomeUiState,
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -106,6 +113,7 @@ internal fun HomeScreenContent(
                 uiState = uiState,
                 rows = content.rows,
                 onItemClick = onItemClick,
+                onItemMenu = onItemMenu,
             )
         }
     }
@@ -116,6 +124,7 @@ private fun HomeRows(
     uiState: HomeUiState,
     rows: List<HomeRow>,
     onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -141,6 +150,20 @@ private fun HomeRows(
 
     // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
+
+    // 焦点所在的卡片没了（从“继续观看”移除、标记看过、取消收藏），焦点放到顶上它位置的那张
+    var focusedCard by remember { mutableStateOf<FocusedCard?>(null) }
+    var refocusCard by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val refocusRequester = remember { FocusRequester() }
+    LaunchedEffect(rows) {
+        val card = focusedCard ?: return@LaunchedEffect
+        refocusCard = card.replacementIn(rows) ?: return@LaunchedEffect
+        // 等新的卡片排好版、挂上焦点请求器
+        withFrameNanos { }
+        withFrameNanos { }
+        refocusRequester.tryRequestFocus()
+        refocusCard = null
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
         LazyColumn(
@@ -165,10 +188,19 @@ private fun HomeRows(
                                     key = "${row.key}/${item.id}",
                                     isDefault = rowIndex == 0 && itemIndex == 0,
                                 )
-                                .onFocusChanged { if (it.isFocused) focusedBackdrop = item.backdrop }
+                                .then(if (row.key to item.id == refocusCard) Modifier.focusRequester(refocusRequester) else Modifier)
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        focusedBackdrop = item.backdrop
+                                        focusedCard = FocusedCard(row.key, rowIndex, item.id, itemIndex)
+                                    }
+                                }
+                            val openMenu = { onItemMenu(item, row.title == RowTitle.ContinueWatching) }
                             when (row.style) {
-                                CardStyle.POSTER -> PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
-                                CardStyle.THUMB -> ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier)
+                                CardStyle.POSTER ->
+                                    PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
+                                CardStyle.THUMB ->
+                                    ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
                             }
                         }
                     }
@@ -179,6 +211,23 @@ private fun HomeRows(
 }
 
 private const val HEADER_KEY = "header"
+
+/** 焦点所在的卡片：在哪一行、第几张。 */
+internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemId: String, val itemIndex: Int) {
+
+    /** 内容换成 [rows] 后焦点该放到哪张卡片（行的 key 和条目 ID）；原来那张还在时返回 null，不用动。 */
+    fun replacementIn(rows: List<HomeRow>): Pair<String, String>? {
+        val lists = rows.filterIsInstance<HomeRow.Items>()
+        val same = lists.firstOrNull { it.key == rowKey }
+        if (same != null) {
+            if (same.items.any { it.id == itemId }) return null
+            return rowKey to same.items[itemIndex.coerceIn(same.items.indices)].id
+        }
+        // 整行没了，放到顶上来的那一行的第一张
+        val next = lists.getOrNull(rowIndex.coerceIn(0, lists.lastIndex.coerceAtLeast(0))) ?: return null
+        return next.key to next.items.first().id
+    }
+}
 
 /** 首页背景图再压暗的程度：上面有一排排卡片标题，要看得清。 */
 private const val BACKDROP_DIM = 0.45f
@@ -321,6 +370,7 @@ private fun HomePreview() {
                 ),
             ),
             onItemClick = {},
+            onItemMenu = { _, _ -> },
             onRetry = {},
             onLogout = {},
         )

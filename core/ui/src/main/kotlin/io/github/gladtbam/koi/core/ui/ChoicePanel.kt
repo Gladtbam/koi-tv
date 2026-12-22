@@ -110,6 +110,8 @@ fun <T> ChoiceSettingRow(
  * 从右侧弹出的单选面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
  * 返回键收起，焦点回到打开它的那一行。选项很多时（比如几百家制作公司）左右键一次跳过十项。
  *
+ * 按住确认键打开时（卡片菜单），松开那一下会落在面板上，不算选中：要先重新按下才算。
+ *
  * 列的是要执行的几个操作（不是在几项里选一项）时，[showSelection] 设为 false，不画单选圆圈。
  */
 @Composable
@@ -174,8 +176,16 @@ fun <T> ChoicePanel(
                 enter = slideInHorizontally { it / 3 } + fadeIn(),
             ) {
                 // 标题和说明固定在上面，只有选项滚动：滚到下面的选项时也看得到在改哪一项
+                var confirmPressed by remember { mutableStateOf(false) }
                 Column(
                     modifier = Modifier
+                        .onPreviewKeyEvent { event ->
+                            if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
+                                return@onPreviewKeyEvent false
+                            }
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) confirmPressed = true
+                            !confirmPressed
+                        }
                         .fillMaxHeight()
                         .width(PanelWidth)
                         .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed)
@@ -184,6 +194,8 @@ fun <T> ChoicePanel(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
+                        // 面板可能在 Surface 外面打开（卡片菜单），那里的默认文字颜色是黑的
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
                     val note = listOfNotNull(description, stringResource(R.string.ui_choice_paging).takeIf { paged })

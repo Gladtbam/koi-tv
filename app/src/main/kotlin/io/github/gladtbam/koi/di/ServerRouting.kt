@@ -151,6 +151,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
         of(session).setPlayed(session, itemId, played)
 
+    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> =
+        of(session).removeFromResume(session, itemId)
+
     override suspend fun browse(
         session: Session,
         parentId: String,

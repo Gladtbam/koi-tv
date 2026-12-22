@@ -129,6 +129,8 @@ class FakeMediaLibraryService : MediaLibraryService {
         return userDataResult
     }
 
+    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> = error("详情页用不到")
+
     override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> {
         playedRequests += itemId to played
         return userDataResult
