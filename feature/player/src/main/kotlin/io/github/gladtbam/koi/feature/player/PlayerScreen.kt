@@ -709,7 +709,8 @@ private fun BoxScope.PlaybackContent(
     fun onBoundKey(event: KeyEvent): Boolean {
         val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
         if (RemoteKeyBindings.isNavigation(keyCode)) return false
-        return dispatch(keyCode, event)
+        // 没用上的媒体键不交给系统：系统会转给正在播放的 Koi，设成“无”的键又变成播放/暂停、换集
+        return dispatch(keyCode, event) || RemoteKeyBindings.isMediaKey(keyCode)
     }
 
     // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧

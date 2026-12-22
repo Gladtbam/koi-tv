@@ -84,6 +84,21 @@ object RemoteKeyBindings {
         KeyEvent.KEYCODE_DPAD_RIGHT,
     )
 
+    // 系统会把应用不处理的这些键转给正在播放的媒体会话
+    private val MEDIA_KEYS = setOf(
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+        KeyEvent.KEYCODE_MEDIA_PLAY,
+        KeyEvent.KEYCODE_MEDIA_PAUSE,
+        KeyEvent.KEYCODE_MEDIA_REWIND,
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+        KeyEvent.KEYCODE_MEDIA_NEXT,
+        KeyEvent.KEYCODE_MEDIA_STOP,
+    )
+
+    /** 播放、暂停、快进、上一曲这类媒体键。 */
+    fun isMediaKey(keyCode: Int): Boolean = keyCode in MEDIA_KEYS
+
     /** 主键盘区的 0–9。小键盘的数字按 [canonical] 当作它们。 */
     val DIGIT_KEYS: List<Int> = (KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9).toList()
 

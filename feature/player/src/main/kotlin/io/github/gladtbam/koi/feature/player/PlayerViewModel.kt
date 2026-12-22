@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.FontRulesRepository
@@ -118,6 +120,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @HiltViewModel(assistedFactory = PlayerViewModel.Factory::class)
 class PlayerViewModel @AssistedInject constructor(
     @Assisted private val request: PlaybackRequest,
+    @param:ApplicationContext private val context: Context,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val playbackService: PlaybackService,
@@ -363,16 +366,33 @@ class PlayerViewModel @AssistedInject constructor(
         override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
     }
 
+    /** 告诉系统正在播什么，第一次开始播放时才登记；系统发来的操作和播放页上的走同样的路。 */
+    private var mediaSession: SystemMediaSession? = null
+
+    private fun newMediaSession() = SystemMediaSession(
+        context,
+        object : SystemMediaCommands {
+            override fun play() = this@PlayerViewModel.play()
+
+            override fun pause() = this@PlayerViewModel.pause()
+
+            override fun seekTo(positionMillis: Long) = this@PlayerViewModel.seekTo(positionMillis)
+
+            override fun nextEpisode() = playNextEpisode()
+
+            override fun previousEpisode() = playPreviousEpisode()
+
+            override fun stop() = finishPlayback()
+        },
+    )
+
     /** 一起看：在组里、播的是组的那一项时跟着组播放。 */
     private val group = GroupFollower(
         syncPlay = syncPlay,
         scope = viewModelScope,
         player = { exoPlayer },
         load = { target -> playRequest(target, carry = currentTrackPreference()) },
-        finish = {
-            endedJob?.cancel()
-            _uiState.value = PlayerUiState.Finished
-        },
+        finish = ::finishPlayback,
     )
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
@@ -428,6 +448,12 @@ class PlayerViewModel @AssistedInject constructor(
         if (!group.seekTo(target)) exoPlayer?.seekTo(target)
     }
 
+    /** 结束播放，退出播放页；播放器放掉时照常报告进度。 */
+    private fun finishPlayback() {
+        endedJob?.cancel()
+        _uiState.value = PlayerUiState.Finished
+    }
+
     /** 手机遥控：播放别的、暂停、跳转、换集、换音轨和字幕、停止，以及显示消息。 */
     private fun onRemoteCommand(command: RemoteCommand) {
         val ready = _uiState.value as? PlayerUiState.Ready
@@ -449,8 +475,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun onRemotePlaystate(command: RemoteCommand.Playstate) {
         if (command.action == PlaystateAction.STOP) {
-            endedJob?.cancel()
-            _uiState.value = PlayerUiState.Finished
+            finishPlayback()
             return
         }
         val player = exoPlayer ?: return
@@ -604,8 +629,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun stopForSleep() {
         sleepTimer = null
         sleepJob = null
-        endedJob?.cancel()
-        _uiState.value = PlayerUiState.Finished
+        finishPlayback()
     }
 
     /** 开关夜间模式，记进设置，以后播放都按它。 */
@@ -1029,6 +1053,7 @@ class PlayerViewModel @AssistedInject constructor(
         val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
         displayModeJob?.cancel()
         holdForDisplay = autoFrameRate && frameRate != null
+        (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item)
         startPlayer(choice.source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
@@ -1374,6 +1399,7 @@ class PlayerViewModel @AssistedInject constructor(
         // 跟着一起看的组时先不播放，缓冲好了等组让大家一起开始
         player.playWhenReady = !holdForDisplay && !group.following
         _playback.value = playback
+        mediaSession?.player = player
     }
 
     private fun PlaybackSource.toMedia3Item(itemId: String): Media3Item {
@@ -1588,6 +1614,7 @@ class PlayerViewModel @AssistedInject constructor(
         progressJob?.cancel()
         switchJob?.cancel()
         releaseCurrent()
+        mediaSession?.release()
     }
 
     /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。要在放掉播放器之前取。 */
@@ -1612,6 +1639,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val report = currentReport(position, isPaused = true)
         player.removeListener(listener)
+        mediaSession?.player = null
         recordMissingFonts(playback)
         if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
         playback.release()
