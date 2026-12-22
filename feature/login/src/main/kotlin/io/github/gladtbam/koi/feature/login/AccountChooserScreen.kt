@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,11 +81,17 @@ internal fun AccountChooserContent(
     modifier: Modifier = Modifier,
 ) {
     val initialFocus = remember { FocusRequester() }
+    val listState = rememberLazyListState()
     val initialKey = (accounts.firstOrNull { it.lastUsed } ?: accounts.firstOrNull())?.key
     LaunchedEffect(initialKey != null) {
         if (initialKey == null) return@LaunchedEffect
         withFrameNanos { }
-        initialFocus.tryRequestFocus()
+        if (!initialFocus.tryRequestFocus()) {
+            // 账号很多时上次用的那个在屏幕外面，还没有显示出来
+            listState.scrollToItem(accounts.indexOfFirst { it.key == initialKey }.coerceAtLeast(0))
+            withFrameNanos { }
+            initialFocus.tryRequestFocus()
+        }
     }
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
@@ -95,6 +102,7 @@ internal fun AccountChooserContent(
             Text(text = stringResource(R.string.login_choose_title), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(16.dp))
             LazyRow(
+                state = listState,
                 modifier = Modifier.fillMaxWidth().focusRestorer(initialFocus),
                 contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),

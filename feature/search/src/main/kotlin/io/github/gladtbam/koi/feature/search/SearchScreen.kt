@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -26,8 +27,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,6 +70,7 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import kotlinx.coroutines.launch
 
 /**
  * 搜索页：上面是输入框，下面每一类结果一行。
@@ -157,8 +161,22 @@ internal fun SearchContent(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
     val field = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    /** 焦点所在的控件会因为 [action] 消失，先把焦点交给输入框，免得丢掉。搜索历史很长时输入框滚出了屏幕，要先滚回去。 */
+    fun fromField(action: () -> Unit) {
+        if (field.tryRequestFocus()) return action()
+        scope.launch {
+            listState.scrollToItem(0)
+            withFrameNanos { }
+            field.tryRequestFocus()
+            action()
+        }
+    }
 
     LazyColumn(
+        state = listState,
         // 从左侧导航回来时回到原来的控件
         modifier = modifier
             .fillMaxSize()
@@ -197,18 +215,11 @@ internal fun SearchContent(
                 item(key = STATUS_KEY) {
                     StatusText(stringResource(R.string.search_hint), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
                 }
-                // 选了一个词或清空后这些行会消失，先把焦点交给输入框，免得焦点丢掉
                 historyItems(
                     history = history,
                     focusMemory = focusMemory,
-                    onClick = {
-                        field.tryRequestFocus()
-                        onHistoryClick(it)
-                    },
-                    onClear = {
-                        field.tryRequestFocus()
-                        onClearHistory()
-                    },
+                    onClick = { fromField { onHistoryClick(it) } },
+                    onClear = { fromField(onClearHistory) },
                 )
             }
             SearchContent.Loading -> item(key = STATUS_KEY) {
@@ -221,14 +232,7 @@ internal fun SearchContent(
                 )
             }
             is SearchContent.Error -> item(key = STATUS_KEY) {
-                ErrorMessage(
-                    error = content.error,
-                    // 重试后这个按钮会消失，先把焦点交给输入框，免得焦点丢掉
-                    onRetry = {
-                        field.tryRequestFocus()
-                        onRetry()
-                    },
-                )
+                ErrorMessage(error = content.error, onRetry = { fromField(onRetry) })
             }
             is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
                 CardRow(title = row.category.title()) {

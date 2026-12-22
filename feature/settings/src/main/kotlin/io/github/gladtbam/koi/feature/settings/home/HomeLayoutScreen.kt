@@ -71,7 +71,8 @@ internal fun HomeLayoutContent(
     modifier: Modifier = Modifier,
 ) {
     val focusMemory = rememberFocusMemory()
-    RestoreFocusEffect(focusMemory, state is HomeLayoutUiState.Ready)
+    // 读不到时焦点要放到“重试”上，按下重试后它又会消失
+    RestoreFocusEffect(focusMemory, state::class)
     var editing by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val order = (state as? HomeLayoutUiState.Ready)?.rows?.map { it.key }

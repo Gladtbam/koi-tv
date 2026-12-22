@@ -20,6 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,6 +47,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 
@@ -64,6 +69,8 @@ internal fun ServerAddressesContent(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, state.addresses.isNotEmpty())
     var editing by remember { mutableStateOf<String?>(null) }
+    val addButton = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val input = rememberTextFieldState()
     val canAddAnyway = (state.result as? AddAddressResult.Failed)?.unverifiedAddress != null
     LaunchedEffect(state.result) { if (state.result == AddAddressResult.Added) input.clearText() }
@@ -124,11 +131,17 @@ internal fun ServerAddressesContent(
                 item(key = "add") {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
-                        Button(onClick = { onAdd(input.text.toString()) }) {
+                        Button(onClick = { onAdd(input.text.toString()) }, modifier = Modifier.focusRequester(addButton)) {
                             Text(stringResource(if (state.adding) R.string.server_addresses_adding else R.string.server_addresses_add))
                         }
                         if (canAddAnyway) {
-                            Button(onClick = onAddUnverified) { Text(stringResource(R.string.server_addresses_add_anyway)) }
+                            // 添加后这个按钮会消失，先把焦点交给旁边的“添加”，免得焦点丢掉
+                            Button(
+                                onClick = {
+                                    addButton.tryRequestFocus()
+                                    onAddUnverified()
+                                },
+                            ) { Text(stringResource(R.string.server_addresses_add_anyway)) }
                         }
                     }
                 }
@@ -159,7 +172,13 @@ internal fun ServerAddressesContent(
             options = state.addresses.actionsFor(address),
             isSelected = { false },
             label = { stringResource(it.label()) },
-            onSelect = { onAction(address, it) },
+            onSelect = { action ->
+                // 删掉后这一行会消失，先把焦点移到相邻的一行
+                if (action == AddressAction.REMOVE) {
+                    focusManager.moveFocus(if (address == state.addresses.first()) FocusDirection.Down else FocusDirection.Up)
+                }
+                onAction(address, action)
+            },
             onDismiss = { editing = null },
             showSelection = false,
         )
