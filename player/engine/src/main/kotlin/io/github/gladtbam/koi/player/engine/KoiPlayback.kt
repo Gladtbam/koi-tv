@@ -34,10 +34,9 @@ class KoiPlayback internal constructor(
     private val assTracks: KoiAssSubtitleParserFactory,
     private val cueTimeline: CueTimeline,
     private val speedControl: PlaybackSpeedControl,
-    private val dialogueBoostProcessor: DialogueBoostAudioProcessor,
-    private val nightModeProcessor: NightModeAudioProcessor,
-    private val volumeBoostProcessor: VolumeBoostAudioProcessor,
+    private val audioEffects: AudioEffects,
     private val audioDelay: AudioDelay,
+    dolbyDigital: DolbyDigitalOutput,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
     /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
@@ -51,7 +50,7 @@ class KoiPlayback internal constructor(
     private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
 
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
-    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier, hdrConverter, displayHdr) {
+    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr) {
         primaryTracks(player.currentTracks)
     }
 
@@ -172,16 +171,16 @@ class KoiPlayback internal constructor(
      * 只对本机解码的音频有效，直通给功放的杜比、DTS 不受影响。
      */
     var nightMode: Boolean
-        get() = nightModeProcessor.enabled
+        get() = audioEffects.nightMode
         set(value) {
-            nightModeProcessor.enabled = value
+            audioEffects.nightMode = value
         }
 
     /** 对白增强的档位，马上生效。只对本机解码、有中置声道的音频有效，直通给功放的杜比、DTS 和立体声不受影响。 */
     var dialogueBoost: DialogueBoost
-        get() = dialogueBoostProcessor.level
+        get() = audioEffects.dialogueBoost
         set(value) {
-            dialogueBoostProcessor.level = value
+            audioEffects.dialogueBoost = value
         }
 
     /**
@@ -189,9 +188,9 @@ class KoiPlayback internal constructor(
      * 只对本机解码的音频有效，直通给功放的杜比、DTS 不受影响。
      */
     var volumeBoostDb: Int
-        get() = volumeBoostProcessor.boostDb
+        get() = audioEffects.volumeBoostDb
         set(value) {
-            volumeBoostProcessor.boostDb = value
+            audioEffects.volumeBoostDb = value
         }
 
     /**

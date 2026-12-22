@@ -61,6 +61,8 @@
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>
     <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
+    <string name="settings_dolby_digital">Multichannel audio as Dolby Digital</string>
+    <string name="settings_dolby_digital_detail">For receivers and soundbars that only accept Dolby Digital (AC-3): converts 5.1 and 7.1 AAC, FLAC and other tracks. Has no effect if the device doesn’t support Dolby Digital</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can’t convert it, the server does; without permission to transcode video, it plays as is</string>

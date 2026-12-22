@@ -57,6 +57,8 @@
     <string name="settings_dialogue_boost_detail">5.1、7.1 聲道的音軌在電視喇叭上對白偏小時，抬高對白所在的中置聲道。對立體聲音軌和直接交給擴大機的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜間模式</string>
     <string name="settings_night_mode_detail">壓低響的、抬高輕的，小音量時也聽得清對白。直接交給擴大機的杜比、DTS 音訊不受影響，請在擴大機上開啟</string>
+    <string name="settings_dolby_digital">多聲道轉為杜比數位</string>
+    <string name="settings_dolby_digital_detail">擴大機或聲霸只支援杜比數位（AC-3）時開啟，5.1、7.1 的 AAC、FLAC 等音軌會轉換後輸出。裝置不支援杜比數位時不起作用</string>
     <string name="settings_default_quality">預設畫質</string>
     <string name="settings_hdr_video">HDR 影片</string>
     <string name="settings_hdr_video_detail">由系統把 HDR 轉為 SDR 時，部分裝置畫面發灰，可以改為在本機或伺服器上轉換。解碼器無法轉換時交給伺服器，帳號沒有影片轉碼權限則原樣播放</string>

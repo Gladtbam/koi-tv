@@ -8,7 +8,7 @@
 
 - 这个源码包的 GPG 签名用 FFmpeg 的发布密钥（`FCF9 86EA 15E6 E293 A564 4F10 B432 2F04 D676 58D8`）核对过。
   脚本里写的 SHA-256 就是核对过的这个包的。
-- 只编 libavcodec、libavutil、libswresample，只开启脚本里列出的解码器，不加 `--enable-gpl`，
+- 只编 libavcodec、libavutil、libswresample，只开启脚本里列出的解码器和编码器（AC-3），不加 `--enable-gpl`，
   所以是 LGPL-2.1-or-later。
 - 升级 FFmpeg：下载新的源码包，用发布密钥核对签名，再改脚本里的版本和 SHA-256。
   许可证页 FFmpeg 一项的说明里也写着版本号，要一起改（见 [LICENSES.md](../../feature/settings/LICENSES.md)）。
@@ -29,7 +29,7 @@
 | `consumer-rules.pro` | `proguard-rules.txt` |
 
 `src/main/cpp/CMakeLists.txt` 是照着原来的 `src/main/jni/CMakeLists.txt` 改写的：FFmpeg 的位置由 Gradle 传入，
-不导出 FFmpeg 的符号，并且把下面 Koi 自己的视频代码一起编进 `libffmpegJNI.so`。
+不导出 FFmpeg 的符号，并且把下面 Koi 自己的视频和 AC-3 编码代码一起编进 `libffmpegJNI.so`。
 
 Media3 不在 Maven 上发布这个模块，只给源码，要自己编 FFmpeg，所以收进了 Koi。
 包名保持 `androidx.media3.decoder.ffmpeg` 不变，因为 `ffmpeg_jni.cc` 按这个类名注册原生方法。
@@ -52,3 +52,9 @@ Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Ko
 
 它们用到 Media3 的 `DecoderVideoRenderer`、`VideoFrameReleaseHelper` 等接口，升级 Media3 时要对照这些类的变化，
 尤其是 `DecoderVideoRenderer` 交出帧的时机（1.11.1 是离上屏 30 毫秒，`FfmpegVideoRenderer` 按这个数提前交帧）。
+
+## Koi 自己的 AC-3 编码
+
+也是 Koi 的代码（GPL-3.0-or-later）：`src/main/cpp/koi_ac3_encoder.cc` 和 `src/main/kotlin/…/Ac3Encoder.kt`，
+调用 FFmpeg 的 AC-3 编码器，把多声道 PCM 编成 48 kHz、640 kbps 的 5.1，给只支持杜比数字的功放用。
+什么时候编、怎样接到音频输出上，见 player:engine 的 `DolbyDigitalOutput.kt`。

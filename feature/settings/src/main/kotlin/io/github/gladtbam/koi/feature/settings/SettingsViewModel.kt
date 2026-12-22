@@ -63,6 +63,7 @@ data class SettingsUiState(
     val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
+    val dolbyDigitalOutput: Boolean = PlaybackSettings().dolbyDigitalOutput,
     val dialogueBoost: DialogueBoost = PlaybackSettings().dialogueBoost,
     val languages: LanguagePreference = PlaybackSettings().languages,
     /** 开始播放时用的画质。 */
@@ -154,6 +155,7 @@ class SettingsViewModel @Inject constructor(
             autoPlayNext = settings.autoPlayNext,
             skipPreferences = settings.skipPreferences,
             nightMode = settings.nightMode,
+            dolbyDigitalOutput = settings.dolbyDigitalOutput,
             dialogueBoost = settings.dialogueBoost,
             languages = settings.languages,
             defaultQuality = settings.defaultQuality,
@@ -222,6 +224,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDialogueBoost(level: DialogueBoost) {
         viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
+    }
+
+    fun setDolbyDigitalOutput(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setDolbyDigitalOutput(enabled) }
     }
 
     fun setNightMode(enabled: Boolean) {

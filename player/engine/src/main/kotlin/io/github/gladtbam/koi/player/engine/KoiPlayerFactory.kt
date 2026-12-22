@@ -162,6 +162,7 @@ class KoiPlayerFactory(
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
      * [substituteRules] 是用户在设置里选的缺字体替代规则。
      * [convertHdr] 为 true 时让解码器把 HDR 转成 SDR 输出，见 [HdrOutput.SDR_ON_DEVICE]。
+     * [dolbyDigital] 为 true 时把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      */
     fun create(
@@ -172,6 +173,7 @@ class KoiPlayerFactory(
         serverId: String? = null,
         substituteRules: SubstituteRules = SubstituteRules(),
         convertHdr: Boolean = false,
+        dolbyDigital: Boolean = false,
         preloaded: PreloadedVideo? = null,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
@@ -190,9 +192,8 @@ class KoiPlayerFactory(
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
-        val dialogueBoost = DialogueBoostAudioProcessor()
-        val nightMode = NightModeAudioProcessor()
-        val volumeBoost = VolumeBoostAudioProcessor()
+        val audioEffects = AudioEffects()
+        val dolbyDigitalOutput = DolbyDigitalOutput(enabled = dolbyDigital)
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
 
@@ -203,9 +204,8 @@ class KoiPlayerFactory(
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
             passthroughAllowed = { speedControl.passthroughAllowed },
-            dialogueBoost = dialogueBoost,
-            nightMode = nightMode,
-            volumeBoost = volumeBoost,
+            effects = audioEffects,
+            dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
@@ -307,10 +307,9 @@ class KoiPlayerFactory(
             assTracks = assParserFactory,
             cueTimeline = cueTimeline,
             speedControl = speedControl,
-            dialogueBoostProcessor = dialogueBoost,
-            nightModeProcessor = nightMode,
-            volumeBoostProcessor = volumeBoost,
+            audioEffects = audioEffects,
             audioDelay = audioDelay,
+            dolbyDigital = dolbyDigitalOutput,
             hdrConverter = hdrConverter,
             displayHdr = displayHdr,
             reconnecting = networkRecovery.reconnecting,

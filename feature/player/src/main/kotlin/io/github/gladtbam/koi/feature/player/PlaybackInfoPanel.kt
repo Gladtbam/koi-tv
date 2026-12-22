@@ -281,10 +281,10 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             AudioDecoding.Unknown -> s(R.string.player_info_preparing)
         }
         val output = audio.output?.let {
-            if (it.passthrough) {
-                s(R.string.player_info_passthrough_output, it.encoding)
-            } else {
-                listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).dotted()
+            when {
+                it.passthrough -> s(R.string.player_info_passthrough_output, it.encoding)
+                it.reencoded -> s(R.string.player_info_reencoded_output, it.encoding)
+                else -> listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).dotted()
             }
         } ?: s(R.string.player_info_preparing)
         return listOfNotNull(

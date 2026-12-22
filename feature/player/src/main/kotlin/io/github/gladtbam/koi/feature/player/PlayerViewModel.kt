@@ -236,6 +236,9 @@ class PlayerViewModel @AssistedInject constructor(
     /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
     private var nightMode = false
 
+    /** 多声道转成杜比数字输出，下一次建播放器时生效。 */
+    private var dolbyDigital = false
+
     /** 对白增强，和夜间模式一样跟着设置走。 */
     private var dialogueBoost = DialogueBoost.OFF
     private var subtitleLook = SubtitleLook()
@@ -465,6 +468,9 @@ class PlayerViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     init {
+        viewModelScope.launch {
+            playbackSettings.settings.map { it.dolbyDigitalOutput }.distinctUntilChanged().collect { dolbyDigital = it }
+        }
         viewModelScope.launch {
             playbackSettings.settings.map { it.nightMode }.distinctUntilChanged().collect { enabled ->
                 nightMode = enabled
@@ -1690,6 +1696,7 @@ class PlayerViewModel @AssistedInject constructor(
             serverId = session?.server?.id,
             substituteRules = substituteRules,
             convertHdr = convertHdr,
+            dolbyDigital = dolbyDigital,
             preloaded = preloadedVideo,
         )
         preloadedVideo = null

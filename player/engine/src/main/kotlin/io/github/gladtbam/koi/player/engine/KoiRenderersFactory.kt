@@ -23,14 +23,15 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  *    以及本来就是 PCM 的音轨；
  * 2. 其余一律用 FFmpeg 软解。各家芯片的音频解码器表现不一（有的没有杜比授权，有的 FLAC 大帧会出错），
  *    统一用 FFmpeg，各设备的声音一致；
+ *    [dolbyDigital] 打开时，多声道的解码后再编成 AC-3 输出，见 [DolbyDigitalAudioSink]；
  * 3. Koi 的 FFmpeg 只编了常见的几种解码器（见 player/ffmpeg 的 build-ffmpeg.sh），其余格式才用设备自带的解码器。
  *
- * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间。
+ * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间（编成 AC-3 的那个在前）。
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  *
  * 变速播放时 [passthroughAllowed] 为 false，压缩音频不再直通，改用 FFmpeg 解码，见 [KoiPlayback.playbackSpeed]。
  *
- * 解码出来的 PCM 在送去输出前依次经过 [dialogueBoost]（对白增强，只管多声道）和 [nightMode]（夜间模式），关着时不改动声音。
+ * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、音量增强）。
  * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
@@ -42,9 +43,8 @@ internal class KoiRenderersFactory(
     private val subtitleDelay: SubtitleDelay,
     private val secondaryOutput: TextOutput,
     private val passthroughAllowed: () -> Boolean = { true },
-    private val dialogueBoost: DialogueBoostAudioProcessor,
-    private val nightMode: NightModeAudioProcessor,
-    private val volumeBoost: VolumeBoostAudioProcessor,
+    private val effects: AudioEffects,
+    private val dolbyDigital: DolbyDigitalOutput,
     private val audioDelay: AudioDelay = AudioDelay(),
     private val hdrConverter: HdrConverter,
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
@@ -84,7 +84,7 @@ internal class KoiRenderersFactory(
         )
     }
 
-    // 和父类一样建 DefaultAudioSink，再加上对白增强、夜间模式和音画同步
+    // 和父类一样建 DefaultAudioSink，再加上音效处理和音画同步
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
@@ -93,7 +93,7 @@ internal class KoiRenderersFactory(
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-            .setAudioProcessors(arrayOf(dialogueBoost, nightMode, volumeBoost))
+            .setAudioProcessors(effects.pcm.processors.toTypedArray())
             .build(),
         audioDelay,
     )
@@ -123,6 +123,10 @@ internal class KoiRenderersFactory(
             passthroughAllowed,
         )
         out += mediaCodecRenderer(directOnly = true)
+        if (dolbyDigital.enabled) {
+            val encodingSink = DolbyDigitalAudioSink(audioSink, dolbyDigital, passthroughAllowed, effects.dolbyDigital.processors)
+            out += FfmpegAudioRenderer(eventHandler, eventListener, encodingSink)
+        }
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         out += mediaCodecRenderer(directOnly = false)
     }

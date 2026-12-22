@@ -51,6 +51,8 @@ data class PlaybackSettings(
     val nightMode: Boolean = false,
     /** 对白增强，见 [DialogueBoost]。 */
     val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
+    /** 不能直通的多声道音轨编成 AC-3 输出，给只支持杜比数字的功放、回音壁用。设备不支持 AC-3 时不起作用。 */
+    val dolbyDigitalOutput: Boolean = false,
     /**
      * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，
      * 所以不按片子记，对所有视频都用同一个值。
@@ -106,6 +108,8 @@ interface PlaybackSettingsRepository {
     suspend fun setAutoPlayNext(enabled: Boolean)
 
     suspend fun setNightMode(enabled: Boolean)
+
+    suspend fun setDolbyDigitalOutput(enabled: Boolean)
 
     suspend fun setDialogueBoost(level: DialogueBoost)
 
@@ -176,6 +180,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setNightMode(enabled: Boolean) {
         dataStore.updateData { it.copy(nightMode = enabled) }
+    }
+
+    override suspend fun setDolbyDigitalOutput(enabled: Boolean) {
+        dataStore.updateData { it.copy(dolbyDigitalOutput = enabled) }
     }
 
     override suspend fun setDialogueBoost(level: DialogueBoost) {

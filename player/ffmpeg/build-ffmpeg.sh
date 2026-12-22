@@ -4,8 +4,8 @@
 # 用法：build-ffmpeg.sh <NDK 目录> <输出目录> <minSdk> <工作目录>
 # 输出：<输出目录>/<ABI>/{include,lib}
 #
-# 源码从 ffmpeg.org 下载并核对 SHA-256。只开启需要的解码器，按 LGPL 编译（不加 --enable-gpl）。
-# 改动这个文件（版本、解码器、编译选项）会让 Gradle 重新编译 FFmpeg。
+# 源码从 ffmpeg.org 下载并核对 SHA-256。只开启需要的编解码器，按 LGPL 编译（不加 --enable-gpl）。
+# 改动这个文件（版本、编解码器、编译选项）会让 Gradle 重新编译 FFmpeg。
 set -euo pipefail
 
 FFMPEG_VERSION=9.1
@@ -18,6 +18,8 @@ AUDIO_DECODERS=(aac ac3 eac3 dca truehd mlp flac alac opus vorbis mp3)
 # VC-1（蓝光）、MPEG-2（DVD、电视录像）、MPEG-4 Part 2（老的 AVI）是不少盒子没有硬解的格式。
 VIDEO_DECODERS=(h264 vc1 mpeg2video mpeg4)
 DECODERS=("${AUDIO_DECODERS[@]}" "${VIDEO_DECODERS[@]}")
+# 功放只支持杜比数字时，把解出的多声道 PCM 编成 AC-3 输出。
+ENCODERS=(ac3)
 
 ABIS=(armeabi-v7a arm64-v8a)
 
@@ -88,6 +90,9 @@ COMMON=(
 for decoder in "${DECODERS[@]}"; do
     COMMON+=(--enable-decoder="$decoder")
 done
+for encoder in "${ENCODERS[@]}"; do
+    COMMON+=(--enable-encoder="$encoder")
+done
 
 rm -rf "$OUT"
 for abi in "${ABIS[@]}"; do
@@ -129,6 +134,7 @@ done
     echo "FFmpeg $FFMPEG_VERSION"
     echo "audio decoders: ${AUDIO_DECODERS[*]}"
     echo "video decoders: ${VIDEO_DECODERS[*]}"
+    echo "encoders: ${ENCODERS[*]}"
     echo "minSdk: $API"
 } > "$OUT/BUILD_INFO"
 rm -rf "$SRC" "$WORK"/build-*

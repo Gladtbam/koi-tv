@@ -151,6 +151,7 @@
     <string name="player_info_passthrough">直通，由功放或电视解码</string>
     <string name="player_info_no_decoding">无需解码</string>
     <string name="player_info_passthrough_output">%1$s 直通</string>
+    <string name="player_info_reencoded_output">%1$s，由 Koi 编码</string>
     <string name="player_info_mono">单声道</string>
     <string name="player_info_stereo">立体声</string>
     <string name="player_info_channels">%1$d 声道</string>

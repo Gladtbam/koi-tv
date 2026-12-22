@@ -161,6 +161,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(dialogueBoost = level)
     }
 
+    override suspend fun setDolbyDigitalOutput(enabled: Boolean) {
+        state.value = state.value.copy(dolbyDigitalOutput = enabled)
+    }
+
     override suspend fun setNightMode(enabled: Boolean) {
         state.value = state.value.copy(nightMode = enabled)
     }

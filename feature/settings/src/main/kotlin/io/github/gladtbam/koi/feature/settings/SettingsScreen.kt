@@ -160,6 +160,7 @@ fun SettingsScreen(
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
+        onDolbyDigitalOutputChange = viewModel::setDolbyDigitalOutput,
         onDialogueBoostChange = viewModel::setDialogueBoost,
         onSkipPreferencesChange = viewModel::updateSkipPreferences,
         onLanguagesChange = viewModel::setLanguages,
@@ -203,6 +204,7 @@ internal fun SettingsContent(
     onAutoFrameRateChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onDolbyDigitalOutputChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
     onSkipPreferencesChange: ((SkipPreferences) -> SkipPreferences) -> Unit,
     onLanguagesChange: (LanguagePreference) -> Unit,
@@ -446,6 +448,18 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_night_mode)) },
                     supportingContent = { Text(stringResource(R.string.settings_night_mode_detail)) },
                     trailingContent = { Switch(checked = uiState.nightMode, onCheckedChange = null) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onDolbyDigitalOutputChange(!uiState.dolbyDigitalOutput) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "dolbyDigitalOutput"),
+                    headlineContent = { Text(stringResource(R.string.settings_dolby_digital)) },
+                    supportingContent = { Text(stringResource(R.string.settings_dolby_digital_detail)) },
+                    trailingContent = { Switch(checked = uiState.dolbyDigitalOutput, onCheckedChange = null) },
                 )
             }
             item {
@@ -979,6 +993,7 @@ private fun SettingsPreview() {
             onAutoFrameRateChange = {},
             onAutoPlayNextChange = {},
             onNightModeChange = {},
+            onDolbyDigitalOutputChange = {},
             onDialogueBoostChange = {},
             onSkipPreferencesChange = {},
             onLanguagesChange = {},

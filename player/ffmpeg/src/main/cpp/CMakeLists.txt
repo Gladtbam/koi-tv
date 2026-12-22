@@ -1,4 +1,4 @@
-# 把 build-ffmpeg.sh 编出的 FFmpeg 静态库、Media3 的 JNI 胶水代码（音频）和 Koi 的视频解码代码
+# 把 build-ffmpeg.sh 编出的 FFmpeg 静态库、Media3 的 JNI 胶水代码（音频）和 Koi 的视频解码、AC-3 编码代码
 # 链接成 libffmpegJNI.so。
 # 改写自 Media3 1.11.1 libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt（Apache-2.0）。
 cmake_minimum_required(VERSION 3.21.0 FATAL_ERROR)
@@ -23,7 +23,7 @@ endforeach()
 
 find_library(android_log_lib log)
 
-add_library(ffmpegJNI SHARED ffmpeg_jni.cc koi_ffmpeg_video.cc)
+add_library(ffmpegJNI SHARED ffmpeg_jni.cc koi_ac3_encoder.cc koi_ffmpeg_video.cc)
 # 每帧都要把高位深画面转成 8 位，调试版也要优化，不然就跟不上
 set_source_files_properties(koi_ffmpeg_video.cc PROPERTIES COMPILE_OPTIONS "-O3")
 target_include_directories(ffmpegJNI PRIVATE "${ffmpeg_abi_dir}/include")

@@ -72,8 +72,16 @@ data class AudioDiagnostics(
     val output: AudioOutput?,
 )
 
-/** [encoding] 是 PCM 的位深或直通的编码名。 */
-data class AudioOutput(val passthrough: Boolean, val encoding: String, val sampleRate: Int, val channels: Int)
+/** [encoding] 是 PCM 的位深或压缩音频的编码名。 */
+data class AudioOutput(
+    /** 片子里的压缩音频原样输出。 */
+    val passthrough: Boolean,
+    /** Koi 解码后又编成 [encoding] 输出，见 [DolbyDigitalAudioSink]。 */
+    val reencoded: Boolean,
+    val encoding: String,
+    val sampleRate: Int,
+    val channels: Int,
+)
 
 enum class SubtitleRenderer {
     /** Koi 的字幕层用 libass 渲染（ASS）。 */
@@ -104,6 +112,7 @@ class PlaybackDiagnostics internal constructor(
     private val overlayStats: OverlayFrameStats,
     private val fontLog: AssFontLog?,
     private val deviceTier: DeviceTier,
+    private val dolbyDigital: DolbyDigitalOutput,
     private val hdrConverter: HdrConverter,
     private val displayHdr: DisplayHdr,
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
@@ -198,7 +207,8 @@ class PlaybackDiagnostics internal constructor(
     private fun audio(format: Format): AudioDiagnostics {
         val output = audioOutput?.let {
             AudioOutput(
-                passthrough = !Util.isEncodingLinearPcm(it.encoding),
+                passthrough = !Util.isEncodingLinearPcm(it.encoding) && !dolbyDigital.active,
+                reencoded = dolbyDigital.active,
                 encoding = MediaLabels.audioEncoding(it.encoding),
                 sampleRate = it.sampleRate,
                 channels = Integer.bitCount(it.channelConfig),

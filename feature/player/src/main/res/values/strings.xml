@@ -154,6 +154,7 @@
     <string name="player_info_passthrough">Passthrough, decoded by the receiver or TV</string>
     <string name="player_info_no_decoding">No decoding</string>
     <string name="player_info_passthrough_output">%1$s passthrough</string>
+    <string name="player_info_reencoded_output">%1$s, encoded by Koi</string>
     <string name="player_info_mono">Mono</string>
     <string name="player_info_stereo">Stereo</string>
     <string name="player_info_channels">%1$d ch</string>

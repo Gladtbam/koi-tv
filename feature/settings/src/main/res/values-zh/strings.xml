@@ -57,6 +57,8 @@
     <string name="settings_dialogue_boost_detail">5.1、7.1 声道的音轨在电视喇叭上对白偏小时，抬高对白所在的中置声道。对立体声音轨和直接交给功放的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜间模式</string>
     <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
+    <string name="settings_dolby_digital">多声道转为杜比数字</string>
+    <string name="settings_dolby_digital_detail">功放或回音壁只支持杜比数字（AC-3）时打开，5.1、7.1 的 AAC、FLAC 等音轨会转换后输出。设备不支持杜比数字时不起作用</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_hdr_video">HDR 视频</string>
     <string name="settings_hdr_video_detail">由系统把 HDR 转为 SDR 时，部分设备画面发灰，可以改为在本机或服务器上转换。解码器无法转换时交给服务器，账号没有视频转码权限则原样播放</string>
