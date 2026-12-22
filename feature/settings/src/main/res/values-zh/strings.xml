@@ -396,7 +396,7 @@
     <string name="settings_home_layout">首页和侧栏</string>
     <string name="settings_home_layout_detail">调整首页各行的顺序，隐藏不用的行和媒体库</string>
     <string name="home_layout_title">首页和侧栏</string>
-    <string name="home_layout_intro">调整首页显示哪些行、按什么顺序，以及侧栏里显示哪些媒体库。只对当前账号有效。</string>
+    <string name="home_layout_intro">调整首页显示哪些行、按什么顺序，以及侧栏里显示哪些媒体库。要多加一行，打开合集或同类作品页，按“加到首页”。只对当前账号有效。</string>
     <string name="home_layout_rows">首页</string>
     <string name="home_layout_sidebar">侧栏里的媒体库</string>
     <string name="home_layout_row_continue_watching">继续观看</string>
@@ -412,6 +412,7 @@
     <string name="home_layout_action_down">下移</string>
     <string name="home_layout_action_top">移到最上面</string>
     <string name="home_layout_action_bottom">移到最下面</string>
+    <string name="home_layout_action_remove">从首页移除</string>
     <string name="home_layout_reset">恢复默认</string>
     <string name="home_layout_reset_detail">显示全部行和媒体库，按默认顺序排列</string>
     <string name="home_layout_loading">正在读取媒体库…</string>

@@ -10,6 +10,7 @@
     <string name="home_row_next_up">Next up</string>
     <string name="home_row_favorites">Favorites</string>
     <string name="home_row_latest">Recently added · %1$s</string>
+    <string name="home_row_more">See all</string>
 
     <!-- States -->
     <string name="home_empty">There are no libraries you can access on this server yet.</string>

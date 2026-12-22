@@ -104,6 +104,7 @@ internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
     val onItemMenu: (MediaItem) -> Unit,
     val onOpenUpcoming: () -> Unit,
+    val onToggleHomeRow: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectFilter: (BrowseFilter) -> Unit,
     val onLoadFilterOptions: () -> Unit,
@@ -121,6 +122,7 @@ internal class LibraryActions(
  * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。[facet] 不为 null 时只列这一类。
+ * [canAddToHome] 为 true 时可以把这一页加到首页：媒体库本身在侧栏里，不用再加。
  */
 @Composable
 fun LibraryScreen(
@@ -133,17 +135,20 @@ fun LibraryScreen(
     onOpenUpcoming: () -> Unit,
     modifier: Modifier = Modifier,
     facet: TitleFacet? = null,
+    canAddToHome: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
         creationCallback = { factory -> factory.create(parentId, kind, facet) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming) {
+    val onHome by viewModel.onHome.collectAsStateWithLifecycle()
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, title, landscape) {
         LibraryActions(
             onItemClick = onItemClick,
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
+            onToggleHomeRow = { viewModel.toggleHomeRow(title, landscape) },
             onSelectSort = viewModel::selectSort,
             onSelectFilter = viewModel::selectFilter,
             onLoadFilterOptions = viewModel::loadFilterOptions,
@@ -164,6 +169,7 @@ fun LibraryScreen(
         actions = actions,
         modifier = modifier,
         posterSize = posterSize,
+        onHome = onHome.takeIf { canAddToHome },
     )
 }
 
@@ -176,6 +182,8 @@ internal fun LibraryScreenContent(
     actions: LibraryActions,
     modifier: Modifier = Modifier,
     posterSize: PosterSize = PosterSize.MEDIUM,
+    /** 这一页在不在首页上；null 表示不能加到首页，没有这个按钮。 */
+    onHome: Boolean? = null,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -242,6 +250,8 @@ internal fun LibraryScreenContent(
                     focusMemory = focusMemory,
                     filterChipFocus = filterChipFocus,
                     onOpenUpcoming = actions.onOpenUpcoming,
+                    onHome = onHome,
+                    onToggleHomeRow = actions.onToggleHomeRow,
                     onSelectSort = actions.onSelectSort,
                     onOpenFilter = {
                         filterOpen = true
@@ -320,6 +330,8 @@ private fun LibraryHeader(
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
     onOpenUpcoming: () -> Unit,
+    onHome: Boolean?,
+    onToggleHomeRow: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
     onOpenFilter: () -> Unit,
 ) {
@@ -362,6 +374,13 @@ private fun LibraryHeader(
                     onClick = onOpenUpcoming,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
                 ) { Text(stringResource(R.string.library_upcoming)) }
+            }
+            if (onHome != null) {
+                FilterChip(
+                    selected = onHome,
+                    onClick = onToggleHomeRow,
+                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row"),
+                ) { Text(stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)) }
             }
             var sortOpen by remember { mutableStateOf(false) }
             FilterChip(
@@ -665,6 +684,7 @@ private fun LibraryPreview() {
                 onItemClick = {},
                 onItemMenu = {},
                 onOpenUpcoming = {},
+            onToggleHomeRow = {},
                 onSelectSort = {},
                 onSelectFilter = {},
                 onLoadFilterOptions = {},

@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -49,6 +50,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
+import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
 import io.github.gladtbam.koi.core.ui.PosterWidth
@@ -72,6 +74,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun HomeScreen(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onOpenRow: (CustomHomeRow) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -80,6 +83,7 @@ fun HomeScreen(
         uiState = uiState,
         onItemClick = onItemClick,
         onItemMenu = onItemMenu,
+        onOpenRow = onOpenRow,
         onRetry = viewModel::refresh,
         onLogout = viewModel::logout,
         modifier = modifier,
@@ -91,6 +95,7 @@ internal fun HomeScreenContent(
     uiState: HomeUiState,
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onOpenRow: (CustomHomeRow) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
@@ -114,6 +119,7 @@ internal fun HomeScreenContent(
                 rows = content.rows,
                 onItemClick = onItemClick,
                 onItemMenu = onItemMenu,
+                onOpenRow = onOpenRow,
             )
         }
     }
@@ -125,6 +131,7 @@ private fun HomeRows(
     rows: List<HomeRow>,
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onOpenRow: (CustomHomeRow) -> Unit,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -134,7 +141,8 @@ private fun HomeRows(
         // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
         val remembered = focusMemory.restoreKey
         val gone = remembered != null && rows.none { row ->
-            row is HomeRow.Items && row.items.any { "${row.key}/${it.id}" == remembered }
+            row is HomeRow.Items &&
+                (row.items.any { "${row.key}/${it.id}" == remembered } || (row.more != null && "${row.key}/$MORE_KEY" == remembered))
         }
         if (gone) {
             listState.scrollBackTo(0, 0)
@@ -203,6 +211,18 @@ private fun HomeRows(
                                     ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
                             }
                         }
+                        row.more?.let { more ->
+                            item(key = MORE_KEY) {
+                                MoreCard(
+                                    text = stringResource(R.string.home_row_more),
+                                    landscape = row.style == CardStyle.THUMB,
+                                    onClick = { onOpenRow(more) },
+                                    modifier = Modifier
+                                        .restorableFocus(memory = focusMemory, key = "${row.key}/$MORE_KEY")
+                                        .onFocusChanged { if (it.isFocused) focusedCard = null },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -211,6 +231,9 @@ private fun HomeRows(
 }
 
 private const val HEADER_KEY = "header"
+
+/** 一行最后“查看全部”那张卡片的 key，不会和条目 ID 重复。 */
+private const val MORE_KEY = "more"
 
 /** 焦点所在的卡片：在哪一行、第几张。 */
 internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemId: String, val itemIndex: Int) {
@@ -338,6 +361,7 @@ private fun RowTitle.text(): String = when (this) {
     RowTitle.NextUp -> stringResource(R.string.home_row_next_up)
     RowTitle.Favorites -> stringResource(R.string.home_row_favorites)
     is RowTitle.Latest -> stringResource(R.string.home_row_latest, libraryName)
+    is RowTitle.Custom -> name
 }
 
 private fun logoutLabel(loggingOut: Boolean): Int =
@@ -371,6 +395,7 @@ private fun HomePreview() {
             ),
             onItemClick = {},
             onItemMenu = { _, _ -> },
+            onOpenRow = {},
             onRetry = {},
             onLogout = {},
         )

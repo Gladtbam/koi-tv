@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -106,7 +107,14 @@ class FakeMediaLibraryService : MediaLibraryService {
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
-    ): ServerResult<ItemPage> = error("首页用不到")
+    ): ServerResult<ItemPage> {
+        browsed += Triple(parentId, sort, filter)
+        return pages[parentId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+    }
+
+    /** 自己加的行：每个合集（同类的是空字符串）里的内容，和请求过的。 */
+    val pages = mutableMapOf<String, ServerResult<ItemPage>>()
+    val browsed = mutableListOf<Triple<String, BrowseSort, BrowseFilter>>()
 
     override suspend fun browseNames(
         session: Session,

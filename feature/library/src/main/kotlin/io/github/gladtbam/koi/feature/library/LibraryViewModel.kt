@@ -6,6 +6,9 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -23,11 +26,17 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -101,6 +110,7 @@ class LibraryViewModel @AssistedInject constructor(
     private val libraryService: MediaLibraryService,
     playbackEvents: PlaybackEvents,
     private val jumpIndexBuilder: JumpIndexBuilder,
+    private val homeLayouts: HomeLayoutRepository,
     posterSizeSetting: PosterSizeSetting,
 ) : ViewModel() {
 
@@ -114,6 +124,14 @@ class LibraryViewModel @AssistedInject constructor(
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
+
+    /** 这一页在不在首页上，见 [toggleHomeRow]。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val onHome: StateFlow<Boolean> = sessionRepository.activeSession
+        .flatMapLatest { session ->
+            if (session == null) flowOf(false) else homeLayouts.layout(session.key).map { it.hasCustomRow(HomeRowKeys.custom(parentId, facet)) }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** 同一时间只读一段内容：换排序、换筛选或跳转会取消正在读的那一页。 */
     private var loadJob: Job? = null
@@ -133,6 +151,15 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     fun retry() = load()
+
+    /** 把这一页加到首页成为一行，或者从首页去掉。[title] 是行的标题；选的排序和筛选不带过去。 */
+    fun toggleHomeRow(title: String, landscape: Boolean) {
+        viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            val row = CustomHomeRow(parentId, title, kind, landscape, facet)
+            homeLayouts.update(session.key) { if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row) }
+        }
+    }
 
     fun selectSort(sort: BrowseSort) {
         if (sort == _uiState.value.sort) return

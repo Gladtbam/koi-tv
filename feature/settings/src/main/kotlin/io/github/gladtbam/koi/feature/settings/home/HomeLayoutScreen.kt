@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,6 +41,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
@@ -75,7 +78,16 @@ internal fun HomeLayoutContent(
     var editing by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val order = (state as? HomeLayoutUiState.Ready)?.rows?.map { it.key }
+    var focusAfterRemoval by remember { mutableStateOf<String?>(null) }
+    val removalFocus = remember { FocusRequester() }
     LaunchedEffect(order) {
+        if (focusAfterRemoval != null) {
+            // 移除后面板跟着收起，等这一帧排好版再放焦点
+            withFrameNanos { }
+            removalFocus.tryRequestFocus()
+            focusAfterRemoval = null
+            return@LaunchedEffect
+        }
         // 移动后列表按原来第一个看得见的行保持位置，移动的那一行可能被挡住：让它完整露出来，
         // 移到最上面时连“首页”标题一起露出来
         val key = editing ?: return@LaunchedEffect
@@ -139,6 +151,7 @@ internal fun HomeLayoutContent(
                         onEdit = { editing = it },
                         onLibraryShownChange = onLibraryShownChange,
                         onReset = onReset,
+                        rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
                     )
                 }
             }
@@ -151,10 +164,14 @@ internal fun HomeLayoutContent(
         val row = ready.rows[editingIndex]
         ChoicePanel(
             title = rowName(row),
-            options = HomeRowAction.entries,
+            options = row.actions,
             isSelected = { false },
             label = { actionLabel(it, row.shown) },
-            onSelect = { onRowAction(row.key, it) },
+            onSelect = {
+                // 这一行没了以后，焦点交给顶上它位置的那一行
+                if (it == HomeRowAction.REMOVE) focusAfterRemoval = (ready.rows.getOrNull(editingIndex + 1) ?: ready.rows[editingIndex - 1]).key
+                onRowAction(row.key, it)
+            },
             onDismiss = { editing = null },
             description = joinWithDot(
                 listOf(
@@ -176,13 +193,15 @@ private fun LazyListScope.readyItems(
     onEdit: (String) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
     onReset: () -> Unit,
+    rowModifier: (key: String) -> Modifier,
 ) {
     item(key = "rows-title") { SectionTitle(stringResource(R.string.home_layout_rows)) }
     items(state.rows, key = { "row/" + it.key }) { row ->
         ListItem(
             selected = false,
             onClick = { onEdit(row.key) },
-            modifier = Modifier.restorableFocus(focusMemory, key = "row/" + row.key, isDefault = row == state.rows.first()),
+            modifier = rowModifier(row.key)
+                .restorableFocus(focusMemory, key = "row/" + row.key, isDefault = row == state.rows.first()),
             headlineContent = { Text(rowName(row)) },
             trailingContent = {
                 Text(stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden))
@@ -220,7 +239,8 @@ private fun rowName(row: HomeRowItem): String = when (row.kind) {
     HomeRowKind.CONTINUE_WATCHING -> stringResource(R.string.home_layout_row_continue_watching)
     HomeRowKind.NEXT_UP -> stringResource(R.string.home_layout_row_next_up)
     HomeRowKind.FAVORITES -> stringResource(R.string.home_layout_row_favorites)
-    HomeRowKind.LATEST -> stringResource(R.string.home_layout_row_latest, row.libraryName.orEmpty())
+    HomeRowKind.LATEST -> stringResource(R.string.home_layout_row_latest, row.name.orEmpty())
+    HomeRowKind.CUSTOM -> row.name.orEmpty()
 }
 
 @Composable
@@ -231,6 +251,7 @@ private fun actionLabel(action: HomeRowAction, shown: Boolean): String = stringR
         HomeRowAction.MOVE_DOWN -> R.string.home_layout_action_down
         HomeRowAction.MOVE_TOP -> R.string.home_layout_action_top
         HomeRowAction.MOVE_BOTTOM -> R.string.home_layout_action_bottom
+        HomeRowAction.REMOVE -> R.string.home_layout_action_remove
     },
 )
 
@@ -245,6 +266,7 @@ private fun HomeLayoutPreview() {
                     HomeRowItem("next-up", HomeRowKind.NEXT_UP, shown = false),
                     HomeRowItem("favorites", HomeRowKind.FAVORITES),
                     HomeRowItem("latest-1", HomeRowKind.LATEST, "动画"),
+                    HomeRowItem("custom-genre-1", HomeRowKind.CUSTOM, "悬疑"),
                 ),
                 libraries = listOf(
                     SidebarLibraryItem("1", "动画", shown = true),

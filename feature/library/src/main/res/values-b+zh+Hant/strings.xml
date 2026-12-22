@@ -46,6 +46,9 @@
     <string name="library_load_more_failed">後續內容載入失敗。</string>
     <string name="library_load_earlier_failed">前面的內容載入失敗。</string>
     <string name="library_upcoming">播出日曆</string>
+    <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
+    <string name="library_add_to_home">加到首頁</string>
+    <string name="library_on_home">已加到首頁</string>
     <string name="library_upcoming_today">今天</string>
     <string name="library_upcoming_tomorrow">明天</string>
     <string name="library_upcoming_available">已入庫</string>

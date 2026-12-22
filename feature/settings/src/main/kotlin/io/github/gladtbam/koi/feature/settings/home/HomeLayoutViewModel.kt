@@ -31,18 +31,21 @@ import kotlinx.coroutines.launch
 internal data class HomeRowItem(
     val key: String,
     val kind: HomeRowKind,
-    /** [HomeRowKind.LATEST] 时是哪个媒体库。 */
-    val libraryName: String? = null,
+    /** [HomeRowKind.LATEST] 时是媒体库的名称，[HomeRowKind.CUSTOM] 时是这一行的标题。 */
+    val name: String? = null,
     val shown: Boolean = true,
 )
 
-internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, LATEST }
+internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, LATEST, CUSTOM }
 
 /** 左侧导航里的一个媒体库。 */
 internal data class SidebarLibraryItem(val id: String, val name: String, val shown: Boolean)
 
-/** 在设置里对首页一行能做的事。 */
-internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM }
+/** 在设置里对首页一行能做的事。[REMOVE] 只有自己加的行才有。 */
+internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, REMOVE }
+
+internal val HomeRowItem.actions: List<HomeRowAction>
+    get() = if (kind == HomeRowKind.CUSTOM) HomeRowAction.entries else HomeRowAction.entries - HomeRowAction.REMOVE
 
 internal sealed interface HomeLayoutUiState {
     data object Loading : HomeLayoutUiState
@@ -101,6 +104,7 @@ class HomeLayoutViewModel @Inject constructor(
                 HomeRowAction.MOVE_DOWN -> layout.withRowMoved(key, ready.defaultKeys, index + 1)
                 HomeRowAction.MOVE_TOP -> layout.withRowMoved(key, ready.defaultKeys, 0)
                 HomeRowAction.MOVE_BOTTOM -> layout.withRowMoved(key, ready.defaultKeys, Int.MAX_VALUE)
+                HomeRowAction.REMOVE -> layout.withoutCustomRow(key)
             }
         }
     }
@@ -110,10 +114,10 @@ class HomeLayoutViewModel @Inject constructor(
         update(ready.accountKey) { it.withLibraryShown(id, shown) }
     }
 
-    /** 首页和侧栏都恢复默认。 */
+    /** 首页和侧栏都恢复默认，自己加的行留着。 */
     fun reset() {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
-        update(ready.accountKey) { HomeLayout() }
+        update(ready.accountKey) { it.reset() }
     }
 
     fun retry() = reloads.update { it + 1 }
@@ -123,15 +127,17 @@ class HomeLayoutViewModel @Inject constructor(
     }
 
     private fun ready(accountKey: String, libraries: List<MediaLibrary>, layout: HomeLayout): HomeLayoutUiState.Ready {
-        val defaultKeys = HomeRowKeys.defaults(libraries)
-        val latest = libraries.associateBy { HomeRowKeys.latest(it.id) }
+        val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
+        val latest = libraries.associate { HomeRowKeys.latest(it.id) to it.name }
+        val custom = layout.customRows.associate { it.key to it.name }
         val rows = layout.order(defaultKeys).map { key ->
             val shown = layout.isRowShown(key)
             when (key) {
                 HomeRowKeys.CONTINUE_WATCHING -> HomeRowItem(key, HomeRowKind.CONTINUE_WATCHING, shown = shown)
                 HomeRowKeys.NEXT_UP -> HomeRowItem(key, HomeRowKind.NEXT_UP, shown = shown)
                 HomeRowKeys.FAVORITES -> HomeRowItem(key, HomeRowKind.FAVORITES, shown = shown)
-                else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key).name, shown)
+                in custom -> HomeRowItem(key, HomeRowKind.CUSTOM, custom.getValue(key), shown)
+                else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key), shown)
             }
         }
         val sidebar = libraries.filter { it.type.browseKind != null }.map {

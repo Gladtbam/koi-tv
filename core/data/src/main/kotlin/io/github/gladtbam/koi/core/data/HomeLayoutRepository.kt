@@ -2,7 +2,11 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -32,6 +36,8 @@ data class HomeLayout(
     val hiddenRows: Set<String> = emptySet(),
     /** 左侧导航里不显示的媒体库 id。 */
     val hiddenLibraries: Set<String> = emptySet(),
+    /** 自己加到首页的行，按加入的先后。 */
+    val customRows: List<CustomHomeRow> = emptyList(),
 ) {
 
     /** 把默认顺序的 [defaultKeys] 按这个布局排好，不显示的行也在里面。 */
@@ -58,10 +64,44 @@ data class HomeLayout(
         return copy(rowOrder = current)
     }
 
+    /** 首页上有没有 [key] 这个自己加的行；加了又设成不显示的不算。 */
+    fun hasCustomRow(key: String): Boolean = customRows.any { it.key == key } && isRowShown(key)
+
+    /** 加上 [row]，排在最后；已经加过的只是重新显示。 */
+    fun withCustomRow(row: CustomHomeRow): HomeLayout =
+        copy(customRows = customRows.filter { it.key != row.key } + row).withRowShown(row.key, true)
+
+    /** 去掉自己加的行，它的顺序和显示设置也不留。 */
+    fun withoutCustomRow(key: String): HomeLayout =
+        copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
+
+    /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行留着。 */
+    fun reset(): HomeLayout = HomeLayout(customRows = customRows)
+
     fun isLibraryShown(id: String): Boolean = id !in hiddenLibraries
 
     fun withLibraryShown(id: String, shown: Boolean): HomeLayout =
         copy(hiddenLibraries = if (shown) hiddenLibraries - id else hiddenLibraries + id)
+}
+
+/**
+ * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上的一类（[facet]），或者合集、文件夹 [parentId] 里的内容。
+ * 各项的意思和媒体库页的一样，[name] 是加入时的标题。
+ */
+@Serializable
+data class CustomHomeRow(
+    val parentId: String,
+    val name: String,
+    val kind: BrowseKind,
+    val landscape: Boolean = false,
+    val facet: TitleFacet? = null,
+) {
+    val key: String get() = HomeRowKeys.custom(parentId, facet)
+
+    /** 同一类的作品会越来越多，最近添加的在前；合集和文件夹按名称，和打开它时一样。 */
+    val sort: BrowseSort get() = if (facet != null) BrowseSort.DATE_ADDED else BrowseSort.NAME
+
+    val filter: BrowseFilter get() = facet?.narrow(BrowseFilter()) ?: BrowseFilter()
 }
 
 /** 首页各行的键，首页和设置共用。 */
@@ -70,13 +110,20 @@ object HomeRowKeys {
     const val NEXT_UP = "next-up"
     const val FAVORITES = "favorites"
     private const val LATEST_PREFIX = "latest-"
+    private const val CUSTOM_PREFIX = "custom-"
 
     /** [libraryId] 这个库最近添加的内容。 */
     fun latest(libraryId: String): String = LATEST_PREFIX + libraryId
 
-    /** 默认顺序：继续观看、接下来、收藏，然后按服务器的顺序列出每个视频库最近添加的内容。 */
-    fun defaults(libraries: List<MediaLibrary>): List<String> =
-        listOf(CONTINUE_WATCHING, NEXT_UP, FAVORITES) + libraries.filter { it.type.isVideo }.map { latest(it.id) }
+    /** 自己加的行，见 [CustomHomeRow]。 */
+    fun custom(parentId: String, facet: TitleFacet?): String =
+        CUSTOM_PREFIX + (facet?.let { "${it.kind.name.lowercase()}-${it.id}" } ?: parentId)
+
+    /** 默认顺序：继续观看、接下来、收藏，然后按服务器的顺序列出每个视频库最近添加的内容，最后是自己加的行。 */
+    fun defaults(libraries: List<MediaLibrary>, customRows: List<CustomHomeRow>): List<String> =
+        listOf(CONTINUE_WATCHING, NEXT_UP, FAVORITES) +
+            libraries.filter { it.type.isVideo }.map { latest(it.id) } +
+            customRows.map { it.key }
 }
 
 @Serializable

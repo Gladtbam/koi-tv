@@ -1,11 +1,17 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -72,6 +78,30 @@ class HomeViewModelTest {
         assertEquals(listOf("latest-shows", "resume"), viewModel.rows().map { it.key })
         assertEquals(listOf(shows.id), service.latestRequested)
         assertEquals(0, service.favoritesRequested)
+    }
+
+    @Test
+    fun `自己加的行，没列完时可以查看全部，读不到的不显示`() = runTest {
+        val mystery = CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
+        val gone = CustomHomeRow("gone", "删掉的合集", BrowseKind.FOLDER)
+        service.pages[""] = ServerResult.Success(ItemPage(listOf(item("s1", MediaType.SERIES)), totalCount = 30))
+        service.pages["box"] = ServerResult.Success(ItemPage(listOf(item("m1"), item("song", MediaType.OTHER)), totalCount = 2))
+        homeLayouts.update(testSession.key) {
+            it.withCustomRow(mystery).withCustomRow(series).withCustomRow(gone)
+        }
+
+        val rows = viewModel().rows()
+
+        assertEquals(
+            listOf(
+                HomeRow.Items("custom-genre-7", RowTitle.Custom("悬疑"), CardStyle.POSTER, listOf(item("s1", MediaType.SERIES)), mystery),
+                HomeRow.Items("custom-box", RowTitle.Custom("变形金刚（系列）"), CardStyle.POSTER, listOf(item("m1"))),
+            ),
+            rows,
+        )
+        assertEquals(Triple("", BrowseSort.DATE_ADDED, BrowseFilter(genreId = "7")), service.browsed.first())
+        assertEquals(Triple("box", BrowseSort.NAME, BrowseFilter()), service.browsed[1])
     }
 
     @Test

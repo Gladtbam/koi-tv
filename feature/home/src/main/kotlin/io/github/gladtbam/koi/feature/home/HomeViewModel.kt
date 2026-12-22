@@ -3,14 +3,17 @@ package io.github.gladtbam.koi.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -66,8 +69,9 @@ sealed interface HomeRow {
         val title: RowTitle,
         val style: CardStyle,
         val items: List<MediaItem>,
+        /** 自己加的行没列完时是这一行，最后放一张“查看全部”。 */
+        val more: CustomHomeRow? = null,
     ) : HomeRow
-
 }
 
 sealed interface RowTitle {
@@ -75,6 +79,7 @@ sealed interface RowTitle {
     data object NextUp : RowTitle
     data object Favorites : RowTitle
     data class Latest(val libraryName: String) : RowTitle
+    data class Custom(val name: String) : RowTitle
 }
 
 enum class CardStyle {
@@ -86,7 +91,7 @@ enum class CardStyle {
 }
 
 /**
- * 首页按顺序显示：继续观看、接下来、收藏，以及每个视频库最近添加的内容。
+ * 首页按顺序显示：继续观看、接下来、收藏，每个视频库最近添加的内容，以及自己加的行（[CustomHomeRow]）。
  * 顺序和显示哪些行可以在设置里按账号调整（[HomeLayoutRepository]），不显示的行不向服务器要。
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
@@ -115,7 +120,7 @@ class HomeViewModel @Inject constructor(
             // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏时不用重新读，连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch
             homeLayouts.layout(session.key)
-                .map { it.rowOrder to it.hiddenRows }
+                .map { Triple(it.rowOrder, it.hiddenRows, it.customRows) }
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(LAYOUT_SETTLE_MS)
@@ -169,7 +174,7 @@ class HomeViewModel @Inject constructor(
         val layout = homeLayouts.layout(session.key).first()
 
         /** 这一行要显示才向服务器要。 */
-        fun fetchIf(key: String, block: suspend () -> ServerResult<List<MediaItem>>): Deferred<ServerResult<List<MediaItem>>>? =
+        fun <T> fetchIf(key: String, block: suspend () -> ServerResult<T>): Deferred<ServerResult<T>>? =
             if (layout.isRowShown(key)) async { block() } else null
 
         // 和左侧导航共用一次读取
@@ -177,11 +182,15 @@ class HomeViewModel @Inject constructor(
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
         val nextUpCall = fetchIf(HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
+        val customCalls = layout.customRows.mapNotNull { row ->
+            fetchIf(row.key) { libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT) }
+                ?.let { row to it }
+        }
 
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
-                listOfNotNull(resumeCall, nextUpCall, favoritesCall).forEach { it.cancel() }
+                (listOfNotNull(resumeCall, nextUpCall, favoritesCall) + customCalls.map { it.second }).forEach { it.cancel() }
                 return@coroutineScope if (result.error == ServerError.SESSION_EXPIRED) {
                     null
                 } else {
@@ -197,13 +206,14 @@ class HomeViewModel @Inject constructor(
         val nextUp = nextUpCall?.await()
         val favorites = favoritesCall?.await()
         val latest = latestCalls.map { (library, call) -> library to call.await() }
+        val custom = customCalls.map { (row, call) -> row to call.await() }
 
-        val results = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second }
+        val results = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second } + custom.map { it.second }
         if (results.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
             return@coroutineScope null
         }
         if (libraries.isEmpty()) return@coroutineScope HomeContent.Empty
-        val defaultKeys = HomeRowKeys.defaults(libraries)
+        val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
         if (defaultKeys.none(layout::isRowShown)) return@coroutineScope HomeContent.AllRowsHidden
 
         val built = buildMap {
@@ -213,6 +223,7 @@ class HomeViewModel @Inject constructor(
             for ((library, result) in latest) {
                 putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result)
             }
+            for ((row, result) in custom) putCustomRow(row, result)
         }
         val rows = layout.order(defaultKeys).mapNotNull { built[it] }
         when {
@@ -236,6 +247,15 @@ class HomeViewModel @Inject constructor(
         if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items))
     }
 
+    private fun MutableMap<String, HomeRow>.putCustomRow(row: CustomHomeRow, result: ServerResult<ItemPage>) {
+        val page = (result as? ServerResult.Success)?.value ?: return
+        // 文件夹里可能有 Koi 打不开的（音乐、图片）
+        val items = page.items.filter { it.type != MediaType.OTHER }.distinctBy { it.id }
+        if (items.isEmpty()) return
+        val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
+        put(row.key, HomeRow.Items(row.key, RowTitle.Custom(row.name), style, items, row.takeIf { page.totalCount > page.items.size }))
+    }
+
     private val LibraryType.latestStyle: CardStyle
         get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER
 
@@ -246,5 +266,6 @@ class HomeViewModel @Inject constructor(
         const val NEXT_UP_LIMIT = 12
         const val FAVORITES_LIMIT = 24
         const val LATEST_LIMIT = 16
+        const val CUSTOM_LIMIT = 20
     }
 }

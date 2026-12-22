@@ -139,6 +139,26 @@ fun PersonCard(name: String, subtitle: String?, image: ItemImage?, onClick: () -
     }
 }
 
+/** 一行最后打开完整列表的卡片，大小和这一行的其他卡片一样，中间写 [text]。 */
+@Composable
+fun MoreCard(text: String, landscape: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    CardWithCaption(
+        width = if (landscape) ThumbWidth else PosterWidth,
+        height = if (landscape) ThumbHeight else PosterHeight,
+        title = "",
+        subtitle = null,
+        onClick = onClick,
+        modifier = modifier,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.align(Alignment.Center).padding(8.dp),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 /** 图片卡片加下方的标题。只有图片部分可以获得焦点，获得焦点时放大并加描边。 */
 @Composable
 private fun CardWithCaption(

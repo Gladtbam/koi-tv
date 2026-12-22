@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.TitleFacet
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,7 +32,7 @@ class HomeLayoutTest {
             MediaLibrary("m", "音乐", LibraryType.MUSIC, image = null),
             MediaLibrary("b", "电影", LibraryType.MOVIES, image = null),
         )
-        assertEquals(defaults, HomeRowKeys.defaults(libraries))
+        assertEquals(defaults, HomeRowKeys.defaults(libraries, emptyList()))
     }
 
     @Test
@@ -60,6 +62,33 @@ class HomeLayoutTest {
 
         val top = bottom.withRowMoved("latest-b", defaults, -1)
         assertEquals(listOf("latest-b", "resume", "next-up", "latest-a", "favorites"), top.order(defaults))
+    }
+
+    @Test
+    fun `自己加的行排在最后，可以调顺序，去掉后不留设置`() {
+        val mystery = CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
+        val added = HomeLayout().withCustomRow(mystery).withCustomRow(series)
+        val keys = HomeRowKeys.defaults(emptyList(), added.customRows)
+        assertEquals(listOf("resume", "next-up", "favorites", "custom-genre-7", "custom-box"), keys)
+        // 类型和标签的 ID 可能一样，不算同一行
+        assertEquals("custom-tag-7", HomeRowKeys.custom("", TitleFacet(TitleFacet.Kind.TAG, "7", "7")))
+
+        val moved = added.withRowMoved("custom-box", keys, 0).withRowShown("custom-genre-7", false)
+        assertEquals("custom-box", moved.order(keys).first())
+        assertFalse(moved.hasCustomRow("custom-genre-7"))
+        // 设成不显示的再加一次就重新显示，不会变成两行
+        assertTrue(moved.withCustomRow(mystery).hasCustomRow("custom-genre-7"))
+        assertEquals(2, moved.withCustomRow(mystery).customRows.size)
+
+        val removed = moved.withoutCustomRow("custom-box").withoutCustomRow("custom-genre-7")
+        assertEquals(emptyList<CustomHomeRow>(), removed.customRows)
+        assertEquals(emptySet<String>(), removed.hiddenRows)
+        assertFalse("custom-box" in removed.rowOrder)
+
+        // 恢复默认只管顺序和显示，自己加的行还在
+        assertEquals(added, moved.reset().copy(customRows = added.customRows))
+        assertEquals(2, moved.reset().customRows.size)
     }
 
     @Test

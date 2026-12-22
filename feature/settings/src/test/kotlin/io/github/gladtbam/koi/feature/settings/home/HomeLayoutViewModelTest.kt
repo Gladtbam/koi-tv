@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.feature.settings.home
 
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -100,6 +102,23 @@ class HomeLayoutViewModelTest {
 
         viewModel.reset()
         assertEquals(HomeLayout(), layouts.value[xiaoming.key])
+    }
+
+    @Test
+    fun `自己加的行可以移除，恢复默认时留着`() {
+        val row = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
+        layouts.value = mapOf(xiaoming.key to HomeLayout().withCustomRow(row))
+        val viewModel = viewModel()
+        assertEquals(HomeRowItem("custom-box", HomeRowKind.CUSTOM, "变形金刚（系列）"), viewModel.ready().rows.last())
+        assertEquals(HomeRowAction.entries, viewModel.ready().rows.last().actions)
+        assertFalse(HomeRowAction.REMOVE in viewModel.ready().rows.first().actions)
+
+        viewModel.onRowAction("custom-box", HomeRowAction.MOVE_TOP)
+        viewModel.reset()
+        assertEquals("custom-box", viewModel.ready().rows.last().key)
+
+        viewModel.onRowAction("custom-box", HomeRowAction.REMOVE)
+        assertFalse(viewModel.ready().rows.any { it.kind == HomeRowKind.CUSTOM })
     }
 
     @Test

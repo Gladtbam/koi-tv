@@ -1,5 +1,8 @@
 package io.github.gladtbam.koi.feature.library
 
+import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -13,6 +16,7 @@ import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,8 +40,16 @@ class LibraryViewModelTest {
         override fun set(size: PosterSize) = error("测试里用不到")
     }
 
+    /** 存在内存里的首页布局，只有一个账号。 */
+    private val homeLayout = MutableStateFlow(HomeLayout())
+    private val homeLayouts = object : HomeLayoutRepository {
+        override fun layout(accountKey: String) = homeLayout
+
+        override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) = homeLayout.update(transform)
+    }
+
     private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
-        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), posterSize)
+        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, posterSize)
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 
@@ -52,6 +64,21 @@ class LibraryViewModelTest {
         assertEquals(60, content.items.size)
         assertEquals(150, content.totalCount)
         assertTrue(content.hasMore)
+    }
+
+    @Test
+    fun `加到首页成为一行，再按一次去掉`() = runTest {
+        val facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑")
+        val viewModel = viewModel(BrowseKind.ALL_TITLES, facet)
+        assertFalse(viewModel.onHome.value)
+
+        viewModel.toggleHomeRow("悬疑", landscape = false)
+        assertTrue(viewModel.onHome.value)
+        assertEquals(listOf(CustomHomeRow("lib-1", "悬疑", BrowseKind.ALL_TITLES, facet = facet)), homeLayout.value.customRows)
+
+        viewModel.toggleHomeRow("悬疑", landscape = false)
+        assertFalse(viewModel.onHome.value)
+        assertEquals(HomeLayout(), homeLayout.value)
     }
 
     @Test

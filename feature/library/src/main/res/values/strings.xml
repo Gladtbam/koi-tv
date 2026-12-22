@@ -47,6 +47,9 @@
     <string name="library_load_more_failed">Couldn\'t load more items.</string>
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
     <string name="library_upcoming">Upcoming</string>
+    <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
+    <string name="library_add_to_home">Add to home</string>
+    <string name="library_on_home">On home page</string>
     <string name="library_upcoming_today">Today</string>
     <string name="library_upcoming_tomorrow">Tomorrow</string>
     <string name="library_upcoming_available">In library</string>

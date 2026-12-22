@@ -34,6 +34,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlayState
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -136,6 +137,10 @@ private fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonKe
 
 private fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
     openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
+
+/** 首页上自己加的行：打开它的完整列表。 */
+private fun MutableList<NavKey>.openRow(row: CustomHomeRow) =
+    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet))
 
 private fun MutableList<NavKey>.openOnce(key: NavKey) {
     val existing = indexOf(key)
@@ -273,7 +278,11 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
-                    HomeScreen(onItemClick = { backStack.openMediaItem(it) }, onItemMenu = ::openCardMenu)
+                    HomeScreen(
+                        onItemClick = { backStack.openMediaItem(it) },
+                        onItemMenu = ::openCardMenu,
+                        onOpenRow = { backStack.openRow(it) },
+                    )
                 }
             }
             entry<LibraryKey> { key ->
@@ -284,6 +293,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         title = key.name,
                         landscape = key.landscape,
                         facet = key.facet,
+                        canAddToHome = !key.topLevel,
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onItemMenu = { openCardMenu(it) },
                         onOpenUpcoming = { backStack.add(UpcomingKey(key.parentId, key.name)) },

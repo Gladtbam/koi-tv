@@ -9,6 +9,7 @@
     <string name="home_row_next_up">接下来</string>
     <string name="home_row_favorites">收藏</string>
     <string name="home_row_latest">最近添加·%1$s</string>
+    <string name="home_row_more">查看全部</string>
 
     <!-- 状态 -->
     <string name="home_empty">此服务器上没有可访问的媒体库。</string>
