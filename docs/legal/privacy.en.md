@@ -6,7 +6,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 
 ## Data stored on your TV
 
-- The servers you sign in to, your user names, and the access tokens the servers give Koi. Koi does not store passwords.
+- The addresses of the servers you sign in to (including any extra local or remote addresses you add), your user names, and the access tokens the servers give Koi. Koi does not store passwords.
 - Any PIN you set for an account: only a salted hash is stored, never the PIN itself, and it is never sent to the server.
 - Playback settings, the audio and subtitle tracks and picture size remembered for each series, subtitle timing, remote key settings, and the home and sidebar layout of each account.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.

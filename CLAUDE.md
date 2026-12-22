@@ -19,7 +19,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 - 依赖版本只在 `gradle/libs.versions.toml` 里声明。
 - AGP 9 内置了 Kotlin 支持：不要应用 `org.jetbrains.kotlin.android` 插件，也不要使用 `kotlinOptions`。
 - 页面里不直接写颜色值，用 `KoiTheme` 提供的 ColorScheme 和 `KoiTheme.colors`。
-- 界面文字默认英文（`values/strings.xml`），简体中文是翻译（`values-zh/strings.xml`），两边一起改，规则见 `CONTRIBUTING.md`。
+- 界面文字默认英文（`values/strings.xml`），简体中文（`values-zh/strings.xml`）和繁体中文（`values-b+zh+Hant/strings.xml`，台湾用语）是翻译，三份一起改，规则见 `CONTRIBUTING.md`。
 
 ## 提交
 

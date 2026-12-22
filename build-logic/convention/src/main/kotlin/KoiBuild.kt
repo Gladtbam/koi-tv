@@ -19,8 +19,8 @@ internal object KoiBuild {
     val JAVA_VERSION = JavaVersion.VERSION_17
 
     /**
-     * 界面文字默认是英文（values），中文是翻译（values-zh）。两边不对齐时 Lint 报错：
-     * 英文有、中文没有的，和中文有、英文没有的。
+     * 界面文字默认是英文（values），简体中文（values-zh）和繁体中文（values-b+zh+Hant）是翻译。
+     * 对不齐时 Lint 报错：英文有、翻译没有的，和翻译有、英文没有的。
      */
     val TRANSLATION_CHECKS = setOf("MissingTranslation", "ExtraTranslation")
 }

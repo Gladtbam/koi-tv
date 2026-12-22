@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 單集編號 -->
+    <string name="ui_episode_code">第 %1$d 季第 %2$d 集</string>
+    <string name="ui_episode_number">第 %1$d 集</string>
+    <string name="ui_special_number">特別篇 %1$d</string>
+    <string name="ui_specials">特別篇</string>
+    <string name="ui_joined_with_dot">%1$s·%2$s</string>
+    <string name="ui_played">已看</string>
+
+    <!-- 版本：安裝檔類型和建置 -->
+    <string name="ui_version_32_bit">32 位元</string>
+    <string name="ui_version_64_bit">64 位元</string>
+    <string name="ui_version_universal">通用（%1$s）</string>
+    <string name="ui_version_debug">偵錯版</string>
+
+    <!-- 時長 -->
+    <string name="ui_duration_hours_minutes">%1$d 小時 %2$d 分鐘</string>
+    <string name="ui_duration_hours">%1$d 小時</string>
+    <string name="ui_duration_minutes">%1$d 分鐘</string>
+
+    <!-- 音軌和字幕 -->
+    <string name="ui_track_unknown_language">未知語言</string>
+    <string name="ui_track_default">預設</string>
+    <string name="ui_track_forced">強制</string>
+    <string name="ui_track_external">外掛</string>
+    <string name="ui_track_hearing_impaired">聽障</string>
+    <string name="ui_quality_auto">原始畫質</string>
+    <string name="ui_quality_limit">%1$dp · %2$s Mbps</string>
+
+    <!-- 帳號 PIN -->
+    <string name="ui_pin_title">輸入「%1$s」的 PIN</string>
+    <string name="ui_pin_wrong">PIN 不正確，請重試</string>
+    <string name="ui_pin_delete">刪除</string>
+    <plurals name="ui_pin_entered">
+        <item quantity="other">已輸入 %1$d 位</item>
+    </plurals>
+
+    <!-- 讀取失敗 -->
+    <string name="ui_retry">重試</string>
+    <string name="ui_error_unreachable">無法連線至伺服器。請檢查網路，並確認伺服器正在執行。</string>
+    <string name="ui_error_secure_connection">安全連線失敗：伺服器的 HTTPS 憑證無法驗證。</string>
+    <string name="ui_error_item_not_found">該項目已不在伺服器上。</string>
+    <string name="ui_error_unknown">載入失敗，請稍後重試。</string>
+    <string name="ui_error_transcode_not_allowed">此裝置無法解碼該影片，且伺服器不允許此帳號轉碼。請伺服器管理員在使用者設定中開啟轉碼。</string>
+    <string name="ui_error_transcode_unavailable">此裝置無法解碼該影片，伺服器目前也無法轉碼，請稍後重試。</string>
+    <string name="ui_dialogue_boost_off">關閉</string>
+    <string name="ui_dialogue_boost_low">低</string>
+    <string name="ui_dialogue_boost_medium">中</string>
+    <string name="ui_dialogue_boost_high">高</string>
+    <string name="ui_choice_paging">按左右鍵可快速翻頁</string>
+</resources>

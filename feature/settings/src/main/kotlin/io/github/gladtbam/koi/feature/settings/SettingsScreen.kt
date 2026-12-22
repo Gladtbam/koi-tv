@@ -788,6 +788,7 @@ private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (lang
     AppLanguage.SYSTEM -> R.string.settings_language_system to R.string.settings_language_system_detail
     AppLanguage.ENGLISH -> R.string.settings_language_english to null
     AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_simplified_chinese to null
+    AppLanguage.TRADITIONAL_CHINESE -> R.string.settings_language_traditional_chinese to null
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

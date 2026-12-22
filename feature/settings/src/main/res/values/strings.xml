@@ -28,10 +28,11 @@
     <string name="theme_black">Black</string>
     <string name="theme_black_detail">Pure black background for OLED TVs. On some LCD TVs the darkest parts may lose detail</string>
     <string name="settings_language_system">Follow system</string>
-    <string name="settings_language_system_detail">Simplified Chinese when the system language is Chinese, English otherwise.</string>
+    <string name="settings_language_system_detail">Simplified or Traditional Chinese when the system language is Chinese, English otherwise.</string>
     <!-- 语言名用它自己的文字写，不翻译 -->
     <string name="settings_language_english" translatable="false">English</string>
     <string name="settings_language_simplified_chinese" translatable="false">简体中文</string>
+    <string name="settings_language_traditional_chinese" translatable="false">繁體中文</string>
     <string name="settings_screensaver">Screen saver</string>
     <string name="settings_screensaver_detail">Shows backdrops from your libraries when the TV is idle. Choose Koi under the TV\'s Settings → Device Preferences → Screen saver. Press OK to preview</string>
     <string name="settings_playback">Playback</string>

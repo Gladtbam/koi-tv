@@ -28,7 +28,7 @@
     <string name="theme_black">纯黑</string>
     <string name="theme_black_detail">纯黑背景，适合 OLED 电视；部分液晶电视上最暗的部分可能看不清层次</string>
     <string name="settings_language_system">跟随系统</string>
-    <string name="settings_language_system_detail">系统语言为中文时显示简体中文，其他语言时显示英文。</string>
+    <string name="settings_language_system_detail">系统语言为中文时显示简体或繁体中文，其他语言时显示英文。</string>
     <string name="settings_screensaver">屏保</string>
     <string name="settings_screensaver_detail">电视空闲时轮流显示媒体库里的背景图。在电视的设置 → 设备偏好设置 → 屏保里选择 Koi。按确认键预览</string>
     <string name="settings_playback">播放</string>

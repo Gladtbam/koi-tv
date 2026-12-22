@@ -8,11 +8,12 @@ import android.os.LocaleList
 import android.view.ContextThemeWrapper
 import androidx.core.content.edit
 
-/** 界面语言：跟随系统（系统是中文时显示简体中文，其他语言显示英文），或者固定一种。 */
+/** 界面语言：跟随系统（系统是中文时按地区显示简体或繁体中文，其他语言显示英文），或者固定一种。 */
 enum class AppLanguage(internal val storedValue: String, val languageTag: String?) {
     SYSTEM("system", null),
     ENGLISH("en", "en"),
     SIMPLIFIED_CHINESE("zh-CN", "zh-CN"),
+    TRADITIONAL_CHINESE("zh-TW", "zh-TW"),
     ;
 
     companion object {

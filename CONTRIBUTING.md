@@ -206,10 +206,12 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 
 ## 界面文字
 
-- 界面上的文字都写在各模块的 `res/values/strings.xml`（英文，默认语言）和 `res/values-zh/strings.xml`（简体中文），不在代码里直接写。加、改、删一条文字时两个文件一起改，名字和占位符（`%1$s` 等）保持一致；只有一边有的，Lint 会报 `MissingTranslation` 或 `ExtraTranslation` 错误。
+- 界面上的文字都写在各模块的 `res/values/strings.xml`（英文，默认语言）、`res/values-zh/strings.xml`（简体中文）和 `res/values-b+zh+Hant/strings.xml`（繁体中文），不在代码里直接写。加、改、删一条文字时三个文件一起改，名字和占位符（`%1$s` 等）保持一致；有缺的或多的，Lint 会报 `MissingTranslation` 或 `ExtraTranslation` 错误。
+- 繁体中文用台湾的说法，不只是换字形：伺服器、影片、字型、檔案、螢幕、設定，引号用「」。
 - 带数量的英文用 `<plurals>`，中文只写 `other` 一项。
 - 英文里的引号用直引号 `\"`：界面字体是 Noto Sans CJK，弯引号会显示成全角。
-- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SettingsTransferPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，两种语言一起改。
+- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SettingsTransferPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，三种语言一起改。
+- 隐私政策和使用条款在 `docs/legal`，每份有英文、简体和繁体三个文件，一起改。
 
 ## 分支
 

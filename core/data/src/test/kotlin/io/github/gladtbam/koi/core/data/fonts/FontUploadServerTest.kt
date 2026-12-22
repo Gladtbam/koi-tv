@@ -93,12 +93,15 @@ class FontUploadServerTest {
     @Test
     fun `按浏览器最想要的语言选页面语言`() {
         assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-CN,zh;q=0.9,en;q=0.8"))
-        assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-Hant-TW"))
+        assertEquals(PageLanguage.ZH_HANT, PageLanguage.fromAcceptLanguage("zh-Hant-TW"))
         assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("en;q=0.5, zh"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("en-US,en;q=0.9,zh;q=0.8"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("ja,zh;q=0.8"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("zh;q=0, en"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage("zhx"))
+        assertEquals(PageLanguage.ZH_HANT, PageLanguage.fromAcceptLanguage("zh-TW,zh;q=0.9,en;q=0.8"))
+        assertEquals(PageLanguage.ZH_HANT, PageLanguage.fromAcceptLanguage("zh-Hant-HK"))
+        assertEquals(PageLanguage.ZH, PageLanguage.fromAcceptLanguage("zh-Hans-HK"))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(null))
         assertEquals(PageLanguage.EN, PageLanguage.fromAcceptLanguage(""))
     }

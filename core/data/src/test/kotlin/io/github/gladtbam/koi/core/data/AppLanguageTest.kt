@@ -22,5 +22,6 @@ class AppLanguageTest {
         assertEquals(null, AppLanguage.SYSTEM.languageTag)
         assertEquals("en", AppLanguage.ENGLISH.languageTag)
         assertEquals("zh-CN", AppLanguage.SIMPLIFIED_CHINESE.languageTag)
+        assertEquals("zh-TW", AppLanguage.TRADITIONAL_CHINESE.languageTag)
     }
 }

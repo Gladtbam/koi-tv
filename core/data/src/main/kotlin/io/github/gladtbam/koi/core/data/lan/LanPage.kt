@@ -29,14 +29,26 @@ internal object LanPage {
 
     /** 只有一句话和“返回”链接的页面。 */
     fun message(lang: PageLanguage, title: String, message: String): String =
-        html(lang, title, """<p>${escape(message)}</p><p><a href="/">${lang.pick("Back", "返回")}</a></p>""")
+        html(lang, title, """<p>${escape(message)}</p><p><a href="/">${lang.pick("Back", "返回", "返回")}</a></p>""")
 
     /** [problem] 的说明。文件过大时各页面的上限不同，由 [tooLarge] 给出。 */
     fun describe(lang: PageLanguage, problem: UploadProblem, tooLarge: String): String = when (problem) {
         UploadProblem.NO_LENGTH ->
-            lang.pick("Your browser didn't send the file size. Try another browser.", "浏览器未提供文件大小，请换用其他浏览器重试。")
-        UploadProblem.NOT_MULTIPART -> lang.pick("Upload with the form on the page.", "请使用页面上的表单上传。")
-        UploadProblem.INTERRUPTED -> lang.pick("The upload was interrupted. Try again.", "上传已中断，请重试。")
+            lang.pick(
+                "Your browser didn't send the file size. Try another browser.",
+                "浏览器未提供文件大小，请换用其他浏览器重试。",
+                "瀏覽器未提供檔案大小，請換用其他瀏覽器重試。",
+            )
+        UploadProblem.NOT_MULTIPART -> lang.pick(
+            "Upload with the form on the page.",
+            "请使用页面上的表单上传。",
+            "請使用頁面上的表單上傳。",
+        )
+        UploadProblem.INTERRUPTED -> lang.pick(
+            "The upload was interrupted. Try again.",
+            "上传已中断，请重试。",
+            "上傳已中斷，請重試。",
+        )
         UploadProblem.TOO_LARGE -> tooLarge
     }
 
@@ -56,16 +68,21 @@ internal enum class UploadProblem(val status: Int) {
 internal enum class PageLanguage(val htmlLang: String) {
     EN("en"),
     ZH("zh-CN"),
+    ZH_HANT("zh-Hant"),
     ;
 
-    fun pick(en: String, zh: String): String = when (this) {
+    fun pick(en: String, zh: String, zhHant: String): String = when (this) {
         EN -> en
         ZH -> zh
+        ZH_HANT -> zhHant
     }
 
     companion object {
+        private val TRADITIONAL = setOf("hant", "tw", "hk", "mo")
+
         /**
          * 按浏览器的 Accept-Language 选：最想要的语言是中文时用中文，其他情况（包括没有这个头）都用英文。
+         * 台湾、香港、澳门或者写明了 Hant 的用繁体，其他中文用简体。
          * 比如 `zh-CN,zh;q=0.9,en;q=0.8` 是中文，`en-US,en;q=0.9,zh;q=0.8` 是英文。
          */
         fun fromAcceptLanguage(header: String?): PageLanguage {
@@ -82,7 +99,12 @@ internal enum class PageLanguage(val htmlLang: String) {
                 // 同样的权重时保持原来的先后
                 .sortedByDescending { it.second }
                 .firstOrNull()?.first
-            return if (preferred == "zh" || preferred?.startsWith("zh-") == true) ZH else EN
+            val parts = preferred.orEmpty().split('-')
+            return when {
+                parts.first() != "zh" -> EN
+                "hans" !in parts && parts.any { it in TRADITIONAL } -> ZH_HANT
+                else -> ZH
+            }
         }
     }
 }

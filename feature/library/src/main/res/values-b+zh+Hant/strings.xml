@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="library_count">
+        <item quantity="other">共 %1$d 項</item>
+    </plurals>
+
+    <!-- 排序 -->
+    <string name="library_sort">排序</string>
+    <string name="library_sort_by">排序：%1$s</string>
+    <string name="library_sort_name">名稱</string>
+    <string name="library_sort_date_added">最近新增</string>
+    <!-- 影集按最近一次加入新集的時間排 -->
+    <string name="library_sort_date_updated">最近更新</string>
+    <string name="library_sort_year">年份</string>
+    <string name="library_sort_rating">評分</string>
+    <string name="library_sort_last_played">最近播放</string>
+
+    <!-- 篩選 -->
+    <string name="library_filter">篩選</string>
+    <string name="library_filter_played">觀看狀態</string>
+    <string name="library_filter_all">全部</string>
+    <string name="library_filter_unplayed">未看</string>
+    <string name="library_filter_played_only">已看</string>
+    <!-- 影集看完所有集才算看過 -->
+    <string name="library_filter_unfinished">未看完</string>
+    <string name="library_filter_finished">已看完</string>
+    <string name="library_filter_favorites">收藏</string>
+    <string name="library_filter_favorites_only">只看收藏</string>
+    <string name="library_filter_genre">類型</string>
+    <string name="library_filter_year">年份</string>
+    <string name="library_filter_tag">標籤</string>
+    <string name="library_filter_studio">製作公司</string>
+    <string name="library_filter_resolution">解析度</string>
+    <string name="library_filter_4k">4K</string>
+    <string name="library_filter_4k_only">僅 4K</string>
+    <string name="library_filter_loading">正在載入更多篩選條件…</string>
+    <string name="library_filter_count">篩選：%1$d 項</string>
+    <string name="library_filter_empty">沒有符合篩選條件的內容。</string>
+    <string name="library_filter_clear">清除篩選</string>
+
+    <!-- 狀態 -->
+    <string name="library_loading">正在載入…</string>
+    <string name="library_empty">沒有內容。</string>
+    <string name="library_load_more_failed">後續內容載入失敗。</string>
+    <string name="library_load_earlier_failed">前面的內容載入失敗。</string>
+    <string name="library_upcoming">播出日曆</string>
+    <string name="library_upcoming_today">今天</string>
+    <string name="library_upcoming_tomorrow">明天</string>
+    <string name="library_upcoming_available">已入庫</string>
+    <string name="library_upcoming_empty">接下來一個月沒有即將播出的單集。</string>
+</resources>

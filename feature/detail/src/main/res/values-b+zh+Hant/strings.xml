@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_loading">正在載入…</string>
+
+    <!-- 按鈕 -->
+    <string name="detail_play">播放</string>
+    <string name="detail_resume_from">從 %1$s 繼續</string>
+    <string name="detail_restart">從頭播放</string>
+    <string name="detail_go_to_series">前往影集</string>
+    <string name="detail_favorite">收藏</string>
+    <string name="detail_unfavorite">取消收藏</string>
+    <string name="detail_mark_played">標記為已看</string>
+    <string name="detail_mark_unplayed">標記為未看</string>
+    <string name="detail_watched_status">觀看狀態</string>
+    <string name="detail_mark_series_played">整部影集標記為已看</string>
+    <string name="detail_mark_series_unplayed">整部影集標記為未看</string>
+    <string name="detail_mark_season_played">「%1$s」標記為已看</string>
+    <string name="detail_mark_season_unplayed">「%1$s」標記為未看</string>
+    <string name="detail_action_failed">沒能儲存到伺服器，請稍後重試。</string>
+    <string name="detail_play_episode">播放 %1$s</string>
+    <string name="detail_resume_episode">繼續 %1$s</string>
+
+    <!-- 基本資訊 -->
+    <string name="detail_rating">評分 %1$.1f</string>
+    <string name="detail_years_range">%1$d–%2$d</string>
+    <string name="detail_continuing">連載中</string>
+    <string name="detail_styled_subtitles">%1$s 字幕</string>
+
+    <!-- 版本、音軌、字幕 -->
+    <string name="detail_versions">版本</string>
+    <string name="detail_audio">音軌</string>
+    <string name="detail_subtitles">字幕</string>
+    <string name="detail_subtitles_off">關閉字幕</string>
+    <string name="detail_no_subtitles">此版本沒有字幕</string>
+
+    <!-- 影集 -->
+    <string name="detail_episodes_loading">正在載入本季…</string>
+    <string name="detail_episodes_failed">本季載入失敗。</string>
+    <string name="detail_no_episodes">本季沒有可播放的單集。</string>
+    <string name="detail_cast">演職人員</string>
+    <string name="detail_person_actor">演員</string>
+    <string name="detail_person_guest_star">客串</string>
+    <string name="detail_person_director">導演</string>
+    <string name="detail_person_writer">編劇</string>
+    <string name="detail_person_producer">製片人</string>
+    <string name="detail_person_composer">作曲</string>
+    <string name="detail_person_creator">創作者</string>
+    <string name="person_movies">電影</string>
+    <string name="person_series">影集</string>
+    <string name="person_episodes">單集</string>
+    <string name="person_no_items">媒體庫裡沒有這個人參與的內容。</string>
+    <string name="person_born_date_place">%1$s 出生於%2$s</string>
+    <string name="person_born_date">%1$s 出生</string>
+    <string name="person_born_place">出生於%1$s</string>
+    <string name="person_died">%1$s 去世</string>
+    <string name="detail_collection_row">合集：%1$s</string>
+    <string name="detail_similar">更多類似內容</string>
+    <string name="detail_extras">預告片和花絮</string>
+</resources>

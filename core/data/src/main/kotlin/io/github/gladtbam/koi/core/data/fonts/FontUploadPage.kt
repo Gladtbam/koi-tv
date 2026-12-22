@@ -69,6 +69,7 @@ internal object FontUploadPage {
         get() = when (this) {
             PageLanguage.EN -> PageText.English
             PageLanguage.ZH -> PageText.Chinese
+            PageLanguage.ZH_HANT -> PageText.TraditionalChinese
         }
 }
 
@@ -129,6 +130,28 @@ internal sealed class PageText {
             FontRejection.TOO_LARGE -> "字体过大"
             FontRejection.NO_SPACE -> "电视存储空间不足"
             FontRejection.FAILED -> "读写出错"
+        }
+    }
+
+    data object TraditionalChinese : PageText() {
+        override val title = "匯入字型到 Koi"
+        override val formIntro = "選擇字型檔案（TTF、OTF、TTC）或字幕組的 zip 字型包，可一次選擇多個。上傳後在下次播放時生效。"
+        override val upload = "上傳"
+        override val notImported = "未匯入"
+        override val noFiles = "未收到檔案。"
+        override val uploadMore = "繼續上傳"
+        override val labelSeparator = "："
+        override val tooLarge = "檔案過大：每次最多上傳 512 MB，單一檔案最多 256 MB，單一字型最多 64 MB。"
+        override fun imported(count: Int) = "已匯入 $count 個字型"
+        override fun onTv(count: Int) = "電視上共有 $count 個匯入的字型"
+        override fun fontLabel(name: String, faces: Int, size: String) =
+            if (faces > 1) "$name（等 $faces 個字形，$size）" else "$name（$size）"
+        override fun reason(reason: FontRejection) = when (reason) {
+            FontRejection.NOT_A_FONT -> "不是字型檔案"
+            FontRejection.UNSUPPORTED_FORMAT -> "網頁字型格式（WOFF），字幕無法使用"
+            FontRejection.TOO_LARGE -> "字型過大"
+            FontRejection.NO_SPACE -> "電視儲存空間不足"
+            FontRejection.FAILED -> "讀寫出錯"
         }
     }
 }
