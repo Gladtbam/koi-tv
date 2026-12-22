@@ -67,6 +67,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
@@ -210,6 +211,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 对白增强，和夜间模式一样跟着设置走。 */
     private var dialogueBoost = DialogueBoost.OFF
+    private var subtitleLook = SubtitleLook()
 
     /** 声音相对画面的延迟，对所有视频都一样。第一次加载时从设置读，之后以这里为准，见 [updateAudioDelay]。 */
     private var audioDelayMillis: Long? = null
@@ -443,6 +445,13 @@ class PlayerViewModel @AssistedInject constructor(
                 updateReady { it.copy(dialogueBoost = level) }
             }
         }
+        viewModelScope.launch {
+            playbackSettings.settings.map { it.subtitleLook }.distinctUntilChanged().collect { look ->
+                subtitleLook = look
+                _playback.value?.subtitleLook = look
+                updateReady { it.copy(subtitleLook = look) }
+            }
+        }
         group.attach()
         load(request)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
@@ -663,6 +672,10 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** 改对白增强的档位，记进设置，以后播放都按它。 */
+    fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
+        viewModelScope.launch { playbackSettings.updateSubtitleLook(transform) }
+    }
+
     fun setDialogueBoost(level: DialogueBoost) {
         viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
     }
@@ -1183,6 +1196,7 @@ class PlayerViewModel @AssistedInject constructor(
             pictureSize = pictureSize,
             nightMode = nightMode,
             dialogueBoost = dialogueBoost,
+            subtitleLook = subtitleLook,
             audioDelayMillis = audioDelayMillis ?: 0,
             sleepTimer = sleepTimer,
             textSubtitleStyle = settings.textSubtitleStyle,
@@ -1498,6 +1512,7 @@ class PlayerViewModel @AssistedInject constructor(
         playback.playbackSpeed = playbackSpeed
         playback.nightMode = nightMode
         playback.dialogueBoost = dialogueBoost
+        playback.subtitleLook = subtitleLook
         playback.audioDelayMillis = audioDelayMillis ?: 0
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow

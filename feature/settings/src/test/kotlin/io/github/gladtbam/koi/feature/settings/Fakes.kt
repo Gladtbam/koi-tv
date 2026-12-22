@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -122,6 +123,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
         state.value = state.value.copy(textSubtitleStyle = transform(state.value.textSubtitleStyle))
+    }
+
+    override suspend fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
+        state.value = state.value.copy(subtitleLook = transform(state.value.subtitleLook))
     }
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {

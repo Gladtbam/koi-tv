@@ -17,6 +17,11 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,10 +35,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.time.LocalDate
 
 private class FakeTheme : ThemeStore {
     var value = "blue"
@@ -160,13 +161,17 @@ class SettingsTransferTest {
     }
 
     @Test
-    fun `认不出的值用默认，过大的音画同步收回范围内`() = runTest {
+    fun `认不出的值用默认，超出范围的收回来`() = runTest {
         val tv = Tv("tv")
         val text = """{"app": "koi", "format": 1, "device": "Mi Box S", "future": {}, "theme": "matcha",
-            "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "autoPlayNext": false},
+            "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "autoPlayNext": false,
+                "subtitleLook": {"assSizePercent": 900, "brightnessPercent": 0}},
             "fontRules": {"styles": {"KAI": "霞鹜文楷", "FANCY": "x"}}}"""
         assertEquals(SettingsImport.Done(0), tv.transfer.import(text.encodeToByteArray()))
-        assertEquals(PlaybackSettings(autoPlayNext = false, audioDelayMillis = 1_000), tv.playback.settings.first())
+        assertEquals(
+            PlaybackSettings(autoPlayNext = false, audioDelayMillis = 1_000, subtitleLook = SubtitleLook(assSizePercent = 200, brightnessPercent = 20)),
+            tv.playback.settings.first(),
+        )
         assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷")), tv.fonts.rules.first())
     }
 

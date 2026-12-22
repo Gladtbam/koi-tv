@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleColor
 import io.github.gladtbam.koi.core.model.TextSubtitleEdge
 import io.github.gladtbam.koi.core.model.TextSubtitleMargin
@@ -61,6 +62,23 @@ class DataStorePlaybackSettingsRepositoryTest {
         assertTrue(reopened.settings.first().remoteLongPressBindings.isEmpty())
         // 重置按键不动其他设置
         assertEquals(false, reopened.settings.first().autoPlayNext)
+        second.cancelAndJoin()
+    }
+
+    @Test
+    fun subtitleLookStaysInRangeAndIsSaved() = runTest {
+        val first = Job()
+        val repository = repository(CoroutineScope(coroutineContext + first))
+        assertEquals(SubtitleLook(100, 100), repository.settings.first().subtitleLook)
+        // 按住方向键：到头就停
+        repeat(15) { repository.updateSubtitleLook { it.resized(1).brightened(1) } }
+        assertEquals(SubtitleLook(200, 100), repository.settings.first().subtitleLook)
+        repeat(20) { repository.updateSubtitleLook { it.resized(-1).brightened(-1) } }
+        repository.updateSubtitleLook { it.brightened(2) }
+        first.cancelAndJoin()
+
+        val second = Job()
+        assertEquals(SubtitleLook(50, 40), repository(CoroutineScope(coroutineContext + second)).settings.first().subtitleLook)
         second.cancelAndJoin()
     }
 

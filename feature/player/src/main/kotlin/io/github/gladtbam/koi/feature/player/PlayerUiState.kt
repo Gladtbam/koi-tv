@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
@@ -73,6 +74,8 @@ sealed interface PlayerUiState {
         val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */
         val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
+        /** 字幕的大小和亮度，对所有视频都生效。 */
+        val subtitleLook: SubtitleLook = SubtitleLook(),
         /** 声音相对画面的延迟，正数让声音晚出现，对所有视频都一样。 */
         val audioDelayMillis: Long = 0,
         /** 睡眠定时；没定时为 null。 */

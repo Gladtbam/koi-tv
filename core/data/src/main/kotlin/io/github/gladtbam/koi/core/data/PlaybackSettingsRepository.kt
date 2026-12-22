@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,6 +28,8 @@ data class PlaybackSettings(
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */
     val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
+    /** 字幕的大小和亮度，播放时在字幕面板里调。 */
+    val subtitleLook: SubtitleLook = SubtitleLook(),
     /**
      * 这台设备 FFmpeg 软解跟不上的视频，按“编码 + 分辨率档位”记（格式见 player:engine 的 SoftwareDecodeKey）。
      * 以后遇到同类的视频直接交给服务器转码。设置里可以清除。
@@ -86,6 +89,9 @@ interface PlaybackSettingsRepository {
     /** 在保存着的样式上改：连着改几项时每次都基于上一次改完的，不会互相覆盖。 */
     suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle)
 
+    /** 在保存着的值上改，按住左右键连着调时不会互相覆盖。 */
+    suspend fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
+
     suspend fun setHdrVideo(mode: HdrVideoMode)
 
     /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
@@ -141,6 +147,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
         dataStore.updateData { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) }
+    }
+
+    override suspend fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
+        dataStore.updateData { it.copy(subtitleLook = transform(it.subtitleLook)) }
     }
 
     override suspend fun setHdrVideo(mode: HdrVideoMode) {

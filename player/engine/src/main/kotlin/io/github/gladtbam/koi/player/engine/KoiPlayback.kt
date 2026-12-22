@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +105,16 @@ class KoiPlayback internal constructor(
     var pictureCrop: PictureCrop
         get() = secondary.pictureCrop
         set(value) = secondary.setPictureCrop(value)
+
+    /**
+     * 字幕的大小和亮度，对 libass 画的两条字幕都生效；界面画的字幕（SRT、PGS 等）由界面自己调暗。
+     * 在主线程上设置，马上生效，暂停时也会重画。
+     */
+    var subtitleLook: SubtitleLook = SubtitleLook()
+        set(value) {
+            field = value
+            secondary.setLook(value.assSizePercent / 100f, value.brightnessPercent / 100f)
+        }
 
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
     val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues

@@ -34,10 +34,12 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
+import io.github.gladtbam.koi.core.ui.isStyledSubtitle
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
@@ -56,6 +58,7 @@ internal fun SubtitlePanel(
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: ((Long) -> Long) -> Unit,
+    onSubtitleLookChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
     onSearchOnline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,8 +67,13 @@ internal fun SubtitlePanel(
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus, firstFocus)
     val unavailable = stringResource(R.string.player_track_unavailable)
-    // 当前字幕前面有标题、字幕时间、关闭字幕三行
-    val listState = rememberPanelListState(3 + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
+    val look = state.subtitleLook
+    // 大小只对 libass 画的 ASS 起作用，第二条是 ASS 时也算
+    val styled = state.subtitleOptions.any {
+        (it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle) && isStyledSubtitle(it.track.codec)
+    }
+    // 当前字幕前面有标题、字幕时间、大小（ASS 才有）、亮度、关闭字幕几行
+    val listState = rememberPanelListState((if (styled) 5 else 4) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
 
     PanelColumn(modifier, listState) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
@@ -79,6 +87,34 @@ internal fun SubtitlePanel(
                     value = stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
                     onAdjust = { direction, repeats -> onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) } },
                     onReset = { onSubtitleDelayChange { 0 } },
+                )
+            }
+            if (styled) {
+                item(key = "subtitle-size") {
+                    AdjustItem(
+                        title = stringResource(R.string.player_subtitle_size),
+                        hint = stringResource(
+                            if (look.assSizePercent == SubtitleLook.DEFAULT_PERCENT) R.string.player_subtitle_size_hint else R.string.player_subtitle_size_hint_reset,
+                        ),
+                        value = stringResource(R.string.player_percent_value, look.assSizePercent),
+                        onAdjust = { direction, _ -> onSubtitleLookChange { it.resized(direction) } },
+                        onReset = { onSubtitleLookChange { it.copy(assSizePercent = SubtitleLook.DEFAULT_PERCENT) } },
+                    )
+                }
+            }
+            item(key = "subtitle-brightness") {
+                AdjustItem(
+                    title = stringResource(R.string.player_subtitle_brightness),
+                    hint = stringResource(
+                        if (look.brightnessPercent == SubtitleLook.DEFAULT_PERCENT) {
+                            R.string.player_subtitle_brightness_hint
+                        } else {
+                            R.string.player_subtitle_brightness_hint_reset
+                        },
+                    ),
+                    value = stringResource(R.string.player_percent_value, look.brightnessPercent),
+                    onAdjust = { direction, _ -> onSubtitleLookChange { it.brightened(direction) } },
+                    onReset = { onSubtitleLookChange { it.copy(brightnessPercent = SubtitleLook.DEFAULT_PERCENT) } },
                 )
             }
         }

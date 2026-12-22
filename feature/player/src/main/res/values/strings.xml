@@ -17,6 +17,13 @@
     <string name="player_subtitle_delay_hint">Left for earlier, right for later</string>
     <string name="player_subtitle_delay_hint_reset">Left for earlier, right for later, OK to reset</string>
     <string name="player_delay_value">%1$s s</string>
+    <string name="player_subtitle_size">Subtitle size</string>
+    <string name="player_subtitle_size_hint">Left for smaller, right for larger</string>
+    <string name="player_subtitle_size_hint_reset">Positioned effects keep their size, OK to reset</string>
+    <string name="player_subtitle_brightness">Subtitle brightness</string>
+    <string name="player_subtitle_brightness_hint">Left for dimmer, right for brighter</string>
+    <string name="player_subtitle_brightness_hint_reset">Left for dimmer, right for brighter, OK to reset</string>
+    <string name="player_percent_value">%1$d%%</string>
     <string name="player_key_subtitle">Subtitles: %1$s</string>
     <string name="player_key_audio">Audio: %1$s</string>
     <string name="player_key_subtitle_delay">Subtitle timing: %1$s</string>

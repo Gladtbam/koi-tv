@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.LinearEasing
@@ -95,6 +98,7 @@ import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -177,6 +181,7 @@ fun PlayerScreen(
                     playback = it,
                     subtitleVariant = ready?.subtitleVariant(),
                     textStyle = lastReady.state?.textSubtitleStyle ?: TextSubtitleStyle(),
+                    brightnessPercent = lastReady.state?.subtitleLook?.brightnessPercent ?: SubtitleLook.DEFAULT_PERCENT,
                     pictureSize = lastReady.state?.pictureSize ?: PictureSize.ORIGINAL,
                     controlsTop = controlsTop,
                 )
@@ -204,6 +209,7 @@ fun PlayerScreen(
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onSelectSecondarySubtitle = viewModel::selectSecondarySubtitle,
                             onSubtitleDelayChange = viewModel::updateSubtitleDelay,
+                            onSubtitleLookChange = viewModel::updateSubtitleLook,
                             onSearchSubtitles = viewModel::searchRemoteSubtitles,
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
@@ -263,7 +269,8 @@ private fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modif
  *
  * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
  * 控制栏打开时（[controlsTop] 不为 null），下半的字幕移到控制栏上方，同样两边各挪各的。
- * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。
+ * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。Media3 画的字幕调暗到 [brightnessPercent]，
+ * libass 画的在字幕层里调。
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -271,6 +278,7 @@ private fun BoxScope.VideoLayer(
     playback: KoiPlayback,
     subtitleVariant: CjkVariant?,
     textStyle: TextSubtitleStyle,
+    brightnessPercent: Int,
     pictureSize: PictureSize,
     controlsTop: Float?,
 ) {
@@ -315,9 +323,10 @@ private fun BoxScope.VideoLayer(
         cues = placed.video,
         typeface = typeface,
         textStyle = textStyle,
+        brightnessPercent = brightnessPercent,
         modifier = Modifier.centered { PictureLayout.of(it, aspect, pictureSize).fit },
     )
-    FullFrameBitmapSubtitles(cues = placed.fullFrame, modifier = Modifier.fillMaxSize().onSizeChanged { screenSize = it })
+    FullFrameBitmapSubtitles(placed.fullFrame, brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
 }
 
 /**
@@ -402,12 +411,26 @@ private fun rememberCues(player: Player): State<List<Cue>> {
 /** 16:9 高清画布的图形字幕，已经按比例换算到整个屏幕上，见 [BitmapSubtitleLayout]。 */
 @OptIn(UnstableApi::class)
 @Composable
-private fun FullFrameBitmapSubtitles(cues: List<Cue>, modifier: Modifier = Modifier) {
+private fun FullFrameBitmapSubtitles(cues: List<Cue>, brightnessPercent: Int, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val subtitleView = remember { SubtitleView(context) }
+    LaunchedEffect(subtitleView, brightnessPercent) { subtitleView.dimTo(brightnessPercent) }
     AndroidView(
-        factory = { SubtitleView(it) },
-        update = { view -> view.setCues(cues) },
+        factory = { subtitleView },
+        update = { it.setCues(cues) },
         modifier = modifier,
     )
+}
+
+/** 整个 View 的颜色按比例调暗，透明度不变，文字和图片字幕都适用。原亮度时不多占一块离屏缓冲。 */
+private fun View.dimTo(brightnessPercent: Int) {
+    if (brightnessPercent >= SubtitleLook.DEFAULT_PERCENT) {
+        setLayerType(View.LAYER_TYPE_NONE, null)
+        return
+    }
+    val scale = brightnessPercent / 100f
+    val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) }) }
+    setLayerType(View.LAYER_TYPE_HARDWARE, paint)
 }
 
 /** libass 字幕层。选中的字幕不是 ASS 时没有内容。 */
@@ -430,6 +453,7 @@ private fun CueSubtitles(
     cues: List<Cue>,
     typeface: Typeface,
     textStyle: TextSubtitleStyle,
+    brightnessPercent: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = KoiTheme.colors
@@ -441,6 +465,7 @@ private fun CueSubtitles(
         }
     }
     LaunchedEffect(subtitleView, textStyle, typeface, colors) { subtitleView.applyTextSubtitleStyle(textStyle, colors, typeface) }
+    LaunchedEffect(subtitleView, brightnessPercent) { subtitleView.dimTo(brightnessPercent) }
     AndroidView(
         factory = { subtitleView },
         update = { it.setCues(cues) },
@@ -460,6 +485,7 @@ private fun BoxScope.PlaybackContent(
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: ((Long) -> Long) -> Unit,
+    onSubtitleLookChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
     onSearchSubtitles: (String) -> Unit,
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
@@ -931,6 +957,7 @@ private fun BoxScope.PlaybackContent(
                     onSelectSubtitle = onSelectSubtitle,
                     onSelectSecondarySubtitle = onSelectSecondarySubtitle,
                     onSubtitleDelayChange = onSubtitleDelayChange,
+                    onSubtitleLookChange = onSubtitleLookChange,
                     onSearchOnline = {
                         // 第一次打开按界面语言搜；搜过的话保留上次的结果
                         if (state.remoteSubtitles == null) onSearchSubtitles(SubtitleSearchLanguages.default(locale))

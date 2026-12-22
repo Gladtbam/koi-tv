@@ -10,13 +10,13 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import java.security.MessageDigest
+import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import java.security.MessageDigest
-import javax.inject.Inject
 
 /** 界面主题的存取。主题在 core:designsystem 里，这里看不到，由设置模块提供。 */
 interface ThemeStore {
@@ -90,13 +90,14 @@ class SettingsTransfer internal constructor(
         val file = decode(SettingsFile.serializer(), bytes) ?: return SettingsImport.NotSettings
 
         playbackSettings.update { current ->
+            val imported = file.playback.copy(subtitleLook = file.playback.subtitleLook.coerced())
             if (file.device == device) {
-                file.playback.copy(
-                    audioDelayMillis = file.playback.audioDelayMillis
+                imported.copy(
+                    audioDelayMillis = imported.audioDelayMillis
                         .coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS),
                 )
             } else {
-                file.playback.copy(
+                imported.copy(
                     audioDelayMillis = current.audioDelayMillis,
                     slowSoftwareDecoding = current.slowSoftwareDecoding,
                 )

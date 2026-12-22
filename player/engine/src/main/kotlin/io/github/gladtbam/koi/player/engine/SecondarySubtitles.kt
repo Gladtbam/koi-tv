@@ -6,10 +6,10 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.peerless2012.ass.AssRender
 import io.github.peerless2012.ass.AssTrack
 import io.github.peerless2012.ass.media.AssHandler
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.CopyOnWriteArraySet
 
 /** 两条字幕各自此刻的范围（没挪之前的原始位置）。 */
 data class SubtitleLayouts(val primary: SubtitleLayout = SubtitleLayout.EMPTY, val secondary: SubtitleLayout = SubtitleLayout.EMPTY) {
@@ -66,6 +66,21 @@ internal class SecondarySubtitles(
     var pictureCropped: Boolean = false
         private set
 
+    /** ASS 对白放大几倍，见 [AssRendererSettings.setDialogueScale]。两条字幕一起变。 */
+    @Volatile
+    var dialogueScale: Float = 1f
+        private set
+
+    /** 这次播放改过对白的大小；一直是原大小时不用去设。 */
+    @Volatile
+    var dialogueScaled: Boolean = false
+        private set
+
+    /** libass 画的字幕的亮度，1 是原来的亮度，显示线程画的时候乘上。 */
+    @Volatile
+    var brightness: Float = 1f
+        private set
+
     /** Media3 画的两条字幕的原始范围，界面算好交过来。 */
     @Volatile
     var cueLayouts: SubtitleLayouts = SubtitleLayouts.EMPTY
@@ -111,6 +126,14 @@ internal class SecondarySubtitles(
         if (pictureCrop == crop) return
         pictureCropped = true
         pictureCrop = crop
+        notifyChanged()
+    }
+
+    fun setLook(dialogueScale: Float, brightness: Float) {
+        if (this.dialogueScale == dialogueScale && this.brightness == brightness) return
+        if (dialogueScale != 1f) dialogueScaled = true
+        this.dialogueScale = dialogueScale
+        this.brightness = brightness
         notifyChanged()
     }
 

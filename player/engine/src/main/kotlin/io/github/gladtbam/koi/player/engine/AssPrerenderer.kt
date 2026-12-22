@@ -383,10 +383,11 @@ internal class AssPrerenderer(
         composedKey = key
     }
 
-    /** 画布尺寸，画面有一部分被裁掉时还有画面伸出画布多少。 */
+    /** 画布尺寸，画面有一部分被裁掉时还有画面伸出画布多少，以及对白放大多少。 */
     private fun setFrame(render: AssRender, frameWidth: Int, frameHeight: Int) {
         render.setFrameSize(frameWidth, frameHeight)
-        if (secondary.pictureCropped) AssMargins.apply(render, frameWidth, frameHeight, secondary.pictureCrop)
+        if (secondary.pictureCropped) AssRendererSettings.setCrop(render, frameWidth, frameHeight, secondary.pictureCrop)
+        if (secondary.dialogueScaled) AssRendererSettings.setDialogueScale(render, secondary.dialogueScale)
     }
 
     /** 改一次帧尺寸再改回来，libass 会重新配置，下一帧一定给出完整的图片。字形缓存也会清空，只在需要时用。 */

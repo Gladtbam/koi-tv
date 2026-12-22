@@ -258,6 +258,7 @@ internal class AssOverlayRenderer(
         val colorUniform = program.getUniformLocation("u_Color")
         val frameWidth = frame.frameWidth.toFloat()
         val frameHeight = frame.frameHeight.toFloat()
+        val brightness = secondary.brightness / 255f
 
         for (i in 0 until frame.count) {
             var temporaryTexture = 0
@@ -276,7 +277,7 @@ internal class AssOverlayRenderer(
             val g = (color ushr 16) and 0xFF
             val b = (color ushr 8) and 0xFF
             val a = 0xFF - (color and 0xFF)
-            GLES20.glUniform4f(colorUniform, r / 255f, g / 255f, b / 255f, a / 255f)
+            GLES20.glUniform4f(colorUniform, r * brightness, g * brightness, b * brightness, a / 255f)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             if (temporaryTexture != 0) {

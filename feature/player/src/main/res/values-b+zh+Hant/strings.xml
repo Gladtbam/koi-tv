@@ -17,6 +17,13 @@
     <string name="player_subtitle_delay_hint">左鍵提前，右鍵延後</string>
     <string name="player_subtitle_delay_hint_reset">左鍵提前，右鍵延後，確定鍵恢復</string>
     <string name="player_delay_value">%1$s 秒</string>
+    <string name="player_subtitle_size">字幕大小</string>
+    <string name="player_subtitle_size_hint">左鍵縮小，右鍵放大</string>
+    <string name="player_subtitle_size_hint_reset">特效字大小不變，按確定鍵恢復</string>
+    <string name="player_subtitle_brightness">字幕亮度</string>
+    <string name="player_subtitle_brightness_hint">左鍵調暗，右鍵調亮</string>
+    <string name="player_subtitle_brightness_hint_reset">左鍵調暗，右鍵調亮，確定鍵恢復</string>
+    <string name="player_percent_value">%1$d%%</string>
     <string name="player_key_subtitle">字幕：%1$s</string>
     <string name="player_key_audio">音軌：%1$s</string>
     <string name="player_key_subtitle_delay">字幕時間：%1$s</string>
