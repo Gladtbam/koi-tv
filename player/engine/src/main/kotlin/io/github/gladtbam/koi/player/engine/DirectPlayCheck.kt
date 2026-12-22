@@ -30,7 +30,7 @@ enum class TranscodeReason {
     /** 这台设备 FFmpeg 软解这种视频跟不上（播放中发现的，或者以前记下的）。 */
     SLOW_DECODING,
 
-    /** HDR 视频按设置交给服务器转为 SDR。 */
+    /** HDR 视频按设置转为 SDR，本机的解码器转不了，或者设置成了交给服务器。 */
     HDR_TO_SDR,
 
     /** 原文件超过了选的画质。 */
@@ -47,7 +47,7 @@ interface DecoderSupport {
     /** 设备只能用 FFmpeg 软解这个视频，可这台设备以前软解它跟不上，[canDecodeVideo] 因此为 false。 */
     fun softwareTooSlow(video: VideoStream): Boolean = false
 
-    /** 设备能解这个 HDR 视频，但设置成了交给服务器转为 SDR，[canDecodeVideo] 因此为 false。 */
+    /** 设备能解这个 HDR 视频，但要交给服务器转为 SDR，[canDecodeVideo] 因此为 false。 */
     fun convertsHdr(video: VideoStream): Boolean = false
 
     /** [codec] 用服务器的写法，比如 aac、truehd、pcm_s24le。 */
@@ -205,7 +205,7 @@ fun PlaybackException.decodeFailure(): DecodeFailure? {
     return DecodeFailure(video = MimeTypes.isVideo(mimeType), audio = MimeTypes.isAudio(mimeType))
 }
 
-/** HDR 视频一律当作解不了，让服务器转成 SDR 的 H.264，见 [io.github.gladtbam.koi.core.model.HdrVideoMode.SDR_ON_SERVER]。 */
+/** HDR 视频一律当作解不了，让服务器转成 SDR 的 H.264，见 [HdrOutput.SDR_ON_SERVER]。 */
 internal class SdrOnlyDecoderSupport(private val base: DecoderSupport) : DecoderSupport by base {
     override fun canDecodeVideo(video: VideoStream): Boolean = !video.dynamicRange.isHdr && base.canDecodeVideo(video)
 

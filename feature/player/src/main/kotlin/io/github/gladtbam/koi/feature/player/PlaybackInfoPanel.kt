@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.player.engine.DecoderKind
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.DiagnosticsSnapshot
 import io.github.gladtbam.koi.player.engine.FontSubstitution
+import io.github.gladtbam.koi.player.engine.HdrConversion
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import io.github.gladtbam.koi.player.engine.SubtitleDiagnostics
 import io.github.gladtbam.koi.player.engine.SubtitleRenderer
@@ -189,7 +190,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         InfoSection(s(R.string.player_info_section_video), videoRows(snapshot.video)),
         InfoSection(s(R.string.player_info_section_audio), audioRows(state, snapshot.audio)),
         InfoSection(s(R.string.player_info_section_subtitle), subtitleRows(state, snapshot, maxFontRows)),
-        InfoSection(s(R.string.player_info_section_display), displayRows(state, screen)),
+        InfoSection(s(R.string.player_info_section_display), displayRows(state, screen, snapshot.displayHdr)),
         InfoSection(s(R.string.player_info_section_device), deviceRows(snapshot.deviceTier)),
     )
 
@@ -215,8 +216,13 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
     private fun playbackRows(state: PlayerUiState.Ready, snapshot: DiagnosticsSnapshot): List<InfoRow> = listOfNotNull(
         InfoRow(s(R.string.player_info_method), methodText(state.serverStream)),
         state.version?.let { InfoRow(s(R.string.player_info_file), fileText(it)) },
-        state.bandwidth?.let { InfoRow(s(R.string.player_info_bandwidth), s(R.string.player_info_bandwidth_value, PlaybackInfoFormat.bitrate(it))) },
-        InfoRow(s(R.string.player_info_buffer), s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt())),
+        InfoRow(
+            s(R.string.player_info_buffer),
+            listOfNotNull(
+                s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt()),
+                state.bandwidth?.let { s(R.string.player_info_bandwidth_value, PlaybackInfoFormat.bitrate(it)) },
+            ).dotted(),
+        ),
     )
 
     private fun methodText(stream: ServerStreamInfo?): String {
@@ -240,11 +246,25 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             video.frameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" },
             video.hdr,
         ).dotted()
-        return listOf(
+        return listOfNotNull(
             InfoRow(s(R.string.player_info_format), format),
             InfoRow(s(R.string.player_info_decoder), video.decoder?.let(::decoderText) ?: s(R.string.player_info_preparing)),
+            video.hdrConversion?.let { conversion ->
+                InfoRow(
+                    s(R.string.player_info_hdr_conversion),
+                    s(if (video.decoder == null) R.string.player_info_preparing else conversion.textRes()),
+                )
+            },
             InfoRow(s(R.string.player_info_dropped), s(R.string.player_info_dropped_value, video.droppedFrames, video.renderedFrames)),
         )
+    }
+
+    private fun HdrConversion.textRes(): Int = when (this) {
+        HdrConversion.CONVERTED -> R.string.player_info_hdr_converted
+        HdrConversion.AVAILABLE -> R.string.player_info_hdr_available
+        HdrConversion.UNSUPPORTED -> R.string.player_info_hdr_unsupported
+        HdrConversion.SYSTEM_TOO_OLD -> R.string.player_info_hdr_system_too_old
+        HdrConversion.UNKNOWN -> R.string.player_info_hdr_unknown
     }
 
     private fun audioRows(state: PlayerUiState.Ready, audio: AudioDiagnostics?): List<InfoRow> {
@@ -335,11 +355,12 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         font.missingGlyphs.takeIf { it > 0 }?.let { s(R.string.player_info_font_missing_glyphs, font.requested, it) },
     )
 
-    private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?): List<InfoRow> = listOf(
+    private fun displayRows(state: PlayerUiState.Ready, screen: DisplayModeSpec?, hdr: List<String>): List<InfoRow> = listOf(
         InfoRow(
             s(R.string.player_info_screen),
-            screen?.let { listOf("${it.width}×${it.height}", "${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz").dotted() }
-                ?: s(R.string.player_info_unknown),
+            // 电视支持的 HDR 按系统报告的写
+            (screen?.let { listOf("${it.width}×${it.height}", "${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz") }.orEmpty() +
+                hdr.ifEmpty { listOf(s(R.string.player_info_screen_no_hdr)) }).dotted(),
         ),
         InfoRow(
             s(R.string.player_info_content_frame_rate),

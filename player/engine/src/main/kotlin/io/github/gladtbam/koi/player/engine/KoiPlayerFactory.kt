@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
@@ -17,10 +18,13 @@ import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
+import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.isHdr
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
@@ -43,6 +47,30 @@ class KoiPlayerFactory(
 
     // 账号不能让服务器转码视频时，软解跟不上也只能在本机播
     private val decoderSupportIgnoringSlow = DeviceDecoderSupport()
+
+    private val toneMapping = ToneMappingSupport()
+    private val displayHdr = DisplayHdr(context)
+
+    /**
+     * 这个视频是 HDR 时怎么输出，不是 HDR 时是 [HdrOutput.ORIGINAL]。[serverAllowed] 是账号能不能让服务器转码视频。
+     * 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒，不要在主线程调用。
+     */
+    fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
+        val video = version.video?.takeIf { it.dynamicRange.isHdr } ?: return HdrOutput.ORIGINAL
+        // 原样播放时也问：播放信息里要写明解码器能不能转，画面发灰时好知道该怎么设置
+        val converts = decoderSupport.deviceDecoder(video, displayHdr.supportsDolbyVision())?.let { (decoder, mimeType) ->
+            toneMapping.supports(
+                ToneMappingQuery(
+                    decoder = decoder,
+                    mimeType = mimeType,
+                    hlg = mimeType != MimeTypes.VIDEO_DOLBY_VISION &&
+                        (video.dynamicRange == DynamicRange.HLG || video.dynamicRange == DynamicRange.DOLBY_VISION_HLG),
+                    uhd = isUhd(video.width ?: 0, video.height ?: 0),
+                ),
+            )
+        } == true
+        return HdrOutput.choose(mode, displayHdr.supportsHdr(), converts, serverAllowed)
+    }
 
     private fun support(avoidSlowSoftware: Boolean, hdrToSdr: Boolean): DecoderSupport {
         val base = if (avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
@@ -100,6 +128,7 @@ class KoiPlayerFactory(
      * 同一个片子换播放方式时，[carriedFonts] 给上一个播放器的 [KoiPlayback.loadedFonts]，[fonts] 里对得上的就不用再下载。
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
      * [substituteRules] 是用户在设置里选的缺字体替代规则。
+     * [convertHdr] 为 true 时让解码器把 HDR 转成 SDR 输出，见 [HdrOutput.SDR_ON_DEVICE]。
      */
     fun create(
         httpHeaders: Map<String, String> = emptyMap(),
@@ -108,6 +137,7 @@ class KoiPlayerFactory(
         carriedFonts: List<LoadedFont> = emptyList(),
         serverId: String? = null,
         substituteRules: SubstituteRules = SubstituteRules(),
+        convertHdr: Boolean = false,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
@@ -127,6 +157,7 @@ class KoiPlayerFactory(
         val speedControl = PlaybackSpeedControl(trackSelector)
         val nightMode = NightModeAudioProcessor()
         val audioDelay = AudioDelay()
+        val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
         val renderersFactory = KoiRenderersFactory(
@@ -137,6 +168,7 @@ class KoiPlayerFactory(
             passthroughAllowed = { speedControl.passthroughAllowed },
             nightMode = nightMode,
             audioDelay = audioDelay,
+            hdrConverter = hdrConverter,
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
             debugExtraDecodeMs = debugVideoDecodeLoad?.let { it::extraMs } ?: { 0 },
         )
@@ -217,6 +249,8 @@ class KoiPlayerFactory(
             speedControl = speedControl,
             nightModeProcessor = nightMode,
             audioDelay = audioDelay,
+            hdrConverter = hdrConverter,
+            displayHdr = displayHdr,
         )
     }
 

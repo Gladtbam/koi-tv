@@ -49,6 +49,7 @@ class PlaybackIssuesTest {
             frameRate = 24f,
             bitDepth = 8,
             hdr = null,
+            hdrConversion = null,
             decoder = DecoderInfo("c2.android.hevc.decoder", DecoderKind.SOFTWARE),
             renderedFrames = 100,
             droppedFrames = 3,
@@ -64,6 +65,7 @@ class PlaybackIssuesTest {
         bufferedMs = 0,
         fontSubstitutions = null,
         deviceTier = DeviceTier.LOW,
+        displayHdr = emptyList(),
     )
 
     @Test

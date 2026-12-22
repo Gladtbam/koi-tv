@@ -378,19 +378,18 @@ internal fun SettingsContent(
                 )
             }
             item {
-                // 账号不能转码视频时设置不起作用
-                val hdrVideo = if (uiState.canTranscodeVideo) uiState.hdrVideo else HdrVideoMode.AUTO
+                // 账号不能转码视频时交给服务器这一项不起作用，当作自动
+                val hdrModes = HdrVideoMode.entries.filter { uiState.canTranscodeVideo || it != HdrVideoMode.SDR_ON_SERVER }
+                val hdrVideo = uiState.hdrVideo.takeIf { it in hdrModes } ?: HdrVideoMode.AUTO
                 ChoiceSettingRow(
                     title = stringResource(R.string.settings_hdr_video),
                     value = stringResource(hdrVideoText(hdrVideo).first),
-                    options = HdrVideoMode.entries,
+                    options = hdrModes,
                     isSelected = { it == hdrVideo },
                     label = { stringResource(hdrVideoText(it).first) },
                     optionDetail = { stringResource(hdrVideoText(it).second) },
                     onSelect = onHdrVideoChange,
                     panelDescription = stringResource(R.string.settings_hdr_video_detail),
-                    detail = if (uiState.canTranscodeVideo) null else stringResource(R.string.settings_hdr_video_unavailable),
-                    enabled = uiState.canTranscodeVideo,
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "hdrVideo"),
@@ -716,6 +715,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 private fun hdrVideoText(mode: HdrVideoMode): Pair<Int, Int> = when (mode) {
     HdrVideoMode.AUTO -> R.string.hdr_video_auto to R.string.hdr_video_auto_detail
+    HdrVideoMode.ORIGINAL -> R.string.hdr_video_original to R.string.hdr_video_original_detail
+    HdrVideoMode.SDR_ON_DEVICE -> R.string.hdr_video_device to R.string.hdr_video_device_detail
     HdrVideoMode.SDR_ON_SERVER -> R.string.hdr_video_sdr to R.string.hdr_video_sdr_detail
 }
 

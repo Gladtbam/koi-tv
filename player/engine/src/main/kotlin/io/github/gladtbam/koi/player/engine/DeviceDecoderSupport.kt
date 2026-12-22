@@ -46,6 +46,26 @@ internal class DeviceDecoderSupport(
         return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) VideoDecoding.TOO_SLOW else VideoDecoding.OK
     }
 
+    /**
+     * 播放这个视频时 Media3 会用的设备解码器，和它的 MIME 类型；要用 FFmpeg 软解或者解不了时为 null。
+     * 带兼容层的杜比视界，电视支持杜比视界时用杜比视界解码器，否则解兼容层，和 Media3 的规则一致。
+     */
+    fun deviceDecoder(video: VideoStream, displaySupportsDolbyVision: Boolean): Pair<String, String>? {
+        val width = video.width ?: 0
+        val height = video.height ?: 0
+        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        val range = video.dynamicRange
+        val hasBaseLayer = range != DynamicRange.DOLBY_VISION
+        if (!hasBaseLayer || (displaySupportsDolbyVision && range in DOLBY_VISION_WITH_BASE)) {
+            decoders(MimeTypes.VIDEO_DOLBY_VISION).firstOrNull { it.supportsSize(width, height, frameRate) }
+                ?.let { return it.name to MimeTypes.VIDEO_DOLBY_VISION }
+        }
+        if (!hasBaseLayer) return null
+        val mimeType = videoMimeType(video.codec) ?: return null
+        val profiles = requiredProfiles(mimeType, video) ?: return null
+        return decoders(mimeType).firstOrNull { it.canDecode(profiles, width, height, frameRate) }?.let { it.name to mimeType }
+    }
+
     override fun canDecodeAudio(codec: String?): Boolean {
         val name = codec?.lowercase(Locale.ROOT) ?: return false
         if (name in RAW_PCM) return true
@@ -129,6 +149,7 @@ internal class DeviceDecoderSupport(
             ffmpegSupports(mimeType)
 
         const val DEFAULT_FRAME_RATE = 24.0
+        private val DOLBY_VISION_WITH_BASE = setOf(DynamicRange.DOLBY_VISION_HDR10, DynamicRange.DOLBY_VISION_HLG)
         const val SOFTWARE_MAX_PIXELS = 1280L * 720
         const val FFMPEG_MAX_PIXEL_RATE = 1920.0 * 1088 * 30
 

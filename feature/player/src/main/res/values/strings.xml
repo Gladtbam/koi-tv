@@ -39,8 +39,7 @@
     <string name="player_bandwidth_lowered">The network is about %1$s, too slow for the original file. Switched to %2$s</string>
     <string name="player_quality_auto_chosen">Network about %1$s, chosen automatically</string>
     <string name="player_quality_original_note">Plays the original file and no longer lowers quality for slow networks</string>
-    <string name="player_info_bandwidth">Network</string>
-    <string name="player_info_bandwidth_value">About %1$s</string>
+    <string name="player_info_bandwidth_value">network about %1$s</string>
     <string name="player_quality">Quality</string>
     <string name="player_picture_size">Picture size</string>
     <string name="player_picture_size_original">Original</string>
@@ -123,6 +122,12 @@
     <string name="player_info_decoder_hardware">%1$s (hardware)</string>
     <string name="player_info_decoder_software">%1$s (system software)</string>
     <string name="player_info_decoder_ffmpeg">%1$s (FFmpeg software)</string>
+    <string name="player_info_hdr_conversion">HDR</string>
+    <string name="player_info_hdr_converted">Converted to SDR by the decoder</string>
+    <string name="player_info_hdr_available">Not converted; the decoder can convert to SDR</string>
+    <string name="player_info_hdr_unsupported">Not converted; the decoder can’t convert to SDR</string>
+    <string name="player_info_hdr_system_too_old">Not converted; requires Android 12 or later</string>
+    <string name="player_info_hdr_unknown">Not converted; decoder support is unknown</string>
     <string name="player_info_preparing">Preparing</string>
     <string name="player_info_passthrough">Passthrough, decoded by the receiver or TV</string>
     <string name="player_info_no_decoding">No decoding</string>
@@ -150,6 +155,7 @@
         <item quantity="other">%1$d more, see the diagnostic report</item>
     </plurals>
     <string name="player_info_screen">Screen</string>
+    <string name="player_info_screen_no_hdr">no HDR</string>
     <string name="player_info_content_frame_rate">Video frame rate</string>
     <string name="player_info_unknown">Unknown</string>
     <string name="player_info_refresh_rate">Refresh rate</string>

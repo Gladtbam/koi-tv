@@ -40,10 +40,13 @@
     <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_hdr_video">HDR 视频</string>
-    <string name="settings_hdr_video_detail">Koi 能判断设备能否解码 HDR，但不知道电视是否支持。HDR 视频画面发灰时，可以改为交给服务器转为 SDR</string>
-    <string name="settings_hdr_video_unavailable">当前账号没有视频转码权限</string>
+    <string name="settings_hdr_video_detail">由系统把 HDR 转为 SDR 时，部分设备画面发灰，可以改为在本机或服务器上转换。解码器无法转换时交给服务器，账号没有视频转码权限则原样播放</string>
     <string name="hdr_video_auto">自动</string>
-    <string name="hdr_video_auto_detail">设备能解码时直接播放 HDR</string>
+    <string name="hdr_video_auto_detail">电视不支持 HDR 时，在本机转为 SDR</string>
+    <string name="hdr_video_original">不转换</string>
+    <string name="hdr_video_original_detail">电视支持 HDR、系统却未识别时选择</string>
+    <string name="hdr_video_device">在本机转为 SDR</string>
+    <string name="hdr_video_device_detail">由解码器转换，需要 Android 12</string>
     <string name="hdr_video_sdr">交给服务器转为 SDR</string>
     <string name="hdr_video_sdr_detail">服务器开启了色调映射，颜色才正常</string>
     <string name="settings_lower_quality_on_slow_network">网速不足时自动降低画质</string>

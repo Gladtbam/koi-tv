@@ -29,6 +29,8 @@ class KoiPlayback internal constructor(
     private val speedControl: PlaybackSpeedControl,
     private val nightModeProcessor: NightModeAudioProcessor,
     private val audioDelay: AudioDelay,
+    hdrConverter: HdrConverter,
+    displayHdr: DisplayHdr,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -38,7 +40,7 @@ class KoiPlayback internal constructor(
     private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
 
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
-    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier) {
+    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier, hdrConverter, displayHdr) {
         primaryTracks(player.currentTracks)
     }
 

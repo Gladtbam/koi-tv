@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.video.VideoRendererEventListener
@@ -43,9 +44,13 @@ internal class KoiRenderersFactory(
     private val passthroughAllowed: () -> Boolean = { true },
     private val nightMode: NightModeAudioProcessor = NightModeAudioProcessor(),
     private val audioDelay: AudioDelay = AudioDelay(),
+    private val hdrConverter: HdrConverter,
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
+    // 创建视频解码器时按需要加上"输出 SDR"的请求，音频解码器不受影响
+    override fun getCodecAdapterFactory(): MediaCodecAdapter.Factory = hdrConverter.wrap(super.getCodecAdapterFactory())
+
     override fun buildVideoRenderers(
         context: Context,
         extensionRendererMode: Int,
@@ -106,7 +111,7 @@ internal class KoiRenderersFactory(
         // 三个渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
         fun mediaCodecRenderer(directOnly: Boolean) = KoiMediaCodecAudioRenderer(
             context,
-            codecAdapterFactory,
+            getCodecAdapterFactory(),
             mediaCodecSelector,
             enableDecoderFallback,
             eventHandler,

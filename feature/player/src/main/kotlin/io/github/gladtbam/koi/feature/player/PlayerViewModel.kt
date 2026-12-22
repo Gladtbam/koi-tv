@@ -41,7 +41,6 @@ import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.Chapter
-import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -74,6 +73,7 @@ import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
+import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.LoadedFont
@@ -178,6 +178,9 @@ class PlayerViewModel @AssistedInject constructor(
     private var session: Session? = null
     private var version: MediaVersion? = null
     private var source: PlaybackSource? = null
+
+    /** 这次播放让本机的解码器把 HDR 转成 SDR，见 [HdrOutput.SDR_ON_DEVICE]。 */
+    private var convertHdr = false
     private var itemId: String? = null
 
     /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
@@ -1102,7 +1105,10 @@ class PlayerViewModel @AssistedInject constructor(
         val failure = decodeFailure
         // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播。HDR 转 SDR 也一样
         val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
-        val hdrToSdr = avoidSlow && playbackSettings.settings.first().hdrVideo == HdrVideoMode.SDR_ON_SERVER
+        val hdrMode = playbackSettings.settings.first().hdrVideo
+        val hdrOutput = withContext(Dispatchers.Default) { playerFactory.hdrOutput(version, hdrMode, serverAllowed = avoidSlow) }
+        val hdrToSdr = hdrOutput == HdrOutput.SDR_ON_SERVER
+        val convertHdr = hdrOutput == HdrOutput.SDR_ON_DEVICE
         val reason = if (failure != null) {
             if (failure.tooSlow) TranscodeReason.SLOW_DECODING else TranscodeReason.PLAYBACK_FAILED
         } else {
@@ -1112,7 +1118,9 @@ class PlayerViewModel @AssistedInject constructor(
                 // 超过的是按网速选的画质
                 ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
         }
-        if (reason == null) return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null)
+        if (reason == null) {
+            return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null, convertHdr = convertHdr)
+        }
         // 账号的权限不够时不去请求：比如只能转封装的账号要重新编码视频，服务器会给地址，取流时才失败
         val reencodeVideo = withContext(Dispatchers.Default) {
             playerFactory.reencodesVideo(
@@ -1138,7 +1146,8 @@ class PlayerViewModel @AssistedInject constructor(
             )
         }
         return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {
-            is ServerResult.Success -> SourceChoice.Ready(result.value, reason)
+            // 服务器原样复制视频（只换容器或音频）时，HDR 还是由本机转
+            is ServerResult.Success -> SourceChoice.Ready(result.value, reason, convertHdr = convertHdr && !reencodeVideo)
             is ServerResult.Failure -> SourceChoice.Failed(result.error)
         }
     }
@@ -1146,6 +1155,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 换成 [choice]。旧的播放器要先放掉，这次播放的标识跟着换：转码时用服务器给的，服务器靠它找到转码任务。 */
     private fun useSource(choice: SourceChoice.Ready) {
         source = choice.source
+        convertHdr = choice.convertHdr
         playSessionId = choice.source.playSessionId ?: UUID.randomUUID().toString()
     }
 
@@ -1350,6 +1360,7 @@ class PlayerViewModel @AssistedInject constructor(
             carriedFonts = carriedFonts,
             serverId = session?.server?.id,
             substituteRules = substituteRules,
+            convertHdr = convertHdr,
         )
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
@@ -1626,7 +1637,12 @@ class PlayerViewModel @AssistedInject constructor(
 
     private sealed interface SourceChoice {
         /** [reason] 为 null 时是直接播放。 */
-        data class Ready(val source: PlaybackSource, val reason: TranscodeReason?) : SourceChoice
+        data class Ready(
+            val source: PlaybackSource,
+            val reason: TranscodeReason?,
+            /** 让本机的解码器把 HDR 转成 SDR。 */
+            val convertHdr: Boolean = false,
+        ) : SourceChoice
 
         /** [fromServer] 为 false 时是 Koi 按账号权限自己判断的，没有问服务器。 */
         data class Failed(val error: ServerError, val fromServer: Boolean = true) : SourceChoice

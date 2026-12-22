@@ -22,6 +22,8 @@ data class DiagnosticsSnapshot(
     /** ASS 字幕用了替代字体的字体名；看不到 libass 选字体的结果时为 null。 */
     val fontSubstitutions: List<FontSubstitution>?,
     val deviceTier: DeviceTier,
+    /** 系统报告的电视支持的 HDR，比如 HDR10、HLG；不支持时为空。 */
+    val displayHdr: List<String>,
 )
 
 enum class DecoderKind { HARDWARE, SOFTWARE, FFMPEG }
@@ -38,6 +40,8 @@ data class VideoDiagnostics(
     val bitDepth: Int?,
     /** HDR10、HLG、Dolby Vision；SDR 为 null。 */
     val hdr: String?,
+    /** HDR 有没有转成 SDR；视频是 SDR 时为 null。 */
+    val hdrConversion: HdrConversion?,
     /** 还没初始化解码器时为 null。 */
     val decoder: DecoderInfo?,
     val renderedFrames: Int,
@@ -100,6 +104,8 @@ class PlaybackDiagnostics internal constructor(
     private val overlayStats: OverlayFrameStats,
     private val fontLog: AssFontLog?,
     private val deviceTier: DeviceTier,
+    private val hdrConverter: HdrConverter,
+    private val displayHdr: DisplayHdr,
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
     private val currentTracks: () -> Tracks,
 ) {
@@ -162,6 +168,7 @@ class PlaybackDiagnostics internal constructor(
         bufferedMs = player.totalBufferedDuration,
         fontSubstitutions = fontLog?.substitutions(),
         deviceTier = deviceTier,
+        displayHdr = displayHdr.types().map(DisplayHdr::label),
     )
 
     private fun video(format: Format): VideoDiagnostics {
@@ -173,6 +180,7 @@ class PlaybackDiagnostics internal constructor(
             color?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
             else -> null
         }
+        val decoder = videoDecoder?.let { DecoderInfo(it, MediaLabels.decoderKind(it)) }
         return VideoDiagnostics(
             codec = MediaLabels.codec(format.sampleMimeType, format.codecs),
             width = format.width,
@@ -180,7 +188,8 @@ class PlaybackDiagnostics internal constructor(
             frameRate = format.frameRate.takeIf { it > 0 },
             bitDepth = color?.lumaBitdepth?.takeIf { it > 0 },
             hdr = hdr,
-            decoder = videoDecoder?.let { DecoderInfo(it, MediaLabels.decoderKind(it)) },
+            hdrConversion = hdr?.let { hdrConverter.status(format, decoder) },
+            decoder = decoder,
             renderedFrames = counters?.renderedOutputBufferCount ?: 0,
             droppedFrames = counters?.droppedBufferCount ?: 0,
         )

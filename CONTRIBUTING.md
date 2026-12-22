@@ -51,7 +51,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `server:common` | Jellyfin 和 Emby 共用的约定（纯 Kotlin）：时间单位、去掉地址里的令牌、外挂字幕格式、HTTP 状态码换成失败原因、音轨字幕的语言和章节整理 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令和一起看的消息（Koi 自己的 WebSocket 连接，见 `JellyfinSocket`） |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；跳转索引只列在文件末尾第二个 SeekHead 里的 MKV 也能跳转（Media3 不支持，见 `NestedSeekHead`）；视频优先硬件解码、不支持时交给 FFmpeg，音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；跳转索引只列在文件末尾第二个 SeekHead 里的 MKV 也能跳转（Media3 不支持，见 `NestedSeekHead`）；视频优先硬件解码、不支持时交给 FFmpeg，HDR 视频按设置和电视的能力请解码器转成 SDR 输出（Android 12 起，能不能转要创建一次解码器才问得到，见 `ToneMappingSupport`）；音频能直通就直通、其余一律用 FFmpeg 软解；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
 | `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解码设备不支持的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
 | `build-logic` | Gradle 约定插件 |
 

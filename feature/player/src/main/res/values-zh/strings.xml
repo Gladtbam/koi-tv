@@ -39,8 +39,7 @@
     <string name="player_bandwidth_lowered">网速约 %1$s，不足以直接播放原文件，已改用 %2$s</string>
     <string name="player_quality_auto_chosen">网速约 %1$s，已自动选择</string>
     <string name="player_quality_original_note">直接播放原文件，不再根据网速自动降低画质</string>
-    <string name="player_info_bandwidth">网速</string>
-    <string name="player_info_bandwidth_value">约 %1$s</string>
+    <string name="player_info_bandwidth_value">网速约 %1$s</string>
     <string name="player_quality">画质</string>
     <string name="player_picture_size">画面比例</string>
     <string name="player_picture_size_original">原比例</string>
@@ -120,6 +119,12 @@
     <string name="player_info_decoder_hardware">%1$s（硬件解码）</string>
     <string name="player_info_decoder_software">%1$s（系统软件解码）</string>
     <string name="player_info_decoder_ffmpeg">%1$s（FFmpeg 软件解码）</string>
+    <string name="player_info_hdr_conversion">HDR</string>
+    <string name="player_info_hdr_converted">由解码器转为 SDR</string>
+    <string name="player_info_hdr_available">未转换，解码器支持转为 SDR</string>
+    <string name="player_info_hdr_unsupported">未转换，解码器不支持转为 SDR</string>
+    <string name="player_info_hdr_system_too_old">未转换，需要 Android 12 或更高版本</string>
+    <string name="player_info_hdr_unknown">未转换，无法确认解码器是否支持</string>
     <string name="player_info_preparing">准备中</string>
     <string name="player_info_passthrough">直通，由功放或电视解码</string>
     <string name="player_info_no_decoding">无需解码</string>
@@ -146,6 +151,7 @@
         <item quantity="other">另有 %1$d 个，详见诊断报告</item>
     </plurals>
     <string name="player_info_screen">屏幕</string>
+    <string name="player_info_screen_no_hdr">不支持 HDR</string>
     <string name="player_info_content_frame_rate">片源帧率</string>
     <string name="player_info_unknown">未知</string>
     <string name="player_info_refresh_rate">刷新率</string>
