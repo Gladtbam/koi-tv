@@ -34,13 +34,13 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 |---|---|
 | `app` | 应用入口、导航（首页、媒体库和设置左边的导航栏）、依赖注入（按会话的服务器类型选用 Jellyfin 或 Emby）、图片加载；收到手机推送的播放时打开播放页；系统屏保（DreamService，自己提供 Compose 要的生命周期）和设置里的屏保预览页 |
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
-| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；打开 Koi 时进登录、选账号还是首页，以及账号的 PIN（`AccountGate`，登录、换账号、退出都要经过它，不直接改 `SessionRepository`）；同一台服务器的几个地址，打开 Koi 时按顺序试，核对服务器 ID 后才用（`ServerAddresses`）；首选的音轨和字幕语言（`LanguagePreference`），以及按语言代码和标题判断字幕是简体、繁体还是日文（`SubtitleGlyphs`）；每个账号的搜索历史；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（观看记录变了）；导入的字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；和手机、电脑互传文件的局域网网页（`LanServer`，收字体、导出和导入设置都用它）；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
+| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；打开 Koi 时进登录、选账号还是首页，以及账号的 PIN（`AccountGate`，登录、换账号、退出都要经过它，不直接改 `SessionRepository`）；同一台服务器的几个地址，打开 Koi 时按顺序试，核对服务器 ID 后才用（`ServerAddresses`）；用户确认过的自签名证书（`PinnedCertificates`：系统先验证，通不过时只放行这个主机和端口上确认过的那一张；四处 HTTP 客户端都用 `ServerTls`，系统自带的 HttpURLConnection 在应用启动时换上）；首选的音轨和字幕语言（`LanguagePreference`），以及按语言代码和标题判断字幕是简体、繁体还是日文（`SubtitleGlyphs`）；每个账号的搜索历史；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（观看记录变了）；导入的字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；和手机、电脑互传文件的局域网网页（`LanServer`，收字体、导出和导入设置都用它）；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
 | `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
 | `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体、字体包和后备字体的文件夹，字体包的固定版本，按字体名归风格，读字体名 |
 | `core:telemetry` | 标准版的错误报告：用 Sentry 的 SDK 发往开发者自己部署的 GlitchTip，用户同意后才收集崩溃、卡死（包括原生库）和播放问题；没同意时只在电视上记下 Java 崩溃，下次打开时问发不发；发出前去掉网址、主机名、IP、令牌和媒体路径。无遥测版的 app 不依赖这个模块 |
-| `core:ui` | 各页面共用的界面：媒体卡片和卡片行、背景图、焦点记忆、输入 PIN 的对话框、音轨和字幕的列表项与文字 |
-| `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集 |
+| `core:ui` | 各页面共用的界面：媒体卡片和卡片行、背景图、焦点记忆、提示和输入 PIN 的对话框、确认服务器证书的对话框、音轨和字幕的列表项与文字 |
+| `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集；类型、制作公司和标签点进去是只列这一类的媒体库页（`TitleFacet`） |
 | `feature:home` | 首页：继续观看、接下来、媒体库、最近添加 |
 | `feature:library` | 媒体库页：分页浏览媒体库、合集和文件夹，按名称、添加时间、年份、评分或最近播放排序；按观看状态、收藏、类型、年份、标签、制作公司和分辨率筛选；按名称排序时右边有字母跳转栏，中文名按拼音首字母归类；剧集库有播出日历 |
 | `feature:login` | 连接服务器和登录页面，打开 Koi 时选择谁在看 |
@@ -51,7 +51,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `server:common` | Jellyfin 和 Emby 共用的约定（纯 Kotlin）：时间单位、去掉地址里的令牌、外挂字幕格式、HTTP 状态码换成失败原因、音轨字幕的语言和章节整理 |
 | `server:jellyfin` | Jellyfin 适配：发现、连接、登录、读取媒体库和详情、直连和转码播放地址、播放进度报告、接收遥控指令和一起看的消息（Koi 自己的 WebSocket 连接，见 `JellyfinSocket`） |
 | `server:emby` | Emby 适配（没有可用的 Kotlin SDK，用 OkHttp 直接请求接口）：内容同上；片头片尾取自章节里的标记，拖动缩略图取自 BIF 文件；遥控指令走 `/embywebsocket`；没有快速连接和日志上传 |
-| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；跳转索引只列在文件末尾第二个 SeekHead 里的 MKV 也能跳转（Media3 不支持，见 `NestedSeekHead`）；视频优先硬件解码、不支持时交给 FFmpeg，HDR 视频按设置和电视的能力请解码器转成 SDR 输出（Android 12 起，能不能转要创建一次解码器才问得到，见 `ToneMappingSupport`）；音频能直通就直通、其余一律用 FFmpeg 软解，对白增强（`DialogueBooster`）和夜间模式处理解码后的 PCM；播放中断网时一直重试，不换播放器（`NetworkRecovery`）；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
+| `player:engine` | Media3 播放引擎、设备档位、服务器轨道和播放器轨道的对应；跳转索引只列在文件末尾第二个 SeekHead 里的 MKV 也能跳转（Media3 不支持，见 `NestedSeekHead`）；视频优先硬件解码、不支持时交给 FFmpeg，HDR 视频按设置和电视的能力请解码器转成 SDR 输出（Android 12 起，能不能转要创建一次解码器才问得到，见 `ToneMappingSupport`）；音频能直通就直通、其余一律用 FFmpeg 软解，对白增强（`DialogueBooster`）、夜间模式和音量增强（`VolumeBooster`，压住峰值不破音）处理解码后的 PCM；一集快播完时可以提前读好下一集视频的索引和开头（`VideoPreloader`，低档设备不读），不提前请求字幕和转码，免得服务器做白工；播放中断网时一直重试，不换播放器（`NetworkRecovery`）；ASS 字幕交给 libass（[libass-android](https://github.com/peerless2012/libass-android)）渲染在视频上方，字幕指定的字体找不到时按名字的风格和设置里的替代规则换字体（默认衬线用 Noto Serif CJK，其余用内置的 Noto Sans CJK），并按字幕语言选简繁日字形；调 ASS 字号用 libass 的对白缩放，按画面位置摆的字不变，免得对不准；可以同时显示两条字幕，第二条是 ASS 时用第二个 libass 渲染器按原样式画，两条按设置上下摆开、不互相遮挡 |
 | `player:ffmpeg` | FFmpeg 原生库：构建时从源码编译（[build-ffmpeg.sh](player/ffmpeg/build-ffmpeg.sh)），加上 Media3 的 FFmpeg 音频解码器（见 [SOURCES.md](player/ffmpeg/SOURCES.md)），解 AC-3、E-AC-3、DTS、TrueHD 等；视频软解是 Koi 自己写的，解码设备不支持的 H.264（主要是 Hi10P），用 OpenGL 按和字幕相同的上屏时间显示 |
 | `build-logic` | Gradle 约定插件 |
 
