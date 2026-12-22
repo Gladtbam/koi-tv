@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * 画面停下来等、又试过几次还不行才报错，免得让人干等。服务器内部出错（转码时偶尔取不到某一段，再要一次就有）多试几次。
  *
  * 视频的读取用它当出错策略，也用它听连接有没有建立；[attach] 之后才知道播放器停没停下来等。
- * 出错策略在加载线程上调用，播放器的回调在主线程上。
+ * 出错策略在播放线程上调用，连接的回调在加载线程上，播放器的回调在主线程上。
  */
 @OptIn(UnstableApi::class)
 internal class NetworkRecovery(
@@ -42,6 +42,9 @@ internal class NetworkRecovery(
     /** 播放器从什么时候开始停下来等数据；没在等，或者用户暂停了时为 null。 */
     @Volatile
     private var stalledSince: Long? = null
+
+    /** 各个下载任务最近一次断网时已经出错的次数。只在播放线程上用。 */
+    private val lostAt = HashMap<Long, Int>()
 
     private val _reconnecting = MutableStateFlow(false)
 
@@ -69,15 +72,31 @@ internal class NetworkRecovery(
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = Int.MAX_VALUE
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        retryDelay(super.getRetryDelayMsFor(loadErrorInfo), loadErrorInfo.exception.trouble(), loadErrorInfo.errorCount)
+        retryDelay(
+            defaultDelay = super.getRetryDelayMsFor(loadErrorInfo),
+            trouble = loadErrorInfo.exception.trouble(),
+            errorCount = loadErrorInfo.errorCount,
+            taskId = loadErrorInfo.loadEventInfo.loadTaskId,
+        )
 
-    /** [defaultDelay] 是 Media3 默认的等待时间，[C.TIME_UNSET] 表示不该再试。 */
-    fun retryDelay(defaultDelay: Long, trouble: Trouble, errorCount: Int): Long {
+    override fun onLoadTaskConcluded(loadTaskId: Long) {
+        lostAt.remove(loadTaskId)
+    }
+
+    /**
+     * [defaultDelay] 是 Media3 默认的等待时间，[C.TIME_UNSET] 表示不该再试。[errorCount] 是下载任务 [taskId] 一共出错的次数，
+     * 断网时的那些也在里面：断了很久刚连上时服务器出错，只算断网之后的几次。
+     */
+    fun retryDelay(defaultDelay: Long, trouble: Trouble, errorCount: Int, taskId: Long = 0): Long {
         if (defaultDelay == C.TIME_UNSET) return defaultDelay
         if (!started || trouble != Trouble.DISCONNECTED) {
+            // 服务器有回应，已经连上了
+            if (trouble != Trouble.DISCONNECTED) _reconnecting.value = false
             val retries = if (started && trouble == Trouble.SERVER_ERROR) SERVER_ERROR_RETRIES else DEFAULT_MIN_LOADABLE_RETRY_COUNT
-            return if (starving && errorCount > retries) C.TIME_UNSET else defaultDelay
+            val errors = errorCount - (lostAt[taskId] ?: 0)
+            return if (starving && errors > retries) C.TIME_UNSET else defaultDelay
         }
+        lostAt[taskId] = errorCount
         val waited = stalledSince?.let { now() - it } ?: 0
         val giveUp = waited >= GIVE_UP_MS
         _reconnecting.value = !giveUp

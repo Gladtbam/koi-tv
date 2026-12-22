@@ -39,5 +39,9 @@ internal object SleepTimers {
         return if (left <= 0) 0 else ((left + MINUTE_MS - 1) / MINUTE_MS).toInt()
     }
 
+    /** 这一集算不算看完了，和服务器默认的“看过”一样按 90% 算。时长未知时是负数，不算。 */
+    fun isEpisodeOver(positionMillis: Long, durationMillis: Long): Boolean =
+        durationMillis > 0 && positionMillis >= durationMillis * 9 / 10
+
     private const val MINUTE_MS = 60_000L
 }

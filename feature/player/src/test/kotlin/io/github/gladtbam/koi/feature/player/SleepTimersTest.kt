@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.media3.common.C
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SleepTimersTest {
@@ -11,6 +14,13 @@ class SleepTimersTest {
         assertEquals(1, SleepTimers.minutesLeft(endsAtMillis = 1_800_000, nowMillis = 1_799_999))
         assertEquals(0, SleepTimers.minutesLeft(endsAtMillis = 1_800_000, nowMillis = 1_800_000))
         assertEquals(0, SleepTimers.minutesLeft(endsAtMillis = 1_800_000, nowMillis = 2_000_000))
+    }
+
+    @Test
+    fun `播到九成算这一集看完了，时长未知时不算`() {
+        assertTrue(SleepTimers.isEpisodeOver(positionMillis = 1_350_000, durationMillis = 1_500_000))
+        assertFalse(SleepTimers.isEpisodeOver(positionMillis = 1_349_999, durationMillis = 1_500_000))
+        assertFalse(SleepTimers.isEpisodeOver(positionMillis = 0, durationMillis = C.TIME_UNSET))
     }
 
     @Test

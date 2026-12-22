@@ -30,7 +30,6 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.closestIn
@@ -71,6 +70,8 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.allowsServerStream
+import io.github.gladtbam.koi.core.model.initialAudio
+import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -189,7 +190,6 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
     private var target: PlaybackRequest = request
-    private var carry: TrackPreference? = null
 
     /** 记音轨和字幕的偏好用的分组，见 [trackPreferenceGroup]。 */
     private var preferenceGroup: String? = null
@@ -274,6 +274,9 @@ class PlayerViewModel @AssistedInject constructor(
      * 先建的那个没人释放，会在后台一直播（比如在本季剧集里很快连选两集）。
      */
     private var loadJob: Job? = null
+
+    /** 正在存刚选的音轨、字幕；换集时要等它存好再读。 */
+    private var rememberJob: Job? = null
 
     /** 在线搜索、下载字幕；换一集时取消。 */
     private var remoteSubtitleJob: Job? = null
@@ -395,7 +398,7 @@ class PlayerViewModel @AssistedInject constructor(
         syncPlay = syncPlay,
         scope = viewModelScope,
         player = { exoPlayer },
-        load = { target -> playRequest(target, carry = currentTrackPreference()) },
+        load = ::loadFromGroup,
         finish = ::finishPlayback,
     )
 
@@ -424,7 +427,7 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
         group.attach()
-        load(request, carry = null)
+        load(request)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
     }
 
@@ -461,7 +464,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 结束播放，退出播放页；播放器放掉时照常报告进度。 */
     private fun finishPlayback() {
-        endedJob?.cancel()
+        // 正在换集、换播放方式的也停下，不然加载好了又会播起来
+        listOf(endedJob, episodeSwitchJob, loadJob, switchJob).forEach { it?.cancel() }
         _uiState.value = PlayerUiState.Finished
     }
 
@@ -470,7 +474,7 @@ class PlayerViewModel @AssistedInject constructor(
         val ready = _uiState.value as? PlayerUiState.Ready
         when (command) {
             is RemoteCommand.Play -> when (command.mode) {
-                PlayMode.NOW -> playRequest(command.toPlaybackRequest(), carry = null)
+                PlayMode.NOW -> playRequest(command.toPlaybackRequest())
                 PlayMode.NEXT, PlayMode.LAST -> showNotice(PlayerNotice.QUEUE_UNSUPPORTED)
             }
             is RemoteCommand.Playstate -> onRemotePlaystate(command)
@@ -521,7 +525,7 @@ class PlayerViewModel @AssistedInject constructor(
         val source = source
         val itemId = itemId
         if (old == null || source == null || itemId == null) {
-            load(target, carry)
+            load(target)
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
@@ -718,7 +722,16 @@ class PlayerViewModel @AssistedInject constructor(
         val session = session ?: return
         val group = preferenceGroup ?: return
         val track = version?.audioTracks?.firstOrNull { it.index == index } ?: return
-        applicationScope.launch { playbackMemory.rememberAudio(session, group, track.traits()) }
+        remember { playbackMemory.rememberAudio(session, group, track.traits()) }
+    }
+
+    /** 在应用级作用域里按顺序存，选完马上退出也能存上。 */
+    private fun remember(save: suspend () -> Unit) {
+        val previous = rememberJob
+        rememberJob = applicationScope.launch {
+            previous?.join()
+            save()
+        }
     }
 
     /** 用户选的字幕（或关闭字幕）按剧记下。 */
@@ -726,14 +739,14 @@ class PlayerViewModel @AssistedInject constructor(
         val session = session ?: return
         val group = preferenceGroup ?: return
         val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
-        applicationScope.launch { playbackMemory.rememberSubtitle(session, group, track?.traits()) }
+        remember { playbackMemory.rememberSubtitle(session, group, track?.traits()) }
     }
 
     private fun rememberSecondarySubtitle(index: Int?) {
         val session = session ?: return
         val group = preferenceGroup ?: return
         val track = index?.let { i -> version?.subtitleTracks?.firstOrNull { it.index == i } ?: return }
-        applicationScope.launch { playbackMemory.rememberSecondarySubtitle(session, group, track?.traits()) }
+        remember { playbackMemory.rememberSecondarySubtitle(session, group, track?.traits()) }
     }
 
     /** 让服务器按 [language]（三个字母的代码）在字幕网站上搜这一集的字幕。正在下载时不打断。 */
@@ -919,21 +932,28 @@ class PlayerViewModel @AssistedInject constructor(
         return if (item.type == MediaType.EPISODE && seriesId != null) item to seriesId else null
     }
 
-    /** 换成播 [episode]，从它上次看到的地方开始，音轨和字幕照着这一集选。 */
-    private fun playEpisode(episode: MediaItem) {
-        playRequest(
-            PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0),
-            carry = currentTrackPreference(),
-        )
+    /** 换成播 [episode]，从它上次看到的地方开始。 */
+    private fun playEpisode(episode: MediaItem) =
+        playRequest(PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0))
+
+    /** 一起看的组换成了 [target]。别人的下一集指令可能比这边播完早到，睡眠定时选了“本集结束”时不跟过去。 */
+    private fun loadFromGroup(target: PlaybackRequest) {
+        val player = exoPlayer
+        if (sleepTimer == SleepTimer.EndOfEpisode && player != null && target.itemId != itemId &&
+            SleepTimers.isEpisodeOver(player.currentPosition, player.duration)
+        ) {
+            stopForSleep()
+        } else {
+            playRequest(target)
+        }
     }
 
-    /** 换成播 [target]。[carry] 是没有指定音轨、字幕时照着选的偏好。 */
-    private fun playRequest(target: PlaybackRequest, carry: TrackPreference?) {
+    private fun playRequest(target: PlaybackRequest) {
         endedJob?.cancel()
         endedJob = null
         // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
         releaseCurrent()
-        load(target, carry)
+        load(target)
     }
 
     private fun showNotice(notice: PlayerNotice, durationMillis: Long = NOTICE_MS) {
@@ -945,10 +965,8 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /** [carry] 是上一集用的音轨和字幕，[target] 没有指定时照着选。 */
-    private fun load(target: PlaybackRequest, carry: TrackPreference?) {
+    private fun load(target: PlaybackRequest) {
         this.target = target
-        this.carry = carry
         // 一起看时大家都按正常速度播
         if (group.beginLoad(target.itemId)) playbackSpeed = 1f
         switchJob?.cancel()
@@ -968,7 +986,7 @@ class PlayerViewModel @AssistedInject constructor(
             // 刚从详情页过来时直接用详情页读到的，不再读一次
             val recent = playbackPrefetch.recentDetail(session, target.itemId)
             when (val result = recent?.let { ServerResult.Success(it) } ?: libraryService.itemDetail(session, target.itemId)) {
-                is ServerResult.Success -> start(session, result.value, target, carry, measuring.await())
+                is ServerResult.Success -> start(session, result.value, target, measuring.await())
                 is ServerResult.Failure -> {
                     measuring.cancel()
                     if (result.error == ServerError.SESSION_EXPIRED) {
@@ -998,7 +1016,6 @@ class PlayerViewModel @AssistedInject constructor(
         session: Session,
         detail: ItemDetail,
         target: PlaybackRequest,
-        carry: TrackPreference?,
         bandwidth: Long?,
     ) {
         val version = detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull()
@@ -1013,22 +1030,22 @@ class PlayerViewModel @AssistedInject constructor(
         // 换集时画面比例不用重新读：刚选的可能还没存完
         if (group != preferenceGroup) pictureSize = playbackMemory.pictureSize(session, group)
         preferenceGroup = group
-        // 没指定的轨道依次按：上一集用的（自动播放下一集时）、这部剧记下的、设置里的首选语言、服务器的默认选择
-        val preferences = buildList {
-            carry?.let(::add)
-            if (target.audioStreamIndex == null || target.subtitleStreamIndex == null) {
-                playbackMemory.trackPreference(session, group)?.let(::add)
-            }
-        }
+        // 没指定的轨道依次按：为这部剧选过的（刚选的要等存好）、设置里的首选语言、服务器的默认选择
+        rememberJob?.join()
+        val remembered = playbackMemory.trackPreference(session, group)
         val settings = playbackSettings.settings.first()
-        wantedAudio = target.audioStreamIndex ?: version.preferredAudio(preferences, settings.languages)
+        val automaticAudio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
+        val automaticSubtitle = version.preferredSubtitle(listOfNotNull(remembered), settings.languages)
+        wantedAudio = target.audioStreamIndex ?: automaticAudio
         wantedSubtitle = when (val index = target.subtitleStreamIndex) {
-            null -> version.preferredSubtitle(preferences, settings.languages)
+            null -> automaticSubtitle
             PlaybackRequest.SUBTITLES_OFF -> null
             else -> index
         }
-        // 第二条字幕：自动播放下一集时照上一集，否则按这部剧记下的
-        wantedSecondary = (carry ?: playbackMemory.trackPreference(session, group))?.secondarySubtitleIn(version, wantedSubtitle)
+        wantedSecondary = remembered?.secondarySubtitleIn(version, wantedSubtitle)
+        // 手机上点播时总会带着轨道。既不是 Koi 会选的、也不是服务器默认的，才是用户特意选的，接下来几集也照着选
+        wantedAudio?.let { if (it != automaticAudio && it != version.initialAudio()) rememberAudio(it) }
+        if (wantedSubtitle != automaticSubtitle && wantedSubtitle != version.initialSubtitle()) rememberSubtitle(wantedSubtitle)
         delaySaveJob = null
         subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id)
 
@@ -1053,7 +1070,15 @@ class PlayerViewModel @AssistedInject constructor(
                     if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) transcodeDenied(session)
                     transcodeError = result.error
                     autoQuality = null
-                    SourceChoice.Ready(playbackService.directPlaySource(session, detail.item.id, version), reason = null)
+                    // 本来想让服务器把 HDR 转成 SDR 时，能转的话改由本机转
+                    val hdrOutput = withContext(Dispatchers.Default) {
+                        playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = false)
+                    }
+                    SourceChoice.Ready(
+                        playbackService.directPlaySource(session, detail.item.id, version),
+                        reason = null,
+                        convertHdr = hdrOutput == HdrOutput.SDR_ON_DEVICE,
+                    )
                 }
             }
         }
@@ -1289,6 +1314,11 @@ class PlayerViewModel @AssistedInject constructor(
             seekTo(segment.endMillis)
             return
         }
+        // 睡眠定时选了“本集结束”：跳过片尾就是这一集看完了。组里的其他人照常接着看
+        if (sleepTimer == SleepTimer.EndOfEpisode) {
+            stopForSleep()
+            return
+        }
         if (groupNext()) return
         val forItem = itemId
         viewModelScope.launch {
@@ -1368,18 +1398,6 @@ class PlayerViewModel @AssistedInject constructor(
                 _uiState.value = PlayerUiState.Finished
             }
         }
-    }
-
-    /** 这一集最后用的音轨和字幕。 */
-    private fun currentTrackPreference(): TrackPreference? {
-        val version = version ?: return null
-        val ready = _uiState.value as? PlayerUiState.Ready ?: return null
-        return TrackPreference(
-            audio = version.audioTracks.firstOrNull { it.index == ready.selectedAudio }?.traits(),
-            subtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.traits(),
-            subtitlesOff = ready.selectedSubtitle == null && version.subtitleTracks.isNotEmpty(),
-            secondarySubtitle = version.subtitleTracks.firstOrNull { it.index == ready.selectedSecondarySubtitle }?.traits(),
-        )
     }
 
     /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
