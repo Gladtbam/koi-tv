@@ -72,6 +72,9 @@ internal class AssOverlayRenderer(
     /** 屏幕上现在显示的那一帧。null 表示缓冲区的内容不确定（刚建好或改过尺寸），下一帧一定要画。 */
     private var onScreen: SubtitleFrame? = null
 
+    /** 屏幕上那一帧画的时候的亮度，见 [SecondarySubtitles.brightness]。 */
+    private var onScreenBrightness = 1f
+
     private val released = CountDownLatch(1)
 
     override fun start() {
@@ -226,19 +229,22 @@ internal class AssOverlayRenderer(
 
     /** 上屏 [frame]，接管它的引用。 */
     private fun show(request: FrameRequest, frame: SubtitleFrame) {
-        if (frame === onScreen) {
+        val brightness = secondary.brightness
+        // 字幕没变、只是调了亮度时 libass 给的还是同一帧，也要重画
+        if (frame === onScreen && brightness == onScreenBrightness) {
             frame.release()
             stats.recordUnchanged()
             return
         }
         val startNs = System.nanoTime()
         GlUtil.clearFocusedBuffers()
-        if (frame.count > 0) drawFrame(frame)
+        if (frame.count > 0) drawFrame(frame, brightness)
         // 和视频帧同一个上屏时间。已经过了的话系统会尽快显示
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, if (request.fromVideo) request.releaseTimeNs else startNs)
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         onScreen?.release()
         onScreen = frame
+        onScreenBrightness = brightness
         // 界面画的那条字幕（SRT、PGS 等）要按屏幕上 libass 字幕的位置摆
         secondary.publishLibassLayouts(frame.layouts ?: SubtitleLayouts.EMPTY)
         val nowNs = System.nanoTime()
@@ -246,8 +252,8 @@ internal class AssOverlayRenderer(
         if (logStats && stats.isLogDue()) stats.log(TAG, prerenderer?.describe())
     }
 
-    /** 每张图画成一个矩形，位置按 libass 排版的尺寸换算，降了分辨率的帧在这里放大回来。 */
-    private fun drawFrame(frame: SubtitleFrame) {
+    /** 每张图画成一个矩形，位置按 libass 排版的尺寸换算，降了分辨率的帧在这里放大回来。颜色乘上 [brightness]。 */
+    private fun drawFrame(frame: SubtitleFrame, brightness: Float) {
         val program = requireNotNull(program)
         program.use()
         val unit = program.getAttributeArrayLocationAndEnable("a_Unit")
@@ -258,7 +264,7 @@ internal class AssOverlayRenderer(
         val colorUniform = program.getUniformLocation("u_Color")
         val frameWidth = frame.frameWidth.toFloat()
         val frameHeight = frame.frameHeight.toFloat()
-        val brightness = secondary.brightness / 255f
+        val colorScale = brightness / 255f
 
         for (i in 0 until frame.count) {
             var temporaryTexture = 0
@@ -277,7 +283,7 @@ internal class AssOverlayRenderer(
             val g = (color ushr 16) and 0xFF
             val b = (color ushr 8) and 0xFF
             val a = 0xFF - (color and 0xFF)
-            GLES20.glUniform4f(colorUniform, r * brightness, g * brightness, b * brightness, a / 255f)
+            GLES20.glUniform4f(colorUniform, r * colorScale, g * colorScale, b * colorScale, a / 255f)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             if (temporaryTexture != 0) {
