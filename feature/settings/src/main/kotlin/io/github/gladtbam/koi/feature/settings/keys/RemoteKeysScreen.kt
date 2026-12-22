@@ -40,6 +40,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -57,6 +58,7 @@ import io.github.gladtbam.koi.feature.settings.R
 @Composable
 fun RemoteKeysScreen(modifier: Modifier = Modifier, viewModel: RemoteKeysViewModel = hiltViewModel()) {
     val overrides by viewModel.overrides.collectAsStateWithLifecycle()
+    val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
     val longPressOverrides by viewModel.longPressOverrides.collectAsStateWithLifecycle()
     RemoteKeysContent(
         overrides = overrides,
@@ -64,6 +66,7 @@ fun RemoteKeysScreen(modifier: Modifier = Modifier, viewModel: RemoteKeysViewMod
         onSetAction = viewModel::setAction,
         onSetLongPressAction = viewModel::setLongPressAction,
         onReset = viewModel::reset,
+        seekSeconds = seekSeconds,
         modifier = modifier,
     )
 }
@@ -79,6 +82,7 @@ internal fun RemoteKeysContent(
     onSetLongPressAction: (List<Int>, RemoteAction) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    seekSeconds: SeekSeconds = SeekSeconds(),
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
@@ -141,9 +145,9 @@ internal fun RemoteKeysContent(
                         modifier = Modifier.restorableFocus(focusMemory, key = key),
                         headlineContent = { Text(keyRowName(row.keys)) },
                         supportingContent = longPress?.let {
-                            { Text(stringResource(R.string.remote_keys_long_press_value, stringResource(actionLabel(it)))) }
+                            { Text(stringResource(R.string.remote_keys_long_press_value, actionText(it, seekSeconds))) }
                         },
-                        trailingContent = { Text(stringResource(actionLabel(row.action))) },
+                        trailingContent = { Text(actionText(row.action, seekSeconds)) },
                     )
                 }
                 item(key = "reset") {
@@ -180,7 +184,7 @@ internal fun RemoteKeysContent(
             label = { stringResource(if (it) R.string.remote_keys_long_press else R.string.remote_keys_press) },
             optionDetail = { longPress ->
                 val action = (if (longPress) bindings.longPress[key] else bindings.press[key]) ?: RemoteAction.NONE
-                stringResource(actionLabel(action))
+                actionText(action, seekSeconds)
             },
             onSelect = { editing = KeyEdit(keys, longPress = it) },
             onDismiss = { choosing = null },
@@ -199,7 +203,7 @@ internal fun RemoteKeysContent(
             title = if (hasChoice) joinWithDot(listOf(keyRowName(edit.keys), mode)) else keyRowName(edit.keys),
             options = if (edit.longPress) RemoteKeyBindings.longPressActionsFor(key) else RemoteKeyBindings.actionsFor(key),
             isSelected = { it == current },
-            label = { stringResource(actionLabel(it)) },
+            label = { actionText(it, seekSeconds) },
             optionDetail = { actionDetail(it)?.let { res -> stringResource(res) } },
             // 选好后整个收起；按返回键回到选按一下还是长按
             onSelect = {
@@ -352,6 +356,14 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.NEXT_SUBTITLE_LINE -> R.string.remote_action_next_subtitle_line
     RemoteAction.EXIT -> R.string.remote_action_exit
     RemoteAction.NONE -> R.string.remote_action_none
+}
+
+/** 操作的名字，后退、前进写上设置里选的秒数。 */
+@Composable
+private fun actionText(action: RemoteAction, seekSeconds: SeekSeconds): String = when (action) {
+    RemoteAction.SEEK_BACK -> stringResource(R.string.remote_action_seek_back, seekSeconds.back.toString())
+    RemoteAction.SEEK_FORWARD -> stringResource(R.string.remote_action_seek_forward, seekSeconds.forward.toString())
+    else -> stringResource(actionLabel(action))
 }
 
 /** 操作名字下面的一行说明；不用说明的为 null。 */

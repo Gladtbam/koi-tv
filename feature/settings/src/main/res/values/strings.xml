@@ -63,6 +63,13 @@
     <string name="settings_skip_auto_detail">Press Back within a few seconds to undo</string>
     <string name="settings_skip_never">Don\'t ask</string>
     <string name="settings_skip_never_detail">Plays everything without a prompt</string>
+    <string name="settings_seek_back">Skip back</string>
+    <string name="settings_seek_forward">Skip forward</string>
+    <string name="settings_seek_step">Left and Right key step</string>
+    <string name="settings_seconds">%1$s seconds</string>
+    <string name="settings_seek_back_description">For the back button on the control bar, headsets and phone remote control.</string>
+    <string name="settings_seek_forward_description">For the forward button on the control bar, headsets and phone remote control.</string>
+    <string name="settings_seek_step_description">For the Left and Right keys during playback and on the seek bar. Holding a key speeds up.</string>
     <string name="settings_dialogue_boost">Dialogue boost</string>
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>
@@ -317,8 +324,8 @@
     <string name="remote_action_pause">Pause</string>
     <string name="remote_action_scrub_back">Rewind (hold to speed up)</string>
     <string name="remote_action_scrub_forward">Fast forward (hold to speed up)</string>
-    <string name="remote_action_seek_back">Back 10 seconds</string>
-    <string name="remote_action_seek_forward">Forward 30 seconds</string>
+    <string name="remote_action_seek_back">Back %1$s seconds</string>
+    <string name="remote_action_seek_forward">Forward %1$s seconds</string>
     <string name="remote_action_previous_chapter">Previous chapter</string>
     <string name="remote_action_next_chapter">Next chapter</string>
     <string name="remote_action_chapter_or_big_step_back">Previous chapter or big step back</string>

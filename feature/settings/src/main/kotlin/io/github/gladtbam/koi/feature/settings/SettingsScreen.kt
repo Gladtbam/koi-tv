@@ -59,6 +59,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SkipPreferences
@@ -168,6 +169,7 @@ fun SettingsScreen(
         onDolbyDigitalOutputChange = viewModel::setDolbyDigitalOutput,
         onDialogueBoostChange = viewModel::setDialogueBoost,
         onSkipPreferencesChange = viewModel::updateSkipPreferences,
+        onSeekSecondsChange = viewModel::updateSeekSeconds,
         onLanguagesChange = viewModel::setLanguages,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
@@ -215,6 +217,7 @@ internal fun SettingsContent(
     onDolbyDigitalOutputChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
     onSkipPreferencesChange: ((SkipPreferences) -> SkipPreferences) -> Unit,
+    onSeekSecondsChange: ((SeekSeconds) -> SeekSeconds) -> Unit,
     onLanguagesChange: (LanguagePreference) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
@@ -447,6 +450,33 @@ internal fun SettingsContent(
                     mode = uiState.skipPreferences.preview,
                     onSelect = { mode -> onSkipPreferencesChange { it.copy(preview = mode) } },
                     modifier = Modifier.restorableFocus(focusMemory, key = "skipPreview"),
+                )
+            }
+            item {
+                SecondsSettingRow(
+                    title = stringResource(R.string.settings_seek_back),
+                    seconds = uiState.seekSeconds.back,
+                    onSelect = { seconds -> onSeekSecondsChange { it.copy(back = seconds) } },
+                    description = stringResource(R.string.settings_seek_back_description),
+                    modifier = Modifier.restorableFocus(focusMemory, key = "seekBack"),
+                )
+            }
+            item {
+                SecondsSettingRow(
+                    title = stringResource(R.string.settings_seek_forward),
+                    seconds = uiState.seekSeconds.forward,
+                    onSelect = { seconds -> onSeekSecondsChange { it.copy(forward = seconds) } },
+                    description = stringResource(R.string.settings_seek_forward_description),
+                    modifier = Modifier.restorableFocus(focusMemory, key = "seekForward"),
+                )
+            }
+            item {
+                SecondsSettingRow(
+                    title = stringResource(R.string.settings_seek_step),
+                    seconds = uiState.seekSeconds.step,
+                    onSelect = { seconds -> onSeekSecondsChange { it.copy(step = seconds) } },
+                    description = stringResource(R.string.settings_seek_step_description),
+                    modifier = Modifier.restorableFocus(focusMemory, key = "seekStep"),
                 )
             }
             item {
@@ -911,6 +941,27 @@ private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
     PosterSize.LARGE -> R.string.settings_poster_size_large to R.string.settings_poster_size_large_detail
 }
 
+/** 选几秒的一行。 */
+@Composable
+private fun SecondsSettingRow(
+    title: String,
+    seconds: Int,
+    onSelect: (Int) -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    ChoiceSettingRow(
+        title = title,
+        value = stringResource(R.string.settings_seconds, seconds.toString()),
+        options = SeekSeconds.OPTIONS,
+        isSelected = { it == seconds },
+        label = { stringResource(R.string.settings_seconds, it.toString()) },
+        onSelect = onSelect,
+        panelDescription = description,
+        modifier = modifier.widthIn(max = ContentMaxWidth),
+    )
+}
+
 @Composable
 private fun SkipSettingRow(
     title: String,
@@ -1042,6 +1093,7 @@ private fun SettingsPreview() {
             onDolbyDigitalOutputChange = {},
             onDialogueBoostChange = {},
             onSkipPreferencesChange = {},
+            onSeekSecondsChange = {},
             onLanguagesChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},

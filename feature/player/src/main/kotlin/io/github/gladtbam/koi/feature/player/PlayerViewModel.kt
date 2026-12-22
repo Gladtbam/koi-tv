@@ -72,6 +72,7 @@ import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -179,6 +180,11 @@ class PlayerViewModel @AssistedInject constructor(
     val keyBindings: StateFlow<KeyBindings> = playbackSettings.settings
         .map { RemoteKeyBindings.resolveAll(it.remoteKeyBindings, it.remoteLongPressBindings) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()))
+
+    /** 快退、快进一次走几秒，设置里改了马上生效。 */
+    val seekSeconds: StateFlow<SeekSeconds> = playbackSettings.settings
+        .map { it.seekSeconds }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SeekSeconds())
 
     private val _remoteMessage = MutableStateFlow<RemoteMessage?>(null)
 
@@ -570,8 +576,8 @@ class PlayerViewModel @AssistedInject constructor(
             PlaystateAction.PLAY_PAUSE -> togglePlay()
             PlaystateAction.SEEK -> command.seekPositionMillis?.let(::seekTo)
             PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { seekTo(position + it) }
-            PlaystateAction.REWIND -> seekTo(position - SeekSteps.JUMP_BACK_MS)
-            PlaystateAction.FAST_FORWARD -> seekTo(position + SeekSteps.JUMP_FORWARD_MS)
+            PlaystateAction.REWIND -> seekTo(position - seekSeconds.value.backMillis)
+            PlaystateAction.FAST_FORWARD -> seekTo(position + seekSeconds.value.forwardMillis)
             PlaystateAction.NEXT_TRACK -> playNextEpisode()
             PlaystateAction.PREVIOUS_TRACK -> playPreviousEpisode()
             PlaystateAction.STOP -> Unit
@@ -1303,7 +1309,7 @@ class PlayerViewModel @AssistedInject constructor(
         val frameRate = version.video?.frameRate?.takeIf { it in RefreshRateMatcher.FRAME_RATE_RANGE }
         displayModeJob?.cancel()
         holdForDisplay = autoFrameRate && frameRate != null
-        (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item)
+        (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds)
         startPlayer(choice.source, detail.item.id, target.startPositionMillis)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,

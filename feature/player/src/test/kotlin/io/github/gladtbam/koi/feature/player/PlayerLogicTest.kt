@@ -17,11 +17,15 @@ class PlayerLogicTest {
 
     @Test
     fun `短按走 10 秒，按住逐级加速`() {
-        assertEquals(10_000L, SeekSteps.stepMillis(0))
-        assertNull(SeekSteps.stepMillis(1))
-        assertEquals(10_000L, SeekSteps.stepMillis(4))
-        assertEquals(30_000L, SeekSteps.stepMillis(20))
-        assertEquals(60_000L, SeekSteps.stepMillis(60))
+        assertEquals(10_000L, SeekSteps.stepMillis(0, 10_000))
+        assertNull(SeekSteps.stepMillis(1, 10_000))
+        assertEquals(10_000L, SeekSteps.stepMillis(4, 10_000))
+        assertEquals(30_000L, SeekSteps.stepMillis(20, 10_000))
+        assertEquals(60_000L, SeekSteps.stepMillis(60, 10_000))
+        // 换成 5 秒一步时按同样的倍数加速
+        assertEquals(5_000L, SeekSteps.stepMillis(0, 5_000))
+        assertEquals(15_000L, SeekSteps.stepMillis(20, 5_000))
+        assertEquals(30_000L, SeekSteps.stepMillis(60, 5_000))
     }
 
     @Test

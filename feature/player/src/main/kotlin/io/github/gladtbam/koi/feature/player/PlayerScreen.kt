@@ -98,6 +98,7 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -153,6 +154,7 @@ fun PlayerScreen(
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val remoteMessage by viewModel.remoteMessage.collectAsStateWithLifecycle()
     val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
+    val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
@@ -204,6 +206,7 @@ fun PlayerScreen(
                             state = current,
                             player = it.player,
                             keyBindings = keyBindings,
+                            seekSeconds = seekSeconds,
                             keyFeedback = keyFeedback,
                             onKeyFeedback = { make ->
                                 keyFeedbackSerial++
@@ -492,6 +495,7 @@ private fun BoxScope.PlaybackContent(
     state: PlayerUiState.Ready,
     player: Player,
     keyBindings: KeyBindings,
+    seekSeconds: SeekSeconds,
     keyFeedback: KeyFeedback?,
     onKeyFeedback: ((Int) -> KeyFeedback) -> Unit,
     diagnostics: PlaybackDiagnostics,
@@ -562,7 +566,7 @@ private fun BoxScope.PlaybackContent(
     KeepScreenOn(state.isPlaying)
 
     fun scrub(forward: Boolean, repeatCount: Int) {
-        val step = SeekSteps.stepMillis(repeatCount) ?: return
+        val step = SeekSteps.stepMillis(repeatCount, seekSeconds.stepMillis) ?: return
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         scrubTarget = SeekSteps.target(scrubTarget ?: player.currentPosition, step, forward, duration)
         controlsVisible = true
@@ -573,7 +577,7 @@ private fun BoxScope.PlaybackContent(
         scrubTarget = null
     }
 
-    /** 控制栏上的后退 10 秒、前进 30 秒。 */
+    /** 控制栏上的后退和前进。 */
     fun seekBy(forward: Boolean, stepMillis: Long) {
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         scrubTarget = null
@@ -660,11 +664,11 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
             RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
             RemoteAction.SEEK_BACK -> if (first) {
-                seekBy(forward = false, SeekSteps.JUMP_BACK_MS)
+                seekBy(forward = false, seekSeconds.backMillis)
                 controlsVisible = true
             }
             RemoteAction.SEEK_FORWARD -> if (first) {
-                seekBy(forward = true, SeekSteps.JUMP_FORWARD_MS)
+                seekBy(forward = true, seekSeconds.forwardMillis)
                 controlsVisible = true
             }
             RemoteAction.PREVIOUS_CHAPTER -> if (first) seekToChapter(next = false)
@@ -924,6 +928,7 @@ private fun BoxScope.PlaybackContent(
                 onSeekBarCenter = { if (scrubTarget != null) commitScrub() else togglePlay() },
                 onTogglePlay = ::togglePlay,
                 onStop = onExit,
+                seekSeconds = seekSeconds,
                 onSeekBy = ::seekBy,
                 onPreviousEpisode = onPreviousEpisode,
                 onNextEpisode = onNextEpisode,

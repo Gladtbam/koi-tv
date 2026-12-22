@@ -32,8 +32,10 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Bedtime(R.drawable.ic_bedtime, R.drawable.ic_bedtime_filled),
     SkipPrevious(R.drawable.ic_skip_previous, R.drawable.ic_skip_previous_filled),
     SkipNext(R.drawable.ic_skip_next, R.drawable.ic_skip_next_filled),
-    Replay10(R.drawable.ic_replay_10, R.drawable.ic_replay_10_filled),
-    Forward30(R.drawable.ic_forward_30, R.drawable.ic_forward_30_filled),
+
+    /** 后退、前进的箭头，中间空着，秒数由界面写上去。原图标的描边和填充两版相同。 */
+    SeekBack(R.drawable.ic_seek_back, R.drawable.ic_seek_back),
+    SeekForward(R.drawable.ic_seek_forward, R.drawable.ic_seek_forward),
     Subtitles(R.drawable.ic_subtitles, R.drawable.ic_subtitles_filled),
     VolumeUp(R.drawable.ic_volume_up, R.drawable.ic_volume_up_filled),
     HighQuality(R.drawable.ic_high_quality, R.drawable.ic_high_quality_filled),

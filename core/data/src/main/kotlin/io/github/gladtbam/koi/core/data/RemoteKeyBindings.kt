@@ -14,7 +14,7 @@ enum class RemoteAction {
     SCRUB_BACK,
     SCRUB_FORWARD,
 
-    /** 直接后退 10 秒、前进 30 秒，和控制栏上的按钮一样。 */
+    /** 直接后退、前进，和控制栏上的按钮一样，秒数见 SeekSeconds。 */
     SEEK_BACK,
     SEEK_FORWARD,
     PREVIOUS_CHAPTER,

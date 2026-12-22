@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,11 @@ class RemoteKeysViewModel @Inject constructor(
     val longPressOverrides: StateFlow<Map<Int, String>> = playbackSettings.settings
         .map { it.remoteLongPressBindings }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** “后退 N 秒”“前进 N 秒”的名字里要写。 */
+    val seekSeconds: StateFlow<SeekSeconds> = playbackSettings.settings
+        .map { it.seekSeconds }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SeekSeconds())
 
     fun setAction(keys: Collection<Int>, action: RemoteAction) {
         viewModelScope.launch { playbackSettings.setRemoteKeyAction(keys, action) }

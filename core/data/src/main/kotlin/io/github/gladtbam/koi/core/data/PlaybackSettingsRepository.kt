@@ -5,6 +5,7 @@ import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
@@ -62,6 +63,8 @@ data class PlaybackSettings(
     val languages: LanguagePreference = LanguagePreference(),
     /** 片头、片尾、预告怎么跳过。 */
     val skipPreferences: SkipPreferences = SkipPreferences(),
+    /** 快退、快进一次走几秒。 */
+    val seekSeconds: SeekSeconds = SeekSeconds(),
 ) {
     companion object {
         /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */

@@ -14,6 +14,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import java.util.UUID
 
 /** 系统（蓝牙耳机和键盘的播放键、语音助手、手机上的电视遥控器）发来的操作，由播放页执行。 */
@@ -53,7 +54,8 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
             sessionPlayer.delegate = value
         }
 
-    fun show(item: MediaItem) = sessionPlayer.show(item)
+    /** 换成 [item]；[seekSeconds] 是系统的“快退”“快进”走几秒。 */
+    fun show(item: MediaItem, seekSeconds: SeekSeconds) = sessionPlayer.show(item, seekSeconds)
 
     fun release() {
         player = null
@@ -66,6 +68,7 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
 private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleBasePlayer(Looper.getMainLooper()) {
 
     private var item: MediaItem? = null
+    private var seekSeconds = SeekSeconds()
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = invalidateState()
@@ -80,8 +83,9 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
             invalidateState()
         }
 
-    fun show(item: MediaItem) {
+    fun show(item: MediaItem, seekSeconds: SeekSeconds) {
         this.item = item
+        this.seekSeconds = seekSeconds
         invalidateState()
     }
 
@@ -92,8 +96,8 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
         val state = State.Builder()
             .setAvailableCommands(SystemMediaInfo.commands(item))
             .setPlaylist(listOf(playlistItem(item, durationMs)))
-            .setSeekBackIncrementMs(SeekSteps.JUMP_BACK_MS)
-            .setSeekForwardIncrementMs(SeekSteps.JUMP_FORWARD_MS)
+            .setSeekBackIncrementMs(seekSeconds.backMillis)
+            .setSeekForwardIncrementMs(seekSeconds.forwardMillis)
         // 正在换播放器时没有状态可报，保持默认的空闲
         if (player != null) {
             state.setPlaybackState(player.playbackState)

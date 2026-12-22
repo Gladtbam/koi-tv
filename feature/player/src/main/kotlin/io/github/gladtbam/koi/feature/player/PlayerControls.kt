@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,11 +64,14 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
@@ -84,6 +88,7 @@ import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
@@ -115,6 +120,10 @@ private val PLAY_BUTTON_SIZE = 56.dp
 private val BUTTON_GAP = 12.dp
 private const val ICON_SCALE = 0.55f
 
+/** 箭头中间的数字和图标大小的比例，以及往下挪多少。 */
+private const val NUMBER_SCALE = 0.36f
+private const val NUMBER_OFFSET = 0.04f
+
 /** 按钮排成一行放不下时（界面调大了）一起缩小的比例，见 [osdButtonScale]。 */
 private val LocalOsdButtonScale = compositionLocalOf { 1f }
 
@@ -137,6 +146,7 @@ internal fun PlayerControls(
     onSeekBarCenter: () -> Unit,
     onTogglePlay: () -> Unit,
     onStop: () -> Unit,
+    seekSeconds: SeekSeconds,
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
@@ -318,7 +328,12 @@ internal fun PlayerControls(
                             if (canSwitchEpisode) {
                                 OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
                             }
-                            OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, SeekSteps.JUMP_BACK_MS) })
+                            OsdButton(
+                                icon = KoiIcons.SeekBack,
+                                label = stringResource(R.string.player_seek_back, seekSeconds.back.toString()),
+                                onClick = { onSeekBy(false, seekSeconds.backMillis) },
+                                number = seekSeconds.back,
+                            )
                             OsdButton(
                                 icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
                                 label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
@@ -327,7 +342,12 @@ internal fun PlayerControls(
                                 modifier = Modifier.focusRequester(playFocus),
                             )
                             OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
-                            OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, SeekSteps.JUMP_FORWARD_MS) })
+                            OsdButton(
+                                icon = KoiIcons.SeekForward,
+                                label = stringResource(R.string.player_seek_forward, seekSeconds.forward.toString()),
+                                onClick = { onSeekBy(true, seekSeconds.forwardMillis) },
+                                number = seekSeconds.forward,
+                            )
                             if (canSwitchEpisode) {
                                 OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
                             }
@@ -441,6 +461,8 @@ private fun OsdButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = BUTTON_SIZE,
+    /** 写在图标中间的数，后退和前进的箭头用。 */
+    number: Int? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scaledSize = size * LocalOsdButtonScale.current
@@ -461,6 +483,7 @@ private fun OsdButton(
                 filled = focused,
                 modifier = Modifier.size(scaledSize * ICON_SCALE),
             )
+            if (number != null) IconNumber(number, iconSize = scaledSize * ICON_SCALE)
         }
         Text(
             text = label,
@@ -472,6 +495,27 @@ private fun OsdButton(
                 .alpha(if (focused) 1f else 0f),
         )
     }
+}
+
+/** 图标箭头中间的数字，大小跟着图标走，不受系统字号影响。读屏念按钮的名字，不念它。 */
+@Composable
+private fun IconNumber(number: Int, iconSize: Dp) {
+    val fontSize = with(LocalDensity.current) { (iconSize * NUMBER_SCALE).toSp() }
+    Text(
+        text = number.toString(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = fontSize,
+            lineHeight = fontSize,
+            letterSpacing = 0.sp,
+            fontWeight = FontWeight.Bold,
+        ),
+        maxLines = 1,
+        softWrap = false,
+        // 箭头那个圆的圆心比图标的中心低一点
+        modifier = Modifier
+            .offset(y = iconSize * NUMBER_OFFSET)
+            .clearAndSetSemantics { },
+    )
 }
 
 /** 按内容的实际大小画在自己位置的下方、水平居中，但对外报告大小为 0，不占布局。 */

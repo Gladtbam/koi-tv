@@ -59,6 +59,13 @@
     <string name="settings_skip_auto_detail">幾秒內按返回鍵可以復原</string>
     <string name="settings_skip_never">不提示</string>
     <string name="settings_skip_never_detail">照常播放，不顯示提示</string>
+    <string name="settings_seek_back">每次後退</string>
+    <string name="settings_seek_forward">每次前進</string>
+    <string name="settings_seek_step">左右鍵每步</string>
+    <string name="settings_seconds">%1$s 秒</string>
+    <string name="settings_seek_back_description">用於控制列的後退按鈕、耳機和手機遙控。</string>
+    <string name="settings_seek_forward_description">用於控制列的前進按鈕、耳機和手機遙控。</string>
+    <string name="settings_seek_step_description">用於播放時和進度列上的左、右鍵，按住時逐漸加快。</string>
     <string name="settings_dialogue_boost">對白增強</string>
     <string name="settings_dialogue_boost_detail">5.1、7.1 聲道的音軌在電視喇叭上對白偏小時，抬高對白所在的中置聲道。對立體聲音軌和直接交給擴大機的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜間模式</string>
@@ -308,8 +315,8 @@
     <string name="remote_action_pause">暫停</string>
     <string name="remote_action_scrub_back">倒轉（按住加速）</string>
     <string name="remote_action_scrub_forward">快轉（按住加速）</string>
-    <string name="remote_action_seek_back">後退 10 秒</string>
-    <string name="remote_action_seek_forward">前進 30 秒</string>
+    <string name="remote_action_seek_back">後退 %1$s 秒</string>
+    <string name="remote_action_seek_forward">前進 %1$s 秒</string>
     <string name="remote_action_previous_chapter">上一章</string>
     <string name="remote_action_next_chapter">下一章</string>
     <string name="remote_action_chapter_or_big_step_back">上一章或後退一大步</string>
