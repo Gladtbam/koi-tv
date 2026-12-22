@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -30,6 +31,11 @@ import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.type.AssRenderType
 import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
 class KoiPlayerFactory(
@@ -116,6 +122,32 @@ class KoiPlayerFactory(
         quality,
     )
 
+    /**
+     * 提前读 [url] 这个视频的开头（约 [PRELOAD_SECONDS] 秒，按码率 [bitrate] 算）和跳转索引，开始播放时给 [create] 用。
+     * 低档设备内存小，不读；空闲内存不够、读取失败时也返回 null，播放时照常从服务器读。
+     */
+    suspend fun preload(url: String, httpHeaders: Map<String, String>, bitrate: Int?): PreloadedVideo? {
+        val limit = when (deviceTier) {
+            DeviceTier.HIGH -> 12 * MIB
+            DeviceTier.MID -> 8 * MIB
+            DeviceTier.LOW -> return null
+        }
+        val wanted = (bitrate ?: 0).toLong() / 8 * PRELOAD_SECONDS + PRELOAD_HEADER_BYTES
+        val bytes = wanted.coerceIn(2L * MIB, limit.toLong()).toInt()
+        val runtime = Runtime.getRuntime()
+        val free = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
+        if (free < bytes * 4L) return null
+        return try {
+            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(httpHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
+        } catch (e: IOException) {
+            // 不用再读了、中断的时候也是 IOException
+            currentCoroutineContext().ensureActive()
+            // 异常信息里可能有服务器地址，只记类型
+            Log.i(TAG, "preload failed: ${e.javaClass.simpleName}")
+            null
+        }?.also { if (isDebuggable) Log.i(TAG, "preloaded ${it.sizeBytes / 1024} KiB") }
+    }
+
     /** 准备字幕字体。第一次要复制约 19 MB，在后台线程调用，不调用的话第一次 [create] 时做。 */
     fun warmUp() {
         SubtitleFonts.prepare(context)
@@ -129,6 +161,7 @@ class KoiPlayerFactory(
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
      * [substituteRules] 是用户在设置里选的缺字体替代规则。
      * [convertHdr] 为 true 时让解码器把 HDR 转成 SDR 输出，见 [HdrOutput.SDR_ON_DEVICE]。
+     * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      */
     fun create(
         httpHeaders: Map<String, String> = emptyMap(),
@@ -138,6 +171,7 @@ class KoiPlayerFactory(
         serverId: String? = null,
         substituteRules: SubstituteRules = SubstituteRules(),
         convertHdr: Boolean = false,
+        preloaded: PreloadedVideo? = null,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
@@ -194,7 +228,7 @@ class KoiPlayerFactory(
         // 服务器返回的是 MKS 时连同里面的字体
         val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler, playbackFonts)
         val mediaSourceFactory = KoiMediaSourceFactory(
-            videoDataSourceFactory = dataSource,
+            videoDataSourceFactory = preloaded?.let { PreloadedDataSource.Factory(dataSource, it) } ?: dataSource,
             subtitleDataSourceFactory = subtitleDataSource,
             extractorsFactory = extractorsFactory,
             subtitleParserFactory = assParserFactory,
@@ -239,6 +273,17 @@ class KoiPlayerFactory(
             },
         )
         if (isDebuggable) player.addAnalyticsListener(DecoderLogger)
+        if (preloaded != null) {
+            player.addListener(
+                object : Player.Listener {
+                    override fun onPlaybackStateChanged(playbackState: Int) {
+                        if (playbackState != Player.STATE_READY) return
+                        preloaded.clear()
+                        player.removeListener(this)
+                    }
+                },
+            )
+        }
         return KoiPlayback(
             player = player,
             assHandler = assHandler,
@@ -295,7 +340,12 @@ class KoiPlayerFactory(
     }
 
     private companion object {
+        const val TAG = "KoiPlayerFactory"
         const val MIB = 1024 * 1024
+
+        /** 提前读这么长时间的画面，另加文件头。 */
+        const val PRELOAD_SECONDS = 4
+        const val PRELOAD_HEADER_BYTES = 1L * MIB
         const val USER_AGENT_NAME = "Koi"
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 30_000

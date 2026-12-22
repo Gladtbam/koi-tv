@@ -97,7 +97,7 @@ internal class NestedSeekHead {
         }
 
         /** [content] 是 SeekHead 的内容。 */
-        private fun cuesPosition(content: ByteArray): Long? {
+        fun cuesPosition(content: ByteArray): Long? {
             val entries = EbmlElements(content)
             while (true) {
                 val entry = entries.next() ?: return null
@@ -120,16 +120,18 @@ internal class NestedSeekHead {
 
 /** 用到的 Matroska 元素 ID，和 MatroskaExtractor 里的一致。 */
 internal object MatroskaIds {
+    const val EBML = 0x1A45DFA3
     const val SEGMENT = 0x18538067
     const val SEEK_HEAD = 0x114D9B74
     const val SEEK = 0x4DBB
     const val SEEK_ID = 0x53AB
     const val SEEK_POSITION = 0x53AC
     const val CUES = 0x1C53BB6B
+    const val CLUSTER = 0x1F43B675
 }
 
 /** 依次读 [data] 里从 [position] 到 [end] 的 EBML 元素。 */
-private class EbmlElements(private val data: ByteArray, private var position: Int = 0, private val end: Int = data.size) {
+internal class EbmlElements(private val data: ByteArray, private var position: Int = 0, private val end: Int = data.size) {
 
     /** 内容从 [start] 开始，长 [size] 字节。 */
     class Element(val id: Int, val start: Int, val size: Long)

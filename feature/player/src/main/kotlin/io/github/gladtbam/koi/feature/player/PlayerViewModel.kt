@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -79,6 +80,7 @@ import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.LoadedFont
+import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
@@ -274,6 +276,15 @@ class PlayerViewModel @AssistedInject constructor(
      * 先建的那个没人释放，会在后台一直播（比如在本季剧集里很快连选两集）。
      */
     private var loadJob: Job? = null
+
+    /** 提前读好的下一集，见 [prepareNextEpisode]。 */
+    private class PreparedEpisode(val session: Session, val detail: ItemDetail, val video: PreloadedVideo?, val atMillis: Long)
+
+    private var prepared: PreparedEpisode? = null
+    private var prepareJob: Job? = null
+
+    /** 接下来要播的视频提前读好的那部分，开始播放时用掉。 */
+    private var preloadedVideo: PreloadedVideo? = null
 
     /** 正在存刚选的音轨、字幕；换集时要等它存好再读。 */
     private var rememberJob: Job? = null
@@ -471,7 +482,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 结束播放，退出播放页；播放器放掉时照常报告进度。 */
     private fun finishPlayback() {
         // 正在换集、换播放方式的也停下，不然加载好了又会播起来
-        listOf(endedJob, episodeSwitchJob, loadJob, switchJob).forEach { it?.cancel() }
+        listOf(endedJob, episodeSwitchJob, loadJob, switchJob, prepareJob).forEach { it?.cancel() }
         _uiState.value = PlayerUiState.Finished
     }
 
@@ -976,6 +987,7 @@ class PlayerViewModel @AssistedInject constructor(
         switchJob?.cancel()
         remoteSubtitleJob?.cancel()
         loadJob?.cancel()
+        prepareJob?.cancel()
         _uiState.value = PlayerUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -987,8 +999,11 @@ class PlayerViewModel @AssistedInject constructor(
             permissions = permissions.takeIf { it == PlaybackPermissions.NONE } ?: session.permissions
             // 和取条目详情同时量网速，不耽误开始播放；详情页一般已经量好了
             val measuring = async { measureBandwidth(session) }
-            // 刚从详情页过来时直接用详情页读到的，不再读一次
-            val recent = playbackPrefetch.recentDetail(session, target.itemId)
+            // 上一集快播完时读好的，或者刚从详情页过来时详情页读到的，直接用，不再读一次
+            val prepared = prepared?.takeIf { it.isFor(session, target.itemId) }
+            this@PlayerViewModel.prepared = null
+            preloadedVideo = prepared?.video
+            val recent = prepared?.detail ?: playbackPrefetch.recentDetail(session, target.itemId)
             when (val result = recent?.let { ServerResult.Success(it) } ?: libraryService.itemDetail(session, target.itemId)) {
                 is ServerResult.Success -> start(session, result.value, target, measuring.await())
                 is ServerResult.Failure -> {
@@ -1000,6 +1015,58 @@ class PlayerViewModel @AssistedInject constructor(
                     }
                 }
             }
+        }
+    }
+
+    private fun PreparedEpisode.isFor(session: Session, itemId: String): Boolean =
+        detail.item.id == itemId && this.session.key == session.key && this.session.server.baseUrl == session.server.baseUrl &&
+            SystemClock.elapsedRealtime() - atMillis < PREPARED_VALID_MS
+
+    /** 这一集快播完时提前读下一集。 */
+    private fun watchForEnd() {
+        prepareJob?.cancel()
+        prepareJob = viewModelScope.launch {
+            while (true) {
+                delay(PREPARE_CHECK_MS)
+                val player = exoPlayer ?: continue
+                // 睡眠定时选了“本集结束”就不会播下一集
+                if (sleepTimer == SleepTimer.EndOfEpisode) continue
+                if (NextEpisodePreload.isTime(player.currentPosition, player.bufferedPosition, player.duration)) break
+            }
+            nextEpisodeJob?.join()
+            nextEpisode?.let { prepareNextEpisode(it) }
+        }
+    }
+
+    /**
+     * 读好 [next] 的信息；能直接播放时再读视频开头的一小段，自动播放或者按“下一集”时出画面更快。
+     *
+     * 不要字幕，也不请求转码：有的服务器插件第一次被要字幕时才开始转换，转好之前给的是原来的字幕，
+     * 而且播放器只要一次，提前要了反而用不上转好的。字幕照常等真的开始播放再要。
+     */
+    private suspend fun prepareNextEpisode(next: MediaItem) {
+        val session = session ?: return
+        val detail = (libraryService.itemDetail(session, next.id) as? ServerResult.Success)?.value ?: return
+        val atMillis = SystemClock.elapsedRealtime()
+        prepared = PreparedEpisode(session, detail, video = null, atMillis)
+        val version = detail.versions.firstOrNull() ?: return
+        if (!playsDirectly(session, detail, version)) return
+        val source = playbackService.directPlaySource(session, detail.item.id, version)
+        val video = playerFactory.preload(source.url, source.headers, version.bitrate) ?: return
+        prepared = PreparedEpisode(session, detail, video, atMillis)
+    }
+
+    /** 播 [version] 时会不会直接播放原文件，照 [start] 和 [chooseSource] 的规则。 */
+    private suspend fun playsDirectly(session: Session, detail: ItemDetail, version: MediaVersion): Boolean {
+        val settings = playbackSettings.settings.first()
+        val remembered = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
+        val audio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
+        val lowered = AutoQuality.choose(version, measureBandwidth(session), canTranscodeVideo)
+        val quality = if (canTranscodeVideo == false) StreamQuality.AUTO else lowered ?: quality ?: settings.defaultQuality
+        val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
+        return withContext(Dispatchers.Default) {
+            playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = avoidSlow) != HdrOutput.SDR_ON_SERVER &&
+                playerFactory.directPlayReason(version, audio, quality, avoidSlowSoftware = avoidSlow) == null
         }
     }
 
@@ -1138,6 +1205,7 @@ class PlayerViewModel @AssistedInject constructor(
         noticedAutoQuality = lowered
         loadSegments(session, detail, chapters, runTime)
         findNextEpisode(session, detail.item)
+        watchForEnd()
         loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
             progressJob = viewModelScope.launch {
@@ -1423,7 +1491,9 @@ class PlayerViewModel @AssistedInject constructor(
             serverId = session?.server?.id,
             substituteRules = substituteRules,
             convertHdr = convertHdr,
+            preloaded = preloadedVideo,
         )
+        preloadedVideo = null
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
         playback.nightMode = nightMode
@@ -1722,6 +1792,12 @@ class PlayerViewModel @AssistedInject constructor(
     private companion object {
         /** Jellyfin 网页端也是大约 10 秒报告一次。 */
         const val PROGRESS_INTERVAL_MS = 10_000L
+
+        /** 隔这么久看一次这一集是不是快播完了。 */
+        const val PREPARE_CHECK_MS = 3_000L
+
+        /** 提前读好的下一集过了这么久还没播，就重新读。 */
+        const val PREPARED_VALID_MS = 10 * SleepTimers.MINUTE_MS
 
         /** 播放页切换刷新率最多等这么久（等系统换好约 5 秒，再等电视出画面）。 */
         const val DISPLAY_MODE_TIMEOUT_MS = 8_000L

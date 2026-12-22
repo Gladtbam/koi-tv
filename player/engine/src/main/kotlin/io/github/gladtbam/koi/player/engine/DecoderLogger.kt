@@ -32,6 +32,10 @@ internal object DecoderLogger : AnalyticsListener {
         }
     }
 
+    override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+        Log.i(TAG, "video first frame")
+    }
+
     override fun onAudioInputFormatChanged(
         eventTime: AnalyticsListener.EventTime,
         format: Format,
