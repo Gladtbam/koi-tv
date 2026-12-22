@@ -39,7 +39,16 @@
     <!-- 读取失败 -->
     <string name="ui_retry">重试</string>
     <string name="ui_error_unreachable">无法连接服务器。请检查网络，并确认服务器正在运行。</string>
-    <string name="ui_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。</string>
+    <string name="ui_error_secure_connection">安全连接失败：服务器的 HTTPS 证书无法验证。重新打开 Koi 时可以选择信任它。</string>
+    <string name="ui_certificate_title">无法验证服务器的证书</string>
+    <string name="ui_certificate_body">“%1$s”使用的 HTTPS 证书不受电视信任，可能是自签名证书。请核对下面的 SHA-256 指纹，与服务器上的一致时再信任。</string>
+    <string name="ui_certificate_changed_title">服务器的证书已更换</string>
+    <string name="ui_certificate_changed_body">“%1$s”现在使用的 HTTPS 证书与你信任过的不同。如果最近没有更换过证书，请不要信任：可能有其他设备在冒充你的服务器。</string>
+    <string name="ui_certificate_details">使用者：%1$s，有效期：%2$s至%3$s</string>
+    <string name="ui_certificate_scope">只在此地址上信任这一张证书，更换后会重新询问。</string>
+    <string name="ui_certificate_check_clock">按电视现在的日期（%1$s），此证书不在有效期内。请先检查电视的日期和时间。</string>
+    <string name="ui_certificate_trust">信任此证书</string>
+    <string name="ui_certificate_reject">不信任</string>
     <string name="ui_error_item_not_found">该条目已不在服务器上。</string>
     <string name="ui_error_unknown">加载失败，请稍后重试。</string>
     <string name="ui_error_transcode_not_allowed">此设备无法解码该视频，且服务器不允许此账号转码。请服务器管理员在用户设置中开启转码。</string>

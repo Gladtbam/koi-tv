@@ -10,8 +10,9 @@ import dagger.multibindings.StringKey
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteControlService
-import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.core.model.SyncPlayService
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
@@ -52,10 +53,12 @@ internal abstract class EmbyModule {
 
         @Provides
         @Singleton
-        fun http(info: EmbyClientInfo): EmbyHttp = EmbyHttp(
+        fun http(info: EmbyClientInfo, tls: ServerTls): EmbyHttp = EmbyHttp(
             OkHttpClient.Builder()
                 .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .sslSocketFactory(tls.socketFactory, tls.trustManager)
+                .hostnameVerifier(tls.hostnameVerifier)
                 .build(),
             info,
         )

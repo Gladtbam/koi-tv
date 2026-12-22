@@ -9,9 +9,14 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.data.certificates.PinnedCertificates
+import io.github.gladtbam.koi.core.data.certificates.PreferencesPinStore
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
+import io.github.gladtbam.koi.core.model.ServerCertificates
+import io.github.gladtbam.koi.core.model.ServerTls
 import javax.inject.Singleton
+import javax.net.ssl.HttpsURLConnection
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -46,6 +51,21 @@ internal object DataModule {
 
     @Provides
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
+
+    @Provides
+    @Singleton
+    internal fun pinnedCertificates(@ApplicationContext context: Context): PinnedCertificates = PinnedCertificates(
+        system = PinnedCertificates.systemTrustManager(),
+        // 应用启动后会换成我们自己的，这里在那之前取系统的
+        systemHostnames = HttpsURLConnection.getDefaultHostnameVerifier(),
+        pins = PreferencesPinStore(context),
+    )
+
+    @Provides
+    internal fun serverTls(certificates: PinnedCertificates): ServerTls = certificates
+
+    @Provides
+    internal fun serverCertificates(certificates: PinnedCertificates): ServerCertificates = certificates
 
     @Provides
     @Singleton

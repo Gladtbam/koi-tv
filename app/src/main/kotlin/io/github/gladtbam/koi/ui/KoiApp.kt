@@ -7,8 +7,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +42,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
+import io.github.gladtbam.koi.core.ui.LocalTrustedCertificates
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
@@ -58,6 +61,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
@@ -101,7 +105,10 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     } else {
         // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净。
         // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
-        KoiNavigation(root = root)
+        var trustedCertificates by remember { mutableIntStateOf(0) }
+        CompositionLocalProvider(LocalTrustedCertificates provides trustedCertificates) {
+            KoiNavigation(root = root, onCertificateTrusted = { trustedCertificates++ })
+        }
     }
     val connecting by viewModel.connecting.collectAsStateWithLifecycle()
     if (connecting) ConnectingOverlay()
@@ -175,7 +182,7 @@ private fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIte
 }
 
 @Composable
-private fun KoiNavigation(root: NavKey) {
+private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
@@ -355,5 +362,12 @@ private fun KoiNavigation(root: NavKey) {
         onOpenTerms = { backStack.add(LegalDocumentKey(LegalDocument.TERMS)) },
         // 选好账号之前（包括从选账号页去添加账号时）也不显示，两边会抢焦点
         suppressed = backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
+    )
+    CertificatePrompt(
+        suppressed = backStack.firstOrNull() is AccountChooserKey,
+        onTrusted = {
+            navigationViewModel.reloadIfFailed()
+            onCertificateTrusted()
+        },
     )
 }

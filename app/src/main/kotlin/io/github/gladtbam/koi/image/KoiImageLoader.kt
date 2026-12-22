@@ -5,12 +5,15 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.map.Mapper
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.Options
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.size.pxOrElse
 import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.player.engine.DeviceTier
+import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
 /** 电视存储空间小，图片缓存设个上限。 */
@@ -22,8 +25,20 @@ private const val FALLBACK_WIDTH_PX = 480
 /** 全应用共用的图片加载器，缓存大小和画质按设备档位调整。 */
 internal object KoiImageLoader {
 
-    fun create(context: Context, tier: DeviceTier): ImageLoader = ImageLoader.Builder(context)
-        .components { add(ItemImageMapper()) }
+    fun create(context: Context, tier: DeviceTier, tls: ServerTls): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(ItemImageMapper())
+            add(
+                OkHttpNetworkFetcherFactory(
+                    callFactory = {
+                        OkHttpClient.Builder()
+                            .sslSocketFactory(tls.socketFactory, tls.trustManager)
+                            .hostnameVerifier(tls.hostnameVerifier)
+                            .build()
+                    },
+                ),
+            )
+        }
         .memoryCache {
             MemoryCache.Builder()
                 .maxSizePercent(context, tier.memoryCachePercent)

@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
+import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.ui.ApkVariant
 import io.github.gladtbam.koi.core.ui.readAppVersion
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -48,8 +49,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun jellyfin(@ApplicationContext context: Context): Jellyfin =
-        KoiJellyfin.create(context, BuildConfig.VERSION_NAME)
+    fun jellyfin(@ApplicationContext context: Context, tls: ServerTls): Jellyfin =
+        KoiJellyfin.create(context, BuildConfig.VERSION_NAME, tls)
 
     @Provides
     @Singleton

@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
@@ -22,6 +23,8 @@ import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerCertificate
+import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -35,6 +38,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -302,3 +306,25 @@ class FakeSearchHistoryRepository : SearchHistoryRepository {
         accounts.value -= accountKey
     }
 }
+
+/** 测试用的证书记录：[reject] 相当于连的时候没通过验证，[trusted] 是信任过的。 */
+internal class FakeCertificates : ServerCertificates {
+    override val rejected = MutableStateFlow(emptyMap<String, ServerCertificate>())
+    val trusted = mutableListOf<ServerCertificate>()
+
+    override fun rejectedAt(address: String) = certificateAt(address, rejected.value)
+
+    override fun forgetRejected(address: String) {
+        rejectedAt(address)?.let { stale -> rejected.update { it - stale.endpoint } }
+    }
+
+    override fun trust(certificate: ServerCertificate) {
+        trusted += certificate
+        rejected.update { it - certificate.endpoint }
+    }
+
+    fun reject(certificate: ServerCertificate) = rejected.update { it + (certificate.endpoint to certificate) }
+}
+
+internal fun testCertificate(endpoint: String, sha256: String = "aa") =
+    ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)

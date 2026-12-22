@@ -21,10 +21,10 @@ import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateChannel
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateError
+import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.megabytes
-import io.github.gladtbam.koi.feature.settings.startup.PromptDialog
 import java.text.DateFormat
 import java.util.Date
 

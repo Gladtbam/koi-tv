@@ -39,7 +39,16 @@
     <!-- 讀取失敗 -->
     <string name="ui_retry">重試</string>
     <string name="ui_error_unreachable">無法連線至伺服器。請檢查網路，並確認伺服器正在執行。</string>
-    <string name="ui_error_secure_connection">安全連線失敗：伺服器的 HTTPS 憑證無法驗證。</string>
+    <string name="ui_error_secure_connection">安全連線失敗：伺服器的 HTTPS 憑證無法驗證。重新開啟 Koi 時可以選擇信任它。</string>
+    <string name="ui_certificate_title">無法驗證伺服器的憑證</string>
+    <string name="ui_certificate_body">「%1$s」使用的 HTTPS 憑證不受電視信任，可能是自我簽署憑證。請核對下方的 SHA-256 指紋，與伺服器上的一致時再信任。</string>
+    <string name="ui_certificate_changed_title">伺服器的憑證已更換</string>
+    <string name="ui_certificate_changed_body">「%1$s」目前使用的 HTTPS 憑證與你信任過的不同。如果最近沒有更換過憑證，請不要信任：可能有其他裝置在冒充你的伺服器。</string>
+    <string name="ui_certificate_details">使用者：%1$s，有效期限：%2$s至%3$s</string>
+    <string name="ui_certificate_scope">只在此位址上信任這一張憑證，更換後會重新詢問。</string>
+    <string name="ui_certificate_check_clock">依電視目前的日期（%1$s），此憑證不在有效期限內。請先檢查電視的日期和時間。</string>
+    <string name="ui_certificate_trust">信任此憑證</string>
+    <string name="ui_certificate_reject">不信任</string>
     <string name="ui_error_item_not_found">該項目已不在伺服器上。</string>
     <string name="ui_error_unknown">載入失敗，請稍後重試。</string>
     <string name="ui_error_transcode_not_allowed">此裝置無法解碼該影片，且伺服器不允許此帳號轉碼。請伺服器管理員在使用者設定中開啟轉碼。</string>

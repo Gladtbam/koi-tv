@@ -40,7 +40,16 @@
     <!-- Loading errors -->
     <string name="ui_retry">Retry</string>
     <string name="ui_error_unreachable">Can\'t reach the server. Check the network, or make sure the server is still running.</string>
-    <string name="ui_error_secure_connection">Secure connection failed: the server\'s HTTPS certificate can\'t be verified.</string>
+    <string name="ui_error_secure_connection">Secure connection failed: the server\'s HTTPS certificate can\'t be verified. You can choose to trust it the next time you open Koi.</string>
+    <string name="ui_certificate_title">Can\'t verify the server\'s certificate</string>
+    <string name="ui_certificate_body">“%1$s” uses an HTTPS certificate this TV doesn\'t trust. It may be self-signed. Compare the SHA-256 fingerprint below with the one on your server, and trust it only if they match.</string>
+    <string name="ui_certificate_changed_title">The server\'s certificate has changed</string>
+    <string name="ui_certificate_changed_body">“%1$s” now uses a different HTTPS certificate from the one you trusted. If you haven\'t replaced it recently, don\'t trust it: something else may be posing as your server.</string>
+    <string name="ui_certificate_details">Issued to %1$s. Valid from %2$s to %3$s.</string>
+    <string name="ui_certificate_scope">Koi will trust only this certificate at this address, and will ask again if it changes.</string>
+    <string name="ui_certificate_check_clock">The certificate isn\'t valid on the TV\'s current date, %1$s. Check the TV\'s date and time first.</string>
+    <string name="ui_certificate_trust">Trust certificate</string>
+    <string name="ui_certificate_reject">Don\'t trust</string>
     <string name="ui_error_item_not_found">This item is no longer on the server.</string>
     <string name="ui_error_unknown">Couldn\'t load. Try again later.</string>
     <string name="ui_error_transcode_not_allowed">This device can\'t decode this video, and the server doesn\'t allow this account to transcode. Ask the server admin to turn on transcoding in your user settings.</string>

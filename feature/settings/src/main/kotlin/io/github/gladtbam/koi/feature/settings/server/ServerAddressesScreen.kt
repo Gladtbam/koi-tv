@@ -42,6 +42,7 @@ import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -56,6 +57,9 @@ import io.github.gladtbam.koi.feature.settings.R
 fun ServerAddressesScreen(modifier: Modifier = Modifier, viewModel: ServerAddressesViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ServerAddressesContent(state, viewModel::onAction, viewModel::add, viewModel::addUnverified, modifier)
+    (state.result as? AddAddressResult.Failed)?.certificate?.let { certificate ->
+        CertificateDialog(certificate, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
+    }
 }
 
 @Composable

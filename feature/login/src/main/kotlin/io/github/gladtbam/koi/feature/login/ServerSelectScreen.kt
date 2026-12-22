@@ -41,6 +41,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 选择服务器：左边是局域网里自动发现的服务器，右边手动输入地址。 */
@@ -64,6 +65,7 @@ fun ServerSelectScreen(
         onDiscoverAgain = viewModel::discover,
         modifier = modifier,
     )
+    uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
 }
 
 @Composable

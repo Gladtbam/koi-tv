@@ -10,9 +10,11 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.TranscodePermission
+import io.github.gladtbam.koi.core.data.certificates.CertificateSetup
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
+import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -44,6 +46,12 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var transcodePermission: TranscodePermission
 
     @Inject
+    lateinit var certificateSetup: CertificateSetup
+
+    @Inject
+    lateinit var serverTls: ServerTls
+
+    @Inject
     lateinit var serverAddresses: ServerAddresses
 
     @Inject
@@ -63,6 +71,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
         telemetry.start()
+        // 用户确认过的自签名证书也能连，要在第一次联网之前装上
+        certificateSetup.start(applicationScope)
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
         // 服务器有几个地址时，打开 Koi 选一个连得上的
@@ -84,5 +94,5 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
-    override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier)
+    override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier, serverTls)
 }

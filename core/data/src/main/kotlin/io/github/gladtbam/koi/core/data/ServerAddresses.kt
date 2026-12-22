@@ -4,6 +4,8 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerCertificate
+import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -18,6 +20,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,8 +46,14 @@ sealed interface AddAddressResult {
     /**
      * [unverifiedAddress] 不为 null 时可以不检查就添加：在家里常常连不上自己的外网地址，在外面连不上家里的
      * 局域网地址，或者那个地址上是别的设备。用之前总会核对服务器 ID，填错了也只是用不上。
+     *
+     * [certificate] 不为 null 时，是电视验证不了这张证书；用户信任它之后再添加一次。
      */
-    data class Failed(val error: ServerError, val unverifiedAddress: String?) : AddAddressResult
+    data class Failed(
+        val error: ServerError,
+        val unverifiedAddress: String?,
+        val certificate: ServerCertificate? = null,
+    ) : AddAddressResult
 }
 
 /**
@@ -79,6 +88,9 @@ interface ServerAddresses {
 
     /** [server] 现在的地址核对过了，可以带着令牌去连。只有一个地址的服务器不核对。 */
     fun isChecked(server: ServerInfo): Boolean
+
+    /** 上次选的时候几个地址都用不了的服务器的 ID。只有一个地址的服务器不在里面。 */
+    val unusable: StateFlow<Set<String>>
 }
 
 /** 会话里保存的服务器地址。同一台服务器上的几个账号一起改。 */
@@ -94,13 +106,18 @@ internal class DefaultServerAddresses(
     private val sessions: SessionRepository,
     private val store: ServerAddressStore,
     private val authenticator: ServerAuthenticator,
+    private val certificates: ServerCertificates,
     private val elapsedMillis: () -> Long,
     private val log: (String) -> Unit,
 ) : ServerAddresses {
 
     @Inject
-    constructor(sessions: SessionRepository, store: ServerAddressStore, authenticator: ServerAuthenticator) :
-        this(sessions, store, authenticator, SystemClock::elapsedRealtime, { Log.i(TAG, it) })
+    constructor(
+        sessions: SessionRepository,
+        store: ServerAddressStore,
+        authenticator: ServerAuthenticator,
+        certificates: ServerCertificates,
+    ) : this(sessions, store, authenticator, certificates, SystemClock::elapsedRealtime, { Log.i(TAG, it) })
 
     private val visible = MutableStateFlow(false)
 
@@ -117,6 +134,9 @@ internal class DefaultServerAddresses(
     private var leftAt: Long? = null
 
     override val checks: Flow<Any> = checked
+
+    private val _unusable = MutableStateFlow(emptySet<String>())
+    override val unusable: StateFlow<Set<String>> = _unusable
 
     override fun isChecked(server: ServerInfo): Boolean =
         server.addresses.size < 2 || checked.value[server.id]?.address == server.baseUrl
@@ -143,8 +163,9 @@ internal class DefaultServerAddresses(
         select(key)
     }
 
-    override suspend fun add(server: ServerInfo, address: String): AddAddressResult =
-        when (val result = authenticator.connect(address)) {
+    override suspend fun add(server: ServerInfo, address: String): AddAddressResult {
+        certificates.forgetRejected(address)
+        return when (val result = authenticator.connect(address)) {
             is ServerResult.Success -> when {
                 result.value.id != server.id || result.value.type != server.type -> AddAddressResult.OtherServer
                 result.value.baseUrl in known(server) -> AddAddressResult.Duplicate
@@ -156,8 +177,10 @@ internal class DefaultServerAddresses(
             is ServerResult.Failure -> AddAddressResult.Failed(
                 error = result.error,
                 unverifiedAddress = completeAddress(address)?.takeIf { result.error in MAY_WORK_ELSEWHERE && it !in known(server) },
+                certificate = certificates.rejectedAt(address),
             )
         }
+    }
 
     override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) {
         // 原来只有一个地址时一直在用它，加上第二个后不用等核对完，免得连着的手机遥控断开一下
@@ -185,6 +208,7 @@ internal class DefaultServerAddresses(
         } ?: run {
             log("服务器的 ${server.addresses.size} 个地址都用不了")
             failedAt[server.id] = elapsedMillis()
+            _unusable.update { it + server.id }
             checked.update { it - server.id }
             // 正在用的地址上是别的设备：先换成一个没有回应的，页面的请求就不会把令牌发给它。
             // 几个地址上都有别的设备回应时（比如酒店网络的登录页）没有更好的可换
@@ -194,6 +218,7 @@ internal class DefaultServerAddresses(
             return false
         }
         failedAt.remove(server.id)
+        _unusable.update { it - server.id }
         // 日志会进错误报告，不写地址
         if (address != server.baseUrl) log("改用服务器的第 ${server.addresses.indexOf(stored) + 1} 个地址")
         checked.update { it + (server.id to Checked(address, elapsedMillis())) }

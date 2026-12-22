@@ -4,11 +4,14 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerCertificate
+import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -19,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -44,11 +48,13 @@ class FakeServerAuthenticator : ServerAuthenticator {
     var quickConnectStates: Flow<QuickConnectState> = emptyFlow()
 
     val connectedAddresses = mutableListOf<String>()
+    var onConnect: () -> Unit = {}
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> = discovered
 
     override suspend fun connect(address: String): ServerResult<ServerInfo> {
         connectedAddresses += address
+        onConnect()
         return connectResult
     }
 
@@ -129,3 +135,25 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
 
     override fun setForeground(visible: Boolean) = Unit
 }
+
+/** 测试用的证书记录：[reject] 相当于连的时候没通过验证，[trusted] 是信任过的。 */
+class FakeCertificates : ServerCertificates {
+    override val rejected = MutableStateFlow(emptyMap<String, ServerCertificate>())
+    val trusted = mutableListOf<ServerCertificate>()
+
+    override fun rejectedAt(address: String) = certificateAt(address, rejected.value)
+
+    override fun forgetRejected(address: String) {
+        rejectedAt(address)?.let { stale -> rejected.update { it - stale.endpoint } }
+    }
+
+    override fun trust(certificate: ServerCertificate) {
+        trusted += certificate
+        rejected.update { it - certificate.endpoint }
+    }
+
+    fun reject(certificate: ServerCertificate) = rejected.update { it + (certificate.endpoint to certificate) }
+}
+
+fun testCertificate(endpoint: String, sha256: String = "aa") =
+    ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)

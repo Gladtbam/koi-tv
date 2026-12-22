@@ -48,7 +48,12 @@ class ServerAddressesTest {
             return answers[address]?.invoke() ?: awaitCancellation()
         }
 
-        override suspend fun connect(address: String): ServerResult<ServerInfo> = connectResult
+        var onConnect: () -> Unit = {}
+
+        override suspend fun connect(address: String): ServerResult<ServerInfo> {
+            onConnect()
+            return connectResult
+        }
 
         override fun discoverLocalServers(): Flow<DiscoveredServer> = error("用不到")
         override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) = error("用不到")
@@ -58,13 +63,14 @@ class ServerAddressesTest {
     }
 
     private val network = Network(mutableMapOf())
+    private val certificates = FakeCertificates()
 
     private fun TestScope.repository() = DataStoreSessionRepository(
         DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
     )
 
     private fun TestScope.addresses(repository: DataStoreSessionRepository) =
-        DefaultServerAddresses(repository, repository, network, { currentTime }, {})
+        DefaultServerAddresses(repository, repository, network, certificates, { currentTime }, {})
 
     private suspend fun DataStoreSessionRepository.current() = activeSession.first()?.server?.baseUrl
 
@@ -168,6 +174,34 @@ class ServerAddressesTest {
 
         network.connectResult = ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)
         assertEquals(AddAddressResult.Failed(ServerError.SECURE_CONNECTION_FAILED, null), addresses.add(server, WAN))
+    }
+
+    @Test
+    fun `证书没通过验证时带上这次的证书`() = runTest {
+        val addresses = addresses(repository().apply { setActive(xiaoming) })
+        certificates.reject(testCertificate("nas.example.com:443", sha256 = "以前的"))
+        assertEquals(AddAddressResult.Failed(ServerError.UNREACHABLE, WAN), addresses.add(server, WAN))
+
+        val certificate = testCertificate("nas.example.com:443")
+        network.onConnect = { certificates.reject(certificate) }
+        network.connectResult = ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)
+        assertEquals(AddAddressResult.Failed(ServerError.SECURE_CONNECTION_FAILED, null, certificate), addresses.add(server, WAN))
+    }
+
+    @Test
+    fun `几个地址都用不了时记下来，有一个能用后去掉`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        val addresses = addresses(repository)
+        addresses.prepare(xiaoming.key)
+        assertEquals(setOf("server-1"), addresses.unusable.value)
+
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        delay(5_000)
+        addresses.prepare(xiaoming.key)
+        assertEquals(emptySet<String>(), addresses.unusable.value)
     }
 
     @Test

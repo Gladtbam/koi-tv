@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -24,6 +26,9 @@ import io.github.gladtbam.koi.core.model.ServerError
 
 /** 一个按钮：文字和点击动作。 */
 data class StatusAction(val label: String, val onClick: () -> Unit)
+
+/** 用户每信任一张服务器证书加一：还停在“证书无法验证”上的页面自动重试，不用再按一次。 */
+val LocalTrustedCertificates = compositionLocalOf { 0 }
 
 /** 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。 */
 @Composable
@@ -41,6 +46,11 @@ fun StatusMessage(
             withFrameNanos { }
             if (!primaryFocus.tryRequestFocus()) secondaryFocus.tryRequestFocus()
         }
+    }
+    if (text == stringResource(R.string.ui_error_secure_connection)) {
+        val trusted = LocalTrustedCertificates.current
+        val trustedBefore = remember { trusted }
+        LaunchedEffect(trusted) { if (trusted != trustedBefore) primaryAction?.onClick?.invoke() }
     }
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(

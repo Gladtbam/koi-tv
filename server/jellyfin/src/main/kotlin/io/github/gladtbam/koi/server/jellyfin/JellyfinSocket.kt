@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import java.util.concurrent.TimeUnit
@@ -45,11 +46,13 @@ import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
 @Singleton
 internal class JellyfinSocket @Inject constructor(
     private val clients: JellyfinClients,
+    tls: ServerTls,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // 连接上之后没有读超时，靠心跳发现断线
     private val http = OkHttpClient.Builder()
+        .serverTls(tls)
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
