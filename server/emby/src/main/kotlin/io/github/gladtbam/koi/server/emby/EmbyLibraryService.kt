@@ -217,7 +217,7 @@ internal class EmbyLibraryService @Inject constructor(
         val itemTypes = kind.itemTypes()
         val (sortBy, sortOrder) = sortFields(kind, sort)
         return mapOf(
-            "ParentId" to parentId,
+            "ParentId" to parentId.takeIf { kind != BrowseKind.ALL_TITLES },
             "Recursive" to (itemTypes != null),
             "IncludeItemTypes" to itemTypes,
             "Filters" to listOfNotNull(
@@ -242,6 +242,7 @@ internal class EmbyLibraryService @Inject constructor(
         BrowseKind.MOVIES -> "Movie"
         BrowseKind.TV_SHOWS -> "Series"
         BrowseKind.COLLECTIONS -> "BoxSet"
+        BrowseKind.ALL_TITLES -> "Movie,Series"
         BrowseKind.FOLDER -> null
     }
 

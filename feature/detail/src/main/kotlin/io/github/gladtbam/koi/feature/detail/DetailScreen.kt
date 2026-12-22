@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -49,6 +48,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.SuggestionChip
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -60,6 +60,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.ChoicePanel
@@ -108,6 +109,7 @@ fun DetailScreen(
     onPlay: (PlaybackRequest) -> Unit,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(itemId) },
@@ -134,6 +136,7 @@ fun DetailScreen(
                     onPlay = { fromStart -> viewModel.playRequest(fromStart)?.let(onPlay) },
                     onOpenItem = onOpenItem,
                     onOpenPerson = onOpenPerson,
+                    onOpenFacet = onOpenFacet,
                     onSelectVersion = viewModel::selectVersion,
                     onSelectAudio = viewModel::selectAudio,
                     onSelectSubtitle = viewModel::selectSubtitle,
@@ -157,6 +160,7 @@ fun DetailScreen(
                     onPlay = { viewModel.seriesPlayRequest()?.let(onPlay) },
                     onOpenItem = onOpenItem,
                     onOpenPerson = onOpenPerson,
+                    onOpenFacet = onOpenFacet,
                     onSelectSeason = viewModel::selectSeason,
                     onRetryEpisodes = viewModel::retryEpisodes,
                     onToggleFavorite = viewModel::toggleFavorite,
@@ -181,6 +185,7 @@ private fun PlayableContent(
     onPlay: (fromStart: Boolean) -> Unit,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     onSelectVersion: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
@@ -255,7 +260,7 @@ private fun PlayableContent(
             if (version != null) {
                 trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
             }
-            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson, onPlayExtra)
+            relatedSections(detail, related, focusMemory, onOpenItem, onOpenPerson, onOpenFacet, onPlayExtra)
         }
     }
 }
@@ -319,13 +324,14 @@ private fun LazyListScope.trackRows(
     }
 }
 
-/** 页面最下面依次是预告片和花絮、所属合集（每个合集一行）、演职人员和更多类似；没有的不显示。 */
+/** 页面最下面依次是预告片和花絮、所属合集（每个合集一行）、演职人员、类型和标签、更多类似；没有的不显示。 */
 private fun LazyListScope.relatedSections(
-    people: List<CastMember>,
+    detail: ItemDetail,
     related: RelatedItems,
     focusMemory: FocusMemory,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     onPlayExtra: (MediaItem) -> Unit,
 ) {
     if (related.extras.isNotEmpty()) {
@@ -352,7 +358,9 @@ private fun LazyListScope.relatedSections(
             )
         }
     }
-    castSection(people, focusMemory, onOpenPerson)
+    castSection(detail.people, focusMemory, onOpenPerson)
+    // 单集的类型和标签一般是照抄剧集的，在剧集页上点
+    if (detail.item.type != MediaType.EPISODE) facetSection(detail.facets, focusMemory, onOpenFacet)
     if (related.similar.isNotEmpty()) {
         item(key = "similar") {
             ItemsRow(
@@ -362,6 +370,22 @@ private fun LazyListScope.relatedSections(
                 focusMemory = focusMemory,
                 onOpenItem = onOpenItem,
             )
+        }
+    }
+}
+
+/** 类型、制作公司和标签一行，点了列出服务器上的同类；没有时不显示。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+private fun LazyListScope.facetSection(facets: List<TitleFacet>, focusMemory: FocusMemory, onOpenFacet: (TitleFacet) -> Unit) {
+    if (facets.isEmpty()) return
+    item(key = "facets") {
+        CardRow(title = stringResource(R.string.detail_facets), modifier = Modifier.showWholeOnFocus()) {
+            items(facets, key = { "${it.kind}/${it.id}" }) { facet ->
+                SuggestionChip(
+                    onClick = { onOpenFacet(facet) },
+                    modifier = Modifier.restorableFocus(focusMemory, "facet/${facet.kind}/${facet.id}"),
+                ) { Text(facet.name) }
+            }
         }
     }
 }
@@ -446,6 +470,7 @@ private fun SeriesContent(
     onPlay: () -> Unit,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
+    onOpenFacet: (TitleFacet) -> Unit,
     onSelectSeason: (String) -> Unit,
     onRetryEpisodes: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -543,7 +568,7 @@ private fun SeriesContent(
                     onEpisodeFocused = { focusedEpisode = it },
                 )
             }
-            relatedSections(detail.people, related, focusMemory, onOpenItem, onOpenPerson, onPlayExtra)
+            relatedSections(detail, related, focusMemory, onOpenItem, onOpenPerson, onOpenFacet, onPlayExtra)
         }
     }
 }

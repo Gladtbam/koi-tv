@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.navigation
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import kotlinx.serialization.Serializable
 
@@ -79,6 +80,7 @@ data class PersonKey(val personId: String) : NavKey
 /**
  * 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。
  * [topLevel] 为 true 的是媒体库本身，页面左边有导航；合集、文件夹里面的下一层没有。
+ * [facet] 不为 null 时列出整个服务器上的这一类，[parentId] 为空。
  */
 @Serializable
 data class LibraryKey(
@@ -87,6 +89,7 @@ data class LibraryKey(
     val kind: BrowseKind,
     val landscape: Boolean = false,
     val topLevel: Boolean = false,
+    val facet: TitleFacet? = null,
 ) : NavKey
 
 /** 播出日历：剧集库 [libraryId] 里接下来播出的单集。 */

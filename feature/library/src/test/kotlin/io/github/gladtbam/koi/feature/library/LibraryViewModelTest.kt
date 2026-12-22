@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,8 +28,8 @@ class LibraryViewModelTest {
     private val sessions = FakeSessionRepository()
     private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES) =
-        LibraryViewModel("lib-1", kind, sessions, service, playbackEvents, DirectJumpIndexBuilder())
+    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
+        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder())
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 
@@ -43,6 +44,24 @@ class LibraryViewModelTest {
         assertEquals(60, content.items.size)
         assertEquals(150, content.totalCount)
         assertTrue(content.hasMore)
+    }
+
+    @Test
+    fun `看同类时每次都带上这一类，另外选的条件加在上面`() = runTest {
+        service.items = movies(150)
+        val viewModel = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.STUDIO, "7", "某公司"))
+        // 这一类不算用户选的筛选条件，“清除筛选”清不掉它
+        assertFalse(viewModel.uiState.value.filter.isActive)
+
+        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
+        viewModel.loadMore()
+        viewModel.selectFilter(BrowseFilter())
+
+        val base = BrowseFilter(studioId = "7")
+        val narrowed = base.copy(played = PlayedFilter.UNPLAYED)
+        assertEquals(listOf(base, narrowed, narrowed, base), service.requests.map { it.filter })
+        assertEquals(listOf(base, narrowed, base), service.nameRequests.map { it.second })
+        assertEquals(0, service.optionRequests)
     }
 
     @Test

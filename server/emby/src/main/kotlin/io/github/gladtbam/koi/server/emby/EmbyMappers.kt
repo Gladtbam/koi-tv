@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -17,7 +18,9 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
@@ -110,7 +113,15 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
     // 片头片尾也标在这些章节里，播放时不用为了它们再读一次条目
     segments = markerSegments(markerChapters, runTimeTicks).takeIf { mediaSources?.isNotEmpty() == true },
+    facets = TitleFacet.of(
+        genres = genreItems.named { id, name -> Genre(id, name) },
+        studios = studios.named { id, name -> Studio(id, name) },
+        tags = tagItems.orEmpty().mapNotNull { it.name },
+    ),
 )
+
+private fun <T> List<NamedIdDto>?.named(create: (id: String, name: String) -> T): List<T> =
+    orEmpty().mapNotNull { create(it.id?.content ?: return@mapNotNull null, it.name ?: return@mapNotNull null) }
 
 /** 条目的章节，包括片头片尾标记。有些版本的 Emby 只在版本（媒体源）上给章节，这时取第一个版本的。 */
 internal val BaseItemDto.markerChapters: List<ChapterDto>

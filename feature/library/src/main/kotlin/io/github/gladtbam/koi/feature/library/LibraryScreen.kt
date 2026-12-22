@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -64,6 +65,7 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -115,7 +117,7 @@ internal class LibraryActions(
  * 媒体库页。顶部是标题、数量、排序和筛选（剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
  * 合集和文件夹点进去是下一层媒体库页。
  *
- * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。
+ * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。[facet] 不为 null 时只列这一类。
  */
 @Composable
 fun LibraryScreen(
@@ -126,8 +128,9 @@ fun LibraryScreen(
     onItemClick: (MediaItem) -> Unit,
     onOpenUpcoming: () -> Unit,
     modifier: Modifier = Modifier,
+    facet: TitleFacet? = null,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
-        creationCallback = { factory -> factory.create(parentId, kind) },
+        creationCallback = { factory -> factory.create(parentId, kind, facet) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -180,6 +183,9 @@ internal fun LibraryScreenContent(
     var focusedItemId by remember(uiState.sort, uiState.filter) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
+    // 刚进来还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
+    var everLoaded by remember { mutableStateOf(content != LibraryContent.Loading) }
+    SideEffect { if (content != LibraryContent.Loading) everLoaded = true }
 
     if (content is LibraryContent.Items || content == LibraryContent.Empty) {
         // 换排序时焦点在排序按钮上，内容换了也不去动它
@@ -217,6 +223,7 @@ internal fun LibraryScreenContent(
             Column {
                 LibraryHeader(
                     title = title,
+                    acceptsFocus = everLoaded,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
                     sort = uiState.sort,
@@ -294,6 +301,7 @@ internal fun LibraryScreenContent(
 @Composable
 private fun LibraryHeader(
     title: String,
+    acceptsFocus: Boolean,
     totalCount: Int?,
     kind: BrowseKind,
     sort: BrowseSort,
@@ -310,7 +318,9 @@ private fun LibraryHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-            .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp),
+            .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp)
+            .focusProperties { onEnter = { if (!acceptsFocus) cancelFocusChange() } }
+            .focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -600,9 +610,12 @@ private fun BrowseSort.label(kind: BrowseKind): Int = when (this) {
     BrowseSort.LAST_PLAYED -> R.string.library_sort_last_played
 }
 
-/** 可以选的排序。合集本身没有播放时间，不列“最近播放”。 */
+/** 可以选的排序。合集本身没有播放时间，电影和剧集混在一起时两者的播放时间记法不同，都不列“最近播放”。 */
 private val BrowseKind.sorts: List<BrowseSort>
-    get() = if (this == BrowseKind.COLLECTIONS) BrowseSort.entries - BrowseSort.LAST_PLAYED else BrowseSort.entries
+    get() = when (this) {
+        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES -> BrowseSort.entries - BrowseSort.LAST_PLAYED
+        BrowseKind.MOVIES, BrowseKind.TV_SHOWS, BrowseKind.FOLDER -> BrowseSort.entries
+    }
 
 @Preview(device = "id:tv_1080p")
 @Composable

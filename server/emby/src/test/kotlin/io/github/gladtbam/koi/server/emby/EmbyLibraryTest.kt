@@ -105,6 +105,18 @@ class EmbyLibraryTest {
     }
 
     @Test
+    fun `看同类时列出整个服务器上的电影和剧集`() = runBlocking {
+        service.browse(session, "", BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(genreId = "4186"), startIndex = 0, limit = 60)
+
+        val request = requests.single()
+        assertNull(request.queryParameter("ParentId"))
+        assertEquals(
+            listOf("true", "Movie,Series", "4186"),
+            listOf("Recursive", "IncludeItemTypes", "GenreIds").map(request::queryParameter),
+        )
+    }
+
+    @Test
     fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K`() = runBlocking {
         failingPaths += "Tags"
         val series = (service.filterOptions(session, "lib", BrowseKind.TV_SHOWS) as ServerResult.Success).value

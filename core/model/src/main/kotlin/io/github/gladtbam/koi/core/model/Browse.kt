@@ -16,6 +16,9 @@ enum class BrowseKind {
 
     /** 按文件夹浏览：混合内容库、家庭视频库，以及合集和文件夹里的内容。 */
     FOLDER,
+
+    /** 服务器上所有电影和剧集，不属于哪个媒体库。从详情页点类型、标签看同类时用，见 [TitleFacet]。 */
+    ALL_TITLES,
 }
 
 /** 媒体库页的排序方式。 */
@@ -62,6 +65,33 @@ data class Genre(val id: String, val name: String)
 
 /** 制作公司或电视台（服务器上叫 Studio）。 */
 data class Studio(val id: String, val name: String)
+
+/**
+ * 一部作品的一种类型、一家制作公司或一个标签，在详情页上点它列出同一类的电影和剧集。
+ * [id] 是筛选时用的 ID；标签没有 ID，和 [name] 一样。
+ */
+@Serializable
+data class TitleFacet(val kind: Kind, val id: String, val name: String) {
+    @Serializable
+    enum class Kind { GENRE, STUDIO, TAG }
+
+    /** 在 [filter] 上再加上这一类。 */
+    fun narrow(filter: BrowseFilter): BrowseFilter = when (kind) {
+        Kind.GENRE -> filter.copy(genreId = id)
+        Kind.STUDIO -> filter.copy(studioId = id)
+        Kind.TAG -> filter.copy(tag = id)
+    }
+
+    companion object {
+        /** 依次是类型、公司、标签。标签常把类型又写一遍，和前面重名的去掉。 */
+        fun of(genres: List<Genre>, studios: List<Studio>, tags: List<String>): List<TitleFacet> =
+            (
+                genres.map { TitleFacet(Kind.GENRE, it.id, it.name) } +
+                    studios.map { TitleFacet(Kind.STUDIO, it.id, it.name) } +
+                    tags.map { TitleFacet(Kind.TAG, it, it) }
+                ).filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }
+    }
+}
 
 /** 一个媒体库可以按哪些条件筛选，只列库里出现过的。 */
 data class FilterOptions(

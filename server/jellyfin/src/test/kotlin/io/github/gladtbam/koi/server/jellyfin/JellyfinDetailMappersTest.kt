@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -19,6 +20,7 @@ import org.jellyfin.sdk.model.api.MediaSourceType
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.NameGuidPair
 import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.api.VideoRangeType
@@ -176,6 +178,29 @@ class JellyfinDetailMappersTest {
             .toItemDetail(baseUrl)
         assertTrue(series.continuing)
         assertTrue(series.versions.isEmpty())
+    }
+
+    @Test
+    fun `类型、公司和标签可以用来看同类`() {
+        val genre = UUID.fromString("00000000-0000-0000-0000-000000000201")
+        val studio = UUID.fromString("00000000-0000-0000-0000-000000000202")
+        val series = BaseItemDto(
+            id = seriesId,
+            type = BaseItemKind.SERIES,
+            genreItems = listOf(NameGuidPair(name = "动画", id = genre)),
+            studios = listOf(NameGuidPair(name = "Tokyo MX", id = studio), NameGuidPair(name = " ", id = genre)),
+            tags = listOf("治愈"),
+        ).toItemDetail(baseUrl)
+
+        val filters = series.facets.map { it.narrow(BrowseFilter(favoritesOnly = true)) }
+        assertEquals(
+            listOf(
+                BrowseFilter(favoritesOnly = true, genreId = genre.toString()),
+                BrowseFilter(favoritesOnly = true, studioId = studio.toString()),
+                BrowseFilter(favoritesOnly = true, tag = "治愈"),
+            ),
+            filters,
+        )
     }
 
     @Test

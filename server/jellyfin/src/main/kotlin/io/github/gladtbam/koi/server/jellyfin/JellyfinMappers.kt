@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -16,7 +17,9 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
@@ -99,6 +102,11 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, ImageType.CHAPTER, tag, index) },
     people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
+    facets = TitleFacet.of(
+        genres = genreItems.orEmpty().map { Genre(it.id.toString(), it.name.orEmpty()) },
+        studios = studios.orEmpty().map { Studio(it.id.toString(), it.name.orEmpty()) },
+        tags = tags.orEmpty(),
+    ),
 )
 
 internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMember(

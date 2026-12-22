@@ -28,6 +28,8 @@ data class ItemDetail(
      * null 表示要另外问 [PlaybackService.mediaSegments]。
      */
     val segments: List<MediaSegment>? = null,
+    /** 类型、制作公司和标签，点了列出同类。 */
+    val facets: List<TitleFacet> = emptyList(),
 )
 
 /** 一个章节。[name] 常常只是“Chapter 01”这样的编号。[image] 是服务器截的章节开头画面，没截时为 null。 */

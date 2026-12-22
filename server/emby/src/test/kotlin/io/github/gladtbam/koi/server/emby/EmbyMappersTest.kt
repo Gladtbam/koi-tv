@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -262,6 +263,24 @@ class EmbyMappersTest {
         assertNull(people[1].character)
         assertNull(people[1].image)
         assertEquals(listOf(PersonKind.OTHER), people[2].kinds)
+    }
+
+    @Test
+    fun `类型、公司和标签：数字 ID 转成文字，和前面重名的标签去掉`() {
+        val json = """
+            {"Id":"s1","Name":"某部剧","Type":"Series",
+             "GenreItems":[{"Name":"动画","Id":4186},{"Name":"喜剧"}],
+             "Studios":[{"Name":"TBS","Id":4528}],
+             "TagItems":[{"Name":"动画","Id":1},{"Name":"治愈","Id":2}]}
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                TitleFacet(TitleFacet.Kind.GENRE, "4186", "动画"),
+                TitleFacet(TitleFacet.Kind.STUDIO, "4528", "TBS"),
+                TitleFacet(TitleFacet.Kind.TAG, "治愈", "治愈"),
+            ),
+            EmbyJson.decodeFromString<BaseItemDto>(json).toItemDetail(base).facets,
+        )
     }
 
     @Test

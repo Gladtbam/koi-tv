@@ -38,6 +38,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
@@ -117,13 +118,16 @@ private fun ConnectingOverlay() {
 }
 
 /**
- * 打开条目详情或人物页。这一页已经在返回栈里时退回到那一页，而不是再开一页：
+ * 打开条目详情、人物页或同类列表。这一页已经在返回栈里时退回到那一页，而不是再开一页：
  * 比如剧集 → 单集 → 前往剧集，或者电影 → 演员 → 另一部电影 → 同一个演员，按返回键不会在几页之间来回绕。
  * 同一个页面在返回栈里出现两次也会让页面状态互相覆盖。
  */
 private fun MutableList<NavKey>.openItem(itemId: String) = openOnce(ItemDetailKey(itemId))
 
 private fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonKey(personId))
+
+private fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
+    openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
 
 private fun MutableList<NavKey>.openOnce(key: NavKey) {
     val existing = indexOf(key)
@@ -261,6 +265,7 @@ private fun KoiNavigation(root: NavKey) {
                         kind = key.kind,
                         title = key.name,
                         landscape = key.landscape,
+                        facet = key.facet,
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onOpenUpcoming = { backStack.add(UpcomingKey(key.parentId, key.name)) },
                     )
@@ -331,6 +336,7 @@ private fun KoiNavigation(root: NavKey) {
                     },
                     onOpenItem = { backStack.openItem(it) },
                     onOpenPerson = { backStack.openPerson(it) },
+                    onOpenFacet = { backStack.openFacet(it) },
                 )
             }
             entry<PersonKey> { key ->

@@ -6,6 +6,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.JsonPrimitive
 
 /*
  * Emby 接口的数据，只写 Koi 用到的字段。字段名在 JSON 里是首字母大写（PascalCase），由 [EmbyJson] 统一换算。
@@ -155,11 +156,18 @@ internal data class BaseItemDto(
     val mediaSources: List<MediaSourceDto>? = null,
     val chapters: List<ChapterDto>? = null,
     val people: List<PersonDto>? = null,
+    val genreItems: List<NamedIdDto>? = null,
+    val studios: List<NamedIdDto>? = null,
+    val tagItems: List<NamedIdDto>? = null,
     /** 人物的生日，ISO 8601 时间。 */
     val premiereDate: String? = null,
     /** 人物的出生地。 */
     val productionLocations: List<String>? = null,
 )
+
+/** 类型、制作公司或标签。这里的 [id] 是数字，和条目的 ID 不同。 */
+@Serializable
+internal data class NamedIdDto(val name: String? = null, val id: JsonPrimitive? = null)
 
 /** 条目里的一位演职人员。[type] 是 Actor、Director、Writer、Producer、GuestStar、Composer 等。 */
 @Serializable

@@ -149,7 +149,7 @@ internal class JellyfinLibraryService @Inject constructor(
         val query = browseQuery(kind, sort, filter)
         val result = api.libraryApi.getItems(
             userId = session.userUuid,
-            parentId = UUID.fromString(parentId),
+            parentId = parentId.takeIf { kind != BrowseKind.ALL_TITLES }?.let(UUID::fromString),
             recursive = query.recursive,
             includeItemTypes = query.itemTypes,
             filters = query.filters,
@@ -182,7 +182,7 @@ internal class JellyfinLibraryService @Inject constructor(
         val query = browseQuery(kind, sort, filter)
         val result = api.libraryApi.getItems(
             userId = session.userUuid,
-            parentId = UUID.fromString(parentId),
+            parentId = parentId.takeIf { kind != BrowseKind.ALL_TITLES }?.let(UUID::fromString),
             recursive = query.recursive,
             includeItemTypes = query.itemTypes,
             filters = query.filters,
@@ -304,6 +304,7 @@ internal class JellyfinLibraryService @Inject constructor(
         BrowseKind.MOVIES -> listOf(BaseItemKind.MOVIE)
         BrowseKind.TV_SHOWS -> listOf(BaseItemKind.SERIES)
         BrowseKind.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
+        BrowseKind.ALL_TITLES -> listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
         BrowseKind.FOLDER -> null
     }
 
