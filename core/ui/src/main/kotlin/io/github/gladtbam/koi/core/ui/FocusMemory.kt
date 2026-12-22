@@ -69,11 +69,13 @@ fun rememberFocusMemory(): FocusMemory {
 /**
  * 让这个控件参与焦点记忆。[key] 在页面里要唯一且稳定，比如条目 ID；
  * [isDefault] 的控件在没有记录可恢复时获得焦点，页面里只应有一个。
+ * 在 [FocusRestoringRow] 里时，那一行也靠它记住上次停留的是哪一项。
  */
 fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolean = false): Modifier =
     this
         .then(if (key == memory.restoreKey) Modifier.focusRequester(memory.restoreRequester) else Modifier)
         .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
+        .then(RowFocusItemElement(key))
         .onFocusChanged { if (it.isFocused) memory.onFocused(key) }
 
 /** 标出页面的外层容器，让 [RestoreFocusEffect] 知道焦点是否还在页面上。 */

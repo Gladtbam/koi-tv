@@ -69,6 +69,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.FocusRestoringRow
 import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -542,11 +543,7 @@ private fun SeriesContent(
             // 只有一季时不用选季
             if (state.seasons.size > 1) {
                 item(key = "seasons") {
-                    LazyRow(
-                        modifier = Modifier.focusRestorer(),
-                        contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    FocusRestoringRow(contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal), spacing = 12.dp) {
                         items(state.seasons, key = { it.id }) { season ->
                             FilterChip(
                                 selected = season.id == state.selectedSeasonId,
@@ -609,14 +606,10 @@ private fun EpisodesSection(
         is EpisodeList.Loaded -> if (episodes.items.isEmpty()) {
             EpisodesMessage(stringResource(R.string.detail_no_episodes))
         } else {
-            LazyRow(
+            FocusRestoringRow(
                 modifier = Modifier
                     .showWholeOnFocus()
-                    .focusRestorer()
                     .onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) },
-                // 上下留出空间，卡片获得焦点放大时不会被裁掉
-                contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 itemsIndexed(episodes.items, key = { _, it -> it.id }) { index, episode ->
                     EpisodeCard(

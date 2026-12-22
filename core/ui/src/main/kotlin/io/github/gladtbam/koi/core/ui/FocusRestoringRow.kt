@@ -1,0 +1,112 @@
+package io.github.gladtbam.koi.core.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusEventModifierNode
+import androidx.compose.ui.focus.FocusProperties
+import androidx.compose.ui.focus.FocusPropertiesModifierNode
+import androidx.compose.ui.focus.FocusRequesterModifierNode
+import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.requestFocus
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.node.traverseDescendants
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+
+/**
+ * 横向的一行，离开再回来时，焦点回到上次停留的那一项。里面可以获得焦点的控件要加上 [restorableFocus]。
+ *
+ * 不用 Compose 的 `focusRestorer`：这一行滚出屏幕再滚回来时，Compose 从后往前复用原来的卡片，
+ * `focusRestorer` 会认错，离开时在第一张，回来就到了屏幕上的最后一张。这里按 [restorableFocus] 的 key 认。
+ */
+@Composable
+fun FocusRestoringRow(
+    modifier: Modifier = Modifier,
+    // 上下留出空间，卡片获得焦点放大时不会被裁掉
+    contentPadding: PaddingValues = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
+    spacing: Dp = 16.dp,
+    content: LazyListScope.() -> Unit,
+) {
+    val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(RowFocusElement(lastKey)),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/** 记着这一行里上次停留的是哪一项，焦点从外面进来时放回去。 */
+private data class RowFocusElement(private val lastKey: MutableState<String?>) : ModifierNodeElement<RowFocusNode>() {
+    override fun create() = RowFocusNode(lastKey)
+
+    override fun update(node: RowFocusNode) {
+        node.lastKey = lastKey
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "rowFocus"
+    }
+}
+
+private class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(), TraversableNode, FocusPropertiesModifierNode {
+    override val traverseKey: Any get() = RowFocusNode::class
+
+    override fun applyFocusProperties(focusProperties: FocusProperties) {
+        // 没有上次，或者那一项不在了时什么也不做，由 Compose 按方向挑一项
+        focusProperties.onEnter = {
+            val key = lastKey.value
+            if (key != null) {
+                traverseDescendants(RowFocusItemNode::class) { item ->
+                    val found = (item as RowFocusItemNode).key == key
+                    if (found) item.requestFocus()
+                    if (found) TraverseDescendantsAction.CancelTraversal else TraverseDescendantsAction.ContinueTraversal
+                }
+            }
+        }
+    }
+}
+
+/** 标出 [FocusRestoringRow] 里的一项，由 [restorableFocus] 加上；不在那样的一行里时什么也不做。 */
+internal data class RowFocusItemElement(private val key: String) : ModifierNodeElement<RowFocusItemNode>() {
+    override fun create() = RowFocusItemNode(key)
+
+    override fun update(node: RowFocusItemNode) {
+        // 卡片被复用去显示另一项
+        node.key = key
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "rowFocusItem"
+        properties["key"] = key
+    }
+}
+
+internal class RowFocusItemNode(var key: String) :
+    Modifier.Node(),
+    TraversableNode,
+    FocusEventModifierNode,
+    FocusRequesterModifierNode {
+
+    override val traverseKey: Any get() = RowFocusItemNode::class
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.isFocused) (findNearestAncestor(RowFocusNode::class) as? RowFocusNode)?.lastKey?.value = key
+    }
+}
