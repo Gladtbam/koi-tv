@@ -55,6 +55,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -99,6 +100,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateActions = remember(viewModel) {
         UpdateActions(
@@ -138,6 +140,8 @@ fun SettingsScreen(
         appLanguage = appLanguage,
         themeStyle = savedKoiThemeStyle(),
         onThemeStyleChange = { KoiThemeSetting.set(context, it) },
+        posterSize = posterSize,
+        onPosterSizeChange = viewModel::setPosterSize,
         onAppLanguageChange = { language ->
             if (AppLanguageSetting.set(context, language)) {
                 appLanguage = language
@@ -182,6 +186,8 @@ internal fun SettingsContent(
     appLanguage: AppLanguage,
     themeStyle: KoiThemeStyle,
     onThemeStyleChange: (KoiThemeStyle) -> Unit,
+    posterSize: PosterSize,
+    onPosterSizeChange: (PosterSize) -> Unit,
     onAppLanguageChange: (AppLanguage) -> Unit,
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
@@ -323,6 +329,21 @@ internal fun SettingsContent(
                         .widthIn(max = ContentMaxWidth)
                         .focusRequester(themeRowFocus)
                         .restorableFocus(focusMemory, key = "theme"),
+                )
+            }
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_poster_size),
+                    value = stringResource(posterSizeText(posterSize).first),
+                    options = PosterSize.entries,
+                    isSelected = { it == posterSize },
+                    label = { stringResource(posterSizeText(it).first) },
+                    optionDetail = { stringResource(posterSizeText(it).second) },
+                    onSelect = onPosterSizeChange,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "posterSize"),
                 )
             }
             item {
@@ -775,6 +796,13 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+/** 名称和每行大约几张海报，张数见媒体库页的 gridCellMinWidth。 */
+private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
+    PosterSize.SMALL -> R.string.settings_poster_size_small to R.string.settings_poster_size_small_detail
+    PosterSize.MEDIUM -> R.string.settings_poster_size_medium to R.string.settings_poster_size_medium_detail
+    PosterSize.LARGE -> R.string.settings_poster_size_large to R.string.settings_poster_size_large_detail
+}
+
 /** 主题的名称和说明；下面几个也一样，没有说明时是 null。 */
 private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
     KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
@@ -834,6 +862,8 @@ private fun SettingsPreview() {
             appLanguage = AppLanguage.SYSTEM,
             themeStyle = KoiThemeStyle.BLUE,
             onThemeStyleChange = {},
+            posterSize = PosterSize.MEDIUM,
+            onPosterSizeChange = {},
             onAppLanguageChange = {},
             onSwitchAccount = {},
             onAddAccount = {},

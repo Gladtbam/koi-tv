@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
@@ -20,6 +21,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -328,3 +330,11 @@ internal class FakeCertificates : ServerCertificates {
 
 internal fun testCertificate(endpoint: String, sha256: String = "aa") =
     ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)
+
+internal class FakePosterSize : PosterSizeSetting {
+    override val size = MutableStateFlow(PosterSize.MEDIUM)
+
+    override fun set(size: PosterSize) {
+        this.size.value = size
+    }
+}

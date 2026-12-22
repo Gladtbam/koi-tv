@@ -47,6 +47,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +66,7 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoicePanel
@@ -134,6 +136,7 @@ fun LibraryScreen(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val actions = remember(viewModel, onItemClick, onOpenUpcoming) {
         LibraryActions(
             onItemClick = onItemClick,
@@ -157,6 +160,7 @@ fun LibraryScreen(
         landscape = landscape,
         actions = actions,
         modifier = modifier,
+        posterSize = posterSize,
     )
 }
 
@@ -168,6 +172,7 @@ internal fun LibraryScreenContent(
     landscape: Boolean,
     actions: LibraryActions,
     modifier: Modifier = Modifier,
+    posterSize: PosterSize = PosterSize.MEDIUM,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -260,6 +265,7 @@ internal fun LibraryScreenContent(
                         ItemGrid(
                             content = content,
                             landscape = landscape,
+                            cellMinWidth = posterSize.gridCellMinWidth(landscape),
                             gridState = gridState,
                             gridFocus = gridFocus,
                             focusMemory = focusMemory,
@@ -413,6 +419,7 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: Filte
 private fun ItemGrid(
     content: LibraryContent.Items,
     landscape: Boolean,
+    cellMinWidth: Dp,
     gridState: LazyGridState,
     gridFocus: FocusRequester,
     focusMemory: FocusMemory,
@@ -461,7 +468,7 @@ private fun ItemGrid(
 
     LazyVerticalGrid(
         // 按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
-        columns = GridCells.Adaptive(if (landscape) GridThumbMinWidth else GridPosterMinWidth),
+        columns = GridCells.Adaptive(cellMinWidth),
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
@@ -556,11 +563,12 @@ private fun ItemGrid(
     }
 }
 
-/*
- * 网格卡片的最小宽度：1080p 电视上（约 960dp 宽）海报一行 6 张、横版一行 4 张，比首页的卡片略小。
- */
-private val GridPosterMinWidth = 112.dp
-private val GridThumbMinWidth = 180.dp
+/** 网格卡片的最小宽度：1080p 电视上（约 960dp 宽）海报一行 8、6、5 张，横版一行 5、4、3 张。 */
+private fun PosterSize.gridCellMinWidth(landscape: Boolean): Dp = when (this) {
+    PosterSize.SMALL -> if (landscape) 140.dp else 84.dp
+    PosterSize.MEDIUM -> if (landscape) 180.dp else 112.dp
+    PosterSize.LARGE -> if (landscape) 230.dp else 140.dp
+}
 
 /** 背景图再压暗的程度：网格里的标题、年份压在上面要看得清。 */
 internal const val BACKDROP_DIM = 0.65f

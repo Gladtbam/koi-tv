@@ -7,12 +7,14 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
@@ -91,7 +93,12 @@ class SettingsViewModel @Inject constructor(
     private val searchHistory: SearchHistoryRepository,
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
+    private val posterSizeSetting: PosterSizeSetting,
 ) : ViewModel() {
+
+    val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
+
+    fun setPosterSize(size: PosterSize) = posterSizeSetting.set(size)
 
     private val signingOut = MutableStateFlow(false)
 

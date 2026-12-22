@@ -20,6 +20,13 @@
     <string name="settings_general">General</string>
     <string name="settings_language">Language</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_poster_size">Poster size</string>
+    <string name="settings_poster_size_small">Small</string>
+    <string name="settings_poster_size_medium">Medium</string>
+    <string name="settings_poster_size_large">Large</string>
+    <string name="settings_poster_size_small_detail">About 8 per row in libraries</string>
+    <string name="settings_poster_size_medium_detail">About 6 per row in libraries</string>
+    <string name="settings_poster_size_large_detail">About 5 per row in libraries</string>
     <string name="theme_blue">Blue</string>
     <string name="theme_blue_detail">Default</string>
     <string name="theme_koi_red">Koi red</string>

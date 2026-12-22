@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.library
 
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -8,8 +9,10 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.TitleFacet
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,8 +31,13 @@ class LibraryViewModelTest {
     private val sessions = FakeSessionRepository()
     private val playbackEvents = PlaybackEvents()
 
+    private val posterSize = object : PosterSizeSetting {
+        override val size = MutableStateFlow(PosterSize.MEDIUM)
+        override fun set(size: PosterSize) = error("测试里用不到")
+    }
+
     private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
-        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder())
+        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), posterSize)
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 

@@ -8,11 +8,13 @@ import io.github.gladtbam.koi.core.data.DataStoreSessionRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -26,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -43,6 +46,14 @@ private class FakeTheme : ThemeStore {
 
     override fun set(theme: String) {
         value = theme
+    }
+}
+
+private class FakePosterSize : PosterSizeSetting {
+    override val size = MutableStateFlow(PosterSize.MEDIUM)
+
+    override fun set(size: PosterSize) {
+        this.size.value = size
     }
 }
 
@@ -75,7 +86,8 @@ class SettingsTransferTest {
         val layouts = DataStoreHomeLayoutRepository(DataStoreFactory.create(StoredHomeLayoutsSerializer, scope = scope) { File(dir, "h") })
         val fonts = DataStoreFontRulesRepository(DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") })
         val theme = FakeTheme()
-        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, model)
+        val posters = FakePosterSize()
+        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, model)
     }
 
     /** 各样设置都改过的电视。 */
@@ -96,6 +108,7 @@ class SettingsTransferTest {
         fonts.setFont("方正准圆_GBK", "Noto Sans CJK")
         fonts.recordMissing(listOf("华康少女"), "葬送的芙莉莲")
         theme.value = "matcha"
+        posters.set(PosterSize.LARGE)
     }
 
     @Test
@@ -118,6 +131,7 @@ class SettingsTransferTest {
             new.fonts.rules.first(),
         )
         assertEquals("matcha", new.theme.value)
+        assertEquals(PosterSize.LARGE, new.posters.size.value)
     }
 
     @Test

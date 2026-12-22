@@ -20,6 +20,13 @@
     <string name="settings_general">通用</string>
     <string name="settings_language">界面语言</string>
     <string name="settings_theme">主题</string>
+    <string name="settings_poster_size">海报大小</string>
+    <string name="settings_poster_size_small">小</string>
+    <string name="settings_poster_size_medium">中</string>
+    <string name="settings_poster_size_large">大</string>
+    <string name="settings_poster_size_small_detail">媒体库每行约 8 张</string>
+    <string name="settings_poster_size_medium_detail">媒体库每行约 6 张</string>
+    <string name="settings_poster_size_large_detail">媒体库每行约 5 张</string>
     <string name="theme_blue">蓝色</string>
     <string name="theme_blue_detail">默认</string>
     <string name="theme_koi_red">锦鲤红</string>
