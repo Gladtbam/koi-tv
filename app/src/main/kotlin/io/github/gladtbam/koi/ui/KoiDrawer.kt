@@ -13,11 +13,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -142,6 +145,7 @@ fun KoiDrawerScaffold(
             Box(
                 modifier = Modifier
                     .padding(start = ContentInset)
+                    .fadeStartEdge(MaterialTheme.colorScheme.surface)
                     .focusRestorer()
                     .focusGroup(),
             ) { content() }
@@ -180,6 +184,20 @@ private val DrawerPaddingStart = KoiDimens.SafeAreaHorizontal - 16.dp
  * 和收起时导航项的右边缘（88dp）隔开 24dp。
  */
 private val ContentInset = 64.dp
+
+/** 页面左边缘渐隐的宽度，到收起时导航项的右边缘为止。 */
+private val EdgeFadeWidth = 24.dp
+
+/** 一排卡片往左滚时会伸到导航图标下面，和图标叠在一起看不清：靠近图标的地方渐隐成背景 [color]。 */
+private fun Modifier.fadeStartEdge(color: Color): Modifier = drawWithCache {
+    val width = EdgeFadeWidth.toPx()
+    // 图标的右边缘以内（前三分之一）完全盖住
+    val brush = Brush.horizontalGradient(0f to color, 1f / 3 to color, 1f to color.copy(alpha = 0f), endX = width)
+    onDrawWithContent {
+        drawContent()
+        drawRect(brush, size = Size(width, size.height))
+    }
+}
 
 private fun LibraryType.icon(): KoiIcons = when (this) {
     LibraryType.MOVIES -> KoiIcons.Movie
