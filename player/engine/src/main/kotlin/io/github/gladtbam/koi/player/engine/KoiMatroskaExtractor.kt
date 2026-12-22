@@ -1,10 +1,13 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.DataReader
 import androidx.media3.common.Format
 import androidx.media3.common.ParserException
-import androidx.media3.extractor.ExtractorInput
+import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.TrackOutput
@@ -13,6 +16,7 @@ import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
+import java.nio.ByteBuffer
 
 /**
  * libass-android 的 MKV 解析器（ASS 字幕和附件字体交给 libass），再加上 zlib 压缩的图形字幕。
@@ -28,17 +32,23 @@ import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
  * 也用来读外挂的 MKS 字幕，这时 [externalSubtitle] 是这条外挂字幕预先声明的轨道格式，见 [ExternalSubtitleOutput]。
  *
  * 附件字体由这里读出来交给 [fonts]（和父类的判断一样），不走父类：[PlaybackFonts] 要留下它们，换播放器时用。
+ *
+ * 给了 [nestedSeekHead] 时，跳转索引列在文件末尾第二个 SeekHead 里的文件也能跳转，外面要包一层 [NestedSeekHeadExtractor]。
  */
 internal class KoiMatroskaExtractor(
     subtitleParserFactory: SubtitleParser.Factory,
     assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val externalSubtitle: Format? = null,
+    private val nestedSeekHead: NestedSeekHead? = null,
 ) : AssMatroskaExtractor(subtitleParserFactory, assHandler) {
 
     private var attachmentName: String? = null
     private var attachmentMime: String? = null
     private var attachmentData: ByteArray? = null
+
+    /** 读 SeekHead 时文件的长度，不知道时是 [C.LENGTH_UNSET]。 */
+    private var fileLength = C.LENGTH_UNSET.toLong()
 
     /** 要解压的轨道号。 */
     private val zlibTracks = HashSet<Int>()
@@ -66,6 +76,8 @@ internal class KoiMatroskaExtractor(
             }
             // 不写算法时默认 zlib；写了别的算法会在 integerElement 里改回来
             ID_CONTENT_COMPRESSION -> currentTrackZlib = true
+            MatroskaIds.SEGMENT -> nestedSeekHead?.startSegment(contentPosition)
+            MatroskaIds.SEEK -> nestedSeekHead?.startEntry()
         }
     }
 
@@ -78,6 +90,7 @@ internal class KoiMatroskaExtractor(
             }
             currentTrackZlib = false
         }
+        if (id == MatroskaIds.SEEK_POSITION) nestedSeekHead?.entryPosition(value)
         super.integerElement(id, value)
     }
 
@@ -90,6 +103,14 @@ internal class KoiMatroskaExtractor(
     }
 
     override fun binaryElement(id: Int, contentSize: Int, input: ExtractorInput) {
+        if (id == MatroskaIds.SEEK_ID && nestedSeekHead != null && contentSize in 1..Int.SIZE_BYTES) {
+            // 只预读，内容还要留给 Media3
+            val bytes = ByteArray(contentSize)
+            input.peekFully(bytes, 0, contentSize)
+            input.resetPeekPosition()
+            nestedSeekHead.entryId(bytes.fold(0) { value, byte -> value shl 8 or (byte.toInt() and 0xFF) })
+            fileLength = input.length
+        }
         if (id != ID_FILE_DATA) {
             super.binaryElement(id, contentSize, input)
             return
@@ -116,6 +137,38 @@ internal class KoiMatroskaExtractor(
             }
         }
         super.endMasterElement(id)
+        if (nestedSeekHead == null) return
+        when (id) {
+            MatroskaIds.SEEK -> nestedSeekHead.endEntry()
+            MatroskaIds.SEEK_HEAD -> if (nestedSeekHead.endSeekHead(fileLength)) declareCuesAtNestedSeekHead(nestedSeekHead)
+        }
+    }
+
+    /** 照着 SeekHead 里的一项告诉 Media3：Cues 在第二个 SeekHead 那里。见 [NestedSeekHeadExtractor]。 */
+    private fun declareCuesAtNestedSeekHead(nested: NestedSeekHead) {
+        val cuesId = ByteBuffer.allocate(Int.SIZE_BYTES).putInt(MatroskaIds.CUES).array()
+        super.startMasterElement(MatroskaIds.SEEK, nested.segmentPosition, 0)
+        super.binaryElement(MatroskaIds.SEEK_ID, cuesId.size, DefaultExtractorInput(ByteArrayDataReader(cuesId), 0, cuesId.size.toLong()))
+        super.integerElement(MatroskaIds.SEEK_POSITION, nested.position - nested.segmentPosition)
+        super.endMasterElement(MatroskaIds.SEEK)
+    }
+
+    /** 当作读到了一个空的 Cues：Media3 按没有索引处理，照常播放，不能跳转。 */
+    private fun declareNoCues() {
+        super.startMasterElement(MatroskaIds.CUES, 0, 0)
+        super.endMasterElement(MatroskaIds.CUES)
+    }
+
+    private class ByteArrayDataReader(private val bytes: ByteArray) : DataReader {
+        private var position = 0
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (position == bytes.size) return C.RESULT_END_OF_INPUT
+            val count = minOf(length, bytes.size - position)
+            bytes.copyInto(buffer, offset, position, position + count)
+            position += count
+            return count
+        }
     }
 
     /** 按 Matroska 规范认字体，和 libass-android 一样：看 MIME 类型，泛泛的二进制类型再看扩展名。 */
@@ -197,7 +250,9 @@ internal class KoiMatroskaExtractor(
                     // 顺序不能变：Media3 按这个顺序试探文件格式
                     for (index in extractors.indices) {
                         if (extractors[index] is MatroskaExtractor) {
-                            extractors[index] = KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts)
+                            val nested = NestedSeekHead()
+                            val matroska = KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, nestedSeekHead = nested)
+                            extractors[index] = NestedSeekHeadExtractor(matroska, nested, matroska::declareNoCues)
                         }
                     }
                 }
