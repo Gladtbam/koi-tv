@@ -122,7 +122,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 ### 检查更新
 
-正式版和 CI 构建都从 `https://api.github.com/repos/Gladtbam/koi-tv` 检查更新：没开“接收测试版更新”时读 `releases/latest`（不含预发布和草稿），按版本号比较；开了时读 `ci` 预发布，按提交比较。CI 构建默认接收测试版，`v*` 标签发布的正式版和本地构建默认不接收。按当前安装包的类型（标准版或无遥测版、ABI）选同名的安装包，核对 SHA-256（先用 GitHub 给的摘要，再找 `SHA256SUMS`），再确认包名相同、`versionCode` 不低于当前、签名证书一致，然后交给系统安装。
+正式版和 CI 构建都从 `https://api.github.com/repos/Gladtbam/koi-tv` 检查更新：没开“接收测试版更新”时读 `releases/latest`（不含预发布和草稿），按版本号比较；开了时读 `ci` 预发布，按提交比较。CI 构建默认接收测试版，`v*` 标签发布的正式版和本地构建默认不接收。按当前安装包的类型（标准版或无遥测版、ABI）选同名的安装包，核对 SHA-256（先用 GitHub 给的摘要，再找 `SHA256SUMS`），再确认包名相同、`versionCode` 不低于当前、签名证书一致，然后交给系统安装。Android 9、10 读还没安装的 APK 时，要同时给 `GET_SIGNATURES` 才会读证书；读不到证书时不当成签名不同，由系统安装时核对。
 
 调试版默认不检查更新。要调试，用 `-Pkoi.update.api=<地址>` 指定一个模仿 GitHub 接口的地址，比如在电脑上起一个本地服务，模拟器里用 `http://10.0.2.2:<端口>/repos/Gladtbam/koi-tv`：
 

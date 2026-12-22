@@ -9,6 +9,7 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
+import android.util.Log
 import androidx.core.content.edit
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -152,9 +153,21 @@ internal object ApkVerifier {
         if (archive.longVersion() < installed.longVersion()) return UpdateError.INVALID_APK
         val current = installed.currentSigners()
         val accepted = archive.acceptedSigners()
-        if (current.isEmpty() || !accepted.containsAll(current)) return UpdateError.SIGNATURE
-        return null
+        if (current.isEmpty() || accepted.isEmpty()) Log.w(TAG, "读不到签名证书，由系统安装时核对")
+        return signatureError(current, accepted)
     }
+
+    /**
+     * [current] 是现在装的这一份的证书，[accepted] 是下载的安装包认可的证书。
+     * 有一边读不到时不当成签名不同：系统安装时会再核对，签名真的不同装不上。
+     */
+    fun signatureError(current: Set<String>, accepted: Set<String>): UpdateError? = when {
+        current.isEmpty() || accepted.isEmpty() -> null
+        accepted.containsAll(current) -> null
+        else -> UpdateError.SIGNATURE
+    }
+
+    private const val TAG = "AppUpdates"
 
     private val signatureFlags: Int =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -164,12 +177,24 @@ internal object ApkVerifier {
             PackageManager.GET_SIGNATURES
         }
 
+    /**
+     * 读还没安装的 APK 用的标志。Android 9、10 的 getPackageArchiveInfo 只看旧的 GET_SIGNATURES 来决定
+     * 读不读证书，只给 GET_SIGNING_CERTIFICATES 时 signingInfo 是 null，所以两个一起给。
+     */
+    private val archiveFlags: Int =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            @Suppress("DEPRECATION")
+            signatureFlags or PackageManager.GET_SIGNATURES
+        } else {
+            signatureFlags
+        }
+
     private fun PackageManager.archiveInfo(path: String): PackageInfo? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(signatureFlags.toLong()))
+            getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(archiveFlags.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            getPackageArchiveInfo(path, signatureFlags)
+            getPackageArchiveInfo(path, archiveFlags)
         }
 
     private fun PackageManager.installedInfo(packageName: String): PackageInfo =
