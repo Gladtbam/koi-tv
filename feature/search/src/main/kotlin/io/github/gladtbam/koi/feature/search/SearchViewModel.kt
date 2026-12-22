@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,13 +34,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class SearchUiState(
     /** [content] 对应的搜索词，已去掉首尾空白。 */
     val query: String = "",
     val content: SearchContent = SearchContent.Idle,
+    /** 其他服务器上的结果，一台一组，没有结果的不列。比当前账号的晚出来，搜一台显示一台。 */
+    val others: List<OtherServerResults> = emptyList(),
 )
+
+private val SearchUiState.hasResults: Boolean get() = content is SearchContent.Results || others.isNotEmpty()
 
 sealed interface SearchContent {
     /** 还没输入。 */
@@ -56,6 +63,9 @@ sealed interface SearchContent {
 
 data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)
 
+/** 在 [serverName] 上登录的账号 [account]（会话的 key）搜到的。 */
+data class OtherServerResults(val account: String, val serverName: String, val rows: List<SearchRow>)
+
 /**
  * 搜索所有媒体库。连续输入时等停下来再搜，按键盘上的搜索键马上搜；
  * 换了搜索词时上一次还没返回的请求直接作废。
@@ -65,6 +75,8 @@ data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)
  *
  * 搜索词像拼音首字母时（见 [InitialsSearch]），同时用名称表按首字母找，找到的排在服务器结果前面。
  * 名称表第一次用到时才读，之后在这个页面里一直用；读失败时只是没有首字母的结果，下次搜索再读。
+ *
+ * 还登录了别的服务器时一起搜，结果排在当前账号的下面，见 [OtherAccounts]；出错的不显示，也不影响当前账号。
  *
  * 搜索历史只记真正要找的词：按搜索键（或语音、重新搜历史里的词）搜到了东西，或者打开了某个结果。
  * 边打字边搜的半截词不记。
@@ -76,6 +88,7 @@ class SearchViewModel @Inject constructor(
     private val libraryService: MediaLibraryService,
     private val indexBuilder: InitialsIndexBuilder,
     private val searchHistory: SearchHistoryRepository,
+    private val otherAccounts: OtherAccounts,
     playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
@@ -93,8 +106,8 @@ class SearchViewModel @Inject constructor(
     /** 看完或标记了某一项：在后台重新搜一次，结果卡片上的进度和看过标记跟着更新。 */
     private val refreshed = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
-    /** 名称表和它属于的账号。放在 viewModelScope 里读，搜索词变了、这次搜索作废时也不中断。 */
-    private var nameIndex: Pair<Session, Deferred<List<IndexedName>?>>? = null
+    /** 各账号的名称表，键是会话的 key。放在 viewModelScope 里读，搜索词变了、这次搜索作废时也不中断。 */
+    private val nameIndexes = mutableMapOf<String, Pair<Session, Deferred<List<IndexedName>?>>>()
 
     init {
         viewModelScope.launch {
@@ -107,7 +120,7 @@ class SearchViewModel @Inject constructor(
                 .filter { it.force || it.query != _uiState.value.query }
                 .collectLatest {
                     search(it.query, it.quiet)
-                    if (it.force && !it.quiet && _uiState.value.content is SearchContent.Results) record(it.query)
+                    if (it.force && !it.quiet && _uiState.value.hasResults) record(it.query)
                 }
         }
         viewModelScope.launch {
@@ -140,6 +153,9 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { record(query) }
     }
 
+    /** 改用在另一台服务器上登录的账号 [account]。 */
+    fun switchTo(account: String) = otherAccounts.switchTo(account)
+
     fun clearHistory() {
         viewModelScope.launch { sessionRepository.activeSession.first()?.let { searchHistory.clear(it.key) } }
     }
@@ -156,33 +172,55 @@ class SearchViewModel @Inject constructor(
         }
         if (!quiet) _uiState.value = SearchUiState(query, SearchContent.Loading)
         val session = sessionRepository.activeSession.first() ?: return
-        val (results, byInitials) = coroutineScope {
-            val initials = if (InitialsSearch.accepts(query)) async { initialsMatches(session, query) } else null
-            val fromServer = SearchCategory.entries
-                .map { category -> category to async { libraryService.search(session, query, category, LIMIT) } }
-                .map { (category, call) -> category to call.await() }
-            fromServer to (initials?.await() ?: emptyMap())
+        coroutineScope {
+            // 后台刷新是因为当前账号的观看记录变了，别的服务器上的不用重新搜
+            if (!quiet) launch { searchOthers(session, query) }
+            val found = search(session, query)
+            if (found.failure == ServerError.SESSION_EXPIRED) {
+                sessionRepository.expire(session.key)
+                coroutineContext.cancelChildren()
+                return@coroutineScope
+            }
+            val content = when {
+                found.rows.isNotEmpty() -> SearchContent.Results(found.rows)
+                found.failure != null -> SearchContent.Error(found.failure)
+                else -> SearchContent.NoResults
+            }
+            if (!quiet || content is SearchContent.Results) _uiState.update { it.copy(query = query, content = content) }
         }
-        if (results.any { (_, result) -> result is ServerResult.Failure && result.error == ServerError.SESSION_EXPIRED }) {
-            sessionRepository.expire(session.key)
-            return
+    }
+
+    /** 同时搜其他服务器，搜完一台显示一台。 */
+    private suspend fun searchOthers(session: Session, query: String) = coroutineScope {
+        otherAccounts.searchable(session).collect { other ->
+            launch {
+                val rows = search(other, query).rows
+                if (rows.isEmpty()) return@launch
+                val results = OtherServerResults(other.key, other.server.name, rows)
+                // 按服务器名排，不按哪台先回来，每次搜顺序都一样
+                _uiState.update { state -> state.copy(others = (state.others + results).sortedBy { it.serverName }) }
+            }
         }
-        val rows = results.mapNotNull { (category, result) ->
-            val fromServer = (result as? ServerResult.Success)?.value.orEmpty()
-            (byInitials[category].orEmpty() + fromServer)
+    }
+
+    /** 一个账号的搜索结果。[failure] 是第一个出错的分类的错误，令牌失效时一定是 [ServerError.SESSION_EXPIRED]。 */
+    private class Found(val rows: List<SearchRow>, val failure: ServerError?)
+
+    private suspend fun search(session: Session, query: String): Found = coroutineScope {
+        val initials = if (InitialsSearch.accepts(query)) async { initialsMatches(session, query) } else null
+        val fromServer = SearchCategory.entries
+            .map { category -> category to async { libraryService.search(session, query, category, LIMIT) } }
+            .map { (category, call) -> category to call.await() }
+        val byInitials = initials?.await().orEmpty()
+        val rows = fromServer.mapNotNull { (category, result) ->
+            (byInitials[category].orEmpty() + (result as? ServerResult.Success)?.value.orEmpty())
                 .distinctBy { it.id }
                 .take(LIMIT)
                 .takeIf { it.isNotEmpty() }
                 ?.let { SearchRow(category, it) }
         }
-        val failure = results.firstNotNullOfOrNull { (_, result) -> (result as? ServerResult.Failure)?.error }
-        val content = when {
-            rows.isNotEmpty() -> SearchContent.Results(rows)
-            failure != null -> SearchContent.Error(failure)
-            else -> SearchContent.NoResults
-        }
-        if (quiet && content !is SearchContent.Results) return
-        _uiState.value = SearchUiState(query, content)
+        val errors = fromServer.mapNotNull { (_, result) -> (result as? ServerResult.Failure)?.error }
+        Found(rows, errors.firstOrNull { it == ServerError.SESSION_EXPIRED } ?: errors.firstOrNull())
     }
 
     /** 按首字母找到的条目，按分类；没有找到或者出错时为空。 */
@@ -197,16 +235,16 @@ class SearchViewModel @Inject constructor(
     }
 
     private suspend fun nameIndex(session: Session): List<IndexedName>? {
-        val loading = nameIndex?.takeIf { it.first == session }?.second
+        val loading = nameIndexes[session.key]?.takeIf { it.first == session }?.second
             ?: viewModelScope.async {
                 when (val result = libraryService.searchNames(session)) {
                     is ServerResult.Success -> indexBuilder.build(result.value)
                     is ServerResult.Failure -> null
                 }
-            }.also { nameIndex = session to it }
+            }.also { nameIndexes[session.key] = session to it }
         val index = loading.await()
         // 读失败了，下次搜索再读
-        if (index == null && nameIndex?.second === loading) nameIndex = null
+        if (index == null && nameIndexes[session.key]?.second === loading) nameIndexes -= session.key
         return index
     }
 

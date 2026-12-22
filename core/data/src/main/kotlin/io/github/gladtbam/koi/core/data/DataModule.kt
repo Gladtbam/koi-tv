@@ -53,6 +53,9 @@ internal object DataModule {
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
 
     @Provides
+    internal fun otherAccounts(accounts: DefaultOtherAccounts): OtherAccounts = accounts
+
+    @Provides
     @Singleton
     internal fun pinnedCertificates(@ApplicationContext context: Context): PinnedCertificates = PinnedCertificates(
         system = PinnedCertificates.systemTrustManager(),

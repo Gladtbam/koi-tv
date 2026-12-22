@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.search
 
+import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.text.NameInitials
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -69,6 +71,14 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
     val isLoggedIn: Boolean get() = active.value != null
 }
 
+class FakeOtherAccounts : OtherAccounts {
+    var sessions: List<Session> = emptyList()
+
+    override fun searchable(current: Session): Flow<Session> = sessions.asFlow()
+
+    override fun switchTo(key: String) = error("测试里用不到")
+}
+
 /**
  * 按搜索词和分类返回 [results] 里的结果，没有的返回空列表；[failures] 里有的分类返回失败。
  * 每次请求记在 [requests] 里。
@@ -78,6 +88,10 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
 class FakeMediaLibraryService : MediaLibraryService {
     val results = mutableMapOf<Pair<String, SearchCategory>, List<MediaItem>>()
     val failures = mutableMapOf<SearchCategory, ServerError>()
+
+    /** 其他账号的结果和错误，键是会话的 key；[results] 和 [failures] 只给 [testSession] 用。 */
+    val resultsBySession = mutableMapOf<String, Map<Pair<String, SearchCategory>, List<MediaItem>>>()
+    val failuresBySession = mutableMapOf<String, ServerError>()
     val requests = mutableListOf<Pair<String, SearchCategory>>()
 
     var names: List<SearchName> = emptyList()
@@ -103,6 +117,10 @@ class FakeMediaLibraryService : MediaLibraryService {
         category: SearchCategory,
         limit: Int,
     ): ServerResult<List<MediaItem>> {
+        if (session.key != testSession.key) {
+            failuresBySession[session.key]?.let { return ServerResult.Failure(it) }
+            return ServerResult.Success(resultsBySession[session.key]?.get(query to category).orEmpty())
+        }
         requests += query to category
         failures[category]?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(results[query to category].orEmpty())

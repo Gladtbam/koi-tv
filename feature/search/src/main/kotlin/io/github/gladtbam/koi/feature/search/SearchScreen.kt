@@ -66,6 +66,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -82,11 +83,14 @@ import kotlinx.coroutines.launch
  * 很多盒子没有语音输入，这时不显示这个按钮。Koi 自己不录音，不用麦克风权限。
  *
  * 没输入时下面列出最近搜过的词，选一个直接搜。
+ *
+ * [onOtherItemClick] 打开的是另一台服务器上的条目，[SearchViewModel.switchTo] 会接着换到那个账号。
  */
 @Composable
 fun SearchScreen(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
+    onOtherItemClick: (account: String, item: MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -126,6 +130,11 @@ fun SearchScreen(
             viewModel.onResultOpened()
             onItemClick(it)
         },
+        onOtherItemClick = { account, item ->
+            viewModel.onResultOpened()
+            onOtherItemClick(account, item)
+            viewModel.switchTo(account)
+        },
         history = history,
         onHistoryClick = { query ->
             textState.setTextAndPlaceCursorAtEnd(query)
@@ -156,6 +165,7 @@ internal fun SearchContent(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    onOtherItemClick: (account: String, item: MediaItem) -> Unit = { _, _ -> },
     history: List<String> = emptyList(),
     onHistoryClick: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
@@ -238,16 +248,46 @@ internal fun SearchContent(
                 ErrorMessage(error = content.error, onRetry = { fromField(onRetry) })
             }
             is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
-                CardRow(title = row.category.title()) {
-                    items(row.items, key = { it.id }) { item ->
-                        val cardModifier = Modifier.restorableFocus(focusMemory, key = "${row.category}/${item.id}")
-                        if (row.category.landscape) {
-                            ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = { onItemMenu(item) })
-                        } else {
-                            PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = { onItemMenu(item) })
-                        }
-                    }
+                ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
+            }
+        }
+        // 当前账号的还没搜完时先不列，免得后面插进来的行把焦点挤走
+        if (uiState.content != SearchContent.Loading) {
+            uiState.others.forEach { other ->
+                items(other.rows, key = { "${other.account}/${it.category.name}" }) { row ->
+                    ResultRow(
+                        row = row,
+                        title = joinWithDot(listOf(row.category.title(), other.serverName)),
+                        focusMemory = focusMemory,
+                        focusKeyPrefix = "${other.account}/",
+                        onItemClick = { onOtherItemClick(other.account, it) },
+                        // 卡片菜单里的操作都是对当前账号做的
+                        onItemMenu = null,
+                    )
                 }
+            }
+        }
+    }
+}
+
+/** 一类结果一行。[onItemMenu] 为 null 时长按没有菜单。 */
+@Composable
+private fun ResultRow(
+    row: SearchRow,
+    title: String,
+    focusMemory: FocusMemory,
+    focusKeyPrefix: String,
+    onItemClick: (MediaItem) -> Unit,
+    onItemMenu: ((MediaItem) -> Unit)?,
+) {
+    CardRow(title = title) {
+        items(row.items, key = { it.id }) { item ->
+            val cardModifier = Modifier.restorableFocus(focusMemory, key = "$focusKeyPrefix${row.category}/${item.id}")
+            val onLongClick = onItemMenu?.let { { it(item) } }
+            if (row.category.landscape) {
+                ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)
+            } else {
+                PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)
             }
         }
     }

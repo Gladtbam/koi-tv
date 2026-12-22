@@ -241,12 +241,16 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
         )
     }
 
+    // 搜索时选了另一台服务器上的条目：换到那个账号以后打开它
+    var pendingItem by remember { mutableStateOf<Pair<String, MediaItem>?>(null) }
     // 登录或退出登录后整个返回栈换成新的起点，按返回键不会回到登录页或已退出的页面
     LaunchedEffect(root) {
         if (backStack.firstOrNull() != root) {
             Snapshot.withMutableSnapshot {
                 backStack.clear()
                 backStack.add(root)
+                pendingItem?.let { (account, item) -> if (root == HomeKey(account)) backStack.openMediaItem(item) }
+                pendingItem = null
             }
         }
     }
@@ -312,7 +316,11 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
-                    SearchScreen(onItemClick = { backStack.openMediaItem(it) }, onItemMenu = { openCardMenu(it) })
+                    SearchScreen(
+                        onItemClick = { backStack.openMediaItem(it) },
+                        onItemMenu = { openCardMenu(it) },
+                        onOtherItemClick = { account, item -> pendingItem = account to item },
+                    )
                 }
             }
             entry<SettingsKey> {

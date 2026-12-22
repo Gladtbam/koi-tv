@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.feature.search.SearchViewModel.Companion.DEBOUNCE_MILLIS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -27,8 +28,9 @@ class SearchViewModelTest {
     private val playbackEvents = PlaybackEvents()
 
     private val history = FakeSearchHistoryRepository()
+    private val others = FakeOtherAccounts()
 
-    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), history, playbackEvents)
+    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), history, others, playbackEvents)
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)
@@ -304,5 +306,71 @@ class SearchViewModelTest {
         runCurrent()
 
         assertFalse(sessions.isLoggedIn)
+    }
+
+    // ---- 其他服务器 ----
+
+    private val emby = testSession.copy(
+        server = testSession.server.copy(id = "server-2", name = "另一台", type = ServerType.EMBY),
+        accessToken = "token-2",
+    )
+
+    @Test
+    fun `其他服务器的结果排在后面，注明是哪台的`() = runTest {
+        others.sessions = listOf(emby)
+        service.results["虫师" to SearchCategory.SERIES] = listOf(item("a"))
+        service.resultsBySession[emby.key] = mapOf(("虫师" to SearchCategory.MOVIES) to listOf(item("b")))
+        val viewModel = viewModel()
+
+        viewModel.submit("虫师")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("a")), viewModel.rows())
+        assertEquals(
+            listOf(OtherServerResults(emby.key, "另一台", listOf(SearchRow(SearchCategory.MOVIES, listOf(item("b")))))),
+            viewModel.uiState.value.others,
+        )
+    }
+
+    @Test
+    fun `只有别的服务器上有时，也记进历史`() = runTest {
+        others.sessions = listOf(emby)
+        service.resultsBySession[emby.key] = mapOf(("虫师" to SearchCategory.MOVIES) to listOf(item("b")))
+        val viewModel = viewModel()
+
+        viewModel.submit("虫师")
+        runCurrent()
+
+        assertEquals(SearchContent.NoResults, viewModel.uiState.value.content)
+        assertEquals(1, viewModel.uiState.value.others.size)
+        assertEquals(listOf("虫师"), viewModel.history.value)
+    }
+
+    @Test
+    fun `别的服务器出错或令牌失效时不影响当前账号`() = runTest {
+        others.sessions = listOf(emby)
+        service.results["虫师" to SearchCategory.SERIES] = listOf(item("a"))
+        service.failuresBySession[emby.key] = ServerError.SESSION_EXPIRED
+        val viewModel = viewModel()
+
+        viewModel.submit("虫师")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("a")), viewModel.rows())
+        assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
+        assertTrue(sessions.isLoggedIn)
+    }
+
+    @Test
+    fun `换了搜索词后不再显示上一个词在别的服务器上的结果`() = runTest {
+        others.sessions = listOf(emby)
+        service.resultsBySession[emby.key] = mapOf(("虫师" to SearchCategory.MOVIES) to listOf(item("b")))
+        val viewModel = viewModel()
+        viewModel.submit("虫师")
+        runCurrent()
+
+        viewModel.submit("没有这部")
+        runCurrent()
+        assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
     }
 }
