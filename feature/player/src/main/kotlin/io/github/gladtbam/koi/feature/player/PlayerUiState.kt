@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
@@ -70,6 +71,8 @@ sealed interface PlayerUiState {
         val pictureSize: PictureSize = PictureSize.ORIGINAL,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
+        /** 对白增强的档位，对所有视频都一样。 */
+        val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
         /** 声音相对画面的延迟，正数让声音晚出现，对所有视频都一样。 */
         val audioDelayMillis: Long = 0,
         /** 睡眠定时；没定时为 null。 */

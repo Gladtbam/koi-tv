@@ -7,10 +7,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.peerless2012.ass.media.AssHandler
-import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import kotlinx.coroutines.flow.StateFlow
 
 /** 一次播放用的播放器，以及它的 ASS 字幕渲染。用完调用 [release]。 */
 class KoiPlayback internal constructor(
@@ -27,6 +28,7 @@ class KoiPlayback internal constructor(
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
     private val speedControl: PlaybackSpeedControl,
+    private val dialogueBoostProcessor: DialogueBoostAudioProcessor,
     private val nightModeProcessor: NightModeAudioProcessor,
     private val audioDelay: AudioDelay,
     hdrConverter: HdrConverter,
@@ -137,6 +139,13 @@ class KoiPlayback internal constructor(
         get() = nightModeProcessor.enabled
         set(value) {
             nightModeProcessor.enabled = value
+        }
+
+    /** 对白增强的档位，马上生效。只对本机解码、有中置声道的音频有效，直通给功放的杜比、DTS 和立体声不受影响。 */
+    var dialogueBoost: DialogueBoost
+        get() = dialogueBoostProcessor.level
+        set(value) {
+            dialogueBoostProcessor.level = value
         }
 
     /**

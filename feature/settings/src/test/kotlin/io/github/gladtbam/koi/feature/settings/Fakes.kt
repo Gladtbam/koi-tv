@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
@@ -142,6 +143,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun setLanguages(languages: LanguagePreference) {
         state.value = state.value.copy(languages = languages)
+    }
+
+    override suspend fun setDialogueBoost(level: DialogueBoost) {
+        state.value = state.value.copy(dialogueBoost = level)
     }
 
     override suspend fun setNightMode(enabled: Boolean) {

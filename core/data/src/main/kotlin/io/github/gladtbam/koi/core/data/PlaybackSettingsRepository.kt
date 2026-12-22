@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -44,6 +45,8 @@ data class PlaybackSettings(
     val autoPlayNext: Boolean = true,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
+    /** 对白增强，见 [DialogueBoost]。 */
+    val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
     /**
      * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，
      * 所以不按片子记，对所有视频都用同一个值。
@@ -94,6 +97,8 @@ interface PlaybackSettingsRepository {
     suspend fun setAutoPlayNext(enabled: Boolean)
 
     suspend fun setNightMode(enabled: Boolean)
+
+    suspend fun setDialogueBoost(level: DialogueBoost)
 
     suspend fun setAudioDelay(millis: Long)
 
@@ -158,6 +163,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setNightMode(enabled: Boolean) {
         dataStore.updateData { it.copy(nightMode = enabled) }
+    }
+
+    override suspend fun setDialogueBoost(level: DialogueBoost) {
+        dataStore.updateData { it.copy(dialogueBoost = level) }
     }
 
     override suspend fun setAudioDelay(millis: Long) {

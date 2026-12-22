@@ -33,9 +33,11 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
+import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
@@ -68,12 +70,12 @@ internal fun SubtitlePanel(
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
-                DelayItem(
+                AdjustItem(
                     title = stringResource(R.string.player_subtitle_delay),
                     hint = stringResource(
                         if (state.subtitleDelayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
                     ),
-                    value = formatSubtitleDelay(state.subtitleDelayMillis),
+                    value = stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
                     onAdjust = { direction, repeats -> onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) } },
                     onReset = { onSubtitleDelayChange { 0 } },
                 )
@@ -139,14 +141,15 @@ internal fun SubtitlePanel(
     }
 }
 
-/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音画同步和夜间模式，对所有视频都生效。 */
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音画同步、对白增强和夜间模式，对所有视频都生效。 */
 @Composable
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onDialogueBoostChange: (DialogueBoost) -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
-    /** 当前音轨直通给功放，夜间模式对它不起作用。 */
+    /** 当前音轨直通给功放，对白增强和夜间模式对它不起作用。 */
     passthrough: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -175,15 +178,32 @@ internal fun AudioPanel(
             )
         }
         item(key = "audio-delay") {
-            DelayItem(
+            AdjustItem(
                 title = stringResource(R.string.player_audio_sync),
                 hint = stringResource(
                     if (state.audioDelayMillis == 0L) R.string.player_audio_sync_hint else R.string.player_audio_sync_hint_reset,
                 ),
-                value = formatAudioDelay(state.audioDelayMillis),
+                value = stringResource(R.string.player_delay_value, formatAudioDelay(state.audioDelayMillis)),
                 onAdjust = { direction, _ -> onAudioDelayChange { it + direction * AUDIO_DELAY_STEP_MS } },
                 onReset = { onAudioDelayChange { 0 } },
             )
+        }
+        // 立体声没有单独的对白声道，用不上
+        val channels = state.audioOptions.firstOrNull { it.track.index == state.selectedAudio }?.track?.channels ?: 0
+        if (channels > 2) {
+            item(key = "dialogue-boost") {
+                AdjustItem(
+                    title = stringResource(R.string.player_dialogue_boost),
+                    hint = stringResource(if (passthrough) R.string.player_dialogue_boost_passthrough else R.string.player_dialogue_boost_hint),
+                    value = dialogueBoostText(state.dialogueBoost),
+                    onAdjust = { direction, _ ->
+                        val levels = DialogueBoost.entries
+                        val next = levels[(state.dialogueBoost.ordinal + direction).coerceIn(levels.indices)]
+                        if (next != state.dialogueBoost) onDialogueBoostChange(next)
+                    },
+                    onReset = { onDialogueBoostChange(DialogueBoost.OFF) },
+                )
+            }
         }
         item(key = "night-mode") { NightModeItem(state.nightMode, passthrough, onNightModeChange) }
     }
@@ -264,9 +284,9 @@ private fun OptionItem(
     )
 }
 
-/** 调延迟的一行：左键提前，右键延后，确认键恢复成 0。[onAdjust] 的第二个参数是按住不放时系统重复了几次。 */
+/** 用左右键调的一行，[value] 显示在右边，确认键恢复默认。[onAdjust] 的第二个参数是按住不放时系统重复了几次。 */
 @Composable
-private fun DelayItem(
+private fun AdjustItem(
     title: String,
     hint: String,
     value: String,
@@ -280,7 +300,7 @@ private fun DelayItem(
         supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         trailingContent = {
             Text(
-                stringResource(R.string.player_delay_value, value),
+                value,
                 style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent(),
             )
         },

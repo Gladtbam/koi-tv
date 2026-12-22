@@ -39,6 +39,8 @@
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
     <string name="settings_auto_play_next">Auto-play next episode</string>
     <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
+    <string name="settings_dialogue_boost">Dialogue boost</string>
+    <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>
     <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
     <string name="settings_default_quality">Default quality</string>

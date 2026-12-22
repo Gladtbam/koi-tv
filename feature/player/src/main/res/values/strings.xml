@@ -59,6 +59,9 @@
     <string name="player_audio_sync">Audio sync</string>
     <string name="player_audio_sync_hint">Left if sound lags, right if it leads</string>
     <string name="player_audio_sync_hint_reset">Applies to all videos. OK to reset</string>
+    <string name="player_dialogue_boost">Dialogue boost</string>
+    <string name="player_dialogue_boost_hint">Left or right to adjust the center channel</string>
+    <string name="player_dialogue_boost_passthrough">No effect: this track goes straight to the receiver</string>
     <string name="player_night_mode">Night mode</string>
     <string name="player_night_mode_hint">Lowers loud sounds and raises quiet ones</string>
     <string name="player_night_mode_passthrough">This track goes straight to the receiver, so night mode has no effect. Use the receiver’s own setting</string>

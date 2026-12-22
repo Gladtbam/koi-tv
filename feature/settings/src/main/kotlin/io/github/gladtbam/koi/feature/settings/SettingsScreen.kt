@@ -53,6 +53,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerType
@@ -61,6 +62,7 @@ import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.languageDisplayName
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
@@ -148,6 +150,7 @@ fun SettingsScreen(
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
+        onDialogueBoostChange = viewModel::setDialogueBoost,
         onLanguagesChange = viewModel::setLanguages,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
@@ -184,6 +187,7 @@ internal fun SettingsContent(
     onAutoFrameRateChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onDialogueBoostChange: (DialogueBoost) -> Unit,
     onLanguagesChange: (LanguagePreference) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
@@ -342,6 +346,20 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_auto_play_next)) },
                     supportingContent = { Text(stringResource(R.string.settings_auto_play_next_detail)) },
                     trailingContent = { Switch(checked = uiState.autoPlayNext, onCheckedChange = null) },
+                )
+            }
+            item {
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_dialogue_boost),
+                    value = dialogueBoostText(uiState.dialogueBoost),
+                    options = DialogueBoost.entries,
+                    isSelected = { it == uiState.dialogueBoost },
+                    label = { dialogueBoostText(it) },
+                    onSelect = onDialogueBoostChange,
+                    panelDescription = stringResource(R.string.settings_dialogue_boost_detail),
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "dialogueBoost"),
                 )
             }
             item {
@@ -806,6 +824,7 @@ private fun SettingsPreview() {
             onAutoFrameRateChange = {},
             onAutoPlayNextChange = {},
             onNightModeChange = {},
+            onDialogueBoostChange = {},
             onLanguagesChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},

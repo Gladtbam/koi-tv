@@ -155,6 +155,7 @@ class KoiPlayerFactory(
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
+        val dialogueBoost = DialogueBoostAudioProcessor()
         val nightMode = NightModeAudioProcessor()
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
@@ -166,6 +167,7 @@ class KoiPlayerFactory(
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
             passthroughAllowed = { speedControl.passthroughAllowed },
+            dialogueBoost = dialogueBoost,
             nightMode = nightMode,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
@@ -252,6 +254,7 @@ class KoiPlayerFactory(
             trackSelector = trackSelector,
             secondary = secondary,
             speedControl = speedControl,
+            dialogueBoostProcessor = dialogueBoost,
             nightModeProcessor = nightMode,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,

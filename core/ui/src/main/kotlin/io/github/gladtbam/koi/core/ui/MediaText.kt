@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -125,3 +126,15 @@ fun streamQualityText(quality: StreamQuality): String {
     val number = if (mbps % 1.0 == 0.0) mbps.toInt().toString() else String.format(Locale.ROOT, "%.1f", mbps)
     return stringResource(R.string.ui_quality_limit, height, number)
 }
+
+/** 对白增强的档位。 */
+@Composable
+@ReadOnlyComposable
+fun dialogueBoostText(level: DialogueBoost): String = stringResource(
+    when (level) {
+        DialogueBoost.OFF -> R.string.ui_dialogue_boost_off
+        DialogueBoost.LOW -> R.string.ui_dialogue_boost_low
+        DialogueBoost.MEDIUM -> R.string.ui_dialogue_boost_medium
+        DialogueBoost.HIGH -> R.string.ui_dialogue_boost_high
+    },
+)

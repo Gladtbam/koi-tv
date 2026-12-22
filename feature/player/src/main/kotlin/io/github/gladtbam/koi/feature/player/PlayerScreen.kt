@@ -85,6 +85,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PictureSize
@@ -206,6 +207,7 @@ fun PlayerScreen(
                             onSelectSleepTimer = viewModel::setSleepTimer,
                             onDismissSleepPrompt = viewModel::dismissSleepPrompt,
                             onNightModeChange = viewModel::setNightMode,
+                            onDialogueBoostChange = viewModel::setDialogueBoost,
                             onAudioDelayChange = viewModel::updateAudioDelay,
                             onRetry = viewModel::retry,
                             onNextEpisode = viewModel::playNextEpisode,
@@ -461,6 +463,7 @@ private fun BoxScope.PlaybackContent(
     onSelectSleepTimer: (SleepTimerOption) -> Unit,
     onDismissSleepPrompt: () -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onDialogueBoostChange: (DialogueBoost) -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
     onRetry: () -> Unit,
     onNextEpisode: () -> Unit,
@@ -947,6 +950,7 @@ private fun BoxScope.PlaybackContent(
                     state = state,
                     onSelect = onSelectAudio,
                     onNightModeChange = onNightModeChange,
+                    onDialogueBoostChange = onDialogueBoostChange,
                     onAudioDelayChange = onAudioDelayChange,
                     // 打开面板时看一眼当前音轨是不是直通给功放的
                     passthrough = remember(state.selectedAudio) {

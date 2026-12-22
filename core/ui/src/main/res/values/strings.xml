@@ -45,4 +45,8 @@
     <string name="ui_error_unknown">Couldn\'t load. Try again later.</string>
     <string name="ui_error_transcode_not_allowed">This device can\'t decode this video, and the server doesn\'t allow this account to transcode. Ask the server admin to turn on transcoding in your user settings.</string>
     <string name="ui_error_transcode_unavailable">This device can\'t decode this video, and the server can\'t transcode it right now. Try again later.</string>
+    <string name="ui_dialogue_boost_off">Off</string>
+    <string name="ui_dialogue_boost_low">Low</string>
+    <string name="ui_dialogue_boost_medium">Medium</string>
+    <string name="ui_dialogue_boost_high">High</string>
 </resources>

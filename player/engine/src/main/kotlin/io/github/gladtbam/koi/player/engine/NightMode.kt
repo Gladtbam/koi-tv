@@ -1,12 +1,5 @@
 package io.github.gladtbam.koi.player.engine
 
-import androidx.annotation.OptIn
-import androidx.media3.common.C
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.BaseAudioProcessor
-import androidx.media3.common.util.UnstableApi
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.log10
@@ -140,10 +133,8 @@ internal class DynamicRangeCompressor {
  * 把 [DynamicRangeCompressor] 接进 Media3 的音频输出。只处理解码出来的 16 位 PCM：
  * 直通给功放的杜比、DTS 不经过这里，夜间模式要在功放上开。关着时不改动声音。
  */
-@OptIn(UnstableApi::class)
-internal class NightModeAudioProcessor : BaseAudioProcessor() {
+internal class NightModeAudioProcessor : Pcm16AudioProcessor() {
     private val compressor = DynamicRangeCompressor()
-    private var scratch = ShortArray(0)
 
     var enabled: Boolean
         get() = compressor.enabled
@@ -151,29 +142,12 @@ internal class NightModeAudioProcessor : BaseAudioProcessor() {
             compressor.enabled = value
         }
 
-    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
-        compressor.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
-        return inputAudioFormat
+    override fun configure(sampleRate: Int, channelCount: Int): Boolean {
+        compressor.configure(sampleRate, channelCount)
+        return true
     }
 
-    override fun queueInput(inputBuffer: ByteBuffer) {
-        val size = inputBuffer.remaining()
-        if (size == 0) return
-        val count = size / 2
-        if (scratch.size < count) scratch = ShortArray(count)
-        inputBuffer.slice().order(ByteOrder.nativeOrder()).asShortBuffer().get(scratch, 0, count)
-        inputBuffer.position(inputBuffer.limit())
-        compressor.process(scratch, count)
-        val output = replaceOutputBuffer(size)
-        output.asShortBuffer().put(scratch, 0, count)
-        output.position(count * 2)
-        output.flip()
-    }
+    override fun process(samples: ShortArray, length: Int) = compressor.process(samples, length)
 
-    override fun onFlush() = compressor.reset()
-
-    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = compressor.reset()
-
-    override fun onReset() = compressor.reset()
+    override fun restart() = compressor.reset()
 }

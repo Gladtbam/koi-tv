@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -55,6 +56,7 @@ data class SettingsUiState(
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
+    val dialogueBoost: DialogueBoost = PlaybackSettings().dialogueBoost,
     val languages: LanguagePreference = PlaybackSettings().languages,
     /** 开始播放时用的画质。 */
     val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
@@ -118,6 +120,7 @@ class SettingsViewModel @Inject constructor(
             autoFrameRate = settings.autoFrameRate,
             autoPlayNext = settings.autoPlayNext,
             nightMode = settings.nightMode,
+            dialogueBoost = settings.dialogueBoost,
             languages = settings.languages,
             defaultQuality = settings.defaultQuality,
             lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
@@ -177,6 +180,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setLanguages(languages: LanguagePreference) {
         viewModelScope.launch { playbackSettings.setLanguages(languages) }
+    }
+
+    fun setDialogueBoost(level: DialogueBoost) {
+        viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
     }
 
     fun setNightMode(enabled: Boolean) {
