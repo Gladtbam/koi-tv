@@ -8,7 +8,6 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.browseKind
@@ -40,7 +39,7 @@ internal data class HomeRowItem(
 internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, LATEST }
 
 /** 左侧导航里的一个媒体库。 */
-internal data class SidebarLibraryItem(val id: String, val name: String, val type: LibraryType, val shown: Boolean)
+internal data class SidebarLibraryItem(val id: String, val name: String, val shown: Boolean)
 
 /** 在设置里对首页一行能做的事。 */
 internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM }
@@ -54,8 +53,6 @@ internal sealed interface HomeLayoutUiState {
     data class Ready(
         val rows: List<HomeRowItem>,
         val libraries: List<SidebarLibraryItem>,
-        /** 和默认布局不同。 */
-        val customized: Boolean,
         val accountKey: String,
         /** 默认顺序的行，移动时要用。 */
         val defaultKeys: List<String>,
@@ -138,10 +135,8 @@ class HomeLayoutViewModel @Inject constructor(
             }
         }
         val sidebar = libraries.filter { it.type.browseKind != null }.map {
-            SidebarLibraryItem(it.id, it.name, it.type, layout.isLibraryShown(it.id))
+            SidebarLibraryItem(it.id, it.name, layout.isLibraryShown(it.id))
         }
-        // 只看在列的行和媒体库：服务器上已经没有的东西留在布局里也没有影响
-        val customized = rows.map { it.key } != defaultKeys || rows.any { !it.shown } || sidebar.any { !it.shown }
-        return HomeLayoutUiState.Ready(rows, sidebar, customized, accountKey, defaultKeys)
+        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys)
     }
 }

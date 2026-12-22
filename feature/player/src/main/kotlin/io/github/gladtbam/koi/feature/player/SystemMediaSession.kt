@@ -58,7 +58,6 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
     fun release() {
         player = null
         session.release()
-        sessionPlayer.release()
     }
 }
 
@@ -93,8 +92,8 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
         val state = State.Builder()
             .setAvailableCommands(SystemMediaInfo.commands(item))
             .setPlaylist(listOf(playlistItem(item, durationMs)))
-            .setSeekBackIncrementMs(SystemMediaInfo.SEEK_BACK_MS)
-            .setSeekForwardIncrementMs(SystemMediaInfo.SEEK_FORWARD_MS)
+            .setSeekBackIncrementMs(SeekSteps.JUMP_BACK_MS)
+            .setSeekForwardIncrementMs(SeekSteps.JUMP_FORWARD_MS)
         // 正在换播放器时没有状态可报，保持默认的空闲
         if (player != null) {
             state.setPlaybackState(player.playbackState)
@@ -132,8 +131,6 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
 
     override fun handleStop(): ListenableFuture<*> = done { commands.stop() }
 
-    override fun handleRelease(): ListenableFuture<*> = done { }
-
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = done {
         when (seekCommand) {
             COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> commands.nextEpisode()
@@ -151,10 +148,6 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
 
 /** 告诉系统的片名和可用的操作。片名显示在 Koi 外面，写法不跟 Koi 的界面语言走。 */
 internal object SystemMediaInfo {
-    /** 语音说“快退”“快进”时跳多少，和控制栏上的按钮一样。 */
-    const val SEEK_BACK_MS = 10_000L
-    const val SEEK_FORWARD_MS = 30_000L
-
     /** 剧集显示剧名，其余显示片名。 */
     fun title(item: MediaItem): String = item.seriesName?.takeIf { item.type == MediaType.EPISODE } ?: item.name
 

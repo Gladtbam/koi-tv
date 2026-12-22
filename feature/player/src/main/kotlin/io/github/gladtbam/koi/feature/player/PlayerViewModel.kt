@@ -509,8 +509,8 @@ class PlayerViewModel @AssistedInject constructor(
             PlaystateAction.PLAY_PAUSE -> togglePlay()
             PlaystateAction.SEEK -> command.seekPositionMillis?.let(::seekTo)
             PlaystateAction.SEEK_RELATIVE -> command.seekPositionMillis?.let { seekTo(position + it) }
-            PlaystateAction.REWIND -> seekTo(position - REMOTE_REWIND_MS)
-            PlaystateAction.FAST_FORWARD -> seekTo(position + REMOTE_FAST_FORWARD_MS)
+            PlaystateAction.REWIND -> seekTo(position - SeekSteps.JUMP_BACK_MS)
+            PlaystateAction.FAST_FORWARD -> seekTo(position + SeekSteps.JUMP_FORWARD_MS)
             PlaystateAction.NEXT_TRACK -> playNextEpisode()
             PlaystateAction.PREVIOUS_TRACK -> playPreviousEpisode()
             PlaystateAction.STOP -> Unit
@@ -547,10 +547,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 已经下载好的片源字体交给新的播放器，不用再下载一遍
         val carriedFonts = old.loadedFonts()
-        old.player.removeListener(listener)
-        recordMissingFonts(old)
-        if (old.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
-        old.release()
+        dispose(old)
         updateReady { it.copy(error = null, isBuffering = true) }
         startPlayer(source, itemId, position, carriedFonts)
     }
@@ -626,13 +623,13 @@ class PlayerViewModel @AssistedInject constructor(
         val minutes = option.minutes
         sleepTimer = when {
             option == SleepTimerOption.END_OF_EPISODE -> SleepTimer.EndOfEpisode
-            minutes != null -> SleepTimer.At(minutes, System.currentTimeMillis() + minutes * MINUTE_MS)
+            minutes != null -> SleepTimer.At(minutes, System.currentTimeMillis() + minutes * SleepTimers.MINUTE_MS)
             else -> null
         }
         updateReady { it.copy(sleepTimer = sleepTimer, sleepPromptSeconds = null) }
         if (minutes == null) return
         sleepJob = viewModelScope.launch {
-            delay(minutes * MINUTE_MS - SleepTimers.PROMPT_SECONDS * 1_000L)
+            delay(minutes * SleepTimers.MINUTE_MS - SleepTimers.PROMPT_SECONDS * 1_000L)
             for (seconds in SleepTimers.PROMPT_SECONDS downTo 1) {
                 updateReady { it.copy(sleepPromptSeconds = seconds) }
                 delay(1_000)
@@ -1670,6 +1667,15 @@ class PlayerViewModel @AssistedInject constructor(
         applicationScope.launch { fontRules.recordMissing(names, title) }
     }
 
+    /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
+    private fun dispose(playback: KoiPlayback) {
+        playback.player.removeListener(listener)
+        mediaSession?.player = null
+        recordMissingFonts(playback)
+        if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
+        playback.release()
+    }
+
     /** 结束这一集：放掉播放器，在应用级作用域里报告播放结束，页面关了也能报告完。 */
     private fun releaseCurrent() {
         val playback = _playback.value ?: return
@@ -1681,11 +1687,7 @@ class PlayerViewModel @AssistedInject constructor(
             player.currentPosition
         }
         val report = currentReport(position, isPaused = true)
-        player.removeListener(listener)
-        mediaSession?.player = null
-        recordMissingFonts(playback)
-        if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
-        playback.release()
+        dispose(playback)
         _playback.value = null
 
         val session = session
@@ -1718,8 +1720,6 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     private companion object {
-        const val MINUTE_MS = 60_000L
-
         /** Jellyfin 网页端也是大约 10 秒报告一次。 */
         const val PROGRESS_INTERVAL_MS = 10_000L
 
@@ -1732,10 +1732,6 @@ class PlayerViewModel @AssistedInject constructor(
         /** 字多的提示多显示一会儿。 */
         const val LONG_NOTICE_MS = 6_000L
 
-        /** 手机上按后退、快进时跳多少。 */
-        const val REMOTE_REWIND_MS = 10_000L
-        const val REMOTE_FAST_FORWARD_MS = 30_000L
-
         /** 手机发来的消息显示多久：没说时用默认的，太短太长都限制一下。 */
         const val REMOTE_MESSAGE_MS = 5_000L
         const val REMOTE_MESSAGE_MIN_MS = 2_000L
@@ -1747,7 +1743,7 @@ class PlayerViewModel @AssistedInject constructor(
         /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
         const val MAX_SUBTITLE_DELAY_MS = 60_000L
 
-        /** 停止调整字幕延迟这么久后才存下。 */
+        /** 停止调整字幕时间、音画同步这么久后才存下。 */
         const val DELAY_SAVE_DELAY_MS = 1_000L
 
         /** 服务器下载好字幕后，隔这么久读一次条目，看新字幕出来没有；一共等约 20 秒。 */

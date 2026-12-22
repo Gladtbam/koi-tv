@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Color
 internal object KoiPalette {
     val TextPrimary = Color(0xFFE8EAED)
     val TextSecondary = Color(0xFFA8AFBA)
-    val TextDisabled = Color(0xFF6E7581)
     /** 叠在视频画面上的次要文字，比 [TextSecondary] 浅。 */
     val TextOnVideoSecondary = Color(0xFFC8CCD3)
 

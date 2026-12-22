@@ -307,7 +307,7 @@ internal class JellyfinLibraryService @Inject constructor(
         BrowseKind.FOLDER -> null
     }
 
-    /** 排序字段和各自的方向。名称相同时再按名称排，翻页时顺序才稳定。 */
+    /** 排序字段和各自的方向。一样时再按名称排，翻页时顺序才稳定。 */
     private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<List<ItemSortBy>, List<SortOrder>> =
         when (sort) {
             BrowseSort.NAME -> listOf(ItemSortBy.SORT_NAME) to listOf(SortOrder.ASCENDING)

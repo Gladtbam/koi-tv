@@ -3,7 +3,7 @@ package io.github.gladtbam.koi.core.model
 /**
  * 读取媒体库内容。
  *
- * 界面只依赖这个接口，Jellyfin 和以后的 Emby 各自实现一份。
+ * 界面只依赖这个接口，Jellyfin 和 Emby 各自实现一份。
  * 令牌失效时返回 [ServerError.SESSION_EXPIRED]，调用方应当退出登录。
  */
 interface MediaLibraryService {

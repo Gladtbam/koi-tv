@@ -37,19 +37,6 @@ fun dynamicRangeLabel(range: DynamicRange): String? = when (range) {
     DynamicRange.SDR, DynamicRange.UNKNOWN -> null
 }
 
-fun videoCodecLabel(codec: String?): String? = when (val c = codec?.lowercase(Locale.ROOT)) {
-    null, "" -> null
-    "hevc", "h265" -> "HEVC"
-    "h264", "avc" -> "H.264"
-    "av1" -> "AV1"
-    "vp9" -> "VP9"
-    "vp8" -> "VP8"
-    "mpeg2video" -> "MPEG-2"
-    "mpeg4" -> "MPEG-4"
-    "vc1" -> "VC-1"
-    else -> c.uppercase(Locale.ROOT)
-}
-
 /** 音频格式，写法和播放信息里一致；带 Atmos 的 TrueHD 和 E-AC-3 会标出来，DTS 用服务器给的细分类型（如 DTS-HD MA）。 */
 fun audioFormatLabel(codec: String?, profile: String?): String? {
     val c = codec?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() } ?: return null

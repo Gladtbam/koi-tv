@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -78,7 +77,6 @@ class HomeLayoutViewModelTest {
             state.rows,
         )
         assertEquals(listOf("anime", "movies"), state.libraries.map { it.id })
-        assertFalse(state.customized)
     }
 
     @Test
@@ -93,7 +91,6 @@ class HomeLayoutViewModelTest {
             state.rows.map { it.key },
         )
         assertFalse(state.rows.first { it.key == "next-up" }.shown)
-        assertTrue(state.customized)
         assertEquals(setOf(xiaoming.key), layouts.value.keys)
 
         viewModel.onRowAction("latest-movies", HomeRowAction.MOVE_UP)
@@ -102,7 +99,6 @@ class HomeLayoutViewModelTest {
         assertEquals("latest-movies", viewModel.ready().rows.last().key)
 
         viewModel.reset()
-        assertFalse(viewModel.ready().customized)
         assertEquals(HomeLayout(), layouts.value[xiaoming.key])
     }
 
@@ -112,7 +108,6 @@ class HomeLayoutViewModelTest {
         viewModel.setLibraryShown("anime", false)
         assertFalse(viewModel.ready().libraries.first { it.id == "anime" }.shown)
         assertEquals(setOf("anime"), layouts.value.getValue(xiaoming.key).hiddenLibraries)
-        assertTrue(viewModel.ready().customized)
     }
 
     @Test

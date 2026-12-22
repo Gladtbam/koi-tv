@@ -112,8 +112,6 @@ private val PLAY_BUTTON_SIZE = 56.dp
 private val BUTTON_GAP = 12.dp
 private const val ICON_SCALE = 0.55f
 
-internal const val JUMP_BACK_MS = 10_000L
-internal const val JUMP_FORWARD_MS = 30_000L
 private const val CLOCK_TICK_MS = 1_000L
 
 /**
@@ -310,7 +308,7 @@ internal fun PlayerControls(
                         if (canSwitchEpisode) {
                             OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
                         }
-                        OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, JUMP_BACK_MS) })
+                        OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, SeekSteps.JUMP_BACK_MS) })
                         OsdButton(
                             icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
                             label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
@@ -319,7 +317,7 @@ internal fun PlayerControls(
                             modifier = Modifier.focusRequester(playFocus),
                         )
                         OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
-                        OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, JUMP_FORWARD_MS) })
+                        OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, SeekSteps.JUMP_FORWARD_MS) })
                         if (canSwitchEpisode) {
                             OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
                         }

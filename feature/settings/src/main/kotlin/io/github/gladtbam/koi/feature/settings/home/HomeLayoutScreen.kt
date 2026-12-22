@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
@@ -32,7 +32,6 @@ import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -248,10 +247,9 @@ private fun HomeLayoutPreview() {
                     HomeRowItem("latest-1", HomeRowKind.LATEST, "动画"),
                 ),
                 libraries = listOf(
-                    SidebarLibraryItem("1", "动画", LibraryType.TV_SHOWS, shown = true),
-                    SidebarLibraryItem("2", "电影", LibraryType.MOVIES, shown = false),
+                    SidebarLibraryItem("1", "动画", shown = true),
+                    SidebarLibraryItem("2", "电影", shown = false),
                 ),
-                customized = true,
                 accountKey = "s/1",
                 defaultKeys = emptyList(),
             ),

@@ -728,6 +728,7 @@ private fun AccountActions(
 /** 按了一次“退出当前账号”后，等第二次确认的时间。 */
 private const val SIGN_OUT_CONFIRM_MS = 5_000L
 
+/** 一节的标题，下面是一组设置。 */
 @Composable
 internal fun SectionTitle(text: String) {
     Text(
@@ -738,7 +739,6 @@ internal fun SectionTitle(text: String) {
     )
 }
 
-/** 一节里的小标题，下面是一组选项。 */
 @Composable
 private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     ListItem(
@@ -775,7 +775,7 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
-/** 第二条字幕位置的名称和说明。 */
+/** 主题的名称和说明；下面几个也一样，没有说明时是 null。 */
 private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
     KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
     KoiThemeStyle.KOI_RED -> R.string.theme_koi_red to null

@@ -7,6 +7,10 @@ package io.github.gladtbam.koi.feature.player
  */
 internal object SeekSteps {
 
+    /** 控制栏上的后退、前进按钮，手机遥控、耳机和语音的“快退”“快进”跳多少。 */
+    const val JUMP_BACK_MS = 10_000L
+    const val JUMP_FORWARD_MS = 30_000L
+
     private const val REPEATS_PER_STEP = 4
     private const val SHORT_STEP_MS = 10_000L
     private const val MEDIUM_STEP_MS = 30_000L

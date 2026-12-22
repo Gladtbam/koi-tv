@@ -19,8 +19,8 @@ enum class SleepTimerOption(val minutes: Int?) {
     END_OF_EPISODE(null),
     ;
 
-    /** [timer] 对应的选项。 */
     companion object {
+        /** [timer] 对应的选项。 */
         fun of(timer: SleepTimer?): SleepTimerOption = when (timer) {
             null -> OFF
             SleepTimer.EndOfEpisode -> END_OF_EPISODE
@@ -43,5 +43,5 @@ internal object SleepTimers {
     fun isEpisodeOver(positionMillis: Long, durationMillis: Long): Boolean =
         durationMillis > 0 && positionMillis >= durationMillis * 9 / 10
 
-    private const val MINUTE_MS = 60_000L
+    const val MINUTE_MS = 60_000L
 }

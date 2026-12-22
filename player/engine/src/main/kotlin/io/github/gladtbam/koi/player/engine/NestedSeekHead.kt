@@ -172,7 +172,7 @@ private class EbmlElements(private val data: ByteArray, private var position: In
  *
  * 开头的 SeekHead 没列 Cues、只指了另一个 SeekHead 时，[KoiMatroskaExtractor] 告诉 Media3 Cues 就在那里。
  * Media3 读到第一段画面时跳过去，这时先不交给它，读出真正的 Cues 在哪，再跳一次；读完 Cues，Media3 自己跳回来接着播。
- * 所以只有这种文件在开始播放时多两次很小的请求，其他文件什么都不变。
+ * 所以只有这种文件在开始播放时多两次很小的请求（找不到 Cues 时再重新打开一次），其他文件什么都不变。
  *
  * @param onCuesNotFound 第二个 SeekHead 里也找不到 Cues，让 Media3 按没有索引处理。
  */

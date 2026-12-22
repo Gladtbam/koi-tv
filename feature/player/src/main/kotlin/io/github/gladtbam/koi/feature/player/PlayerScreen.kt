@@ -484,7 +484,7 @@ private fun BoxScope.PlaybackContent(
     reconnecting: Boolean,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
-    // 正在播的可跳过片段；进入片段时右下角提示一会儿，控制栏打开时按钮在控制栏里
+    // 正在播的可跳过片段；进入片段时右下角提示一会儿
     var activeSegment by remember { mutableStateOf<MediaSegment?>(null) }
     var promptSegment by remember { mutableStateOf<MediaSegment?>(null) }
     // 右侧面板：字幕、音轨、画质；同时只开一个
@@ -609,11 +609,11 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
             RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
             RemoteAction.SEEK_BACK -> if (first) {
-                seekBy(forward = false, JUMP_BACK_MS)
+                seekBy(forward = false, SeekSteps.JUMP_BACK_MS)
                 controlsVisible = true
             }
             RemoteAction.SEEK_FORWARD -> if (first) {
-                seekBy(forward = true, JUMP_FORWARD_MS)
+                seekBy(forward = true, SeekSteps.JUMP_FORWARD_MS)
                 controlsVisible = true
             }
             RemoteAction.PREVIOUS_CHAPTER -> if (first) seekToChapter(next = false)
