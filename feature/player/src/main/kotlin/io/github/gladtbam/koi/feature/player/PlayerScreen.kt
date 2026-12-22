@@ -104,6 +104,7 @@ import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -1211,7 +1212,7 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     PlayerNotice.QUEUE_UNSUPPORTED -> stringResource(R.string.player_queue_unsupported)
     PlayerNotice.BANDWIDTH_LOWERED -> stringResource(
         R.string.player_bandwidth_lowered,
-        state.bandwidth?.let { PlaybackInfoFormat.bitrate(it) }.orEmpty(),
+        state.bandwidth?.let { MediaNumbers.bitrate(it) }.orEmpty(),
         streamQualityText(state.quality),
     )
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)

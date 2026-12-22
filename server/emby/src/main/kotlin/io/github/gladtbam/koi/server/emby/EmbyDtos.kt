@@ -138,6 +138,7 @@ internal data class BaseItemDto(
     val genres: List<String>? = null,
     val officialRating: String? = null,
     val communityRating: Float? = null,
+    val criticRating: Float? = null,
     /** ISO 8601 时间，比如 2019-03-29T00:00:00.0000000Z。 */
     val endDate: String? = null,
     val status: String? = null,

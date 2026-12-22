@@ -27,10 +27,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.ScrollingPanel
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.licenses.ScrollingPanel
 import io.github.gladtbam.koi.player.engine.DecoderKind
 import io.github.gladtbam.koi.player.engine.DeviceCapabilities
 import io.github.gladtbam.koi.player.engine.DeviceTier

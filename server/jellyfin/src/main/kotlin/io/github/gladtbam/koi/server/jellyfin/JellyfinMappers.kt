@@ -95,7 +95,9 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     genres = genres.orEmpty(),
     officialRating = officialRating?.takeIf { it.isNotBlank() },
     communityRating = communityRating,
-    // 和人物的生卒日期一样按日历日期取年份，不受本机时区影响
+    criticRating = criticRating,
+    // 和人物的生卒日期一样按日历日期取，不受本机时区影响
+    premiereDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropImage(baseUrl),

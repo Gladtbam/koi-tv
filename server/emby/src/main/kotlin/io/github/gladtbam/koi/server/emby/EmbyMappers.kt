@@ -104,7 +104,9 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     genres = genres.orEmpty(),
     officialRating = officialRating?.takeIf { it.isNotBlank() },
     communityRating = communityRating,
-    // 和人物的生卒日期一样按日历日期取年份
+    criticRating = criticRating,
+    // 和人物的生卒日期一样按日历日期取
+    premiereDate = calendarDate(premiereDate),
     endYear = calendarDate(endDate)?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropImage(baseUrl),

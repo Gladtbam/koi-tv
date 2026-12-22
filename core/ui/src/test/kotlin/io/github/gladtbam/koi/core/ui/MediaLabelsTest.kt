@@ -71,6 +71,15 @@ class MediaLabelsTest {
     }
 
     @Test
+    fun `视频编码统一叫法`() {
+        assertEquals("H.264", videoFormatLabel("h264"))
+        assertEquals("HEVC", videoFormatLabel("hevc"))
+        assertEquals("VC-1", videoFormatLabel("VC1"))
+        assertEquals("RV40", videoFormatLabel("rv40"))
+        assertNull(videoFormatLabel(null))
+    }
+
+    @Test
     fun `字幕格式统一叫法`() {
         assertEquals("ASS", subtitleFormatLabel("ass"))
         assertEquals("SRT", subtitleFormatLabel("subrip"))

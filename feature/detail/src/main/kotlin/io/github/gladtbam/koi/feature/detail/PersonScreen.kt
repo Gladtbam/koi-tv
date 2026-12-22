@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,9 +54,6 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** 人物页：头像、生卒、简介，下面按电影、剧集、单集列出他在媒体库里的作品。 */
 @Composable
@@ -203,10 +199,7 @@ private fun PersonHeader(person: PersonDetail) {
 /** 出生（日期和地点，有哪个写哪个）和去世各一行。 */
 @Composable
 private fun lifeLines(person: PersonDetail): List<String> {
-    val locale = LocalConfiguration.current.locales[0]
-    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
-    fun LocalDate.text() = format(formatter)
-    val birthDate = person.birthDate?.text()
+    val birthDate = person.birthDate?.let { dateText(it) }
     val place = person.birthPlace
     val born = when {
         birthDate != null && place != null -> stringResource(R.string.person_born_date_place, birthDate, place)
@@ -214,7 +207,7 @@ private fun lifeLines(person: PersonDetail): List<String> {
         place != null -> stringResource(R.string.person_born_place, place)
         else -> null
     }
-    val died = person.deathDate?.text()?.let { stringResource(R.string.person_died, it) }
+    val died = person.deathDate?.let { dateText(it) }?.let { stringResource(R.string.person_died, it) }
     return listOfNotNull(born, died)
 }
 

@@ -129,19 +129,7 @@ fun <T> ChoicePanel(
     dimBehind: Boolean = true,
     showSelection: Boolean = true,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            if (dimBehind) {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                window?.setDimAmount(PANEL_DIM_AMOUNT)
-            } else {
-                window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            }
-        }
+    SidePanelDialog(onDismiss = onDismiss, dimBehind = dimBehind) {
         val firstFocus = remember { FocusRequester() }
         val focusIndex = options.indexOfFirst(isSelected).coerceAtLeast(0)
         // 选项多时选中的那一项可能在屏幕外，没排版出来就拿不到焦点：一开始就滚到它上面几行
@@ -170,82 +158,108 @@ fun <T> ChoicePanel(
             pageFocus.tryRequestFocus()
             pageTarget = null
         }
+        // 标题和说明固定在上面，只有选项滚动：滚到下面的选项时也看得到在改哪一项
+        var confirmPressed by remember { mutableStateOf(false) }
+        Column(
+            modifier = Modifier
+                .onPreviewKeyEvent { event ->
+                    if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
+                        return@onPreviewKeyEvent false
+                    }
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) confirmPressed = true
+                    !confirmPressed
+                }
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                // 面板可能在 Surface 外面打开（卡片菜单），那里的默认文字颜色是黑的
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+            )
+            val note = listOfNotNull(description, stringResource(R.string.ui_choice_paging).takeIf { paged })
+            note.ifEmpty { null }?.joinToString("\n")?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { listHasFocus = it.hasFocus }
+                    .onPreviewKeyEvent { event ->
+                        val step = when (event.key) {
+                            Key.DirectionLeft -> -PAGE_ROWS
+                            Key.DirectionRight -> PAGE_ROWS
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        if (!paged) return@onPreviewKeyEvent false
+                        if (event.type == KeyEventType.KeyDown) {
+                            pageTarget = ((pageTarget ?: focusedIndex) + step).coerceIn(options.indices)
+                        }
+                        true
+                    },
+                contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
+            ) {
+                itemsIndexed(options) { index, option ->
+                    TrackListItem(
+                        headline = label(option),
+                        supporting = optionDetail(option),
+                        selected = isSelected(option),
+                        onClick = {
+                            // 先收起再通知：选界面语言会马上重建页面
+                            if (closeOnSelect) onDismiss()
+                            onSelect(option)
+                        },
+                        modifier = Modifier
+                            .then(if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier)
+                            .then(if (index == pageTarget) Modifier.focusRequester(pageFocus) else Modifier)
+                            .onFocusChanged { if (it.isFocused) focusedIndex = index },
+                        showRadio = showSelection,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 从右侧弹出的面板的外框：盖在整个界面上，返回键收起。[dimBehind] 为 true 时后面的页面变暗。
+ * 里面的标题、内容和焦点由 [content] 决定。
+ */
+@Composable
+fun SidePanelDialog(onDismiss: () -> Unit, dimBehind: Boolean = true, content: @Composable () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (dimBehind) {
+                window?.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                window?.setDimAmount(PANEL_DIM_AMOUNT)
+            } else {
+                window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
+        }
         val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             AnimatedVisibility(
                 visibleState = visible,
                 enter = slideInHorizontally { it / 3 } + fadeIn(),
             ) {
-                // 标题和说明固定在上面，只有选项滚动：滚到下面的选项时也看得到在改哪一项
-                var confirmPressed by remember { mutableStateOf(false) }
-                Column(
+                Box(
                     modifier = Modifier
-                        .onPreviewKeyEvent { event ->
-                            if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
-                                return@onPreviewKeyEvent false
-                            }
-                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) confirmPressed = true
-                            !confirmPressed
-                        }
                         .fillMaxHeight()
                         .width(SidePanelWidth)
-                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed)
-                        .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        // 面板可能在 Surface 外面打开（卡片菜单），那里的默认文字颜色是黑的
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-                    )
-                    val note = listOfNotNull(description, stringResource(R.string.ui_choice_paging).takeIf { paged })
-                    note.ifEmpty { null }?.joinToString("\n")?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                        )
-                    }
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .onFocusChanged { listHasFocus = it.hasFocus }
-                            .onPreviewKeyEvent { event ->
-                                val step = when (event.key) {
-                                    Key.DirectionLeft -> -PAGE_ROWS
-                                    Key.DirectionRight -> PAGE_ROWS
-                                    else -> return@onPreviewKeyEvent false
-                                }
-                                if (!paged) return@onPreviewKeyEvent false
-                                if (event.type == KeyEventType.KeyDown) {
-                                    pageTarget = ((pageTarget ?: focusedIndex) + step).coerceIn(options.indices)
-                                }
-                                true
-                            },
-                        contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
-                    ) {
-                        itemsIndexed(options) { index, option ->
-                            TrackListItem(
-                                headline = label(option),
-                                supporting = optionDetail(option),
-                                selected = isSelected(option),
-                                onClick = {
-                                    // 先收起再通知：选界面语言会马上重建页面
-                                    if (closeOnSelect) onDismiss()
-                                    onSelect(option)
-                                },
-                                modifier = Modifier
-                                    .then(if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier)
-                                    .then(if (index == pageTarget) Modifier.focusRequester(pageFocus) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) focusedIndex = index },
-                                showRadio = showSelection,
-                            )
-                        }
-                    }
-                }
+                        .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
+                ) { content() }
             }
         }
     }

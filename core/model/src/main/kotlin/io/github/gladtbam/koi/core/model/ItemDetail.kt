@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.core.model
 
+import java.time.LocalDate
+
 /** 详情页需要的完整信息。 */
 data class ItemDetail(
     val item: MediaItem,
@@ -11,6 +13,10 @@ data class ItemDetail(
     val officialRating: String?,
     /** 社区评分，0 到 10。 */
     val communityRating: Float?,
+    /** 影评人评分，0 到 100（烂番茄的新鲜度）；大多只有电影有。 */
+    val criticRating: Float? = null,
+    /** 首播或上映的日期，用 [toCalendarDate] 从服务器记的时刻还原。 */
+    val premiereDate: LocalDate? = null,
     /** 剧集完结的年份。 */
     val endYear: Int?,
     /** 剧集是否还在连载。 */

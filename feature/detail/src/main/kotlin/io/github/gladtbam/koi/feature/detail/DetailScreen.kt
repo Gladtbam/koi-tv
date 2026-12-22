@@ -91,6 +91,7 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.seasonName
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** 文字占去掉边距后的七成宽，右边留给背景图。按比例算，界面调大时也不会压到背景图亮的那一侧。 */
@@ -267,7 +268,7 @@ private fun PlayableContent(
     }
 }
 
-/** 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板。 */
+/** 版本、音轨、字幕各一行，写着当前选的，按下从右侧弹出面板；最后一行是选中的版本的文件信息。 */
 private fun LazyListScope.trackRows(
     state: DetailUiState.Playable,
     version: MediaVersion,
@@ -323,6 +324,9 @@ private fun LazyListScope.trackRows(
             onSelect = { onSelectSubtitle(it?.index) },
             modifier = rowModifier.restorableFocus(focusMemory, "subtitles"),
         )
+    }
+    item(key = "file") {
+        FileInfoRow(version, modifier = rowModifier.restorableFocus(focusMemory, "file"))
     }
 }
 
@@ -864,7 +868,10 @@ private fun metaLine(detail: ItemDetail): String? {
     val item = detail.item
     val year = item.productionYear
     val endYear = detail.endYear
+    val premiere = detail.premiereDate?.takeIf { item.type != MediaType.SERIES }?.let { dateText(it) }
     val years = when {
+        // 电影和单集写完整的日期，剧集写起止年份
+        premiere != null -> premiere
         year == null -> null
         item.type != MediaType.SERIES -> year.toString()
         detail.continuing -> "$year·${stringResource(R.string.detail_continuing)}"
@@ -876,6 +883,7 @@ private fun metaLine(detail: ItemDetail): String? {
         item.runTimeMillis?.takeIf { item.type != MediaType.SERIES }?.let { durationText(it) },
         detail.officialRating,
         detail.communityRating?.let { stringResource(R.string.detail_rating, it) },
+        detail.criticRating?.let { stringResource(R.string.detail_critic_rating, it.roundToInt()) },
         detail.genres.take(3).joinToString(" / ").ifEmpty { null },
     ).joinToString("·").ifEmpty { null }
 }

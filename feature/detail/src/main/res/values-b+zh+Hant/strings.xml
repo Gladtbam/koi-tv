@@ -23,6 +23,7 @@
 
     <!-- 基本資訊 -->
     <string name="detail_rating">評分 %1$.1f</string>
+    <string name="detail_critic_rating">影評人 %1$d%%</string>
     <string name="detail_years_range">%1$d–%2$d</string>
     <string name="detail_continuing">連載中</string>
     <string name="detail_styled_subtitles">%1$s 字幕</string>
@@ -32,6 +33,11 @@
     <string name="detail_audio">音軌</string>
     <string name="detail_subtitles">字幕</string>
     <string name="detail_subtitles_off">關閉字幕</string>
+    <string name="detail_file_info">檔案資訊</string>
+    <string name="detail_file">檔案</string>
+    <string name="detail_video">影片</string>
+    <string name="detail_bit_depth">%1$d 位元</string>
+    <string name="detail_interlaced">交錯掃描</string>
     <string name="detail_no_subtitles">此版本沒有字幕</string>
 
     <!-- 影集 -->

@@ -153,3 +153,16 @@ private val TERMINOLOGY_CODES: Map<String, String> by lazy {
         threeLetter?.takeIf { it.isNotEmpty() }?.let { it to twoLetter }
     }.toMap()
 }
+
+/** 视频编码的常用写法。 */
+fun videoFormatLabel(codec: String?): String? = when (val c = codec?.lowercase(Locale.ROOT)) {
+    null, "" -> null
+    "h264", "avc" -> "H.264"
+    "hevc", "h265" -> "HEVC"
+    "av1" -> "AV1"
+    "vp8", "vp9" -> c.uppercase(Locale.ROOT)
+    "mpeg2video" -> "MPEG-2"
+    "mpeg4", "msmpeg4v3" -> "MPEG-4"
+    "vc1" -> "VC-1"
+    else -> c.uppercase(Locale.ROOT)
+}

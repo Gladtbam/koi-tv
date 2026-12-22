@@ -24,6 +24,7 @@ class EmbyMappersTest {
     private val episodeJson = """
         {"Name":"第1話","Id":"417","Type":"Episode","IndexNumber":1,"ParentIndexNumber":1,
          "SeriesName":"我们不可能成为恋人！","SeriesId":"400","SeasonId":"416","RunTimeTicks":14220000000,
+         "PremiereDate":"2025-10-05T16:00:00.0000000Z","CriticRating":92,
          "SeriesPrimaryImageTag":"s-tag","ImageTags":{"Primary":"e-tag"},"ParentBackdropItemId":"400",
          "ParentBackdropImageTags":["b-tag"],"LocationType":"FileSystem",
          "UserData":{"PlaybackPositionTicks":3000000000,"PlayedPercentage":21.1,"Played":false},
@@ -68,6 +69,9 @@ class EmbyMappersTest {
     @Test
     fun `详情：版本、音轨、字幕、附件，默认不开字幕`() {
         val detail = EmbyJson.decodeFromString<BaseItemDto>(episodeJson).toItemDetail(base)
+        // 服务器记的是当地零点的时刻，还原成当地的日期
+        assertEquals(LocalDate.of(2025, 10, 6), detail.premiereDate)
+        assertEquals(92f, detail.criticRating)
         val version = detail.versions.single()
         assertEquals("mediasource_417", version.id)
         assertEquals("mkv", version.container)

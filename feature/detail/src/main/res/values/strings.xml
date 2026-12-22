@@ -23,6 +23,7 @@
 
     <!-- Basic info -->
     <string name="detail_rating">Rating %1$.1f</string>
+    <string name="detail_critic_rating">Critics %1$d%%</string>
     <string name="detail_years_range">%1$d–%2$d</string>
     <string name="detail_continuing">Ongoing</string>
     <string name="detail_styled_subtitles">%1$s subtitles</string>
@@ -32,6 +33,11 @@
     <string name="detail_audio">Audio</string>
     <string name="detail_subtitles">Subtitles</string>
     <string name="detail_subtitles_off">Subtitles off</string>
+    <string name="detail_file_info">File details</string>
+    <string name="detail_file">File</string>
+    <string name="detail_video">Video</string>
+    <string name="detail_bit_depth">%1$d-bit</string>
+    <string name="detail_interlaced">interlaced</string>
     <string name="detail_no_subtitles">This version has no subtitles</string>
 
     <!-- Episodes -->

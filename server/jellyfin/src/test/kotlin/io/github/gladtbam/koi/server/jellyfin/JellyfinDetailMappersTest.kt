@@ -131,6 +131,8 @@ class JellyfinDetailMappersTest {
             name = "出发",
             originalTitle = "出发",
             overview = "  ",
+            premiereDate = LocalDateTime.ofInstant(Instant.parse("2023-04-06T16:00:00Z"), ZoneId.systemDefault()),
+            criticRating = 92f,
             genres = listOf("动画"),
             seriesId = seriesId,
             seasonId = seasonId,
@@ -153,6 +155,8 @@ class JellyfinDetailMappersTest {
         // 原名和名称相同、简介只有空白时都不显示
         assertNull(detail.originalTitle)
         assertNull(detail.overview)
+        assertEquals(LocalDate.of(2023, 4, 7), detail.premiereDate)
+        assertEquals(92f, detail.criticRating)
         assertEquals(listOf("动画"), detail.genres)
         assertEquals(seriesId.toString(), detail.item.seriesId)
         assertEquals(seasonId.toString(), detail.item.seasonId)

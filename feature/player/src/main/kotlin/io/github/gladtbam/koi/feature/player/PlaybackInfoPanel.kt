@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
@@ -247,7 +248,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             s(R.string.player_info_buffer),
             listOfNotNull(
                 s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt()),
-                state.bandwidth?.let { s(R.string.player_info_bandwidth_value, PlaybackInfoFormat.bitrate(it)) },
+                state.bandwidth?.let { s(R.string.player_info_bandwidth_value, MediaNumbers.bitrate(it)) },
             ).dotted(),
         ),
     )
@@ -260,8 +261,8 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
 
     private fun fileText(version: MediaVersion): String = listOfNotNull(
         version.container?.uppercase(),
-        version.sizeBytes?.let(PlaybackInfoFormat::size),
-        version.bitrate?.let(PlaybackInfoFormat::bitrate),
+        version.sizeBytes?.let(MediaNumbers::size),
+        version.bitrate?.let(MediaNumbers::bitrate),
     ).dotted().ifEmpty { s(R.string.player_info_unknown) }
 
     private fun videoRows(video: VideoDiagnostics?): List<InfoRow> {
@@ -270,7 +271,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             video.codec,
             "${video.width}×${video.height}",
             video.bitDepth?.let { s(R.string.player_info_bit_depth, it) },
-            video.frameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" },
+            video.frameRate?.let { "${MediaNumbers.frameRate(it)} fps" },
             video.hdr,
         ).dotted()
         return listOfNotNull(
@@ -299,7 +300,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         val format = listOfNotNull(
             audio.codec,
             audio.channels?.let(::channelsText),
-            audio.sampleRate?.let(PlaybackInfoFormat::sampleRate),
+            audio.sampleRate?.let(MediaNumbers::sampleRate),
         ).dotted()
         val decoding = when (val decoding = audio.decoding) {
             AudioDecoding.Passthrough -> s(R.string.player_info_passthrough)
@@ -311,7 +312,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             when {
                 it.passthrough -> s(R.string.player_info_passthrough_output, it.encoding)
                 it.reencoded -> s(R.string.player_info_reencoded_output, it.encoding)
-                else -> listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).dotted()
+                else -> listOf(it.encoding, channelsText(it.channels), MediaNumbers.sampleRate(it.sampleRate)).dotted()
             }
         } ?: s(R.string.player_info_preparing)
         return listOfNotNull(
@@ -386,18 +387,18 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         InfoRow(
             s(R.string.player_info_screen),
             // 电视支持的 HDR 按系统报告的写
-            (screen?.let { listOf("${it.width}×${it.height}", "${PlaybackInfoFormat.frameRate(it.refreshRate)} Hz") }.orEmpty() +
+            (screen?.let { listOf("${it.width}×${it.height}", "${MediaNumbers.frameRate(it.refreshRate)} Hz") }.orEmpty() +
                 hdr.ifEmpty { listOf(s(R.string.player_info_screen_no_hdr)) }).dotted(),
         ),
         InfoRow(
             s(R.string.player_info_content_frame_rate),
-            state.contentFrameRate?.let { "${PlaybackInfoFormat.frameRate(it)} fps" } ?: s(R.string.player_info_unknown),
+            state.contentFrameRate?.let { "${MediaNumbers.frameRate(it)} fps" } ?: s(R.string.player_info_unknown),
         ),
         InfoRow(s(R.string.player_info_refresh_rate), frameRateSwitchText(state.frameRateSwitch)),
     )
 
     private fun modeText(refreshRate: Float, resolution: String?): String =
-        listOfNotNull(resolution, "${PlaybackInfoFormat.frameRate(refreshRate)} Hz").dotted()
+        listOfNotNull(resolution, "${MediaNumbers.frameRate(refreshRate)} Hz").dotted()
 
     private fun frameRateSwitchText(switch: FrameRateSwitch): String = when (switch) {
         FrameRateSwitch.Disabled -> s(R.string.player_info_frame_rate_disabled)

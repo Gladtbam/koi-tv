@@ -7,28 +7,6 @@ import org.junit.Test
 class PlaybackInfoFormatTest {
 
     @Test
-    fun `帧率去掉多余的小数`() {
-        assertEquals("23.976", PlaybackInfoFormat.frameRate(23.976025f))
-        assertEquals("24", PlaybackInfoFormat.frameRate(24f))
-        assertEquals("59.94", PlaybackInfoFormat.frameRate(59.94006f))
-        assertEquals("60", PlaybackInfoFormat.frameRate(60.000004f))
-    }
-
-    @Test
-    fun `采样率写成 kHz`() {
-        assertEquals("48 kHz", PlaybackInfoFormat.sampleRate(48_000))
-        assertEquals("44.1 kHz", PlaybackInfoFormat.sampleRate(44_100))
-    }
-
-    @Test
-    fun `码率和大小`() {
-        assertEquals("12.3 Mbps", PlaybackInfoFormat.bitrate(12_345_678))
-        assertEquals("640 kbps", PlaybackInfoFormat.bitrate(640_000))
-        assertEquals("1.50 GB", PlaybackInfoFormat.size(1_610_612_736L))
-        assertEquals("700.0 MB", PlaybackInfoFormat.size(734_003_200L))
-    }
-
-    @Test
     fun `常见的多声道写成布局`() {
         assertEquals("5.1", PlaybackInfoFormat.channelLayout(6))
         assertEquals("7.1", PlaybackInfoFormat.channelLayout(8))
