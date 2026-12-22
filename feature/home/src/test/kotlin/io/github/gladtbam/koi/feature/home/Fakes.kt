@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +83,9 @@ class FakeMediaLibraryService : MediaLibraryService {
     }
 
     var favoritesRequested = 0
+
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
+        error("首页用不到")
 
     override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
         error("首页用不到")

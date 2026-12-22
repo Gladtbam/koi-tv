@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -288,6 +289,24 @@ internal class EmbyLibraryService @Inject constructor(
             ),
         )
         ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
+    }
+
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Items",
+            CARD_QUERY + mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
+                "SortBy" to "DatePlayed",
+                "SortOrder" to "Descending",
+                "StartIndex" to startIndex,
+                "Limit" to limit,
+                "Fields" to "$CARD_FIELDS,UserDataLastPlayedDate",
+            ),
+        )
+        val items = result.items.map { it.toMediaItem(session.server.baseUrl) to instant(it.userData?.lastPlayedDate) }
+        ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
     }
 
     override suspend fun latestItems(

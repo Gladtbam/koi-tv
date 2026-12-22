@@ -97,6 +97,7 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
@@ -185,6 +186,7 @@ fun SettingsScreen(
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenHomeLayout = onOpenHomeLayout,
+        onOpenHistory = onOpenHistory,
         onOpenServerAddresses = onOpenServerAddresses,
         onOpenTransfer = onOpenTransfer,
         onPreviewScreensaver = onPreviewScreensaver,
@@ -235,6 +237,7 @@ internal fun SettingsContent(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
@@ -300,10 +303,22 @@ internal fun SettingsContent(
             }
             uiState.activeAccount?.let { account ->
                 item {
+                    ListItem(
+                        selected = false,
+                        onClick = onOpenHistory,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .widthIn(max = ContentMaxWidth)
+                            .restorableFocus(focusMemory, key = "history"),
+                        headlineContent = { Text(stringResource(R.string.settings_history)) },
+                        supportingContent = { Text(stringResource(R.string.settings_history_detail, account.userName)) },
+                    )
+                }
+                item {
                     PinLockRow(
                         account = account,
                         actions = accountLockActions,
-                        modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
+                        modifier = Modifier.restorableFocus(focusMemory, key = "pin"),
                     )
                 }
             }
@@ -1144,6 +1159,7 @@ private fun SettingsPreview() {
             onOpenFonts = {},
             onOpenRemoteKeys = {},
             onOpenHomeLayout = {},
+            onOpenHistory = {},
             onOpenServerAddresses = {},
             onOpenTransfer = {},
             onPreviewScreensaver = {},

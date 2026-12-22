@@ -31,6 +31,7 @@ import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
 import java.net.URLEncoder
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -165,10 +166,13 @@ internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonD
 )
 
 /** 服务器记的生卒时刻还原成日期，格式不对时为 null。 */
-internal fun calendarDate(value: String?): LocalDate? {
+internal fun calendarDate(value: String?): LocalDate? = instant(value)?.toCalendarDate()
+
+/** 服务器写的时刻，格式不对时为 null。 */
+internal fun instant(value: String?): Instant? {
     if (value.isNullOrBlank()) return null
     return try {
-        OffsetDateTime.parse(value).toInstant().toCalendarDate()
+        OffsetDateTime.parse(value).toInstant()
     } catch (_: DateTimeParseException) {
         null
     }

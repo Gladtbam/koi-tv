@@ -20,6 +20,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -353,6 +355,26 @@ internal class JellyfinLibraryService @Inject constructor(
             imageTypeLimit = 1,
         ).content
         ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
+    }
+
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> = call(session) { api ->
+        val result = api.libraryApi.getItems(
+            userId = session.userUuid,
+            recursive = true,
+            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO),
+            sortBy = listOf(ItemSortBy.DATE_PLAYED),
+            sortOrder = listOf(SortOrder.DESCENDING),
+            startIndex = startIndex,
+            limit = limit,
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+            enableTotalRecordCount = false,
+        ).content
+        val items = result.items.map { item ->
+            item.toMediaItem(session.server.baseUrl) to item.userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
+        }
+        ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
     }
 
     override suspend fun latestItems(

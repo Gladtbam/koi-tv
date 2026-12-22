@@ -37,6 +37,15 @@ class CardMenuTest {
     }
 
     @Test
+    fun `观看历史里看了一半的也能标记为没看过，看过的不重复列`() {
+        val half = CardMenuTarget(started, inHistory = true).actions()
+        assertEquals(1, half.count { it == CardAction.MARK_PLAYED })
+        assertEquals(1, half.count { it == CardAction.MARK_UNPLAYED })
+        assertEquals(1, CardMenuTarget(started.copy(played = true), inHistory = true).actions().count { it == CardAction.MARK_UNPLAYED })
+        assertEquals(0, CardMenuTarget(started).actions().count { it == CardAction.MARK_UNPLAYED })
+    }
+
+    @Test
     fun `没开始看的电影、看过又收藏了的剧`() {
         assertEquals(
             listOf(CardAction.PLAY, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),

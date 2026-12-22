@@ -28,8 +28,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** 按住确认键打开的卡片菜单是给哪张卡片的。[inResumeRow] 表示它在“继续观看”里，可以移除。 */
-data class CardMenuTarget(val item: MediaItem, val inResumeRow: Boolean = false)
+/**
+ * 按住确认键打开的卡片菜单是给哪张卡片的。[inResumeRow] 表示它在“继续观看”里，可以移除。
+ * [inHistory] 表示它在观看历史里，看了一半的也能标记为没看过，从历史里去掉。
+ */
+data class CardMenuTarget(val item: MediaItem, val inResumeRow: Boolean = false, val inHistory: Boolean = false)
 
 /** 卡片菜单里的操作，按显示的顺序。 */
 enum class CardAction {
@@ -66,7 +69,8 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
     val favorite = if (item.favorite) CardAction.REMOVE_FAVORITE else CardAction.ADD_FAVORITE
     if (item.type != MediaType.OTHER) {
         // 标记整部剧会改掉每一集的记录，不放在打开菜单时焦点所在的第一项，免得多按一下就改了
-        addAll(if (wholeSeries) listOfNotNull(favorite, mark) else listOfNotNull(mark, favorite))
+        val forget = CardAction.MARK_UNPLAYED.takeIf { inHistory && !item.played }
+        addAll(if (wholeSeries) listOfNotNull(favorite, mark) else listOfNotNull(mark, forget, favorite))
     }
     // 会改掉很多集的记录，不放在单集的“标记为已看”旁边
     if (item.canMarkPlayedUpTo) add(CardAction.MARK_PLAYED_UP_TO)

@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,6 +121,15 @@ class FakeMediaLibraryService : MediaLibraryService {
         optionRequests++
         optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(options)
+    }
+
+    /** 观看历史，按从第几项开始取；没有的当作空的一页。 */
+    val history = mutableMapOf<Int, ServerResult<WatchHistoryPage>>()
+    val historyRequests = mutableListOf<Pair<Int, Int>>()
+
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> {
+        historyRequests += startIndex to limit
+        return history[startIndex] ?: ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = null))
     }
 
     override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =

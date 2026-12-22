@@ -1,0 +1,133 @@
+package io.github.gladtbam.koi.feature.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.core.model.WatchedItem
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** 某一天看的，最近看的在前。 */
+data class WatchedDay(val date: LocalDate, val items: List<WatchedItem>)
+
+sealed interface WatchHistoryUiState {
+    data object Loading : WatchHistoryUiState
+
+    data class Error(val error: ServerError) : WatchHistoryUiState
+
+    /** [days] 为空时还没有看过什么。[today] 是读取时的日期，用来写“今天”“昨天”。 */
+    data class Loaded(val today: LocalDate, val days: List<WatchedDay>) : WatchHistoryUiState
+}
+
+/**
+ * 观看历史：当前账号看过和看了一半的，按天分组。先读一页，快翻到底时再接着读。
+ *
+ * 标记为没看过、重新播放以后在后台从头读到已经翻到的地方，页面不跳回开头。
+ */
+@HiltViewModel
+class WatchHistoryViewModel @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    private val libraryService: MediaLibraryService,
+    playbackEvents: PlaybackEvents,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow<WatchHistoryUiState>(WatchHistoryUiState.Loading)
+    val uiState: StateFlow<WatchHistoryUiState> = _uiState.asStateFlow()
+
+    private var items: List<WatchedItem> = emptyList()
+
+    /** 下一页从第几项开始；没有更多时为 null。 */
+    private var nextStart: Int? = 0
+
+    /** 已经向服务器要到第几项了。列出来的比这少，见 [WatchHistoryPage.of]。 */
+    private var requested = 0
+    private var loadJob: Job? = null
+
+    init {
+        load()
+        viewModelScope.launch { playbackEvents.userDataChanged.collect { refresh() } }
+    }
+
+    fun retry() = load()
+
+    private fun load() {
+        loadJob?.cancel()
+        items = emptyList()
+        nextStart = 0
+        requested = 0
+        _uiState.value = WatchHistoryUiState.Loading
+        loadJob = viewModelScope.launch { readNext() }
+    }
+
+    /** 快翻到底了：接着读下一页。正在读或者没有更多时什么也不做。 */
+    fun loadMore() {
+        if (nextStart == null || loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch { readNext() }
+    }
+
+    private suspend fun readNext() {
+        val session = sessionRepository.activeSession.first() ?: return
+        // 一页里可能大多是放过但不用列的，读到够一屏为止
+        val before = items.size
+        while (items.size - before < MIN_NEW_ITEMS) {
+            val start = nextStart ?: break
+            val page = read(session, start, PAGE_SIZE) ?: return
+            requested = start + PAGE_SIZE
+            items = (items + page.items).distinctBy { it.item.id }
+            nextStart = page.nextStart
+        }
+        show()
+    }
+
+    /** 出错时只在什么都还没显示的情况下显示错误，返回 null。 */
+    private suspend fun read(session: Session, start: Int, limit: Int): WatchHistoryPage? =
+        when (val result = libraryService.watchHistory(session, start, limit)) {
+            is ServerResult.Success -> result.value
+            is ServerResult.Failure -> {
+                when {
+                    result.error == ServerError.SESSION_EXPIRED -> sessionRepository.expire(session.key)
+                    _uiState.value is WatchHistoryUiState.Loading -> _uiState.value = WatchHistoryUiState.Error(result.error)
+                }
+                null
+            }
+        }
+
+    private fun refresh() {
+        if (_uiState.value !is WatchHistoryUiState.Loaded) return
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            val page = read(session, start = 0, limit = requested) ?: return@launch
+            items = page.items
+            nextStart = page.nextStart
+            show()
+        }
+    }
+
+    private fun show() {
+        val zone = ZoneId.systemDefault()
+        val days = items.groupBy { it.lastPlayed.atZone(zone).toLocalDate() }.map { (date, sameDay) -> WatchedDay(date, sameDay) }
+        _uiState.value = WatchHistoryUiState.Loaded(LocalDate.now(zone), days)
+    }
+
+    internal companion object {
+        const val PAGE_SIZE = 60
+
+        /** 一次至少多出这么多项，不够就接着读。 */
+        const val MIN_NEW_ITEMS = 12
+    }
+}

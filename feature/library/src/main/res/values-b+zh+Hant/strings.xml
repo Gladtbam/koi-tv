@@ -53,4 +53,9 @@
     <string name="library_upcoming_tomorrow">明天</string>
     <string name="library_upcoming_available">已入庫</string>
     <string name="library_upcoming_empty">接下來一個月沒有即將播出的單集。</string>
+    <string name="library_history">觀看紀錄</string>
+    <string name="library_history_hint">按住確定鍵可以重新播放，或標記為未看。</string>
+    <string name="library_history_yesterday">昨天</string>
+    <string name="library_history_watched_to">看到 %1$s</string>
+    <string name="library_history_empty">還沒有看過的內容。</string>
 </resources>

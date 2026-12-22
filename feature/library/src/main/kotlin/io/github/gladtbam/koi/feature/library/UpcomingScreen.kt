@@ -1,12 +1,10 @@
 package io.github.gladtbam.koi.feature.library
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,16 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -37,7 +31,6 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
-import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -50,7 +43,6 @@ import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * 播出日历：剧集库 [libraryName] 里接下来一个月播出的单集，按日期分组。
@@ -133,14 +125,7 @@ private fun DayList(
         ),
     ) {
         state.days.forEachIndexed { dayIndex, day ->
-            item(key = "day/${day.date}") {
-                Text(
-                    text = dayText(day.date, state.today),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = RowInset, top = 16.dp, bottom = 4.dp),
-                )
-            }
+            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today)) }
             itemsIndexed(day.episodes, key = { _, episode -> episode.key }) { index, episode ->
                 EpisodeRow(
                     episode = episode,
@@ -157,50 +142,27 @@ private fun DayList(
 @Composable
 private fun EpisodeRow(episode: UpcomingEpisode, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val item = episode.item
-    ListItem(
-        selected = false,
+    // 名字还没定时元数据里写的是 TBA，不显示
+    val name = item.name.takeUnless { it.equals(NAME_UNKNOWN, ignoreCase = true) || item.seriesName == null }
+    DatedItemRow(
+        item = item,
+        supporting = joinWithDot(listOfNotNull(episodeCode(item), name)),
+        trailing = stringResource(R.string.library_upcoming_available).takeIf { episode.available },
         onClick = onClick,
         modifier = modifier,
-        headlineContent = {
-            Text(item.seriesName ?: item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        supportingContent = {
-            // 名字还没定时元数据里写的是 TBA，不显示
-            val name = item.name.takeUnless { it.equals(NAME_UNKNOWN, ignoreCase = true) || item.seriesName == null }
-            Text(joinWithDot(listOfNotNull(episodeCode(item), name)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        leadingContent = (item.thumb ?: item.backdrop)?.let { image ->
-            {
-                NetworkImage(image, modifier = Modifier.size(ThumbWidth, ThumbHeight).clip(MaterialTheme.shapes.extraSmall))
-            }
-        },
-        trailingContent = if (episode.available) {
-            { Text(stringResource(R.string.library_upcoming_available)) }
-        } else {
-            null
-        },
     )
 }
 
-/** 比如“今天 · 12月22日星期二”。日期按界面语言写，不能用系统默认语言。 */
 @Composable
-private fun dayText(date: LocalDate, today: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val formatter = remember(locale) {
-        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMdEEEE"), locale)
-    }
-    val relative = when (date) {
+private fun dayText(date: LocalDate, today: LocalDate): String = dateHeader(
+    date = date,
+    today = today,
+    relative = when (date) {
         today -> stringResource(R.string.library_upcoming_today)
         today.plusDays(1) -> stringResource(R.string.library_upcoming_tomorrow)
         else -> null
-    }
-    return joinWithDot(listOfNotNull(relative, date.format(formatter)))
-}
-
-/** 行里的内容离行边的距离，让文字和页面标题对齐。 */
-private val RowInset = 16.dp
-private val ThumbWidth = 96.dp
-private val ThumbHeight = 54.dp
+    },
+)
 
 /** 元数据网站上名字还没定的单集。 */
 private const val NAME_UNKNOWN = "TBA"

@@ -96,6 +96,10 @@ data class LibraryKey(
     val facet: TitleFacet? = null,
 ) : NavKey
 
+/** 观看历史。 */
+@Serializable
+data object WatchHistoryKey : NavKey
+
 /** 播出日历：剧集库 [libraryId] 里接下来播出的单集。 */
 @Serializable
 data class UpcomingKey(val libraryId: String, val libraryName: String) : NavKey

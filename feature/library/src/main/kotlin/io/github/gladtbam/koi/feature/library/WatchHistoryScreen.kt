@@ -1,0 +1,235 @@
+package io.github.gladtbam.koi.feature.library
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.WatchedItem
+import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.StatusAction
+import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberSettled
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import java.time.Instant
+import java.time.LocalDate
+import java.util.Date
+
+/**
+ * 观看历史：当前账号看过和看了一半的电影、单集，按天列出。
+ * 按下打开详情；按住确认键打开卡片菜单，可以重新播放、标记为没看过。
+ */
+@Composable
+fun WatchHistoryScreen(
+    onOpenItem: (String) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: WatchHistoryViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    WatchHistoryContent(uiState, viewModel::retry, viewModel::loadMore, onOpenItem, onItemMenu, modifier)
+}
+
+@Composable
+internal fun WatchHistoryContent(
+    uiState: WatchHistoryUiState,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onOpenItem: (String) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
+    Surface(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+            Column {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+                        .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp),
+                ) {
+                    Text(stringResource(R.string.library_history), style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        text = stringResource(R.string.library_history_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                when (uiState) {
+                    WatchHistoryUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
+                    is WatchHistoryUiState.Error -> StatusMessage(
+                        text = stringResource(uiState.error.loadErrorMessage()),
+                        primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
+                    )
+                    is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
+                        StatusMessage(text = stringResource(R.string.library_history_empty))
+                    } else {
+                        HistoryList(uiState, onLoadMore, onOpenItem, onItemMenu) { focusedBackdrop = it }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryList(
+    state: WatchHistoryUiState.Loaded,
+    onLoadMore: () -> Unit,
+    onOpenItem: (String) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
+    onBackdrop: (ItemImage?) -> Unit,
+) {
+    val focusMemory = rememberFocusMemory()
+    // 滚动位置跟着页面保存，从详情页返回时上次那一行还在屏幕上，焦点能直接放回去
+    val listState = rememberLazyListState()
+    RestoreFocusEffect(focusMemory, Unit)
+    val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
+
+    // 焦点所在的那一项没了（标记为没看过），焦点放到顶上它位置的那一项
+    var focused by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    var refocusId by remember { mutableStateOf<String?>(null) }
+    val refocusRequester = remember { FocusRequester() }
+    LaunchedEffect(ids) {
+        val (id, index) = focused ?: return@LaunchedEffect
+        if (id in ids) return@LaunchedEffect
+        refocusId = ids[index.coerceAtMost(ids.lastIndex)]
+        // 等新的一行排好版、挂上焦点请求器
+        withFrameNanos { }
+        withFrameNanos { }
+        refocusRequester.tryRequestFocus()
+        refocusId = null
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory),
+        contentPadding = PaddingValues(
+            start = KoiDimens.SafeAreaHorizontal - RowInset,
+            end = KoiDimens.SafeAreaHorizontal - RowInset,
+            bottom = KoiDimens.SafeAreaVertical,
+        ),
+    ) {
+        state.days.forEach { day ->
+            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today)) }
+            items(day.items, key = { it.item.id }) { watched ->
+                val id = watched.item.id
+                HistoryRow(
+                    watched = watched,
+                    onClick = { onOpenItem(id) },
+                    onLongClick = { onItemMenu(watched.item) },
+                    modifier = Modifier
+                        .restorableFocus(focusMemory, id, isDefault = id == ids.first())
+                        .then(if (id == refocusId) Modifier.focusRequester(refocusRequester) else Modifier)
+                        .onFocusChanged {
+                            if (it.isFocused) {
+                                val index = ids.indexOf(id)
+                                focused = id to index
+                                onBackdrop(watched.item.backdrop)
+                                if (index >= ids.size - LOAD_MORE_WITHIN) onLoadMore()
+                            }
+                        },
+                )
+            }
+        }
+    }
+}
+
+/** 离底部不到这么多项时接着读下一页。 */
+private const val LOAD_MORE_WITHIN = 10
+
+@Composable
+private fun HistoryRow(watched: WatchedItem, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val item = watched.item
+    val time = remember(watched.lastPlayed) { DateFormat.getTimeFormat(context).format(Date.from(watched.lastPlayed)) }
+    DatedItemRow(
+        item = item,
+        supporting = joinWithDot(
+            listOfNotNull(
+                episodeCode(item),
+                item.name.takeIf { item.seriesName != null && it.isNotBlank() },
+                item.productionYear?.toString().takeIf { item.type == MediaType.MOVIE },
+                item.resumePositionMillis?.let { stringResource(R.string.library_history_watched_to, positionText(it)) },
+            ),
+        ),
+        trailing = time,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun dayText(date: LocalDate, today: LocalDate): String = dateHeader(
+    date = date,
+    today = today,
+    relative = when (date) {
+        today -> stringResource(R.string.library_upcoming_today)
+        today.minusDays(1) -> stringResource(R.string.library_history_yesterday)
+        else -> null
+    },
+)
+
+@Preview(device = "id:tv_1080p")
+@Composable
+private fun WatchHistoryPreview() {
+    val today = LocalDate.of(2026, 12, 22)
+    fun episode(id: Int, resume: Long? = null) = WatchedItem(
+        item = MediaItem(
+            "$id", MediaType.EPISODE, "第 $id 话",
+            seriesName = "某部剧", seasonNumber = 1, episodeNumber = id, resumePositionMillis = resume,
+        ),
+        lastPlayed = Instant.parse("2026-12-22T12:00:00Z"),
+    )
+    KoiTheme {
+        WatchHistoryContent(
+            uiState = WatchHistoryUiState.Loaded(
+                today,
+                listOf(WatchedDay(today, listOf(episode(3, resume = 754_000), episode(2))), WatchedDay(today.minusDays(1), listOf(episode(1)))),
+            ),
+            onRetry = {},
+            onLoadMore = {},
+            onOpenItem = {},
+            onItemMenu = {},
+        )
+    }
+}

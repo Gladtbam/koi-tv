@@ -54,4 +54,9 @@
     <string name="library_upcoming_tomorrow">Tomorrow</string>
     <string name="library_upcoming_available">In library</string>
     <string name="library_upcoming_empty">No episodes air in the next month.</string>
+    <string name="library_history">Watch history</string>
+    <string name="library_history_hint">Hold OK on an item to play it again or mark it as unwatched.</string>
+    <string name="library_history_yesterday">Yesterday</string>
+    <string name="library_history_watched_to">at %1$s</string>
+    <string name="library_history_empty">Nothing watched yet.</string>
 </resources>

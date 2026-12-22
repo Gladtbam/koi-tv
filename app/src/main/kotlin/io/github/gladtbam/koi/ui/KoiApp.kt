@@ -50,6 +50,7 @@ import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.library.UpcomingScreen
+import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
@@ -89,6 +90,7 @@ import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.navigation.UpcomingKey
+import io.github.gladtbam.koi.navigation.WatchHistoryKey
 import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
@@ -207,8 +209,8 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
-    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false) {
-        cardMenu = CardMenuTarget(item, inResumeRow).takeIf { it.actions().isNotEmpty() }
+    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false, inHistory: Boolean = false) {
+        cardMenu = CardMenuTarget(item, inResumeRow, inHistory).takeIf { it.actions().isNotEmpty() }
     }
     // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
     fun play(request: PlaybackRequest) {
@@ -314,6 +316,12 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                     onOpenItem = { backStack.openItem(it) },
                 )
             }
+            entry<WatchHistoryKey> {
+                WatchHistoryScreen(
+                    onOpenItem = { backStack.openItem(it) },
+                    onItemMenu = { openCardMenu(it, inHistory = true) },
+                )
+            }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
                     SearchScreen(
@@ -331,6 +339,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
+                        onOpenHistory = { backStack.add(WatchHistoryKey) },
                         onOpenServerAddresses = { backStack.add(ServerAddressesKey) },
                         onOpenTransfer = { backStack.add(SettingsTransferKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },

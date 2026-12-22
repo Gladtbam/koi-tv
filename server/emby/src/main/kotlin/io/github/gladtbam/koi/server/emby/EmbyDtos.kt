@@ -187,6 +187,8 @@ internal data class UserDataDto(
     val played: Boolean? = null,
     val unplayedItemCount: Int? = null,
     val isFavorite: Boolean? = null,
+    /** 列表里要用 Fields 请求 UserDataLastPlayedDate 才有。 */
+    val lastPlayedDate: String? = null,
 )
 
 @Serializable

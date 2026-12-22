@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
@@ -48,6 +49,7 @@ class EmbyLibraryTest {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
                         "Upcoming" -> UPCOMING
+                        "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
                         else -> ITEMS
                     }
                     Response.Builder()
@@ -146,7 +148,22 @@ class EmbyLibraryTest {
         assertEquals("lib", requests.single().queryParameter("ParentId"))
     }
 
+    @Test
+    fun `观看历史请求最后播放的时间，没放过的不列`() = runBlocking {
+        val page = (service.watchHistory(session, startIndex = 0, limit = 60) as ServerResult.Success).value
+
+        assertEquals("ProductionYear,UserDataLastPlayedDate", requests.single().queryParameter("Fields"))
+        assertEquals("Descending", requests.single().queryParameter("SortOrder"))
+        assertEquals(listOf("h1"), page.items.map { it.item.id })
+        assertEquals(Instant.parse("2026-12-22T15:08:56Z"), page.items.single().lastPlayed)
+        assertEquals(null, page.nextStart)
+    }
+
     private companion object {
+        const val HISTORY = """{"Items":[{"Id":"h1","Name":"某一集","Type":"Episode",""" +
+            """"UserData":{"PlaybackPositionTicks":0,"Played":true,"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
+            """{"Id":"h2","Name":"没放过","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":false}}]}"""
+
         const val UPCOMING = """{"Items":[""" +
             """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
             """{"Id":"e3","Name":"TBA","Type":"Episode","LocationType":"Virtual"},""" +

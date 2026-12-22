@@ -16,6 +16,8 @@
     <string name="settings_ask_account">启动时选择账号</string>
     <string name="settings_ask_account_detail">打开 Koi 时先选择谁在看</string>
     <string name="settings_account_locked">需要 PIN</string>
+    <string name="settings_history">观看历史</string>
+    <string name="settings_history_detail">%1$s 最近看过的电影和单集</string>
     <string name="settings_signing_out">正在退出…</string>
     <string name="settings_general">通用</string>
     <string name="settings_language">界面语言</string>
