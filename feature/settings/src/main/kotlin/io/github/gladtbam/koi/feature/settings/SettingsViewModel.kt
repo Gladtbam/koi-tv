@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
@@ -56,6 +57,7 @@ data class SettingsUiState(
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
     /** 剧集播完后马上播下一集。 */
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
+    val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
     val dialogueBoost: DialogueBoost = PlaybackSettings().dialogueBoost,
@@ -126,6 +128,7 @@ class SettingsViewModel @Inject constructor(
             askAccountOnStart = lock.askOnStart,
             autoFrameRate = settings.autoFrameRate,
             autoPlayNext = settings.autoPlayNext,
+            skipPreferences = settings.skipPreferences,
             nightMode = settings.nightMode,
             dialogueBoost = settings.dialogueBoost,
             languages = settings.languages,
@@ -187,6 +190,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setLanguages(languages: LanguagePreference) {
         viewModelScope.launch { playbackSettings.setLanguages(languages) }
+    }
+
+    fun updateSkipPreferences(transform: (SkipPreferences) -> SkipPreferences) {
+        viewModelScope.launch { playbackSettings.update { it.copy(skipPreferences = transform(it.skipPreferences)) } }
     }
 
     fun setDialogueBoost(level: DialogueBoost) {

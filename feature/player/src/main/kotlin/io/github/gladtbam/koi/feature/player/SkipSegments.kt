@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.SkipMode
+import io.github.gladtbam.koi.core.model.SkipPreferences
 
 /** 片头、片尾这些可以跳过的片段：服务器标的优先，没有时看章节名。 */
 internal object SkipSegments {
@@ -34,6 +36,27 @@ internal object SkipSegments {
     fun active(segments: List<MediaSegment>, positionMillis: Long): MediaSegment? =
         segments.firstOrNull { positionMillis >= it.startMillis && positionMillis < it.endMillis - MIN_REMAINING_MS }
 
+    /**
+     * [segment] 是不是正常播放时播到的：从上次看的 [previousMillis] 接着播过来，或者刚开始播、片段就在开头。
+     * 用户自己跳进来的（按“下一章”正好落在片段开头）、从片段中间续播的不算，那是想看它。
+     */
+    fun reachedByPlaying(segment: MediaSegment, previousMillis: Long?, positionMillis: Long): Boolean =
+        if (previousMillis == null) {
+            segment.startMillis < FROM_START_MS && positionMillis < FROM_START_MS
+        } else {
+            previousMillis < segment.startMillis && positionMillis - previousMillis in 0..MAX_POLL_STEP_MS
+        }
+
+    /** 跳过 [segment] 时，紧接着的、设成自动跳过的片段（片尾后面的预告）一起跳，免得连着跳两次。 */
+    fun withFollowing(segment: MediaSegment, segments: List<MediaSegment>, preferences: SkipPreferences): MediaSegment {
+        var end = segment.endMillis
+        while (true) {
+            end = segments.firstOrNull {
+                it.endMillis > end && it.startMillis - end in -ADJACENT_MS..ADJACENT_MS && preferences.modeOf(it.type) == SkipMode.AUTO
+            }?.endMillis ?: return segment.copy(endMillis = end)
+        }
+    }
+
     /** 章节名对应的片段类型，认不出时为 null。名字后面的编号（OP2、Ending 1）不影响。 */
     fun typeOf(name: String): SegmentType? {
         val key = name.trim().lowercase().replace(TRAILING_NUMBER, "").trim()
@@ -53,6 +76,14 @@ internal object SkipSegments {
         SegmentType.COMMERCIAL -> 10 * MINUTE_MS
     }
 
+    /** 片段在这么早就开始时，算是一开始播就到了。服务器的片段要另外读，读到时可能已经播了一会儿。 */
+    private const val FROM_START_MS = 5_000L
+
+    /** 两次看进度之间最多播这么久：每隔四分之一秒看一次，两倍速，再留些余地。 */
+    private const val MAX_POLL_STEP_MS = 2_000L
+
+    /** 两个片段隔得比这还近就算连着。 */
+    private const val ADJACENT_MS = 2_000L
     private const val MINUTE_MS = 60_000L
     private const val MIN_LENGTH_MS = 5_000L
     private val TRAILING_NUMBER = Regex("""[\s._#-]*\d+$""")
@@ -62,7 +93,7 @@ internal object SkipSegments {
     )
     private val OUTRO_NAMES = setOf(
         "ed", "ending", "ending theme", "ed theme", "ending song", "エンディング", "エンディングテーマ",
-        "片尾", "片尾曲", "credits", "end credits", "staff credits", "staff roll", "スタッフロール",
+        "closing", "closing theme", "closing song", "closing credits", "片尾", "片尾曲", "credits", "end credits", "staff credits", "staff roll", "スタッフロール",
     )
     private val PREVIEW_NAMES = setOf(
         "preview", "next episode", "next episode preview", "next time", "trailer",

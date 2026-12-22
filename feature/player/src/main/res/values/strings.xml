@@ -117,6 +117,12 @@
     <string name="player_skip_preview">Skip preview</string>
     <string name="player_skip_commercial">Skip ad</string>
     <string name="player_skip_hint">Press OK</string>
+    <string name="player_skipped_intro">Intro skipped</string>
+    <string name="player_skipped_outro">Credits skipped</string>
+    <string name="player_skipped_recap">Recap skipped</string>
+    <string name="player_skipped_preview">Preview skipped</string>
+    <string name="player_skipped_commercial">Ad skipped</string>
+    <string name="player_skipped_hint">Press Back to undo</string>
     <string name="player_info">Playback info</string>
     <string name="player_info_section_playback">Playback</string>
     <string name="player_info_section_video">Video</string>

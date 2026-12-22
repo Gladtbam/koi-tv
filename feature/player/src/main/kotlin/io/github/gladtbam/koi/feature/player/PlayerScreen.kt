@@ -97,6 +97,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
@@ -227,6 +228,8 @@ fun PlayerScreen(
                             onPreviousEpisode = viewModel::playPreviousEpisode,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
                             onSkip = viewModel::skip,
+                            onAutoSkip = viewModel::autoSkip,
+                            onUndoAutoSkip = viewModel::undoAutoSkip,
                             onPlayEpisode = viewModel::playSeasonEpisode,
                             loadThumbnail = viewModel::thumbnail,
                             onControlsTopChange = { controlsTop = it },
@@ -505,6 +508,8 @@ private fun BoxScope.PlaybackContent(
     onPreviousEpisode: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
     onSkip: (MediaSegment) -> Unit,
+    onAutoSkip: (MediaSegment) -> Boolean,
+    onUndoAutoSkip: () -> Unit,
     onPlayEpisode: (MediaItem) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onControlsTopChange: (Float?) -> Unit,
@@ -753,11 +758,19 @@ private fun BoxScope.PlaybackContent(
 
     // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧
     val skipSegments = state.skipSegments
-    LaunchedEffect(player, skipSegments) {
+    val skipPreferences = state.skipPreferences
+    LaunchedEffect(player, skipSegments, skipPreferences) {
         activeSegment = null
-        if (skipSegments.isEmpty()) return@LaunchedEffect
+        val segments = skipSegments.filter { skipPreferences.modeOf(it.type) != SkipMode.NEVER }
+        if (segments.isEmpty()) return@LaunchedEffect
+        var previous: Long? = null
         while (true) {
-            activeSegment = SkipSegments.active(skipSegments, player.currentPosition)
+            val position = player.currentPosition
+            val segment = SkipSegments.active(segments, position)
+            val skipped = segment != null && scrubTarget == null && skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
+                SkipSegments.reachedByPlaying(segment, previous, position) && onAutoSkip(segment)
+            activeSegment = segment.takeUnless { skipped }
+            previous = position
             delay(SEGMENT_POLL_MS)
         }
     }
@@ -823,6 +836,7 @@ private fun BoxScope.PlaybackContent(
             scrubTarget != null -> scrubTarget = null
             controlsVisible && osdRow != null -> osdRow = null
             controlsVisible -> controlsVisible = false
+            state.autoSkipped != null -> onUndoAutoSkip()
             promptSegment != null -> promptSegment = null
             exitArmed -> onExit()
             else -> exitArmed = true
@@ -1050,14 +1064,17 @@ private fun BoxScope.PlaybackContent(
                 )
             }
         }
-        val prompt = promptSegment
-        if (prompt != null && !controlsVisible && !panelVisible && !infoVisible && state.error == null) {
-            SkipPrompt(
-                segment = prompt,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
-            )
+        if (!overlayOpen && state.error == null) {
+            val corner = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
+            val prompt = promptSegment
+            val autoSkipped = state.autoSkipped
+            if (autoSkipped != null) {
+                SkipPrompt(stringResource(autoSkipped.type.skippedLabelRes()), stringResource(R.string.player_skipped_hint), corner)
+            } else if (prompt != null) {
+                SkipPrompt(stringResource(prompt.type.skipLabelRes()), stringResource(R.string.player_skip_hint), corner)
+            }
         }
         state.error?.let { ErrorOverlay(it, onRetry = onRetry, onExit = onExit) }
     }
@@ -1123,9 +1140,9 @@ private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): 
     is KeyFeedback.NightMode -> stringResource(if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off)
 }
 
-/** 进入片头、片尾等片段时右下角的半透明小提示，按确认键跳过。 */
+/** 进入片头、片尾等片段时，或者自动跳过之后，右下角的半透明小提示：[text] 是什么事，[hint] 是按哪个键。 */
 @Composable
-private fun SkipPrompt(segment: MediaSegment, modifier: Modifier = Modifier) {
+private fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifier) {
     // 半透明的小提示，不挡画面；和控制栏的按钮一样的底色
     Row(
         modifier = modifier
@@ -1135,12 +1152,12 @@ private fun SkipPrompt(segment: MediaSegment, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = stringResource(segment.type.skipLabelRes()),
+            text = text,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(R.string.player_skip_hint),
+            text = hint,
             style = MaterialTheme.typography.labelSmall,
             color = KoiTheme.colors.playerTextSecondary,
         )

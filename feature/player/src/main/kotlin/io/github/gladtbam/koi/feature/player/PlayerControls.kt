@@ -615,6 +615,15 @@ internal fun SegmentType.skipLabelRes(): Int = when (this) {
     SegmentType.COMMERCIAL -> R.string.player_skip_commercial
 }
 
+@StringRes
+internal fun SegmentType.skippedLabelRes(): Int = when (this) {
+    SegmentType.INTRO -> R.string.player_skipped_intro
+    SegmentType.OUTRO -> R.string.player_skipped_outro
+    SegmentType.RECAP -> R.string.player_skipped_recap
+    SegmentType.PREVIEW -> R.string.player_skipped_preview
+    SegmentType.COMMERCIAL -> R.string.player_skipped_commercial
+}
+
 /** 比如“服务器转码·设备解不了这个视频”。 */
 @Composable
 private fun serverStreamText(info: ServerStreamInfo): String {

@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.SkipMode
+import io.github.gladtbam.koi.core.model.SkipPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,6 +40,7 @@ class SkipSegmentsTest {
         assertEquals(SegmentType.INTRO, SkipSegments.typeOf(" Opening 1 "))
         assertEquals(SegmentType.OUTRO, SkipSegments.typeOf("エンディング"))
         assertEquals(SegmentType.OUTRO, SkipSegments.typeOf("ED"))
+        assertEquals(SegmentType.OUTRO, SkipSegments.typeOf("Closing"))
         assertEquals(SegmentType.OUTRO, SkipSegments.typeOf("Credits"))
         assertEquals(SegmentType.PREVIEW, SkipSegments.typeOf("次回予告"))
         assertEquals(SegmentType.PREVIEW, SkipSegments.typeOf("TRAILER"))
@@ -103,5 +106,46 @@ class SkipSegmentsTest {
         assertTrue(Chapters.isGeneric("Scene 12"))
         assertFalse(Chapters.isGeneric("Opening"))
         assertFalse(Chapters.isGeneric("01. fermata~Akkord:fortissimo~"))
+    }
+
+    @Test
+    fun `正常播到开头才自动跳过，跳进来的、从中间续播的不算`() {
+        val opening = MediaSegment(SegmentType.INTRO, 60_000, 150_000)
+        assertTrue(SkipSegments.reachedByPlaying(opening, previousMillis = 59_900, positionMillis = 60_150))
+        // 两倍速、界面卡了一下
+        assertTrue(SkipSegments.reachedByPlaying(opening, previousMillis = 59_000, positionMillis = 60_500))
+        // 按“下一章”跳到了片头，或者撤销后回到片头里
+        assertFalse(SkipSegments.reachedByPlaying(opening, previousMillis = 20_000, positionMillis = 60_000))
+        assertFalse(SkipSegments.reachedByPlaying(opening, previousMillis = 60_000, positionMillis = 60_250))
+        assertFalse(SkipSegments.reachedByPlaying(opening, previousMillis = 150_200, positionMillis = 60_100))
+        assertFalse(SkipSegments.reachedByPlaying(opening, previousMillis = 70_000, positionMillis = 70_250))
+        assertFalse(SkipSegments.reachedByPlaying(opening, previousMillis = null, positionMillis = 60_100))
+
+        // 一开始就是片头；服务器的片段晚一点才读到
+        val first = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        assertTrue(SkipSegments.reachedByPlaying(first, previousMillis = null, positionMillis = 0))
+        assertTrue(SkipSegments.reachedByPlaying(first, previousMillis = null, positionMillis = 1_800))
+        assertFalse(SkipSegments.reachedByPlaying(first, previousMillis = null, positionMillis = 40_000))
+    }
+
+    @Test
+    fun `片尾后面紧接着也要自动跳过的预告时一起跳`() {
+        val ending = MediaSegment(SegmentType.OUTRO, 1_300_000, 1_390_000)
+        val preview = MediaSegment(SegmentType.PREVIEW, 1_390_500, 1_420_000)
+        val all = listOf(MediaSegment(SegmentType.INTRO, 0, 90_000), ending, preview)
+        val both = SkipPreferences(outro = SkipMode.AUTO, preview = SkipMode.AUTO)
+        assertEquals(ending.copy(endMillis = 1_420_000), SkipSegments.withFollowing(ending, all, both))
+        assertEquals(ending, SkipSegments.withFollowing(ending, all, SkipPreferences(outro = SkipMode.AUTO)))
+        // 隔着正片的不算连着
+        val apart = listOf(ending, preview.copy(startMillis = 1_400_000))
+        assertEquals(ending, SkipSegments.withFollowing(ending, apart, both))
+    }
+
+    @Test
+    fun `回顾和预告用同一个选择，广告总是问`() {
+        val preferences = SkipPreferences(intro = SkipMode.AUTO, outro = SkipMode.NEVER, preview = SkipMode.AUTO)
+        assertEquals(SkipMode.AUTO, preferences.modeOf(SegmentType.RECAP))
+        assertEquals(SkipMode.NEVER, preferences.modeOf(SegmentType.OUTRO))
+        assertEquals(SkipMode.ASK, preferences.modeOf(SegmentType.COMMERCIAL))
     }
 }

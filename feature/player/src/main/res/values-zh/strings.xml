@@ -114,6 +114,12 @@
     <string name="player_skip_preview">跳过预告</string>
     <string name="player_skip_commercial">跳过广告</string>
     <string name="player_skip_hint">按确认键</string>
+    <string name="player_skipped_intro">已跳过片头</string>
+    <string name="player_skipped_outro">已跳过片尾</string>
+    <string name="player_skipped_recap">已跳过回顾</string>
+    <string name="player_skipped_preview">已跳过预告</string>
+    <string name="player_skipped_commercial">已跳过广告</string>
+    <string name="player_skipped_hint">按返回键撤销</string>
     <string name="player_info">播放信息</string>
     <string name="player_info_section_playback">播放</string>
     <string name="player_info_section_video">视频</string>

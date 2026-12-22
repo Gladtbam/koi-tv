@@ -333,6 +333,10 @@ class PlayerViewModel @AssistedInject constructor(
     /** 真正开始播放时再显示的提示：转码起步要等一会儿，加载时就显示的话没等画面出来就消失了。 */
     private var noticeWhenStarted: PlayerNotice? = null
 
+    /** 自动跳过片尾换到了下一集：下一集开始播放时再显示怎么撤销。 */
+    private var autoSkippedWhenStarted: AutoSkipped? = null
+    private var autoSkippedJob: Job? = null
+
     private val currentQuality: StreamQuality
         get() = if (canTranscodeVideo == false) StreamQuality.AUTO else autoQuality ?: quality ?: StreamQuality.AUTO
 
@@ -363,6 +367,8 @@ class PlayerViewModel @AssistedInject constructor(
                         noticeWhenStarted = null
                         showNotice(it, LONG_NOTICE_MS)
                     }
+                    autoSkippedWhenStarted?.let(::showAutoSkipped)
+                    autoSkippedWhenStarted = null
                 }
                 Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
@@ -1018,6 +1024,8 @@ class PlayerViewModel @AssistedInject constructor(
         remoteSubtitleJob?.cancel()
         loadJob?.cancel()
         prepareJob?.cancel()
+        autoSkippedJob?.cancel()
+        autoSkippedWhenStarted = null
         _uiState.value = PlayerUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -1210,6 +1218,7 @@ class PlayerViewModel @AssistedInject constructor(
             chapters = chapters,
             // 先按章节名推断，服务器的片段到了再换
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
+            skipPreferences = settings.skipPreferences,
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
@@ -1414,8 +1423,13 @@ class PlayerViewModel @AssistedInject constructor(
      * 跳过 [segment]：跳到它结束的地方。片段一直到片尾时（片尾曲、预告），设置里开着自动播放下一集、
      * 也有下一集时直接播下一集，否则跳到片尾，当作播完了。
      */
-    fun skip(segment: MediaSegment) {
+    fun skip(segment: MediaSegment) = skip(segment, undo = null)
+
+    /** 紧接着 [chosen] 的片段设成自动跳过时一起跳。[undo] 是自动跳过时用来撤销的位置：换到了下一集时，等下一集开始播放再接着提示怎么撤销。 */
+    private fun skip(chosen: MediaSegment, undo: AutoSkipped?) {
         val player = exoPlayer ?: return
+        val ready = _uiState.value as? PlayerUiState.Ready ?: return
+        val segment = SkipSegments.withFollowing(chosen, ready.skipSegments, ready.skipPreferences)
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         if (duration == null || segment.endMillis < duration - SKIP_TO_END_TOLERANCE_MS) {
             seekTo(segment.endMillis)
@@ -1432,7 +1446,47 @@ class PlayerViewModel @AssistedInject constructor(
             nextEpisodeJob?.join()
             val autoPlayNext = playbackSettings.settings.first().autoPlayNext
             if (itemId != forItem) return@launch
-            if (nextEpisode != null && autoPlayNext) playNext() else seekTo(duration)
+            if (nextEpisode != null && autoPlayNext) {
+                playNext()
+                autoSkippedWhenStarted = undo
+            } else {
+                seekTo(duration)
+            }
+        }
+    }
+
+    /**
+     * 按设置自动跳过 [segment]。跟着一起看的组时返回 false，改成提示：跳转是整个组一起的，
+     * 不能因为一个人的设置带着大家跳。
+     */
+    fun autoSkip(segment: MediaSegment): Boolean {
+        val ready = _uiState.value as? PlayerUiState.Ready ?: return false
+        val player = exoPlayer ?: return false
+        if (group.following) return false
+        val skipped = AutoSkipped(segment.type, ready.item.id, player.currentPosition)
+        showAutoSkipped(skipped)
+        skip(segment, undo = skipped)
+        return true
+    }
+
+    private fun showAutoSkipped(skipped: AutoSkipped) {
+        autoSkippedJob?.cancel()
+        updateReady { it.copy(autoSkipped = skipped) }
+        autoSkippedJob = viewModelScope.launch {
+            delay(LONG_NOTICE_MS)
+            updateReady { it.copy(autoSkipped = null) }
+        }
+    }
+
+    /** 撤销刚才的自动跳过，回到跳过前的位置；已经换到下一集时换回来。 */
+    fun undoAutoSkip() {
+        val skipped = (_uiState.value as? PlayerUiState.Ready)?.autoSkipped ?: return
+        autoSkippedJob?.cancel()
+        updateReady { it.copy(autoSkipped = null) }
+        if (skipped.itemId == itemId) {
+            seekTo(skipped.positionMillis)
+        } else {
+            playRequest(PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis))
         }
     }
 

@@ -43,6 +43,16 @@
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
     <string name="settings_auto_play_next">自动播放下一集</string>
     <string name="settings_auto_play_next_detail">一集播完后直接播放下一集；关闭后播完即退出播放</string>
+    <string name="settings_skip_intro">跳过片头</string>
+    <string name="settings_skip_outro">跳过片尾</string>
+    <string name="settings_skip_outro_detail">片尾之后没有内容时，开启了自动播放下一集则直接播放下一集，否则结束播放</string>
+    <string name="settings_skip_preview">跳过预告和回顾</string>
+    <string name="settings_skip_ask">提示</string>
+    <string name="settings_skip_ask_detail">出现提示后，按确认键跳过</string>
+    <string name="settings_skip_auto">自动跳过</string>
+    <string name="settings_skip_auto_detail">几秒内按返回键可以撤销</string>
+    <string name="settings_skip_never">不提示</string>
+    <string name="settings_skip_never_detail">照常播放，不显示提示</string>
     <string name="settings_dialogue_boost">对白增强</string>
     <string name="settings_dialogue_boost_detail">5.1、7.1 声道的音轨在电视喇叭上对白偏小时，抬高对白所在的中置声道。对立体声音轨和直接交给功放的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜间模式</string>

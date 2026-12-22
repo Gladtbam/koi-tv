@@ -47,6 +47,16 @@
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
     <string name="settings_auto_play_next">Auto-play next episode</string>
     <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
+    <string name="settings_skip_intro">Skip intro</string>
+    <string name="settings_skip_outro">Skip credits</string>
+    <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>
+    <string name="settings_skip_preview">Skip previews and recaps</string>
+    <string name="settings_skip_ask">Ask</string>
+    <string name="settings_skip_ask_detail">Shows a prompt; press OK to skip</string>
+    <string name="settings_skip_auto">Skip automatically</string>
+    <string name="settings_skip_auto_detail">Press Back within a few seconds to undo</string>
+    <string name="settings_skip_never">Don\'t ask</string>
+    <string name="settings_skip_never_detail">Plays everything without a prompt</string>
     <string name="settings_dialogue_boost">Dialogue boost</string>
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>

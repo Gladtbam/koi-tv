@@ -58,6 +58,8 @@ import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.SkipMode
+import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
@@ -156,6 +158,7 @@ fun SettingsScreen(
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
         onDialogueBoostChange = viewModel::setDialogueBoost,
+        onSkipPreferencesChange = viewModel::updateSkipPreferences,
         onLanguagesChange = viewModel::setLanguages,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
@@ -196,6 +199,7 @@ internal fun SettingsContent(
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
+    onSkipPreferencesChange: ((SkipPreferences) -> SkipPreferences) -> Unit,
     onLanguagesChange: (LanguagePreference) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
@@ -383,6 +387,31 @@ internal fun SettingsContent(
                     headlineContent = { Text(stringResource(R.string.settings_auto_play_next)) },
                     supportingContent = { Text(stringResource(R.string.settings_auto_play_next_detail)) },
                     trailingContent = { Switch(checked = uiState.autoPlayNext, onCheckedChange = null) },
+                )
+            }
+            item {
+                SkipSettingRow(
+                    title = stringResource(R.string.settings_skip_intro),
+                    mode = uiState.skipPreferences.intro,
+                    onSelect = { mode -> onSkipPreferencesChange { it.copy(intro = mode) } },
+                    modifier = Modifier.restorableFocus(focusMemory, key = "skipIntro"),
+                )
+            }
+            item {
+                SkipSettingRow(
+                    title = stringResource(R.string.settings_skip_outro),
+                    mode = uiState.skipPreferences.outro,
+                    onSelect = { mode -> onSkipPreferencesChange { it.copy(outro = mode) } },
+                    modifier = Modifier.restorableFocus(focusMemory, key = "skipOutro"),
+                    panelDescription = stringResource(R.string.settings_skip_outro_detail),
+                )
+            }
+            item {
+                SkipSettingRow(
+                    title = stringResource(R.string.settings_skip_preview),
+                    mode = uiState.skipPreferences.preview,
+                    onSelect = { mode -> onSkipPreferencesChange { it.copy(preview = mode) } },
+                    modifier = Modifier.restorableFocus(focusMemory, key = "skipPreview"),
                 )
             }
             item {
@@ -803,6 +832,33 @@ private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
     PosterSize.LARGE -> R.string.settings_poster_size_large to R.string.settings_poster_size_large_detail
 }
 
+@Composable
+private fun SkipSettingRow(
+    title: String,
+    mode: SkipMode,
+    onSelect: (SkipMode) -> Unit,
+    modifier: Modifier = Modifier,
+    panelDescription: String? = null,
+) {
+    ChoiceSettingRow(
+        title = title,
+        value = stringResource(skipModeText(mode).first),
+        options = SkipMode.entries,
+        isSelected = { it == mode },
+        label = { stringResource(skipModeText(it).first) },
+        optionDetail = { stringResource(skipModeText(it).second) },
+        onSelect = onSelect,
+        modifier = modifier.widthIn(max = ContentMaxWidth),
+        panelDescription = panelDescription,
+    )
+}
+
+private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
+    SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
+    SkipMode.AUTO -> R.string.settings_skip_auto to R.string.settings_skip_auto_detail
+    SkipMode.NEVER -> R.string.settings_skip_never to R.string.settings_skip_never_detail
+}
+
 /** 主题的名称和说明；下面几个也一样，没有说明时是 null。 */
 private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
     KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
@@ -872,6 +928,7 @@ private fun SettingsPreview() {
             onAutoPlayNextChange = {},
             onNightModeChange = {},
             onDialogueBoostChange = {},
+            onSkipPreferencesChange = {},
             onLanguagesChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},

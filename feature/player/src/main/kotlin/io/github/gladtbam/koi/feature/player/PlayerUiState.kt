@@ -10,7 +10,9 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -58,6 +60,10 @@ sealed interface PlayerUiState {
         val chapters: List<Chapter> = emptyList(),
         /** 可以跳过的片头、片尾等片段，见 [SkipSegments]。 */
         val skipSegments: List<MediaSegment> = emptyList(),
+        /** 各种片段怎么跳过。 */
+        val skipPreferences: SkipPreferences = SkipPreferences(),
+        /** 刚自动跳过的片段，还能撤销时不为 null。 */
+        val autoSkipped: AutoSkipped? = null,
         /** 拖动预览用的缩略图；服务器没生成时为 null，预览只显示时间和章节名。 */
         val trickplay: TrickplayInfo? = null,
         /** 这一季的每一集，控制栏下方“本季剧集”那一排用；不是剧集或者还没读到时为空。 */
@@ -265,6 +271,9 @@ internal fun Int?.forServer(): Int? = this?.takeUnless(TrackMatcher::isPlayerOnl
 internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstOrNull { it.value.selected }?.key
 
 internal fun selectedSubtitle(match: TrackMatch): Int? = match.subtitles.entries.firstOrNull { it.value.selected }?.key
+
+/** 自动跳过的片段：撤销时回到 [itemId] 这一集的 [positionMillis]。跳过片尾后可能已经在播下一集了。 */
+data class AutoSkipped(val type: SegmentType, val itemId: String, val positionMillis: Long)
 
 /** 播放页顶部的提示。 */
 enum class PlayerNotice {
