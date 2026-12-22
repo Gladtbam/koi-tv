@@ -43,7 +43,8 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
 import kotlin.math.absoluteValue
 
-private val PanelWidth = 420.dp
+/** 右侧面板的宽度，提示要让开它。 */
+internal val SidePanelWidth = 420.dp
 
 /**
  * 右侧的字幕面板。选了马上生效，面板不收起，返回键收起。
@@ -252,7 +253,7 @@ internal fun PanelColumn(
         state = state,
         modifier = modifier
             .fillMaxHeight()
-            .width(PanelWidth)
+            .width(SidePanelWidth)
             .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
         content = content,

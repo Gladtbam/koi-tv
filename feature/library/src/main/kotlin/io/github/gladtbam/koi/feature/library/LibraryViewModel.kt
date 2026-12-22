@@ -33,6 +33,8 @@ data class LibraryUiState(
     val filter: BrowseFilter = BrowseFilter(),
     /** 能按哪些类型、年份等筛选。还没读到、读取失败或者这类媒体库没有这些条件时为 null。 */
     val filterOptions: FilterOptions? = null,
+    /** 上一次没读到 [filterOptions]。 */
+    val filterOptionsFailed: Boolean = false,
     /** 字母跳转栏。只在按名称排序、内容够多时有。 */
     val jumpIndex: JumpIndex? = null,
     /** 字母跳转后要把焦点放上去的条目，焦点放好后清掉。 */
@@ -134,11 +136,6 @@ class LibraryViewModel @AssistedInject constructor(
         if (filter == _uiState.value.filter) return
         _uiState.update { it.copy(filter = filter) }
         load()
-    }
-
-    /** 打开筛选面板时调用：可选的条件上次没读到就再读一次。 */
-    fun onFilterPanelOpened() {
-        if (_uiState.value.filterOptions == null) loadFilterOptions()
     }
 
     /** 快滚到底时调用。正在读、已经读完或者上次读失败时不动。 */
@@ -318,12 +315,16 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    private fun loadFilterOptions() {
-        if (!kind.hasFilterOptions || optionsJob?.isActive == true) return
+    /** 读类型、年份这些筛选条件，读过了就不再读。打开筛选面板时，上次没读到的再读一次。 */
+    fun loadFilterOptions() {
+        if (!kind.hasFilterOptions || _uiState.value.filterOptions != null || optionsJob?.isActive == true) return
+        _uiState.update { it.copy(filterOptionsFailed = false) }
         optionsJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             val result = libraryService.filterOptions(session, parentId, kind)
-            if (result is ServerResult.Success) _uiState.update { it.copy(filterOptions = result.value) }
+            _uiState.update {
+                if (result is ServerResult.Success) it.copy(filterOptions = result.value) else it.copy(filterOptionsFailed = true)
+            }
         }
     }
 

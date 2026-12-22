@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -46,6 +47,9 @@ internal fun FilterPanel(
     kind: BrowseKind,
     filter: BrowseFilter,
     options: FilterOptions?,
+    /** 没读到 [options]，可以重试。 */
+    failed: Boolean,
+    onRetry: () -> Unit,
     onSelect: (BrowseFilter) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -99,7 +103,20 @@ internal fun FilterPanel(
             )
         }
         if (options == null) {
-            if (kind.hasFilterOptions) {
+            if (failed) {
+                item(key = "retry") {
+                    ListItem(
+                        selected = false,
+                        onClick = {
+                            // 重试时这一行会消失，先把焦点移走
+                            firstFocus.tryRequestFocus()
+                            onRetry()
+                        },
+                        headlineContent = { Text(stringResource(R.string.library_filter_failed)) },
+                        supportingContent = { Text(stringResource(R.string.library_filter_retry)) },
+                    )
+                }
+            } else if (kind.hasFilterOptions) {
                 item(key = "loading") {
                     Text(
                         text = stringResource(R.string.library_filter_loading),

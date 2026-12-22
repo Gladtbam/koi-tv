@@ -52,7 +52,11 @@ internal data class PlaybackMemory(
 internal data class RememberedTracks(val preference: TrackPreference, val updatedAt: Long)
 
 @Serializable
-internal data class RememberedPictureSize(val size: PictureSize, val updatedAt: Long)
+internal data class RememberedPictureSize(
+    /** 有默认值，新版本加的档位旧版本读不懂时按原比例，不会整个文件都读不出来。 */
+    val size: PictureSize = PictureSize.ORIGINAL,
+    val updatedAt: Long,
+)
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)

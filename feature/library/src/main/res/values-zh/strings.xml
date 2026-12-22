@@ -34,6 +34,8 @@
     <string name="library_filter_4k">4K</string>
     <string name="library_filter_4k_only">仅 4K</string>
     <string name="library_filter_loading">正在加载更多筛选条件…</string>
+    <string name="library_filter_failed">无法读取更多筛选条件</string>
+    <string name="library_filter_retry">按确认键重试</string>
     <string name="library_filter_count">筛选：%1$d 项</string>
     <string name="library_filter_empty">没有符合筛选条件的内容。</string>
     <string name="library_filter_clear">清除筛选</string>

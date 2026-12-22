@@ -35,6 +35,8 @@
     <string name="library_filter_4k">4K</string>
     <string name="library_filter_4k_only">4K only</string>
     <string name="library_filter_loading">Loading more filters…</string>
+    <string name="library_filter_failed">Couldn’t load more filters</string>
+    <string name="library_filter_retry">Press OK to try again</string>
     <string name="library_filter_count">Filters: %1$d</string>
     <string name="library_filter_empty">Nothing matches these filters.</string>
     <string name="library_filter_clear">Clear filters</string>

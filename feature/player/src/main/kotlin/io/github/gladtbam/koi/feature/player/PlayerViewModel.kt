@@ -379,19 +379,25 @@ class PlayerViewModel @AssistedInject constructor(
     private fun newMediaSession() = SystemMediaSession(
         context,
         object : SystemMediaCommands {
-            override fun play() = this@PlayerViewModel.play()
+            override fun play() = attended { this@PlayerViewModel.play() }
 
-            override fun pause() = this@PlayerViewModel.pause()
+            override fun pause() = attended { this@PlayerViewModel.pause() }
 
-            override fun seekTo(positionMillis: Long) = this@PlayerViewModel.seekTo(positionMillis)
+            override fun seekTo(positionMillis: Long) = attended { this@PlayerViewModel.seekTo(positionMillis) }
 
-            override fun nextEpisode() = playNextEpisode()
+            override fun nextEpisode() = attended { playNextEpisode() }
 
-            override fun previousEpisode() = playPreviousEpisode()
+            override fun previousEpisode() = attended { playPreviousEpisode() }
 
             override fun stop() = finishPlayback()
         },
     )
+
+    /** 耳机上的键、语音、手机遥控也说明还有人在看：睡眠定时正在提示的话取消掉，再照常执行。 */
+    private inline fun attended(action: () -> Unit) {
+        dismissSleepPrompt()
+        action()
+    }
 
     /** 一起看：在组里、播的是组的那一项时跟着组播放。 */
     private val group = GroupFollower(
@@ -471,6 +477,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 手机遥控：播放别的、暂停、跳转、换集、换音轨和字幕、停止，以及显示消息。 */
     private fun onRemoteCommand(command: RemoteCommand) {
+        if (command !is RemoteCommand.DisplayMessage) dismissSleepPrompt()
         val ready = _uiState.value as? PlayerUiState.Ready
         when (command) {
             is RemoteCommand.Play -> when (command.mode) {

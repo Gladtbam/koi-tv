@@ -2,6 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <!-- Koi in every language, not translated -->
     <string name="app_name" translatable="false">Koi</string>
+    <string name="app_connecting">Connecting to the server…</string>
     <string name="nav_search">Search</string>
     <string name="nav_home">Home</string>
     <string name="nav_settings">Settings</string>

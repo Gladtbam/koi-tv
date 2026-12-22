@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -165,14 +167,17 @@ fun PlayerScreen(
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
             val ready = state as? PlayerUiState.Ready
+            // 退出时状态先变成“结束”，画面还要留一小会儿：照最后的样子显示，免得比例和字幕样式跳一下
+            val lastReady = remember { LastReady() }
+            if (ready != null) lastReady.state = ready
             // 控制栏底部（进度条以下）的上边缘，在整个页面里的位置；控制栏收起时为 null。字幕让开这一块
             var controlsTop by remember { mutableStateOf<Float?>(null) }
             playback?.let {
                 VideoLayer(
                     playback = it,
                     subtitleVariant = ready?.subtitleVariant(),
-                    textStyle = ready?.textSubtitleStyle ?: TextSubtitleStyle(),
-                    pictureSize = ready?.pictureSize ?: PictureSize.ORIGINAL,
+                    textStyle = lastReady.state?.textSubtitleStyle ?: TextSubtitleStyle(),
+                    pictureSize = lastReady.state?.pictureSize ?: PictureSize.ORIGINAL,
                     controlsTop = controlsTop,
                 )
             }
@@ -496,8 +501,8 @@ private fun BoxScope.PlaybackContent(
     var infoVisible by remember { mutableStateOf(false) }
     var scrubTarget by remember { mutableStateOf<Long?>(null) }
     var exitArmed by remember { mutableStateOf(false) }
-    // 取消睡眠定时的那个键，松开时也不再处理
-    var swallowKeyUp by remember { mutableStateOf<Int?>(null) }
+    // 取消睡眠定时的那个键，松开之前都不再处理
+    var swallowKey by remember { mutableStateOf<Int?>(null) }
     var noAudioNotice by remember { mutableStateOf(false) }
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
@@ -805,13 +810,15 @@ private fun BoxScope.PlaybackContent(
                 val keyCode = event.nativeKeyEvent.keyCode
                 when {
                     // 睡眠定时快到时按任意键都是“还在看”：取消定时，这个键不再做别的，松开时也收掉
-                    state.sleepPromptSeconds != null && event.type == KeyEventType.KeyDown -> {
-                        swallowKeyUp = keyCode
+                    // 播放出错时不显示提示，按键照常
+                    state.sleepPromptSeconds != null && state.error == null && event.type == KeyEventType.KeyDown -> {
+                        swallowKey = keyCode
                         onDismissSleepPrompt()
                         true
                     }
-                    event.type == KeyEventType.KeyUp && swallowKeyUp == keyCode -> {
-                        swallowKeyUp = null
+                    // 一直按着也不当作快进
+                    swallowKey == keyCode && (event.type == KeyEventType.KeyUp || event.nativeKeyEvent.repeatCount > 0) -> {
+                        if (event.type == KeyEventType.KeyUp) swallowKey = null
                         true
                     }
                     // 面板和控制栏都在这个能获得焦点的容器里。Compose 把返回键当作“焦点移出这一组”，
@@ -952,10 +959,7 @@ private fun BoxScope.PlaybackContent(
                     onNightModeChange = onNightModeChange,
                     onDialogueBoostChange = onDialogueBoostChange,
                     onAudioDelayChange = onAudioDelayChange,
-                    // 打开面板时看一眼当前音轨是不是直通给功放的
-                    passthrough = remember(state.selectedAudio) {
-                        diagnostics.snapshot().audio?.decoding is AudioDecoding.Passthrough
-                    },
+                    passthrough = rememberPassthrough(diagnostics),
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 SidePanel.Quality -> QualityPanel(
@@ -985,12 +989,14 @@ private fun BoxScope.PlaybackContent(
         // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
         val feedback = keyFeedback
-        if (!panelVisible && !infoVisible && (exitArmed || noAudioNotice || notice != null || feedback != null || groupWaiting)) {
+        if (!infoVisible && (exitArmed || noAudioNotice || notice != null || feedback != null || groupWaiting)) {
             Column(
-                modifier = if (controlsVisible) {
-                    Modifier.align(Alignment.Center)
-                } else {
-                    Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
+                modifier = when {
+                    // 面板占着右边，提示放在左边剩下的地方
+                    panelVisible ->
+                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = KoiDimens.SafeAreaVertical, end = SidePanelWidth)
+                    controlsVisible -> Modifier.align(Alignment.Center)
+                    else -> Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
                 },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1222,3 +1228,23 @@ private fun Spinner(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** 播放页最后一次能播时的状态。只在重组时读写，不用通知界面。 */
+private class LastReady {
+    var state: PlayerUiState.Ready? = null
+}
+
+/** 当前音轨是不是直通给功放的。换音轨、插拔功放后过一会儿才变，面板开着时隔一会儿看一眼。 */
+@Composable
+private fun rememberPassthrough(diagnostics: PlaybackDiagnostics): Boolean {
+    fun check() = diagnostics.snapshot().audio?.decoding is AudioDecoding.Passthrough
+    val passthrough by produceState(remember(diagnostics) { check() }, diagnostics) {
+        while (true) {
+            delay(PASSTHROUGH_CHECK_MS)
+            value = check()
+        }
+    }
+    return passthrough
+}
+
+private const val PASSTHROUGH_CHECK_MS = 1_000L

@@ -101,7 +101,7 @@ internal class LibraryActions(
     val onOpenUpcoming: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectFilter: (BrowseFilter) -> Unit,
-    val onFilterPanelOpened: () -> Unit,
+    val onLoadFilterOptions: () -> Unit,
     val onRetry: () -> Unit,
     val onLoadMore: () -> Unit,
     val onRetryLoadMore: () -> Unit,
@@ -137,7 +137,7 @@ fun LibraryScreen(
             onOpenUpcoming = onOpenUpcoming,
             onSelectSort = viewModel::selectSort,
             onSelectFilter = viewModel::selectFilter,
-            onFilterPanelOpened = viewModel::onFilterPanelOpened,
+            onLoadFilterOptions = viewModel::loadFilterOptions,
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
             onRetryLoadMore = viewModel::retryLoadMore,
@@ -230,7 +230,7 @@ internal fun LibraryScreenContent(
                     onSelectSort = actions.onSelectSort,
                     onOpenFilter = {
                         filterOpen = true
-                        actions.onFilterPanelOpened()
+                        actions.onLoadFilterOptions()
                     },
                 )
                 when (content) {
@@ -279,6 +279,8 @@ internal fun LibraryScreenContent(
                     kind = kind,
                     filter = uiState.filter,
                     options = uiState.filterOptions,
+                    failed = uiState.filterOptionsFailed,
+                    onRetry = actions.onLoadFilterOptions,
                     onSelect = actions.onSelectFilter,
                     onClose = ::closeFilter,
                     modifier = Modifier.align(Alignment.CenterEnd),
@@ -628,7 +630,7 @@ private fun LibraryPreview() {
                 onOpenUpcoming = {},
                 onSelectSort = {},
                 onSelectFilter = {},
-                onFilterPanelOpened = {},
+                onLoadFilterOptions = {},
                 onRetry = {},
                 onLoadMore = {},
                 onRetryLoadMore = {},

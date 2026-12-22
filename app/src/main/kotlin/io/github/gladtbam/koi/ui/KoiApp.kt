@@ -4,6 +4,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,7 +26,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.R
@@ -91,12 +95,24 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
         is AuthState.LoggedIn -> HomeKey(state.account)
     }
     if (root == null) {
-        // 读取会话只要几十毫秒，先显示空白背景，避免闪一下登录页
+        // 读取会话只要几十毫秒，先显示空白背景，避免闪一下登录页；只有一个账号、服务器又有几个地址时要多等一会儿，见下面
         Surface(modifier = Modifier.fillMaxSize()) {}
     } else {
         // 登录前后必须是同一处调用，返回栈才会原地替换；分开调用会整个重建导航，旧页面的状态清理不干净。
         // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
         KoiNavigation(root = root)
+    }
+    val connecting by viewModel.connecting.collectAsStateWithLifecycle()
+    if (connecting) ConnectingOverlay()
+}
+
+/** 选好账号、正在找能连的服务器地址时盖住整个页面。焦点还在下面的页面上，再按一次也没有关系。 */
+@Composable
+private fun ConnectingOverlay() {
+    Surface(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = stringResource(R.string.app_connecting), style = MaterialTheme.typography.titleLarge)
+        }
     }
 }
 
@@ -331,7 +347,7 @@ private fun KoiNavigation(root: NavKey) {
     StartupPrompt(
         onOpenPrivacyPolicy = { backStack.add(LegalDocumentKey(LegalDocument.PRIVACY)) },
         onOpenTerms = { backStack.add(LegalDocumentKey(LegalDocument.TERMS)) },
-        // 选好账号之前也不显示，两边会抢焦点
-        suppressed = backStack.lastOrNull().let { it is LegalDocumentKey || it is AccountChooserKey },
+        // 选好账号之前（包括从选账号页去添加账号时）也不显示，两边会抢焦点
+        suppressed = backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
     )
 }

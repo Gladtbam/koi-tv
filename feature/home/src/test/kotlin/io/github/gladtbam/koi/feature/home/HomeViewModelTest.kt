@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -81,7 +82,23 @@ class HomeViewModelTest {
         assertEquals(listOf("resume", "latest-movies"), viewModel.rows().map { it.key })
 
         homeLayouts.update(testSession.key) { it.withRowShown("resume", false) }
+        advanceUntilIdle()
         assertEquals(listOf("latest-movies"), viewModel.rows().map { it.key })
+    }
+
+    @Test
+    fun `只改了侧栏时首页不重新读，连着改几次只读一遍`() = runTest {
+        viewModel()
+        val before = service.favoritesRequested
+
+        homeLayouts.update(testSession.key) { it.withLibraryShown(movies.id, false) }
+        advanceUntilIdle()
+        assertEquals(before, service.favoritesRequested)
+
+        homeLayouts.update(testSession.key) { it.withRowShown("resume", false) }
+        homeLayouts.update(testSession.key) { it.withRowShown("next-up", false) }
+        advanceUntilIdle()
+        assertEquals(before + 1, service.favoritesRequested)
     }
 
     @Test

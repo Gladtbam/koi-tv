@@ -1,6 +1,10 @@
 package io.github.gladtbam.koi.player.engine
 
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.log10
 import org.junit.Assert.assertArrayEquals
@@ -22,13 +26,12 @@ class DialogueBoosterTest {
 
     @Test
     fun `只有带中置声道的才处理`() {
-        val booster = DialogueBooster()
-        assertFalse(booster.configure(48_000, 1))
-        assertFalse(booster.configure(48_000, 2))
-        assertFalse(booster.configure(48_000, 4))
-        assertTrue(booster.configure(48_000, 3))
-        assertTrue(booster.configure(48_000, 6))
-        assertTrue(booster.configure(48_000, 8))
+        assertFalse(DialogueBooster.hasCenter(1))
+        assertFalse(DialogueBooster.hasCenter(2))
+        assertFalse(DialogueBooster.hasCenter(4))
+        assertTrue(DialogueBooster.hasCenter(3))
+        assertTrue(DialogueBooster.hasCenter(6))
+        assertTrue(DialogueBooster.hasCenter(8))
     }
 
     @Test
@@ -76,5 +79,30 @@ class DialogueBoosterTest {
         val after = constant(4_000)
         booster.process(after, after.size)
         assertArrayEquals(constant(4_000), after)
+    }
+
+    @Test
+    fun `新的格式等旧的数据处理完才用上`() {
+        val processor = DialogueBoostAudioProcessor().apply { level = DialogueBoost.HIGH }
+        fun format(channels: Int) = AudioProcessor.AudioFormat(48_000, channels, C.ENCODING_PCM_16BIT)
+        fun process(channels: Int): List<Short> {
+            val input = ByteBuffer.allocateDirect(channels * 2).order(ByteOrder.nativeOrder())
+            repeat(channels) { input.putShort(4_000) }
+            input.flip()
+            processor.queueInput(input)
+            return processor.output.asShortBuffer().let { out -> List(out.remaining()) { out.get() } }
+        }
+        processor.configure(format(6))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val before = process(6)
+        assertTrue(before[2] > before[0])
+
+        processor.configure(format(8))
+        // 旧格式剩下的数据还按六声道处理
+        assertEquals(before, process(6))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val after = process(8)
+        assertTrue(after[2] > after[0])
+        assertEquals(1, after.count { it == after[2] })
     }
 }

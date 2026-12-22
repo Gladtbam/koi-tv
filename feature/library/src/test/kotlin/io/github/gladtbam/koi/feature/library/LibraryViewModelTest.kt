@@ -232,11 +232,13 @@ class LibraryViewModelTest {
         service.optionFailures += ServerError.UNREACHABLE
         val viewModel = viewModel()
         assertNull(viewModel.uiState.value.filterOptions)
+        assertTrue(viewModel.uiState.value.filterOptionsFailed)
 
-        viewModel.onFilterPanelOpened()
+        viewModel.loadFilterOptions()
         assertEquals(service.options, viewModel.uiState.value.filterOptions)
+        assertFalse(viewModel.uiState.value.filterOptionsFailed)
 
-        viewModel.onFilterPanelOpened()
+        viewModel.loadFilterOptions()
         assertEquals(2, service.optionRequests)
     }
 

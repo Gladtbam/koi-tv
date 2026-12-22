@@ -113,7 +113,24 @@ abstract class LanServer internal constructor(private val name: String, private 
             return respond(output, 403, "text/plain", "forbidden".toByteArray())
         }
         val lang = PageLanguage.fromAcceptLanguage(request.headers["accept-language"])
-        if (!answer(request, lang, input, output)) respond(output, 404, "text/plain", "not found".toByteArray())
+        val length = request.headers["content-length"]?.toLongOrNull() ?: 0
+        val body = LimitedInputStream(input, length)
+        if (!answer(request, lang, body, output)) respond(output, 404, "text/plain", "not found".toByteArray())
+        discard(body)
+    }
+
+    /**
+     * 没收完就回应了（文件太大之类）时把剩下的读掉再断开：还有没读的数据就断开，系统会重置连接，
+     * 浏览器可能只显示“连接已重置”，看不到原因。剩得太多时不等。
+     */
+    private fun discard(body: InputStream) {
+        val deadline = System.nanoTime() + DISCARD_NANOS
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        try {
+            while (System.nanoTime() < deadline && body.read(buffer) >= 0) Unit
+        } catch (_: IOException) {
+            // 对方已经断开，或者一直没再发
+        }
     }
 
     /** 回应 [request]；没有这个地址时返回 false。请求的内容还没读，在 [input] 里。 */
@@ -240,6 +257,7 @@ abstract class LanServer internal constructor(private val name: String, private 
         const val MAX_CONNECTIONS = 4
         const val SOCKET_TIMEOUT_MS = 30_000
         const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
+        const val DISCARD_NANOS = 20_000_000_000L
         const val MAX_FIELD_BYTES = 64L * 1024
 
         val STATUS_TEXT = mapOf(

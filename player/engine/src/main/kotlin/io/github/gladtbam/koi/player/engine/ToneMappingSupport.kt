@@ -46,6 +46,8 @@ internal class ToneMappingSupport(
             probe(query).also { results[query] = it }
         } catch (e: Exception) {
             Log.w(TAG, "cannot ask ${query.decoder} about tone mapping", e)
+            // 解码器明确不接受这种格式，再问也一样；每次播放都问的话要多等一两百毫秒
+            if (e.isFinal()) results[query] = false
             false
         }
     }
@@ -55,6 +57,14 @@ internal class ToneMappingSupport(
 
     private companion object {
         const val TAG = "KoiToneMapping"
+
+        fun Exception.isFinal(): Boolean = when (this) {
+            is IllegalArgumentException -> true
+            is MediaCodec.CodecException -> !isTransient && !isRecoverable &&
+                errorCode != MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE &&
+                errorCode != MediaCodec.CodecException.ERROR_RECLAIMED
+            else -> false
+        }
 
         fun askDecoder(query: ToneMappingQuery): Boolean {
             if (Build.VERSION.SDK_INT < 31) return false

@@ -116,6 +116,17 @@ class FontUploadServerTest {
     }
 
     @Test
+    fun `没收完就回应时把剩下的读掉`() {
+        val head = "POST /nowhere HTTP/1.1\r\nHost: tv\r\nContent-Length: 5\r\n\r\n"
+        val input = ByteArrayInputStream((head + "hello" + "next").toByteArray())
+        val out = ByteArrayOutputStream()
+        server.handle(input, out)
+        assertTrue(out.toString(Charsets.UTF_8.name()).startsWith("HTTP/1.1 404"))
+        // 只读这个请求的
+        assertEquals(4, input.available())
+    }
+
+    @Test
     fun `不是表单上传`() {
         val response = request("POST /upload HTTP/1.1\r\nContent-Length: 2\r\n\r\nhi".toByteArray())
         assertTrue(response.startsWith("HTTP/1.1 400"))

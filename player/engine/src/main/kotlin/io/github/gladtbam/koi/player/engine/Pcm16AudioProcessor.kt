@@ -13,8 +13,14 @@ import java.nio.ByteOrder
 internal abstract class Pcm16AudioProcessor : BaseAudioProcessor() {
     private var scratch = ShortArray(0)
 
-    /** 用新的格式从头处理；返回 false 时这种格式不经过这个处理器。 */
-    protected abstract fun configure(sampleRate: Int, channelCount: Int): Boolean
+    /** [configure] 过的格式。 */
+    private var applied = AudioProcessor.AudioFormat.NOT_SET
+
+    /** 这种声道数要不要处理；返回 false 时不经过这个处理器。 */
+    protected abstract fun supports(channelCount: Int): Boolean
+
+    /** 用新的格式从头处理。 */
+    protected abstract fun configure(sampleRate: Int, channelCount: Int)
 
     /** 处理 [samples] 的前 [length] 个采样（各声道交错排列）。 */
     protected abstract fun process(samples: ShortArray, length: Int)
@@ -23,9 +29,8 @@ internal abstract class Pcm16AudioProcessor : BaseAudioProcessor() {
     protected abstract fun restart()
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
-        if (!configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)) return AudioProcessor.AudioFormat.NOT_SET
-        return inputAudioFormat
+        val accepted = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT && supports(inputAudioFormat.channelCount)
+        return if (accepted) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -42,9 +47,17 @@ internal abstract class Pcm16AudioProcessor : BaseAudioProcessor() {
         output.flip()
     }
 
-    override fun onFlush() = restart()
+    // 新的格式到这里才用上：[onConfigure] 之后可能还有旧格式的数据没处理完
+    override fun onFlush() {
+        if (inputAudioFormat == applied || inputAudioFormat == AudioProcessor.AudioFormat.NOT_SET) return restart()
+        applied = inputAudioFormat
+        configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+    }
 
-    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = restart()
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) = onFlush()
 
-    override fun onReset() = restart()
+    override fun onReset() {
+        applied = AudioProcessor.AudioFormat.NOT_SET
+        restart()
+    }
 }

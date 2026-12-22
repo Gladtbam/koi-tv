@@ -21,12 +21,11 @@ internal class DialogueBooster {
     private var centerGain = 1f
     private var otherGain = 1f
 
-    /** 返回这种声道数有没有中置声道，没有时不用调用 [process]。 */
-    fun configure(sampleRate: Int, channelCount: Int): Boolean {
+    /** 没有中置声道（[hasCenter]）的不用处理。 */
+    fun configure(sampleRate: Int, channelCount: Int) {
         channels = channelCount
         rampPerFrame = 1 / (sampleRate * RAMP_SECONDS)
         reset()
-        return hasCenter(channelCount)
     }
 
     /** 跳转、换流之后不用渐变。 */
@@ -98,7 +97,9 @@ internal class DialogueBoostAudioProcessor : Pcm16AudioProcessor() {
             booster.level = value
         }
 
-    override fun configure(sampleRate: Int, channelCount: Int): Boolean = booster.configure(sampleRate, channelCount)
+    override fun supports(channelCount: Int): Boolean = DialogueBooster.hasCenter(channelCount)
+
+    override fun configure(sampleRate: Int, channelCount: Int) = booster.configure(sampleRate, channelCount)
 
     override fun process(samples: ShortArray, length: Int) = booster.process(samples, length)
 

@@ -142,10 +142,9 @@ internal class NightModeAudioProcessor : Pcm16AudioProcessor() {
             compressor.enabled = value
         }
 
-    override fun configure(sampleRate: Int, channelCount: Int): Boolean {
-        compressor.configure(sampleRate, channelCount)
-        return true
-    }
+    override fun supports(channelCount: Int): Boolean = true
+
+    override fun configure(sampleRate: Int, channelCount: Int) = compressor.configure(sampleRate, channelCount)
 
     override fun process(samples: ShortArray, length: Int) = compressor.process(samples, length)
 

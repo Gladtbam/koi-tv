@@ -17,14 +17,18 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -89,6 +93,7 @@ enum class CardStyle {
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
  * 播放结束、收藏或标记看过以后在后台刷新，让“继续观看”、进度条和收藏跟上。
  */
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
@@ -107,9 +112,14 @@ class HomeViewModel @Inject constructor(
     init {
         refresh()
         viewModelScope.launch {
-            // 在设置里改了布局：回到首页时已经按新的布局排好
+            // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏时不用重新读，连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch
-            homeLayouts.layout(session.key).drop(1).collect { refresh(quiet = true) }
+            homeLayouts.layout(session.key)
+                .map { it.rowOrder to it.hiddenRows }
+                .distinctUntilChanged()
+                .drop(1)
+                .debounce(LAYOUT_SETTLE_MS)
+                .collect { refresh(quiet = true) }
         }
         viewModelScope.launch {
             playbackEvents.userDataChanged.collect { refresh(quiet = true) }
@@ -230,6 +240,8 @@ class HomeViewModel @Inject constructor(
         get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER
 
     private companion object {
+        /** 首页布局停下来这么久没再改，才按新的布局重新读。 */
+        const val LAYOUT_SETTLE_MS = 500L
         const val RESUME_LIMIT = 12
         const val NEXT_UP_LIMIT = 12
         const val FAVORITES_LIMIT = 24

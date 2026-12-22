@@ -71,6 +71,19 @@ class HdrOutputTest {
         assertTrue(support.supports(query))
     }
 
+    @Test
+    fun `解码器明确不接受时记住，不再问`() {
+        var asked = 0
+        val support = ToneMappingSupport(sdkInt = 34) {
+            asked++
+            throw IllegalArgumentException()
+        }
+        assertFalse(support.supports(query))
+        assertFalse(support.supports(query))
+        assertEquals(1, asked)
+        assertEquals(false, support.known(query))
+    }
+
     private val hdr10 = Format.Builder()
         .setSampleMimeType(MimeTypes.VIDEO_H265)
         .setWidth(3840)

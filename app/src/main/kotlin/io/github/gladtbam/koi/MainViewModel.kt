@@ -8,11 +8,16 @@ import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface AuthState {
     /** 还没读完保存的会话。 */
@@ -29,13 +34,18 @@ sealed interface AuthState {
 
 /** 用哪个账号登录决定显示哪组页面：登录、切换账号、退出登录都只改会话，页面跟着切换。 */
 @HiltViewModel
-class MainViewModel @Inject constructor(gate: AccountGate, addresses: ServerAddresses) : ViewModel() {
+class MainViewModel @Inject constructor(gate: AccountGate, private val addresses: ServerAddresses) : ViewModel() {
+
+    private val _connecting = MutableStateFlow(false)
+
+    /** 正在从服务器的几个地址里选能连的，等了 [CONNECTING_HINT_MS] 还没选好。 */
+    val connecting: StateFlow<Boolean> = _connecting.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val authState: StateFlow<AuthState> = gate.state
         .mapLatest { state ->
             // 服务器有几个地址时先选好再进首页，不然首页会用上次的地址去读，在外面打开时要等到超时
-            if (state is AccountGateState.Entered) addresses.prepare(state.account)
+            if (state is AccountGateState.Entered) prepare(state.account)
             when (state) {
                 AccountGateState.SignedOut -> AuthState.LoggedOut
                 AccountGateState.Choosing -> AuthState.ChoosingAccount
@@ -44,4 +54,22 @@ class MainViewModel @Inject constructor(gate: AccountGate, addresses: ServerAddr
         }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AuthState.Loading)
+
+    private suspend fun prepare(account: String) = coroutineScope {
+        val hint = launch {
+            delay(CONNECTING_HINT_MS)
+            _connecting.value = true
+        }
+        try {
+            addresses.prepare(account)
+        } finally {
+            hint.cancel()
+            _connecting.value = false
+        }
+    }
+
+    private companion object {
+        /** 一般很快就选好，等这么久才提示，免得闪一下。 */
+        const val CONNECTING_HINT_MS = 500L
+    }
 }

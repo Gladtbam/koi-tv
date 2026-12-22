@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_connecting">正在连接服务器…</string>
     <string name="nav_search">搜索</string>
     <string name="nav_home">首页</string>
     <string name="nav_settings">设置</string>
