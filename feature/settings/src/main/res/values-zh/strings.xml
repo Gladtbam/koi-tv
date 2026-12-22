@@ -7,6 +7,15 @@
     <string name="settings_add_account">添加账号</string>
     <string name="settings_sign_out">退出当前账号</string>
     <string name="settings_sign_out_confirm">再按一次退出</string>
+    <string name="settings_pin">PIN 锁</string>
+    <string name="settings_pin_detail">打开 Koi 和切换到“%1$s”时需要输入 4 位 PIN</string>
+    <string name="settings_pin_new">为“%1$s”设置 4 位 PIN</string>
+    <string name="settings_pin_repeat">再输入一次</string>
+    <string name="settings_pin_forgot">PIN 只在这台电视上使用。\n忘记时重新登录该账号即可清除。</string>
+    <string name="settings_pin_mismatch">两次输入不一致，请重新设置</string>
+    <string name="settings_ask_account">启动时选择账号</string>
+    <string name="settings_ask_account_detail">打开 Koi 时先选择谁在看</string>
+    <string name="settings_account_locked">需要 PIN</string>
     <string name="settings_signing_out">正在退出…</string>
     <string name="settings_general">通用</string>
     <string name="settings_language">界面语言</string>

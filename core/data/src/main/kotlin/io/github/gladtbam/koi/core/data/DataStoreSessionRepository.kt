@@ -4,8 +4,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.Session
+import java.security.MessageDigest
+import java.security.SecureRandom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
@@ -13,10 +16,12 @@ import kotlinx.serialization.Serializable
  * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
  *
  * 令牌以明文保存，靠的是应用私有目录和关闭备份（见 app 的清单和数据提取规则）。
+ * 账号的 PIN 也在这个文件里，删掉账号时跟着删掉。
  */
 internal class DataStoreSessionRepository(
     private val dataStore: DataStore<StoredSessions>,
-) : SessionRepository {
+) : SessionRepository,
+    AccountStore {
 
     override val activeSession: Flow<Session?> = dataStore.data
         .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
@@ -30,9 +35,10 @@ internal class DataStoreSessionRepository(
         dataStore.updateData { stored ->
             val previous = stored.sessions.firstOrNull { it.key == session.key }
             val saved = if (session.permissions == null) session.copy(permissions = previous?.permissions) else session
-            StoredSessions(
+            stored.copy(
                 sessions = stored.sessions.filterNot { it.key == session.key } + saved,
                 activeKey = session.key,
+                pins = stored.pins - session.key,
             )
         }
     }
@@ -63,8 +69,35 @@ internal class DataStoreSessionRepository(
                 remaining.any { it.key == next } -> next
                 else -> null
             }
-            StoredSessions(sessions = remaining, activeKey = activeKey)
+            stored.copy(sessions = remaining, activeKey = activeKey, pins = stored.pins - key)
         }
+    }
+
+    override val accounts: Flow<StoredAccounts> = dataStore.data
+        .map { stored ->
+            val keys = stored.sessions.map { it.key }
+            StoredAccounts(
+                keys = keys,
+                activeKey = stored.activeKey?.takeIf { it in keys },
+                lock = AccountLockSettings(locked = stored.pins.keys, askOnStart = stored.askOnStart),
+            )
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setPin(key: String, pin: String?) {
+        dataStore.updateData { stored ->
+            when {
+                pin == null -> stored.copy(pins = stored.pins - key)
+                stored.sessions.none { it.key == key } -> stored
+                else -> stored.copy(pins = stored.pins + (key to StoredPin.of(pin)))
+            }
+        }
+    }
+
+    override suspend fun checkPin(key: String, pin: String): Boolean = dataStore.data.first().pins[key]?.matches(pin) == true
+
+    override suspend fun setAskOnStart(enabled: Boolean) {
+        dataStore.updateData { it.copy(askOnStart = enabled) }
     }
 }
 
@@ -72,6 +105,31 @@ internal class DataStoreSessionRepository(
 internal data class StoredSessions(
     val sessions: List<Session> = emptyList(),
     val activeKey: String? = null,
+    /** 会话的 key 对应它的 PIN。 */
+    val pins: Map<String, StoredPin> = emptyMap(),
+    val askOnStart: Boolean = true,
 )
+
+/**
+ * 加盐后的 PIN。四位数字挡不住拿到这个文件的人，何况令牌也在里面；
+ * 不存原文是因为很多人在别处也用同一个 PIN。
+ */
+@Serializable
+internal data class StoredPin(val salt: String, val hash: String) {
+
+    fun matches(pin: String): Boolean = hash(salt, pin) == hash
+
+    companion object {
+        fun of(pin: String): StoredPin {
+            val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }.toHexString()
+            return StoredPin(salt, hash(salt, pin))
+        }
+
+        private fun hash(salt: String, pin: String): String =
+            MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray()).toHexString()
+
+        private const val SALT_BYTES = 16
+    }
+}
 
 internal object StoredSessionsSerializer : Serializer<StoredSessions> by StoredJsonSerializer(StoredSessions.serializer(), StoredSessions(), "会话")

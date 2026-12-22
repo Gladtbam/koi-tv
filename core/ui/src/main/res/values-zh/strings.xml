@@ -28,6 +28,14 @@
     <string name="ui_quality_auto">原画</string>
     <string name="ui_quality_limit">%1$dp · %2$s Mbps</string>
 
+    <!-- 账号 PIN -->
+    <string name="ui_pin_title">输入“%1$s”的 PIN</string>
+    <string name="ui_pin_wrong">PIN 不正确，请重试</string>
+    <string name="ui_pin_delete">删除</string>
+    <plurals name="ui_pin_entered">
+        <item quantity="other">已输入 %1$d 位</item>
+    </plurals>
+
     <!-- 读取失败 -->
     <string name="ui_retry">重试</string>
     <string name="ui_error_unreachable">无法连接服务器。请检查网络，并确认服务器正在运行。</string>

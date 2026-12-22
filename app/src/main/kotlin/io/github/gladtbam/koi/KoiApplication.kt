@@ -5,6 +5,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
@@ -44,6 +45,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var syncPlay: SyncPlay
 
     @Inject
+    lateinit var accountGate: AccountGate
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -66,6 +70,7 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
                 remoteControl.setForeground(visible)
                 syncPlay.setForeground(visible)
                 transcodePermission.setForeground(visible)
+                accountGate.setForeground(visible)
             },
         )
     }

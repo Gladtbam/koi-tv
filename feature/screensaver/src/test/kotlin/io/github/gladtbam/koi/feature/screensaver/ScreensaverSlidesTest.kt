@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.screensaver
 
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -44,8 +45,12 @@ class ScreensaverSlidesTest {
         override suspend fun remove(key: String, next: String?) = error("用不到")
     }
 
+    private class Gate(var open: Boolean = true) : AccountGate by unused<AccountGate>() {
+        override suspend fun isOpen(key: String) = open
+    }
+
     /** 每次取一批时按顺序给出 [batches] 里的下一项，给完后返回空列表。 */
-    private class Library(vararg batches: ServerResult<List<MediaItem>>) : MediaLibraryService by unused() {
+    private class Library(vararg batches: ServerResult<List<MediaItem>>) : MediaLibraryService by unused<MediaLibraryService>() {
         private val pending = ArrayDeque(batches.toList())
         var calls = 0
 
@@ -67,9 +72,25 @@ class ScreensaverSlidesTest {
     private val allLoad: suspend (ItemImage) -> Boolean = { true }
 
     @Test
+    fun `账号有 PIN 而还没输入时只显示时钟，输入后开始放图`() = runTest {
+        val library = Library(batch("a"))
+        val gate = Gate(open = false)
+        val shown = mutableListOf<ScreensaverSlide>()
+        val job = launch { ScreensaverSlides(Sessions(session), gate, library).slides(allLoad).collect { shown += it } }
+        runCurrent()
+        assertNull(shown.single().item)
+        assertEquals(0, library.calls)
+
+        gate.open = true
+        advanceTimeBy(ScreensaverSlides.RETRY_MILLIS + 1)
+        assertEquals("a", shown.last().item?.id)
+        job.cancel()
+    }
+
+    @Test
     fun `按一批里的顺序放，每张显示一阵`() = runTest {
         val library = Library(batch("a", "b", "c"))
-        val slides = ScreensaverSlides(Sessions(session), library)
+        val slides = ScreensaverSlides(Sessions(session), Gate(), library)
         val shown = mutableListOf<ScreensaverSlide>()
         val job = launch { slides.slides(allLoad).collect { shown += it } }
 
@@ -88,7 +109,7 @@ class ScreensaverSlidesTest {
     @Test
     fun `下载失败的图和没有背景图的条目跳过`() = runTest {
         val library = Library(ServerResult.Success(listOf(item("a"), item("b", backdrop = false), item("c"), item("d"))))
-        val slides = ScreensaverSlides(Sessions(session), library)
+        val slides = ScreensaverSlides(Sessions(session), Gate(), library)
 
         val shown = slides.slides { image -> "/c/" !in image.url }.take(2).toList()
 
@@ -98,7 +119,7 @@ class ScreensaverSlidesTest {
     @Test
     fun `一批放完再取一批，新一批的第一张正好是刚放过的就跳过`() = runTest {
         val library = Library(batch("a", "b"), batch("b", "c"))
-        val slides = ScreensaverSlides(Sessions(session), library)
+        val slides = ScreensaverSlides(Sessions(session), Gate(), library)
 
         val shown = slides.slides(allLoad).take(3).toList()
 
@@ -110,7 +131,7 @@ class ScreensaverSlidesTest {
     fun `没登录时只显示时钟，登录后开始放图`() = runTest {
         val sessions = Sessions(null)
         val library = Library(batch("a"))
-        val slides = ScreensaverSlides(sessions, library)
+        val slides = ScreensaverSlides(sessions, Gate(), library)
         val shown = mutableListOf<ScreensaverSlide>()
         val job = launch { slides.slides(allLoad).collect { shown += it } }
 
@@ -129,7 +150,7 @@ class ScreensaverSlidesTest {
     @Test
     fun `放过图以后取不到新的，继续显示上一张`() = runTest {
         val library = Library(batch("a"), ServerResult.Failure(ServerError.UNREACHABLE))
-        val slides = ScreensaverSlides(Sessions(session), library)
+        val slides = ScreensaverSlides(Sessions(session), Gate(), library)
         val shown = mutableListOf<ScreensaverSlide>()
         val job = launch { slides.slides(allLoad).collect { shown += it } }
 
@@ -144,7 +165,7 @@ class ScreensaverSlidesTest {
     @Test
     fun `图都下载不了时试几张就停，隔一阵再试`() = runTest {
         val library = Library(batch("a", "b", "c", "d", "e", "f", "g"))
-        val slides = ScreensaverSlides(Sessions(session), library)
+        val slides = ScreensaverSlides(Sessions(session), Gate(), library)
         var attempts = 0
 
         val first = slides.slides { attempts++; false }.take(1).toList()
@@ -154,9 +175,9 @@ class ScreensaverSlidesTest {
     }
 
     private companion object {
-        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
-            MediaLibraryService::class.java.classLoader,
-            arrayOf(MediaLibraryService::class.java),
-        ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
+        inline fun <reified T> unused(): T = Proxy.newProxyInstance(
+            T::class.java.classLoader,
+            arrayOf(T::class.java),
+        ) { _, method, _ -> error("测试里用不到：${method.name}") } as T
     }
 }

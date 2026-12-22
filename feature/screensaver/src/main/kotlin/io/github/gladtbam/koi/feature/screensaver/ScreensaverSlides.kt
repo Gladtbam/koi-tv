@@ -1,15 +1,16 @@
 package io.github.gladtbam.koi.feature.screensaver
 
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerResult
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import javax.inject.Inject
 
 /**
  * 屏保的一页。[item] 为 null 表示还没有图可放（没登录、服务器连不上、媒体库里没有背景图），只显示时钟。
@@ -20,9 +21,11 @@ data class ScreensaverSlide(val item: MediaItem?, val index: Int)
 /**
  * 屏保轮流显示的内容：从当前账号的所有媒体库里随机取一批有背景图的电影和剧集，一张张放，放完再取一批。
  * 每张图先下载好再换上，换的时候不会先黑一下；下载失败的跳过。
+ * 账号有 PIN 而还没输入过时只显示时钟，不在客厅里放出这个账号的内容。
  */
 class ScreensaverSlides @Inject constructor(
     private val sessionRepository: SessionRepository,
+    private val gate: AccountGate,
     private val libraryService: MediaLibraryService,
 ) {
 
@@ -72,7 +75,7 @@ class ScreensaverSlides @Inject constructor(
 
     /** 取一批新的；没登录、出错或一张都没有时返回 false。 */
     private suspend fun refill(queue: ArrayDeque<MediaItem>): Boolean {
-        val session = sessionRepository.activeSession.first() ?: return false
+        val session = sessionRepository.activeSession.first()?.takeIf { gate.isOpen(it.key) } ?: return false
         val items = (libraryService.randomBackdrops(session, BATCH_SIZE) as? ServerResult.Success)?.value
         queue.addAll(items.orEmpty().filter { it.backdrop != null })
         return queue.isNotEmpty()

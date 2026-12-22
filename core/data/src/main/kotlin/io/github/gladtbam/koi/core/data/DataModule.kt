@@ -22,7 +22,7 @@ internal object DataModule {
 
     @Provides
     @Singleton
-    fun sessionRepository(@ApplicationContext context: Context): SessionRepository =
+    internal fun dataStoreSessionRepository(@ApplicationContext context: Context): DataStoreSessionRepository =
         DataStoreSessionRepository(
             DataStoreFactory.create(
                 serializer = StoredSessionsSerializer,
@@ -31,6 +31,15 @@ internal object DataModule {
                 produceFile = { context.dataStoreFile("sessions.json") },
             ),
         )
+
+    @Provides
+    internal fun sessionRepository(repository: DataStoreSessionRepository): SessionRepository = repository
+
+    @Provides
+    internal fun accountStore(repository: DataStoreSessionRepository): AccountStore = repository
+
+    @Provides
+    internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
 
     @Provides
     @Singleton

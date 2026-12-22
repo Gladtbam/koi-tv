@@ -26,7 +26,7 @@ class LoginViewModelTest {
     private val authenticator = FakeServerAuthenticator()
     private val sessions = FakeSessionRepository()
 
-    private fun viewModel() = LoginViewModel(testServer, authenticator, sessions)
+    private fun viewModel() = LoginViewModel(testServer, authenticator, FakeAccountGate(sessions))
 
     @Test
     fun `服务器没开快速连接时提示改用密码`() = runTest {

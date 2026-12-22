@@ -7,6 +7,15 @@
     <string name="settings_add_account">Add account</string>
     <string name="settings_sign_out">Sign out of this account</string>
     <string name="settings_sign_out_confirm">Press again to sign out</string>
+    <string name="settings_pin">PIN lock</string>
+    <string name="settings_pin_detail">Ask for a 4-digit PIN when opening Koi or switching to %1$s</string>
+    <string name="settings_pin_new">Set a 4-digit PIN for %1$s</string>
+    <string name="settings_pin_repeat">Enter it again</string>
+    <string name="settings_pin_forgot">The PIN is only used on this TV.\nIf you forget it, sign in to the account again to remove it.</string>
+    <string name="settings_pin_mismatch">The PINs don\'t match. Please start again.</string>
+    <string name="settings_ask_account">Choose account at startup</string>
+    <string name="settings_ask_account_detail">Ask who\'s watching when Koi opens</string>
+    <string name="settings_account_locked">PIN required</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_general">General</string>
     <string name="settings_language">Language</string>

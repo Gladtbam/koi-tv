@@ -6,7 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
@@ -45,7 +45,7 @@ sealed interface QuickConnectUi {
 class LoginViewModel @AssistedInject constructor(
     @Assisted val server: ServerInfo,
     private val authenticator: ServerAuthenticator,
-    private val sessionRepository: SessionRepository,
+    private val gate: AccountGate,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -106,7 +106,7 @@ class LoginViewModel @AssistedInject constructor(
     private suspend fun complete(session: Session) {
         if (_uiState.value.signedIn) return
         _uiState.update { it.copy(signedIn = true) }
-        sessionRepository.setActive(session)
+        gate.signIn(session)
         _uiState.update { it.copy(savedAccount = session.key) }
         // 另一种方式不用再等了；如果是当前协程自己，保存已经完成，取消没有影响
         quickConnectJob?.cancel()

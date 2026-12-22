@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
@@ -23,7 +24,8 @@ class SettingsViewModelTest {
     private val playbackSettings = FakePlaybackSettingsRepository()
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
-    private fun viewModel(repository: FakeSessionRepository) = SettingsViewModel(repository, authenticator, playbackSettings, NoTelemetry, updates)
+    private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
+        SettingsViewModel(repository, gate, authenticator, playbackSettings, NoTelemetry, updates)
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
@@ -100,6 +102,31 @@ class SettingsViewModelTest {
         val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
         viewModel(repository).switchTo(xiaoming.key)
         assertEquals(xiaoming.key, repository.activeKey)
+    }
+
+    @Test
+    fun `换到有 PIN 的账号要输对`() = runTest {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
+        val viewModel = viewModel(repository, FakeAccountGate(repository, mutableMapOf(xiaoming.key to "1234")))
+        assertEquals(listOf(true, false), viewModel.uiState.value.accounts.map { it.locked })
+        assertFalse(viewModel.unlock(xiaoming.key, "0000"))
+        assertEquals(xiaohong.key, repository.activeKey)
+        assertTrue(viewModel.unlock(xiaoming.key, "1234"))
+        assertEquals(xiaoming.key, repository.activeKey)
+    }
+
+    @Test
+    fun `PIN 只加在当前账号上，去掉时要输对`() = runTest {
+        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
+        val gate = FakeAccountGate(repository)
+        val viewModel = viewModel(repository, gate)
+        viewModel.setPin("1234")
+        assertEquals(mapOf(xiaohong.key to "1234"), gate.pins)
+        assertFalse(viewModel.clearPin("4321"))
+        assertTrue(viewModel.clearPin("1234"))
+        assertFalse(viewModel.uiState.value.activeAccount!!.locked)
+        viewModel.setAskAccountOnStart(false)
+        assertFalse(viewModel.uiState.value.askAccountOnStart)
     }
 
     @Test

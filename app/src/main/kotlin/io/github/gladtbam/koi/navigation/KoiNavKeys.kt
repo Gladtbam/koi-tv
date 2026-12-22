@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
  * 页面的导航键。返回栈会随 Activity 状态保存，所以键都要能序列化。
  */
 
+/** 选谁在看：有多个账号或者账号有 PIN 时，打开 Koi 后返回栈的起点。 */
+@Serializable
+data object AccountChooserKey : NavKey
+
 @Serializable
 data object ServerSelectKey : NavKey
 

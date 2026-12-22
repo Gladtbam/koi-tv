@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
+import io.github.gladtbam.koi.feature.login.AccountChooserScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
@@ -53,6 +54,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
+import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
@@ -79,6 +81,7 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     val root: NavKey? = when (val state = authState) {
         AuthState.Loading -> null
         AuthState.LoggedOut -> ServerSelectKey
+        AuthState.ChoosingAccount -> AccountChooserKey
         is AuthState.LoggedIn -> HomeKey(state.account)
     }
     if (root == null) {
@@ -206,6 +209,9 @@ private fun KoiNavigation(root: NavKey) {
         transitionSpec = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
         popTransitionSpec = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
         entryProvider = entryProvider {
+            entry<AccountChooserKey> {
+                AccountChooserScreen(onAddAccount = { backStack.add(ServerSelectKey) })
+            }
             entry<ServerSelectKey> {
                 ServerSelectScreen(onServerConnected = { server -> backStack.add(LoginKey(server)) })
             }
@@ -302,6 +308,7 @@ private fun KoiNavigation(root: NavKey) {
     StartupPrompt(
         onOpenPrivacyPolicy = { backStack.add(LegalDocumentKey(LegalDocument.PRIVACY)) },
         onOpenTerms = { backStack.add(LegalDocumentKey(LegalDocument.TERMS)) },
-        suppressed = backStack.lastOrNull() is LegalDocumentKey,
+        // 选好账号之前也不显示，两边会抢焦点
+        suppressed = backStack.lastOrNull().let { it is LegalDocumentKey || it is AccountChooserKey },
     )
 }

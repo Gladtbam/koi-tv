@@ -56,6 +56,7 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -101,6 +102,14 @@ fun SettingsScreen(
             onCancel = viewModel::cancelUpdate,
             onReinstall = viewModel::reinstallUpdate,
             onSkip = viewModel::skipUpdate,
+        )
+    }
+    val accountLockActions = remember(viewModel) {
+        AccountLockActions(
+            onUnlock = viewModel::unlock,
+            onSetPin = viewModel::setPin,
+            onClearPin = viewModel::clearPin,
+            onAskOnStartChange = viewModel::setAskAccountOnStart,
         )
     }
     val context = LocalContext.current
@@ -150,6 +159,7 @@ fun SettingsScreen(
         onOpenLegalDocument = onOpenLegalDocument,
         update = updateState,
         updateActions = updateActions,
+        accountLockActions = accountLockActions,
         modifier = modifier,
     )
 }
@@ -184,10 +194,12 @@ internal fun SettingsContent(
     modifier: Modifier = Modifier,
     update: UpdateSettingsState = UpdateSettingsState(),
     updateActions: UpdateActions = UpdateActions(),
+    accountLockActions: AccountLockActions = AccountLockActions(),
 ) {
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
     val focusMemory = rememberFocusMemory()
     var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
+    var unlocking by remember { mutableStateOf<AccountItem?>(null) }
     var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
     RestoreFocusEffect(focusMemory, uiState.activeAccount?.key)
     // 换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行，主题只能从这里换
@@ -216,7 +228,13 @@ internal fun SettingsContent(
             items(uiState.accounts, key = { it.key }) { account ->
                 AccountRow(
                     account = account,
-                    onClick = { if (!account.isActive) onSwitchAccount(account.key) },
+                    onClick = {
+                        when {
+                            account.isActive -> Unit
+                            account.locked -> unlocking = account
+                            else -> onSwitchAccount(account.key)
+                        }
+                    },
                     modifier = Modifier.restorableFocus(focusMemory, key = account.key, isDefault = account.isActive),
                 )
             }
@@ -228,6 +246,24 @@ internal fun SettingsContent(
                     onAddAccount = onAddAccount,
                     onSignOut = onSignOut,
                 )
+            }
+            uiState.activeAccount?.let { account ->
+                item {
+                    PinLockRow(
+                        account = account,
+                        actions = accountLockActions,
+                        modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
+                    )
+                }
+            }
+            if (uiState.accounts.size > 1) {
+                item {
+                    AskAccountRow(
+                        enabled = uiState.askAccountOnStart,
+                        onChange = accountLockActions.onAskOnStartChange,
+                        modifier = Modifier.restorableFocus(focusMemory, key = "askOnStart"),
+                    )
+                }
             }
             item { SectionTitle(stringResource(R.string.settings_general)) }
             item {
@@ -521,6 +557,13 @@ internal fun SettingsContent(
             }
         }
     }
+    unlocking?.let { account ->
+        EnterPinDialog(
+            userName = account.userName,
+            onPin = { pin -> accountLockActions.onUnlock(account.key, pin).also { if (it) unlocking = null } },
+            onDismiss = { unlocking = null },
+        )
+    }
     SettingsUpdateDialog(
         state = update,
         actions = updateActions,
@@ -614,10 +657,14 @@ private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modi
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = if (account.isActive) {
-            { Text(stringResource(R.string.settings_account_current)) }
-        } else {
-            null
+        trailingContent = when {
+            account.isActive -> {
+                { Text(stringResource(R.string.settings_account_current)) }
+            }
+            account.locked -> {
+                { KoiIcon(icon = KoiIcons.Lock, contentDescription = stringResource(R.string.settings_account_locked)) }
+            }
+            else -> null
         },
     )
 }

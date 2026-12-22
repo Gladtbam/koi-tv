@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -36,12 +37,16 @@ data class AccountItem(
     val serverType: ServerType,
     val serverVersion: String,
     val isActive: Boolean,
+    /** 设了 PIN，换过去要输入。 */
+    val locked: Boolean = false,
 )
 
 data class SettingsUiState(
     /** 按登录的先后，当前账号也在里面。 */
     val accounts: List<AccountItem> = emptyList(),
     val signingOut: Boolean = false,
+    /** 有多个账号时，打开 Koi 先选谁在看。 */
+    val askAccountOnStart: Boolean = true,
     /** 开始播放前按片源帧率切换屏幕刷新率。 */
     val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
     /** 剧集播完后马上播下一集。 */
@@ -75,6 +80,7 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
+    private val gate: AccountGate,
     private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
     private val telemetry: Telemetry,
@@ -88,8 +94,8 @@ class SettingsViewModel @Inject constructor(
         sessionRepository.activeSession,
         signingOut,
         playbackSettings.settings,
-        telemetry.consent,
-    ) { sessions, active, signingOut, settings, consent ->
+        combine(telemetry.consent, gate.settings, ::Pair),
+    ) { sessions, active, signingOut, settings, (consent, lock) ->
         SettingsUiState(
             accounts = sessions.map { session ->
                 AccountItem(
@@ -100,9 +106,11 @@ class SettingsViewModel @Inject constructor(
                     serverType = session.server.type,
                     serverVersion = session.server.version,
                     isActive = session.key == active?.key,
+                    locked = session.key in lock.locked,
                 )
             },
             signingOut = signingOut,
+            askAccountOnStart = lock.askOnStart,
             autoFrameRate = settings.autoFrameRate,
             autoPlayNext = settings.autoPlayNext,
             nightMode = settings.nightMode,
@@ -192,12 +200,28 @@ class SettingsViewModel @Inject constructor(
 
     fun switchTo(key: String) {
         if (signingOut.value) return
-        viewModelScope.launch { sessionRepository.switchTo(key) }
+        viewModelScope.launch { gate.enter(key) }
+    }
+
+    /** 换到有 PIN 的账号；[pin] 不对时返回 false。 */
+    suspend fun unlock(key: String, pin: String): Boolean = !signingOut.value && gate.enter(key, pin)
+
+    /** 给当前账号设 PIN。 */
+    fun setPin(pin: String) {
+        viewModelScope.launch { sessionRepository.activeSession.first()?.let { gate.setPin(it.key, pin) } }
+    }
+
+    /** 去掉当前账号的 PIN；[pin] 不对时返回 false。 */
+    suspend fun clearPin(pin: String): Boolean =
+        sessionRepository.activeSession.first()?.let { gate.clearPin(it.key, pin) } ?: true
+
+    fun setAskAccountOnStart(enabled: Boolean) {
+        viewModelScope.launch { gate.setAskOnStart(enabled) }
     }
 
     /**
      * 退出当前账号：先让服务器作废令牌，再删掉本地会话。
-     * 还有别的账号时改用最近登录的那个，没有就回到登录流程。
+     * 还有别的账号时改用最近登录的那个（有 PIN 时先回到选账号），没有就回到登录流程。
      */
     fun signOut() {
         if (signingOut.value) return
@@ -207,7 +231,7 @@ class SettingsViewModel @Inject constructor(
             // 服务器连不上也照样退出，logout 自己有超时
             authenticator.logout(current)
             val next = sessionRepository.sessions.first().lastOrNull { it.key != current.key }
-            sessionRepository.remove(current.key, next = next?.key)
+            gate.leave(current.key, next = next?.key)
         }
     }
 }

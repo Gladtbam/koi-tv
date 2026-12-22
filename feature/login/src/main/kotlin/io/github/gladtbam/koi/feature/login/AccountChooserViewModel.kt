@@ -1,0 +1,56 @@
+package io.github.gladtbam.koi.feature.login
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.SessionRepository
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** 选账号页上的一个账号。 */
+data class ChooserAccount(
+    val key: String,
+    val userName: String,
+    val serverName: String,
+    /** 要输入 PIN 才能进。 */
+    val locked: Boolean,
+    /** 上次用的就是它。 */
+    val lastUsed: Boolean,
+)
+
+/** 打开 Koi 时选谁在看。选好后应用自己换到首页，这里只管通过关口。 */
+@HiltViewModel
+class AccountChooserViewModel @Inject constructor(
+    sessionRepository: SessionRepository,
+    private val gate: AccountGate,
+) : ViewModel() {
+
+    /** null 表示还没读到。 */
+    val accounts: StateFlow<List<ChooserAccount>?> = combine(
+        sessionRepository.sessions,
+        sessionRepository.activeSession,
+        gate.settings,
+    ) { sessions, active, lock ->
+        sessions.map {
+            ChooserAccount(
+                key = it.key,
+                userName = it.userName,
+                serverName = it.server.name,
+                locked = it.key in lock.locked,
+                lastUsed = it.key == active?.key,
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun enter(key: String) {
+        viewModelScope.launch { gate.enter(key) }
+    }
+
+    /** 用 [pin] 进入会话 [key]；不对时返回 false。 */
+    suspend fun enter(key: String, pin: String): Boolean = gate.enter(key, pin)
+}

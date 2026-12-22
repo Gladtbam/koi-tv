@@ -1,5 +1,8 @@
 package io.github.gladtbam.koi.feature.settings
 
+import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.AccountGateState
+import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteAction
@@ -223,4 +226,41 @@ class MainDispatcherRule(
 ) : TestWatcher() {
     override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
     override fun finished(description: Description) = Dispatchers.resetMain()
+}
+
+/** 换账号直接改 [sessions]；[pins] 里有的账号要用对应的 PIN。 */
+class FakeAccountGate(private val sessions: SessionRepository, val pins: MutableMap<String, String> = mutableMapOf()) : AccountGate {
+    private val lock = MutableStateFlow(AccountLockSettings(locked = pins.keys.toSet()))
+    override val settings: Flow<AccountLockSettings> = lock
+    override val state: Flow<AccountGateState> get() = error("测试里用不到")
+
+    override suspend fun signIn(session: Session) = sessions.setActive(session)
+
+    override suspend fun enter(key: String, pin: String?): Boolean {
+        if (pins[key] != null && pins[key] != pin) return false
+        sessions.switchTo(key)
+        return true
+    }
+
+    override suspend fun leave(key: String, next: String?) = sessions.remove(key, next)
+
+    override suspend fun isOpen(key: String) = key !in pins
+
+    override suspend fun setPin(key: String, pin: String) {
+        pins[key] = pin
+        lock.value = lock.value.copy(locked = pins.keys.toSet())
+    }
+
+    override suspend fun clearPin(key: String, pin: String): Boolean {
+        if (pins[key] != pin) return false
+        pins -= key
+        lock.value = lock.value.copy(locked = pins.keys.toSet())
+        return true
+    }
+
+    override suspend fun setAskOnStart(enabled: Boolean) {
+        lock.value = lock.value.copy(askOnStart = enabled)
+    }
+
+    override fun setForeground(visible: Boolean) = Unit
 }

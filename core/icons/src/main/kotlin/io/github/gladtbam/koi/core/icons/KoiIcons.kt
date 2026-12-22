@@ -26,6 +26,7 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     PlayArrow(R.drawable.ic_play_arrow, R.drawable.ic_play_arrow_filled),
     Pause(R.drawable.ic_pause, R.drawable.ic_pause_filled),
     Stop(R.drawable.ic_stop, R.drawable.ic_stop_filled),
+    Lock(R.drawable.ic_lock, R.drawable.ic_lock_filled),
     AspectRatio(R.drawable.ic_aspect_ratio, R.drawable.ic_aspect_ratio_filled),
     Speed(R.drawable.ic_speed, R.drawable.ic_speed_filled),
     Bedtime(R.drawable.ic_bedtime, R.drawable.ic_bedtime_filled),

@@ -28,6 +28,15 @@
     <string name="ui_quality_auto">Original</string>
     <string name="ui_quality_limit">%1$dp · %2$s Mbps</string>
 
+    <!-- Account PIN -->
+    <string name="ui_pin_title">Enter the PIN for %1$s</string>
+    <string name="ui_pin_wrong">Wrong PIN. Try again.</string>
+    <string name="ui_pin_delete">Delete</string>
+    <plurals name="ui_pin_entered">
+        <item quantity="one">%1$d digit entered</item>
+        <item quantity="other">%1$d digits entered</item>
+    </plurals>
+
     <!-- Loading errors -->
     <string name="ui_retry">Retry</string>
     <string name="ui_error_unreachable">Can\'t reach the server. Check the network, or make sure the server is still running.</string>
