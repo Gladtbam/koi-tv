@@ -70,6 +70,8 @@ sealed interface PlayerUiState {
         val playbackSpeed: Float = 1f,
         /** 画面怎么放进屏幕，按剧记住。 */
         val pictureSize: PictureSize = PictureSize.ORIGINAL,
+        /** 音量提高几分贝，0 是原来的音量。这部剧各集都用它。 */
+        val volumeBoostDb: Int = 0,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */

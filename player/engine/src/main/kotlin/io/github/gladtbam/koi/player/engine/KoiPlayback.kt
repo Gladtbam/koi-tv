@@ -31,6 +31,7 @@ class KoiPlayback internal constructor(
     private val speedControl: PlaybackSpeedControl,
     private val dialogueBoostProcessor: DialogueBoostAudioProcessor,
     private val nightModeProcessor: NightModeAudioProcessor,
+    private val volumeBoostProcessor: VolumeBoostAudioProcessor,
     private val audioDelay: AudioDelay,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
@@ -157,6 +158,16 @@ class KoiPlayback internal constructor(
         get() = dialogueBoostProcessor.level
         set(value) {
             dialogueBoostProcessor.level = value
+        }
+
+    /**
+     * 音量提高几分贝，0 是原来的音量。提高后的峰值会压住，不破音；几十毫秒内渐变过去。
+     * 只对本机解码的音频有效，直通给功放的杜比、DTS 不受影响。
+     */
+    var volumeBoostDb: Int
+        get() = volumeBoostProcessor.boostDb
+        set(value) {
+            volumeBoostProcessor.boostDb = value
         }
 
     /**

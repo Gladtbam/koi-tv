@@ -178,15 +178,17 @@ internal fun SubtitlePanel(
     }
 }
 
-/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音画同步、对白增强和夜间模式，对所有视频都生效。 */
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音量增强（按剧记住），和对所有视频都生效的音画同步、对白增强、夜间模式。 */
 @Composable
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
+    onStepVolumeBoost: (Int) -> Unit,
+    onResetVolumeBoost: () -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
-    /** 当前音轨直通给功放，对白增强和夜间模式对它不起作用。 */
+    /** 当前音轨直通给功放，音量增强、对白增强和夜间模式对它不起作用。 */
     passthrough: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -223,6 +225,25 @@ internal fun AudioPanel(
                 value = stringResource(R.string.player_delay_value, formatAudioDelay(state.audioDelayMillis)),
                 onAdjust = { direction, _ -> onAudioDelayChange { it + direction * AUDIO_DELAY_STEP_MS } },
                 onReset = { onAudioDelayChange { 0 } },
+            )
+        }
+        item(key = "volume-boost") {
+            AdjustItem(
+                title = stringResource(R.string.player_volume_boost),
+                hint = stringResource(
+                    when {
+                        passthrough -> R.string.player_volume_boost_passthrough
+                        state.volumeBoostDb == 0 -> R.string.player_volume_boost_hint
+                        else -> R.string.player_volume_boost_hint_reset
+                    },
+                ),
+                value = if (state.volumeBoostDb == 0) {
+                    stringResource(R.string.player_volume_boost_off)
+                } else {
+                    stringResource(R.string.player_volume_boost_value, state.volumeBoostDb)
+                },
+                onAdjust = { direction, _ -> onStepVolumeBoost(direction) },
+                onReset = onResetVolumeBoost,
             )
         }
         // 立体声没有单独的对白声道，用不上

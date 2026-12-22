@@ -71,6 +71,7 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
+import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
@@ -205,6 +206,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 画面比例，按剧记住，换集时重新读。 */
     private var pictureSize = PictureSize.ORIGINAL
+
+    /** 音量增强的分贝数，按剧记住，见 [setVolumeBoost]。 */
+    private var volumeBoostDb = 0
 
     /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
     private var nightMode = false
@@ -745,6 +749,19 @@ class PlayerViewModel @AssistedInject constructor(
         applicationScope.launch { playbackMemory.rememberPictureSize(session, group, size) }
     }
 
+    /** 音量调高或调低几档，马上生效，这部剧以后都用它。 */
+    fun stepVolumeBoost(steps: Int) = setVolumeBoost(VolumeBoost.stepped(volumeBoostDb, steps))
+
+    fun setVolumeBoost(db: Int) {
+        if (db == volumeBoostDb) return
+        volumeBoostDb = db
+        _playback.value?.volumeBoostDb = db
+        updateReady { it.copy(volumeBoostDb = db) }
+        val session = session ?: return
+        val group = preferenceGroup ?: return
+        applicationScope.launch { playbackMemory.rememberVolumeBoost(session, group, db) }
+    }
+
     /** 用户选的音轨按剧记下。服务器默认给的不记，见 [PlaybackMemoryRepository]。 */
     private fun rememberAudio(index: Int) {
         val session = session ?: return
@@ -1112,7 +1129,10 @@ class PlayerViewModel @AssistedInject constructor(
         substituteRules = fontRules.rules.first()
         val group = detail.item.trackPreferenceGroup
         // 换集时画面比例不用重新读：刚选的可能还没存完
-        if (group != preferenceGroup) pictureSize = playbackMemory.pictureSize(session, group)
+        if (group != preferenceGroup) {
+            pictureSize = playbackMemory.pictureSize(session, group)
+            volumeBoostDb = playbackMemory.volumeBoostDb(session, group)
+        }
         preferenceGroup = group
         // 没指定的轨道依次按：为这部剧选过的（刚选的要等存好）、设置里的首选语言、服务器的默认选择
         rememberJob?.join()
@@ -1194,6 +1214,7 @@ class PlayerViewModel @AssistedInject constructor(
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
             pictureSize = pictureSize,
+            volumeBoostDb = volumeBoostDb,
             nightMode = nightMode,
             dialogueBoost = dialogueBoost,
             subtitleLook = subtitleLook,
@@ -1512,6 +1533,7 @@ class PlayerViewModel @AssistedInject constructor(
         playback.playbackSpeed = playbackSpeed
         playback.nightMode = nightMode
         playback.dialogueBoost = dialogueBoost
+        playback.volumeBoostDb = volumeBoostDb
         playback.subtitleLook = subtitleLook
         playback.audioDelayMillis = audioDelayMillis ?: 0
         playback.secondarySubtitlePosition = secondaryPosition

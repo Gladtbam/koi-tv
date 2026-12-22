@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.VolumeBoost
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
@@ -31,6 +32,12 @@ interface PlaybackMemoryRepository {
     /** 记下画面比例；选回原比例就删掉这条。 */
     suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize)
 
+    /** [group] 上调过的音量增强（分贝，见 [VolumeBoost]），没调过是 0。 */
+    suspend fun volumeBoostDb(session: Session, group: String): Int
+
+    /** 记下音量增强；调回 0 就删掉这条。 */
+    suspend fun rememberVolumeBoost(session: Session, group: String, db: Int)
+
     /** 这个文件（[itemId] 的 [versionId] 版本）调过的字幕延迟，没调过是 0。 */
     suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long
 
@@ -46,6 +53,8 @@ internal data class PlaybackMemory(
     val subtitleDelays: Map<String, RememberedDelay> = emptyMap(),
     /** 键和 [tracks] 一样。 */
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
+    /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
+    val volumeBoosts: Map<String, RememberedVolumeBoost> = emptyMap(),
 )
 
 @Serializable
@@ -57,6 +66,9 @@ internal data class RememberedPictureSize(
     val size: PictureSize = PictureSize.ORIGINAL,
     val updatedAt: Long,
 )
+
+@Serializable
+internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
@@ -92,6 +104,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.pictureSizes + (key to RememberedPictureSize(size, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(pictureSizes = sizes)
+        }
+    }
+
+    override suspend fun volumeBoostDb(session: Session, group: String): Int =
+        VolumeBoost.stepped(dataStore.data.first().volumeBoosts[trackKey(session, group)]?.db ?: 0, steps = 0)
+
+    override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val boosts = if (db == 0) {
+                memory.volumeBoosts - key
+            } else {
+                (memory.volumeBoosts + (key to RememberedVolumeBoost(db, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(volumeBoosts = boosts)
         }
     }
 

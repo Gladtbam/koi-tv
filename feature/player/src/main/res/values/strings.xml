@@ -66,6 +66,12 @@
     <string name="player_audio_sync">Audio sync</string>
     <string name="player_audio_sync_hint">Left if sound lags, right if it leads</string>
     <string name="player_audio_sync_hint_reset">Applies to all videos. OK to reset</string>
+    <string name="player_volume_boost">Volume boost</string>
+    <string name="player_volume_boost_hint">Right to raise when the sound is too quiet</string>
+    <string name="player_volume_boost_hint_reset">Applies to this title. OK to reset</string>
+    <string name="player_volume_boost_passthrough">No effect: this track goes straight to the receiver</string>
+    <string name="player_volume_boost_off">Off</string>
+    <string name="player_volume_boost_value">+%1$d dB</string>
     <string name="player_dialogue_boost">Dialogue boost</string>
     <string name="player_dialogue_boost_hint">Left or right to adjust the center channel</string>
     <string name="player_dialogue_boost_passthrough">No effect: this track goes straight to the receiver</string>

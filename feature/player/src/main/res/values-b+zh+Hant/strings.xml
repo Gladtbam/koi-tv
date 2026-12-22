@@ -66,6 +66,12 @@
     <string name="player_audio_sync">影音同步</string>
     <string name="player_audio_sync_hint">聲音比畫面慢按左鍵，比畫面快按右鍵</string>
     <string name="player_audio_sync_hint_reset">對所有影片生效，按確定鍵恢復</string>
+    <string name="player_volume_boost">音量增強</string>
+    <string name="player_volume_boost_hint">聲音偏小時按右鍵提高</string>
+    <string name="player_volume_boost_hint_reset">這部作品以後都用它，按確定鍵恢復</string>
+    <string name="player_volume_boost_passthrough">這條音軌直接交給擴大機，音量增強不起作用</string>
+    <string name="player_volume_boost_off">關閉</string>
+    <string name="player_volume_boost_value">+%1$d dB</string>
     <string name="player_dialogue_boost">對白增強</string>
     <string name="player_dialogue_boost_hint">按左右鍵調整，抬高中置聲道的人聲</string>
     <string name="player_dialogue_boost_passthrough">這條音軌直接交給擴大機，對白增強不起作用</string>

@@ -191,6 +191,7 @@ class KoiPlayerFactory(
         val speedControl = PlaybackSpeedControl(trackSelector)
         val dialogueBoost = DialogueBoostAudioProcessor()
         val nightMode = NightModeAudioProcessor()
+        val volumeBoost = VolumeBoostAudioProcessor()
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
 
@@ -203,6 +204,7 @@ class KoiPlayerFactory(
             passthroughAllowed = { speedControl.passthroughAllowed },
             dialogueBoost = dialogueBoost,
             nightMode = nightMode,
+            volumeBoost = volumeBoost,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
@@ -301,6 +303,7 @@ class KoiPlayerFactory(
             speedControl = speedControl,
             dialogueBoostProcessor = dialogueBoost,
             nightModeProcessor = nightMode,
+            volumeBoostProcessor = volumeBoost,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
             displayHdr = displayHdr,

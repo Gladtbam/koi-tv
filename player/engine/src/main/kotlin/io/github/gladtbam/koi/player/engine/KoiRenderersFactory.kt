@@ -44,6 +44,7 @@ internal class KoiRenderersFactory(
     private val passthroughAllowed: () -> Boolean = { true },
     private val dialogueBoost: DialogueBoostAudioProcessor,
     private val nightMode: NightModeAudioProcessor,
+    private val volumeBoost: VolumeBoostAudioProcessor,
     private val audioDelay: AudioDelay = AudioDelay(),
     private val hdrConverter: HdrConverter,
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
@@ -92,7 +93,7 @@ internal class KoiRenderersFactory(
         DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-            .setAudioProcessors(arrayOf(dialogueBoost, nightMode))
+            .setAudioProcessors(arrayOf(dialogueBoost, nightMode, volumeBoost))
             .build(),
         audioDelay,
     )

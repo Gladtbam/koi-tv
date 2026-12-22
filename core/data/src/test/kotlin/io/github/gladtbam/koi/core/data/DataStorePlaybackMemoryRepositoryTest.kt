@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -16,7 +17,6 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class DataStorePlaybackMemoryRepositoryTest {
 
@@ -94,6 +94,20 @@ class DataStorePlaybackMemoryRepositoryTest {
         repository.rememberSubtitleDelay(session(), "item", "v", 0)
         assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))
         assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun volumeBoostIsRememberedPerSeriesUntilSetBackToZero() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        assertEquals(0, repository.volumeBoostDb(session(), "series"))
+        repository.rememberVolumeBoost(session(), "series", 6)
+        assertEquals(6, repository.volumeBoostDb(session(), "series"))
+        assertEquals(0, repository.volumeBoostDb(session(), "other"))
+        assertEquals(0, repository.volumeBoostDb(session(user = "u2"), "series"))
+        repository.rememberVolumeBoost(session(), "series", 0)
+        assertEquals(0, repository.volumeBoostDb(session(), "series"))
         job.cancelAndJoin()
     }
 
