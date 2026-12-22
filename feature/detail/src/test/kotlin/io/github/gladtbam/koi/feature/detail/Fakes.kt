@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -116,6 +117,9 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = error("详情页用不到")
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
+    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
+        error("详情页用不到")
+
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("详情页用不到")

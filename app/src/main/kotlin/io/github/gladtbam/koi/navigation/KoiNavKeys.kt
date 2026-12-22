@@ -84,3 +84,7 @@ data class LibraryKey(
     val landscape: Boolean = false,
     val topLevel: Boolean = false,
 ) : NavKey
+
+/** 播出日历：剧集库 [libraryId] 里接下来播出的单集。 */
+@Serializable
+data class UpcomingKey(val libraryId: String, val libraryName: String) : NavKey

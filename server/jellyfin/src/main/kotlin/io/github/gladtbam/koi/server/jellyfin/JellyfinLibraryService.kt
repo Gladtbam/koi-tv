@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -324,6 +325,22 @@ internal class JellyfinLibraryService @Inject constructor(
                 listOf(played, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
             }
         }
+
+    override suspend fun upcomingEpisodes(
+        session: Session,
+        libraryId: String,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val result = api.showApi.getUpcomingEpisodes(
+            userId = session.userUuid,
+            parentId = UUID.fromString(libraryId),
+            limit = limit,
+            enableUserData = true,
+            enableImageTypes = CARD_IMAGE_TYPES,
+            imageTypeLimit = 1,
+        ).content
+        ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
+    }
 
     override suspend fun latestItems(
         session: Session,

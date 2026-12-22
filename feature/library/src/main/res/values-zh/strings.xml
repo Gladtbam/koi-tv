@@ -43,4 +43,9 @@
     <string name="library_empty">暂无内容。</string>
     <string name="library_load_more_failed">后续内容加载失败。</string>
     <string name="library_load_earlier_failed">前面的内容加载失败。</string>
+    <string name="library_upcoming">播出日历</string>
+    <string name="library_upcoming_today">今天</string>
+    <string name="library_upcoming_tomorrow">明天</string>
+    <string name="library_upcoming_available">已入库</string>
+    <string name="library_upcoming_empty">接下来一个月没有即将播出的单集。</string>
 </resources>

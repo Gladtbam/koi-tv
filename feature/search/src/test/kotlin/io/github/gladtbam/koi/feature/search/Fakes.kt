@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -109,6 +110,9 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     /** 搜过的词，按顺序，每个词只记一次。 */
     val searchedQueries: List<String> get() = requests.map { it.first }.distinct()
+
+    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
+        error("搜索页用不到")
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("搜索页用不到")
 

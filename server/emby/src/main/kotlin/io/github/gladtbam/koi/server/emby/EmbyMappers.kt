@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
@@ -84,6 +85,12 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         thumb = thumbImage(baseUrl),
         backdrop = backdropImage(baseUrl),
     )
+}
+
+/** 没有首播日期的排不进日历，返回 null。 */
+internal fun BaseItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
+    val airDate = calendarDate(premiereDate) ?: return null
+    return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = !isVirtual)
 }
 
 /** [thumbnails] 是服务器生成的拖动预览缩略图，没有时为 null。 */

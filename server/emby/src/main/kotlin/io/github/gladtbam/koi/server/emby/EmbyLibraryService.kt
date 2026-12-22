@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -256,6 +257,24 @@ internal class EmbyLibraryService @Inject constructor(
             BrowseSort.LAST_PLAYED -> if (series) "SeriesDatePlayed" else "DatePlayed"
         }
         return "$field,SortName" to "Descending,Ascending"
+    }
+
+    override suspend fun upcomingEpisodes(
+        session: Session,
+        libraryId: String,
+        limit: Int,
+    ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        val result = items(
+            session,
+            "/Shows/Upcoming",
+            CARD_QUERY + mapOf(
+                "UserId" to session.userId,
+                "ParentId" to libraryId,
+                "Limit" to limit,
+                "Fields" to "ProductionYear,PremiereDate",
+            ),
+        )
+        ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
     }
 
     override suspend fun latestItems(

@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,6 +82,7 @@ class FakeMediaLibraryService : MediaLibraryService {
     val nameRequests = mutableListOf<Pair<BrowseSort, BrowseFilter>>()
 
     var options = FilterOptions()
+    var upcoming: ServerResult<List<UpcomingEpisode>> = ServerResult.Success(emptyList())
     val optionFailures = ArrayDeque<ServerError>()
     var optionRequests = 0
 
@@ -119,6 +121,9 @@ class FakeMediaLibraryService : MediaLibraryService {
         optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(options)
     }
+
+    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
+        upcoming
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")
 

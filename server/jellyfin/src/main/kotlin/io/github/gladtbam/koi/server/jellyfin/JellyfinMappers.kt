@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
@@ -33,6 +34,7 @@ import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.ChapterInfo
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -75,6 +77,12 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         thumb = thumbImage(baseUrl),
         backdrop = backdropImage(baseUrl),
     )
+}
+
+/** 没有首播日期的排不进日历，返回 null。 */
+internal fun BaseItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
+    val airDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate() ?: return null
+    return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = locationType != LocationType.VIRTUAL)
 }
 
 internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(

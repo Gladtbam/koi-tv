@@ -44,4 +44,9 @@
     <string name="library_empty">Nothing here yet.</string>
     <string name="library_load_more_failed">Couldn\'t load more items.</string>
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
+    <string name="library_upcoming">Upcoming</string>
+    <string name="library_upcoming_today">Today</string>
+    <string name="library_upcoming_tomorrow">Tomorrow</string>
+    <string name="library_upcoming_available">In library</string>
+    <string name="library_upcoming_empty">No episodes air in the next month.</string>
 </resources>

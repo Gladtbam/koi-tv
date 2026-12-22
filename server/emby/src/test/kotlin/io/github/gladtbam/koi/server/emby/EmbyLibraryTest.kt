@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
@@ -46,6 +47,7 @@ class EmbyLibraryTest {
                     val body = when (url.encodedPath.substringAfterLast('/')) {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
+                        "Upcoming" -> UPCOMING
                         else -> ITEMS
                     }
                     Response.Builder()
@@ -122,7 +124,22 @@ class EmbyLibraryTest {
         assertTrue(service.filterOptions(session, "lib", BrowseKind.MOVIES) is ServerResult.Failure)
     }
 
+    @Test
+    fun `播出日历按首播日期排，没有日期的不要，还没有文件的打不开`() = runBlocking {
+        val episodes = (service.upcomingEpisodes(session, "lib", limit = 50) as ServerResult.Success).value
+
+        assertEquals(listOf("e1", "e2"), episodes.map { it.item.id })
+        assertEquals(listOf(LocalDate.of(2026, 12, 28), LocalDate.of(2027, 1, 10)), episodes.map { it.airDate })
+        assertEquals(listOf(true, false), episodes.map { it.available })
+        assertEquals("lib", requests.single().queryParameter("ParentId"))
+    }
+
     private companion object {
+        const val UPCOMING = """{"Items":[""" +
+            """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
+            """{"Id":"e3","Name":"TBA","Type":"Episode","LocationType":"Virtual"},""" +
+            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","PremiereDate":"2026-12-27T16:00:00.0000000Z"}]}"""
+
         const val ITEMS = """{"Items":[{"Id":"m1","Name":"某部电影","Type":"Movie","ProductionYear":2019,""" +
             """"BackdropImageTags":["b1"],"ImageTags":{"Primary":"p1"}}],"TotalRecordCount":1}"""
     }

@@ -38,6 +38,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -161,6 +162,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
         of(session).filterOptions(session, parentId, kind)
+
+    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
+        of(session).upcomingEpisodes(session, libraryId, limit)
 
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         of(session).latestItems(session, library, limit)

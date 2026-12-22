@@ -98,6 +98,7 @@ private const val MAX_SUMMARY_PARTS = 2
 @Stable
 internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
+    val onOpenUpcoming: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectFilter: (BrowseFilter) -> Unit,
     val onFilterPanelOpened: () -> Unit,
@@ -111,7 +112,7 @@ internal class LibraryActions(
 )
 
 /**
- * 媒体库页。顶部是标题、数量、排序和筛选，下面是卡片网格，按名称排序时右边有字母跳转栏；
+ * 媒体库页。顶部是标题、数量、排序和筛选（剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
  * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。
@@ -123,15 +124,17 @@ fun LibraryScreen(
     title: String,
     landscape: Boolean,
     onItemClick: (MediaItem) -> Unit,
+    onOpenUpcoming: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
         creationCallback = { factory -> factory.create(parentId, kind) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onItemClick) {
+    val actions = remember(viewModel, onItemClick, onOpenUpcoming) {
         LibraryActions(
             onItemClick = onItemClick,
+            onOpenUpcoming = onOpenUpcoming,
             onSelectSort = viewModel::selectSort,
             onSelectFilter = viewModel::selectFilter,
             onFilterPanelOpened = viewModel::onFilterPanelOpened,
@@ -223,6 +226,7 @@ internal fun LibraryScreenContent(
                     sortIsDefault = content == LibraryContent.Empty,
                     focusMemory = focusMemory,
                     filterChipFocus = filterChipFocus,
+                    onOpenUpcoming = actions.onOpenUpcoming,
                     onSelectSort = actions.onSelectSort,
                     onOpenFilter = {
                         filterOpen = true
@@ -296,6 +300,7 @@ private fun LibraryHeader(
     sortIsDefault: Boolean,
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
+    onOpenUpcoming: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
     onOpenFilter: () -> Unit,
 ) {
@@ -329,6 +334,14 @@ private fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 播出日历只有剧集才有
+            if (kind == BrowseKind.TV_SHOWS) {
+                FilterChip(
+                    selected = false,
+                    onClick = onOpenUpcoming,
+                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
+                ) { Text(stringResource(R.string.library_upcoming)) }
+            }
             var sortOpen by remember { mutableStateOf(false) }
             FilterChip(
                 selected = false,
@@ -538,7 +551,7 @@ private val GridPosterMinWidth = 112.dp
 private val GridThumbMinWidth = 180.dp
 
 /** 背景图再压暗的程度：网格里的标题、年份压在上面要看得清。 */
-private const val BACKDROP_DIM = 0.65f
+internal const val BACKDROP_DIM = 0.65f
 
 /** 网格首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮。 */
 @Composable
@@ -612,6 +625,7 @@ private fun LibraryPreview() {
             landscape = false,
             actions = LibraryActions(
                 onItemClick = {},
+                onOpenUpcoming = {},
                 onSelectSort = {},
                 onSelectFilter = {},
                 onFilterPanelOpened = {},

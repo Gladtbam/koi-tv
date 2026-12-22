@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
+import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
@@ -72,6 +73,7 @@ import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
+import io.github.gladtbam.koi.navigation.UpcomingKey
 import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
@@ -241,9 +243,17 @@ private fun KoiNavigation(root: NavKey) {
                         title = key.name,
                         landscape = key.landscape,
                         onItemClick = { backStack.openLibraryItem(key, it) },
+                        onOpenUpcoming = { backStack.add(UpcomingKey(key.parentId, key.name)) },
                     )
                 }
                 if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
+            }
+            entry<UpcomingKey> { key ->
+                UpcomingScreen(
+                    libraryId = key.libraryId,
+                    libraryName = key.libraryName,
+                    onOpenItem = { backStack.openItem(it) },
+                )
             }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
