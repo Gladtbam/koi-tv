@@ -20,6 +20,12 @@
     <string name="settings_general">一般</string>
     <string name="settings_language">介面語言</string>
     <string name="settings_theme">主題</string>
+    <string name="settings_ui_scale">介面大小</string>
+    <string name="settings_ui_scale_small">小</string>
+    <string name="settings_ui_scale_standard">標準</string>
+    <string name="settings_ui_scale_large">大</string>
+    <string name="settings_ui_scale_extra_large">特大</string>
+    <string name="settings_ui_scale_description">文字、按鈕和卡片一起縮放，播放時的字幕不受影響。</string>
     <string name="settings_poster_size">海報大小</string>
     <string name="settings_poster_size_small">小</string>
     <string name="settings_poster_size_medium">中</string>
@@ -421,7 +427,7 @@
     <string name="settings_transfer">匯出和匯入設定</string>
     <string name="settings_transfer_detail">把設定儲存成檔案，換電視或重新安裝後匯入</string>
     <string name="transfer_title">匯出和匯入設定</string>
-    <string name="transfer_intro">包含播放設定、文字字幕樣式、遙控器按鍵、首頁和側邊欄版面配置、字型替代規則和主題。不含帳號、伺服器位址、PIN 和匯入的字型檔案。</string>
+    <string name="transfer_intro">包含播放設定、文字字幕樣式、遙控器按鍵、首頁和側邊欄版面配置、字型替代規則、主題、海報和介面大小。不含帳號、伺服器位址、PIN 和匯入的字型檔案。</string>
     <string name="transfer_hint">在網頁上下載設定檔案，或選擇之前下載的檔案匯入；匯入會替換電視上的這些設定。離開此頁面後停止。</string>
     <string name="transfer_done">設定已匯入。</string>
     <plurals name="transfer_done_skipped">

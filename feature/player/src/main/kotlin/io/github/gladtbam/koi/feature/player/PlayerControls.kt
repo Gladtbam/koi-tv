@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -88,6 +90,7 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
@@ -111,6 +114,9 @@ private val BUTTON_SIZE = 48.dp
 private val PLAY_BUTTON_SIZE = 56.dp
 private val BUTTON_GAP = 12.dp
 private const val ICON_SCALE = 0.55f
+
+/** 按钮排成一行放不下时（界面调大了）一起缩小的比例，见 [osdButtonScale]。 */
+private val LocalOsdButtonScale = compositionLocalOf { 1f }
 
 private const val CLOCK_TICK_MS = 1_000L
 
@@ -286,54 +292,59 @@ internal fun PlayerControls(
                             )
                         }
                     }
+                    val buttonCount = OSD_FIXED_BUTTONS + (if (canSwitchEpisode) 2 else 0) +
+                        (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
+                    val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
                     // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // 从下面回来时回到原来那个按钮；focusRestorer 要配 focusGroup 才生效
-                            .focusRequester(buttonsFocus)
-                            .focusRestorer(playFocus)
-                            .focusGroup()
-                            .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && rows.isNotEmpty()) {
-                                    onRowChange(rows.first())
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
-                    ) {
-                        if (canSwitchEpisode) {
-                            OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
+                    CompositionLocalProvider(LocalOsdButtonScale provides buttonScale) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // 从下面回来时回到原来那个按钮；focusRestorer 要配 focusGroup 才生效
+                                .focusRequester(buttonsFocus)
+                                .focusRestorer(playFocus)
+                                .focusGroup()
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && rows.isNotEmpty()) {
+                                        onRowChange(rows.first())
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP * buttonScale),
+                        ) {
+                            if (canSwitchEpisode) {
+                                OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
+                            }
+                            OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, SeekSteps.JUMP_BACK_MS) })
+                            OsdButton(
+                                icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
+                                label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                                onClick = onTogglePlay,
+                                size = PLAY_BUTTON_SIZE,
+                                modifier = Modifier.focusRequester(playFocus),
+                            )
+                            OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
+                            OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, SeekSteps.JUMP_FORWARD_MS) })
+                            if (canSwitchEpisode) {
+                                OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                            OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
+                            OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
+                            if (state.qualityOptions.size > 1) {
+                                OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
+                            }
+                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture_size), onOpenPictureSize)
+                            OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
+                            OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
+                            if (state.chapters.isNotEmpty()) {
+                                OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
+                            }
+                            OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
                         }
-                        OsdButton(KoiIcons.Replay10, stringResource(R.string.player_back_10), { onSeekBy(false, SeekSteps.JUMP_BACK_MS) })
-                        OsdButton(
-                            icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
-                            label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                            onClick = onTogglePlay,
-                            size = PLAY_BUTTON_SIZE,
-                            modifier = Modifier.focusRequester(playFocus),
-                        )
-                        OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
-                        OsdButton(KoiIcons.Forward30, stringResource(R.string.player_forward_30), { onSeekBy(true, SeekSteps.JUMP_FORWARD_MS) })
-                        if (canSwitchEpisode) {
-                            OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                        OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
-                        OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
-                        if (state.qualityOptions.size > 1) {
-                            OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
-                        }
-                        OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture_size), onOpenPictureSize)
-                        OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
-                        OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
-                        if (state.chapters.isNotEmpty()) {
-                            OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
-                        }
-                        OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
                     }
                 }
             }
@@ -413,6 +424,15 @@ private fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?)
     }
 }
 
+/** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、播放信息。 */
+private const val OSD_FIXED_BUTTONS = 10
+
+/** [count] 个按钮和它们之间的间隔排进 [available] 要缩小到几成，放得下时不变。左右两组中间也算一个间隔。 */
+internal fun osdButtonScale(available: Dp, count: Int): Float {
+    val needed = BUTTON_SIZE * count + (PLAY_BUTTON_SIZE - BUTTON_SIZE) + BUTTON_GAP * count
+    return (available / needed).coerceAtMost(1f)
+}
+
 /** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度也不占高度，按钮之间的距离和对齐都不受影响。 */
 @Composable
 private fun OsdButton(
@@ -423,6 +443,7 @@ private fun OsdButton(
     size: Dp = BUTTON_SIZE,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scaledSize = size * LocalOsdButtonScale.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         IconButton(
             onClick = onClick,
@@ -431,14 +452,14 @@ private fun OsdButton(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
             modifier = Modifier
-                .size(size)
+                .size(scaledSize)
                 .onFocusChanged { focused = it.isFocused },
         ) {
             KoiIcon(
                 icon = icon,
                 contentDescription = label,
                 filled = focused,
-                modifier = Modifier.size(size * ICON_SCALE),
+                modifier = Modifier.size(scaledSize * ICON_SCALE),
             )
         }
         Text(

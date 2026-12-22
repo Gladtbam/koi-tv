@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.LocaleList
-import android.view.ContextThemeWrapper
 import androidx.core.content.edit
 
 /** 界面语言：跟随系统（系统是中文时按地区显示简体或繁体中文，其他语言显示英文），或者固定一种。 */
@@ -51,7 +50,7 @@ object AppLanguageSetting {
     }
 
     /**
-     * 在 Activity 的 attachBaseContext 里、super 之后调用。
+     * Activity 创建时把选的语言写进要覆盖的配置 [overrides]，见 [ActivityOverrides]。
      *
      * 选了固定语言时只覆盖这个 Activity 配置里的语言，其他配置照系统的，屏幕配置变化时也保留；
      * 同时改进程的默认语言，跟随默认语言的日期格式、缺语言时的字形也一致。跟随系统时什么都不覆盖。
@@ -59,10 +58,10 @@ object AppLanguageSetting {
      * Koi 发布的是包含全部语言的 APK，不是按语言拆分下载的 App Bundle，不需要先下载语言资源。
      */
     @SuppressLint("AppBundleLocaleChanges")
-    fun applyTo(activity: ContextThemeWrapper, base: Context) {
+    internal fun overrideLocales(base: Context, overrides: Configuration) {
         val locales = get(base).languageTag?.let(LocaleList::forLanguageTags)
         if (locales != null) {
-            activity.applyOverrideConfiguration(Configuration().apply { setLocales(locales) })
+            overrides.setLocales(locales)
             LocaleList.setDefault(locales)
             overridden = true
         } else if (overridden) {
@@ -74,7 +73,7 @@ object AppLanguageSetting {
 
     /**
      * 不是 Activity 的界面（系统屏保）用的 Context：选了固定语言时换成这种语言，跟随系统时原样返回。
-     * 不改进程的默认语言，免得影响同一进程里正在显示的页面。和 [applyTo] 一样，APK 里有全部语言，不用先下载。
+     * 不改进程的默认语言，免得影响同一进程里正在显示的页面。和 [overrideLocales] 一样，APK 里有全部语言，不用先下载。
      */
     @SuppressLint("AppBundleLocaleChanges")
     fun localized(context: Context): Context {

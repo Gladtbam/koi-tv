@@ -8,7 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
@@ -26,10 +26,10 @@ class PlayerActivity : ComponentActivity() {
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
 
-    // 设置里选了界面语言时，在创建页面之前换掉语言
+    // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        AppLanguageSetting.applyTo(this, newBase)
+        ActivityOverrides.applyTo(this, newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

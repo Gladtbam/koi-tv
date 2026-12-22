@@ -3,23 +3,33 @@ package io.github.gladtbam.koi.feature.player
 import android.content.res.Resources
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.dimensionResource
@@ -54,8 +64,12 @@ import io.github.gladtbam.koi.player.engine.VideoDiagnostics
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val PanelWidth = 640.dp
+
+/** 按一次上下键滚动多少。 */
+private val SCROLL_STEP = 80.dp
 
 /** 浮层上最多列出几个用了替代字体的字体，其余的写在诊断报告里。 */
 private const val PANEL_FONT_ROWS = 3
@@ -100,8 +114,21 @@ internal fun PlaybackInfoPanel(
         item.name
     }
 
+    // 界面调大后可能放不下：焦点一直在上传按钮上，上下键用来滚动
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val scrollStep = with(LocalDensity.current) { SCROLL_STEP.toPx() }
     Column(
         modifier = modifier
+            .onPreviewKeyEvent { event ->
+                val step = when (event.key) {
+                    Key.DirectionDown -> scrollStep
+                    Key.DirectionUp -> -scrollStep
+                    else -> return@onPreviewKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) scope.launch { scrollState.animateScrollBy(step) }
+                true
+            }
             .fillMaxHeight()
             .width(PanelWidth)
             .background(KoiTheme.colors.playerSidePanel)
@@ -109,7 +136,7 @@ internal fun PlaybackInfoPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(text = stringResource(R.string.player_info), style = MaterialTheme.typography.titleLarge)
-        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(modifier = Modifier.weight(1f).verticalScroll(scrollState), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // 左边是片子本身，右边是字幕、显示和设备
             sections.chunked((sections.size + 1) / 2).forEach { column ->
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {

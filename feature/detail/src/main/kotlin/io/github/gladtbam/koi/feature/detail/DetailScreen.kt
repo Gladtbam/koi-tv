@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -91,8 +92,8 @@ import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import kotlinx.coroutines.launch
 
-/** 信息区的最大宽度，右边留给背景图。 */
-private val InfoMaxWidth = 600.dp
+/** 文字占去掉边距后的七成宽，右边留给背景图。按比例算，界面调大时也不会压到背景图亮的那一侧。 */
+internal const val INFO_WIDTH_FRACTION = 0.7f
 
 /** 音轨和字幕列表的宽度。 */
 private val TrackListWidth = 520.dp
@@ -718,7 +719,7 @@ private fun InfoSection(
     Column(
         modifier = modifier
             .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-            .widthIn(max = InfoMaxWidth),
+            .fillMaxWidth(INFO_WIDTH_FRACTION),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // 单集上面一行是剧名和集号

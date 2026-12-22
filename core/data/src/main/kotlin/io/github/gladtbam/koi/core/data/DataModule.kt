@@ -80,6 +80,9 @@ internal object DataModule {
         )
 
     @Provides
+    internal fun uiScaleSetting(setting: PreferencesUiScaleSetting): UiScaleSetting = setting
+
+    @Provides
     internal fun posterSizeSetting(setting: PreferencesPosterSizeSetting): PosterSizeSetting = setting
 
     @Provides

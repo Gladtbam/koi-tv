@@ -34,7 +34,7 @@ class SettingsViewModelTest {
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates, FakePosterSize(), localSubtitles)
+        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates, FakePosterSize(), FakeUiScale(), localSubtitles)
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {

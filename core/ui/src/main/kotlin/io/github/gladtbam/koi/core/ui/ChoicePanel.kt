@@ -48,7 +48,8 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
-private val PanelWidth = 420.dp
+/** 从右侧弹出的面板的宽度。 */
+val SidePanelWidth = 420.dp
 
 /** 面板打开时后面页面变暗的程度。 */
 private const val PANEL_DIM_AMOUNT = 0.6f
@@ -187,7 +188,7 @@ fun <T> ChoicePanel(
                             !confirmPressed
                         }
                         .fillMaxHeight()
-                        .width(PanelWidth)
+                        .width(SidePanelWidth)
                         .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed)
                         .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
                 ) {

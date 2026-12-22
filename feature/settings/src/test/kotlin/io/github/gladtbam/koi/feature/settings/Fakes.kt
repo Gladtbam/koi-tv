@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -34,6 +35,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.model.UiScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -334,6 +336,14 @@ internal class FakeCertificates : ServerCertificates {
 
 internal fun testCertificate(endpoint: String, sha256: String = "aa") =
     ServerCertificate(endpoint, sha256, subject = "NAS", validFromMillis = 0, validUntilMillis = 1, replacesTrusted = false)
+
+internal class FakeUiScale : UiScaleSetting {
+    override val scale = MutableStateFlow(UiScale.STANDARD)
+
+    override fun set(scale: UiScale) {
+        this.scale.value = scale
+    }
+}
 
 internal class FakePosterSize : PosterSizeSetting {
     override val size = MutableStateFlow(PosterSize.MEDIUM)

@@ -7,7 +7,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
@@ -27,7 +27,7 @@ class ScreensaverPreviewActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        AppLanguageSetting.applyTo(this, newBase)
+        ActivityOverrides.applyTo(this, newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -4,20 +4,30 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalWindowInfo
 import dagger.hilt.android.AndroidEntryPoint
-import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.ui.KoiApp
+import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    // 设置里选了界面语言时，在创建页面之前换掉语言
+    @Inject
+    lateinit var uiScale: UiScaleSetting
+
+    // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
-        AppLanguageSetting.applyTo(this, newBase)
+        ActivityOverrides.applyTo(this, newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,7 +36,21 @@ class MainActivity : ComponentActivity() {
         setContent {
             KoiTheme(style = savedKoiThemeStyle()) {
                 KoiApp()
+                RecreateOnScaleChange()
             }
+        }
+    }
+
+    /** 改了界面大小（在设置里选，或者导入设置文件），重建页面才换成新的大小；返回栈和焦点都会恢复。 */
+    @Composable
+    private fun RecreateOnScaleChange() {
+        val windowInfo = LocalWindowInfo.current
+        LaunchedEffect(windowInfo) {
+            val applied = uiScale.scale.value
+            uiScale.scale.first { it != applied }
+            // 等选大小的面板关掉、页面重新拿到窗口焦点再重建，不然新页面拿不到按键
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            recreate()
         }
     }
 }

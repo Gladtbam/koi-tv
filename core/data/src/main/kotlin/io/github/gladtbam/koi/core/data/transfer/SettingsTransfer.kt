@@ -9,9 +9,11 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoredJson
+import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.UiScale
 import java.security.MessageDigest
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -46,7 +48,7 @@ sealed interface SettingsImport {
 
 /**
  * 把设置导出成一个文件，换电视或重装后导入：播放设置（包括字幕样式和遥控器按键）、首页和侧栏布局、
- * 字体替代规则、主题、海报大小。
+ * 字体替代规则、主题、海报大小、界面大小。
  *
  * 文件可能会发给别人，所以不放账号、服务器地址、令牌、PIN，也不放片名（缺字体的记录里有）。
  * 首页布局按账号分，文件里只写账号标识的哈希，导入时和这台电视上登录的账号对上。
@@ -60,6 +62,7 @@ class SettingsTransfer internal constructor(
     private val fontRules: FontRulesRepository,
     private val theme: ThemeStore,
     private val posterSize: PosterSizeSetting,
+    private val uiScale: UiScaleSetting,
     private val device: String,
 ) {
     @Inject
@@ -70,7 +73,8 @@ class SettingsTransfer internal constructor(
         fontRules: FontRulesRepository,
         theme: ThemeStore,
         posterSize: PosterSizeSetting,
-    ) : this(sessions, playbackSettings, homeLayouts, fontRules, theme, posterSize, "${Build.MANUFACTURER} ${Build.MODEL}")
+        uiScale: UiScaleSetting,
+    ) : this(sessions, playbackSettings, homeLayouts, fontRules, theme, posterSize, uiScale, "${Build.MANUFACTURER} ${Build.MODEL}")
 
     suspend fun export(): ByteArray {
         val rules = fontRules.rules.first()
@@ -84,6 +88,7 @@ class SettingsTransfer internal constructor(
             fontRules = SettingsFile.FontRules(rules.styles.mapKeys { (style, _) -> style.name }, rules.fonts),
             theme = theme.current(),
             posterSize = posterSize.size.value.name,
+            uiScale = uiScale.scale.value.name,
         )
         return FileJson.encodeToString(SettingsFile.serializer(), file).encodeToByteArray()
     }
@@ -116,6 +121,7 @@ class SettingsTransfer internal constructor(
         fontRules.replace(SubstituteRules(styles.toMap(), file.fontRules.fonts))
         theme.set(file.theme)
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
+        UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
         return SettingsImport.Done(file.homeLayouts.count { (hash, layout) -> hash !in accounts && layout != HomeLayout() })
     }
 
@@ -152,6 +158,7 @@ internal data class SettingsFile(
     val fontRules: FontRules = FontRules(),
     val theme: String = "",
     val posterSize: String = "",
+    val uiScale: String = "",
 ) {
     @Serializable
     data class FontRules(val styles: Map<String, String> = emptyMap(), val fonts: Map<String, String> = emptyMap())

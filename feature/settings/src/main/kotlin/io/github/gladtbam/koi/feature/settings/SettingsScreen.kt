@@ -63,6 +63,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -105,6 +106,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
+    val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
     val localSubtitles by viewModel.localSubtitleUsage.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val updateActions = remember(viewModel) {
@@ -147,6 +149,8 @@ fun SettingsScreen(
         onThemeStyleChange = { KoiThemeSetting.set(context, it) },
         posterSize = posterSize,
         onPosterSizeChange = viewModel::setPosterSize,
+        uiScale = uiScale,
+        onUiScaleChange = viewModel::setUiScale,
         onAppLanguageChange = { language ->
             if (AppLanguageSetting.set(context, language)) {
                 appLanguage = language
@@ -197,6 +201,8 @@ internal fun SettingsContent(
     onThemeStyleChange: (KoiThemeStyle) -> Unit,
     posterSize: PosterSize,
     onPosterSizeChange: (PosterSize) -> Unit,
+    uiScale: UiScale,
+    onUiScaleChange: (UiScale) -> Unit,
     onAppLanguageChange: (AppLanguage) -> Unit,
     onSwitchAccount: (String) -> Unit,
     onAddAccount: () -> Unit,
@@ -347,12 +353,28 @@ internal fun SettingsContent(
             }
             item {
                 ChoiceSettingRow(
+                    title = stringResource(R.string.settings_ui_scale),
+                    value = stringResource(uiScaleText(uiScale)),
+                    options = UiScale.entries,
+                    isSelected = { it == uiScale },
+                    label = { stringResource(uiScaleText(it)) },
+                    onSelect = onUiScaleChange,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "uiScale"),
+                    panelDescription = stringResource(R.string.settings_ui_scale_description),
+                )
+            }
+            item {
+                ChoiceSettingRow(
                     title = stringResource(R.string.settings_poster_size),
                     value = stringResource(posterSizeText(posterSize).first),
                     options = PosterSize.entries,
                     isSelected = { it == posterSize },
                     label = { stringResource(posterSizeText(it).first) },
-                    optionDetail = { stringResource(posterSizeText(it).second) },
+                    // 每行几张是按标准的界面大小算的
+                    optionDetail = { size -> stringResource(posterSizeText(size).second).takeIf { uiScale == UiScale.STANDARD } },
                     onSelect = onPosterSizeChange,
                     modifier = Modifier
                         .padding(top = 8.dp)
@@ -860,6 +882,13 @@ private fun InfoRow(label: String, value: String) {
     }
 }
 
+private fun uiScaleText(scale: UiScale): Int = when (scale) {
+    UiScale.SMALL -> R.string.settings_ui_scale_small
+    UiScale.STANDARD -> R.string.settings_ui_scale_standard
+    UiScale.LARGE -> R.string.settings_ui_scale_large
+    UiScale.EXTRA_LARGE -> R.string.settings_ui_scale_extra_large
+}
+
 /** 名称和每行大约几张海报，张数见媒体库页的 gridCellMinWidth。 */
 private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
     PosterSize.SMALL -> R.string.settings_poster_size_small to R.string.settings_poster_size_small_detail
@@ -986,6 +1015,8 @@ private fun SettingsPreview() {
             onThemeStyleChange = {},
             posterSize = PosterSize.MEDIUM,
             onPosterSizeChange = {},
+            uiScale = UiScale.STANDARD,
+            onUiScaleChange = {},
             onAppLanguageChange = {},
             onSwitchAccount = {},
             onAddAccount = {},

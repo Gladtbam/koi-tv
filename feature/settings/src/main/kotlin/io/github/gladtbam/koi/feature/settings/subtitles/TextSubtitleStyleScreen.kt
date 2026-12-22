@@ -26,6 +26,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -48,10 +49,12 @@ import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 
@@ -94,7 +97,7 @@ internal fun TextSubtitleStyleContent(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
                 // 预览放左边：选项面板从右边弹出，选的时候预览不被挡住
-                Column(modifier = Modifier.width(PreviewWidth), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.width(previewWidth()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionTitle(stringResource(R.string.text_subtitle_style_preview))
                     SubtitlePreview(style, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                     Text(
@@ -249,4 +252,7 @@ private fun colorLabel(color: TextSubtitleColor): Int = when (color) {
     TextSubtitleColor.YELLOW -> R.string.text_subtitle_color_yellow
 }
 
-private val PreviewWidth = 480.dp
+/** 预览的宽度。界面调大时缩小一些，右边的选项面板弹出来也挡不住它。 */
+@Composable
+private fun previewWidth(): Dp =
+    minOf(480.dp, screenWidth() - KoiDimens.SafeAreaHorizontal - SidePanelWidth - 12.dp)

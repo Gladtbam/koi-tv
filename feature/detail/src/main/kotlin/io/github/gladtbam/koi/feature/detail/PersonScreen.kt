@@ -7,9 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -176,7 +176,7 @@ private fun PersonHeader(person: PersonDetail) {
             }
         }
         Column(
-            modifier = Modifier.widthIn(max = PERSON_INFO_MAX_WIDTH.dp),
+            modifier = Modifier.fillMaxWidth(INFO_WIDTH_FRACTION),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
@@ -221,7 +221,6 @@ private fun lifeLines(person: PersonDetail): List<String> {
 /** 简介最多显示的行数，再长的下面的作品就挤出屏幕了。 */
 private const val OVERVIEW_LINES = 5
 
-private const val PERSON_INFO_MAX_WIDTH = 600
 
 /** 背景图再压暗的程度：上面有头像、简介和一排排卡片，要看得清。 */
 private const val BACKDROP_DIM = 0.55f

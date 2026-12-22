@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
@@ -45,8 +46,6 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
 import kotlin.math.absoluteValue
 
-/** 右侧面板的宽度，提示要让开它。 */
-internal val SidePanelWidth = 420.dp
 
 /**
  * 右侧的字幕面板。选了马上生效，面板不收起，返回键收起。

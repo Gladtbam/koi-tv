@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitleUsage
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.update.AppUpdates
@@ -25,6 +26,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.feature.settings.update.UpdateSettingsState
 import io.github.gladtbam.koi.feature.settings.update.installedVersionText
 import javax.inject.Inject
@@ -100,12 +102,17 @@ class SettingsViewModel @Inject constructor(
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
+    private val uiScaleSetting: UiScaleSetting,
     private val localSubtitles: LocalSubtitles,
 ) : ViewModel() {
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
     fun setPosterSize(size: PosterSize) = posterSizeSetting.set(size)
+
+    val uiScale: StateFlow<UiScale> = uiScaleSetting.scale
+
+    fun setUiScale(scale: UiScale) = uiScaleSetting.set(scale)
 
     private val _localSubtitleUsage = MutableStateFlow<LocalSubtitleUsage?>(null)
 

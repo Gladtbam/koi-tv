@@ -13,10 +13,10 @@ internal object SettingsTransferPage {
         <h2>${lang.pick("Export", "导出", "匯出")}</h2>
         <p>${
             lang.pick(
-                "Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules " +
-                    "and theme. Accounts, server addresses, PINs and imported font files are not included.",
-                "包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则和主题，不含账号、服务器地址、PIN 和导入的字体文件。",
-                "包含播放設定、文字字幕樣式、遙控器按鍵、首頁和側邊欄版面配置、字型替代規則和主題，不含帳號、伺服器位址、PIN 和匯入的字型檔案。",
+                "Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules, " +
+                    "theme, poster size and interface size. Accounts, server addresses, PINs and imported font files are not included.",
+                "包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则、主题、海报和界面大小，不含账号、服务器地址、PIN 和导入的字体文件。",
+                "包含播放設定、文字字幕樣式、遙控器按鍵、首頁和側邊欄版面配置、字型替代規則、主題、海報和介面大小，不含帳號、伺服器位址、PIN 和匯入的字型檔案。",
             )
         }</p>
         <p><a href="/settings.json">${lang.pick("Download settings file", "下载设置文件", "下載設定檔案")}</a></p>

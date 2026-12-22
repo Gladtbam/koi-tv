@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
+import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -20,6 +21,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.UiScale
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -46,6 +48,14 @@ private class FakeTheme : ThemeStore {
 
     override fun set(theme: String) {
         value = theme
+    }
+}
+
+private class FakeUiScale : UiScaleSetting {
+    override val scale = MutableStateFlow(UiScale.STANDARD)
+
+    override fun set(scale: UiScale) {
+        this.scale.value = scale
     }
 }
 
@@ -87,7 +97,8 @@ class SettingsTransferTest {
         val fonts = DataStoreFontRulesRepository(DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") })
         val theme = FakeTheme()
         val posters = FakePosterSize()
-        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, model)
+        val uiScale = FakeUiScale()
+        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, model)
     }
 
     /** 各样设置都改过的电视。 */
@@ -109,6 +120,7 @@ class SettingsTransferTest {
         fonts.recordMissing(listOf("华康少女"), "葬送的芙莉莲")
         theme.value = "matcha"
         posters.set(PosterSize.LARGE)
+        uiScale.set(UiScale.EXTRA_LARGE)
     }
 
     @Test
@@ -132,6 +144,7 @@ class SettingsTransferTest {
         )
         assertEquals("matcha", new.theme.value)
         assertEquals(PosterSize.LARGE, new.posters.size.value)
+        assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)
     }
 
     @Test

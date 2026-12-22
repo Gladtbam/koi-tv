@@ -20,6 +20,12 @@
     <string name="settings_general">通用</string>
     <string name="settings_language">界面语言</string>
     <string name="settings_theme">主题</string>
+    <string name="settings_ui_scale">界面大小</string>
+    <string name="settings_ui_scale_small">小</string>
+    <string name="settings_ui_scale_standard">标准</string>
+    <string name="settings_ui_scale_large">大</string>
+    <string name="settings_ui_scale_extra_large">特大</string>
+    <string name="settings_ui_scale_description">文字、按钮和卡片一起缩放，播放时的字幕不受影响。</string>
     <string name="settings_poster_size">海报大小</string>
     <string name="settings_poster_size_small">小</string>
     <string name="settings_poster_size_medium">中</string>
@@ -421,7 +427,7 @@
     <string name="settings_transfer">导出和导入设置</string>
     <string name="settings_transfer_detail">把设置保存成文件，换电视或重装后导入</string>
     <string name="transfer_title">导出和导入设置</string>
-    <string name="transfer_intro">包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则和主题。不含账号、服务器地址、PIN 和导入的字体文件。</string>
+    <string name="transfer_intro">包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则、主题、海报和界面大小。不含账号、服务器地址、PIN 和导入的字体文件。</string>
     <string name="transfer_hint">在网页上下载设置文件，或选择之前下载的文件导入；导入会替换电视上的这些设置。离开此页面后停止。</string>
     <string name="transfer_done">设置已导入。</string>
     <plurals name="transfer_done_skipped">
