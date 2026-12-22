@@ -195,6 +195,10 @@ class PlayerViewModel @AssistedInject constructor(
     /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
     private var nightMode = false
 
+    /** 声音相对画面的延迟，对所有视频都一样。第一次加载时从设置读，之后以这里为准，见 [updateAudioDelay]。 */
+    private var audioDelayMillis: Long? = null
+    private var audioDelaySaveJob: Job? = null
+
     /** 睡眠定时，这次观看内有效，换集也不变；到时间前 [SleepTimers.PROMPT_SECONDS] 秒提示。 */
     private var sleepTimer: SleepTimer? = null
     private var sleepJob: Job? = null
@@ -608,11 +612,12 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /**
-     * 把字幕延迟改成 [millis]：正数让字幕晚出现，负数让字幕早出现，最多前后各 [MAX_SUBTITLE_DELAY_MS]。
+     * 在当前的字幕延迟上改：正数让字幕晚出现，负数让字幕早出现，最多前后各 [MAX_SUBTITLE_DELAY_MS]。
+     * 按住方向键时按键来得比界面刷新快，所以由这里按最新的值算，不用界面上显示的。
      * 马上生效，停下来一会儿后记下，下次播放这个文件照样用。
      */
-    fun setSubtitleDelay(millis: Long) {
-        val value = millis.coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
+    fun updateSubtitleDelay(transform: (Long) -> Long) {
+        val value = transform(subtitleDelayMillis).coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
         if (value == subtitleDelayMillis) return
         subtitleDelayMillis = value
         _playback.value?.subtitleDelayMillis = value
@@ -623,8 +628,25 @@ class PlayerViewModel @AssistedInject constructor(
         // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
         delaySaveJob?.cancel()
         delaySaveJob = applicationScope.launch {
-            delay(SUBTITLE_DELAY_SAVE_DELAY_MS)
+            delay(DELAY_SAVE_DELAY_MS)
             playbackMemory.rememberSubtitleDelay(session, itemId, versionId, value)
+        }
+    }
+
+    /**
+     * 在当前的音画同步上改：正数让声音晚出现，负数让声音早出现，最多前后各 [MAX_AUDIO_DELAY_MS]。
+     * 马上生效，停下来一会儿后存进设置，以后所有视频都用它。
+     */
+    fun updateAudioDelay(transform: (Long) -> Long) {
+        val value = transform(audioDelayMillis ?: 0).coerceIn(-MAX_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS)
+        if (value == audioDelayMillis) return
+        audioDelayMillis = value
+        _playback.value?.audioDelayMillis = value
+        updateReady { it.copy(audioDelayMillis = value) }
+        audioDelaySaveJob?.cancel()
+        audioDelaySaveJob = applicationScope.launch {
+            delay(DELAY_SAVE_DELAY_MS)
+            playbackSettings.setAudioDelay(value)
         }
     }
 
@@ -958,6 +980,7 @@ class PlayerViewModel @AssistedInject constructor(
         transcodeError = null
         val settings = playbackSettings.settings.first()
         if (quality == null) quality = settings.defaultQuality
+        if (audioDelayMillis == null) audioDelayMillis = settings.audioDelayMillis
         this.bandwidth = bandwidth
         autoQuality = AutoQuality.choose(version, bandwidth, canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
@@ -1004,6 +1027,7 @@ class PlayerViewModel @AssistedInject constructor(
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
             nightMode = nightMode,
+            audioDelayMillis = audioDelayMillis ?: 0,
             sleepTimer = sleepTimer,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
@@ -1313,6 +1337,7 @@ class PlayerViewModel @AssistedInject constructor(
         playback.subtitleDelayMillis = subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
         playback.nightMode = nightMode
+        playback.audioDelayMillis = audioDelayMillis ?: 0
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
         val player = playback.player
@@ -1620,8 +1645,11 @@ class PlayerViewModel @AssistedInject constructor(
         /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
         const val MAX_SUBTITLE_DELAY_MS = 60_000L
 
+        /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
+        const val MAX_AUDIO_DELAY_MS = 1_000L
+
         /** 停止调整字幕延迟这么久后才存下。 */
-        const val SUBTITLE_DELAY_SAVE_DELAY_MS = 1_000L
+        const val DELAY_SAVE_DELAY_MS = 1_000L
 
         /** 服务器下载好字幕后，隔这么久读一次条目，看新字幕出来没有；一共等约 20 秒。 */
         const val REMOTE_SUBTITLE_WAIT_INTERVAL_MS = 2_000L

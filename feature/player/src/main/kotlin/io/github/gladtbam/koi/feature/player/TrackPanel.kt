@@ -50,7 +50,7 @@ internal fun SubtitlePanel(
     state: PlayerUiState.Ready,
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
-    onSubtitleDelayChange: (Long) -> Unit,
+    onSubtitleDelayChange: ((Long) -> Long) -> Unit,
     onSearchOnline: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,7 +64,15 @@ internal fun SubtitlePanel(
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
-                SubtitleDelayItem(delayMillis = state.subtitleDelayMillis, onChange = onSubtitleDelayChange)
+                DelayItem(
+                    title = stringResource(R.string.player_subtitle_delay),
+                    hint = stringResource(
+                        if (state.subtitleDelayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
+                    ),
+                    value = formatSubtitleDelay(state.subtitleDelayMillis),
+                    onAdjust = { direction, repeats -> onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) } },
+                    onReset = { onSubtitleDelayChange { 0 } },
+                )
             }
         }
         item(key = "subtitle-off") {
@@ -127,12 +135,13 @@ internal fun SubtitlePanel(
     }
 }
 
-/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。 */
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音画同步和夜间模式，对所有视频都生效。 */
 @Composable
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onAudioDelayChange: ((Long) -> Long) -> Unit,
     /** 当前音轨直通给功放，夜间模式对它不起作用。 */
     passthrough: Boolean,
     modifier: Modifier = Modifier,
@@ -157,6 +166,17 @@ internal fun AudioPanel(
                 modifier = Modifier
                     .then(if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
                     .then(if (selected) Modifier.focusRequester(selectedFocus) else Modifier),
+            )
+        }
+        item(key = "audio-delay") {
+            DelayItem(
+                title = stringResource(R.string.player_audio_sync),
+                hint = stringResource(
+                    if (state.audioDelayMillis == 0L) R.string.player_audio_sync_hint else R.string.player_audio_sync_hint_reset,
+                ),
+                value = formatAudioDelay(state.audioDelayMillis),
+                onAdjust = { direction, _ -> onAudioDelayChange { it + direction * AUDIO_DELAY_STEP_MS } },
+                onReset = { onAudioDelayChange { 0 } },
             )
         }
         item(key = "night-mode") { NightModeItem(state.nightMode, passthrough, onNightModeChange) }
@@ -228,26 +248,23 @@ private fun OptionItem(
     )
 }
 
-/** 字幕延迟：左右键每次调 0.1 秒，按住不放一会儿后每次 0.5 秒。 */
+/** 调延迟的一行：左键提前，右键延后，确认键恢复成 0。[onAdjust] 的第二个参数是按住不放时系统重复了几次。 */
 @Composable
-private fun SubtitleDelayItem(delayMillis: Long, onChange: (Long) -> Unit) {
+private fun DelayItem(
+    title: String,
+    hint: String,
+    value: String,
+    onAdjust: (direction: Int, repeats: Int) -> Unit,
+    onReset: () -> Unit,
+) {
     ListItem(
         selected = false,
-        onClick = { onChange(0) },
-        headlineContent = {
-            Text(stringResource(R.string.player_subtitle_delay), style = LocalTextStyle.current.withoutShadowOnDarkContent())
-        },
-        supportingContent = {
-            Text(
-                stringResource(
-                    if (delayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
-                ),
-                style = LocalTextStyle.current.withoutShadowOnDarkContent(),
-            )
-        },
+        onClick = onReset,
+        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         trailingContent = {
             Text(
-                stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(delayMillis)),
+                stringResource(R.string.player_delay_value, value),
                 style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent(),
             )
         },
@@ -257,9 +274,7 @@ private fun SubtitleDelayItem(delayMillis: Long, onChange: (Long) -> Unit) {
                 Key.DirectionRight -> 1
                 else -> return@onPreviewKeyEvent false
             }
-            if (event.type == KeyEventType.KeyDown) {
-                onChange(delayMillis + direction * subtitleDelayStep(event.nativeKeyEvent.repeatCount))
-            }
+            if (event.type == KeyEventType.KeyDown) onAdjust(direction, event.nativeKeyEvent.repeatCount)
             // 左右键都留在这一行，不让焦点移走
             true
         },
@@ -280,9 +295,14 @@ internal fun SectionTitle(text: String) {
 internal fun subtitleDelayStep(repeatCount: Int): Long =
     if (repeatCount < SUBTITLE_DELAY_FAST_AFTER_REPEATS) SUBTITLE_DELAY_STEP_MS else SUBTITLE_DELAY_FAST_STEP_MS
 
-/** 延迟换算成秒，保留一位小数，带正负号：0.0、+0.3、-1.5。 */
-internal fun formatSubtitleDelay(delayMillis: Long): String {
-    val seconds = String.format(Locale.ROOT, "%.1f", delayMillis.absoluteValue / 1000.0)
+/** 字幕延迟换算成秒，保留一位小数，带正负号：0.0、+0.3、-1.5。 */
+internal fun formatSubtitleDelay(delayMillis: Long): String = formatDelay(delayMillis, "%.1f")
+
+/** 音画同步换算成秒，每次调 0.05 秒，保留两位小数：0.00、+0.05、-0.20。 */
+internal fun formatAudioDelay(delayMillis: Long): String = formatDelay(delayMillis, "%.2f")
+
+private fun formatDelay(delayMillis: Long, format: String): String {
+    val seconds = String.format(Locale.ROOT, format, delayMillis.absoluteValue / 1000.0)
     val sign = when {
         delayMillis > 0 -> "+"
         delayMillis < 0 -> "-"
@@ -291,6 +311,7 @@ internal fun formatSubtitleDelay(delayMillis: Long): String {
     return "$sign$seconds"
 }
 
+private const val AUDIO_DELAY_STEP_MS = 50L
 private const val SUBTITLE_DELAY_STEP_MS = 100L
 private const val SUBTITLE_DELAY_FAST_STEP_MS = 500L
 private const val SUBTITLE_DELAY_FAST_AFTER_REPEATS = 10

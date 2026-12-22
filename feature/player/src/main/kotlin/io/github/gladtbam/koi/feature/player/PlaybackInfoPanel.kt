@@ -187,7 +187,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
     ): List<InfoSection> = listOf(
         InfoSection(s(R.string.player_info_section_playback), playbackRows(state, snapshot)),
         InfoSection(s(R.string.player_info_section_video), videoRows(snapshot.video)),
-        InfoSection(s(R.string.player_info_section_audio), audioRows(snapshot.audio)),
+        InfoSection(s(R.string.player_info_section_audio), audioRows(state, snapshot.audio)),
         InfoSection(s(R.string.player_info_section_subtitle), subtitleRows(state, snapshot, maxFontRows)),
         InfoSection(s(R.string.player_info_section_display), displayRows(state, screen)),
         InfoSection(s(R.string.player_info_section_device), deviceRows(snapshot.deviceTier)),
@@ -247,7 +247,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         )
     }
 
-    private fun audioRows(audio: AudioDiagnostics?): List<InfoRow> {
+    private fun audioRows(state: PlayerUiState.Ready, audio: AudioDiagnostics?): List<InfoRow> {
         if (audio == null) return listOf(InfoRow(s(R.string.player_info_format), s(R.string.player_info_preparing)))
         val format = listOfNotNull(
             audio.codec,
@@ -267,10 +267,13 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
                 listOf(it.encoding, channelsText(it.channels), PlaybackInfoFormat.sampleRate(it.sampleRate)).dotted()
             }
         } ?: s(R.string.player_info_preparing)
-        return listOf(
+        return listOfNotNull(
             InfoRow(s(R.string.player_info_format), format),
             InfoRow(s(R.string.player_info_decoder), decoding),
             InfoRow(s(R.string.player_info_output), output),
+            state.audioDelayMillis.takeIf { it != 0L }?.let {
+                InfoRow(s(R.string.player_audio_sync), s(R.string.player_delay_value, formatAudioDelay(it)))
+            },
         )
     }
 
@@ -281,7 +284,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         if (state.subtitleDelayMillis != 0L) {
             rows += InfoRow(
                 s(R.string.player_subtitle_delay),
-                s(R.string.player_subtitle_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+                s(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
             )
         }
         if (subtitle?.renderer == SubtitleRenderer.LIBASS) {

@@ -135,6 +135,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(nightMode = enabled)
     }
 
+    override suspend fun setAudioDelay(millis: Long) {
+        state.value = state.value.copy(audioDelayMillis = millis)
+    }
+
     override suspend fun resetRemoteKeys() {
         state.value = state.value.copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap())
     }

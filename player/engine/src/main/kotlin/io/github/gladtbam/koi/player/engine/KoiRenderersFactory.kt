@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 变速播放时 [passthroughAllowed] 为 false，压缩音频不再直通，改用 FFmpeg 解码，见 [KoiPlayback.playbackSpeed]。
  *
  * 解码出来的 PCM 在送去输出前经过 [nightMode]（夜间模式，关着时不改动声音）。
+ * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  * 字幕渲染器有两个：第二个显示第二条字幕，输出交给 [secondaryOutput]，见 [KoiTrackSelector]。
@@ -41,6 +42,7 @@ internal class KoiRenderersFactory(
     private val secondaryOutput: TextOutput,
     private val passthroughAllowed: () -> Boolean = { true },
     private val nightMode: NightModeAudioProcessor = NightModeAudioProcessor(),
+    private val audioDelay: AudioDelay = AudioDelay(),
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
@@ -75,16 +77,19 @@ internal class KoiRenderersFactory(
         )
     }
 
-    // 和父类一样建 DefaultAudioSink，再加上夜间模式
+    // 和父类一样建 DefaultAudioSink，再加上夜间模式和音画同步
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParameters: Boolean,
-    ): AudioSink = DefaultAudioSink.Builder(context)
-        .setEnableFloatOutput(enableFloatOutput)
-        .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
-        .setAudioProcessors(arrayOf(nightMode))
-        .build()
+    ): AudioSink = DelayedAudioSink(
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+            .setAudioProcessors(arrayOf(nightMode))
+            .build(),
+        audioDelay,
+    )
 
     override fun buildAudioRenderers(
         context: Context,

@@ -133,7 +133,8 @@ internal class SoftwareDecodeWatch(
         player.removeListener(listener)
     }
 
-    private fun restart() {
+    /** 重新开始计算。播放位置被人为改动、会顺带丢几帧时也要调用。 */
+    fun restart() {
         window.reset(clock())
         update()
     }

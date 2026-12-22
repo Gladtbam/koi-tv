@@ -197,7 +197,7 @@ fun PlayerScreen(
                             onSelectAudio = viewModel::selectAudio,
                             onSelectSubtitle = viewModel::selectSubtitle,
                             onSelectSecondarySubtitle = viewModel::selectSecondarySubtitle,
-                            onSubtitleDelayChange = viewModel::setSubtitleDelay,
+                            onSubtitleDelayChange = viewModel::updateSubtitleDelay,
                             onSearchSubtitles = viewModel::searchRemoteSubtitles,
                             onDownloadSubtitle = viewModel::downloadRemoteSubtitle,
                             onSelectQuality = viewModel::selectQuality,
@@ -205,6 +205,7 @@ fun PlayerScreen(
                             onSelectSleepTimer = viewModel::setSleepTimer,
                             onDismissSleepPrompt = viewModel::dismissSleepPrompt,
                             onNightModeChange = viewModel::setNightMode,
+                            onAudioDelayChange = viewModel::updateAudioDelay,
                             onRetry = viewModel::retry,
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
@@ -450,7 +451,7 @@ private fun BoxScope.PlaybackContent(
     onSelectAudio: (Int) -> Unit,
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
-    onSubtitleDelayChange: (Long) -> Unit,
+    onSubtitleDelayChange: ((Long) -> Long) -> Unit,
     onSearchSubtitles: (String) -> Unit,
     onDownloadSubtitle: (RemoteSubtitle) -> Unit,
     onSelectQuality: (StreamQuality) -> Unit,
@@ -458,6 +459,7 @@ private fun BoxScope.PlaybackContent(
     onSelectSleepTimer: (SleepTimerOption) -> Unit,
     onDismissSleepPrompt: () -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onAudioDelayChange: ((Long) -> Long) -> Unit,
     onRetry: () -> Unit,
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
@@ -658,7 +660,7 @@ private fun BoxScope.PlaybackContent(
             }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
-                onSubtitleDelayChange(state.subtitleDelayMillis + direction * subtitleDelayStep(repeatCount))
+                onSubtitleDelayChange { it + direction * subtitleDelayStep(repeatCount) }
                 showFeedback { KeyFeedback.SubtitleDelay(it) }
             }
             RemoteAction.EXIT -> if (first) onExit()
@@ -929,6 +931,7 @@ private fun BoxScope.PlaybackContent(
                     state = state,
                     onSelect = onSelectAudio,
                     onNightModeChange = onNightModeChange,
+                    onAudioDelayChange = onAudioDelayChange,
                     // 打开面板时看一眼当前音轨是不是直通给功放的
                     passthrough = remember(state.selectedAudio) {
                         diagnostics.snapshot().audio?.decoding is AudioDecoding.Passthrough
@@ -1050,7 +1053,7 @@ private fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): 
     )
     is KeyFeedback.SubtitleDelay -> stringResource(
         R.string.player_key_subtitle_delay,
-        stringResource(R.string.player_subtitle_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+        stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
     )
     is KeyFeedback.NightMode -> stringResource(if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off)
 }

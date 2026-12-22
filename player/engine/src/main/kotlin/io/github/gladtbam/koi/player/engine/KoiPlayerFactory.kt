@@ -126,6 +126,7 @@ class KoiPlayerFactory(
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
         val nightMode = NightModeAudioProcessor()
+        val audioDelay = AudioDelay()
 
         // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
         val renderersFactory = KoiRenderersFactory(
@@ -135,6 +136,7 @@ class KoiPlayerFactory(
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
             passthroughAllowed = { speedControl.passthroughAllowed },
             nightMode = nightMode,
+            audioDelay = audioDelay,
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
             debugExtraDecodeMs = debugVideoDecodeLoad?.let { it::extraMs } ?: { 0 },
         )
@@ -214,6 +216,7 @@ class KoiPlayerFactory(
             secondary = secondary,
             speedControl = speedControl,
             nightModeProcessor = nightMode,
+            audioDelay = audioDelay,
         )
     }
 

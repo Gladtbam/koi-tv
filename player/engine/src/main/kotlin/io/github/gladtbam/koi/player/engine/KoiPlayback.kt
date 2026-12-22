@@ -28,6 +28,7 @@ class KoiPlayback internal constructor(
     private val secondary: SecondarySubtitles,
     private val speedControl: PlaybackSpeedControl,
     private val nightModeProcessor: NightModeAudioProcessor,
+    private val audioDelay: AudioDelay,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -126,6 +127,19 @@ class KoiPlayback internal constructor(
         get() = nightModeProcessor.enabled
         set(value) {
             nightModeProcessor.enabled = value
+        }
+
+    /**
+     * 声音相对画面的延迟，正数让声音晚出现，负数让声音早出现，直通给功放的音频也有效。
+     * 在主线程上设置，马上生效；字幕跟着画面走。
+     */
+    var audioDelayMillis: Long
+        get() = audioDelay.delayUs / 1000
+        set(value) {
+            if (value == audioDelayMillis) return
+            audioDelay.delayUs = value * 1000
+            // 往后调时画面会跳过一小段，这时丢的帧不算软解跟不上
+            decodeWatch.restart()
         }
 
     /**

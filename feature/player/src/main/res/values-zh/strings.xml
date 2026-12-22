@@ -16,7 +16,7 @@
     <string name="player_subtitle_delay">字幕时间</string>
     <string name="player_subtitle_delay_hint">左键提前，右键延后</string>
     <string name="player_subtitle_delay_hint_reset">左键提前，右键延后，确认键恢复</string>
-    <string name="player_subtitle_delay_value">%1$s 秒</string>
+    <string name="player_delay_value">%1$s 秒</string>
     <string name="player_key_subtitle">字幕：%1$s</string>
     <string name="player_key_audio">音轨：%1$s</string>
     <string name="player_key_subtitle_delay">字幕时间：%1$s</string>
@@ -47,6 +47,9 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">这次观看内有效。变速时，原本直接交给功放的杜比、DTS 音频改由本机解码。</string>
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
+    <string name="player_audio_sync">音画同步</string>
+    <string name="player_audio_sync_hint">声音比画面慢按左键，比画面快按右键</string>
+    <string name="player_audio_sync_hint_reset">对所有视频生效，按确认键恢复</string>
     <string name="player_night_mode">夜间模式</string>
     <string name="player_night_mode_hint">压低响的、抬高轻的，小音量也听得清对白</string>
     <string name="player_night_mode_passthrough">这条音轨直接交给功放，夜间模式不起作用，请在功放上开启</string>

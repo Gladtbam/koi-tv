@@ -44,6 +44,11 @@ data class PlaybackSettings(
     val autoPlayNext: Boolean = true,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
+    /**
+     * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，
+     * 所以不按片子记，对所有视频都用同一个值。
+     */
+    val audioDelayMillis: Long = 0,
 )
 
 /**
@@ -82,6 +87,8 @@ interface PlaybackSettingsRepository {
     suspend fun setAutoPlayNext(enabled: Boolean)
 
     suspend fun setNightMode(enabled: Boolean)
+
+    suspend fun setAudioDelay(millis: Long)
 
     /** 遥控器按键全部恢复默认。 */
     suspend fun resetRemoteKeys()
@@ -139,6 +146,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setNightMode(enabled: Boolean) {
         dataStore.updateData { it.copy(nightMode = enabled) }
+    }
+
+    override suspend fun setAudioDelay(millis: Long) {
+        dataStore.updateData { it.copy(audioDelayMillis = millis) }
     }
 
     override suspend fun resetRemoteKeys() {

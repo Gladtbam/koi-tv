@@ -67,6 +67,8 @@ sealed interface PlayerUiState {
         val playbackSpeed: Float = 1f,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
+        /** 声音相对画面的延迟，正数让声音晚出现，对所有视频都一样。 */
+        val audioDelayMillis: Long = 0,
         /** 睡眠定时；没定时为 null。 */
         val sleepTimer: SleepTimer? = null,
         /** 睡眠定时快到了：还有几秒停止，按任意键取消；没在提示时为 null。 */

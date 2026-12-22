@@ -16,7 +16,7 @@
     <string name="player_subtitle_delay">Subtitle timing</string>
     <string name="player_subtitle_delay_hint">Left for earlier, right for later</string>
     <string name="player_subtitle_delay_hint_reset">Left for earlier, right for later, OK to reset</string>
-    <string name="player_subtitle_delay_value">%1$s s</string>
+    <string name="player_delay_value">%1$s s</string>
     <string name="player_key_subtitle">Subtitles: %1$s</string>
     <string name="player_key_audio">Audio: %1$s</string>
     <string name="player_key_subtitle_delay">Subtitle timing: %1$s</string>
@@ -47,6 +47,9 @@
     <string name="player_speed_value">%1$s×</string>
     <string name="player_speed_note">For the rest of this viewing. Dolby and DTS audio normally sent to the receiver is decoded on this device while the speed is changed.</string>
     <string name="player_speed_locked">Speed can’t be changed while watching together</string>
+    <string name="player_audio_sync">Audio sync</string>
+    <string name="player_audio_sync_hint">Left if sound lags, right if it leads</string>
+    <string name="player_audio_sync_hint_reset">Applies to all videos. OK to reset</string>
     <string name="player_night_mode">Night mode</string>
     <string name="player_night_mode_hint">Lowers loud sounds and raises quiet ones</string>
     <string name="player_night_mode_passthrough">This track goes straight to the receiver, so night mode has no effect. Use the receiver’s own setting</string>
