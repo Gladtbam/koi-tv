@@ -65,6 +65,8 @@ data class PlaybackSettings(
     val skipPreferences: SkipPreferences = SkipPreferences(),
     /** 快退、快进一次走几秒。 */
     val seekSeconds: SeekSeconds = SeekSeconds(),
+    /** 从上次的位置接着播，或者暂停很久后继续时，往回退几秒；0 表示不退。 */
+    val resumeRewindSeconds: Int = 0,
 ) {
     companion object {
         /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */

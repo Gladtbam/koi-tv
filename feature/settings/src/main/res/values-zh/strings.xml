@@ -66,6 +66,9 @@
     <string name="settings_seek_back_description">用于控制栏的后退按钮、耳机和手机遥控。</string>
     <string name="settings_seek_forward_description">用于控制栏的前进按钮、耳机和手机遥控。</string>
     <string name="settings_seek_step_description">用于播放时和进度条上的左、右键，按住时逐渐加快。</string>
+    <string name="settings_resume_rewind">续播时后退</string>
+    <string name="settings_resume_rewind_off">不后退</string>
+    <string name="settings_resume_rewind_description">从上次的位置继续播放，或暂停超过 5 分钟后继续时，往回退几秒。</string>
     <string name="settings_dialogue_boost">对白增强</string>
     <string name="settings_dialogue_boost_detail">5.1、7.1 声道的音轨在电视喇叭上对白偏小时，抬高对白所在的中置声道。对立体声音轨和直接交给功放的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜间模式</string>

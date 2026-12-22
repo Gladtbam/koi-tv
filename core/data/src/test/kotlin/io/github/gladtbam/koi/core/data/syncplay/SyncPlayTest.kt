@@ -162,7 +162,7 @@ class SyncPlayTest {
         val state = syncPlay.state.value as SyncPlayState.InGroup
         assertEquals(group, state.group)
         assertEquals(episode1, state.queue?.current)
-        assertEquals(listOf(PlaybackRequest(itemId = "ep1", startPositionMillis = 129_000)), requests)
+        assertEquals(listOf(PlaybackRequest(itemId = "ep1", startPositionMillis = 129_000, exactPosition = true)), requests)
     }
 
     @Test
@@ -180,7 +180,7 @@ class SyncPlayTest {
         runCurrent()
 
         assertEquals(episode2, (syncPlay.state.value as SyncPlayState.InGroup).queue?.current)
-        assertEquals(listOf(PlaybackRequest(itemId = "ep2", startPositionMillis = 0)), requests)
+        assertEquals(listOf(PlaybackRequest(itemId = "ep2", startPositionMillis = 0, exactPosition = true)), requests)
     }
 
     @Test

@@ -244,7 +244,9 @@ class SyncPlay internal constructor(
         if (attachedPlayers.value > 0) {
             toPlayer.tryEmit(GroupPlayerEvent.Load(current, queue.startPositionMillis))
         } else {
-            _playRequests.tryEmit(PlaybackRequest(itemId = current.itemId, startPositionMillis = queue.startPositionMillis))
+            _playRequests.tryEmit(
+                PlaybackRequest(itemId = current.itemId, startPositionMillis = queue.startPositionMillis, exactPosition = true),
+            )
         }
     }
 

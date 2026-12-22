@@ -65,6 +65,8 @@ data class SettingsUiState(
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
     val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
     val seekSeconds: SeekSeconds = PlaybackSettings().seekSeconds,
+    /** 续播时往回退几秒，0 表示不退。 */
+    val resumeRewindSeconds: Int = PlaybackSettings().resumeRewindSeconds,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
     val dolbyDigitalOutput: Boolean = PlaybackSettings().dolbyDigitalOutput,
@@ -164,6 +166,7 @@ class SettingsViewModel @Inject constructor(
             autoPlayNext = settings.autoPlayNext,
             skipPreferences = settings.skipPreferences,
             seekSeconds = settings.seekSeconds,
+            resumeRewindSeconds = settings.resumeRewindSeconds,
             nightMode = settings.nightMode,
             dolbyDigitalOutput = settings.dolbyDigitalOutput,
             dialogueBoost = settings.dialogueBoost,
@@ -234,6 +237,10 @@ class SettingsViewModel @Inject constructor(
 
     fun updateSeekSeconds(transform: (SeekSeconds) -> SeekSeconds) {
         viewModelScope.launch { playbackSettings.update { it.copy(seekSeconds = transform(it.seekSeconds)) } }
+    }
+
+    fun setResumeRewind(seconds: Int) {
+        viewModelScope.launch { playbackSettings.update { it.copy(resumeRewindSeconds = seconds) } }
     }
 
     fun setDialogueBoost(level: DialogueBoost) {

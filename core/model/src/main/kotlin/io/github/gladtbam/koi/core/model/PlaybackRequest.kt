@@ -13,6 +13,8 @@ data class PlaybackRequest(
     val audioStreamIndex: Int? = null,
     /** 字幕序号；null 用服务器的默认选择，[SUBTITLES_OFF] 表示关闭字幕。 */
     val subtitleStreamIndex: Int? = null,
+    /** 要从 [startPositionMillis] 准确开始，不按设置里的“续播时后退”往回退：跟着一起看的组、撤销跳过时用。 */
+    val exactPosition: Boolean = false,
 ) {
     companion object {
         /** 和 Jellyfin 的约定一致：-1 表示不显示字幕。 */

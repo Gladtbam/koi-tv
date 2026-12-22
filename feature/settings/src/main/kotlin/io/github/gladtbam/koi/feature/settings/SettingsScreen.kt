@@ -170,6 +170,7 @@ fun SettingsScreen(
         onDialogueBoostChange = viewModel::setDialogueBoost,
         onSkipPreferencesChange = viewModel::updateSkipPreferences,
         onSeekSecondsChange = viewModel::updateSeekSeconds,
+        onResumeRewindChange = viewModel::setResumeRewind,
         onLanguagesChange = viewModel::setLanguages,
         onLowerQualityOnSlowNetworkChange = viewModel::setLowerQualityOnSlowNetwork,
         onDefaultQualityChange = viewModel::setDefaultQuality,
@@ -218,6 +219,7 @@ internal fun SettingsContent(
     onDialogueBoostChange: (DialogueBoost) -> Unit,
     onSkipPreferencesChange: ((SkipPreferences) -> SkipPreferences) -> Unit,
     onSeekSecondsChange: ((SeekSeconds) -> SeekSeconds) -> Unit,
+    onResumeRewindChange: (Int) -> Unit,
     onLanguagesChange: (LanguagePreference) -> Unit,
     onLowerQualityOnSlowNetworkChange: (Boolean) -> Unit,
     onDefaultQualityChange: (StreamQuality) -> Unit,
@@ -477,6 +479,17 @@ internal fun SettingsContent(
                     onSelect = { seconds -> onSeekSecondsChange { it.copy(step = seconds) } },
                     description = stringResource(R.string.settings_seek_step_description),
                     modifier = Modifier.restorableFocus(focusMemory, key = "seekStep"),
+                )
+            }
+            item {
+                SecondsSettingRow(
+                    title = stringResource(R.string.settings_resume_rewind),
+                    seconds = uiState.resumeRewindSeconds,
+                    onSelect = onResumeRewindChange,
+                    description = stringResource(R.string.settings_resume_rewind_description),
+                    modifier = Modifier.restorableFocus(focusMemory, key = "resumeRewind"),
+                    options = RESUME_REWIND_OPTIONS,
+                    zeroText = stringResource(R.string.settings_resume_rewind_off),
                 )
             }
             item {
@@ -941,7 +954,10 @@ private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
     PosterSize.LARGE -> R.string.settings_poster_size_large to R.string.settings_poster_size_large_detail
 }
 
-/** 选几秒的一行。 */
+/** “续播时后退”可以选的秒数，0 是不退。 */
+private val RESUME_REWIND_OPTIONS = listOf(0, 5, 10, 30)
+
+/** 选几秒的一行；[zeroText] 是 0 秒显示的文字。 */
 @Composable
 private fun SecondsSettingRow(
     title: String,
@@ -949,13 +965,18 @@ private fun SecondsSettingRow(
     onSelect: (Int) -> Unit,
     description: String,
     modifier: Modifier = Modifier,
+    options: List<Int> = SeekSeconds.OPTIONS,
+    zeroText: String? = null,
 ) {
+    val text: @Composable (Int) -> String = { value ->
+        zeroText?.takeIf { value == 0 } ?: stringResource(R.string.settings_seconds, value.toString())
+    }
     ChoiceSettingRow(
         title = title,
-        value = stringResource(R.string.settings_seconds, seconds.toString()),
-        options = SeekSeconds.OPTIONS,
+        value = text(seconds),
+        options = options,
         isSelected = { it == seconds },
-        label = { stringResource(R.string.settings_seconds, it.toString()) },
+        label = text,
         onSelect = onSelect,
         panelDescription = description,
         modifier = modifier.widthIn(max = ContentMaxWidth),
@@ -1094,6 +1115,7 @@ private fun SettingsPreview() {
             onDialogueBoostChange = {},
             onSkipPreferencesChange = {},
             onSeekSecondsChange = {},
+            onResumeRewindChange = {},
             onLanguagesChange = {},
             onLowerQualityOnSlowNetworkChange = {},
             onDefaultQualityChange = {},

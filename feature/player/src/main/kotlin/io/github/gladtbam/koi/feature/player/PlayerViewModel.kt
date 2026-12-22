@@ -413,6 +413,10 @@ class PlayerViewModel @AssistedInject constructor(
             updateReady { it.copy(playbackSpeed = playbackParameters.speed) }
         }
 
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            pausedAtMillis = if (playWhenReady) null else SystemClock.elapsedRealtime()
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateReady { it.copy(isPlaying = isPlaying) }
             if (started) report(PlaybackService::reportProgress)
@@ -424,10 +428,18 @@ class PlayerViewModel @AssistedInject constructor(
             reason: Int,
         ) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK && started) report(PlaybackService::reportProgress)
+            // 暂停时自己挑了位置，继续时就从那里开始
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) pausedAtMillis = null
         }
 
         override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
     }
+
+    /** 什么时候暂停的（开机后的毫秒数）；没暂停，或者暂停后自己跳转过时为 null。 */
+    private var pausedAtMillis: Long? = null
+
+    /** 续播时往回退几秒，每次开始播放时从设置里读。 */
+    private var resumeRewindSeconds = 0
 
     /** 告诉系统正在播什么，第一次开始播放时才登记；系统发来的操作和播放页上的走同样的路。 */
     private var mediaSession: SystemMediaSession? = null
@@ -518,7 +530,13 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     fun play() {
-        if (!group.play()) exoPlayer?.play()
+        if (group.play()) return
+        val player = exoPlayer ?: return
+        pausedAtMillis?.takeIf { !player.playWhenReady }?.let { pausedAt ->
+            ResumeRewind.afterPause(player.currentPosition, SystemClock.elapsedRealtime() - pausedAt, resumeRewindSeconds)
+                ?.let(player::seekTo)
+        }
+        player.play()
     }
 
     fun pause() {
@@ -1310,7 +1328,13 @@ class PlayerViewModel @AssistedInject constructor(
         displayModeJob?.cancel()
         holdForDisplay = autoFrameRate && frameRate != null
         (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds)
-        startPlayer(choice.source, detail.item.id, target.startPositionMillis)
+        val startPosition = if (target.exactPosition) {
+            target.startPositionMillis
+        } else {
+            ResumeRewind.startPosition(target.startPositionMillis, settings.resumeRewindSeconds)
+        }
+        resumeRewindSeconds = settings.resumeRewindSeconds
+        startPlayer(choice.source, detail.item.id, startPosition)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
             audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
@@ -1608,7 +1632,7 @@ class PlayerViewModel @AssistedInject constructor(
         if (skipped.itemId == itemId) {
             seekTo(skipped.positionMillis)
         } else {
-            playRequest(PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis))
+            playRequest(PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis, exactPosition = true))
         }
     }
 

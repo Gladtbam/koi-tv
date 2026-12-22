@@ -70,6 +70,9 @@
     <string name="settings_seek_back_description">For the back button on the control bar, headsets and phone remote control.</string>
     <string name="settings_seek_forward_description">For the forward button on the control bar, headsets and phone remote control.</string>
     <string name="settings_seek_step_description">For the Left and Right keys during playback and on the seek bar. Holding a key speeds up.</string>
+    <string name="settings_resume_rewind">Rewind on resume</string>
+    <string name="settings_resume_rewind_off">Off</string>
+    <string name="settings_resume_rewind_description">How far to go back when you continue from where you left off, or resume after pausing for more than 5 minutes.</string>
     <string name="settings_dialogue_boost">Dialogue boost</string>
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>

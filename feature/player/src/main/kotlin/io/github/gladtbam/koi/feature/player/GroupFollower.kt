@@ -222,7 +222,13 @@ internal class GroupFollower(
         when (event) {
             is GroupPlayerEvent.Load -> {
                 pendingItem = event.item
-                load(PlaybackRequest(itemId = event.item.itemId, startPositionMillis = event.startPositionMillis))
+                load(
+                    PlaybackRequest(
+                        itemId = event.item.itemId,
+                        startPositionMillis = event.startPositionMillis,
+                        exactPosition = true,
+                    ),
+                )
             }
             is GroupPlayerEvent.Command -> apply(event.command)
         }
