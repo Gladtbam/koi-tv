@@ -454,4 +454,39 @@
     <string name="server_addresses_error_secure_connection">無法驗證此位址的 HTTPS 憑證。</string>
     <string name="server_addresses_error_unreachable">無法連線至此位址。</string>
     <string name="server_addresses_add_anyway_hint">有些位址只能在特定的網路中存取，確認無誤可以仍然新增。</string>
+
+    <!-- 设备能力页 -->
+    <string name="settings_device">裝置能力</string>
+    <string name="settings_device_detail">這台裝置能播放哪些影片、HDR 和音訊格式</string>
+    <string name="device_title">裝置能力</string>
+    <string name="device_intro">每種格式能播放的最高規格，超出的由伺服器轉碼。回報問題時可以拍下這一頁。</string>
+    <string name="device_detecting">正在偵測…</string>
+    <string name="device_video">影片</string>
+    <string name="device_device">裝置</string>
+    <string name="device_screen">螢幕</string>
+    <string name="device_audio">音訊輸出</string>
+    <string name="device_ten_bit">%1$s 10 位元</string>
+    <string name="device_limit">%1$s %2$d 影格</string>
+    <string name="device_decoder_hardware">硬體解碼</string>
+    <string name="device_decoder_system">系統軟體解碼</string>
+    <string name="device_decoder_ffmpeg">Koi 軟體解碼</string>
+    <string name="device_needs_transcode">需要伺服器轉碼</string>
+    <string name="device_dolby_vision_unsupported">不支援；有相容層的播放相容層</string>
+    <string name="device_model">型號</string>
+    <string name="device_system">系統</string>
+    <string name="device_android">Android %1$s</string>
+    <string name="device_memory">記憶體</string>
+    <string name="device_tier">效能等級</string>
+    <string name="device_tier_high">高</string>
+    <string name="device_tier_mid">中</string>
+    <string name="device_tier_low">低，字幕以 720p 算繪</string>
+    <string name="device_app_version">Koi 版本</string>
+    <string name="device_resolution">解析度</string>
+    <string name="device_refresh_rate">更新率</string>
+    <string name="device_passthrough">直通</string>
+    <string name="device_pcm_channels">PCM 聲道</string>
+    <string name="device_up_to">最多 %1$d</string>
+    <string name="device_unsupported">不支援</string>
+    <string name="device_unknown">未知</string>
+    <string name="device_list_separator">、</string>
 </resources>

@@ -66,6 +66,12 @@ internal class DeviceDecoderSupport(
         return decoders(mimeType).firstOrNull { it.canDecode(profiles, width, height, frameRate) }?.let { it.name to mimeType }
     }
 
+    /** 这个视频会用哪一类解码器，解不了时为 null。不看以前软解跟不跟得上。 */
+    fun decodeBy(video: VideoStream): DecoderKind? {
+        deviceDecoder(video, displaySupportsDolbyVision = true)?.let { (name, _) -> return MediaLabels.decoderKind(name) }
+        return DecoderKind.FFMPEG.takeIf { canDecodeVideo(video) }
+    }
+
     override fun canDecodeAudio(codec: String?): Boolean {
         val name = codec?.lowercase(Locale.ROOT) ?: return false
         if (name in RAW_PCM) return true

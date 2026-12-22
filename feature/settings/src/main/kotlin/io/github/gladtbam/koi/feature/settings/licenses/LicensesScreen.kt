@@ -192,11 +192,24 @@ private fun LicenseHeader(entry: LicenseEntry) {
 private val PanelShape = RoundedCornerShape(12.dp)
 
 /**
- * 长文面板，进来就获得焦点：上下键每次滚三分之一屏，翻页键和频道键滚一屏。
+ * 长文面板，用 [ScrollingPanel] 滚动。
  * 许可证原文大多按 80 列手动换行，用等宽字体照原样排，不重新折行；隐私政策这类按段落排。
  */
 @Composable
 internal fun ScrollingTextPanel(text: AnnotatedString, textStyle: TextStyle, modifier: Modifier = Modifier) {
+    ScrollingPanel(modifier) {
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            style = textStyle,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** 只看不选的面板，进来就获得焦点：上下键每次滚三分之一屏，翻页键和频道键滚一屏。 */
+@Composable
+internal fun ScrollingPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -227,15 +240,11 @@ internal fun ScrollingTextPanel(text: AnnotatedString, textStyle: TextStyle, mod
             }
             .focusable(),
     ) {
-        Text(
-            text = text,
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 24.dp, vertical = 16.dp),
-            style = textStyle,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        ) { content() }
         ScrollIndicator(
             state = scrollState,
             modifier = Modifier

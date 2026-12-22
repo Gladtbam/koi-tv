@@ -99,6 +99,7 @@ fun SettingsScreen(
     onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
+    onOpenDevice: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
@@ -183,6 +184,7 @@ fun SettingsScreen(
         onOpenServerAddresses = onOpenServerAddresses,
         onOpenTransfer = onOpenTransfer,
         onPreviewScreensaver = onPreviewScreensaver,
+        onOpenDevice = onOpenDevice,
         onOpenLicenses = onOpenLicenses,
         onOpenLegalDocument = onOpenLegalDocument,
         update = updateState,
@@ -229,6 +231,7 @@ internal fun SettingsContent(
     onOpenServerAddresses: () -> Unit,
     onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
+    onOpenDevice: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
     modifier: Modifier = Modifier,
@@ -726,6 +729,18 @@ internal fun SettingsContent(
             item {
                 ListItem(
                     selected = false,
+                    onClick = onOpenDevice,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "device"),
+                    headlineContent = { Text(stringResource(R.string.settings_device)) },
+                    supportingContent = { Text(stringResource(R.string.settings_device_detail)) },
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
                     onClick = { onOpenLegalDocument(LegalDocument.PRIVACY) },
                     modifier = Modifier
                         .padding(top = 8.dp)
@@ -1043,6 +1058,7 @@ private fun SettingsPreview() {
             onOpenServerAddresses = {},
             onOpenTransfer = {},
             onPreviewScreensaver = {},
+            onOpenDevice = {},
             onOpenLicenses = {},
             onOpenLegalDocument = {},
         )

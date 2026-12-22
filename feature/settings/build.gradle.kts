@@ -73,6 +73,8 @@ dependencies {
     implementation(projects.core.icons)
     implementation(projects.core.model)
     implementation(projects.core.ui)
+    // 设备能力页：能解码哪些格式，和播放时用同一套判断
+    implementation(projects.player.engine)
 
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

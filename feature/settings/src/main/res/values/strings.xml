@@ -465,4 +465,39 @@
     <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can’t be verified.</string>
     <string name="server_addresses_error_unreachable">Can’t connect to this address.</string>
     <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it’s correct, you can add it anyway.</string>
+
+    <!-- 设备能力页 -->
+    <string name="settings_device">Device capabilities</string>
+    <string name="settings_device_detail">Which video, HDR and audio formats this device can play</string>
+    <string name="device_title">Device capabilities</string>
+    <string name="device_intro">Highest specification Koi can play for each format; anything above it is transcoded by the server. When reporting a problem, a photo of this page helps.</string>
+    <string name="device_detecting">Checking…</string>
+    <string name="device_video">Video</string>
+    <string name="device_device">Device</string>
+    <string name="device_screen">Screen</string>
+    <string name="device_audio">Audio output</string>
+    <string name="device_ten_bit">%1$s 10-bit</string>
+    <string name="device_limit">%1$s at %2$d fps</string>
+    <string name="device_decoder_hardware">hardware</string>
+    <string name="device_decoder_system">system software</string>
+    <string name="device_decoder_ffmpeg">Koi software</string>
+    <string name="device_needs_transcode">Needs server transcoding</string>
+    <string name="device_dolby_vision_unsupported">Not supported; the compatible layer is played if there is one</string>
+    <string name="device_model">Model</string>
+    <string name="device_system">System</string>
+    <string name="device_android">Android %1$s</string>
+    <string name="device_memory">Memory</string>
+    <string name="device_tier">Tier</string>
+    <string name="device_tier_high">High</string>
+    <string name="device_tier_mid">Medium</string>
+    <string name="device_tier_low">Low, subtitles rendered at 720p</string>
+    <string name="device_app_version">Koi version</string>
+    <string name="device_resolution">Resolution</string>
+    <string name="device_refresh_rate">Refresh rate</string>
+    <string name="device_passthrough">Passthrough</string>
+    <string name="device_pcm_channels">PCM channels</string>
+    <string name="device_up_to">Up to %1$d</string>
+    <string name="device_unsupported">Not supported</string>
+    <string name="device_unknown">Unknown</string>
+    <string name="device_list_separator">", "</string>
 </resources>

@@ -58,6 +58,10 @@ data object SettingsTransferKey : NavKey
 @Serializable
 data object FontsKey : NavKey
 
+/** 设备能力，从设置页打开。 */
+@Serializable
+data object DeviceCapabilitiesKey : NavKey
+
 /** 开源许可列表，从设置页打开。 */
 @Serializable
 data object LicensesKey : NavKey

@@ -56,6 +56,7 @@ import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
+import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.home.HomeLayoutScreen
 import io.github.gladtbam.koi.feature.settings.keys.RemoteKeysScreen
@@ -69,6 +70,7 @@ import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
+import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
@@ -324,6 +326,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         onOpenServerAddresses = { backStack.add(ServerAddressesKey) },
                         onOpenTransfer = { backStack.add(SettingsTransferKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
+                        onOpenDevice = { backStack.add(DeviceCapabilitiesKey) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                         onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
                     )
@@ -346,6 +349,9 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<SettingsTransferKey> {
                 SettingsTransferScreen()
+            }
+            entry<DeviceCapabilitiesKey> {
+                DeviceCapabilitiesScreen()
             }
             entry<LicensesKey> {
                 LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })
