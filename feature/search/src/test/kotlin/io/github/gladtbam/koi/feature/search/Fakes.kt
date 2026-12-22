@@ -7,7 +7,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -141,7 +141,7 @@ class FakeMediaLibraryService : MediaLibraryService {
         filter: BrowseFilter,
     ): ServerResult<List<BrowseName>> = error("搜索页用不到")
 
-    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
         error("搜索页用不到")
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         error("搜索页用不到")

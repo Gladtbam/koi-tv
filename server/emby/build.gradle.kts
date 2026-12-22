@@ -6,6 +6,9 @@ plugins {
 
 android {
     namespace = "io.github.gladtbam.koi.server.emby"
+
+    // 接口出错时会写日志，单元测试里没有 Android 的日志实现
+    testOptions.unitTests.isReturnDefaultValues = true
 }
 
 dependencies {

@@ -49,4 +49,5 @@
     <string name="ui_dialogue_boost_low">Low</string>
     <string name="ui_dialogue_boost_medium">Medium</string>
     <string name="ui_dialogue_boost_high">High</string>
+    <string name="ui_choice_paging">Press left or right to skip ahead</string>
 </resources>

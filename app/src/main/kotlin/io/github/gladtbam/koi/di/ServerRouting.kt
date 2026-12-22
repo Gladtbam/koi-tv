@@ -9,7 +9,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.DiscoveredServer
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -159,8 +159,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
         filter: BrowseFilter,
     ): ServerResult<List<BrowseName>> = of(session).browseNames(session, parentId, kind, sort, filter)
 
-    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
-        of(session).genres(session, parentId, kind)
+    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
+        of(session).filterOptions(session, parentId, kind)
 
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         of(session).latestItems(session, library, limit)

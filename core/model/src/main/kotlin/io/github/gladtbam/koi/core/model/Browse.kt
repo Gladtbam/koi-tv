@@ -29,6 +29,12 @@ enum class BrowseSort {
 
     /** 年份新的在前。 */
     YEAR,
+
+    /** 评分高的在前，没有评分的在最后。 */
+    RATING,
+
+    /** 最近播放的在前，没播放过的在最后。剧集按最近看完的一集。 */
+    LAST_PLAYED,
 }
 
 /** 按看没看过筛选。剧集看完了所有集才算看过。 */
@@ -38,17 +44,36 @@ enum class PlayedFilter {
     PLAYED,
 }
 
-/** 媒体库页的筛选条件。[genreId] 为 null 时不按类型筛选；[favoritesOnly] 为 true 时只列收藏的。 */
+/** 媒体库页的筛选条件，几项同时满足的才列出来；为 null 的不按它筛选。 */
 data class BrowseFilter(
     val played: PlayedFilter = PlayedFilter.ALL,
     val genreId: String? = null,
     val favoritesOnly: Boolean = false,
+    val year: Int? = null,
+    val tag: String? = null,
+    val studioId: String? = null,
+    val only4k: Boolean = false,
 ) {
-    val isActive: Boolean get() = played != PlayedFilter.ALL || genreId != null || favoritesOnly
+    val isActive: Boolean get() = this != BrowseFilter()
 }
 
 /** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */
 data class Genre(val id: String, val name: String)
+
+/** 制作公司或电视台（服务器上叫 Studio）。 */
+data class Studio(val id: String, val name: String)
+
+/** 一个媒体库可以按哪些条件筛选，只列库里出现过的。 */
+data class FilterOptions(
+    /** 按名称排好。 */
+    val genres: List<Genre> = emptyList(),
+    /** 从新到旧。 */
+    val years: List<Int> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val studios: List<Studio> = emptyList(),
+    /** 服务器能不能只列 4K 的。 */
+    val supports4k: Boolean = false,
+)
 
 /**
  * 媒体库页里一项的名称，按和 [MediaLibraryService.browse] 一样的排序和筛选列出全部，用来做字母跳转。

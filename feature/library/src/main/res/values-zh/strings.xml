@@ -5,11 +5,15 @@
     </plurals>
 
     <!-- 排序 -->
+    <string name="library_sort">排序</string>
+    <string name="library_sort_by">排序：%1$s</string>
     <string name="library_sort_name">名称</string>
     <string name="library_sort_date_added">最近添加</string>
     <!-- 剧集按最近一次加入新集的时间排 -->
     <string name="library_sort_date_updated">最近更新</string>
     <string name="library_sort_year">年份</string>
+    <string name="library_sort_rating">评分</string>
+    <string name="library_sort_last_played">最近播放</string>
 
     <!-- 筛选 -->
     <string name="library_filter">筛选</string>
@@ -23,9 +27,14 @@
     <string name="library_filter_favorites">收藏</string>
     <string name="library_filter_favorites_only">只看收藏</string>
     <string name="library_filter_genre">类型</string>
-    <string name="library_filter_genre_all">全部类型</string>
-    <string name="library_filter_genres_loading">正在加载类型…</string>
-    <string name="library_filter_genres_empty">此媒体库中的内容未标注类型。</string>
+    <string name="library_filter_year">年份</string>
+    <string name="library_filter_tag">标签</string>
+    <string name="library_filter_studio">制作公司</string>
+    <string name="library_filter_resolution">分辨率</string>
+    <string name="library_filter_4k">4K</string>
+    <string name="library_filter_4k_only">仅 4K</string>
+    <string name="library_filter_loading">正在加载更多筛选条件…</string>
+    <string name="library_filter_count">筛选：%1$d 项</string>
     <string name="library_filter_empty">没有符合筛选条件的内容。</string>
     <string name="library_filter_clear">清除筛选</string>
 

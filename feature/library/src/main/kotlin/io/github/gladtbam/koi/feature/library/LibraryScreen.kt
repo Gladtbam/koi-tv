@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -62,11 +60,12 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -92,15 +91,15 @@ private val JumpBarEndPadding = 16.dp
 /** 离最后一项（或第一项）还有这么多项时开始读下一页（或前一页），大约 3 行海报。 */
 private const val LOAD_AHEAD = 18
 
+/** 筛选按钮上最多写出几个条件。 */
+private const val MAX_SUMMARY_PARTS = 2
+
 /** 媒体库页上的操作，交给 [LibraryScreenContent]。 */
 @Stable
 internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
-    val onSelectPlayed: (PlayedFilter) -> Unit,
-    val onSelectFavoritesOnly: (Boolean) -> Unit,
-    val onSelectGenre: (String?) -> Unit,
-    val onClearFilter: () -> Unit,
+    val onSelectFilter: (BrowseFilter) -> Unit,
     val onFilterPanelOpened: () -> Unit,
     val onRetry: () -> Unit,
     val onLoadMore: () -> Unit,
@@ -134,10 +133,7 @@ fun LibraryScreen(
         LibraryActions(
             onItemClick = onItemClick,
             onSelectSort = viewModel::selectSort,
-            onSelectPlayed = viewModel::selectPlayed,
-            onSelectFavoritesOnly = viewModel::selectFavoritesOnly,
-            onSelectGenre = viewModel::selectGenre,
-            onClearFilter = viewModel::clearFilter,
+            onSelectFilter = viewModel::selectFilter,
             onFilterPanelOpened = viewModel::onFilterPanelOpened,
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
@@ -222,7 +218,7 @@ internal fun LibraryScreenContent(
                     kind = kind,
                     sort = uiState.sort,
                     filter = uiState.filter,
-                    genres = uiState.genres,
+                    filterOptions = uiState.filterOptions,
                     // 没有内容时焦点放在排序按钮上，不然遥控器按什么都没反应
                     sortIsDefault = content == LibraryContent.Empty,
                     focusMemory = focusMemory,
@@ -239,7 +235,7 @@ internal fun LibraryScreenContent(
                         StatusMessage(
                             text = stringResource(R.string.library_filter_empty),
                             // 面板开着时不放按钮，免得按钮抢走面板里的焦点
-                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear), actions.onClearFilter)
+                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) { actions.onSelectFilter(BrowseFilter()) }
                                 .takeUnless { filterOpen },
                         )
                     } else {
@@ -278,10 +274,8 @@ internal fun LibraryScreenContent(
                 FilterPanel(
                     kind = kind,
                     filter = uiState.filter,
-                    genres = uiState.genres,
-                    onSelectPlayed = actions.onSelectPlayed,
-                    onSelectFavoritesOnly = actions.onSelectFavoritesOnly,
-                    onSelectGenre = actions.onSelectGenre,
+                    options = uiState.filterOptions,
+                    onSelect = actions.onSelectFilter,
                     onClose = ::closeFilter,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
@@ -298,7 +292,7 @@ private fun LibraryHeader(
     kind: BrowseKind,
     sort: BrowseSort,
     filter: BrowseFilter,
-    genres: List<Genre>?,
+    filterOptions: FilterOptions?,
     sortIsDefault: Boolean,
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
@@ -335,30 +329,33 @@ private fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (option in BrowseSort.entries) {
-                FilterChip(
-                    selected = option == sort,
-                    onClick = { onSelectSort(option) },
-                    modifier = Modifier.restorableFocus(
-                        memory = focusMemory,
-                        key = "sort/${option.name}",
-                        isDefault = sortIsDefault && option == sort,
-                    ),
-                ) { Text(stringResource(option.label(kind))) }
+            var sortOpen by remember { mutableStateOf(false) }
+            FilterChip(
+                selected = false,
+                onClick = { sortOpen = true },
+                modifier = Modifier.restorableFocus(memory = focusMemory, key = "sort", isDefault = sortIsDefault),
+            ) { Text(stringResource(R.string.library_sort_by, stringResource(sort.label(kind)))) }
+            if (sortOpen) {
+                ChoicePanel(
+                    title = stringResource(R.string.library_sort),
+                    options = kind.sorts,
+                    isSelected = { it == sort },
+                    label = { stringResource(it.label(kind)) },
+                    onSelect = onSelectSort,
+                    onDismiss = { sortOpen = false },
+                )
             }
-            // 排序和筛选之间多空一点，看得出是两组
-            Spacer(modifier = Modifier.width(8.dp))
             FilterChip(
                 selected = filter.isActive,
                 onClick = onOpenFilter,
                 modifier = Modifier
                     .focusRequester(filterChipFocus)
-                    // 排序这一行的最后一个按钮，按右键不往下跑到跳转栏
+                    // 这一行的最后一个按钮，按右键不往下跑到跳转栏
                     .focusProperties { right = FocusRequester.Cancel }
                     .restorableFocus(memory = focusMemory, key = "filter"),
             ) {
                 Text(
-                    text = filterSummary(kind, filter, genres),
+                    text = filterSummary(kind, filter, filterOptions),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -367,18 +364,24 @@ private fun LibraryHeader(
     }
 }
 
-/** 筛选按钮上的字：没筛选时是“筛选”，筛选了就写出条件，比如“未看完 · 喜剧”。 */
+/** 筛选按钮上的字：没筛选时是“筛选”，筛选了就写出条件，比如“未看完 · 喜剧”；条件多了写不下，只写有几项。 */
 @Composable
-private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, genres: List<Genre>?): String {
+private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: FilterOptions?): String {
     if (!filter.isActive) return stringResource(R.string.library_filter)
     val parts = buildList {
         if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
         if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
         filter.genreId?.let { id ->
-            add(genres?.firstOrNull { it.id == id }?.name ?: stringResource(R.string.library_filter_genre))
+            add(options?.genreName(id) ?: stringResource(R.string.library_filter_genre))
         }
+        filter.year?.let { add(it.toString()) }
+        filter.tag?.let(::add)
+        filter.studioId?.let { id ->
+            add(options?.studioName(id) ?: stringResource(R.string.library_filter_studio))
+        }
+        if (filter.only4k) add(stringResource(R.string.library_filter_4k))
     }
-    return joinWithDot(parts)
+    return if (parts.size > MAX_SUMMARY_PARTS) stringResource(R.string.library_filter_count, parts.size) else joinWithDot(parts)
 }
 
 @Composable
@@ -578,7 +581,13 @@ private fun BrowseSort.label(kind: BrowseKind): Int = when (this) {
     BrowseSort.DATE_ADDED ->
         if (kind == BrowseKind.TV_SHOWS) R.string.library_sort_date_updated else R.string.library_sort_date_added
     BrowseSort.YEAR -> R.string.library_sort_year
+    BrowseSort.RATING -> R.string.library_sort_rating
+    BrowseSort.LAST_PLAYED -> R.string.library_sort_last_played
 }
+
+/** 可以选的排序。合集本身没有播放时间，不列“最近播放”。 */
+private val BrowseKind.sorts: List<BrowseSort>
+    get() = if (this == BrowseKind.COLLECTIONS) BrowseSort.entries - BrowseSort.LAST_PLAYED else BrowseSort.entries
 
 @Preview(device = "id:tv_1080p")
 @Composable
@@ -604,10 +613,7 @@ private fun LibraryPreview() {
             actions = LibraryActions(
                 onItemClick = {},
                 onSelectSort = {},
-                onSelectPlayed = {},
-                onSelectFavoritesOnly = {},
-                onSelectGenre = {},
-                onClearFilter = {},
+                onSelectFilter = {},
                 onFilterPanelOpened = {},
                 onRetry = {},
                 onLoadMore = {},

@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -17,15 +18,18 @@ import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.Studio
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
+import org.jellyfin.sdk.api.client.extensions.studioApi
 import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -149,6 +153,10 @@ internal class JellyfinLibraryService @Inject constructor(
             includeItemTypes = query.itemTypes,
             filters = query.filters,
             genreIds = query.genreIds,
+            years = query.years,
+            tags = query.tags,
+            studioIds = query.studioIds,
+            is4k = query.is4k,
             sortBy = query.sortBy,
             sortOrder = query.sortOrder,
             startIndex = startIndex,
@@ -178,6 +186,10 @@ internal class JellyfinLibraryService @Inject constructor(
             includeItemTypes = query.itemTypes,
             filters = query.filters,
             genreIds = query.genreIds,
+            years = query.years,
+            tags = query.tags,
+            studioIds = query.studioIds,
+            is4k = query.is4k,
             sortBy = query.sortBy,
             sortOrder = query.sortOrder,
             fields = listOf(ItemFields.SORT_NAME),
@@ -190,7 +202,27 @@ internal class JellyfinLibraryService @Inject constructor(
         )
     }
 
-    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
+    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
+        coroutineScope {
+            val filters = async { yearsAndTags(session, parentId, kind).orNull() }
+            val studios = async { studios(session, parentId, kind).orNull() }
+            when (val genres = genres(session, parentId, kind)) {
+                is ServerResult.Failure -> genres
+                is ServerResult.Success -> ServerResult.Success(
+                    FilterOptions(
+                        genres = genres.value,
+                        years = filters.await()?.first.orEmpty().sortedDescending(),
+                        tags = filters.await()?.second.orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+                        studios = studios.await().orEmpty(),
+                        supports4k = true,
+                    ),
+                )
+            }
+        }
+
+    private fun <T> ServerResult<T>.orNull(): T? = (this as? ServerResult.Success)?.value
+
+    private suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
             val result = api.genreApi.getGenres(
                 userId = session.userUuid,
@@ -204,12 +236,40 @@ internal class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id.toString(), it) } })
         }
 
+    /** 旧的筛选接口：新的那个要读完整个库的轨道信息，慢得多，又不给年份。 */
+    private suspend fun yearsAndTags(session: Session, parentId: String, kind: BrowseKind): ServerResult<Pair<List<Int>, List<String>>> =
+        call(session) { api ->
+            val filters = api.filterApi.getQueryFiltersLegacy(
+                userId = session.userUuid,
+                parentId = UUID.fromString(parentId),
+                includeItemTypes = kind.itemTypes(),
+            ).content
+            ServerResult.Success(filters.years.orEmpty() to filters.tags.orEmpty())
+        }
+
+    private suspend fun studios(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Studio>> =
+        call(session) { api ->
+            val result = api.studioApi.getStudios(
+                userId = session.userUuid,
+                parentId = UUID.fromString(parentId),
+                includeItemTypes = kind.itemTypes(),
+                enableUserData = false,
+                enableImages = false,
+                enableTotalRecordCount = false,
+            ).content
+            ServerResult.Success(result.items.mapNotNull { studio -> studio.name?.let { Studio(studio.id.toString(), it) } })
+        }
+
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
     private class BrowseQuery(
         val itemTypes: List<BaseItemKind>?,
         val recursive: Boolean,
         val filters: List<ItemFilter>?,
         val genreIds: List<UUID>?,
+        val years: List<Int>?,
+        val tags: List<String>?,
+        val studioIds: List<UUID>?,
+        val is4k: Boolean?,
         val sortBy: List<ItemSortBy>,
         val sortOrder: List<SortOrder>,
     )
@@ -230,6 +290,10 @@ internal class JellyfinLibraryService @Inject constructor(
                 ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly },
             ).ifEmpty { null },
             genreIds = filter.genreId?.let { listOf(UUID.fromString(it)) },
+            years = filter.year?.let(::listOf),
+            tags = filter.tag?.let(::listOf),
+            studioIds = filter.studioId?.let { listOf(UUID.fromString(it)) },
+            is4k = true.takeIf { filter.only4k },
             sortBy = sortBy,
             sortOrder = sortOrder,
         )
@@ -253,6 +317,12 @@ internal class JellyfinLibraryService @Inject constructor(
             }
             BrowseSort.YEAR ->
                 listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+            BrowseSort.RATING ->
+                listOf(ItemSortBy.COMMUNITY_RATING, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+            BrowseSort.LAST_PLAYED -> {
+                val played = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
+                listOf(played, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+            }
         }
 
     override suspend fun latestItems(

@@ -5,14 +5,14 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -80,9 +80,9 @@ class FakeMediaLibraryService : MediaLibraryService {
     var namesFailure: ServerError? = null
     val nameRequests = mutableListOf<Pair<BrowseSort, BrowseFilter>>()
 
-    var genreList: List<Genre> = emptyList()
-    val genreFailures = ArrayDeque<ServerError>()
-    var genreRequests = 0
+    var options = FilterOptions()
+    val optionFailures = ArrayDeque<ServerError>()
+    var optionRequests = 0
 
     private fun itemsFor(filter: BrowseFilter) = filtered[filter] ?: items
 
@@ -114,10 +114,10 @@ class FakeMediaLibraryService : MediaLibraryService {
         return ServerResult.Success(names ?: itemsFor(filter).map { BrowseName(it.id, it.type, it.name, sortName = null) })
     }
 
-    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> {
-        genreRequests++
-        genreFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
-        return ServerResult.Success(genreList)
+    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> {
+        optionRequests++
+        optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(options)
     }
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("媒体库页用不到")

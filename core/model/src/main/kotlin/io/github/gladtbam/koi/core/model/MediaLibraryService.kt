@@ -58,8 +58,8 @@ interface MediaLibraryService {
         filter: BrowseFilter,
     ): ServerResult<List<BrowseName>>
 
-    /** 媒体库 [parentId] 里按 [kind] 列出的条目用到的类型，按名称排序。 */
-    suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>>
+    /** 媒体库 [parentId] 里按 [kind] 列出的条目可以按哪些条件筛选。类型以外的读不到时当作没有。 */
+    suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions>
 
     /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
     suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>

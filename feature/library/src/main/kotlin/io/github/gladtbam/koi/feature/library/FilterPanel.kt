@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -27,41 +26,42 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
-import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 private val FilterPanelWidth = 400.dp
 
 /**
- * 右侧的筛选面板：看没看过、收藏和类型。选了马上生效，面板不收起，几项可以接着选；返回键收起。
+ * 右侧的筛选面板：每个条件一行，写着当前的选择，按下再从右侧弹出选项。选了马上生效，这个面板不收起，
+ * 几个条件可以接着选；返回键收起。媒体库里没有的条件（比如没有标签）不列出来。
  * 焦点留在面板里，不会移到后面的网格上。
  */
 @Composable
 internal fun FilterPanel(
     kind: BrowseKind,
     filter: BrowseFilter,
-    genres: List<Genre>?,
-    onSelectPlayed: (PlayedFilter) -> Unit,
-    onSelectFavoritesOnly: (Boolean) -> Unit,
-    onSelectGenre: (String?) -> Unit,
+    options: FilterOptions?,
+    onSelect: (BrowseFilter) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedFocus = remember { FocusRequester() }
+    val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        selectedFocus.tryRequestFocus()
+        firstFocus.tryRequestFocus()
     }
+    val all = stringResource(R.string.library_filter_all)
 
     LazyColumn(
         modifier = modifier
             .fillMaxHeight()
             .width(FilterPanelWidth)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(KoiTheme.colors.sidePanelUndimmed)
             .onPreviewKeyEvent { event ->
                 // 焦点在一组控件里时，Compose 把返回键当作“焦点移出这一组”，外面的 BackHandler 收不到，在这里接住
                 if (event.key != Key.Back) return@onPreviewKeyEvent false
@@ -72,52 +72,126 @@ internal fun FilterPanel(
             .focusGroup(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
     ) {
-        item(key = "played-title") { PanelTitle(stringResource(R.string.library_filter_played)) }
-        items(PlayedFilter.entries, key = { "played/${it.name}" }) { played ->
-            TrackListItem(
-                headline = stringResource(played.label(kind)),
-                supporting = null,
-                selected = played == filter.played,
-                onClick = { onSelectPlayed(played) },
-                modifier = if (played == filter.played) Modifier.focusRequester(selectedFocus) else Modifier,
+        item(key = "title") {
+            Text(
+                text = stringResource(R.string.library_filter),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             )
         }
-        item(key = "favorites-title") { PanelTitle(stringResource(R.string.library_filter_favorites)) }
-        items(listOf(false, true), key = { "favorites/$it" }) { favoritesOnly ->
-            TrackListItem(
-                headline = stringResource(if (favoritesOnly) R.string.library_filter_favorites_only else R.string.library_filter_all),
-                supporting = null,
-                selected = favoritesOnly == filter.favoritesOnly,
-                onClick = { onSelectFavoritesOnly(favoritesOnly) },
+        item(key = "played") {
+            FilterRow(
+                title = stringResource(R.string.library_filter_played),
+                options = PlayedFilter.entries,
+                selected = filter.played,
+                label = { stringResource(it.label(kind)) },
+                onSelect = { onSelect(filter.copy(played = it)) },
+                modifier = Modifier.focusRequester(firstFocus),
             )
         }
-        if (kind.hasGenreFilter) {
-            item(key = "genre-title") { PanelTitle(stringResource(R.string.library_filter_genre)) }
-            when {
-                genres == null -> item(key = "genre-loading") { PanelNote(stringResource(R.string.library_filter_genres_loading)) }
-                genres.isEmpty() -> item(key = "genre-empty") { PanelNote(stringResource(R.string.library_filter_genres_empty)) }
-                else -> {
-                    item(key = "genre-all") {
-                        TrackListItem(
-                            headline = stringResource(R.string.library_filter_genre_all),
-                            supporting = null,
-                            selected = filter.genreId == null,
-                            onClick = { onSelectGenre(null) },
-                        )
-                    }
-                    items(genres, key = { "genre/${it.id}" }) { genre ->
-                        TrackListItem(
-                            headline = genre.name,
-                            supporting = null,
-                            selected = genre.id == filter.genreId,
-                            onClick = { onSelectGenre(genre.id) },
-                        )
-                    }
+        item(key = "favorites") {
+            FilterRow(
+                title = stringResource(R.string.library_filter_favorites),
+                options = listOf(false, true),
+                selected = filter.favoritesOnly,
+                label = { if (it) stringResource(R.string.library_filter_favorites_only) else all },
+                onSelect = { onSelect(filter.copy(favoritesOnly = it)) },
+            )
+        }
+        if (options == null) {
+            if (kind.hasFilterOptions) {
+                item(key = "loading") {
+                    Text(
+                        text = stringResource(R.string.library_filter_loading),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
                 }
+            }
+            return@LazyColumn
+        }
+        if (options.genres.isNotEmpty()) {
+            item(key = "genre") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_genre),
+                    options = listOf(null) + options.genres.map { it.id },
+                    selected = filter.genreId,
+                    label = { id -> id?.let { options.genreName(it) } ?: all },
+                    onSelect = { onSelect(filter.copy(genreId = it)) },
+                )
+            }
+        }
+        if (options.years.isNotEmpty()) {
+            item(key = "year") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_year),
+                    options = listOf(null) + options.years,
+                    selected = filter.year,
+                    label = { it?.toString() ?: all },
+                    onSelect = { onSelect(filter.copy(year = it)) },
+                )
+            }
+        }
+        if (options.tags.isNotEmpty()) {
+            item(key = "tag") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_tag),
+                    options = listOf(null) + options.tags,
+                    selected = filter.tag,
+                    label = { it ?: all },
+                    onSelect = { onSelect(filter.copy(tag = it)) },
+                )
+            }
+        }
+        if (options.studios.isNotEmpty()) {
+            item(key = "studio") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_studio),
+                    options = listOf(null) + options.studios.map { it.id },
+                    selected = filter.studioId,
+                    label = { id -> id?.let { options.studioName(it) } ?: all },
+                    onSelect = { onSelect(filter.copy(studioId = it)) },
+                )
+            }
+        }
+        if (options.supports4k) {
+            item(key = "4k") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_resolution),
+                    options = listOf(false, true),
+                    selected = filter.only4k,
+                    label = { if (it) stringResource(R.string.library_filter_4k_only) else all },
+                    onSelect = { onSelect(filter.copy(only4k = it)) },
+                )
             }
         }
     }
 }
+
+@Composable
+private fun <T> FilterRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ChoiceSettingRow(
+        title = title,
+        value = label(selected),
+        options = options,
+        isSelected = { it == selected },
+        label = label,
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
+
+internal fun FilterOptions.studioName(id: String): String? = studios.firstOrNull { it.id == id }?.name
 
 /** 看没看过的选项名。剧集看完所有集才算看过，所以剧集库里说“看完”。 */
 @StringRes
@@ -128,24 +202,4 @@ internal fun PlayedFilter.label(kind: BrowseKind): Int {
         PlayedFilter.UNPLAYED -> if (series) R.string.library_filter_unfinished else R.string.library_filter_unplayed
         PlayedFilter.PLAYED -> if (series) R.string.library_filter_finished else R.string.library_filter_played_only
     }
-}
-
-@Composable
-private fun PanelTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun PanelNote(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }

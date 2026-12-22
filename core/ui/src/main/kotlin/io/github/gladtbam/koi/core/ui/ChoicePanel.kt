@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,7 +30,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -45,6 +52,10 @@ private val PanelWidth = 420.dp
 
 /** 面板打开时后面页面变暗的程度。 */
 private const val PANEL_DIM_AMOUNT = 0.6f
+
+/** 选项多于这么多时，左右键一次跳过 [PAGE_ROWS] 项。 */
+private const val PAGING_THRESHOLD = 30
+private const val PAGE_ROWS = 10
 
 /**
  * 设置里的一项：一行写着名字和当前值，按下从右侧弹出 [ChoicePanel] 选。
@@ -97,7 +108,7 @@ fun <T> ChoiceSettingRow(
 
 /**
  * 从右侧弹出的单选面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
- * 返回键收起，焦点回到打开它的那一行。
+ * 返回键收起，焦点回到打开它的那一行。选项很多时（比如几百家制作公司）左右键一次跳过十项。
  *
  * 列的是要执行的几个操作（不是在几项里选一项）时，[showSelection] 设为 false，不画单选圆圈。
  */
@@ -144,6 +155,18 @@ fun <T> ChoicePanel(
                 if (firstFocus.tryRequestFocus()) initialFocusPlaced = true
             }
         }
+        val paged = options.size > PAGING_THRESHOLD
+        var focusedIndex by remember { mutableIntStateOf(focusIndex) }
+        var pageTarget by remember { mutableStateOf<Int?>(null) }
+        val pageFocus = remember { FocusRequester() }
+        LaunchedEffect(pageTarget) {
+            val target = pageTarget ?: return@LaunchedEffect
+            // 目标一般还没排版出来，先滚过去再给焦点
+            listState.scrollToItem((target - 3).coerceAtLeast(0))
+            withFrameNanos { }
+            pageFocus.tryRequestFocus()
+            pageTarget = null
+        }
         val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             AnimatedVisibility(
@@ -163,7 +186,8 @@ fun <T> ChoicePanel(
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
                     )
-                    description?.let {
+                    val note = listOfNotNull(description, stringResource(R.string.ui_choice_paging).takeIf { paged })
+                    note.ifEmpty { null }?.joinToString("\n")?.let {
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodyMedium,
@@ -175,7 +199,19 @@ fun <T> ChoicePanel(
                         state = listState,
                         modifier = Modifier
                             .weight(1f)
-                            .onFocusChanged { listHasFocus = it.hasFocus },
+                            .onFocusChanged { listHasFocus = it.hasFocus }
+                            .onPreviewKeyEvent { event ->
+                                val step = when (event.key) {
+                                    Key.DirectionLeft -> -PAGE_ROWS
+                                    Key.DirectionRight -> PAGE_ROWS
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                if (!paged) return@onPreviewKeyEvent false
+                                if (event.type == KeyEventType.KeyDown) {
+                                    pageTarget = ((pageTarget ?: focusedIndex) + step).coerceIn(options.indices)
+                                }
+                                true
+                            },
                         contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
                     ) {
                         itemsIndexed(options) { index, option ->
@@ -188,7 +224,10 @@ fun <T> ChoicePanel(
                                     if (closeOnSelect) onDismiss()
                                     onSelect(option)
                                 },
-                                modifier = if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier,
+                                modifier = Modifier
+                                    .then(if (index == focusIndex) Modifier.focusRequester(firstFocus) else Modifier)
+                                    .then(if (index == pageTarget) Modifier.focusRequester(pageFocus) else Modifier)
+                                    .onFocusChanged { if (it.isFocused) focusedIndex = index },
                                 showRadio = showSelection,
                             )
                         }

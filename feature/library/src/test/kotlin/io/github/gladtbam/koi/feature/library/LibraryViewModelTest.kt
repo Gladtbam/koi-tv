@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
@@ -186,18 +187,18 @@ class LibraryViewModelTest {
         val viewModel = viewModel()
         viewModel.loadMore()
 
-        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
         val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
         assertEquals(unplayed, viewModel.uiState.value.filter)
         assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60, unplayed), service.requests.last())
 
-        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
         assertEquals(3, service.requests.size)
 
-        viewModel.selectGenre("g1")
-        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, "g1"), service.requests.last().filter)
+        viewModel.selectFilter(unplayed.copy(genreId = "g1", year = 2023))
+        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, "g1", year = 2023), service.requests.last().filter)
 
-        viewModel.clearFilter()
+        viewModel.selectFilter(BrowseFilter())
         assertEquals(BrowseFilter(), service.requests.last().filter)
         assertEquals(5, service.requests.size)
     }
@@ -208,35 +209,35 @@ class LibraryViewModelTest {
         service.filtered[BrowseFilter(played = PlayedFilter.PLAYED)] = emptyList()
         val viewModel = viewModel()
 
-        viewModel.selectPlayed(PlayedFilter.PLAYED)
+        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.PLAYED))
         assertEquals(LibraryContent.Empty, viewModel.uiState.value.content)
 
-        viewModel.clearFilter()
+        viewModel.selectFilter(BrowseFilter())
         assertEquals(10, viewModel.items().items.size)
     }
 
     @Test
-    fun `电影库和剧集库读类型，按文件夹浏览不读`() = runTest {
-        service.genreList = listOf(Genre("g1", "喜剧"), Genre("g2", "动作"))
-        assertEquals(service.genreList, viewModel(BrowseKind.TV_SHOWS).uiState.value.genres)
-        assertEquals(1, service.genreRequests)
+    fun `电影库和剧集库读可选的筛选条件，按文件夹浏览不读`() = runTest {
+        service.options = FilterOptions(genres = listOf(Genre("g1", "喜剧")), years = listOf(2024, 2023))
+        assertEquals(service.options, viewModel(BrowseKind.TV_SHOWS).uiState.value.filterOptions)
+        assertEquals(1, service.optionRequests)
 
-        assertNull(viewModel(BrowseKind.FOLDER).uiState.value.genres)
-        assertEquals(1, service.genreRequests)
+        assertNull(viewModel(BrowseKind.FOLDER).uiState.value.filterOptions)
+        assertEquals(1, service.optionRequests)
     }
 
     @Test
-    fun `类型读取失败时，打开筛选面板再读一次`() = runTest {
-        service.genreList = listOf(Genre("g1", "喜剧"))
-        service.genreFailures += ServerError.UNREACHABLE
+    fun `筛选条件读取失败时，打开筛选面板再读一次`() = runTest {
+        service.options = FilterOptions(genres = listOf(Genre("g1", "喜剧")))
+        service.optionFailures += ServerError.UNREACHABLE
         val viewModel = viewModel()
-        assertNull(viewModel.uiState.value.genres)
+        assertNull(viewModel.uiState.value.filterOptions)
 
         viewModel.onFilterPanelOpened()
-        assertEquals(service.genreList, viewModel.uiState.value.genres)
+        assertEquals(service.options, viewModel.uiState.value.filterOptions)
 
         viewModel.onFilterPanelOpened()
-        assertEquals(2, service.genreRequests)
+        assertEquals(2, service.optionRequests)
     }
 
     // ---- 字母跳转 ----
@@ -384,7 +385,7 @@ class LibraryViewModelTest {
         playbackEvents.onUserDataChanged("A1")
         assertEquals(1, service.nameRequests.size)
 
-        viewModel.selectPlayed(PlayedFilter.UNPLAYED)
+        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
         assertEquals(2, service.nameRequests.size)
         playbackEvents.onUserDataChanged("A1")
         assertEquals(3, service.nameRequests.size)

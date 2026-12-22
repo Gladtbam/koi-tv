@@ -6,11 +6,15 @@
     </plurals>
 
     <!-- Sort -->
+    <string name="library_sort">Sort by</string>
+    <string name="library_sort_by">Sort: %1$s</string>
     <string name="library_sort_name">Name</string>
     <string name="library_sort_date_added">Date added</string>
     <!-- Shows sort by when an episode was last added -->
     <string name="library_sort_date_updated">Recently updated</string>
     <string name="library_sort_year">Year</string>
+    <string name="library_sort_rating">Rating</string>
+    <string name="library_sort_last_played">Last played</string>
 
     <!-- Filters -->
     <string name="library_filter">Filter</string>
@@ -24,9 +28,14 @@
     <string name="library_filter_favorites">Favorites</string>
     <string name="library_filter_favorites_only">Favorites only</string>
     <string name="library_filter_genre">Genre</string>
-    <string name="library_filter_genre_all">All genres</string>
-    <string name="library_filter_genres_loading">Loading genres…</string>
-    <string name="library_filter_genres_empty">Nothing in this library has a genre.</string>
+    <string name="library_filter_year">Year</string>
+    <string name="library_filter_tag">Tag</string>
+    <string name="library_filter_studio">Studio</string>
+    <string name="library_filter_resolution">Resolution</string>
+    <string name="library_filter_4k">4K</string>
+    <string name="library_filter_4k_only">4K only</string>
+    <string name="library_filter_loading">Loading more filters…</string>
+    <string name="library_filter_count">Filters: %1$d</string>
     <string name="library_filter_empty">Nothing matches these filters.</string>
     <string name="library_filter_clear">Clear filters</string>
 

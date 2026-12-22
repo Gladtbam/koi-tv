@@ -48,4 +48,5 @@
     <string name="ui_dialogue_boost_low">低</string>
     <string name="ui_dialogue_boost_medium">中</string>
     <string name="ui_dialogue_boost_high">高</string>
+    <string name="ui_choice_paging">按左右键可快速翻页</string>
 </resources>

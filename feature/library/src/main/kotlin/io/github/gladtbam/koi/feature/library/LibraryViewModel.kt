@@ -11,7 +11,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.Genre
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -31,8 +31,8 @@ import kotlinx.coroutines.launch
 data class LibraryUiState(
     val sort: BrowseSort = BrowseSort.NAME,
     val filter: BrowseFilter = BrowseFilter(),
-    /** 能按哪些类型筛选，按名称排好。还没读到、读取失败或者这类媒体库不按类型筛选时为 null。 */
-    val genres: List<Genre>? = null,
+    /** 能按哪些类型、年份等筛选。还没读到、读取失败或者这类媒体库没有这些条件时为 null。 */
+    val filterOptions: FilterOptions? = null,
     /** 字母跳转栏。只在按名称排序、内容够多时有。 */
     val jumpIndex: JumpIndex? = null,
     /** 字母跳转后要把焦点放上去的条目，焦点放好后清掉。 */
@@ -78,11 +78,11 @@ sealed interface LibraryContent {
     }
 }
 
-/** 这类媒体库能不能按类型筛选：电影库和剧集库的类型才有意义，按文件夹浏览时一层里的类型和整个库的对不上。 */
-internal val BrowseKind.hasGenreFilter: Boolean get() = this == BrowseKind.MOVIES || this == BrowseKind.TV_SHOWS
+/** 这类媒体库能不能按类型、年份等筛选：电影库和剧集库的才有意义，按文件夹浏览时一层里的和整个库的对不上。 */
+internal val BrowseKind.hasFilterOptions: Boolean get() = this == BrowseKind.MOVIES || this == BrowseKind.TV_SHOWS
 
 /**
- * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序、按看没看过和类型筛选，按名称排序时可以按首字母跳转。
+ * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序、按观看状态、类型和年份等筛选，按名称排序时可以按首字母跳转。
  *
  * 快滚到底时读下一页，跳到后面的字母后往回滚时读前一页。播放结束后在后台重新读一遍已经显示的内容，
  * 让进度和未看集数跟上；读取失败就保留原来的内容。令牌失效时删掉本地会话，应用随之回到登录流程。
@@ -111,12 +111,12 @@ class LibraryViewModel @AssistedInject constructor(
     /** 后台刷新时又有条目变了：这次读到的可能是变化之前的，刷新完再刷新一次。 */
     private var refreshAgain = false
     private var namesJob: Job? = null
-    private var genresJob: Job? = null
+    private var optionsJob: Job? = null
     private var jumpSerial = 0
 
     init {
         load()
-        loadGenres()
+        loadFilterOptions()
         viewModelScope.launch {
             playbackEvents.userDataChanged.collect { refreshQuietly() }
         }
@@ -130,18 +130,15 @@ class LibraryViewModel @AssistedInject constructor(
         load()
     }
 
-    fun selectPlayed(played: PlayedFilter) = setFilter(_uiState.value.filter.copy(played = played))
+    fun selectFilter(filter: BrowseFilter) {
+        if (filter == _uiState.value.filter) return
+        _uiState.update { it.copy(filter = filter) }
+        load()
+    }
 
-    /** [genreId] 为 null 时不按类型筛选。 */
-    fun selectFavoritesOnly(favoritesOnly: Boolean) = setFilter(_uiState.value.filter.copy(favoritesOnly = favoritesOnly))
-
-    fun selectGenre(genreId: String?) = setFilter(_uiState.value.filter.copy(genreId = genreId))
-
-    fun clearFilter() = setFilter(BrowseFilter())
-
-    /** 打开筛选面板时调用：类型上次没读到就再读一次。 */
+    /** 打开筛选面板时调用：可选的条件上次没读到就再读一次。 */
     fun onFilterPanelOpened() {
-        if (_uiState.value.genres == null) loadGenres()
+        if (_uiState.value.filterOptions == null) loadFilterOptions()
     }
 
     /** 快滚到底时调用。正在读、已经读完或者上次读失败时不动。 */
@@ -189,12 +186,6 @@ class LibraryViewModel @AssistedInject constructor(
     /** 跳转后焦点已经放到目标条目上。 */
     fun onJumpFocused() {
         _uiState.update { it.copy(jumpFocus = null) }
-    }
-
-    private fun setFilter(filter: BrowseFilter) {
-        if (filter == _uiState.value.filter) return
-        _uiState.update { it.copy(filter = filter) }
-        load()
     }
 
     /** 从头读第一页；按名称排序时顺带读一遍全部名称，给字母跳转栏用。 */
@@ -327,12 +318,12 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    private fun loadGenres() {
-        if (!kind.hasGenreFilter || genresJob?.isActive == true) return
-        genresJob = viewModelScope.launch {
+    private fun loadFilterOptions() {
+        if (!kind.hasFilterOptions || optionsJob?.isActive == true) return
+        optionsJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            val result = libraryService.genres(session, parentId, kind)
-            if (result is ServerResult.Success) _uiState.update { it.copy(genres = result.value) }
+            val result = libraryService.filterOptions(session, parentId, kind)
+            if (result is ServerResult.Success) _uiState.update { it.copy(filterOptions = result.value) }
         }
     }
 

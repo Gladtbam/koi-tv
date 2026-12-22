@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -18,6 +19,7 @@ import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import java.io.IOException
 import javax.inject.Inject
@@ -163,24 +165,50 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(result.items.map { BrowseName(it.id, it.type.toMediaType(), it.name.orEmpty(), it.sortName) })
     }
 
-    override suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
-        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val result = items(
-                session,
-                "/Genres",
-                mapOf(
-                    "UserId" to session.userId,
-                    "ParentId" to parentId,
-                    "IncludeItemTypes" to kind.itemTypes(),
-                    "Recursive" to true,
-                    "SortBy" to "SortName",
-                    "SortOrder" to "Ascending",
-                    "EnableImages" to false,
-                    "EnableTotalRecordCount" to false,
-                ),
-            )
-            ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id, it) } })
+    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
+        coroutineScope {
+            fun optional(path: String) = async { (filterValues(session, path, parentId, kind) as? ServerResult.Success)?.value.orEmpty() }
+            val years = optional("/Years")
+            val tags = optional("/Tags")
+            val studios = optional("/Studios")
+            when (val genres = filterValues(session, "/Genres", parentId, kind)) {
+                is ServerResult.Failure -> genres
+                is ServerResult.Success -> ServerResult.Success(
+                    FilterOptions(
+                        genres = genres.value.map { (id, name) -> Genre(id, name) },
+                        years = years.await().mapNotNull { (_, name) -> name.toIntOrNull() }.sortedDescending(),
+                        tags = tags.await().map { (_, name) -> name },
+                        studios = studios.await().map { (id, name) -> Studio(id, name) },
+                        // 分辨率记在单集上，剧集本身没有，按 4K 筛剧集什么也列不出来
+                        supports4k = kind == BrowseKind.MOVIES,
+                    ),
+                )
+            }
         }
+
+    /** 类型、年份、标签和制作公司的接口都一样，返回 ID 和名称，按名称排序。 */
+    private suspend fun filterValues(
+        session: Session,
+        path: String,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<List<Pair<String, String>>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+        val result = items(
+            session,
+            path,
+            mapOf(
+                "UserId" to session.userId,
+                "ParentId" to parentId,
+                "IncludeItemTypes" to kind.itemTypes(),
+                "Recursive" to true,
+                "SortBy" to "SortName",
+                "SortOrder" to "Ascending",
+                "EnableImages" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(result.items.mapNotNull { value -> value.name?.let { value.id to it } })
+    }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
     private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {
@@ -200,6 +228,10 @@ internal class EmbyLibraryService @Inject constructor(
                 "IsFavorite".takeIf { filter.favoritesOnly },
             ).joinToString(",").ifEmpty { null },
             "GenreIds" to filter.genreId,
+            "Years" to filter.year,
+            "Tags" to filter.tag,
+            "StudioIds" to filter.studioId,
+            "Is4K" to true.takeIf { filter.only4k },
             "SortBy" to sortBy,
             "SortOrder" to sortOrder,
         )
@@ -212,13 +244,18 @@ internal class EmbyLibraryService @Inject constructor(
         BrowseKind.FOLDER -> null
     }
 
-    /** 排序字段和方向。Emby 的方向对所有字段都一样，名称只用来让同一时间加入的条目顺序稳定。 */
-    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<String, String> = when (sort) {
-        BrowseSort.NAME -> "SortName" to "Ascending"
-        // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
-        BrowseSort.DATE_ADDED ->
-            (if (kind == BrowseKind.TV_SHOWS) "DateLastContentAdded,SortName" else "DateCreated,SortName") to "Descending"
-        BrowseSort.YEAR -> "ProductionYear,SortName" to "Descending"
+    /** 排序字段和各自的方向。数值相同或者没有数值时按名称排，翻页时顺序才稳定。 */
+    private fun sortFields(kind: BrowseKind, sort: BrowseSort): Pair<String, String> {
+        val series = kind == BrowseKind.TV_SHOWS
+        val field = when (sort) {
+            BrowseSort.NAME -> return "SortName" to "Ascending"
+            // 剧集按最近一次加入新集的时间，追的剧更新了会排到前面
+            BrowseSort.DATE_ADDED -> if (series) "DateLastContentAdded" else "DateCreated"
+            BrowseSort.YEAR -> "ProductionYear"
+            BrowseSort.RATING -> "CommunityRating"
+            BrowseSort.LAST_PLAYED -> if (series) "SeriesDatePlayed" else "DatePlayed"
+        }
+        return "$field,SortName" to "Descending,Ascending"
     }
 
     override suspend fun latestItems(

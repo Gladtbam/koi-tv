@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.Studio
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,6 +18,9 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EmbyLibraryTest {
@@ -24,20 +32,28 @@ class EmbyLibraryTest {
         accessToken = "secret-token",
     )
 
-    /** 记下请求的地址，回一个只有一部电影的列表。 */
-    private val requests = mutableListOf<HttpUrl>()
+    /** 记下请求的地址，回一个只有一部电影的列表；[failingPaths] 里的接口回 500。 */
+    private val requests = CopyOnWriteArrayList<HttpUrl>()
+
+    private val failingPaths = mutableSetOf<String>()
 
     private val service = EmbyLibraryService(
         EmbyHttp(
             OkHttpClient.Builder()
                 .addInterceptor { chain ->
-                    requests += chain.request().url
+                    val url = chain.request().url
+                    requests += url
+                    val body = when (url.encodedPath.substringAfterLast('/')) {
+                        "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
+                        "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
+                        else -> ITEMS
+                    }
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)
-                        .code(200)
+                        .code(if (url.encodedPath.substringAfterLast('/') in failingPaths) 500 else 200)
                         .message("OK")
-                        .body(ITEMS.toResponseBody("application/json".toMediaType()))
+                        .body(body.toResponseBody("application/json".toMediaType()))
                         .build()
                 }
                 .build(),
@@ -68,6 +84,42 @@ class EmbyLibraryTest {
 
         assertEquals("ProductionYear", requests.single().queryParameter("Fields"))
         assertEquals("Random", requests.single().queryParameter("SortBy"))
+    }
+
+    @Test
+    fun `筛选条件和排序写进请求`() = runBlocking {
+        val filter = BrowseFilter(year = 2023, tag = "治愈", studioId = "7", only4k = true)
+        service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
+        service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
+
+        val (filtered, plain) = requests
+        assertEquals(
+            listOf("2023", "治愈", "7", "true"),
+            listOf("Years", "Tags", "StudioIds", "Is4K").map(filtered::queryParameter),
+        )
+        assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
+        assertEquals("CommunityRating,SortName", plain.queryParameter("SortBy"))
+        assertNull(plain.queryParameter("Is4K"))
+    }
+
+    @Test
+    fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K`() = runBlocking {
+        failingPaths += "Tags"
+        val series = (service.filterOptions(session, "lib", BrowseKind.TV_SHOWS) as ServerResult.Success).value
+
+        assertEquals(listOf(2023, 2019), series.years)
+        assertEquals(listOf(Studio("7", "某制作公司")), series.studios)
+        assertEquals(emptyList<String>(), series.tags)
+        assertFalse(series.supports4k)
+
+        val movies = (service.filterOptions(session, "lib", BrowseKind.MOVIES) as ServerResult.Success).value
+        assertTrue(movies.supports4k)
+    }
+
+    @Test
+    fun `类型读不到时整个读取算失败，下次打开面板再读`() = runBlocking {
+        failingPaths += "Genres"
+        assertTrue(service.filterOptions(session, "lib", BrowseKind.MOVIES) is ServerResult.Failure)
     }
 
     private companion object {
