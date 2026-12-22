@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.search
 
+import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.text.NameInitials
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -10,10 +11,10 @@ import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -183,4 +184,19 @@ class MainDispatcherRule(
 ) : TestWatcher() {
     override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
     override fun finished(description: Description) = Dispatchers.resetMain()
+}
+
+/** 按账号记下搜过的词，最近的在前。 */
+class FakeSearchHistoryRepository : SearchHistoryRepository {
+    val accounts = MutableStateFlow(emptyMap<String, List<String>>())
+
+    override fun history(accountKey: String): Flow<List<String>> = accounts.map { it[accountKey].orEmpty() }
+
+    override suspend fun record(accountKey: String, query: String) {
+        accounts.value += accountKey to (listOf(query) + (accounts.value[accountKey].orEmpty() - query))
+    }
+
+    override suspend fun clear(accountKey: String) {
+        accounts.value -= accountKey
+    }
 }

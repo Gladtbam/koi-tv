@@ -22,10 +22,11 @@ class SettingsViewModelTest {
     private val authenticator = FakeServerAuthenticator()
 
     private val playbackSettings = FakePlaybackSettingsRepository()
+    private val searchHistory = FakeSearchHistoryRepository()
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, authenticator, playbackSettings, NoTelemetry, updates)
+        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates)
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
@@ -132,8 +133,10 @@ class SettingsViewModelTest {
     @Test
     fun `退出当前账号后改用最近登录的另一个账号`() {
         val repository = FakeSessionRepository(listOf(xiaoming, xiaohong, xiaogang), active = xiaohong)
+        searchHistory.accounts.value = mapOf(xiaohong.key to listOf("冰海"), xiaoming.key to listOf("虫师"))
         viewModel(repository).signOut()
         assertEquals(listOf(xiaohong.key), authenticator.loggedOut)
+        assertEquals(setOf(xiaoming.key), searchHistory.accounts.value.keys)
         assertEquals(listOf(xiaoming.key, xiaogang.key), repository.savedKeys)
         assertEquals(xiaogang.key, repository.activeKey)
     }

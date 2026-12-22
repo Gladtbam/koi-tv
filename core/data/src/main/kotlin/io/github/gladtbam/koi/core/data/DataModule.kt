@@ -82,6 +82,17 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
+        DataStoreSearchHistoryRepository(
+            DataStoreFactory.create(
+                serializer = StoredSearchHistorySerializer,
+                corruptionHandler = ReplaceFileCorruptionHandler { StoredSearchHistory() },
+                produceFile = { context.dataStoreFile("search_history.json") },
+            ),
+        )
+
+    @Provides
+    @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(
             DataStoreFactory.create(

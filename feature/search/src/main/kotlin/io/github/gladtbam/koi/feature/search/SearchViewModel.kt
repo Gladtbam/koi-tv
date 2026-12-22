@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -13,19 +14,24 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class SearchUiState(
@@ -59,18 +65,27 @@ data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)
  *
  * 搜索词像拼音首字母时（见 [InitialsSearch]），同时用名称表按首字母找，找到的排在服务器结果前面。
  * 名称表第一次用到时才读，之后在这个页面里一直用；读失败时只是没有首字母的结果，下次搜索再读。
+ *
+ * 搜索历史只记真正要找的词：按搜索键（或语音、重新搜历史里的词）搜到了东西，或者打开了某个结果。
+ * 边打字边搜的半截词不记。
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val indexBuilder: InitialsIndexBuilder,
+    private val searchHistory: SearchHistoryRepository,
     playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+    /** 当前账号最近搜过的词，最近的在前。 */
+    val history: StateFlow<List<String>> = sessionRepository.activeSession
+        .flatMapLatest { session -> session?.let { searchHistory.history(it.key) } ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val typed = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -90,7 +105,10 @@ class SearchViewModel @Inject constructor(
             )
                 // 已经搜过（或正在搜）这个词时，输入停下来不用再搜一次；按搜索键和重试总是重新搜
                 .filter { it.force || it.query != _uiState.value.query }
-                .collectLatest { search(it.query, it.quiet) }
+                .collectLatest {
+                    search(it.query, it.quiet)
+                    if (it.force && !it.quiet && _uiState.value.content is SearchContent.Results) record(it.query)
+                }
         }
         viewModelScope.launch {
             playbackEvents.userDataChanged.collect {
@@ -114,6 +132,20 @@ class SearchViewModel @Inject constructor(
     /** 重新搜现在输入框里的词。 */
     fun retry() {
         submitted.tryEmit(typed.value)
+    }
+
+    /** 打开了一个搜索结果：说明要找的就是这个词。 */
+    fun onResultOpened() {
+        val query = _uiState.value.query
+        viewModelScope.launch { record(query) }
+    }
+
+    fun clearHistory() {
+        viewModelScope.launch { sessionRepository.activeSession.first()?.let { searchHistory.clear(it.key) } }
+    }
+
+    private suspend fun record(query: String) {
+        sessionRepository.activeSession.first()?.let { searchHistory.record(it.key, query) }
     }
 
     /** [quiet] 为 true 时是后台刷新：不显示正在搜索，搜不到或出错时保留现在的结果。 */

@@ -26,7 +26,9 @@ class SearchViewModelTest {
     private val service = FakeMediaLibraryService()
     private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), playbackEvents)
+    private val history = FakeSearchHistoryRepository()
+
+    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), history, playbackEvents)
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)
@@ -51,6 +53,42 @@ class SearchViewModelTest {
 
         assertEquals(mapOf(SearchCategory.SERIES to listOf("vinland", "server-1")), viewModel.rows())
         assertEquals(listOf(listOf("vinland")), service.idRequests)
+    }
+
+    @Test
+    fun `按搜索键搜到东西才记进历史，边打字边搜的不记`() = runTest {
+        service.results["冰海" to SearchCategory.SERIES] = listOf(item("a"))
+        val viewModel = viewModel()
+
+        viewModel.onQueryChange("冰海")
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.content is SearchContent.Results)
+        assertEquals(emptyList<String>(), viewModel.history.value)
+
+        viewModel.submit("没有这部")
+        runCurrent()
+        assertEquals(emptyList<String>(), viewModel.history.value)
+
+        viewModel.submit("冰海")
+        runCurrent()
+        assertEquals(listOf("冰海"), viewModel.history.value)
+        viewModel.clearHistory()
+        runCurrent()
+        assertEquals(emptyList<String>(), viewModel.history.value)
+    }
+
+    @Test
+    fun `没按搜索键但打开了结果，也记进历史`() = runTest {
+        service.results["虫师" to SearchCategory.SERIES] = listOf(item("a"))
+        val viewModel = viewModel()
+        viewModel.onQueryChange("虫师")
+        advanceTimeBy(DEBOUNCE_MILLIS + 1)
+        runCurrent()
+
+        viewModel.onResultOpened()
+        runCurrent()
+        assertEquals(listOf("虫师"), viewModel.history.value)
     }
 
     @Test

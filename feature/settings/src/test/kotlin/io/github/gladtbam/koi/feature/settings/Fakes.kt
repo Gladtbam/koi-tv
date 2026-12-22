@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -263,4 +264,19 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
     }
 
     override fun setForeground(visible: Boolean) = Unit
+}
+
+/** 按账号记下搜过的词，最近的在前。 */
+class FakeSearchHistoryRepository : SearchHistoryRepository {
+    val accounts = MutableStateFlow(emptyMap<String, List<String>>())
+
+    override fun history(accountKey: String): Flow<List<String>> = accounts.map { it[accountKey].orEmpty() }
+
+    override suspend fun record(accountKey: String, query: String) {
+        accounts.value += accountKey to (listOf(query) + (accounts.value[accountKey].orEmpty() - query))
+    }
+
+    override suspend fun clear(accountKey: String) {
+        accounts.value -= accountKey
+    }
 }

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -83,6 +84,7 @@ class SettingsViewModel @Inject constructor(
     private val gate: AccountGate,
     private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
+    private val searchHistory: SearchHistoryRepository,
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
 ) : ViewModel() {
@@ -231,6 +233,8 @@ class SettingsViewModel @Inject constructor(
             // 服务器连不上也照样退出，logout 自己有超时
             authenticator.logout(current)
             val next = sessionRepository.sessions.first().lastOrNull { it.key != current.key }
+            // 不留下搜过什么；进度和收藏在服务器上，其他按账号记的设置重新登录后还能用
+            searchHistory.clear(current.key)
             gate.leave(current.key, next = next?.key)
         }
     }

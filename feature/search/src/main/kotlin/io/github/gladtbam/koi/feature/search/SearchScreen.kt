@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,12 +37,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.IconButton
+import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -53,6 +57,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.CardRow
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -71,6 +76,8 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
  *
  * 输入框右边的麦克风按钮打开系统的语音输入，说完把文字填进输入框并马上搜。
  * 很多盒子没有语音输入，这时不显示这个按钮。Koi 自己不录音，不用麦克风权限。
+ *
+ * 没输入时下面列出最近搜过的词，选一个直接搜。
  */
 @Composable
 fun SearchScreen(
@@ -79,6 +86,7 @@ fun SearchScreen(
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val history by viewModel.history.collectAsStateWithLifecycle()
     // 文字跟着页面状态保存，从详情页返回时还在
     val textState = rememberTextFieldState()
     LaunchedEffect(textState) {
@@ -108,7 +116,16 @@ fun SearchScreen(
         textState = textState,
         onSubmit = { viewModel.submit(textState.text.toString()) },
         onRetry = viewModel::retry,
-        onItemClick = onItemClick,
+        onItemClick = {
+            viewModel.onResultOpened()
+            onItemClick(it)
+        },
+        history = history,
+        onHistoryClick = { query ->
+            textState.setTextAndPlaceCursorAtEnd(query)
+            viewModel.submit(query)
+        },
+        onClearHistory = viewModel::clearHistory,
         onVoiceSearch = if (voiceAvailable) {
             {
                 try {
@@ -132,6 +149,9 @@ internal fun SearchContent(
     onRetry: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
+    history: List<String> = emptyList(),
+    onHistoryClick: (String) -> Unit = {},
+    onClearHistory: () -> Unit = {},
     onVoiceSearch: (() -> Unit)? = null,
 ) {
     val focusMemory = rememberFocusMemory()
@@ -173,8 +193,23 @@ internal fun SearchContent(
             }
         }
         when (val content = uiState.content) {
-            SearchContent.Idle -> item(key = STATUS_KEY) {
-                StatusText(stringResource(R.string.search_hint), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
+            SearchContent.Idle -> {
+                item(key = STATUS_KEY) {
+                    StatusText(stringResource(R.string.search_hint), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
+                }
+                // 选了一个词或清空后这些行会消失，先把焦点交给输入框，免得焦点丢掉
+                historyItems(
+                    history = history,
+                    focusMemory = focusMemory,
+                    onClick = {
+                        field.tryRequestFocus()
+                        onHistoryClick(it)
+                    },
+                    onClear = {
+                        field.tryRequestFocus()
+                        onClearHistory()
+                    },
+                )
             }
             SearchContent.Loading -> item(key = STATUS_KEY) {
                 StatusText(stringResource(R.string.search_loading), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
@@ -206,6 +241,47 @@ internal fun SearchContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 最近搜过的词，一行一个，最后是清空按钮。 */
+private fun LazyListScope.historyItems(
+    history: List<String>,
+    focusMemory: FocusMemory,
+    onClick: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    if (history.isEmpty()) return
+    item(key = HISTORY_KEY) {
+        // 各行放在同一项里，行距比搜索结果小
+        Column(
+            modifier = Modifier
+                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+                .widthIn(max = FieldMaxWidth),
+        ) {
+            Text(
+                text = stringResource(R.string.search_history),
+                modifier = Modifier.padding(bottom = 4.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            history.forEach { query ->
+                key(query) {
+                    ListItem(
+                        selected = false,
+                        onClick = { onClick(query) },
+                        modifier = Modifier.restorableFocus(focusMemory, key = "$HISTORY_KEY/$query"),
+                        headlineContent = { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
+            Button(
+                onClick = onClear,
+                modifier = Modifier.padding(top = 12.dp).restorableFocus(focusMemory, key = "$HISTORY_KEY-clear"),
+            ) {
+                Text(stringResource(R.string.search_history_clear))
             }
         }
     }
@@ -263,6 +339,7 @@ private fun SearchCategory.title(): String = stringResource(
 private const val FIELD_KEY = "field"
 private const val VOICE_KEY = "voice"
 private const val STATUS_KEY = "status"
+private const val HISTORY_KEY = "history"
 private val FieldMaxWidth = 720.dp
 
 /** 和输入框的框一样高：上下各 12dp 内边距加一行 24sp 的文字。 */
