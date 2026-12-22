@@ -1,0 +1,260 @@
+package io.github.gladtbam.koi.core.data.lan
+
+import android.util.Log
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketException
+import java.util.concurrent.Semaphore
+
+/**
+ * 在局域网里开一个小网页，手机或电脑用浏览器打开 [urls] 里的地址，和电视互传文件。
+ *
+ * 电视上大多没有文件选择器，也读不了 U 盘，所以用这种办法。只在电视上对应的页面显示时开着，
+ * 只做那个页面的事，所以地址就是 IP 和端口，手机上好输入。
+ *
+ * @param name 线程名，也用在日志里。
+ * @param tempDir 收到的文件先放在这里，处理完就删。
+ */
+abstract class LanServer internal constructor(private val name: String, private val tempDir: File) {
+
+    @Volatile
+    private var serverSocket: ServerSocket? = null
+    private val connections = Semaphore(MAX_CONNECTIONS)
+
+    /** 局域网里打开的地址，每个网络接口一个；没启动或没连上局域网时为空。 */
+    fun urls(): List<String> {
+        val port = serverSocket?.localPort ?: return emptyList()
+        return lanAddresses().map { "http://$it:$port" }
+    }
+
+    /** 启动；已经在运行时什么都不做。端口被占用时换一个。 */
+    @Synchronized
+    fun start() {
+        if (serverSocket != null) return
+        val socket = try {
+            ServerSocket(PREFERRED_PORT)
+        } catch (_: IOException) {
+            ServerSocket(0)
+        }
+        serverSocket = socket
+        Thread({ acceptLoop(socket) }, name).apply { isDaemon = true }.start()
+        Log.i(TAG, "$name 在端口 ${socket.localPort} 上启动")
+    }
+
+    @Synchronized
+    fun stop() {
+        val socket = serverSocket ?: return
+        serverSocket = null
+        try {
+            socket.close()
+        } catch (_: IOException) {
+        }
+        Log.i(TAG, "$name 停止")
+    }
+
+    private fun acceptLoop(server: ServerSocket) {
+        while (!server.isClosed) {
+            val socket = try {
+                server.accept()
+            } catch (_: SocketException) {
+                return
+            } catch (e: IOException) {
+                Log.w(TAG, "接收连接出错", e)
+                continue
+            }
+            if (!connections.tryAcquire()) {
+                try {
+                    socket.use { respond(it.getOutputStream(), 503, "text/plain", "busy".toByteArray()) }
+                } catch (e: IOException) {
+                    Log.w(TAG, "回应忙时出错", e)
+                }
+                continue
+            }
+            Thread({
+                try {
+                    handle(socket)
+                } finally {
+                    connections.release()
+                }
+            }, "$name-conn").apply { isDaemon = true }.start()
+        }
+    }
+
+    internal fun handle(socket: Socket) {
+        try {
+            socket.use {
+                it.soTimeout = SOCKET_TIMEOUT_MS
+                handle(BufferedInputStream(it.getInputStream()), BufferedOutputStream(it.getOutputStream()))
+            }
+        } catch (e: IOException) {
+            Log.w(TAG, "处理请求出错", e)
+        } catch (e: RuntimeException) {
+            // 局域网里谁都能发请求，请求再怪也不能让 Koi 崩溃
+            Log.w(TAG, "处理请求出错", e)
+        }
+    }
+
+    /** 处理一个请求，测试也用它。 */
+    internal fun handle(input: InputStream, output: OutputStream) {
+        val request = readRequest(input) ?: return respond(output, 400, "text/plain", "bad request".toByteArray())
+        val lang = PageLanguage.fromAcceptLanguage(request.headers["accept-language"])
+        if (!answer(request, lang, input, output)) respond(output, 404, "text/plain", "not found".toByteArray())
+    }
+
+    /** 回应 [request]；没有这个地址时返回 false。请求的内容还没读，在 [input] 里。 */
+    internal abstract fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean
+
+    /**
+     * 收表单上传的文件，每收完一个调一次 [onFile]（原来的文件名和临时文件，返回后临时文件就删掉）。
+     * 全部收完返回 null，否则返回哪里不对；之前收完的几个已经交给 [onFile] 了。
+     */
+    internal fun receiveFiles(
+        request: Request,
+        input: InputStream,
+        output: OutputStream,
+        maxTotalBytes: Long,
+        maxFileBytes: Long,
+        onFile: (name: String, file: File) -> Unit,
+    ): UploadProblem? {
+        val length = request.headers["content-length"]?.toLongOrNull() ?: return UploadProblem.NO_LENGTH
+        if (length > maxTotalBytes) return UploadProblem.TOO_LARGE
+        val boundary = request.headers["content-type"]?.let(MultipartReader::boundaryOf) ?: return UploadProblem.NOT_MULTIPART
+        if (request.headers["expect"].equals("100-continue", ignoreCase = true)) {
+            output.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            output.flush()
+        }
+        try {
+            val reader = MultipartReader(LimitedInputStream(input, length), boundary)
+            tempDir.mkdirs()
+            while (true) {
+                val headers = reader.nextPart() ?: return null
+                val fileName = headers["content-disposition"]?.let(MultipartReader::fileNameOf)
+                if (fileName == null) {
+                    // 普通表单字段，或者没选文件
+                    reader.copyBody(null, MAX_FIELD_BYTES)
+                    continue
+                }
+                val temp = File.createTempFile("upload", ".tmp", tempDir)
+                try {
+                    temp.outputStream().use { reader.copyBody(it, maxFileBytes) }
+                    onFile(fileName, temp)
+                } finally {
+                    temp.delete()
+                }
+            }
+        } catch (_: MultipartReader.TooLargeException) {
+            return UploadProblem.TOO_LARGE
+        } catch (e: IOException) {
+            Log.w(TAG, "上传中断", e)
+            return UploadProblem.INTERRUPTED
+        }
+    }
+
+    internal class Request(val method: String, val path: String, val headers: Map<String, String>)
+
+    /** 请求行和请求头；格式不对或太长时返回 null。 */
+    private fun readRequest(input: InputStream): Request? {
+        val lines = mutableListOf<String>()
+        var total = 0
+        val line = ByteArrayOutputStream()
+        while (true) {
+            val byte = input.read()
+            if (byte < 0) return null
+            total++
+            if (total > MAX_REQUEST_HEADER_BYTES) return null
+            if (byte == '\n'.code) {
+                val text = line.toString(Charsets.ISO_8859_1.name()).removeSuffix("\r")
+                line.reset()
+                if (text.isEmpty()) break
+                lines += text
+            } else {
+                line.write(byte)
+            }
+        }
+        val parts = lines.firstOrNull()?.split(' ') ?: return null
+        if (parts.size < 3) return null
+        val headers = lines.drop(1).mapNotNull { header ->
+            val colon = header.indexOf(':')
+            if (colon <= 0) null else header.substring(0, colon).trim().lowercase() to header.substring(colon + 1).trim()
+        }.toMap()
+        return Request(parts[0], parts[1].substringBefore('?'), headers)
+    }
+
+    internal fun respondHtml(output: OutputStream, status: Int, html: String) =
+        respond(output, status, "text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8))
+
+    /** [headers] 是另外要加的回应头。 */
+    internal fun respond(
+        output: OutputStream,
+        status: Int,
+        contentType: String,
+        body: ByteArray,
+        headers: Map<String, String> = emptyMap(),
+    ) {
+        val reason = STATUS_TEXT[status] ?: "OK"
+        val extra = headers.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }
+        val head = "HTTP/1.1 $status $reason\r\nContent-Type: $contentType\r\nContent-Length: ${body.size}\r\n" +
+            "Cache-Control: no-store\r\n${extra}Connection: close\r\n\r\n"
+        output.write(head.toByteArray(Charsets.ISO_8859_1))
+        output.write(body)
+        output.flush()
+    }
+
+    /** 最多读 [remaining] 字节，之后当作结尾，不会读到下一个请求。 */
+    private class LimitedInputStream(input: InputStream, private var remaining: Long) : FilterInputStream(input) {
+        override fun read(): Int {
+            if (remaining <= 0) return -1
+            val byte = super.read()
+            if (byte >= 0) remaining--
+            return byte
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (remaining <= 0) return -1
+            val read = super.read(b, off, minOf(len.toLong(), remaining).toInt())
+            if (read > 0) remaining -= read
+            return read
+        }
+    }
+
+    private companion object {
+        const val TAG = "LanServer"
+
+        /** 好记一些的端口，被占用时随便用一个。 */
+        const val PREFERRED_PORT = 8790
+        const val MAX_CONNECTIONS = 4
+        const val SOCKET_TIMEOUT_MS = 30_000
+        const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
+        const val MAX_FIELD_BYTES = 64L * 1024
+
+        val STATUS_TEXT = mapOf(
+            200 to "OK", 400 to "Bad Request", 404 to "Not Found", 411 to "Length Required",
+            413 to "Payload Too Large", 503 to "Service Unavailable",
+        )
+
+        /** 局域网的 IPv4 地址（10.x、172.16–31.x、192.168.x）。 */
+        fun lanAddresses(): List<String> =
+            try {
+                NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                    .filter { it.isUp && !it.isLoopback }
+                    .flatMap { it.inetAddresses.toList() }
+                    .filterIsInstance<Inet4Address>()
+                    .filter { it.isSiteLocalAddress }
+                    .mapNotNull { it.hostAddress }
+                    .distinct()
+            } catch (e: SocketException) {
+                Log.w(TAG, "读不了网络地址", e)
+                emptyList()
+            }
+    }
+}

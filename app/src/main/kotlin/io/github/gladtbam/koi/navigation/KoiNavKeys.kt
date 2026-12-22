@@ -45,6 +45,10 @@ data object RemoteKeysKey : NavKey
 @Serializable
 data object HomeLayoutKey : NavKey
 
+/** 导出和导入设置，从设置页打开。 */
+@Serializable
+data object SettingsTransferKey : NavKey
+
 /** 字幕字体：导入字体和服务器后备字体，从设置页打开。 */
 @Serializable
 data object FontsKey : NavKey

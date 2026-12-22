@@ -638,11 +638,11 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /**
-     * 在当前的音画同步上改：正数让声音晚出现，负数让声音早出现，最多前后各 [MAX_AUDIO_DELAY_MS]。
+     * 在当前的音画同步上改：正数让声音晚出现，负数让声音早出现，最多前后各 [PlaybackSettings.MAX_AUDIO_DELAY_MILLIS]。
      * 马上生效，停下来一会儿后存进设置，以后所有视频都用它。
      */
     fun updateAudioDelay(transform: (Long) -> Long) {
-        val value = transform(audioDelayMillis ?: 0).coerceIn(-MAX_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS)
+        val value = transform(audioDelayMillis ?: 0).coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS)
         if (value == audioDelayMillis) return
         audioDelayMillis = value
         _playback.value?.audioDelayMillis = value
@@ -1661,9 +1661,6 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
         const val MAX_SUBTITLE_DELAY_MS = 60_000L
-
-        /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
-        const val MAX_AUDIO_DELAY_MS = 1_000L
 
         /** 停止调整字幕延迟这么久后才存下。 */
         const val DELAY_SAVE_DELAY_MS = 1_000L

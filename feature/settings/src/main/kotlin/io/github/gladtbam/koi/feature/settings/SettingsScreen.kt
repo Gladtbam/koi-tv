@@ -85,6 +85,7 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
@@ -154,6 +155,7 @@ fun SettingsScreen(
         onOpenFonts = onOpenFonts,
         onOpenRemoteKeys = onOpenRemoteKeys,
         onOpenHomeLayout = onOpenHomeLayout,
+        onOpenTransfer = onOpenTransfer,
         onPreviewScreensaver = onPreviewScreensaver,
         onOpenLicenses = onOpenLicenses,
         onOpenLegalDocument = onOpenLegalDocument,
@@ -188,6 +190,7 @@ internal fun SettingsContent(
     onOpenFonts: () -> Unit,
     onOpenRemoteKeys: () -> Unit,
     onOpenHomeLayout: () -> Unit,
+    onOpenTransfer: () -> Unit,
     onPreviewScreensaver: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenLegalDocument: (LegalDocument) -> Unit,
@@ -479,6 +482,18 @@ internal fun SettingsContent(
                     supportingContent = { Text(stringResource(R.string.settings_home_layout_detail)) },
                 )
             }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = onOpenTransfer,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "transfer"),
+                    headlineContent = { Text(stringResource(R.string.settings_transfer)) },
+                    supportingContent = { Text(stringResource(R.string.settings_transfer_detail)) },
+                )
+            }
             item { SectionTitle(stringResource(R.string.settings_about)) }
             item { InfoRow(label = stringResource(R.string.settings_app_version), value = appVersion) }
             uiState.activeAccount?.let { account ->
@@ -743,6 +758,7 @@ private fun SettingsPreview() {
             onOpenFonts = {},
             onOpenRemoteKeys = {},
             onOpenHomeLayout = {},
+            onOpenTransfer = {},
             onPreviewScreensaver = {},
             onOpenLicenses = {},
             onOpenLegalDocument = {},

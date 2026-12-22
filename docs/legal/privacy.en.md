@@ -1,13 +1,15 @@
 # Koi Privacy Policy
 
-Effective date: December 20, 2026
+Effective date: December 22, 2026
 
 Koi is a free, open-source Android TV player maintained by an individual developer. The source code is at https://github.com/Gladtbam/koi-tv. Koi needs no account, shows no ads, and never sells or shares any data. This policy explains what Koi stores on your TV, what it connects to, and what the optional error reports send.
 
 ## Data stored on your TV
 
 - The servers you sign in to, your user names, and the access tokens the servers give Koi. Koi does not store passwords.
-- Playback settings, the audio and subtitle tracks remembered for each series, subtitle timing, and remote key settings.
+- Any PIN you set for an account: only a salted hash is stored, never the PIN itself, and it is never sent to the server.
+- Playback settings, the audio and subtitle tracks and picture size remembered for each series, subtitle timing, remote key settings, and the home and sidebar layout of each account.
+- Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
 - Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings.
 - The kinds of video that software decoding on this device couldn't keep up with.
 - Update settings: whether to check for updates automatically and whether to receive test builds, the time of the last check and any skipped version. A downloaded update package is deleted once it is installed or cancelled, or the next time you open Koi.
@@ -17,7 +19,7 @@ This data stays on your TV. It is excluded from system cloud backup and never se
 ## What Koi connects to
 
 - Your own Jellyfin or Emby servers: signing in, browsing, playback, progress reports, speed tests, phone remote control and watching together all happen between your TV and your server. The developer can't see any of it. When you join a watch-together group, the other people in the group can see your user name and what the group is playing.
-- Your local network: the sign-in page sends a broadcast to find Jellyfin servers nearby. While the Import fonts page is open, Koi runs an upload page on your local network; it stops when you leave the page.
+- Your local network: the sign-in page sends a broadcast to find Jellyfin servers nearby. While the Subtitle fonts page or the Export and import settings page is open, Koi runs a web page on your local network for uploading fonts, or for downloading and uploading a settings file; it stops when you leave the page. An exported settings file contains your TV's model and hashes of your account identifiers (used to match home layouts to accounts). It contains no user names, server addresses, tokens, PINs, searches or titles.
 - GitHub (update checks): when you open Koi, at most once a day, Koi reads the latest version information from api.github.com. It also does so when you press Check for updates in Settings → About. With Receive test builds turned on, it reads the information for test builds instead. You can turn off Check for updates automatically in Settings → About. These requests carry no account, server or watch history, but GitHub sees your IP address, and GitHub's privacy statement applies.
 - GitHub (downloads): updating Koi downloads the package from GitHub; downloading a font pack in settings downloads Noto fonts from raw.githubusercontent.com. GitHub sees your IP address here too.
 - Voice search uses the system's voice input, handled by the system (for example Google). Koi only receives the recognized text.

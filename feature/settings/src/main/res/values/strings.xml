@@ -124,10 +124,10 @@
     <string name="fonts_title">Subtitle fonts</string>
     <string name="fonts_intro">When a font an ASS subtitle asks for is neither in the video nor on this device, Koi looks here first, then picks a substitute by the rules below. Changes on this page take effect the next time playback starts.</string>
     <string name="fonts_upload">Import from a phone or computer</string>
-    <string name="fonts_upload_starting">Getting ready…</string>
-    <string name="fonts_upload_failed">Can\'t receive uploads: the port couldn\'t be opened. Leave this page and come back to try again.</string>
-    <string name="fonts_upload_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
-    <string name="fonts_upload_open">On a phone or computer on the same network, open this in a browser:</string>
+    <string name="lan_starting">Getting ready…</string>
+    <string name="lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>
+    <string name="lan_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
+    <string name="lan_open">On a phone or computer on the same network, open this in a browser:</string>
     <string name="fonts_upload_formats">You can pick TTF, OTF and TTC fonts, or a fansub group\'s zip font pack, several at a time. Receiving stops when you leave this page.</string>
     <string name="fonts_import_done">Fonts just imported: %1$d.</string>
     <string name="fonts_import_rejected">Not imported (%1$d): %2$s</string>
@@ -384,4 +384,17 @@
     <string name="home_layout_loading">Loading libraries…</string>
     <string name="home_layout_failed">Couldn’t load the libraries from the server</string>
     <string name="home_layout_retry">Press OK to try again</string>
+    <string name="settings_transfer">Export and import settings</string>
+    <string name="settings_transfer_detail">Save your settings to a file, then import them on a new TV or after reinstalling</string>
+    <string name="transfer_title">Export and import settings</string>
+    <string name="transfer_intro">Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules and theme. Accounts, server addresses, PINs and imported font files are not included.</string>
+    <string name="transfer_hint">Download a settings file from the page, or pick one you downloaded earlier to import. Importing replaces these settings on the TV. The page closes when you leave here.</string>
+    <string name="transfer_done">Settings imported.</string>
+    <plurals name="transfer_done_skipped">
+        <item quantity="one">Settings imported. The home layout of %d account was skipped because it isn\'t signed in on this TV. Sign in and import again to restore it.</item>
+        <item quantity="other">Settings imported. The home layouts of %d accounts were skipped because they aren\'t signed in on this TV. Sign in and import again to restore them.</item>
+    </plurals>
+    <string name="transfer_not_settings">The file isn\'t a Koi settings file, or it is damaged.</string>
+    <string name="transfer_too_new">The settings file comes from a newer version of Koi. Update Koi first.</string>
+    <string name="transfer_failed">Couldn\'t save the settings. Check the storage space on the TV and try again.</string>
 </resources>

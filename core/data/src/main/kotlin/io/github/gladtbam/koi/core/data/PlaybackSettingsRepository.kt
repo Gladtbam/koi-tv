@@ -49,7 +49,12 @@ data class PlaybackSettings(
      * 所以不按片子记，对所有视频都用同一个值。
      */
     val audioDelayMillis: Long = 0,
-)
+) {
+    companion object {
+        /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
+        const val MAX_AUDIO_DELAY_MILLIS = 1_000L
+    }
+}
 
 /**
  * 开始播放前要不要量网速：[PlaybackSettings.lowerQualityOnSlowNetwork] 开着、画质是原画、播放中没手动选过画质，
@@ -97,6 +102,9 @@ interface PlaybackSettingsRepository {
     suspend fun recordSlowSoftwareDecoding(key: String)
 
     suspend fun clearSlowSoftwareDecoding()
+
+    /** 一次改几项，导入设置时用。 */
+    suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings)
 }
 
 /** 用 DataStore 把播放设置存成应用私有目录里的 JSON 文件。 */
@@ -162,6 +170,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun clearSlowSoftwareDecoding() {
         dataStore.updateData { it.copy(slowSoftwareDecoding = emptySet()) }
+    }
+
+    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
+        dataStore.updateData { transform(it) }
     }
 }
 

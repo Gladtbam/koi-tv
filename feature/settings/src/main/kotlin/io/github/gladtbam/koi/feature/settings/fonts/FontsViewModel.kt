@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.settings.fonts
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,37 +20,24 @@ import io.github.gladtbam.koi.core.fonts.FontPack
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.feature.settings.lan.LanPageController
+import io.github.gladtbam.koi.feature.settings.lan.LanPageState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.IOException
 import javax.inject.Inject
-
-/** 局域网上传的状态。 */
-sealed interface UploadState {
-    data object Starting : UploadState
-
-    /** [urls] 为空时没连上局域网。 */
-    data class Ready(val urls: List<String>) : UploadState
-
-    /** 端口打不开。 */
-    data object Failed : UploadState
-}
 
 /** 当前账号的服务器和它的后备字体。 */
 data class ServerFonts(val serverName: String, val type: ServerType, val status: FallbackFontStatus?)
 
 data class FontsUiState(
-    val upload: UploadState = UploadState.Starting,
+    val upload: LanPageState = LanPageState.Starting,
     /** 还没读出来时为 null。 */
     val imported: List<LocalFont>? = null,
     /** 这次打开页面后最近一次上传的结果。 */
@@ -105,17 +91,16 @@ internal fun resolvedSubstitute(rules: SubstituteRules, style: SubtitleFontStyle
 class FontsViewModel @Inject constructor(
     private val importedFonts: ImportedFonts,
     private val fallbackFonts: FallbackFonts,
-    private val uploadServer: FontUploadServer,
+    uploadServer: FontUploadServer,
     sessionRepository: SessionRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val fontPacks: FontPacks,
     private val fontRules: FontRulesRepository,
 ) : ViewModel() {
 
-    private val upload = MutableStateFlow<UploadState>(UploadState.Starting)
+    private val lanPage = LanPageController(uploadServer, viewModelScope)
     private val lastImport = MutableStateFlow<FontImportReport?>(null)
     private val activeSession = sessionRepository.activeSession.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    private var addressJob: Job? = null
     private val systemHasSerif = MutableStateFlow(false)
 
     private val substitution = combine(fontPacks.states, systemHasSerif, fontRules.rules, fontRules.missing) {
@@ -124,7 +109,7 @@ class FontsViewModel @Inject constructor(
     }
 
     private val main = combine(
-        upload,
+        lanPage.state,
         importedFonts.fonts,
         lastImport,
         activeSession,
@@ -154,40 +139,9 @@ class FontsViewModel @Inject constructor(
         viewModelScope.launch { activeSession.filterNotNull().collect { fallbackFonts.load(it.server.id) } }
     }
 
-    /** 页面要不要上传服务开着。在后台线程上启动，启动完再看一眼：启动期间页面已经不要了就关掉。 */
-    @Volatile
-    private var uploadWanted = false
+    fun startUpload() = lanPage.start()
 
-    /** 开始接收上传。网络可能变（比如换了 Wi-Fi），所以每隔几秒重新读一次地址。 */
-    fun startUpload() {
-        uploadWanted = true
-        if (addressJob?.isActive == true) return
-        addressJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                uploadServer.start()
-            } catch (e: IOException) {
-                Log.w(TAG, "上传服务启动失败", e)
-                upload.value = UploadState.Failed
-                return@launch
-            }
-            if (!uploadWanted) {
-                uploadServer.stop()
-                return@launch
-            }
-            while (isActive) {
-                upload.value = UploadState.Ready(uploadServer.urls())
-                delay(ADDRESS_REFRESH_MS)
-            }
-        }
-    }
-
-    fun stopUpload() {
-        uploadWanted = false
-        addressJob?.cancel()
-        addressJob = null
-        uploadServer.stop()
-        upload.value = UploadState.Starting
-    }
+    fun stopUpload() = lanPage.stop()
 
     fun delete(fileName: String) {
         viewModelScope.launch(Dispatchers.IO) { importedFonts.delete(fileName) }
@@ -218,15 +172,7 @@ class FontsViewModel @Inject constructor(
         applicationScope.launch { fallbackFonts.sync(session) }
     }
 
-    override fun onCleared() {
-        uploadWanted = false
-        uploadServer.stop()
-    }
-
-    private companion object {
-        const val TAG = "FontsViewModel"
-        const val ADDRESS_REFRESH_MS = 5_000L
-    }
+    override fun onCleared() = lanPage.stop()
 }
 
 /** 一个列表里的字体合计多大。 */

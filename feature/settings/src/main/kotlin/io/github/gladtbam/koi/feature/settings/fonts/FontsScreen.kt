@@ -57,6 +57,8 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
+import io.github.gladtbam.koi.feature.settings.lan.LanAddress
+import io.github.gladtbam.koi.feature.settings.lan.LanPageState
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -140,43 +142,13 @@ internal fun FontsContent(
     }
 }
 
-/**
- * 上传地址。整块可以获得焦点，进页面时焦点在这里，页面从顶上开始显示，不会滚到下面的按钮把地址挡住。
- */
-private fun LazyListScope.uploadSection(upload: UploadState, lastImport: FontImportReport?, focusMemory: FocusMemory) {
+private fun LazyListScope.uploadSection(upload: LanPageState, lastImport: FontImportReport?, focusMemory: FocusMemory) {
     item { SectionTitle(stringResource(R.string.fonts_upload)) }
     item {
-        val urls = (upload as? UploadState.Ready)?.urls.orEmpty()
-        ListItem(
-            selected = false,
-            onClick = {},
-            modifier = Modifier
-                .widthIn(max = ContentMaxWidth)
-                .restorableFocus(focusMemory, key = "upload", isDefault = true),
-            headlineContent = {
-                Column {
-                    when {
-                        upload == UploadState.Starting -> Text(stringResource(R.string.fonts_upload_starting))
-                        upload == UploadState.Failed -> Text(stringResource(R.string.fonts_upload_failed))
-                        urls.isEmpty() -> Text(stringResource(R.string.fonts_upload_no_network))
-                        else -> {
-                            Text(stringResource(R.string.fonts_upload_open))
-                            urls.forEach { url ->
-                                Text(
-                                    text = url,
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            supportingContent = if (urls.isNotEmpty()) {
-                { Text(stringResource(R.string.fonts_upload_formats)) }
-            } else {
-                null
-            },
+        LanAddress(
+            state = upload,
+            hint = stringResource(R.string.fonts_upload_formats),
+            modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true),
         )
     }
     lastImport?.let { report -> item { ImportResult(report) } }
@@ -408,7 +380,7 @@ private fun FontsPreview() {
     KoiTheme {
         FontsContent(
             uiState = FontsUiState(
-                upload = UploadState.Ready(listOf("http://192.168.1.23:8790/abcd2345/")),
+                upload = LanPageState.Ready(listOf("http://192.168.1.23:8790")),
                 imported = listOf(
                     LocalFont("FZLTH.ttf", 12_000_000, listOf(FontFace("方正兰亭黑_GBK", "Regular"))),
                 ),

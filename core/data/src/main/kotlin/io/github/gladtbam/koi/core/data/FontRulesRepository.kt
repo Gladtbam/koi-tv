@@ -26,6 +26,9 @@ interface FontRulesRepository {
     /** 给字体名 [name] 单独指定替代字体；[family] 为 null 时改回按风格替代。字体名不区分大小写。 */
     suspend fun setFont(name: String, family: String?)
 
+    /** 全部换成 [rules]，导入设置时用。找不到的字体的记录不变。 */
+    suspend fun replace(rules: SubstituteRules)
+
     /** 播放 [item] 时这些字体找不到。 */
     suspend fun recordMissing(names: Collection<String>, item: String)
 
@@ -54,6 +57,10 @@ internal class DataStoreFontRulesRepository(
             val others = stored.fonts.filterKeys { !it.equals(name, ignoreCase = true) }
             stored.copy(fonts = if (family == null) others else others + (name to family))
         }
+    }
+
+    override suspend fun replace(rules: SubstituteRules) {
+        dataStore.updateData { it.copy(styles = rules.styles.mapKeys { (style, _) -> style.name }, fonts = rules.fonts) }
     }
 
     override suspend fun recordMissing(names: Collection<String>, item: String) {

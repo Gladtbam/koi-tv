@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.core.data.fonts
+package io.github.gladtbam.koi.core.data.lan
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

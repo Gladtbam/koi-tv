@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.fonts
 
+import io.github.gladtbam.koi.core.data.lan.PageLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

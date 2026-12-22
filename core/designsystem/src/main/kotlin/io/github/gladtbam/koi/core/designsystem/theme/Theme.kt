@@ -20,8 +20,8 @@ import androidx.tv.material3.ColorScheme
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 
-/** 设置里可选的几套主题，都是深色的。 */
-enum class KoiThemeStyle(internal val storedValue: String, internal val palette: ThemePalette) {
+/** 设置里可选的几套主题，都是深色的。[storedValue] 是存下来的名字，导出的设置文件里也用它，不能改。 */
+enum class KoiThemeStyle(val storedValue: String, internal val palette: ThemePalette) {
     BLUE("blue", BluePalette),
     KOI_RED("koi-red", KoiRedPalette),
     MATCHA("matcha", MatchaPalette),

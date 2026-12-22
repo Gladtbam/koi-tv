@@ -1,0 +1,199 @@
+package io.github.gladtbam.koi.core.data.transfer
+
+import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.data.DataStoreFontRulesRepository
+import io.github.gladtbam.koi.core.data.DataStoreHomeLayoutRepository
+import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.DataStoreSessionRepository
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
+import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
+import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
+import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDate
+
+private class FakeTheme : ThemeStore {
+    var value = "blue"
+
+    override fun current() = value
+
+    override fun set(theme: String) {
+        value = theme
+    }
+}
+
+class SettingsTransferTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    /** 用真的后台线程：网页服务在自己的线程上等设置读写完，和测试共用一个线程会互相等。 */
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    @After
+    fun close() = scope.cancel()
+
+    private val xiaoming = session("xiaoming")
+    private val xiaohong = session("xiaohong")
+
+    private fun session(user: String) = Session(
+        server = ServerInfo(id = "server-id-1", name = "家里", version = "10.11.0", baseUrl = "http://192.168.1.10:8096", type = ServerType.JELLYFIN),
+        userId = "id-of-$user",
+        userName = user,
+        accessToken = "secret-$user",
+    )
+
+    /** 一台电视：自己的设置文件、登录的账号和主题。 */
+    private inner class Tv(name: String, model: String = "Mi Box S") {
+        private val dir = folder.newFolder(name)
+        val sessions = DataStoreSessionRepository(DataStoreFactory.create(StoredSessionsSerializer, scope = scope) { File(dir, "s") })
+        val playback = DataStorePlaybackSettingsRepository(DataStoreFactory.create(PlaybackSettingsSerializer, scope = scope) { File(dir, "p") })
+        val layouts = DataStoreHomeLayoutRepository(DataStoreFactory.create(StoredHomeLayoutsSerializer, scope = scope) { File(dir, "h") })
+        val fonts = DataStoreFontRulesRepository(DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") })
+        val theme = FakeTheme()
+        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, model)
+    }
+
+    /** 各样设置都改过的电视。 */
+    private suspend fun Tv.customize() {
+        sessions.setActive(xiaoming)
+        sessions.setActive(xiaohong)
+        playback.update {
+            PlaybackSettings(
+                autoFrameRate = false,
+                defaultQuality = StreamQuality.entries.last(),
+                remoteKeyBindings = mapOf(183 to "STOP"),
+                audioDelayMillis = 150,
+                slowSoftwareDecoding = setOf("vc1-1080"),
+            )
+        }
+        layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
+        fonts.setStyle(SubtitleFontStyle.KAI, "霞鹜文楷")
+        fonts.setFont("方正准圆_GBK", "Noto Sans CJK")
+        fonts.recordMissing(listOf("华康少女"), "葬送的芙莉莲")
+        theme.value = "matcha"
+    }
+
+    @Test
+    fun `换到同型号的电视，全部设置照原样恢复`() = runTest {
+        val old = Tv("old").apply { customize() }
+        val new = Tv("new").apply {
+            sessions.setActive(xiaoming)
+            sessions.setActive(xiaohong)
+            layouts.update(xiaohong.key) { HomeLayout(hiddenRows = setOf("resume")) }
+        }
+
+        assertEquals(SettingsImport.Done(skippedHomeLayouts = 0), new.transfer.import(old.transfer.export()))
+
+        assertEquals(old.playback.settings.first(), new.playback.settings.first())
+        assertEquals(HomeLayout(hiddenRows = setOf("next-up")), new.layouts.layout(xiaoming.key).first())
+        // 旧电视上没改过的，新电视上也改回默认
+        assertEquals(HomeLayout(), new.layouts.layout(xiaohong.key).first())
+        assertEquals(
+            SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
+            new.fonts.rules.first(),
+        )
+        assertEquals("matcha", new.theme.value)
+    }
+
+    @Test
+    fun `换到别的型号，跟着设备的几项保持这台电视自己的`() = runTest {
+        val old = Tv("old").apply { customize() }
+        val new = Tv("new", model = "BRAVIA").apply {
+            playback.update { it.copy(audioDelayMillis = -50, slowSoftwareDecoding = setOf("hevc-2160")) }
+        }
+
+        // 小明的首页布局改过，这台电视上没登录；小红的没改过，不算
+        assertEquals(SettingsImport.Done(skippedHomeLayouts = 1), new.transfer.import(old.transfer.export()))
+        val settings = new.playback.settings.first()
+        assertFalse(settings.autoFrameRate)
+        assertEquals(mapOf(183 to "STOP"), settings.remoteKeyBindings)
+        assertEquals(-50L, settings.audioDelayMillis)
+        assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)
+    }
+
+    @Test
+    fun `文件里没有账号、地址、令牌和片名`() = runTest {
+        val text = Tv("old").apply { customize() }.transfer.export().decodeToString()
+        for (secret in listOf("xiaoming", "xiaohong", "server-id-1", "192.168", "家里", "secret", "芙莉莲", "华康少女")) {
+            assertFalse(secret, secret in text)
+        }
+    }
+
+    @Test
+    fun `文件不对时什么都不改`() = runTest {
+        val tv = Tv("tv").apply { customize() }
+        val before = tv.transfer.export().decodeToString()
+        suspend fun import(text: String) = tv.transfer.import(text.encodeToByteArray())
+
+        assertEquals(SettingsImport.NotSettings, import(""))
+        assertEquals(SettingsImport.NotSettings, import("not json"))
+        assertEquals(SettingsImport.NotSettings, import("[1, 2]"))
+        assertEquals(SettingsImport.NotSettings, import("""{"name": "别的应用"}"""))
+        assertEquals(SettingsImport.NotSettings, import("""{"app": "other", "format": 1}"""))
+        assertEquals(SettingsImport.NotSettings, import("""{"app": "koi", "format": 1, "playback": 3}"""))
+        assertEquals(SettingsImport.TooNew, import("""{"app": "koi", "format": 2, "playback": 3}"""))
+        assertEquals(before, tv.transfer.export().decodeToString())
+    }
+
+    @Test
+    fun `认不出的值用默认，过大的音画同步收回范围内`() = runTest {
+        val tv = Tv("tv")
+        val text = """{"app": "koi", "format": 1, "device": "Mi Box S", "future": {}, "theme": "matcha",
+            "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "autoPlayNext": false},
+            "fontRules": {"styles": {"KAI": "霞鹜文楷", "FANCY": "x"}}}"""
+        assertEquals(SettingsImport.Done(0), tv.transfer.import(text.encodeToByteArray()))
+        assertEquals(PlaybackSettings(autoPlayNext = false, audioDelayMillis = 1_000), tv.playback.settings.first())
+        assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷")), tv.fonts.rules.first())
+    }
+
+    @Test
+    fun `在网页上下载，再上传回来`() = runTest {
+        val tv = Tv("tv").apply { customize() }
+        val server = SettingsTransferServer(tv.transfer, File(folder.root, "upload")) { LocalDate.of(2026, 12, 22) }
+        fun request(raw: String) = ByteArrayOutputStream().also { server.handle(ByteArrayInputStream(raw.toByteArray()), it) }.toString(Charsets.UTF_8.name())
+
+        val page = request("GET / HTTP/1.1\r\nAccept-Language: zh-CN\r\n\r\n")
+        assertTrue(page.contains("下载设置文件"))
+        val download = request("GET /settings.json HTTP/1.1\r\n\r\n")
+        assertTrue(download.contains("Content-Disposition: attachment; filename=\"koi-settings-2026-12-22.json\"\r\n"))
+        val file = download.substringAfter("\r\n\r\n")
+
+        fun upload(content: String): String {
+            val body = "--b\r\nContent-Disposition: form-data; name=\"settings\"; filename=\"koi.json\"\r\n\r\n$content\r\n--b--\r\n"
+            return request(
+                "POST /upload HTTP/1.1\r\nAccept-Language: zh-CN\r\nContent-Type: multipart/form-data; boundary=b\r\n" +
+                    "Content-Length: ${body.toByteArray().size}\r\n\r\n" + body,
+            )
+        }
+        tv.theme.value = "black"
+        assertTrue(upload(file).contains("设置已导入。"))
+        assertEquals("matcha", tv.theme.value)
+        assertTrue(upload("hi").contains("这不是 Koi 的设置文件"))
+        assertTrue(upload("x".repeat(1024 * 1024)).startsWith("HTTP/1.1 413"))
+        assertTrue(request("GET /other HTTP/1.1\r\n\r\n").startsWith("HTTP/1.1 404"))
+    }
+}

@@ -118,10 +118,10 @@
     <string name="fonts_title">字幕字体</string>
     <string name="fonts_intro">ASS 字幕指定的字体在视频和本设备上都找不到时，Koi 先查找此处的字体，仍找不到时按替代规则替换。此页的更改在下次开始播放时生效。</string>
     <string name="fonts_upload">从手机或电脑导入</string>
-    <string name="fonts_upload_starting">正在准备…</string>
-    <string name="fonts_upload_failed">无法接收上传：端口无法打开。请退出此页面后重试。</string>
-    <string name="fonts_upload_no_network">未连接局域网。连接 Wi-Fi 或有线网络后，地址会显示在此处。</string>
-    <string name="fonts_upload_open">在同一局域网的手机或电脑上，用浏览器打开：</string>
+    <string name="lan_starting">正在准备…</string>
+    <string name="lan_failed">无法打开局域网页面：端口无法使用。请退出此页面后重试。</string>
+    <string name="lan_no_network">未连接局域网。连接 Wi-Fi 或有线网络后，地址会显示在此处。</string>
+    <string name="lan_open">在同一局域网的手机或电脑上，用浏览器打开：</string>
     <string name="fonts_upload_formats">支持 TTF、OTF、TTC 字体和字幕组的 zip 字体包，可一次选择多个。离开此页面后停止接收。</string>
     <string name="fonts_import_done">已导入 %1$d 个字体。</string>
     <string name="fonts_import_rejected">%1$d 个没有导入：%2$s</string>
@@ -376,4 +376,16 @@
     <string name="home_layout_loading">正在读取媒体库…</string>
     <string name="home_layout_failed">无法从服务器读取媒体库</string>
     <string name="home_layout_retry">按确认键重试</string>
+    <string name="settings_transfer">导出和导入设置</string>
+    <string name="settings_transfer_detail">把设置保存成文件，换电视或重装后导入</string>
+    <string name="transfer_title">导出和导入设置</string>
+    <string name="transfer_intro">包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则和主题。不含账号、服务器地址、PIN 和导入的字体文件。</string>
+    <string name="transfer_hint">在网页上下载设置文件，或选择之前下载的文件导入；导入会替换电视上的这些设置。离开此页面后停止。</string>
+    <string name="transfer_done">设置已导入。</string>
+    <plurals name="transfer_done_skipped">
+        <item quantity="other">设置已导入。有 %d 个账号未在这台电视上登录，它们的首页布局没有导入；登录后再导入一次即可。</item>
+    </plurals>
+    <string name="transfer_not_settings">收到的文件不是 Koi 的设置文件，或已损坏。</string>
+    <string name="transfer_too_new">收到的设置文件由更新版本的 Koi 导出，请先更新 Koi。</string>
+    <string name="transfer_failed">设置保存失败，请检查电视的存储空间后重试。</string>
 </resources>

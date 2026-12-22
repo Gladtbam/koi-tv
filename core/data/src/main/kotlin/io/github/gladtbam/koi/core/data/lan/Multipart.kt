@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.core.data.fonts
+package io.github.gladtbam.koi.core.data.lan
 
 import java.io.ByteArrayOutputStream
 import java.io.IOException

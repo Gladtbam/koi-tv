@@ -54,6 +54,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
+import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
@@ -69,6 +70,7 @@ import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.SettingsKey
+import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
 
@@ -256,6 +258,7 @@ private fun KoiNavigation(root: NavKey) {
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
+                        onOpenTransfer = { backStack.add(SettingsTransferKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
                         onOpenLicenses = { backStack.add(LicensesKey) },
                         onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
@@ -273,6 +276,9 @@ private fun KoiNavigation(root: NavKey) {
             }
             entry<HomeLayoutKey> {
                 HomeLayoutScreen()
+            }
+            entry<SettingsTransferKey> {
+                SettingsTransferScreen()
             }
             entry<LicensesKey> {
                 LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })

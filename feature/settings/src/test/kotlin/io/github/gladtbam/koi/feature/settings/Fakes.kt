@@ -97,6 +97,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     val current: PlaybackSettings get() = state.value
 
+    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
+        state.value = transform(state.value)
+    }
+
     override suspend fun setAutoFrameRate(enabled: Boolean) {
         state.value = state.value.copy(autoFrameRate = enabled)
     }
