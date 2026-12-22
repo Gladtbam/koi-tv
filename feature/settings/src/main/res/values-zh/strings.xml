@@ -324,6 +324,9 @@
     <string name="remote_action_next_audio">切换音轨</string>
     <string name="remote_action_subtitle_earlier">字幕提前 0.1 秒</string>
     <string name="remote_action_subtitle_later">字幕延后 0.1 秒</string>
+    <string name="remote_action_previous_subtitle_line">上一句字幕</string>
+    <string name="remote_action_previous_subtitle_line_detail">回到刚才那句开始的地方重听</string>
+    <string name="remote_action_next_subtitle_line">下一句字幕</string>
     <string name="remote_action_exit">停止播放</string>
     <string name="remote_action_none">无操作</string>
     <string name="settings_error_reports">错误报告</string>

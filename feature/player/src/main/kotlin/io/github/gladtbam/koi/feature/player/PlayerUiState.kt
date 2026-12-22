@@ -301,6 +301,9 @@ enum class PlayerNotice {
     /** 在线搜到的字幕下载好了，已经换上。 */
     SUBTITLE_DOWNLOADED,
 
+    /** 附近没有下一句字幕，或者还没读到那里。 */
+    NO_SUBTITLE_LINE,
+
     /** 从手机传来的字幕已经换上。 */
     SUBTITLE_ADDED,
 

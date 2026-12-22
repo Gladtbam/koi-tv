@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
 import android.view.View
+import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
@@ -12,7 +13,9 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 /** 一次播放用的播放器，以及它的 ASS 字幕渲染。用完调用 [release]。 */
 class KoiPlayback internal constructor(
@@ -28,6 +31,8 @@ class KoiPlayback internal constructor(
     private val subtitleDelay: SubtitleDelay,
     private val trackSelector: KoiTrackSelector,
     private val secondary: SecondarySubtitles,
+    private val assTracks: KoiAssSubtitleParserFactory,
+    private val cueTimeline: CueTimeline,
     private val speedControl: PlaybackSpeedControl,
     private val dialogueBoostProcessor: DialogueBoostAudioProcessor,
     private val nightModeProcessor: NightModeAudioProcessor,
@@ -135,6 +140,25 @@ class KoiPlayback internal constructor(
         set(value) = subtitleDelay.set(value * 1000)
 
     /**
+     * 当前字幕（第一条）的上一句或下一句（[next]）开始时视频播到哪，略微提前一点。上一句是用来重听的：
+     * 这句已经说了一会儿时就是这句。没有显示字幕、附近没有别的句子、或者那里还没读到时返回 null。
+     * ASS 只看对白，不算特效字。在主线程上调用，在后台线程上找。
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    suspend fun subtitleLinePosition(next: Boolean): Long? {
+        val group = primaryTracks(player.currentTracks).groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
+        val formatId = group.getTrackFormat(0).id
+        val delay = subtitleDelayMillis
+        val position = player.currentPosition - delay
+        return withContext(Dispatchers.Default) {
+            // 服务器说是 ASS、给的却是 SUP 时 libass 里是空的，所以先看 Media3 解析出来的
+            val lines = cueTimeline.lines(formatId) ?: assTracks.track(formatId)?.let(AssDialogue::lines)
+            val start = if (next) lines?.next(position) else lines?.previous(position)
+            start?.let { (it + delay - LINE_LEAD_MILLIS).coerceAtLeast(0) }
+        }
+    }
+
+    /**
      * 播放速度，1 是正常速度。在主线程上设置。直通给功放的压缩音频（杜比、DTS 等）不能变速，
      * 速度不是 1 时改由 FFmpeg 解码，换解码方式时声音会停顿一下，改回 1 时恢复直通。
      * 实际速度看 `player.playbackParameters`：这条音轨解不了、只能直通时会停在 1。
@@ -202,5 +226,10 @@ class KoiPlayback internal constructor(
         player.release()
         secondary.release()
         assHandler.release()
+    }
+
+    private companion object {
+        /** 跳到一句字幕时提前这么多，免得第一个字听不全。 */
+        const val LINE_LEAD_MILLIS = 150L
     }
 }

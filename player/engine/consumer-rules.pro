@@ -9,3 +9,8 @@
     long nativeRender;
     java.util.concurrent.locks.ReentrantLock lock;
 }
+
+# AssDialogue 用反射读 AssTrack 的锁，规则同上
+-keepclassmembers class io.github.peerless2012.ass.AssTrack {
+    java.util.concurrent.locks.ReentrantLock lock;
+}

@@ -252,6 +252,7 @@
     <string name="player_subtitle_error_not_allowed">此账号没有管理字幕的权限。</string>
     <string name="player_subtitle_error_server">服务器无法搜索或下载字幕，请检查服务器的字幕插件设置。</string>
     <string name="player_subtitle_downloaded">已切换到下载的字幕</string>
+    <string name="player_no_subtitle_line">附近没有字幕</string>
     <string name="player_switch_failed">无法切换，继续按原来的方式播放</string>
     <string name="player_switch_failed_not_allowed">无法切换：服务器不允许此账号转码</string>
     <string name="player_switch_failed_unreachable">无法切换：无法连接服务器</string>

@@ -359,6 +359,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 自动跳过片尾换到了下一集：下一集开始播放时再显示怎么撤销。 */
     private var autoSkippedWhenStarted: AutoSkipped? = null
     private var autoSkippedJob: Job? = null
+    private var lineSeekJob: Job? = null
 
     private val currentQuality: StreamQuality
         get() = if (canTranscodeVideo == false) StreamQuality.AUTO else autoQuality ?: quality ?: StreamQuality.AUTO
@@ -1547,6 +1548,24 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /**
+     * 跳到上一句或下一句（[next]）字幕。上一句没读到时（刚从中间开始播）后退几秒，一样能重听；
+     * 没有下一句时提示。
+     */
+    fun seekToSubtitleLine(next: Boolean) {
+        val playback = _playback.value ?: return
+        lineSeekJob?.cancel()
+        lineSeekJob = viewModelScope.launch {
+            val target = playback.subtitleLinePosition(next)
+            if (_playback.value !== playback) return@launch
+            when {
+                target != null -> seekTo(target)
+                next -> showNotice(PlayerNotice.NO_SUBTITLE_LINE)
+                else -> seekTo((playback.player.currentPosition - REPLAY_FALLBACK_MS).coerceAtLeast(0))
+            }
+        }
+    }
+
+    /**
      * 按设置自动跳过 [segment]。跟着一起看的组时返回 false，改成提示：跳转是整个组一起的，
      * 不能因为一个人的设置带着大家跳。
      */
@@ -2000,6 +2019,9 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val SKIP_TO_END_TOLERANCE_MS = 5_000L
+
+        /** 找不到上一句字幕时后退这么多。 */
+        const val REPLAY_FALLBACK_MS = 5_000L
 
         /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
         const val MAX_SUBTITLE_DELAY_MS = 60_000L

@@ -46,6 +46,12 @@ enum class RemoteAction {
     SUBTITLE_EARLIER,
     SUBTITLE_LATER,
 
+    /** 跳到上一句字幕开始的地方重听；这句已经说了一会儿时回到这句的开头。 */
+    PREVIOUS_SUBTITLE_LINE,
+
+    /** 跳到下一句字幕。 */
+    NEXT_SUBTITLE_LINE,
+
     /** 打开或关掉夜间模式。 */
     TOGGLE_NIGHT_MODE,
     EXIT,

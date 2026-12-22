@@ -234,6 +234,7 @@ fun PlayerScreen(
                             onNextEpisode = viewModel::playNextEpisode,
                             onPreviousEpisode = viewModel::playPreviousEpisode,
                             onUploadDiagnostics = viewModel::uploadDiagnostics,
+                            onSeekToSubtitleLine = viewModel::seekToSubtitleLine,
                             onSkip = viewModel::skip,
                             onAutoSkip = viewModel::autoSkip,
                             onUndoAutoSkip = viewModel::undoAutoSkip,
@@ -518,6 +519,7 @@ private fun BoxScope.PlaybackContent(
     onNextEpisode: () -> Unit,
     onPreviousEpisode: () -> Unit,
     onUploadDiagnostics: (String) -> Unit,
+    onSeekToSubtitleLine: (next: Boolean) -> Unit,
     onSkip: (MediaSegment) -> Unit,
     onAutoSkip: (MediaSegment) -> Boolean,
     onUndoAutoSkip: () -> Unit,
@@ -627,7 +629,9 @@ private fun BoxScope.PlaybackContent(
         RemoteAction.QUALITY_PANEL -> canPickQuality
         RemoteAction.NEXT_SUBTITLE -> state.subtitleOptions.any { it.available }
         RemoteAction.NEXT_AUDIO -> TrackCycling.nextAudio(state.audioOptions, state.selectedAudio) != null
-        RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> state.selectedSubtitle != null
+        RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
+        RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,
+        -> state.selectedSubtitle != null
         RemoteAction.NONE -> false
         else -> true
     }
@@ -715,6 +719,11 @@ private fun BoxScope.PlaybackContent(
                     onSelectAudio(next)
                     showFeedback { KeyFeedback.Audio(next, it) }
                 }
+            }
+            RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE -> if (first) {
+                // 不打开控制栏，免得挡住要看的字幕
+                scrubTarget = null
+                onSeekToSubtitleLine(action == RemoteAction.NEXT_SUBTITLE_LINE)
             }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
@@ -1202,6 +1211,7 @@ private fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
     PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
+    PlayerNotice.NO_SUBTITLE_LINE -> stringResource(R.string.player_no_subtitle_line)
     PlayerNotice.SUBTITLE_ADDED -> stringResource(R.string.player_subtitle_added_notice)
     PlayerNotice.SPEED_LOCKED_IN_GROUP -> stringResource(R.string.player_speed_locked)
     PlayerNotice.SWITCH_FAILED -> stringResource(

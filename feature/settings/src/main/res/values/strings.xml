@@ -333,6 +333,9 @@
     <string name="remote_action_next_audio">Next audio track</string>
     <string name="remote_action_subtitle_earlier">Subtitles 0.1 s earlier</string>
     <string name="remote_action_subtitle_later">Subtitles 0.1 s later</string>
+    <string name="remote_action_previous_subtitle_line">Previous subtitle line</string>
+    <string name="remote_action_previous_subtitle_line_detail">Goes back to the start of the line you just heard, to hear it again</string>
+    <string name="remote_action_next_subtitle_line">Next subtitle line</string>
     <string name="remote_action_exit">Stop playback</string>
     <string name="remote_action_none">Nothing</string>
     <string name="settings_error_reports">Error reports</string>

@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.isHdr
+import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
@@ -228,7 +229,9 @@ class KoiPlayerFactory(
             .also { it.start() }
         // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，
         // 服务器返回的是 MKS 时连同里面的字体
+        val cueTimeline = CueTimeline()
         val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler, playbackFonts)
+            .recordingCues(cueTimeline)
         val mediaSourceFactory = KoiMediaSourceFactory(
             videoDataSourceFactory = preloaded?.let { PreloadedDataSource.Factory(dataSource, it) } ?: dataSource,
             subtitleDataSourceFactory = subtitleDataSource,
@@ -236,6 +239,7 @@ class KoiPlayerFactory(
             subtitleParserFactory = assParserFactory,
             assHandler = assHandler,
             fonts = playbackFonts,
+            cueTimeline = cueTimeline,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
         ).setLoadErrorHandlingPolicy(networkRecovery)
 
@@ -300,6 +304,8 @@ class KoiPlayerFactory(
             subtitleDelay = subtitleDelay,
             trackSelector = trackSelector,
             secondary = secondary,
+            assTracks = assParserFactory,
+            cueTimeline = cueTimeline,
             speedControl = speedControl,
             dialogueBoostProcessor = dialogueBoost,
             nightModeProcessor = nightMode,

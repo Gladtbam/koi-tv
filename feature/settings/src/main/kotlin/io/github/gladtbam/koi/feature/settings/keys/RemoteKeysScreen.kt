@@ -348,6 +348,8 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.NEXT_AUDIO -> R.string.remote_action_next_audio
     RemoteAction.SUBTITLE_EARLIER -> R.string.remote_action_subtitle_earlier
     RemoteAction.SUBTITLE_LATER -> R.string.remote_action_subtitle_later
+    RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.remote_action_previous_subtitle_line
+    RemoteAction.NEXT_SUBTITLE_LINE -> R.string.remote_action_next_subtitle_line
     RemoteAction.EXIT -> R.string.remote_action_exit
     RemoteAction.NONE -> R.string.remote_action_none
 }
@@ -356,5 +358,6 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
 @StringRes
 private fun actionDetail(action: RemoteAction): Int? = when (action) {
     RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.remote_action_big_step_detail
+    RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.remote_action_previous_subtitle_line_detail
     else -> null
 }

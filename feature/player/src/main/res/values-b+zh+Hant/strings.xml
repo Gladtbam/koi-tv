@@ -252,6 +252,7 @@
     <string name="player_subtitle_error_not_allowed">此帳號沒有管理字幕的權限。</string>
     <string name="player_subtitle_error_server">伺服器無法搜尋或下載字幕，請檢查伺服器的字幕外掛程式設定。</string>
     <string name="player_subtitle_downloaded">已切換到下載的字幕</string>
+    <string name="player_no_subtitle_line">附近沒有字幕</string>
     <string name="player_switch_failed">無法切換，繼續按原來的方式播放</string>
     <string name="player_switch_failed_not_allowed">無法切換：伺服器不允許此帳號轉碼</string>
     <string name="player_switch_failed_unreachable">無法切換：無法連線至伺服器</string>

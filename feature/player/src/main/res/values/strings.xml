@@ -257,6 +257,7 @@
     <string name="player_subtitle_error_not_allowed">This account isn\'t allowed to manage subtitles.</string>
     <string name="player_subtitle_error_server">The server couldn\'t search or download subtitles. Check its subtitle plugin settings.</string>
     <string name="player_subtitle_downloaded">Switched to the downloaded subtitle</string>
+    <string name="player_no_subtitle_line">No subtitle line nearby</string>
     <string name="player_switch_failed">Couldn\'t switch. Still playing as before</string>
     <string name="player_switch_failed_not_allowed">Couldn\'t switch: the server doesn\'t allow this account to transcode</string>
     <string name="player_switch_failed_unreachable">Couldn\'t switch: can\'t reach the server</string>

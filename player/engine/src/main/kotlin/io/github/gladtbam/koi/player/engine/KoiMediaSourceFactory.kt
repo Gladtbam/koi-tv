@@ -19,6 +19,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
+import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
 import io.github.peerless2012.ass.media.AssHandler
 
 /**
@@ -41,6 +42,7 @@ internal class KoiMediaSourceFactory(
     private val subtitleParserFactory: SubtitleParser.Factory,
     private val assHandler: AssHandler,
     private val fonts: PlaybackFonts,
+    private val cueTimeline: CueTimeline,
     private val beforeSubtitleLoad: () -> Unit = {},
 ) : MediaSource.Factory {
 
@@ -86,9 +88,9 @@ internal class KoiMediaSourceFactory(
             arrayOf(
                 KoiMatroskaExtractor(subtitleParserFactory, assHandler, fonts, externalSubtitle = declared),
                 SupExtractor(declared) { addEmptyAssTrackIfDeclaredAss(format, declared) },
-                TextSubtitleExtractor(format, subtitleParserFactory),
+                TextSubtitleExtractor { subtitleParserFactory.create(format).recordingCues(format.id, cueTimeline) },
             )
-        }
+        }.recordingCues(cueTimeline)
         val factory = ProgressiveMediaSource.Factory(subtitleDataSourceFactory, extractors)
             .loadSingleTrackWhenSelected(SubtitleExtractor.TRACK_ID, declared)
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
@@ -126,8 +128,7 @@ internal class KoiMediaSourceFactory(
      * libass 创建解析器时就建好字幕轨，文件其实是 MKS 时，这条轨道 ID 会被 MKS 里的字幕轨顶替。
      */
     private class TextSubtitleExtractor(
-        private val format: Format,
-        private val parserFactory: SubtitleParser.Factory,
+        private val createParser: () -> SubtitleParser,
     ) : Extractor {
         private var delegate: Extractor? = null
 
@@ -135,7 +136,7 @@ internal class KoiMediaSourceFactory(
         override fun sniff(input: ExtractorInput): Boolean = true
 
         override fun init(output: ExtractorOutput) {
-            val extractor = SubtitleExtractor(parserFactory.create(format), null)
+            val extractor = SubtitleExtractor(createParser(), null)
             extractor.init(output)
             delegate = extractor
         }
