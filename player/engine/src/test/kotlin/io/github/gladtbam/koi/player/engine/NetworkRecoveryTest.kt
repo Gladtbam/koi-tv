@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import io.github.gladtbam.koi.player.engine.NetworkRecovery.Trouble
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,7 +14,7 @@ class NetworkRecoveryTest {
     private var time = 0L
     private val recovery = NetworkRecovery { time }
 
-    private fun lost(errorCount: Int) = recovery.retryDelay(defaultDelay = 5_000, connectionLost = true, errorCount = errorCount)
+    private fun lost(errorCount: Int) = recovery.retryDelay(defaultDelay = 5_000, trouble = Trouble.DISCONNECTED, errorCount = errorCount)
 
     @Test
     fun `还没播起来就连不上时，试几次就报错`() {
@@ -55,23 +56,37 @@ class NetworkRecoveryTest {
     @Test
     fun `不是断网的错误和 Media3 默认的一样`() {
         recovery.onPlayerState(Player.STATE_READY, playWhenReady = true)
-        assertEquals(1_000, recovery.retryDelay(1_000, connectionLost = false, errorCount = 2))
-        assertEquals(C.TIME_UNSET, recovery.retryDelay(3_000, connectionLost = false, errorCount = 4))
+        assertEquals(1_000, recovery.retryDelay(1_000, trouble = Trouble.OTHER, errorCount = 2))
+        // 还有缓冲可播时接着试，缓冲用完、停下来等时才报错
+        assertEquals(5_000, recovery.retryDelay(5_000, trouble = Trouble.OTHER, errorCount = 20))
+        recovery.onPlayerState(Player.STATE_BUFFERING, playWhenReady = true)
+        assertEquals(3_000, recovery.retryDelay(3_000, trouble = Trouble.OTHER, errorCount = 3))
+        assertEquals(C.TIME_UNSET, recovery.retryDelay(3_000, trouble = Trouble.OTHER, errorCount = 4))
         // 解析失败、文件不存在这些，默认就不该再试
-        assertEquals(C.TIME_UNSET, recovery.retryDelay(C.TIME_UNSET, connectionLost = false, errorCount = 1))
+        assertEquals(C.TIME_UNSET, recovery.retryDelay(C.TIME_UNSET, trouble = Trouble.OTHER, errorCount = 1))
+        assertFalse(recovery.reconnecting.value)
+    }
+
+    @Test
+    fun `播起来以后服务器内部出错多试几次`() {
+        fun serverError(errorCount: Int) = recovery.retryDelay(5_000, Trouble.SERVER_ERROR, errorCount)
+        recovery.onPlayerState(Player.STATE_BUFFERING, playWhenReady = true)
+        assertEquals(C.TIME_UNSET, serverError(errorCount = 4))
+        recovery.onPlayerState(Player.STATE_READY, playWhenReady = true)
+        recovery.onPlayerState(Player.STATE_BUFFERING, playWhenReady = true)
+        assertEquals(5_000, serverError(errorCount = NetworkRecovery.SERVER_ERROR_RETRIES))
+        assertEquals(C.TIME_UNSET, serverError(errorCount = NetworkRecovery.SERVER_ERROR_RETRIES + 1))
         assertFalse(recovery.reconnecting.value)
     }
 
     @Test
     fun `连接失败、超时和服务器暂时不可用算断网`() {
-        assertTrue(NetworkRecovery.isConnectionLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null))
-        assertTrue(NetworkRecovery.isConnectionLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, null))
-        assertFalse(NetworkRecovery.isConnectionLost(PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED, null))
-        for (code in listOf(502, 503, 504, 522)) {
-            assertTrue(NetworkRecovery.isConnectionLost(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, code))
-        }
-        for (code in listOf(401, 403, 404, 500)) {
-            assertFalse(NetworkRecovery.isConnectionLost(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, code))
-        }
+        val http = PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, null))
+        assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, null))
+        assertEquals(Trouble.OTHER, NetworkRecovery.trouble(PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED, null))
+        for (code in listOf(502, 503, 504, 522)) assertEquals(Trouble.DISCONNECTED, NetworkRecovery.trouble(http, code))
+        for (code in listOf(500, 501, 508)) assertEquals(Trouble.SERVER_ERROR, NetworkRecovery.trouble(http, code))
+        for (code in listOf(401, 403, 404)) assertEquals(Trouble.OTHER, NetworkRecovery.trouble(http, code))
     }
 }

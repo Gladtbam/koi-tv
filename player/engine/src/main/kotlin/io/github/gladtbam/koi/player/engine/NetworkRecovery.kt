@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * 播放中断网时一直重试，网络恢复后从断开的位置接着下载。不用换播放器：已经缓冲的画面照常播完，
  * libass 里的字幕和片源字体也都留着。画面停下来等了 [GIVE_UP_MS] 还连不上才报错。
  *
- * 只管已经播起来以后的断网；刚开始播放就连不上，或者服务器说文件不存在、没有权限时，
- * 和 Media3 默认的一样试几次就报错，免得让人干等。
+ * 刚开始播放就连不上，或者服务器说文件不存在、没有权限时，和 Media3 默认的一样：缓冲没用完就接着试，
+ * 画面停下来等、又试过几次还不行才报错，免得让人干等。服务器内部出错（转码时偶尔取不到某一段，再要一次就有）多试几次。
  *
  * 视频的读取用它当出错策略，也用它听连接有没有建立；[attach] 之后才知道播放器停没停下来等。
  * 出错策略在加载线程上调用，播放器的回调在主线程上。
@@ -34,6 +34,10 @@ internal class NetworkRecovery(
 
     @Volatile
     private var started = false
+
+    /** 播放器没有可播的数据，正在等：刚打开，或者缓冲用完了。 */
+    @Volatile
+    private var starving = true
 
     /** 播放器从什么时候开始停下来等数据；没在等，或者用户暂停了时为 null。 */
     @Volatile
@@ -53,6 +57,7 @@ internal class NetworkRecovery(
 
     fun onPlayerState(playbackState: Int, playWhenReady: Boolean) {
         if (playbackState == Player.STATE_READY) started = true
+        starving = playbackState != Player.STATE_READY
         if (started && playbackState == Player.STATE_BUFFERING && playWhenReady) {
             if (stalledSince == null) stalledSince = now()
         } else {
@@ -64,12 +69,15 @@ internal class NetworkRecovery(
     override fun getMinimumLoadableRetryCount(dataType: Int): Int = Int.MAX_VALUE
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        retryDelay(super.getRetryDelayMsFor(loadErrorInfo), loadErrorInfo.exception.isConnectionLost(), loadErrorInfo.errorCount)
+        retryDelay(super.getRetryDelayMsFor(loadErrorInfo), loadErrorInfo.exception.trouble(), loadErrorInfo.errorCount)
 
     /** [defaultDelay] 是 Media3 默认的等待时间，[C.TIME_UNSET] 表示不该再试。 */
-    fun retryDelay(defaultDelay: Long, connectionLost: Boolean, errorCount: Int): Long {
+    fun retryDelay(defaultDelay: Long, trouble: Trouble, errorCount: Int): Long {
         if (defaultDelay == C.TIME_UNSET) return defaultDelay
-        if (!started || !connectionLost) return if (errorCount > DEFAULT_MIN_LOADABLE_RETRY_COUNT) C.TIME_UNSET else defaultDelay
+        if (!started || trouble != Trouble.DISCONNECTED) {
+            val retries = if (started && trouble == Trouble.SERVER_ERROR) SERVER_ERROR_RETRIES else DEFAULT_MIN_LOADABLE_RETRY_COUNT
+            return if (starving && errorCount > retries) C.TIME_UNSET else defaultDelay
+        }
         val waited = stalledSince?.let { now() - it } ?: 0
         val giveUp = waited >= GIVE_UP_MS
         _reconnecting.value = !giveUp
@@ -90,23 +98,38 @@ internal class NetworkRecovery(
         _reconnecting.value = false
     }
 
+    /** 读取出错的几类原因，决定重试多久。 */
+    enum class Trouble {
+        /** 连接断了、超时，或者服务器暂时不可用。 */
+        DISCONNECTED,
+
+        /** 服务器处理这个请求时内部出错（其余 5xx）。 */
+        SERVER_ERROR,
+        OTHER,
+    }
+
     companion object {
         const val GIVE_UP_MS = 3 * 60_000L
 
+        /** 服务器内部出错时最多重试这么多次，间隔 0、1、2……5 秒，共约 20 秒。 */
+        const val SERVER_ERROR_RETRIES = 7
+
         /** 反向代理后面的服务器正在重启时，代理先返回这些；52x 是 Cloudflare 的。 */
         private val SERVER_UNAVAILABLE = setOf(502, 503, 504) + (520..524)
+        private val SERVER_ERRORS = 500..599
 
-        /** 读取出错的原因是连接断了、超时，或者服务器暂时不可用。[responseCode] 是 HTTP 状态码，没收到响应时为 null。 */
-        fun isConnectionLost(reason: Int, responseCode: Int?): Boolean = if (responseCode != null) {
-            responseCode in SERVER_UNAVAILABLE
-        } else {
+        /** [reason] 是 Media3 的错误码，[responseCode] 是 HTTP 状态码，没收到响应时为 null。 */
+        fun trouble(reason: Int, responseCode: Int?): Trouble = when {
+            responseCode in SERVER_UNAVAILABLE -> Trouble.DISCONNECTED
+            responseCode != null -> if (responseCode in SERVER_ERRORS) Trouble.SERVER_ERROR else Trouble.OTHER
             reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
-                reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                reason == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> Trouble.DISCONNECTED
+            else -> Trouble.OTHER
         }
 
-        private fun Throwable.isConnectionLost(): Boolean {
-            val error = generateSequence(this) { it.cause }.filterIsInstance<DataSourceException>().firstOrNull() ?: return false
-            return isConnectionLost(error.reason, (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode)
+        private fun Throwable.trouble(): Trouble {
+            val error = generateSequence(this) { it.cause }.filterIsInstance<DataSourceException>().firstOrNull() ?: return Trouble.OTHER
+            return trouble(error.reason, (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode)
         }
     }
 }
