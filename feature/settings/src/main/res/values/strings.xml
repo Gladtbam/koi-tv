@@ -449,6 +449,7 @@
     <string name="home_layout_row_continue_watching">Continue watching</string>
     <string name="home_layout_row_next_up">Next up</string>
     <string name="home_layout_row_favorites">Favorites</string>
+    <string name="home_layout_row_suggestions">Suggestions</string>
     <string name="home_layout_row_latest">Recently added · %1$s</string>
     <string name="home_layout_shown">Shown</string>
     <string name="home_layout_hidden">Hidden</string>

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
+import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -78,6 +79,7 @@ sealed interface RowTitle {
     data object ContinueWatching : RowTitle
     data object NextUp : RowTitle
     data object Favorites : RowTitle
+    data object Suggestions : RowTitle
     data class Latest(val libraryName: String) : RowTitle
     data class Custom(val name: String) : RowTitle
 }
@@ -91,7 +93,7 @@ enum class CardStyle {
 }
 
 /**
- * 首页按顺序显示：继续观看、接下来、收藏，每个视频库最近添加的内容，以及自己加的行（[CustomHomeRow]）。
+ * 首页按顺序显示：继续观看、接下来、收藏、推荐，每个视频库最近添加的内容，以及自己加的行（[CustomHomeRow]）。
  * 顺序和显示哪些行可以在设置里按账号调整（[HomeLayoutRepository]），不显示的行不向服务器要。
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
@@ -107,6 +109,7 @@ class HomeViewModel @Inject constructor(
     playbackEvents: PlaybackEvents,
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
+    private val suggestions: HomeSuggestions,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -147,9 +150,8 @@ class HomeViewModel @Inject constructor(
                     content = it.content as? HomeContent.Rows ?: HomeContent.Loading,
                 )
             }
-            when (val loaded = load(session)) {
-                null -> sessionRepository.expire(session.key)
-                else -> _uiState.update {
+            load(session) { loaded ->
+                _uiState.update {
                     val keep = quiet && loaded is HomeContent.Error && it.content is HomeContent.Rows
                     if (keep) it else it.copy(content = loaded)
                 }
@@ -169,8 +171,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** 读取首页内容；令牌失效时返回 null。 */
-    private suspend fun load(session: Session): HomeContent? = coroutineScope {
+    /**
+     * 读取首页内容，交给 [show]；令牌失效时删掉会话。
+     *
+     * 推荐常常比其他行慢：不等它，先显示其他行，读到了再补上。首页上已经有这一行时才一起换，免得它消失一下又出来。
+     */
+    private suspend fun load(session: Session, show: (HomeContent) -> Unit) = coroutineScope {
+        val hasSuggestions = (_uiState.value.content as? HomeContent.Rows)?.rows.orEmpty().any { it.key == HomeRowKeys.SUGGESTIONS }
         val layout = homeLayouts.layout(session.key).first()
 
         /** 这一行要显示才向服务器要。 */
@@ -182,6 +189,7 @@ class HomeViewModel @Inject constructor(
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
         val nextUpCall = fetchIf(HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
+        val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session) }
         val customCalls = layout.customRows.mapNotNull { row ->
             fetchIf(row.key) { libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT) }
                 ?.let { row to it }
@@ -190,12 +198,13 @@ class HomeViewModel @Inject constructor(
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
-                (listOfNotNull(resumeCall, nextUpCall, favoritesCall) + customCalls.map { it.second }).forEach { it.cancel() }
-                return@coroutineScope if (result.error == ServerError.SESSION_EXPIRED) {
-                    null
+                (listOfNotNull(resumeCall, nextUpCall, favoritesCall, suggestionsCall) + customCalls.map { it.second }).forEach { it.cancel() }
+                if (result.error == ServerError.SESSION_EXPIRED) {
+                    sessionRepository.expire(session.key)
                 } else {
-                    HomeContent.Error(result.error)
+                    show(HomeContent.Error(result.error))
                 }
+                return@coroutineScope
             }
         }
         val latestCalls = libraries.filter { it.type.isVideo }.mapNotNull { library ->
@@ -210,13 +219,12 @@ class HomeViewModel @Inject constructor(
 
         // 自己加的行不算：合集后来不让这个账号看了，有的服务器回的也是“没登录”，不能因此退出账号
         val own = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second }
-        if (own.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
-            return@coroutineScope null
+        if (own.any { it.isExpired }) {
+            suggestionsCall?.cancel()
+            sessionRepository.expire(session.key)
+            return@coroutineScope
         }
-        if (libraries.isEmpty()) return@coroutineScope HomeContent.Empty
         val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
-        if (defaultKeys.none(layout::isRowShown)) return@coroutineScope HomeContent.AllRowsHidden
-
         val built = buildMap {
             putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, resume)
             putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp)
@@ -226,14 +234,26 @@ class HomeViewModel @Inject constructor(
             }
             for ((row, result) in custom) putCustomRow(row, result)
         }
-        val rows = layout.order(defaultKeys).mapNotNull { built[it] }
-        when {
-            rows.isNotEmpty() -> HomeContent.Rows(rows)
-            // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
-            else -> own.firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
-                ?.let { HomeContent.Error(it) }
-                ?: HomeContent.NothingToShow
+        fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
+
+        if (!hasSuggestions && built.isNotEmpty() && suggestionsCall?.isActive == true) show(HomeContent.Rows(rows(built)))
+        val suggested = suggestionsCall?.await()
+        if (suggested?.isExpired == true) {
+            sessionRepository.expire(session.key)
+            return@coroutineScope
         }
+        val rows = rows(built + buildMap { putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested) })
+        show(
+            when {
+                libraries.isEmpty() -> HomeContent.Empty
+                defaultKeys.none(layout::isRowShown) -> HomeContent.AllRowsHidden
+                rows.isNotEmpty() -> HomeContent.Rows(rows)
+                // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
+                else -> (own + listOfNotNull(suggested)).firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
+                    ?.let { HomeContent.Error(it) }
+                    ?: HomeContent.NothingToShow
+            },
+        )
     }
 
     /** [result] 为 null 表示这一行不显示，没有向服务器要。 */
@@ -256,6 +276,9 @@ class HomeViewModel @Inject constructor(
         val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
         put(row.key, HomeRow.Items(row.key, RowTitle.Custom(row.name), style, items, row.takeIf { page.totalCount > page.items.size }))
     }
+
+    private val ServerResult<*>.isExpired: Boolean
+        get() = this is ServerResult.Failure && error == ServerError.SESSION_EXPIRED
 
     private val LibraryType.latestStyle: CardStyle
         get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER

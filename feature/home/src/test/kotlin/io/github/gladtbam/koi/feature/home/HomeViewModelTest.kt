@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -12,6 +13,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.TitleFacet
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -37,7 +39,7 @@ class HomeViewModelTest {
 
     private val homeLayouts = FakeHomeLayoutRepository()
 
-    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries, homeLayouts)
+    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries, homeLayouts, HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)))
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows
@@ -46,6 +48,7 @@ class HomeViewModelTest {
     fun `按固定顺序排列各行，空的行不显示`() = runTest {
         service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
         service.favorites = ServerResult.Success(listOf(item("f1", MediaType.SERIES)))
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
         service.libraries = ServerResult.Success(listOf(movies, shows, music))
         service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
         service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
@@ -53,7 +56,7 @@ class HomeViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(
-            listOf("resume", "favorites", "latest-movies", "latest-shows"),
+            listOf("resume", "favorites", "suggestions", "latest-movies", "latest-shows"),
             viewModel.rows().map { it.key },
         )
         assertEquals("小明", viewModel.uiState.value.userName)
@@ -135,7 +138,7 @@ class HomeViewModelTest {
     fun `每一行都不显示时提示去设置里打开`() = runTest {
         homeLayouts.layouts.value = mapOf(
             testSession.key to HomeLayout(
-                hiddenRows = setOf("resume", "next-up", "favorites", "latest-movies", "latest-shows"),
+                hiddenRows = setOf("resume", "next-up", "favorites", "suggestions", "latest-movies", "latest-shows"),
             ),
         )
         assertEquals(HomeContent.AllRowsHidden, viewModel().uiState.value.content)
@@ -238,5 +241,38 @@ class HomeViewModelTest {
         assertEquals(listOf(testSession), authenticator.loggedOut)
         assertNull(sessions.activeSession.value)
         assertTrue(viewModel.uiState.value.loggingOut)
+    }
+
+    @Test
+    fun `推荐慢时先显示其他行，读到了再补上`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
+        val gate = CompletableDeferred<Unit>()
+        service.suggestionsGate = gate
+
+        val viewModel = viewModel()
+        assertEquals(listOf("resume", "latest-movies"), viewModel.rows().map { it.key })
+
+        // 推荐一直没读到时，后台刷新也不等它
+        service.resume = ServerResult.Success(listOf(item("r2", MediaType.EPISODE)))
+        playbackEvents.onUserDataChanged("r1")
+        assertEquals("r2", (viewModel.rows().first() as HomeRow.Items).items.first().id)
+
+        gate.complete(Unit)
+        assertEquals(listOf("resume", "suggestions", "latest-movies"), viewModel.rows().map { it.key })
+    }
+
+    @Test
+    fun `只有推荐有内容时，读到之前还是正在加载`() = runTest {
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
+        val gate = CompletableDeferred<Unit>()
+        service.suggestionsGate = gate
+
+        val viewModel = viewModel()
+        assertEquals(HomeContent.Loading, viewModel.uiState.value.content)
+
+        gate.complete(Unit)
+        assertEquals(listOf("suggestions"), viewModel.rows().map { it.key })
     }
 }

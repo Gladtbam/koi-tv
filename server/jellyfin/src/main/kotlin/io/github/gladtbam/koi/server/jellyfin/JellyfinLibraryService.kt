@@ -33,6 +33,7 @@ import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.studioApi
+import org.jellyfin.sdk.api.client.extensions.suggestionApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
@@ -97,6 +98,15 @@ internal class JellyfinLibraryService @Inject constructor(
             enableImageTypes = CARD_IMAGE_TYPES,
             imageTypeLimit = 1,
             enableTotalRecordCount = false,
+        ).content
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
+    override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
+        val result = api.suggestionApi.getSuggestions(
+            userId = session.userUuid,
+            type = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
+            limit = limit,
         ).content
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }

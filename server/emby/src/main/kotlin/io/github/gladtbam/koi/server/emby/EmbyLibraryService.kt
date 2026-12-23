@@ -84,6 +84,16 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
     }
 
+    override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${encode(session.userId)}/Suggestions",
+            // 不限类型时大多是单集
+            CARD_QUERY + mapOf("IncludeItemTypes" to "Movie,Series", "Limit" to limit),
+        )
+        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+    }
+
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,

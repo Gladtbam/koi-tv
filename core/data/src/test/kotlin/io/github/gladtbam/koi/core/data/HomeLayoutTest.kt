@@ -23,7 +23,7 @@ class HomeLayoutTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val defaults = listOf("resume", "next-up", "favorites", "latest-a", "latest-b")
+    private val defaults = listOf("resume", "next-up", "favorites", "suggestions", "latest-a", "latest-b")
 
     @Test
     fun `默认行按服务器顺序列出视频库，音乐库没有最近添加`() {
@@ -42,9 +42,9 @@ class HomeLayoutTest {
 
     @Test
     fun `调整过的行排在前面，新加的媒体库排在最后，已经没有的行不出现`() {
-        val layout = HomeLayout(rowOrder = listOf("latest-b", "gone", "resume", "next-up", "favorites"))
+        val layout = HomeLayout(rowOrder = listOf("latest-b", "gone", "resume", "next-up", "favorites", "suggestions"))
         assertEquals(
-            listOf("latest-b", "resume", "next-up", "favorites", "latest-a"),
+            listOf("latest-b", "resume", "next-up", "favorites", "suggestions", "latest-a"),
             layout.order(defaults),
         )
     }
@@ -52,16 +52,16 @@ class HomeLayoutTest {
     @Test
     fun `上下移动和移到两头`() {
         val up = HomeLayout().withRowMoved("favorites", defaults, 1)
-        assertEquals(listOf("resume", "favorites", "next-up", "latest-a", "latest-b"), up.order(defaults))
+        assertEquals(listOf("resume", "favorites", "next-up", "suggestions", "latest-a", "latest-b"), up.order(defaults))
 
         val down = up.withRowMoved("resume", defaults, 1)
-        assertEquals(listOf("favorites", "resume", "next-up", "latest-a", "latest-b"), down.order(defaults))
+        assertEquals(listOf("favorites", "resume", "next-up", "suggestions", "latest-a", "latest-b"), down.order(defaults))
 
         val bottom = down.withRowMoved("favorites", defaults, Int.MAX_VALUE)
-        assertEquals(listOf("resume", "next-up", "latest-a", "latest-b", "favorites"), bottom.order(defaults))
+        assertEquals(listOf("resume", "next-up", "suggestions", "latest-a", "latest-b", "favorites"), bottom.order(defaults))
 
         val top = bottom.withRowMoved("latest-b", defaults, -1)
-        assertEquals(listOf("latest-b", "resume", "next-up", "latest-a", "favorites"), top.order(defaults))
+        assertEquals(listOf("latest-b", "resume", "next-up", "suggestions", "latest-a", "favorites"), top.order(defaults))
     }
 
     @Test
@@ -70,7 +70,7 @@ class HomeLayoutTest {
         val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
         val added = HomeLayout().withCustomRow(mystery).withCustomRow(series)
         val keys = HomeRowKeys.defaults(emptyList(), added.customRows)
-        assertEquals(listOf("resume", "next-up", "favorites", "custom-genre-7", "custom-box"), keys)
+        assertEquals(listOf("resume", "next-up", "favorites", "suggestions", "custom-genre-7", "custom-box"), keys)
         // 类型和标签的 ID 可能一样，不算同一行
         assertEquals("custom-tag-7", HomeRowKeys.custom("", TitleFacet(TitleFacet.Kind.TAG, "7", "7")))
 

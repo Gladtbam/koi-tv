@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -74,6 +75,15 @@ class FakeMediaLibraryService : MediaLibraryService {
     /** 请求过“最近添加”的媒体库。 */
     val latestRequested = mutableListOf<String>()
 
+    var suggestions: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+
+    /** 不为空时推荐等它完成才返回，模拟服务器选得慢。 */
+    var suggestionsGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> {
+        suggestionsGate?.await()
+        return suggestions
+    }
     override suspend fun libraries(session: Session) = libraries
     override suspend fun resumeItems(session: Session, limit: Int) = resume
     override suspend fun nextUp(session: Session, limit: Int) = nextUp
@@ -151,7 +161,7 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = error("首页用不到")
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
-        error("首页用不到")
+        ServerResult.Success(ids.map { item(it) })
 
     override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> = error("首页用不到")
 

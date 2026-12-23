@@ -36,7 +36,7 @@ internal data class HomeRowItem(
     val shown: Boolean = true,
 )
 
-internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, LATEST, CUSTOM }
+internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGESTIONS, LATEST, CUSTOM }
 
 /** 左侧导航里的一个媒体库。 */
 internal data class SidebarLibraryItem(val id: String, val name: String, val shown: Boolean)
@@ -136,6 +136,7 @@ class HomeLayoutViewModel @Inject constructor(
                 HomeRowKeys.CONTINUE_WATCHING -> HomeRowItem(key, HomeRowKind.CONTINUE_WATCHING, shown = shown)
                 HomeRowKeys.NEXT_UP -> HomeRowItem(key, HomeRowKind.NEXT_UP, shown = shown)
                 HomeRowKeys.FAVORITES -> HomeRowItem(key, HomeRowKind.FAVORITES, shown = shown)
+                HomeRowKeys.SUGGESTIONS -> HomeRowItem(key, HomeRowKind.SUGGESTIONS, shown = shown)
                 in custom -> HomeRowItem(key, HomeRowKind.CUSTOM, custom.getValue(key), shown)
                 else -> HomeRowItem(key, HomeRowKind.LATEST, latest.getValue(key), shown)
             }

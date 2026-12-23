@@ -20,6 +20,9 @@ interface MediaLibraryService {
     /** 所有媒体库里收藏的电影、剧集、单集、视频和合集，按名称排序，最多 [limit] 项。 */
     suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
+    /** 服务器推荐的电影和剧集，最多 [limit] 项。每次请求都可能是另一批。 */
+    suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>>
+
     /** 所有媒体库里有背景大图的电影和剧集，随机顺序，最多 [limit] 项；屏保用。 */
     suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>>
 

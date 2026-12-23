@@ -357,6 +357,7 @@ private fun RowTitle.text(): String = when (this) {
     RowTitle.ContinueWatching -> stringResource(R.string.home_row_continue_watching)
     RowTitle.NextUp -> stringResource(R.string.home_row_next_up)
     RowTitle.Favorites -> stringResource(R.string.home_row_favorites)
+    RowTitle.Suggestions -> stringResource(R.string.home_row_suggestions)
     is RowTitle.Latest -> stringResource(R.string.home_row_latest, libraryName)
     is RowTitle.Custom -> name
 }

@@ -199,6 +199,8 @@ class FakeMediaLibraryService : MediaLibraryService {
     override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
         error("搜索页用不到")
 
+    override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("测试里用不到")
+
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         error("搜索页用不到")
 

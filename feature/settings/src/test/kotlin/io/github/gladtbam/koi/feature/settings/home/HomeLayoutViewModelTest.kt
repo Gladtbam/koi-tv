@@ -73,6 +73,7 @@ class HomeLayoutViewModelTest {
                 HomeRowItem("resume", HomeRowKind.CONTINUE_WATCHING),
                 HomeRowItem("next-up", HomeRowKind.NEXT_UP),
                 HomeRowItem("favorites", HomeRowKind.FAVORITES),
+                HomeRowItem("suggestions", HomeRowKind.SUGGESTIONS),
                 HomeRowItem("latest-anime", HomeRowKind.LATEST, "动画"),
                 HomeRowItem("latest-movies", HomeRowKind.LATEST, "电影"),
             ),
@@ -89,7 +90,7 @@ class HomeLayoutViewModelTest {
         viewModel.onRowAction("next-up", HomeRowAction.TOGGLE)
         val state = viewModel.ready()
         assertEquals(
-            listOf("latest-movies", "next-up", "resume", "favorites", "latest-anime"),
+            listOf("latest-movies", "next-up", "resume", "favorites", "suggestions", "latest-anime"),
             state.rows.map { it.key },
         )
         assertFalse(state.rows.first { it.key == "next-up" }.shown)
@@ -137,6 +138,6 @@ class HomeLayoutViewModelTest {
 
         answer = ServerResult.Success(listOf(anime))
         viewModel.retry()
-        assertEquals(4, viewModel.ready().rows.size)
+        assertEquals(5, viewModel.ready().rows.size)
     }
 }

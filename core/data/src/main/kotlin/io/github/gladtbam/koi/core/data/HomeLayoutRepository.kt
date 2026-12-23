@@ -109,6 +109,7 @@ object HomeRowKeys {
     const val CONTINUE_WATCHING = "resume"
     const val NEXT_UP = "next-up"
     const val FAVORITES = "favorites"
+    const val SUGGESTIONS = "suggestions"
     private const val LATEST_PREFIX = "latest-"
     private const val CUSTOM_PREFIX = "custom-"
 
@@ -119,9 +120,9 @@ object HomeRowKeys {
     fun custom(parentId: String, facet: TitleFacet?): String =
         CUSTOM_PREFIX + (facet?.let { "${it.kind.name.lowercase()}-${it.id}" } ?: parentId)
 
-    /** 默认顺序：继续观看、接下来、收藏，然后按服务器的顺序列出每个视频库最近添加的内容，最后是自己加的行。 */
+    /** 默认顺序：继续观看、接下来、收藏、推荐，然后按服务器的顺序列出每个视频库最近添加的内容，最后是自己加的行。 */
     fun defaults(libraries: List<MediaLibrary>, customRows: List<CustomHomeRow>): List<String> =
-        listOf(CONTINUE_WATCHING, NEXT_UP, FAVORITES) +
+        listOf(CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGESTIONS) +
             libraries.filter { it.type.isVideo }.map { latest(it.id) } +
             customRows.map { it.key }
 }
