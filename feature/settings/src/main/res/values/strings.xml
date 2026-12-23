@@ -2,6 +2,18 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="settings_title">Settings</string>
     <string name="settings_accounts">Accounts</string>
+    <string name="settings_accounts_detail">Switch accounts, PIN lock, server addresses</string>
+    <string name="settings_interface">Interface</string>
+    <string name="settings_interface_detail">Language, theme, size, home and sidebar, screen saver</string>
+    <string name="settings_playback_detail">Quality, refresh rate and resolution, skipping intros and credits, HDR</string>
+    <string name="settings_audio">Audio</string>
+    <string name="settings_audio_detail">Preferred language, passthrough, dialogue boost, night mode</string>
+    <string name="settings_subtitles">Subtitles</string>
+    <string name="settings_subtitles_detail">Preferred language, style, fonts</string>
+    <string name="settings_remote">Remote</string>
+    <string name="settings_remote_detail">Buttons, how far to skip</string>
+    <string name="settings_about_detail">Version and updates, device capabilities, export and import, licenses</string>
+    <string name="settings_about_new_version">Version %1$s is available</string>
     <string name="settings_account_current">In use</string>
     <string name="settings_account_server">%1$s · %2$s</string>
     <string name="settings_add_account">Add account</string>
@@ -17,7 +29,6 @@
     <string name="settings_ask_account_detail">Ask who\'s watching when Koi opens</string>
     <string name="settings_account_locked">PIN required</string>
     <string name="settings_signing_out">Signing out…</string>
-    <string name="settings_general">General</string>
     <string name="settings_language">Language</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_ui_scale">Interface size</string>
@@ -387,7 +398,7 @@
     <string name="startup_notice_no_data">Koi sends no data to the developer.</string>
     <string name="startup_notice_license">Koi is open-source software released under the GPL-3.0 license, without any warranty. You can read the privacy policy and terms of use any time in Settings → About.</string>
     <string name="startup_notice_continue">Continue</string>
-    <string name="telemetry_consent_body">With error reports on, when Koi crashes, freezes or has a playback problem, it sends the developer where the error happened, the Koi version, your device model and Android version, and the video and audio formats, to help fix the problem. Titles, file paths, server addresses, accounts and tokens are never sent, and Koi doesn\'t track your usage. Reports are kept for 90 days. You can change this any time in Settings → Error reports.</string>
+    <string name="telemetry_consent_body">With error reports on, when Koi crashes, freezes or has a playback problem, it sends the developer where the error happened, the Koi version, your device model and Android version, and the video and audio formats, to help fix the problem. Titles, file paths, server addresses, accounts and tokens are never sent, and Koi doesn\'t track your usage. Reports are kept for 90 days. You can change this any time in Settings → About → Error reports.</string>
     <string name="telemetry_crash_title">Koi closed unexpectedly last time</string>
     <string name="telemetry_crash_body">Send the error details to the developer to help fix this? The report contains:</string>
     <string name="telemetry_crash_contents">along with the Koi version, device model, Android version and other device details. No titles, server addresses or accounts.</string>

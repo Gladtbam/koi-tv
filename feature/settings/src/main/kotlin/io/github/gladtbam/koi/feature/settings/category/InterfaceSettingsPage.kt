@@ -1,0 +1,175 @@
+package io.github.gladtbam.koi.feature.settings.category
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.gladtbam.koi.core.data.AppLanguage
+import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.UiScale
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import kotlinx.coroutines.flow.first
+
+/** “界面”：语言、主题、大小、首页和侧栏、屏保。 */
+@Composable
+internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+    val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
+    val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
+    val themeStyle = savedKoiThemeStyle()
+    val context = LocalContext.current
+    // 不放进 ViewModel：Activity 创建时就要同步读到，存在 SharedPreferences 里
+    var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
+    var recreatePending by remember { mutableStateOf(false) }
+    if (recreatePending) RecreateWhenFocused()
+    val focusMemory = rememberFocusMemory()
+    // 换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行，主题只能从这里换
+    val themeRowFocus = remember { FocusRequester() }
+    var shownTheme by remember { mutableStateOf(themeStyle) }
+    LaunchedEffect(themeStyle) {
+        if (themeStyle == shownTheme) return@LaunchedEffect
+        shownTheme = themeStyle
+        withFrameNanos { }
+        themeRowFocus.tryRequestFocus()
+    }
+
+    SettingsPage(stringResource(R.string.settings_interface), focusMemory, modifier) {
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_language),
+                options = AppLanguage.entries,
+                selected = appLanguage,
+                text = ::appLanguageText,
+                onSelect = { language ->
+                    if (AppLanguageSetting.set(context, language)) {
+                        appLanguage = language
+                        // 重建页面才换成新语言；焦点记忆会回到这一行
+                        recreatePending = true
+                    }
+                },
+                modifier = Modifier.settingRow(focusMemory, "language", isDefault = true),
+            )
+        }
+        item {
+            // 选了马上换，不用重建页面
+            OptionSettingRow(
+                title = stringResource(R.string.settings_theme),
+                options = KoiThemeStyle.entries,
+                selected = themeStyle,
+                text = ::themeText,
+                onSelect = { KoiThemeSetting.set(context, it) },
+                modifier = Modifier.focusRequester(themeRowFocus).settingRow(focusMemory, "theme"),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_ui_scale),
+                options = UiScale.entries,
+                selected = uiScale,
+                text = { uiScaleText(it) to null },
+                onSelect = viewModel::setUiScale,
+                modifier = Modifier.settingRow(focusMemory, "uiScale"),
+                panelDescription = stringResource(R.string.settings_ui_scale_description),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_poster_size),
+                options = PosterSize.entries,
+                selected = posterSize,
+                // 每行几张是按标准的界面大小算的
+                text = { size -> posterSizeText(size).let { (name, detail) -> name to detail.takeIf { uiScale == UiScale.STANDARD } } },
+                onSelect = viewModel::setPosterSize,
+                modifier = Modifier.settingRow(focusMemory, "posterSize"),
+            )
+        }
+        item {
+            LinkSettingRow(
+                title = stringResource(R.string.settings_home_layout),
+                detail = stringResource(R.string.settings_home_layout_detail),
+                onClick = { onOpen(SettingsDestination.HOME_LAYOUT) },
+                modifier = Modifier.settingRow(focusMemory, "homeLayout"),
+            )
+        }
+        item {
+            // 系统屏保要在电视自己的设置里选，这里说明在哪选，按下预览
+            LinkSettingRow(
+                title = stringResource(R.string.settings_screensaver),
+                detail = stringResource(R.string.settings_screensaver_detail),
+                onClick = { onOpen(SettingsDestination.SCREENSAVER_PREVIEW) },
+                modifier = Modifier.settingRow(focusMemory, "screensaver"),
+            )
+        }
+    }
+}
+
+/**
+ * 等语言面板关掉、页面重新拿到窗口焦点再重建 Activity。面板的窗口还没关时重建，新页面拿不到按键，
+ * 下一次按键会让系统判定应用无响应。
+ */
+@Composable
+private fun RecreateWhenFocused() {
+    val context = LocalContext.current
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(Unit) {
+        snapshotFlow { windowInfo.isWindowFocused }.first { it }
+        context.findActivity()?.recreate()
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** 主题的名称和说明。 */
+private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
+    KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
+    KoiThemeStyle.KOI_RED -> R.string.theme_koi_red to null
+    KoiThemeStyle.MATCHA -> R.string.theme_matcha to null
+    KoiThemeStyle.LAVENDER -> R.string.theme_lavender to null
+    KoiThemeStyle.BLACK -> R.string.theme_black to R.string.theme_black_detail
+}
+
+private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (language) {
+    AppLanguage.SYSTEM -> R.string.settings_language_system to R.string.settings_language_system_detail
+    AppLanguage.ENGLISH -> R.string.settings_language_english to null
+    AppLanguage.SIMPLIFIED_CHINESE -> R.string.settings_language_simplified_chinese to null
+    AppLanguage.TRADITIONAL_CHINESE -> R.string.settings_language_traditional_chinese to null
+}
+
+private fun uiScaleText(scale: UiScale): Int = when (scale) {
+    UiScale.SMALL -> R.string.settings_ui_scale_small
+    UiScale.STANDARD -> R.string.settings_ui_scale_standard
+    UiScale.LARGE -> R.string.settings_ui_scale_large
+    UiScale.EXTRA_LARGE -> R.string.settings_ui_scale_extra_large
+}
+
+/** 名称和每行大约几张海报，张数见媒体库页的 gridCellMinWidth。 */
+private fun posterSizeText(size: PosterSize): Pair<Int, Int> = when (size) {
+    PosterSize.SMALL -> R.string.settings_poster_size_small to R.string.settings_poster_size_small_detail
+    PosterSize.MEDIUM -> R.string.settings_poster_size_medium to R.string.settings_poster_size_medium_detail
+    PosterSize.LARGE -> R.string.settings_poster_size_large to R.string.settings_poster_size_large_detail
+}

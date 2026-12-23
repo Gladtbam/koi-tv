@@ -12,7 +12,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - Playback settings, the audio and subtitle tracks and picture size remembered for each series, subtitle timing, remote key settings, and the home and sidebar layout of each account.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
 - Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings.
-- Subtitle files you add to a video from a phone or computer: stored only on the TV and never sent to the server. You can delete them one by one in the subtitle panel, or all at once in Settings → Subtitles added from phone.
+- Subtitle files you add to a video from a phone or computer: stored only on the TV and never sent to the server. You can delete them one by one in the subtitle panel, or all at once in Settings → Subtitles → Subtitles added from phone.
 - The kinds of video that software decoding on this device couldn't keep up with.
 - Update settings: whether to check for updates automatically and whether to receive test builds, the time of the last check and any skipped version. A downloaded update package is deleted once it is installed or cancelled, or the next time you open Koi.
 
@@ -30,7 +30,7 @@ This data stays on your TV. It is excluded from system cloud backup and never se
 
 ## Error reports
 
-Error reports help the developer find and fix problems. Only the standard build has this feature, and it is off by default. You can turn it on in the welcome page shown the first time you open Koi, and you can change your choice at any time in Settings → Error reports.
+Error reports help the developer find and fix problems. Only the standard build has this feature, and it is off by default. You can turn it on in the welcome page shown the first time you open Koi, and you can change your choice at any time in Settings → About → Error reports.
 
 When on, Koi sends a report when:
 

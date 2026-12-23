@@ -2,6 +2,18 @@
 <resources>
     <string name="settings_title">設定</string>
     <string name="settings_accounts">帳號</string>
+    <string name="settings_accounts_detail">切換帳號、PIN 鎖、伺服器位址</string>
+    <string name="settings_interface">介面</string>
+    <string name="settings_interface_detail">語言、主題、大小、首頁和側邊欄、螢幕保護程式</string>
+    <string name="settings_playback_detail">畫質、更新率和解析度、跳過片頭片尾、HDR</string>
+    <string name="settings_audio">音訊</string>
+    <string name="settings_audio_detail">慣用語言、直通、對白增強、夜間模式</string>
+    <string name="settings_subtitles">字幕</string>
+    <string name="settings_subtitles_detail">慣用語言、樣式、字型</string>
+    <string name="settings_remote">遙控器</string>
+    <string name="settings_remote_detail">按鍵、快轉倒轉的秒數</string>
+    <string name="settings_about_detail">版本和更新、裝置能力、匯出和匯入設定、授權</string>
+    <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">目前使用</string>
     <string name="settings_account_server">%1$s·%2$s</string>
     <string name="settings_add_account">新增帳號</string>
@@ -17,7 +29,6 @@
     <string name="settings_ask_account_detail">開啟 Koi 時先選擇誰在看</string>
     <string name="settings_account_locked">需要 PIN</string>
     <string name="settings_signing_out">正在登出…</string>
-    <string name="settings_general">一般</string>
     <string name="settings_language">介面語言</string>
     <string name="settings_theme">主題</string>
     <string name="settings_ui_scale">介面大小</string>
@@ -377,7 +388,7 @@
     <string name="startup_notice_no_data">Koi 不向開發者傳送任何資料。</string>
     <string name="startup_notice_license">Koi 是按 GPL-3.0 授權條款發布的開放原始碼軟體，不提供任何擔保。隱私權政策和使用條款隨時可以在「設定 → 關於」中查看。</string>
     <string name="startup_notice_continue">繼續</string>
-    <string name="telemetry_consent_body">開啟錯誤報告後，Koi 出現當機、卡住或播放問題時，會把出錯的位置、Koi 版本、裝置型號和系統版本，以及影片和音訊格式傳給開發者，用來修復問題。不傳送片名、檔案路徑、伺服器位址、帳號和權杖，也不統計你的使用情況。報告儲存 90 天。之後可以隨時在「設定 → 錯誤報告」裡更改。</string>
+    <string name="telemetry_consent_body">開啟錯誤報告後，Koi 出現當機、卡住或播放問題時，會把出錯的位置、Koi 版本、裝置型號和系統版本，以及影片和音訊格式傳給開發者，用來修復問題。不傳送片名、檔案路徑、伺服器位址、帳號和權杖，也不統計你的使用情況。報告儲存 90 天。之後可以隨時在「設定 → 關於 → 錯誤報告」裡更改。</string>
     <string name="telemetry_crash_title">Koi 上次意外關閉</string>
     <string name="telemetry_crash_body">要把這次的出錯資訊傳給開發者，幫助修復問題嗎？這份報告包含：</string>
     <string name="telemetry_crash_contents">以及 Koi 版本、裝置型號、系統版本等裝置情況，不含片名、伺服器位址和帳號。</string>

@@ -62,7 +62,7 @@ Koi 每天最多一次检查 GitHub 上有没有新版本，有新版本时提�
 
 ## 反馈问题
 
-请在 [Issues](https://github.com/Gladtbam/koi-tv/issues) 中反馈问题或提出建议。反馈播放问题时请写明设备型号、系统版本、服务器类型和版本，最好附上播放信息：播放时打开控制栏的“信息”，可以看到解码方式、字幕和网速等信息；连接 Jellyfin 时还可以把诊断报告上传到服务器日志，再从日志中复制出来。“设置 → 设备能力”列出设备能播放的格式，拍下这一页也有帮助。
+请在 [Issues](https://github.com/Gladtbam/koi-tv/issues) 中反馈问题或提出建议。反馈播放问题时请写明设备型号、系统版本、服务器类型和版本，最好附上播放信息：播放时打开控制栏的“信息”，可以看到解码方式、字幕和网速等信息；连接 Jellyfin 时还可以把诊断报告上传到服务器日志，再从日志中复制出来。“设置 → 关于 → 设备能力”列出设备能播放的格式，拍下这一页也有帮助。
 
 ## 隐私
 
@@ -80,7 +80,7 @@ Koi 不需要注册账号，没有广告，浏览和播放都只在电视和你�
 
 Koi 使用 [GPL-3.0-or-later](LICENSE)。
 
-随 Koi 分发的开源组件和它们的许可证原文可以在应用的“设置 → 开源许可”中查看，原文的来源见 [feature/settings/LICENSES.md](feature/settings/LICENSES.md)。
+随 Koi 分发的开源组件和它们的许可证原文可以在应用的“设置 → 关于 → 开源许可”中查看，原文的来源见 [feature/settings/LICENSES.md](feature/settings/LICENSES.md)。
 
 - 音视频解码使用的 [FFmpeg](https://ffmpeg.org) 9.1 使用 LGPL-2.1-or-later，按源码原样编译，没有启用 GPL 部分；每个 Release 都附有它的源码包。
 - 内置字体 [Noto Sans CJK](https://github.com/notofonts/noto-cjk)（`NotoSansCJK-Regular.ttc`，Sans2.004 版）使用 [SIL Open Font License 1.1](core/fonts/src/main/assets/fonts/NotoSansCJK-LICENSE.txt)，原样随应用分发。设置里的字体包从同一仓库原样下载（`NotoSansCJK-Bold.ttc` Sans2.004 版、`NotoSerifCJK-Regular.ttc` Serif2.003 版），许可证相同。

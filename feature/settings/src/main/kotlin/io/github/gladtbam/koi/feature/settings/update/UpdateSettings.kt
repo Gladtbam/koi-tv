@@ -1,25 +1,21 @@
 package io.github.gladtbam.koi.feature.settings.update
 
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateChannel
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.ui.FocusMemory
-import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
+import io.github.gladtbam.koi.feature.settings.category.settingRow
 import java.text.DateFormat
 import java.util.Date
 
@@ -65,39 +61,28 @@ internal fun LazyListScope.updateItems(
                     else -> onCheck()
                 }
             },
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .widthIn(max = ContentMaxWidth)
-                .restorableFocus(focusMemory, key = "updateCheck"),
+            modifier = Modifier.settingRow(focusMemory, "updateCheck", isDefault = true),
             headlineContent = { Text(stringResource(R.string.settings_update_check)) },
             supportingContent = { Text(updateStatusText(state)) },
         )
     }
     if (state.status == UpdateStatus.Unavailable) return
     item {
-        ListItem(
-            selected = false,
-            onClick = { actions.onAutoCheckChange(!state.autoCheck) },
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .widthIn(max = ContentMaxWidth)
-                .restorableFocus(focusMemory, key = "updateAuto"),
-            headlineContent = { Text(stringResource(R.string.settings_update_auto)) },
-            supportingContent = { Text(stringResource(R.string.settings_update_auto_detail)) },
-            trailingContent = { Switch(checked = state.autoCheck, onCheckedChange = null) },
+        SwitchSettingRow(
+            title = stringResource(R.string.settings_update_auto),
+            detail = stringResource(R.string.settings_update_auto_detail),
+            checked = state.autoCheck,
+            onChange = actions.onAutoCheckChange,
+            modifier = Modifier.settingRow(focusMemory, "updateAuto"),
         )
     }
     item {
-        ListItem(
-            selected = false,
-            onClick = { actions.onTestChannelChange(!state.testChannel) },
-            modifier = Modifier
-                .padding(top = 8.dp)
-                .widthIn(max = ContentMaxWidth)
-                .restorableFocus(focusMemory, key = "updateTest"),
-            headlineContent = { Text(stringResource(R.string.settings_update_test_channel)) },
-            supportingContent = { Text(stringResource(R.string.settings_update_test_channel_detail)) },
-            trailingContent = { Switch(checked = state.testChannel, onCheckedChange = null) },
+        SwitchSettingRow(
+            title = stringResource(R.string.settings_update_test_channel),
+            detail = stringResource(R.string.settings_update_test_channel_detail),
+            checked = state.testChannel,
+            onChange = actions.onTestChannelChange,
+            modifier = Modifier.settingRow(focusMemory, "updateTest"),
         )
     }
 }

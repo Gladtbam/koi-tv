@@ -1,0 +1,23 @@
+package io.github.gladtbam.koi.feature.settings
+
+import kotlinx.serialization.Serializable
+
+/** 设置的分类，设置页按这个顺序列出。 */
+@Serializable
+enum class SettingsCategory { ACCOUNTS, INTERFACE, PLAYBACK, AUDIO, SUBTITLES, REMOTE, ABOUT }
+
+/** 从各个分类里打开的页面。 */
+enum class SettingsDestination {
+    ADD_ACCOUNT,
+    SERVER_ADDRESSES,
+    HOME_LAYOUT,
+    SCREENSAVER_PREVIEW,
+    TEXT_SUBTITLE_STYLE,
+    FONTS,
+    REMOTE_KEYS,
+    DEVICE,
+    TRANSFER,
+    PRIVACY_POLICY,
+    TERMS,
+    LICENSES,
+}

@@ -15,5 +15,5 @@
     <!-- States -->
     <string name="home_empty">There are no libraries you can access on this server yet.</string>
     <string name="home_nothing_to_show">Nothing in progress and nothing newly added. Open a library from the left.</string>
-    <string name="home_all_rows_hidden">All home rows are turned off. You can turn them back on in Settings → Home and sidebar. Open a library from the left.</string>
+    <string name="home_all_rows_hidden">All home rows are turned off. You can turn them back on in Settings → Interface → Home and sidebar. Open a library from the left.</string>
 </resources>

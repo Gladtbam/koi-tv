@@ -1,0 +1,143 @@
+package io.github.gladtbam.koi.feature.settings.category
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Switch
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
+import io.github.gladtbam.koi.feature.settings.R
+import kotlinx.coroutines.flow.first
+
+/** 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。 */
+@Composable
+internal fun SettingsPage(
+    title: String,
+    focusMemory: FocusMemory,
+    modifier: Modifier = Modifier,
+    focusKey: Any? = Unit,
+    content: LazyListScope.() -> Unit,
+) {
+    RestoreFocusEffect(focusMemory, focusKey)
+    Surface(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.focusMemoryContainer(focusMemory),
+            contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+            content()
+        }
+    }
+}
+
+/** 一行设置的宽度和焦点记忆。每页第一行的 [isDefault] 是 true，进来时焦点在它上面。 */
+internal fun Modifier.settingRow(focusMemory: FocusMemory, key: String, isDefault: Boolean = false): Modifier =
+    widthIn(max = ContentMaxWidth).restorableFocus(focusMemory, key, isDefault)
+
+/** 一个开关。整行可以按，右边的开关只显示状态。 */
+@Composable
+internal fun SwitchSettingRow(
+    title: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+) {
+    ListItem(
+        selected = false,
+        onClick = { onChange(!checked) },
+        modifier = modifier,
+        headlineContent = { Text(title) },
+        supportingContent = detail?.let { { Text(it) } },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    )
+}
+
+/** 打开另一页，或者马上执行的一行。 */
+@Composable
+internal fun LinkSettingRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        selected = false,
+        onClick = onClick,
+        modifier = modifier,
+        headlineContent = { Text(title) },
+        supportingContent = { Text(detail) },
+    )
+}
+
+/** 从几项里选一项，[text] 给出每一项的名称和说明（没有说明时是 null）。 */
+@Composable
+internal fun <T> OptionSettingRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    text: (T) -> Pair<Int, Int?>,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    panelDescription: String? = null,
+) {
+    ChoiceSettingRow(
+        title = title,
+        value = stringResource(text(selected).first),
+        options = options,
+        isSelected = { it == selected },
+        label = { stringResource(text(it).first) },
+        optionDetail = { option -> text(option).second?.let { stringResource(it) } },
+        onSelect = onSelect,
+        modifier = modifier,
+        panelDescription = panelDescription,
+    )
+}
+
+/** 选几秒的一行；[zeroText] 是 0 秒显示的文字。 */
+@Composable
+internal fun SecondsSettingRow(
+    title: String,
+    seconds: Int,
+    onSelect: (Int) -> Unit,
+    description: String,
+    modifier: Modifier = Modifier,
+    options: List<Int> = SeekSeconds.OPTIONS,
+    zeroText: String? = null,
+) {
+    val text: @Composable (Int) -> String = { value ->
+        zeroText?.takeIf { value == 0 } ?: stringResource(R.string.settings_seconds, value.toString())
+    }
+    ChoiceSettingRow(
+        title = title,
+        value = text(seconds),
+        options = options,
+        isSelected = { it == seconds },
+        label = text,
+        onSelect = onSelect,
+        panelDescription = description,
+        modifier = modifier,
+    )
+}

@@ -2,6 +2,18 @@
 <resources>
     <string name="settings_title">设置</string>
     <string name="settings_accounts">账号</string>
+    <string name="settings_accounts_detail">切换账号、PIN 锁、服务器地址</string>
+    <string name="settings_interface">界面</string>
+    <string name="settings_interface_detail">语言、主题、大小、首页和侧栏、屏保</string>
+    <string name="settings_playback_detail">画质、刷新率和分辨率、跳过片头片尾、HDR</string>
+    <string name="settings_audio">音频</string>
+    <string name="settings_audio_detail">首选语言、直通、对白增强、夜间模式</string>
+    <string name="settings_subtitles">字幕</string>
+    <string name="settings_subtitles_detail">首选语言、样式、字体</string>
+    <string name="settings_remote">遥控器</string>
+    <string name="settings_remote_detail">按键、快进快退的秒数</string>
+    <string name="settings_about_detail">版本和更新、设备能力、导出和导入设置、许可</string>
+    <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">当前使用</string>
     <string name="settings_account_server">%1$s·%2$s</string>
     <string name="settings_add_account">添加账号</string>
@@ -17,7 +29,6 @@
     <string name="settings_ask_account_detail">打开 Koi 时先选择谁在看</string>
     <string name="settings_account_locked">需要 PIN</string>
     <string name="settings_signing_out">正在退出…</string>
-    <string name="settings_general">通用</string>
     <string name="settings_language">界面语言</string>
     <string name="settings_theme">主题</string>
     <string name="settings_ui_scale">界面大小</string>
@@ -377,7 +388,7 @@
     <string name="startup_notice_no_data">Koi 不向开发者发送任何数据。</string>
     <string name="startup_notice_license">Koi 是按 GPL-3.0 许可证发布的开源软件，不提供任何担保。隐私政策和使用条款随时可以在“设置 → 关于”中查看。</string>
     <string name="startup_notice_continue">继续</string>
-    <string name="telemetry_consent_body">开启错误报告后，Koi 出现崩溃、卡住或播放问题时，会把出错的位置、Koi 版本、设备型号和系统版本，以及视频和音频格式发给开发者，用来修复问题。不发送片名、文件路径、服务器地址、账号和令牌，也不统计你的使用情况。报告保存 90 天。之后可以随时在“设置 → 错误报告”里更改。</string>
+    <string name="telemetry_consent_body">开启错误报告后，Koi 出现崩溃、卡住或播放问题时，会把出错的位置、Koi 版本、设备型号和系统版本，以及视频和音频格式发给开发者，用来修复问题。不发送片名、文件路径、服务器地址、账号和令牌，也不统计你的使用情况。报告保存 90 天。之后可以随时在“设置 → 关于 → 错误报告”里更改。</string>
     <string name="telemetry_crash_title">Koi 上次意外退出</string>
     <string name="telemetry_crash_body">要把这次的出错信息发给开发者，帮助修复问题吗？这份报告包含：</string>
     <string name="telemetry_crash_contents">以及 Koi 版本、设备型号、系统版本等设备情况，不含片名、服务器地址和账号。</string>

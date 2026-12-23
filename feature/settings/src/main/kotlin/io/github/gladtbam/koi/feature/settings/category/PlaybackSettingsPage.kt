@@ -1,0 +1,170 @@
+package io.github.gladtbam.koi.feature.settings.category
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.SkipMode
+import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.streamQualityText
+import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+
+/** “播放”：显示模式、连续播放、跳过片段、画质和解码。 */
+@Composable
+internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val focusMemory = rememberFocusMemory()
+    SettingsPage(stringResource(R.string.settings_playback), focusMemory, modifier) {
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_auto_frame_rate),
+                detail = stringResource(R.string.settings_auto_frame_rate_detail),
+                checked = uiState.autoFrameRate,
+                onChange = viewModel::setAutoFrameRate,
+                modifier = Modifier.settingRow(focusMemory, "autoFrameRate", isDefault = true),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_match_resolution),
+                detail = stringResource(R.string.settings_match_resolution_detail),
+                checked = uiState.matchResolution,
+                onChange = viewModel::setMatchResolution,
+                modifier = Modifier.settingRow(focusMemory, "matchResolution"),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_auto_play_next),
+                detail = stringResource(R.string.settings_auto_play_next_detail),
+                checked = uiState.autoPlayNext,
+                onChange = viewModel::setAutoPlayNext,
+                modifier = Modifier.settingRow(focusMemory, "autoPlayNext"),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_skip_intro),
+                options = SkipMode.entries,
+                selected = uiState.skipPreferences.intro,
+                text = ::skipModeText,
+                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(intro = mode) } },
+                modifier = Modifier.settingRow(focusMemory, "skipIntro"),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_skip_outro),
+                options = SkipMode.entries,
+                selected = uiState.skipPreferences.outro,
+                text = ::skipModeText,
+                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(outro = mode) } },
+                modifier = Modifier.settingRow(focusMemory, "skipOutro"),
+                panelDescription = stringResource(R.string.settings_skip_outro_detail),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_skip_preview),
+                options = SkipMode.entries,
+                selected = uiState.skipPreferences.preview,
+                text = ::skipModeText,
+                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(preview = mode) } },
+                modifier = Modifier.settingRow(focusMemory, "skipPreview"),
+            )
+        }
+        item {
+            SecondsSettingRow(
+                title = stringResource(R.string.settings_resume_rewind),
+                seconds = uiState.resumeRewindSeconds,
+                onSelect = viewModel::setResumeRewind,
+                description = stringResource(R.string.settings_resume_rewind_description),
+                modifier = Modifier.settingRow(focusMemory, "resumeRewind"),
+                options = RESUME_REWIND_OPTIONS,
+                zeroText = stringResource(R.string.settings_resume_rewind_off),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_pause_info),
+                detail = stringResource(R.string.settings_pause_info_detail),
+                checked = uiState.pauseInfo,
+                onChange = viewModel::setPauseInfo,
+                modifier = Modifier.settingRow(focusMemory, "pauseInfo"),
+            )
+        }
+        item {
+            ChoiceSettingRow(
+                title = stringResource(R.string.settings_default_quality),
+                value = streamQualityText(uiState.defaultQuality),
+                options = StreamQuality.entries,
+                isSelected = { it == uiState.defaultQuality },
+                label = { streamQualityText(it) },
+                onSelect = viewModel::setDefaultQuality,
+                panelDescription = stringResource(R.string.settings_default_quality_detail),
+                modifier = Modifier.settingRow(focusMemory, "defaultQuality"),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_lower_quality_on_slow_network),
+                detail = stringResource(R.string.settings_lower_quality_on_slow_network_detail),
+                checked = uiState.lowerQualityOnSlowNetwork,
+                onChange = viewModel::setLowerQualityOnSlowNetwork,
+                modifier = Modifier.settingRow(focusMemory, "lowerQualityOnSlowNetwork"),
+            )
+        }
+        item {
+            // 账号不能转码视频时交给服务器这一项不起作用，当作自动
+            val modes = HdrVideoMode.entries.filter { uiState.canTranscodeVideo || it != HdrVideoMode.SDR_ON_SERVER }
+            OptionSettingRow(
+                title = stringResource(R.string.settings_hdr_video),
+                options = modes,
+                selected = uiState.hdrVideo.takeIf { it in modes } ?: HdrVideoMode.AUTO,
+                text = ::hdrVideoText,
+                onSelect = viewModel::setHdrVideo,
+                panelDescription = stringResource(R.string.settings_hdr_video_detail),
+                modifier = Modifier.settingRow(focusMemory, "hdrVideo"),
+            )
+        }
+        item {
+            val records = uiState.slowDecodingRecords
+            LinkSettingRow(
+                title = stringResource(R.string.settings_decode_records),
+                detail = when {
+                    records > 0 && uiState.canTranscodeVideo ->
+                        pluralStringResource(R.plurals.settings_decode_records_count, records, records)
+                    records > 0 -> pluralStringResource(R.plurals.settings_decode_records_count_local, records, records)
+                    uiState.canTranscodeVideo -> stringResource(R.string.settings_decode_records_empty)
+                    else -> stringResource(R.string.settings_decode_records_empty_local)
+                },
+                // 没有记录时没什么可清除的。不禁用：清除后这一行还有焦点，禁用了焦点会跳走
+                onClick = { if (records > 0) viewModel.clearDecodeRecords() },
+                modifier = Modifier.settingRow(focusMemory, "decodeRecords"),
+            )
+        }
+    }
+}
+
+/** “续播时后退”可以选的秒数，0 是不退。 */
+private val RESUME_REWIND_OPTIONS = listOf(0, 5, 10, 30)
+
+private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
+    SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
+    SkipMode.AUTO -> R.string.settings_skip_auto to R.string.settings_skip_auto_detail
+    SkipMode.NEVER -> R.string.settings_skip_never to R.string.settings_skip_never_detail
+}
+
+private fun hdrVideoText(mode: HdrVideoMode): Pair<Int, Int> = when (mode) {
+    HdrVideoMode.AUTO -> R.string.hdr_video_auto to R.string.hdr_video_auto_detail
+    HdrVideoMode.ORIGINAL -> R.string.hdr_video_original to R.string.hdr_video_original_detail
+    HdrVideoMode.SDR_ON_DEVICE -> R.string.hdr_video_device to R.string.hdr_video_device_detail
+    HdrVideoMode.SDR_ON_SERVER -> R.string.hdr_video_sdr to R.string.hdr_video_sdr_detail
+}

@@ -1,0 +1,198 @@
+package io.github.gladtbam.koi.feature.settings.category
+
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Button
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.ui.EnterPinDialog
+import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.feature.settings.AccountItem
+import io.github.gladtbam.koi.feature.settings.AccountLockActions
+import io.github.gladtbam.koi.feature.settings.AskAccountRow
+import io.github.gladtbam.koi.feature.settings.PinLockRow
+import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import kotlinx.coroutines.delay
+
+/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址。 */
+@Composable
+internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val lockActions = remember(viewModel) {
+        AccountLockActions(
+            onUnlock = viewModel::unlock,
+            onSetPin = viewModel::setPin,
+            onClearPin = viewModel::clearPin,
+            onAskOnStartChange = viewModel::setAskAccountOnStart,
+        )
+    }
+    val focusMemory = rememberFocusMemory()
+    var unlocking by remember { mutableStateOf<AccountItem?>(null) }
+    // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
+    SettingsPage(stringResource(R.string.settings_accounts), focusMemory, modifier, focusKey = uiState.activeAccount?.key) {
+        items(uiState.accounts, key = { it.key }) { account ->
+            AccountRow(
+                account = account,
+                onClick = {
+                    when {
+                        account.isActive -> Unit
+                        account.locked -> unlocking = account
+                        else -> viewModel.switchTo(account.key)
+                    }
+                },
+                modifier = Modifier.settingRow(focusMemory, account.key, isDefault = account.isActive),
+            )
+        }
+        item {
+            AccountActions(
+                focusMemory = focusMemory,
+                signingOut = uiState.signingOut,
+                canSignOut = uiState.activeAccount != null,
+                onAddAccount = { onOpen(SettingsDestination.ADD_ACCOUNT) },
+                onSignOut = viewModel::signOut,
+            )
+        }
+        uiState.activeAccount?.let { account ->
+            item {
+                PinLockRow(
+                    account = account,
+                    actions = lockActions,
+                    modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
+                )
+            }
+        }
+        if (uiState.accounts.size > 1) {
+            item {
+                AskAccountRow(
+                    enabled = uiState.askAccountOnStart,
+                    onChange = lockActions.onAskOnStartChange,
+                    modifier = Modifier.restorableFocus(focusMemory, key = "askOnStart"),
+                )
+            }
+        }
+        uiState.activeAccount?.let { account ->
+            item {
+                LinkSettingRow(
+                    title = stringResource(R.string.server_addresses_title),
+                    detail = stringResource(R.string.settings_server_addresses_detail, account.serverName),
+                    onClick = { onOpen(SettingsDestination.SERVER_ADDRESSES) },
+                    modifier = Modifier.settingRow(focusMemory, "serverAddresses"),
+                )
+            }
+        }
+    }
+    unlocking?.let { account ->
+        EnterPinDialog(
+            userName = account.userName,
+            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it) unlocking = null } },
+            onDismiss = { unlocking = null },
+        )
+    }
+}
+
+@Composable
+private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ListItem(
+        selected = account.isActive,
+        onClick = onClick,
+        modifier = modifier,
+        leadingContent = { KoiIcon(icon = KoiIcons.Account, contentDescription = null, filled = account.isActive) },
+        headlineContent = { Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                text = stringResource(R.string.settings_account_server, account.serverName, account.serverAddress),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = when {
+            account.isActive -> {
+                { Text(stringResource(R.string.settings_account_current)) }
+            }
+            account.locked -> {
+                { KoiIcon(icon = KoiIcons.Lock, contentDescription = stringResource(R.string.settings_account_locked)) }
+            }
+            else -> null
+        },
+    )
+}
+
+/**
+ * 添加账号和退出当前账号。从上面的账号列表按下键先到“添加账号”，不会一下落到退出上；
+ * 退出要按两次：第一次只把按钮换成确认的文字，焦点离开或过几秒后恢复原样。
+ */
+@Composable
+private fun AccountActions(
+    focusMemory: FocusMemory,
+    signingOut: Boolean,
+    canSignOut: Boolean,
+    onAddAccount: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val addAccount = remember { FocusRequester() }
+    var confirming by remember { mutableStateOf(false) }
+    LaunchedEffect(confirming) {
+        if (confirming) {
+            delay(SIGN_OUT_CONFIRM_MS)
+            confirming = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .focusRestorer(addAccount)
+            .focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Button(
+            onClick = onAddAccount,
+            enabled = !signingOut,
+            modifier = Modifier
+                .focusRequester(addAccount)
+                .restorableFocus(focusMemory, key = "add"),
+        ) {
+            Text(stringResource(R.string.settings_add_account))
+        }
+        Button(
+            onClick = { if (confirming) onSignOut() else confirming = true },
+            enabled = !signingOut && canSignOut,
+            modifier = Modifier
+                .restorableFocus(focusMemory, key = "signOut")
+                .onFocusChanged { if (!it.isFocused) confirming = false },
+        ) {
+            val label = when {
+                signingOut -> R.string.settings_signing_out
+                confirming -> R.string.settings_sign_out_confirm
+                else -> R.string.settings_sign_out
+            }
+            Text(stringResource(label))
+        }
+    }
+}
+
+/** 按了一次“退出当前账号”后，等第二次确认的时间。 */
+private const val SIGN_OUT_CONFIRM_MS = 5_000L

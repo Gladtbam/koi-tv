@@ -4,6 +4,7 @@ import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.feature.settings.SettingsCategory
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import kotlinx.serialization.Serializable
 
@@ -33,6 +34,10 @@ data object SearchKey : NavKey
 
 @Serializable
 data object SettingsKey : NavKey
+
+/** 设置里的一个分类。 */
+@Serializable
+data class SettingsCategoryKey(val category: SettingsCategory) : NavKey
 
 /** 文字字幕样式：SRT 等字幕的字号、位置、描边和颜色，从设置页打开。 */
 @Serializable

@@ -56,6 +56,8 @@ import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
+import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
@@ -86,6 +88,7 @@ import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
+import io.github.gladtbam.koi.navigation.SettingsCategoryKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
@@ -347,20 +350,29 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {
-                    SettingsScreen(
-                        onAddAccount = { backStack.add(ServerSelectKey) },
-                        onOpenTextSubtitleStyle = { backStack.add(TextSubtitleStyleKey) },
-                        onOpenFonts = { backStack.add(FontsKey) },
-                        onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
-                        onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
-                        onOpenServerAddresses = { backStack.add(ServerAddressesKey) },
-                        onOpenTransfer = { backStack.add(SettingsTransferKey) },
-                        onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },
-                        onOpenDevice = { backStack.add(DeviceCapabilitiesKey) },
-                        onOpenLicenses = { backStack.add(LicensesKey) },
-                        onOpenLegalDocument = { backStack.add(LegalDocumentKey(it)) },
-                    )
+                    SettingsScreen(onOpenCategory = { backStack.add(SettingsCategoryKey(it)) })
                 }
+            }
+            entry<SettingsCategoryKey> { key ->
+                SettingsCategoryScreen(
+                    category = key.category,
+                    onOpen = { destination ->
+                        when (destination) {
+                            SettingsDestination.ADD_ACCOUNT -> backStack.add(ServerSelectKey)
+                            SettingsDestination.SERVER_ADDRESSES -> backStack.add(ServerAddressesKey)
+                            SettingsDestination.HOME_LAYOUT -> backStack.add(HomeLayoutKey)
+                            SettingsDestination.SCREENSAVER_PREVIEW -> context.startActivity(ScreensaverPreviewActivity.intent(context))
+                            SettingsDestination.TEXT_SUBTITLE_STYLE -> backStack.add(TextSubtitleStyleKey)
+                            SettingsDestination.FONTS -> backStack.add(FontsKey)
+                            SettingsDestination.REMOTE_KEYS -> backStack.add(RemoteKeysKey)
+                            SettingsDestination.DEVICE -> backStack.add(DeviceCapabilitiesKey)
+                            SettingsDestination.TRANSFER -> backStack.add(SettingsTransferKey)
+                            SettingsDestination.PRIVACY_POLICY -> backStack.add(LegalDocumentKey(LegalDocument.PRIVACY))
+                            SettingsDestination.TERMS -> backStack.add(LegalDocumentKey(LegalDocument.TERMS))
+                            SettingsDestination.LICENSES -> backStack.add(LicensesKey)
+                        }
+                    },
+                )
             }
             entry<TextSubtitleStyleKey> {
                 TextSubtitleStyleScreen()
