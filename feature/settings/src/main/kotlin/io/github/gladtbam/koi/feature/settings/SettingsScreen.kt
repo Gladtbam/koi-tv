@@ -170,6 +170,7 @@ fun SettingsScreen(
         onAutoFrameRateChange = viewModel::setAutoFrameRate,
         onMatchResolutionChange = viewModel::setMatchResolution,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
+        onPauseInfoChange = viewModel::setPauseInfo,
         onNightModeChange = viewModel::setNightMode,
         onAudioPassthroughChange = viewModel::updateAudioPassthrough,
         onDolbyDigitalOutputChange = viewModel::setDolbyDigitalOutput,
@@ -221,6 +222,7 @@ internal fun SettingsContent(
     onAutoFrameRateChange: (Boolean) -> Unit,
     onMatchResolutionChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
+    onPauseInfoChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onAudioPassthroughChange: ((AudioPassthrough) -> AudioPassthrough) -> Unit,
     onDolbyDigitalOutputChange: (Boolean) -> Unit,
@@ -510,6 +512,18 @@ internal fun SettingsContent(
                     modifier = Modifier.restorableFocus(focusMemory, key = "resumeRewind"),
                     options = RESUME_REWIND_OPTIONS,
                     zeroText = stringResource(R.string.settings_resume_rewind_off),
+                )
+            }
+            item {
+                ListItem(
+                    selected = false,
+                    onClick = { onPauseInfoChange(!uiState.pauseInfo) },
+                    modifier = Modifier
+                        .widthIn(max = ContentMaxWidth)
+                        .restorableFocus(focusMemory, key = "pauseInfo"),
+                    headlineContent = { Text(stringResource(R.string.settings_pause_info)) },
+                    supportingContent = { Text(stringResource(R.string.settings_pause_info_detail)) },
+                    trailingContent = { Switch(checked = uiState.pauseInfo, onCheckedChange = null) },
                 )
             }
             item {
@@ -1187,6 +1201,7 @@ private fun SettingsPreview() {
             onAutoFrameRateChange = {},
             onMatchResolutionChange = {},
             onAutoPlayNextChange = {},
+            onPauseInfoChange = {},
             onNightModeChange = {},
             onAudioPassthroughChange = {},
             onDolbyDigitalOutputChange = {},

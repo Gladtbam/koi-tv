@@ -11,6 +11,8 @@ data class KoiColors(
     val videoBackground: Color,
     /** 播放控制栏底部的遮罩。 */
     val playerScrim: Color,
+    /** 暂停一会儿后显示片名和简介时，把整个画面压暗。 */
+    val pauseScrim: Color,
     /** 侧面板（字幕、音轨）背景。 */
     val playerPanel: Color,
     /** 播放时右侧（或左侧）的字幕、音轨、画质、章节、播放信息面板背景。比 [playerPanel] 透，少挡画面。 */
@@ -41,6 +43,7 @@ data class KoiColors(
 internal fun koiColors(palette: ThemePalette) = KoiColors(
     videoBackground = Color.Black,
     playerScrim = Color.Black.copy(alpha = 0.65f),
+    pauseScrim = Color.Black.copy(alpha = 0.7f),
     playerPanel = palette.panel.copy(alpha = 0.92f),
     playerSidePanel = palette.panel.copy(alpha = 0.55f),
     osdButton = palette.panel.copy(alpha = 0.45f),

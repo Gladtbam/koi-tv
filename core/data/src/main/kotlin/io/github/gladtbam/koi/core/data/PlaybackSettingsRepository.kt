@@ -51,6 +51,8 @@ data class PlaybackSettings(
     val remoteLongPressBindings: Map<Int, String> = emptyMap(),
     /** 剧集播完后马上播下一集；关掉时播完就退出播放。 */
     val autoPlayNext: Boolean = true,
+    /** 暂停一会儿后把画面压暗，显示片名和简介。 */
+    val pauseInfo: Boolean = true,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
     /** 对白增强，见 [DialogueBoost]。 */

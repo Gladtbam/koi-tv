@@ -37,6 +37,8 @@ sealed interface PlayerUiState {
 
     data class Ready(
         val item: MediaItem,
+        /** 简介；单集是这一集的。 */
+        val overview: String? = null,
         val isPlaying: Boolean = false,
         val isBuffering: Boolean = true,
         val audioOptions: List<AudioOption> = emptyList(),
@@ -86,6 +88,8 @@ sealed interface PlayerUiState {
         val softwareDecoding: DecodingAbility = DecodingAbility.UNSUPPORTED,
         /** 音量提高几分贝，0 是原来的音量。这部剧各集都用它。 */
         val volumeBoostDb: Int = 0,
+        /** 暂停一会儿后显示片名和简介，见 [PauseInfoOverlay]。 */
+        val pauseInfo: Boolean = true,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */

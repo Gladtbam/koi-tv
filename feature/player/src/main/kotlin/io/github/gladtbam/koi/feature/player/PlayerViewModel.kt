@@ -1408,6 +1408,7 @@ class PlayerViewModel @AssistedInject constructor(
         startPlayer(choice.source, detail.item.id, startPosition)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
+            overview = detail.overview?.trim()?.ifEmpty { null },
             audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
             subtitleOptions = subtitleOptions(version, trackMatch),
             serverStream = serverStreamInfo(choice),
@@ -1418,6 +1419,7 @@ class PlayerViewModel @AssistedInject constructor(
             localSubtitles = itemSubtitles.files,
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             skipPreferences = settings.skipPreferences,
+            pauseInfo = settings.pauseInfo,
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,

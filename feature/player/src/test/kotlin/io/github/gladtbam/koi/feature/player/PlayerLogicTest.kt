@@ -161,6 +161,16 @@ class PlayerLogicTest {
     }
 
     @Test
+    fun `停在画面上才算暂停，加载、出错和提示睡眠定时时不算`() {
+        val paused = PlayerUiState.Ready(item = MediaItem(id = "i", name = "i", type = MediaType.MOVIE), isBuffering = false)
+        assertTrue(paused.isPaused)
+        assertFalse(paused.copy(isPlaying = true).isPaused)
+        assertFalse(paused.copy(isBuffering = true).isPaused)
+        assertFalse(paused.copy(error = PlayerError.NoMedia).isPaused)
+        assertFalse(paused.copy(sleepPromptSeconds = 20).isPaused)
+    }
+
+    @Test
     fun `只有播放器读到的轨道序号不发给服务器`() {
         assertEquals(null, TrackMatcher.playerOnlyIndex(3).forServer())
         assertEquals(2, 2.forServer())

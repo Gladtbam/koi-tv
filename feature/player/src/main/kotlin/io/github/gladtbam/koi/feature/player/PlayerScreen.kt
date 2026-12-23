@@ -147,6 +147,9 @@ private const val KEY_FEEDBACK_MS = 2_500L
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
 
+/** 显示着片名和简介时，绑定了这些操作的键收起后接着播放。 */
+private val RESUME_ACTIONS = setOf(RemoteAction.PLAY_PAUSE, RemoteAction.PLAY)
+
 @Composable
 fun PlayerScreen(
     viewModel: PlayerViewModel,
@@ -563,6 +566,8 @@ private fun BoxScope.PlaybackContent(
     var noAudioNotice by remember { mutableStateOf(false) }
     // 每次按键加一，用来重新计算收起控制栏的时间
     var interactions by remember { mutableIntStateOf(0) }
+    // 暂停一会儿没按键时，压暗画面显示片名和简介
+    var pauseInfoVisible by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
     val keyPress = remember { KeyPressTracker() }
@@ -807,7 +812,7 @@ private fun BoxScope.PlaybackContent(
     }
     // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示。控制栏或面板打开时收起，
     // 关上时还在片段里就再提示一次：跳过只能在提示显示时按确认键
-    val overlayOpen = controlsVisible || panelVisible || infoVisible
+    val overlayOpen = controlsVisible || panelVisible || infoVisible || pauseInfoVisible
     LaunchedEffect(activeSegment, overlayOpen) {
         promptSegment = activeSegment.takeIf { !overlayOpen }
         if (promptSegment != null) {
@@ -826,6 +831,16 @@ private fun BoxScope.PlaybackContent(
         if (controlsVisible && state.isPlaying && scrubTarget == null && osdRow == null) {
             delay(CONTROLS_TIMEOUT_MS)
             controlsVisible = false
+        }
+    }
+    // 开着面板、在选章节或剧集、在拖动进度时不打扰
+    val idlePaused = state.pauseInfo && state.isPaused && !groupWaiting && !panelVisible && !infoVisible && osdRow == null && scrubTarget == null
+    LaunchedEffect(idlePaused, interactions) {
+        pauseInfoVisible = false
+        if (idlePaused) {
+            delay(PAUSE_INFO_DELAY_MS)
+            controlsVisible = false
+            pauseInfoVisible = true
         }
     }
     // 音轨都解不了码时播放器照样播放画面，只是没有声音，要告诉用户。
@@ -862,6 +877,7 @@ private fun BoxScope.PlaybackContent(
     fun onBack() {
         when {
             state.error != null -> onExit()
+            pauseInfoVisible -> pauseInfoVisible = false
             panelVisible -> panel = panel?.parent
             infoVisible -> infoVisible = false
             scrubTarget != null -> scrubTarget = null
@@ -889,6 +905,14 @@ private fun BoxScope.PlaybackContent(
                     state.sleepPromptSeconds != null && state.error == null && event.type == KeyEventType.KeyDown -> {
                         swallowKey = keyCode
                         onDismissSleepPrompt()
+                        true
+                    }
+                    // 显示着片名和简介时，任意键都先收起：能播放的键接着播放，返回键只收起，其他的打开控制栏
+                    pauseInfoVisible && event.type == KeyEventType.KeyDown -> {
+                        swallowKey = keyCode
+                        pauseInfoVisible = false
+                        if (keyBindings.press[RemoteKeyBindings.canonical(keyCode)] in RESUME_ACTIONS) transport.play()
+                        controlsVisible = event.key != Key.Back
                         true
                     }
                     // 一直按着也不当作快进
@@ -924,6 +948,7 @@ private fun BoxScope.PlaybackContent(
             }
             .focusable(),
     ) {
+        if (pauseInfoVisible) PauseInfoOverlay(state)
         if (controlsVisible && !panelVisible) {
             PlayerControls(
                 state = state,

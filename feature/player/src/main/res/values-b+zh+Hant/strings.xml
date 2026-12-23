@@ -49,6 +49,7 @@
     <string name="player_quality_original_note">直接播放原檔案，不再根據網速自動降低畫質</string>
     <string name="player_info_bandwidth_value">網速約 %1$s</string>
     <string name="player_quality">畫質</string>
+    <string name="player_paused">已暫停</string>
     <string name="player_picture">畫面</string>
     <string name="player_picture_size">畫面比例</string>
     <string name="player_picture_size_original">原比例</string>

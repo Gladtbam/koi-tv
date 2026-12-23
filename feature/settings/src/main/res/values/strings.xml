@@ -77,6 +77,8 @@
     <string name="settings_resume_rewind_description">How far to go back when you continue from where you left off, or resume after pausing for more than 5 minutes.</string>
     <string name="settings_dialogue_boost">Dialogue boost</string>
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
+    <string name="settings_pause_info">Show title and overview when paused</string>
+    <string name="settings_pause_info_detail">Appears after 10 seconds. Press any key to close it</string>
     <string name="settings_night_mode">Night mode</string>
     <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
     <string name="settings_passthrough">Audio passthrough</string>
