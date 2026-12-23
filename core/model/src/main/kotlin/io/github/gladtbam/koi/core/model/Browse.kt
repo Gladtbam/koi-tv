@@ -89,7 +89,7 @@ data class TitleFacet(val kind: Kind, val id: String, val name: String) {
                 genres.map { TitleFacet(Kind.GENRE, it.id, it.name) } +
                     studios.map { TitleFacet(Kind.STUDIO, it.id, it.name) } +
                     tags.map { TitleFacet(Kind.TAG, it, it) }
-                ).filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }
+                ).filter { it.name.isNotBlank() }.distinctBy { it.name.lowercase() }.distinctBy { it.kind to it.id }
     }
 }
 

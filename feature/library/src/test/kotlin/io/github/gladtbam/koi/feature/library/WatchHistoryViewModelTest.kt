@@ -133,4 +133,22 @@ class WatchHistoryViewModelTest {
         events.onUserDataChanged("e1")
         assertEquals(3, viewModel.ids().size)
     }
+
+    @Test
+    fun `服务器不理会从第几项开始、每页都一样时读一遍就停`() = runTest {
+        for (start in 0..6_000 step 60) service.history[start] = page(1..5, next = start + 60)
+        val viewModel = viewModel()
+        assertEquals((1..5).map { "e$it" }, viewModel.ids())
+        assertEquals(2, service.historyRequests.size)
+        viewModel.loadMore()
+        assertEquals(2, service.historyRequests.size)
+    }
+
+    @Test
+    fun `一直没有能列的也不会没完没了地读`() = runTest {
+        for (start in 0..60_000 step 60) service.history[start] = ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = start + 60))
+        viewModel()
+        assertEquals(WatchHistoryViewModel.MAX_PAGES_AT_ONCE, service.historyRequests.size)
+    }
+
 }

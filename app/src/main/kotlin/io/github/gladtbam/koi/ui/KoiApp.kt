@@ -163,6 +163,7 @@ private fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
 private fun MutableList<NavKey>.openRow(row: CustomHomeRow) =
     openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet))
 
+/** 打开 [key]；已经打开过就退回到那一页。连按两次确认键时第二次不会又叠上一层。 */
 private fun MutableList<NavKey>.openOnce(key: NavKey) {
     val existing = indexOf(key)
     if (existing < 0) {
@@ -193,7 +194,7 @@ private fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
 /** 首页或搜索结果里点了一项：合集和文件夹（比如收藏的合集）进媒体库页，其他的打开详情。 */
 private fun MutableList<NavKey>.openMediaItem(item: MediaItem) {
     if (item.type == MediaType.FOLDER) {
-        add(LibraryKey(item.id, item.name, BrowseKind.FOLDER))
+        openOnce(LibraryKey(item.id, item.name, BrowseKind.FOLDER))
     } else {
         openItem(item.id)
     }
@@ -202,7 +203,7 @@ private fun MutableList<NavKey>.openMediaItem(item: MediaItem) {
 /** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
 private fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaItem) {
     if (item.type == MediaType.FOLDER) {
-        add(LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape))
+        openOnce(LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape))
     } else {
         openItem(item.id)
     }
@@ -302,18 +303,18 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
         popTransitionSpec = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
         entryProvider = entryProvider {
             entry<AccountChooserKey> {
-                AccountChooserScreen(onAddAccount = { backStack.add(ServerSelectKey) })
+                AccountChooserScreen(onAddAccount = { backStack.openOnce(ServerSelectKey) })
             }
             entry<ServerSelectKey> {
                 ServerSelectScreen(
-                    onServerConnected = { server -> backStack.add(LoginKey(server)) },
-                    onPhoneLogin = { address -> backStack.add(PhoneLoginKey(address)) },
+                    onServerConnected = { server -> backStack.openOnce(LoginKey(server)) },
+                    onPhoneLogin = { address -> backStack.openOnce(PhoneLoginKey(address)) },
                 )
             }
             entry<LoginKey> { key ->
                 LoginScreen(
                     server = key.server,
-                    onPhoneLogin = { backStack.add(PhoneLoginKey(key.server.baseUrl)) },
+                    onPhoneLogin = { backStack.openOnce(PhoneLoginKey(key.server.baseUrl)) },
                     onSignedIn = ::leaveLogin,
                 )
             }
@@ -340,7 +341,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         canAddToHome = !key.topLevel,
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onItemMenu = { openCardMenu(it) },
-                        onOpenUpcoming = { backStack.add(UpcomingKey(key.parentId, key.name)) },
+                        onOpenUpcoming = { backStack.openOnce(UpcomingKey(key.parentId, key.name)) },
                     )
                 }
                 if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
@@ -371,7 +372,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {
-                    SettingsScreen(onOpenCategory = { backStack.add(SettingsCategoryKey(it)) })
+                    SettingsScreen(onOpenCategory = { backStack.openOnce(SettingsCategoryKey(it)) })
                 }
             }
             entry<SettingsCategoryKey> { key ->
@@ -379,20 +380,20 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                     category = key.category,
                     onOpen = { destination ->
                         when (destination) {
-                            SettingsDestination.ADD_ACCOUNT -> backStack.add(ServerSelectKey)
-                            SettingsDestination.SERVER_ADDRESSES -> backStack.add(ServerAddressesKey)
-                            SettingsDestination.CONNECTION -> backStack.add(ConnectionKey)
-                            SettingsDestination.HOME_LAYOUT -> backStack.add(HomeLayoutKey)
+                            SettingsDestination.ADD_ACCOUNT -> backStack.openOnce(ServerSelectKey)
+                            SettingsDestination.SERVER_ADDRESSES -> backStack.openOnce(ServerAddressesKey)
+                            SettingsDestination.CONNECTION -> backStack.openOnce(ConnectionKey)
+                            SettingsDestination.HOME_LAYOUT -> backStack.openOnce(HomeLayoutKey)
                             SettingsDestination.SCREENSAVER_PREVIEW -> context.startActivity(ScreensaverPreviewActivity.intent(context))
-                            SettingsDestination.TEXT_SUBTITLE_STYLE -> backStack.add(TextSubtitleStyleKey)
-                            SettingsDestination.FONTS -> backStack.add(FontsKey)
-                            SettingsDestination.REMOTE_KEYS -> backStack.add(RemoteKeysKey)
-                            SettingsDestination.DEVICE -> backStack.add(DeviceCapabilitiesKey)
-                            SettingsDestination.STORAGE -> backStack.add(StorageKey)
-                            SettingsDestination.TRANSFER -> backStack.add(SettingsTransferKey)
-                            SettingsDestination.PRIVACY_POLICY -> backStack.add(LegalDocumentKey(LegalDocument.PRIVACY))
-                            SettingsDestination.TERMS -> backStack.add(LegalDocumentKey(LegalDocument.TERMS))
-                            SettingsDestination.LICENSES -> backStack.add(LicensesKey)
+                            SettingsDestination.TEXT_SUBTITLE_STYLE -> backStack.openOnce(TextSubtitleStyleKey)
+                            SettingsDestination.FONTS -> backStack.openOnce(FontsKey)
+                            SettingsDestination.REMOTE_KEYS -> backStack.openOnce(RemoteKeysKey)
+                            SettingsDestination.DEVICE -> backStack.openOnce(DeviceCapabilitiesKey)
+                            SettingsDestination.STORAGE -> backStack.openOnce(StorageKey)
+                            SettingsDestination.TRANSFER -> backStack.openOnce(SettingsTransferKey)
+                            SettingsDestination.PRIVACY_POLICY -> backStack.openOnce(LegalDocumentKey(LegalDocument.PRIVACY))
+                            SettingsDestination.TERMS -> backStack.openOnce(LegalDocumentKey(LegalDocument.TERMS))
+                            SettingsDestination.LICENSES -> backStack.openOnce(LicensesKey)
                         }
                     },
                 )
@@ -425,7 +426,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                 StorageScreen()
             }
             entry<LicensesKey> {
-                LicensesScreen(onOpen = { backStack.add(LicenseKey(it)) })
+                LicensesScreen(onOpen = { backStack.openOnce(LicenseKey(it)) })
             }
             entry<LicenseKey> { key ->
                 LicenseTextScreen(id = key.id)
@@ -463,8 +464,8 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
 
     // 第一次打开时的说明页（有错误报告功能时带开关）；没开错误报告时崩溃过，问这一份发不发。从说明页打开隐私政策或使用条款时先不显示
     StartupPrompt(
-        onOpenPrivacyPolicy = { backStack.add(LegalDocumentKey(LegalDocument.PRIVACY)) },
-        onOpenTerms = { backStack.add(LegalDocumentKey(LegalDocument.TERMS)) },
+        onOpenPrivacyPolicy = { backStack.openOnce(LegalDocumentKey(LegalDocument.PRIVACY)) },
+        onOpenTerms = { backStack.openOnce(LegalDocumentKey(LegalDocument.TERMS)) },
         // 选好账号之前（包括从选账号页去添加账号时）也不显示，两边会抢焦点
         suppressed = backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
     )

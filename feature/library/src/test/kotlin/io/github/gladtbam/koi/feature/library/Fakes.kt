@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,6 +77,9 @@ class FakeMediaLibraryService : MediaLibraryService {
     val failures = ArrayDeque<ServerError>()
     val requests = mutableListOf<BrowseRequest>()
 
+    /** 不为 null 时 [browse] 记下请求以后等它完成才返回。 */
+    var hold: CompletableDeferred<Unit>? = null
+
     /** 不为 null 时 [browseNames] 返回它代替 [items] 的名称，模拟名单和内容对不上。 */
     var names: List<BrowseName>? = null
     var namesFailure: ServerError? = null
@@ -98,6 +102,7 @@ class FakeMediaLibraryService : MediaLibraryService {
         limit: Int,
     ): ServerResult<ItemPage> {
         requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter)
+        hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         val source = itemsFor(filter)
         val page = source.drop(startIndex).take(limit)

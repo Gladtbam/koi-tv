@@ -26,6 +26,8 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,8 +138,14 @@ class LibraryViewModel @AssistedInject constructor(
     /** 同一时间只读一段内容：换排序、换筛选或跳转会取消正在读的那一页。 */
     private var loadJob: Job? = null
 
-    /** 后台刷新时又有条目变了：这次读到的可能是变化之前的，刷新完再刷新一次。 */
+    /** [loadJob] 是后台刷新。 */
+    private var refreshing = false
+
+    /** 正在读的时候又有条目变了：这次读到的可能是变化之前的，读完再刷新一次。 */
     private var refreshAgain = false
+
+    /** 后台刷新时滚到了头，要接着读的那一页；页面不会再说一次，刷新完由这里读。 */
+    private var pageAfterRefresh: ((LibraryContent.Items) -> Unit)? = null
     private var namesJob: Job? = null
     private var optionsJob: Job? = null
     private var jumpSerial = 0
@@ -242,16 +250,17 @@ class LibraryViewModel @AssistedInject constructor(
     private fun fetchWindow(start: Int, limit: Int, focusItemId: String?) {
         loadJob?.cancel()
         refreshAgain = false
+        pageAfterRefresh = null
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
-        loadJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
+        launchLoad {
+            val session = sessionRepository.activeSession.first() ?: return@launchLoad
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
                 is ServerResult.Success -> {
                     // 跳转时服务器上的内容变少了、这一段是空的：从头再读
                     if (start > 0 && result.value.items.isEmpty()) {
                         fetchWindow(0, PAGE_SIZE, focusItemId = null)
-                        return@launch
+                        return@launchLoad
                     }
                     _uiState.update { state ->
                         state.copy(
@@ -268,13 +277,17 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     private fun fetchNextPage(content: LibraryContent.Items) {
-        if (!content.hasMore || content.loadingMore || loadJob?.isActive == true) return
+        if (!content.hasMore || content.loadingMore) return
+        if (loadJob?.isActive == true) {
+            if (refreshing) pageAfterRefresh = ::fetchNextPage
+            return
+        }
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
         val start = content.nextIndex
         updateItems { it.copy(loadingMore = true, loadMoreFailed = false) }
-        loadJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
+        launchLoad {
+            val session = sessionRepository.activeSession.first() ?: return@launchLoad
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, PAGE_SIZE)) {
                 is ServerResult.Success -> _uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
@@ -288,14 +301,18 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     private fun fetchEarlierPage(content: LibraryContent.Items) {
-        if (!content.hasEarlier || content.loadingEarlier || loadJob?.isActive == true) return
+        if (!content.hasEarlier || content.loadingEarlier) return
+        if (loadJob?.isActive == true) {
+            if (refreshing) pageAfterRefresh = ::fetchEarlierPage
+            return
+        }
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
         val start = maxOf(0, content.startIndex - wholeRows())
         val limit = content.startIndex - start
         updateItems { it.copy(loadingEarlier = true, loadEarlierFailed = false) }
-        loadJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
+        launchLoad {
+            val session = sessionRepository.activeSession.first() ?: return@launchLoad
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
                 is ServerResult.Success -> _uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
@@ -319,8 +336,8 @@ class LibraryViewModel @AssistedInject constructor(
         val filter = _uiState.value.filter
         // 按看没看过、只看收藏筛选时，看完或取消收藏的可能不再符合条件，字母跳转的名单也要跟着更新
         if (filter.played != PlayedFilter.ALL || filter.favoritesOnly) loadNames()
-        loadJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
+        launchLoad(quiet = true) {
+            val session = sessionRepository.activeSession.first() ?: return@launchLoad
             val start = content.startIndex
             val limit = maxOf(content.nextIndex - start, PAGE_SIZE)
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
@@ -333,14 +350,29 @@ class LibraryViewModel @AssistedInject constructor(
                 }
                 is ServerResult.Failure -> onFailure(session, result.error) {}
             }
-        }.also { job ->
-            job.invokeOnCompletion { cause ->
-                if (cause == null && refreshAgain) {
-                    refreshAgain = false
-                    refreshQuietly()
-                }
-            }
         }
+    }
+
+    /** 读一段内容。[quiet] 为 true 时是后台刷新，不是用户在等的内容。 */
+    private fun launchLoad(quiet: Boolean = false, block: suspend CoroutineScope.() -> Unit) {
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY, block = block)
+        loadJob = job
+        refreshing = quiet
+        // 被取消时不补：取消它的会从头读
+        job.invokeOnCompletion { cause -> if (cause == null && loadJob === job) catchUp() }
+        job.start()
+    }
+
+    /** 刚才读的时候没能做的现在补上：先刷新，再接着读滚到头要的那一页。 */
+    private fun catchUp() {
+        if (refreshAgain) {
+            refreshAgain = false
+            refreshQuietly()
+            return
+        }
+        val fetch = pageAfterRefresh ?: return
+        pageAfterRefresh = null
+        (_uiState.value.content as? LibraryContent.Items)?.let(fetch)
     }
 
     /** 按名称排序时读全部名称，建字母跳转栏；读不到就不显示跳转栏，不影响浏览。 */

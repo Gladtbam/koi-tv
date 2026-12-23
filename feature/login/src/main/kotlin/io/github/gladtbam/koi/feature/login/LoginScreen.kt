@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.login
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,8 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +22,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -115,7 +121,11 @@ internal fun LoginContent(
                 modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(KoiDimens.ColumnGap),
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    // 界面调大后这一栏比屏幕高
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.login_password_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -132,7 +142,11 @@ internal fun LoginContent(
                         imeAction = ImeAction.Done,
                         onImeAction = submit,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        // 从密码框按下键先到“登录”，不会落到更宽的“用手机登录”上
+                        modifier = Modifier.focusRestorer(signInFocus).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
                             Text(
                                 text = stringResource(
@@ -142,7 +156,11 @@ internal fun LoginContent(
                         }
                         PhoneLoginButton(onClick = onPhoneLogin)
                     }
-                    uiState.error?.let { ErrorText(it) }
+                    uiState.error?.let { error ->
+                        val shown = remember { BringIntoViewRequester() }
+                        LaunchedEffect(error) { shown.bringIntoView() }
+                        ErrorText(error, modifier = Modifier.bringIntoViewRequester(shown))
+                    }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(

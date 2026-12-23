@@ -44,7 +44,7 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
         val result = items(session, "/Users/${encode(session.userId)}/Views")
-        ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) })
+        ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
     }
 
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -53,7 +53,7 @@ internal class EmbyLibraryService @Inject constructor(
             "/Users/${encode(session.userId)}/Items/Resume",
             CARD_QUERY + mapOf("Limit" to limit, "MediaTypes" to "Video", "Recursive" to true),
         )
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -63,7 +63,7 @@ internal class EmbyLibraryService @Inject constructor(
             result.items
                 .filter { (it.userData?.playbackPositionTicks ?: 0L) <= 0L }
                 .take(limit)
-                .map { it.toMediaItem(session.server.baseUrl) },
+                .toMediaItems(session.server.baseUrl),
         )
     }
 
@@ -81,7 +81,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "EnableTotalRecordCount" to false,
             ),
         )
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -91,7 +91,7 @@ internal class EmbyLibraryService @Inject constructor(
             // 不限类型时大多是单集
             CARD_QUERY + mapOf("IncludeItemTypes" to "Movie,Series", "Limit" to limit),
         )
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
@@ -112,7 +112,7 @@ internal class EmbyLibraryService @Inject constructor(
             ),
         )
         ServerResult.Success(
-            result.items.map { it.toMediaItem(session.server.baseUrl) }.filter { it.backdrop != null },
+            result.items.toMediaItems(session.server.baseUrl).filter { it.backdrop != null },
         )
     }
 
@@ -332,7 +332,7 @@ internal class EmbyLibraryService @Inject constructor(
         )
         // 这个接口直接返回数组，不是 { Items: [...] }
         val items = EmbyJson.decodeFromString<List<BaseItemDto>>(body)
-        ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
@@ -384,7 +384,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "/Shows/${encode(seriesId)}/Seasons",
                 CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount"),
             )
-            ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
@@ -394,7 +394,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "/Shows/${encode(seriesId)}/Episodes",
                 CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "$CARD_FIELDS,Overview"),
             )
-            ServerResult.Success(result.items.filterNot { it.isVirtual }.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.filterNot { it.isVirtual }.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
@@ -465,7 +465,7 @@ internal class EmbyLibraryService @Inject constructor(
             "/Users/${encode(session.userId)}/Items",
             CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
         )
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {
@@ -497,7 +497,7 @@ internal class EmbyLibraryService @Inject constructor(
                 CARD_QUERY + mapOf("Ids" to ids.joinToString(","), "EnableTotalRecordCount" to false),
             )
             val byId = result.items.associateBy { it.id }
-            ServerResult.Success(ids.mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(ids.distinct().mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
         }
     }
 
@@ -523,7 +523,7 @@ internal class EmbyLibraryService @Inject constructor(
                     "EnableTotalRecordCount" to false,
                 ),
             )
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) {
@@ -538,7 +538,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "EnableTotalRecordCount" to false,
             ),
         )
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
@@ -565,7 +565,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "/Items/${encode(itemId)}/Similar",
                 CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit),
             )
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
@@ -578,7 +578,7 @@ internal class EmbyLibraryService @Inject constructor(
             }
             val items = EmbyJson.decodeFromString<List<BaseItemDto>>(trailers) +
                 EmbyJson.decodeFromString<List<BaseItemDto>>(features)
-            ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(items.toMediaItems(session.server.baseUrl))
         }
 
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =

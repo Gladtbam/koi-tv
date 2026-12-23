@@ -75,6 +75,7 @@ import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
@@ -266,6 +267,12 @@ internal fun SearchContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                // 刚打完字就移过来，旧的结果马上会换成新的：右边还没有能停的地方时回到左边
+                .refocusWhenGone(
+                    memory = focusMemory,
+                    replacement = { gone -> gone.takeIf { it !in uiState.focusKeys(history) } },
+                    onEmpty = { inputArea.tryRequestFocus() },
+                )
                 .onFocusChanged { inResults = it.hasFocus }
                 .spokenNow(found?.let { spokenList(*it.toTypedArray()) })
                 // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
@@ -289,6 +296,23 @@ internal fun SearchContent(
         }
     }
 }
+
+/** 右边能获得焦点的控件，用来判断焦点所在的那一项还在不在。 */
+private fun SearchUiState.focusKeys(history: List<String>): Set<String> = buildSet {
+    fun addRows(prefix: String, rows: List<SearchRow>) = rows.forEach { row -> row.items.forEach { add(resultKey(prefix, row, it)) } }
+    when (val content = content) {
+        is SearchContent.Results -> addRows("", content.rows)
+        is SearchContent.Error -> add(RETRY_KEY)
+        SearchContent.Idle -> if (history.isNotEmpty()) {
+            history.forEach { add("$HISTORY_KEY/$it") }
+            add("$HISTORY_KEY-clear")
+        }
+        SearchContent.Loading, SearchContent.NoResults -> Unit
+    }
+    if (content != SearchContent.Loading) others.forEach { addRows("${it.account}/", it.rows) }
+}
+
+private fun resultKey(prefix: String, row: SearchRow, item: MediaItem) = "$prefix${row.category}/${item.id}"
 
 /** 焦点在键盘上，读屏不念输入框里的字：每按一个键念一遍输入的内容。单独一个函数，打字时不用重组整个页面。 */
 @Composable
@@ -361,7 +385,7 @@ private fun ResultRow(
 ) {
     CardRow(title = title, startPadding = ResultsStartPadding) {
         items(row.items, key = { it.id }) { item ->
-            val cardModifier = Modifier.restorableFocus(focusMemory, key = "$focusKeyPrefix${row.category}/${item.id}")
+            val cardModifier = Modifier.restorableFocus(focusMemory, key = resultKey(focusKeyPrefix, row, item))
             val onLongClick = onItemMenu?.let { { it(item) } }
             if (row.category.landscape) {
                 ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)

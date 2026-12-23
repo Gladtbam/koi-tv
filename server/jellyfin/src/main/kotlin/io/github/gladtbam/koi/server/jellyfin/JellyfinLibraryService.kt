@@ -53,7 +53,7 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) { api ->
         val views = api.userViewApi.getUserViews(userId = session.userUuid, includeHidden = false).content
-        ServerResult.Success(views.items.map { it.toMediaLibrary(session.server.baseUrl) })
+        ServerResult.Success(views.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
     }
 
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
@@ -67,7 +67,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 imageTypeLimit = 1,
                 enableTotalRecordCount = false,
             ).content
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
@@ -82,7 +82,7 @@ internal class JellyfinLibraryService @Inject constructor(
             enableResumable = false,
             enableRewatching = false,
         ).content
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
@@ -99,7 +99,7 @@ internal class JellyfinLibraryService @Inject constructor(
             imageTypeLimit = 1,
             enableTotalRecordCount = false,
         ).content
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
@@ -108,7 +108,7 @@ internal class JellyfinLibraryService @Inject constructor(
             type = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
             limit = limit,
         ).content
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
@@ -125,7 +125,7 @@ internal class JellyfinLibraryService @Inject constructor(
             enableTotalRecordCount = false,
         ).content
         ServerResult.Success(
-            result.items.map { it.toMediaItem(session.server.baseUrl) }.filter { it.backdrop != null },
+            result.items.toMediaItems(session.server.baseUrl).filter { it.backdrop != null },
         )
     }
 
@@ -404,7 +404,7 @@ internal class JellyfinLibraryService @Inject constructor(
             imageTypeLimit = 1,
             groupItems = true,
         ).content
-        ServerResult.Success(items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
@@ -424,7 +424,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 enableImageTypes = CARD_IMAGE_TYPES,
                 imageTypeLimit = 1,
             ).content
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
@@ -439,7 +439,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 enableImageTypes = CARD_IMAGE_TYPES,
                 imageTypeLimit = 1,
             ).content
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
@@ -542,7 +542,7 @@ internal class JellyfinLibraryService @Inject constructor(
             imageTypeLimit = 1,
             enableTotalRecordCount = false,
         ).content
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) { api ->
@@ -574,7 +574,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 enableTotalRecordCount = false,
             ).content
             val byId = result.items.associateBy { it.id.toString() }
-            ServerResult.Success(ids.mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(ids.distinct().mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
         }
     }
 
@@ -600,7 +600,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 imageTypeLimit = 1,
                 enableTotalRecordCount = false,
             ).content
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) { api ->
@@ -615,7 +615,7 @@ internal class JellyfinLibraryService @Inject constructor(
             imageTypeLimit = 1,
             enableTotalRecordCount = false,
         ).content
-        ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
@@ -639,7 +639,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 userId = session.userUuid,
                 limit = limit,
             ).content
-            ServerResult.Success(result.items.map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
@@ -650,7 +650,7 @@ internal class JellyfinLibraryService @Inject constructor(
                 val features = async { api.libraryApi.getSpecialFeatures(itemId = id, userId = session.userUuid).content }
                 trailers.await() to features.await()
             }
-            ServerResult.Success((trailers + features).map { it.toMediaItem(session.server.baseUrl) })
+            ServerResult.Success((trailers + features).toMediaItems(session.server.baseUrl))
         }
 
     private suspend fun <T> call(

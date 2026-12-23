@@ -9,14 +9,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -55,8 +56,10 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
@@ -109,12 +112,25 @@ internal fun FontsContent(
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
+    var focusedImport by remember { mutableIntStateOf(0) }
 
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.fonts_title))) {
         LazyColumn(
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
-                .focusRestorer(),
+                .refocusWhenGone(
+                    memory = focusMemory,
+                    replacement = { gone ->
+                        val imported = uiState.imported.orEmpty()
+                        when {
+                            !gone.startsWith(IMPORTED_KEY) || imported.any { importedKey(it) == gone } -> null
+                            // 删掉了：放到顶上来的那一个，都删完了放到下面的第一个字体包上
+                            imported.isEmpty() -> packKey(FontPack.entries.first())
+                            else -> importedKey(imported[focusedImport.coerceAtMost(imported.lastIndex)])
+                        }
+                    },
+                )
+                .returnFocusOnEnter(focusMemory),
             contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -123,7 +139,7 @@ internal fun FontsContent(
             }
             item { Paragraph(stringResource(R.string.fonts_intro)) }
             uploadSection(uiState.upload, uiState.lastImport, focusMemory)
-            importedSection(uiState.imported, focusMemory, onDelete)
+            importedSection(uiState.imported, focusMemory, onDelete, onFocused = { focusedImport = it })
             packsSection(uiState, focusMemory, actions.downloadPack, actions.cancelPack, actions.deletePack)
             rulesSection(uiState, focusMemory, actions.chooseForStyle)
             missingSection(uiState, focusMemory, actions.chooseForFont)
@@ -202,6 +218,7 @@ private fun LazyListScope.importedSection(
     imported: List<LocalFont>?,
     focusMemory: FocusMemory,
     onDelete: (String) -> Unit,
+    onFocused: (index: Int) -> Unit,
 ) {
     item {
         SectionTitle(
@@ -215,15 +232,21 @@ private fun LazyListScope.importedSection(
     when {
         imported == null -> Unit
         imported.isEmpty() -> item { Paragraph(stringResource(R.string.fonts_imported_empty)) }
-        else -> items(imported, key = { "imported/${it.fileName}" }) { font ->
+        else -> itemsIndexed(imported, key = { _, font -> importedKey(font) }) { index, font ->
             ImportedFontRow(
                 font = font,
                 onDelete = { onDelete(font.fileName) },
-                modifier = Modifier.restorableFocus(focusMemory, key = "imported/${font.fileName}"),
+                modifier = Modifier
+                    .onFocusChanged { if (it.isFocused) onFocused(index) }
+                    .restorableFocus(focusMemory, key = importedKey(font)),
             )
         }
     }
 }
+
+private const val IMPORTED_KEY = "imported/"
+
+private fun importedKey(font: LocalFont) = "$IMPORTED_KEY${font.fileName}"
 
 /** 删除要按两次：第一次只换成确认的文字，焦点离开或过几秒后恢复原样。 */
 @Composable

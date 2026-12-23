@@ -96,7 +96,7 @@ enum class CardStyle {
  * 首页按顺序显示：继续观看、接下来、收藏、推荐，每个视频库最近添加的内容，以及自己加的行（[CustomHomeRow]）。
  * 顺序和显示哪些行可以在设置里按账号调整（[HomeLayoutRepository]），不显示的行不向服务器要。
  *
- * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行。
+ * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行，后台刷新时保留那一行原来的内容。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
  * 播放结束、收藏或标记看过以后在后台刷新，让“继续观看”、进度条和收藏跟上。
  */
@@ -150,7 +150,7 @@ class HomeViewModel @Inject constructor(
                     content = it.content as? HomeContent.Rows ?: HomeContent.Loading,
                 )
             }
-            load(session) { loaded ->
+            load(session, keepFailedRows = quiet) { loaded ->
                 _uiState.update {
                     val keep = quiet && loaded is HomeContent.Error && it.content is HomeContent.Rows
                     if (keep) it else it.copy(content = loaded)
@@ -171,10 +171,13 @@ class HomeViewModel @Inject constructor(
     /**
      * 读取首页内容，交给 [show]；令牌失效时删掉会话。
      *
+     * [keepFailedRows] 为 true 时，这次没读到的行继续显示原来的内容。
      * 推荐常常比其他行慢：不等它，先显示其他行，读到了再补上。首页上已经有这一行时才一起换，免得它消失一下又出来。
      */
-    private suspend fun load(session: Session, show: (HomeContent) -> Unit) = coroutineScope {
-        val hasSuggestions = (_uiState.value.content as? HomeContent.Rows)?.rows.orEmpty().any { it.key == HomeRowKeys.SUGGESTIONS }
+    private suspend fun load(session: Session, keepFailedRows: Boolean, show: (HomeContent) -> Unit) = coroutineScope {
+        val shown = (_uiState.value.content as? HomeContent.Rows)?.rows.orEmpty().associateBy { it.key }
+        val hasSuggestions = HomeRowKeys.SUGGESTIONS in shown
+        val fallback = if (keepFailedRows) shown else emptyMap()
         val layout = homeLayouts.layout(session.key).first()
 
         /** 这一行要显示才向服务器要。 */
@@ -223,13 +226,13 @@ class HomeViewModel @Inject constructor(
         }
         val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
         val built = buildMap {
-            putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, resume)
-            putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp)
-            putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites)
+            putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, resume, fallback)
+            putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp, fallback)
+            putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
             for ((library, result) in latest) {
-                putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result)
+                putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result, fallback)
             }
-            for ((row, result) in custom) putCustomRow(row, result)
+            for ((row, result) in custom) putCustomRow(row, result, fallback)
         }
         fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
 
@@ -239,7 +242,7 @@ class HomeViewModel @Inject constructor(
             sessionRepository.expire(session.key)
             return@coroutineScope
         }
-        val rows = rows(built + buildMap { putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested) })
+        val rows = rows(built + buildMap { putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback) })
         show(
             when {
                 libraries.isEmpty() -> HomeContent.Empty
@@ -253,19 +256,22 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    /** [result] 为 null 表示这一行不显示，没有向服务器要。 */
+    /** [result] 为 null 表示这一行不显示，没有向服务器要；这次没读到时用 [fallback] 里原来的那一行。 */
     private fun MutableMap<String, HomeRow>.putItemsRow(
         key: String,
         title: RowTitle,
         style: CardStyle,
         result: ServerResult<List<MediaItem>>?,
+        fallback: Map<String, HomeRow>,
     ) {
+        if (result.failedForNow) fallback[key]?.let { put(key, it) }
         // 同一行里条目重复会让列表崩溃，去重一次
         val items = (result as? ServerResult.Success)?.value?.distinctBy { it.id }.orEmpty()
         if (items.isNotEmpty()) put(key, HomeRow.Items(key, title, style, items))
     }
 
-    private fun MutableMap<String, HomeRow>.putCustomRow(row: CustomHomeRow, result: ServerResult<ItemPage>) {
+    private fun MutableMap<String, HomeRow>.putCustomRow(row: CustomHomeRow, result: ServerResult<ItemPage>, fallback: Map<String, HomeRow>) {
+        if (result.failedForNow) fallback[row.key]?.let { put(row.key, it) }
         val page = (result as? ServerResult.Success)?.value ?: return
         // 文件夹里可能有 Koi 打不开的（音乐、图片）
         val items = page.items.filter { it.type != MediaType.OTHER }.distinctBy { it.id }
@@ -273,6 +279,10 @@ class HomeViewModel @Inject constructor(
         val style = if (row.landscape) CardStyle.THUMB else CardStyle.POSTER
         put(row.key, HomeRow.Items(row.key, RowTitle.Custom(row.name), style, items, row.takeIf { page.totalCount > page.items.size }))
     }
+
+    /** 只是这次没读到，不是以后都读不到了（比如合集删掉了）。 */
+    private val ServerResult<*>?.failedForNow: Boolean
+        get() = this is ServerResult.Failure && error.isTemporary
 
     private val ServerResult<*>.isExpired: Boolean
         get() = this is ServerResult.Failure && error == ServerError.SESSION_EXPIRED

@@ -18,7 +18,7 @@ data class WatchHistoryPage(val items: List<WatchedItem>, val nextStart: Int?) {
             val watched = items.mapNotNull { (item, time) -> time?.let { WatchedItem(item, it) } }
             val more = items.size >= limit && watched.size == items.size
             return WatchHistoryPage(
-                items = watched.filter { it.item.played || it.item.resumePositionMillis != null },
+                items = watched.filter { it.item.played || it.item.resumePositionMillis != null }.distinctBy { it.item.id },
                 nextStart = if (more) startIndex + items.size else null,
             )
         }

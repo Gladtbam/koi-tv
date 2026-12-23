@@ -46,6 +46,8 @@ fun PromptDialog(
                 modifier = Modifier
                     .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 16.dp)
                     .widthIn(max = maxWidth)
+                    // 有的提示是自己弹出来的，那时可能正按着确认键
+                    .ignoreEarlierConfirm()
                     .announced(spoken)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                     // 界面调大后可能比屏幕高，移动焦点时跟着滚动

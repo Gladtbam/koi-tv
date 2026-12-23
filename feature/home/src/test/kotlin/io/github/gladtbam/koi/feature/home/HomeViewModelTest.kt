@@ -195,6 +195,25 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `后台刷新时哪一行没读到就保留原来的，已经没有内容的照样去掉`() = runTest {
+        homeLayouts.update(testSession.key) { it.withCustomRow(CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)) }
+        service.pages["box"] = ServerResult.Success(ItemPage(listOf(item("t1")), 1))
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        service.nextUp = ServerResult.Success(listOf(item("n1", MediaType.EPISODE)))
+        service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))
+        val viewModel = viewModel()
+        val before = viewModel.rows()
+        assertEquals(4, before.size)
+
+        service.resume = ServerResult.Failure(ServerError.UNREACHABLE)
+        service.latest[movies.id] = ServerResult.Failure(ServerError.UNREACHABLE)
+        service.pages["box"] = ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
+        service.nextUp = ServerResult.Success(emptyList())
+        playbackEvents.onUserDataChanged("r1")
+        assertEquals(before.filter { it.key == "resume" || it.key == "latest-movies" }, viewModel.rows())
+    }
+
+    @Test
     fun `有媒体库但一行内容也没有时提示从左侧打开媒体库`() = runTest {
         assertEquals(HomeContent.NothingToShow, viewModel().uiState.value.content)
     }

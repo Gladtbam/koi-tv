@@ -186,8 +186,7 @@ private fun AccountActions(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Button(
-            onClick = onAddAccount,
-            enabled = !signingOut,
+            onClick = { if (!signingOut) onAddAccount() },
             modifier = Modifier
                 .focusRequester(addAccount)
                 .restorableFocus(focusMemory, key = "add"),
@@ -195,8 +194,15 @@ private fun AccountActions(
             Text(stringResource(R.string.settings_add_account))
         }
         Button(
-            onClick = { if (confirming) onSignOut() else confirming = true },
-            enabled = !signingOut && canSignOut,
+            onClick = {
+                when {
+                    signingOut -> Unit
+                    confirming -> onSignOut()
+                    else -> confirming = true
+                }
+            },
+            // 正在退出时不禁用：按钮还有焦点，禁用了焦点会丢；再按不做什么
+            enabled = canSignOut,
             modifier = Modifier
                 .restorableFocus(focusMemory, key = "signOut")
                 .onFocusChanged { if (!it.isFocused) confirming = false }

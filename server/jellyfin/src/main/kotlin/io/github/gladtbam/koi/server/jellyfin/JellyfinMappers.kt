@@ -52,6 +52,12 @@ import org.jellyfin.sdk.model.api.VideoRangeType
 /** 服务器重新编码图片时的 JPEG 质量。 */
 private const val IMAGE_QUALITY = 90
 
+/**
+ * 服务器偶尔会把同一项列两次（同一个文件在两个媒体库里、插件自己拼的列表），列表页用 ID 区分各项，重复的会让页面崩溃。
+ * 分页的列表要按服务器给的数量算下一页从哪里开始，不能在这里去重。
+ */
+internal fun List<BaseItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
+
 internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
     val userData = userData
     val position = userData?.playbackPositionTicks ?: 0L

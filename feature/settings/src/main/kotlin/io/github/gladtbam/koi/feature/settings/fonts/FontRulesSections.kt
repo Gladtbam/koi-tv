@@ -41,7 +41,7 @@ internal fun LazyListScope.packsSection(
 ) {
     item { SectionTitle(stringResource(R.string.fonts_packs)) }
     item { Paragraph(stringResource(R.string.fonts_packs_intro)) }
-    items(FontPack.entries, key = { "pack/${it.name}" }) { pack ->
+    items(FontPack.entries, key = ::packKey) { pack ->
         PackRow(
             pack = pack,
             state = state.packs[pack] ?: FontPackState.Missing,
@@ -49,10 +49,12 @@ internal fun LazyListScope.packsSection(
             onDownload = { onDownload(pack) },
             onCancel = { onCancel(pack) },
             onDelete = { onDelete(pack) },
-            modifier = Modifier.restorableFocus(focusMemory, key = "pack/${pack.name}"),
+            modifier = Modifier.restorableFocus(focusMemory, key = packKey(pack)),
         )
     }
 }
+
+internal fun packKey(pack: FontPack) = "pack/${pack.name}"
 
 /** 下载、取消、删除都在这一行上按确认键；删除和导入的字体一样要按两次。 */
 @Composable

@@ -157,16 +157,9 @@ fun <T> ChoicePanel(
             pageTarget = null
         }
         // 标题和说明固定在上面，只有选项滚动：滚到下面的选项时也看得到在改哪一项
-        var confirmPressed by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier
-                .onPreviewKeyEvent { event ->
-                    if (event.key != Key.DirectionCenter && event.key != Key.Enter && event.key != Key.NumPadEnter) {
-                        return@onPreviewKeyEvent false
-                    }
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) confirmPressed = true
-                    !confirmPressed
-                }
+                .ignoreEarlierConfirm()
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
         ) {
