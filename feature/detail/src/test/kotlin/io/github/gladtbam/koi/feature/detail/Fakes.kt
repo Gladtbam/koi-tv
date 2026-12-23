@@ -38,6 +38,7 @@ import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -295,8 +296,12 @@ class MainDispatcherRule(
 class FakePlaybackPrefetch : PlaybackPrefetch {
     val shown = mutableListOf<String>()
 
-    override fun itemShown(session: Session, detail: ItemDetail) {
+    /** 在后台量网速的任务。 */
+    var measuring: Job = Job().apply { complete() }
+
+    override fun itemShown(session: Session, detail: ItemDetail): Job {
         shown += detail.item.id
+        return measuring
     }
 
     override fun recentDetail(session: Session, itemId: String): ItemDetail? = null

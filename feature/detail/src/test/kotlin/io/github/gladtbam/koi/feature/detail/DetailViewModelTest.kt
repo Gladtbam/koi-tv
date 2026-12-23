@@ -21,6 +21,7 @@ import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -51,9 +52,12 @@ class DetailViewModelTest {
 
     /** 这台设备能直接播放的版本，其余的要服务器转。 */
     private var directVersions = setOf("4k", "1080p")
-    private val versionChooser = VersionChooser(memory, settings) { version, _, _ ->
-        VersionSupport(direct = version.id in directVersions, reencodes = version.id !in directVersions, losesHdr = false)
-    }
+    private val versionChooser = VersionChooser(
+        memory,
+        settings,
+        { version, _, _ -> VersionSupport(direct = version.id in directVersions, reencodes = version.id !in directVersions, losesHdr = false) },
+        { null },
+    )
 
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
@@ -114,6 +118,27 @@ class DetailViewModelTest {
         assertEquals("720p", viewModel("movie").playable().version?.id)
         viewModel.selectVersion(1)
         assertTrue(memory.versions.isEmpty())
+    }
+
+    @Test
+    fun `量好网速后重新挑版本，自己选过的不动`() = runTest {
+        val versions = listOf(version("8k"), version("1080p", audio = listOf(audio(7), audio(8)), defaultAudio = 8), version("4k"))
+        service.details["movie"] = ServerResult.Success(detail(movie, versions))
+        directVersions = setOf("4k")
+        val measuring = Job()
+        prefetch.measuring = measuring
+        val viewModel = viewModel("movie")
+        val other = viewModel("movie")
+        assertEquals("4k", viewModel.playable().version?.id)
+        // 选的正是自动挑的，不会按剧记下
+        other.selectVersion(2)
+
+        // 网速只够 1080p
+        directVersions = setOf("1080p")
+        measuring.complete()
+        assertEquals("1080p", viewModel.playable().version?.id)
+        assertEquals(8, viewModel.playable().audioIndex)
+        assertEquals("4k", other.playable().version?.id)
     }
 
     @Test

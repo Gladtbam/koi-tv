@@ -15,9 +15,9 @@ interface PlaybackPrefetch {
 
     /**
      * 详情页显示了 [detail]（能播放的条目或者剧集）：记下详情给播放页用；
-     * 设置要求按网速降画质时，在后台先量好网速。
+     * 设置要求按网速降画质时，在后台先量好网速。返回的任务完成时，要量的已经量好。
      */
-    fun itemShown(session: Session, detail: ItemDetail)
+    fun itemShown(session: Session, detail: ItemDetail): Job
 
     /** 刚在详情页读到的 [itemId] 的详情，播放页直接用；超过 [DefaultPlaybackPrefetch.RECENT_MS] 或没读过时为 null。 */
     fun recentDetail(session: Session, itemId: String): ItemDetail?
@@ -46,7 +46,7 @@ internal class DefaultPlaybackPrefetch(
     private val recent = ArrayDeque<Recent>()
     private var measuring: Job? = null
 
-    override fun itemShown(session: Session, detail: ItemDetail) {
+    override fun itemShown(session: Session, detail: ItemDetail): Job {
         if (detail.versions.isNotEmpty()) {
             synchronized(recent) {
                 recent.removeAll { it.account == session.key && it.detail.item.id == detail.item.id }
@@ -55,14 +55,14 @@ internal class DefaultPlaybackPrefetch(
             }
         }
         // 连着翻几个详情页时只量一次；量过的结果用一阵子（见 BandwidthEstimator.CACHE_MS），不会重复量
-        if (measuring?.isActive == true) return
-        measuring = scope.launch {
+        measuring?.takeIf { it.isActive }?.let { return it }
+        return scope.launch {
             val settings = playbackSettings.settings.first()
             if (!settings.measuresBandwidth(chosen = null, picked = false, canTranscode = session.permissions?.videoTranscoding)) return@launch
             // 等详情页的图片先下完，免得和它们抢网速、量得偏低
             delay(MEASURE_DELAY_MS)
             bandwidthEstimator.estimate(session)
-        }
+        }.also { measuring = it }
     }
 
     override fun forget(session: Session, itemId: String) {

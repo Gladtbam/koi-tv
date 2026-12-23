@@ -1,9 +1,20 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.ItemDetail
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VersionSupport
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VideoStream
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -43,6 +54,51 @@ class VersionChooserTest {
     }
 
     @Test
+    fun `分辨率一样时先用硬解的，软解的码率再高也不用`() {
+        val hi10p = version("1080p 动画", 1080, bitrate = 30_000_000)
+        assertEquals(fullHd, bestVersion(listOf(hi10p to direct.copy(software = true), fullHd to direct)))
+        // 分辨率更高的软解也跟得上
+        assertEquals(hi10p, bestVersion(listOf(hd to direct, hi10p to direct.copy(software = true))))
+    }
+
+    @Test
+    fun `网速不够直接播放 4K 时用 1080p 的原文件，用户选了原画时照样用 4K`() = runTest {
+        val large = version("4K", 2160, bitrate = 60_000_000)
+        val small = version("1080p", 1080, bitrate = 10_000_000)
+        val detail = ItemDetail(
+            item = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影"), originalTitle = null, overview = null,
+            genres = emptyList(), officialRating = null, communityRating = null, endYear = null, continuing = false,
+            backdrop = null, versions = listOf(large, small),
+        )
+        val session = Session(ServerInfo("server-1", "NAS", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096"), "user-1", "小明", "token")
+        var bandwidth: Long? = null
+        val settings = MutableStateFlow(PlaybackSettings())
+        val chooser = VersionChooser(
+            playbackMemory = object : PlaybackMemoryRepository by unused() {
+                override suspend fun version(session: Session, group: String): VersionTraits? = null
+                override suspend fun trackPreference(session: Session, group: String): TrackPreference? = null
+                override suspend fun videoDecoding(session: Session, group: String) = VideoDecoding.AUTO
+            },
+            playbackSettings = object : PlaybackSettingsRepository by unused() {
+                override val settings = settings
+            },
+            support = { version, _, conditions -> if (conditions.quality.fits(version)) direct else transcode },
+            bandwidth = { bandwidth },
+        )
+        // 没量过
+        assertEquals(large, chooser.choose(session, detail))
+        bandwidth = 30_000_000
+        assertEquals(small, chooser.choose(session, detail))
+        assertEquals(large, chooser.choose(session, detail, StreamQuality.AUTO, qualityPicked = true))
+        bandwidth = 200_000_000
+        assertEquals(large, chooser.choose(session, detail))
+        // 不按网速降画质
+        bandwidth = 30_000_000
+        settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
+        assertEquals(large, chooser.choose(session, detail))
+    }
+
+    @Test
     fun `电视显示不了 HDR 时用 1080p 以上的 SDR 版本，没有才用 HDR 的`() {
         val dull = direct.copy(losesHdr = true)
         assertEquals(fullHd, bestVersion(listOf(uhdHdr to dull, fullHd to direct)))
@@ -65,5 +121,18 @@ class VersionChooserTest {
         val renamed = version("第 2 集 2160p HDR", 2160, DynamicRange.HDR10)
         assertEquals(renamed, chosen.findIn(listOf(fullHd, uhd, renamed)))
         assertNull(chosen.findIn(listOf(fullHd, uhd)))
+    }
+
+    @Test
+    fun `几个版本同名时按分辨率和 HDR 找`() {
+        val versions = listOf(version("第 2 集", 1080), version("第 2 集", 2160), version("第 2 集", 2160, DynamicRange.HDR10))
+        for (version in versions) assertEquals(version, version.versionTraits().findIn(versions))
+    }
+
+    private companion object {
+        /** 其余方法在这些测试里都用不到，调到了就报错。 */
+        inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+            error("测试里用不到：${method.name}")
+        } as T
     }
 }

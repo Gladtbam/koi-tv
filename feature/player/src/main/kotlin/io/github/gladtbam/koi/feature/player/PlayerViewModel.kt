@@ -1267,7 +1267,7 @@ class PlayerViewModel @AssistedInject constructor(
         val detail = (libraryService.itemDetail(session, next.id) as? ServerResult.Success)?.value ?: return
         val atMillis = SystemClock.elapsedRealtime()
         prepared = PreparedEpisode(session, detail, video = null, atMillis)
-        val version = versionChooser.choose(session, detail, quality) ?: return
+        val version = versionChooser.choose(session, detail, quality, qualityPicked) ?: return
         if (!playsDirectly(session, detail, version)) return
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         val video = playerFactory.preload(source.url, source.headers, version.bitrate) ?: return
@@ -1312,7 +1312,7 @@ class PlayerViewModel @AssistedInject constructor(
         target: PlaybackRequest,
         bandwidth: Long?,
     ) {
-        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, quality))
+        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, quality, qualityPicked))
             // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
             ?.withLocalSubtitles(emptyList())
         if (fileVersion == null) {
@@ -1511,8 +1511,9 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private suspend fun chooseSource(session: Session, itemId: String, version: MediaVersion, audioIndex: Int?): SourceChoice {
         val failure = decodeFailure
-        // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播。HDR 转 SDR 也一样
-        val serverDecodes = permissions.allowsServerStream(reencodeVideo = true)
+        // 本机软解跟不上的视频记了下来；服务器转不了（账号没有权限，或者这一集已经试过不行）时，跟不上也只能在本机播。
+        // HDR 转 SDR 也一样
+        val serverDecodes = transcodeError == null && permissions.allowsServerStream(reencodeVideo = true)
         val hdrMode = playbackSettings.settings.first().hdrVideo
         val chosenDecoding = videoDecoding
         val (hdrOutput, decoding) = withContext(Dispatchers.Default) {
@@ -2023,7 +2024,8 @@ class PlayerViewModel @AssistedInject constructor(
     /** 文件里有视频，但没有一条设备能解。 */
     private fun Tracks.hasOnlyUnsupportedVideo(): Boolean {
         val video = groups.filter { it.type == C.TRACK_TYPE_VIDEO }
-        return video.isNotEmpty() && video.none { it.isSupported }
+        // 码流标的 level 高过解码器报告的不算：Media3 照样会用它，多半也能解
+        return video.isNotEmpty() && video.none { it.isSupported(/* allowExceedsCapabilities = */ true) }
     }
 
     private fun PlaybackException.isUnauthorized(): Boolean =

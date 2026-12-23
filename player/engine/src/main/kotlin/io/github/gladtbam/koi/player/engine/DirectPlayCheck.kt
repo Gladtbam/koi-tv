@@ -129,7 +129,8 @@ object DirectPlayCheck {
      *
      * [failedVideo]、[failedAudio] 是直接播放时解码出错的那一路，这一路即使格式没问题也要转码。
      *
-     * 选了画质上限 [quality] 时，尺寸和码率都不超过它；视频码率没超过时服务器仍会原样转发。
+     * 视频能原样转发时，尺寸和码率的上限要容得下原文件，不然服务器会以为超了，把视频也重新编码。
+     * 选了画质上限 [quality]、原文件又超过了它时，尺寸和码率都不超过它。
      * 无损音轨（TrueHD、FLAC、DTS 这些）动辄几 Mbps，会把视频的码率挤没，这时不原样转发，转成有损的。
      */
     fun transcodeRequest(
@@ -144,6 +145,7 @@ object DirectPlayCheck {
         val video = version.video
         val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
         val videoCopy = video != null && !failedVideo && support.canDecodeVideo(video)
+        val copied = video?.takeIf { videoCopy && quality.fits(version) }
         val audioCodec = audio?.codec?.lowercase(Locale.ROOT)
         val audioCopy = audio != null && !failedAudio && support.canDecodeAudio(audio.codec) &&
             (!limited || audioCodec in LOSSY_AUDIO_CODECS)
@@ -152,22 +154,22 @@ object DirectPlayCheck {
             .filter { !limited || it in LOSSY_AUDIO_CODECS }
         val width = minOf(support.maxTranscodeWidth, quality.maxWidth ?: Int.MAX_VALUE)
         val height = minOf(support.maxTranscodeHeight, quality.maxHeight ?: Int.MAX_VALUE)
+        val limit = minOf(
+            if (videoCopy && audioCopy && audioCodec !in LOSSY_AUDIO_CODECS) {
+                maxOf(maxBitrate(width, height), LOSSLESS_AUDIO_BITRATE)
+            } else {
+                maxBitrate(width, height)
+            },
+            quality.maxBitrate ?: Int.MAX_VALUE,
+        )
         return TranscodeRequest(
             audioIndex = audioIndex,
             videoCodecs = (listOf(TRANSCODE_VIDEO_CODEC) + listOfNotNull(video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT)))
                 .distinct(),
             audioCodecs = (audioTargets + listOfNotNull(audioCodec?.takeIf { audioCopy })).distinct(),
-            maxWidth = width,
-            maxHeight = height,
-            maxBitrate = minOf(
-                // 视频原样复制时这个上限只影响音频
-                if (videoCopy && audioCopy && audioCodec !in LOSSY_AUDIO_CODECS) {
-                    maxOf(maxBitrate(width, height), LOSSLESS_AUDIO_BITRATE)
-                } else {
-                    maxBitrate(width, height)
-                },
-                quality.maxBitrate ?: Int.MAX_VALUE,
-            ),
+            maxWidth = maxOf(width, copied?.width ?: 0),
+            maxHeight = maxOf(height, copied?.height ?: 0),
+            maxBitrate = maxOf(limit, version.bitrate?.takeIf { copied != null }?.plus(AUDIO_ROOM) ?: 0),
             maxAudioChannels = MAX_AUDIO_CHANNELS,
             // 设备用不了原来的视频时不让服务器原样复制：原视频也是 H.264 时（比如 Hi10P、HDR），光看编码名服务器会照样复制
             allowVideoCopy = !failedVideo && (video == null || videoCopy),
@@ -210,6 +212,9 @@ object DirectPlayCheck {
 
     /** Jellyfin 按总码率上限给音频定上限，20 Mbps 以内音频最多 3.5 Mbps，5.1 声道的无损音轨会超，超了就重新编码。 */
     private const val LOSSLESS_AUDIO_BITRATE = 25_000_000
+
+    /** 视频原样转发时，码率上限在原文件之上给音频留的：外挂音轨不算在原文件里，无损的有几 Mbps。 */
+    private const val AUDIO_ROOM = 5_000_000
 }
 
 /** 直接播放时出错的是视频还是音频；都不是时是读文件出错。 */

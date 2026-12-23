@@ -8,6 +8,8 @@ data class VersionSupport(
     val reencodes: Boolean,
     /** 是 HDR 视频，但电视显示不了 HDR：画面要转成 SDR，或者发灰。 */
     val losesHdr: Boolean,
+    /** 设备硬解不了，要用 FFmpeg 软解。 */
+    val software: Boolean = false,
 )
 
 /** 分辨率档位（行数）：按宽度判断，宽银幕（比如 3840×1600）也算 2160。不知道大小时为 null。 */

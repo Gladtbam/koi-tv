@@ -54,6 +54,9 @@ internal object DataModule {
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
 
     @Provides
+    fun recentBandwidth(estimator: BandwidthEstimator): RecentBandwidth = estimator
+
+    @Provides
     internal fun signOut(signOut: DefaultSignOut): SignOut = signOut
 
     @Provides

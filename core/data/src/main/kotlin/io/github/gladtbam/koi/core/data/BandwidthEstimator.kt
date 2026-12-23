@@ -17,6 +17,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** 有效期内量过的到服务器的网速，每秒比特；没量过时为 null，不去量。 */
+fun interface RecentBandwidth {
+    suspend fun recent(session: Session): Long?
+}
+
 /**
  * 量到服务器的网速：用服务器的测速接口下载一段 [TEST_SIZE] 的随机数据，最多下 [DEADLINE_MS]。
  *
@@ -30,7 +35,7 @@ class BandwidthEstimator internal constructor(
     private val probe: BandwidthProbe,
     private val now: () -> Long,
     private val log: (String) -> Unit,
-) {
+) : RecentBandwidth {
 
     @Inject
     constructor(playbackService: PlaybackService) : this(
@@ -54,8 +59,7 @@ class BandwidthEstimator internal constructor(
     private suspend fun measureAndKeep(session: Session): Long? =
         measure(session)?.also { measurements[session.server.baseUrl] = Measurement(it, now()) }
 
-    /** 有效期内量过的网速；没量过时为 null，不去量。 */
-    suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
+    override suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
 
     private fun valid(session: Session): Long? =
         measurements[session.server.baseUrl]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond

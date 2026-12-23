@@ -142,6 +142,9 @@ class DetailViewModel @AssistedInject constructor(
     /** 从手机传来的字幕里上次用的那条的序号；用的是片子自己的字幕时为 null。 */
     private var localSubtitleIndex: Int? = null
 
+    /** 用户在这一页自己选过版本。 */
+    private var versionPicked = false
+
     private fun preferences(): List<TrackPreference> = listOfNotNull(trackPreference)
 
     init {
@@ -159,13 +162,8 @@ class DetailViewModel @AssistedInject constructor(
     fun selectVersion(index: Int) {
         val detail = (_uiState.value as? DetailUiState.Playable)?.detail ?: return
         val version = detail.versions.getOrNull(index) ?: return
-        updatePlayable { state ->
-            state.copy(
-                versionIndex = index,
-                audioIndex = version.preferredAudio(preferences(), languages),
-                subtitleIndex = localSubtitleIndex ?: version.preferredSubtitle(preferences(), languages),
-            )
-        }
+        versionPicked = true
+        updatePlayable { it.withVersion(it.detail, version) }
         applicationScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             versionChooser.remember(session, detail, version)
@@ -372,10 +370,20 @@ class DetailViewModel @AssistedInject constructor(
                         audioIndex = version?.preferredAudio(preferences(), languages),
                         subtitleIndex = localIndex ?: version?.preferredSubtitle(preferences(), languages),
                     )
-                    playbackPrefetch.itemShown(session, detail)
+                    chooseVersionAfter(playbackPrefetch.itemShown(session, detail), session, detail)
                 }
             }
             currentItem()?.let { loadRelated(session, it) }
+        }
+    }
+
+    /** 网速量好后重新挑一次版本：不够播 4K 时换成能直接播放的 1080p。用户已经自己选了就不动。 */
+    private fun chooseVersionAfter(measuring: Job, session: Session, detail: ItemDetail) {
+        if (detail.versions.size <= 1) return
+        viewModelScope.launch {
+            measuring.join()
+            val chosen = versionChooser.choose(session, detail)
+            if (!versionPicked) updatePlayable { if (it.version?.id == chosen?.id) it else it.withVersion(it.detail, chosen) }
         }
     }
 
@@ -510,14 +518,16 @@ class DetailViewModel @AssistedInject constructor(
     /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择，不在了就换成 [chosen]。 */
     private fun DetailUiState.Playable.withDetail(detail: ItemDetail, chosen: MediaVersion?): DetailUiState.Playable {
         val index = detail.versions.indexOfFirst { it.id == version?.id }
-        if (index >= 0) return copy(detail = detail, versionIndex = index)
-        return copy(
-            detail = detail,
-            versionIndex = detail.versions.indexOf(chosen).coerceAtLeast(0),
-            audioIndex = chosen?.preferredAudio(preferences(), languages),
-            subtitleIndex = localSubtitleIndex ?: chosen?.preferredSubtitle(preferences(), languages),
-        )
+        return if (index >= 0) copy(detail = detail, versionIndex = index) else withVersion(detail, chosen)
     }
+
+    /** 换成 [detail] 里的 [version]，音轨和字幕也跟着重新选。 */
+    private fun DetailUiState.Playable.withVersion(detail: ItemDetail, version: MediaVersion?) = copy(
+        detail = detail,
+        versionIndex = detail.versions.indexOfFirst { it.id == version?.id }.coerceAtLeast(0),
+        audioIndex = version?.preferredAudio(preferences(), languages),
+        subtitleIndex = localSubtitleIndex ?: version?.preferredSubtitle(preferences(), languages),
+    )
 
     private suspend fun loadSeries(session: Session, detail: ItemDetail, preferredSeasonId: String?) {
         // 剧集页的主按钮会播放某一集：先量好网速

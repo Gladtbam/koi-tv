@@ -193,6 +193,25 @@ class DirectPlayCheckTest {
     }
 
     @Test
+    fun `视频原样转发时上限容得下原文件，要重新编码时不提高`() {
+        val remux = version(bitrate = 28_000_000, width = 3840, height = 2160, audio = listOf(audio(1, "ac3", external = true)))
+        val copy = DirectPlayCheck.transcodeRequest(remux, 1, support)
+        assertEquals(33_000_000, copy.maxBitrate)
+        assertEquals(3840, copy.maxWidth)
+        assertEquals(2160, copy.maxHeight)
+
+        val failed = DirectPlayCheck.transcodeRequest(remux, 1, support, failedVideo = true)
+        assertEquals(20_000_000, failed.maxBitrate)
+        assertEquals(1920, failed.maxWidth)
+        val limited = DirectPlayCheck.transcodeRequest(remux, 1, support, quality = StreamQuality.P1080_20M)
+        assertEquals(20_000_000, limited.maxBitrate)
+        assertEquals(1920, limited.maxWidth)
+        // 没超过选的画质，只是换容器
+        val small = DirectPlayCheck.transcodeRequest(version(bitrate = 9_800_000), 1, support, quality = StreamQuality.P1080_10M)
+        assertEquals(14_800_000, small.maxBitrate)
+    }
+
+    @Test
     fun `外挂音轨设备能解时原样转发，限了画质时无损的照样转成有损的`() {
         // DTS 不在转码目标里，只有允许原样转发时才会出现在列表里
         val dts = version(audio = listOf(audio(1, "dts", channels = 6, external = true)))

@@ -151,6 +151,7 @@ class KoiPlayerFactory(
             direct = directPlayReason(version, audioIndex, quality, options) == null,
             reencodes = reencodesVideo(version, quality = quality, options = options),
             losesHdr = version.video?.dynamicRange?.isHdr == true && !showsHdr,
+            software = options.decoding == VideoDecoding.SOFTWARE || version.video?.let(decoderSupport::decodeBy) == DecoderKind.FFMPEG,
         )
     }
 
