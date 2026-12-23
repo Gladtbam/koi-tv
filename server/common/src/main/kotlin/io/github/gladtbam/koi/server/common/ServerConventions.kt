@@ -81,19 +81,19 @@ fun withDefaultPort(address: String): List<String> {
 }
 
 /**
- * 同时检查几个候选地址，见 [ServerAuthenticator.checkAddress]。[serverIdAt] 不带令牌，返回那里的服务器的 ID。
+ * 同时检查几个候选地址，见 [ServerAuthenticator.checkAddress]。[serverAt] 不带令牌，返回那里的是哪台服务器。
  * 有一个是要找的就行；都不是时，只要有一个有别的回应就算是别的服务器。
  */
 suspend fun checkCandidates(
     serverId: String,
     candidates: List<String>,
-    serverIdAt: suspend (address: String) -> ServerResult<String?>,
+    serverAt: suspend (address: String) -> ServerResult<ServerAt>,
 ): AddressCheck = coroutineScope {
     val checks = candidates.map { address ->
         async {
-            when (val result = serverIdAt(address)) {
+            when (val result = serverAt(address)) {
                 is ServerResult.Success ->
-                    if (result.value == serverId) AddressCheck.Found(address) else AddressCheck.OtherServer
+                    if (result.value.id == serverId) AddressCheck.Found(result.value.address) else AddressCheck.OtherServer
                 is ServerResult.Failure ->
                     if (result.error in NOTHING_SENT) AddressCheck.NoAnswer else AddressCheck.OtherServer
             }
@@ -109,5 +109,8 @@ suspend fun checkCandidates(
     }
     if (AddressCheck.OtherServer in results) AddressCheck.OtherServer else AddressCheck.NoAnswer
 }
+
+/** 某个地址上的服务器。[address] 是以后该用的地址，被转到别处时和请求的不同。 */
+class ServerAt(val id: String?, val address: String)
 
 private val NOTHING_SENT = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)

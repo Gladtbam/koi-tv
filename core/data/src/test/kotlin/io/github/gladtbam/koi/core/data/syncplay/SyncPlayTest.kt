@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.readySession
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerClockReading
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -61,7 +62,11 @@ class SyncPlayTest {
         var clockGate: CompletableDeferred<Unit>? = null
         var eventsSubscribed = false
 
-        override suspend fun access(session: Session) = ServerResult.Success(access)
+        /** 问权限时先按顺序返回这些错误。 */
+        val accessFailures = ArrayDeque<ServerError>()
+
+        override suspend fun access(session: Session): ServerResult<SyncPlayAccess> =
+            accessFailures.removeFirstOrNull()?.let { ServerResult.Failure(it) } ?: ServerResult.Success(access)
 
         override suspend fun groups(session: Session) = ServerResult.Success(emptyList<SyncPlayGroup>())
 
@@ -135,6 +140,17 @@ class SyncPlayTest {
 
         assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
         assertEquals(listOf("leave"), service.requests)
+        assertTrue(service.eventsSubscribed)
+    }
+
+    @Test
+    fun `问权限时断了网，过一会儿再问，不把入口一直藏着`() = runTest {
+        service.accessFailures += listOf(ServerError.UNREACHABLE, ServerError.UNREACHABLE)
+        val syncPlay = connected()
+        assertEquals(SyncPlayAccess.NONE, syncPlay.access.value)
+
+        advanceTimeBy(SyncPlay.ACCESS_RETRY_MIN_MS * 3 + 1)
+        assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
         assertTrue(service.eventsSubscribed)
     }
 

@@ -4,13 +4,13 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * 在局域网里收字体。设置里的“导入字体”页显示时启动，离开时停止：在网页上选字体文件或 zip 字体包上传，
@@ -19,7 +19,8 @@ import javax.inject.Inject
 class FontUploadServer internal constructor(
     private val fonts: ImportedFonts,
     tempDir: File,
-) : LanServer("Koi:FontUpload", tempDir) {
+    freeBytes: (File) -> Long = File::getUsableSpace,
+) : LanServer("Koi:FontUpload", tempDir, freeBytes) {
 
     @Inject
     constructor(fonts: ImportedFonts, @ApplicationContext context: Context) :

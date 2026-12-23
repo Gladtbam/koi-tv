@@ -140,7 +140,7 @@ void copyPlane(const uint8_t* src, int srcStride, uint8_t* dst, int dstStride, i
 extern "C" {
 
 JNIEXPORT jlong JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDecoder_nativeCreate(
-        JNIEnv* env, jobject, jstring codecName, jbyteArray extraData, jint threadCount) {
+        JNIEnv* env, jobject, jstring codecName, jbyteArray extraData, jint threadCount, jlong maxPixels) {
     const char* name = env->GetStringUTFChars(codecName, nullptr);
     const AVCodec* codec = avcodec_find_decoder_by_name(name);
     if (codec == nullptr) LOGE("Decoder %s not found", name);
@@ -169,6 +169,8 @@ JNIEXPORT jlong JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoDec
     }
     // 时间戳直接用微秒
     context->pkt_timebase = AVRational{1, 1000000};
+    // 画面比这还大时 FFmpeg 在分配内存之前就报错
+    context->max_pixels = maxPixels;
     // 按帧并行，弱设备上软解 1080p 靠它
     context->thread_count = threadCount;
     context->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;

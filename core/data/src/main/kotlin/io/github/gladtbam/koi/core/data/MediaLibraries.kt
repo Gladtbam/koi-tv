@@ -25,7 +25,7 @@ class MediaLibraries internal constructor(
     constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
-    private val requests = SharedServerRequests<List<MediaLibrary>>(scope, now, CACHE_MS)
+    private val requests = SharedServerRequests<List<MediaLibrary>>(scope, now, { CACHE_MS })
 
     suspend fun get(session: Session): ServerResult<List<MediaLibrary>> =
         requests.get(session) { libraryService.libraries(session) }

@@ -60,7 +60,12 @@ class ServerConventionsTest {
     @Test
     fun `几个候选地址里有要找的服务器就算找到，有别的回应时不当作连不上`() = runBlocking {
         suspend fun check(vararg answers: ServerResult<String?>) =
-            checkCandidates("server-1", answers.indices.map { "http://nas:$it" }) { answers[it.substringAfterLast(':').toInt()] }
+            checkCandidates("server-1", answers.indices.map { "http://nas:$it" }) { address ->
+                when (val answer = answers[address.substringAfterLast(':').toInt()]) {
+                    is ServerResult.Success -> ServerResult.Success(ServerAt(answer.value, address))
+                    is ServerResult.Failure -> answer
+                }
+            }
 
         val unreachable = ServerResult.Failure(ServerError.UNREACHABLE)
         val page = ServerResult.Failure(ServerError.NOT_A_SERVER)
@@ -68,5 +73,8 @@ class ServerConventionsTest {
         assertEquals(AddressCheck.OtherServer, check(unreachable, ServerResult.Success("server-2")))
         assertEquals(AddressCheck.OtherServer, check(page, unreachable))
         assertEquals(AddressCheck.NoAnswer, check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)))
+        // 被转到了 https，以后用转过去的地址
+        val moved = checkCandidates("server-1", listOf("http://nas")) { ServerResult.Success(ServerAt("server-1", "https://nas")) }
+        assertEquals(AddressCheck.Found("https://nas"), moved)
     }
 }

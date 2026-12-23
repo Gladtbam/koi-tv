@@ -82,6 +82,8 @@ COMMON=(
     --disable-swscale
     --enable-swresample
     --disable-symver
+    # 片源可能是坏的或者有意做坏的：栈和内存写越界时马上停下，不接着跑。只有带数组的函数才检查，汇编不受影响
+    --extra-cflags="-fstack-protector-strong -D_FORTIFY_SOURCE=2"
     --nm="$TOOLCHAIN/llvm-nm"
     --ar="$TOOLCHAIN/llvm-ar"
     --ranlib="$TOOLCHAIN/llvm-ranlib"

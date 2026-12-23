@@ -10,11 +10,13 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
 import java.net.URLDecoder
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
 /**
@@ -25,16 +27,27 @@ import java.util.concurrent.Semaphore
  *
  * @param name 线程名，也用在日志里。
  * @param tempDir 收到的文件先放在这里，处理完就删。
+ * @param freeBytes 还能写多少字节。
  */
-abstract class LanServer internal constructor(private val name: String, private val tempDir: File) {
+abstract class LanServer internal constructor(
+    private val name: String,
+    private val tempDir: File,
+    private val freeBytes: (File) -> Long = File::getUsableSpace,
+) {
 
     @Volatile
     private var serverSocket: ServerSocket? = null
     private val connections = Semaphore(MAX_CONNECTIONS)
 
+    /** 正在处理的连接。 */
+    private val openSockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+
+    /** 正在用的端口；没启动时为 null。 */
+    internal val port: Int? get() = serverSocket?.localPort
+
     /** 局域网里打开的地址，每个网络接口一个；没启动或没连上局域网时为空。 */
     fun urls(): List<String> {
-        val port = serverSocket?.localPort ?: return emptyList()
+        val port = port ?: return emptyList()
         return lanAddresses().map { "http://$it:$port" }
     }
 
@@ -48,6 +61,8 @@ abstract class LanServer internal constructor(private val name: String, private 
             ServerSocket(0)
         }
         serverSocket = socket
+        // 上次收到一半应用就被关掉时留下的
+        tempDir.listFiles()?.forEach { it.delete() }
         Thread({ acceptLoop(socket) }, name).apply { isDaemon = true }.start()
         Log.i(TAG, "$name 在端口 ${socket.localPort} 上启动")
     }
@@ -59,6 +74,13 @@ abstract class LanServer internal constructor(private val name: String, private 
         try {
             socket.close()
         } catch (_: IOException) {
+        }
+        // 还没收完的不再收，页面关了以后不能又导入什么；已经收完的照常回应，手机上看得到结果
+        for (open in openSockets) {
+            try {
+                open.shutdownInput()
+            } catch (_: IOException) {
+            }
         }
         Log.i(TAG, "$name 停止")
     }
@@ -73,6 +95,11 @@ abstract class LanServer internal constructor(private val name: String, private 
                 Log.w(TAG, "接收连接出错", e)
                 continue
             }
+            // 端口开在所有网络接口上，宽带给电视分了公网 IPv6 地址时外网也连得上：只理局域网里的
+            if (!isLanPeer(socket.inetAddress)) {
+                closeQuietly(socket)
+                continue
+            }
             if (!connections.tryAcquire()) {
                 try {
                     socket.use { respond(it.getOutputStream(), 503, "text/plain", "busy".toByteArray()) }
@@ -83,7 +110,7 @@ abstract class LanServer internal constructor(private val name: String, private 
             }
             Thread({
                 try {
-                    handle(socket)
+                    handle(socket, server)
                 } finally {
                     connections.release()
                 }
@@ -91,17 +118,30 @@ abstract class LanServer internal constructor(private val name: String, private 
         }
     }
 
-    internal fun handle(socket: Socket) {
+    private fun closeQuietly(socket: Socket) {
+        try {
+            socket.close()
+        } catch (_: IOException) {
+        }
+    }
+
+    private fun handle(socket: Socket, server: ServerSocket) {
+        openSockets += socket
         try {
             socket.use {
                 it.soTimeout = SOCKET_TIMEOUT_MS
-                handle(BufferedInputStream(it.getInputStream()), BufferedOutputStream(it.getOutputStream()))
+                val input = StoppableInputStream(it.getInputStream()) { serverSocket !== server }
+                handle(BufferedInputStream(input), BufferedOutputStream(it.getOutputStream()))
             }
         } catch (e: IOException) {
             Log.w(TAG, "处理请求出错", e)
         } catch (e: RuntimeException) {
             // 局域网里谁都能发请求，请求再怪也不能让 Koi 崩溃
             Log.w(TAG, "处理请求出错", e)
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "处理请求时内存不够", e)
+        } finally {
+            openSockets -= socket
         }
     }
 
@@ -134,7 +174,8 @@ abstract class LanServer internal constructor(private val name: String, private 
         val deadline = System.nanoTime() + DISCARD_NANOS
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
         try {
-            while (System.nanoTime() < deadline && body.read(buffer) >= 0) Unit
+            var read = 0
+            while (read >= 0 && System.nanoTime() < deadline) read = body.read(buffer)
         } catch (_: IOException) {
             // 对方已经断开，或者一直没再发
         }
@@ -144,7 +185,7 @@ abstract class LanServer internal constructor(private val name: String, private 
     internal abstract fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean
 
     /**
-     * 收表单上传的文件，每收完一个调一次 [onFile]（原来的文件名和临时文件，返回后临时文件就删掉）。
+     * 收表单上传的文件，最多 [MAX_PARTS] 个，每收完一个调一次 [onFile]（原来的文件名和临时文件，返回后临时文件就删掉）。
      * 全部收完返回 null，否则返回哪里不对；之前收完的几个已经交给 [onFile] 了。
      */
     internal fun receiveFiles(
@@ -165,8 +206,10 @@ abstract class LanServer internal constructor(private val name: String, private 
         try {
             val reader = MultipartReader(LimitedInputStream(input, length), boundary)
             tempDir.mkdirs()
+            var parts = 0
             while (true) {
                 val headers = reader.nextPart() ?: return null
+                if (++parts > MAX_PARTS) return UploadProblem.TOO_MANY
                 val fileName = headers["content-disposition"]?.let(MultipartReader::fileNameOf)
                 if (fileName == null) {
                     // 普通表单字段，或者没选文件
@@ -175,7 +218,7 @@ abstract class LanServer internal constructor(private val name: String, private 
                 }
                 val temp = File.createTempFile("upload", ".tmp", tempDir)
                 try {
-                    temp.outputStream().use { reader.copyBody(it, maxFileBytes) }
+                    temp.outputStream().use { reader.copyBody(TempOutput(it, reserve = minOf(MIN_FREE_BYTES, maxFileBytes)), maxFileBytes) }
                     onFile(fileName, temp)
                 } finally {
                     temp.delete()
@@ -183,6 +226,9 @@ abstract class LanServer internal constructor(private val name: String, private 
             }
         } catch (_: MultipartReader.TooLargeException) {
             return UploadProblem.TOO_LARGE
+        } catch (e: NoSpaceException) {
+            Log.w(TAG, "存储空间不够", e)
+            return UploadProblem.NO_SPACE
         } catch (e: IOException) {
             Log.w(TAG, "上传中断", e)
             return UploadProblem.INTERRUPTED
@@ -215,9 +261,11 @@ abstract class LanServer internal constructor(private val name: String, private 
         val lines = mutableListOf<String>()
         var total = 0
         val line = ByteArrayOutputStream()
+        // 一个字节一个字节慢慢发的连接会占着名额，别的手机就打不开页面了
+        val deadline = System.nanoTime() + REQUEST_HEADER_NANOS
         while (true) {
             val byte = input.read()
-            if (byte < 0) return null
+            if (byte < 0 || System.nanoTime() > deadline) return null
             total++
             if (total > MAX_REQUEST_HEADER_BYTES) return null
             if (byte == '\n'.code) {
@@ -258,6 +306,40 @@ abstract class LanServer internal constructor(private val name: String, private 
         output.flush()
     }
 
+    /** 存储空间不够，和没收全分开：换一次网络再试也没用。 */
+    private class NoSpaceException(cause: IOException? = null) : IOException("存储空间不够", cause)
+
+    /** 写临时文件，快要把存储空间占满（剩下不到 [reserve] 字节）时停下。 */
+    private inner class TempOutput(private val output: OutputStream, private val reserve: Long) : OutputStream() {
+        private var untilCheck = 0L
+
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (untilCheck <= 0) {
+                if (freeBytes(tempDir) < reserve) throw NoSpaceException()
+                untilCheck = SPACE_CHECK_BYTES
+            }
+            untilCheck -= len
+            try {
+                output.write(b, off, len)
+            } catch (e: IOException) {
+                throw NoSpaceException(e)
+            }
+        }
+    }
+
+    /** [stopped] 以后不再读：读到一半的也当作断开。 */
+    private class StoppableInputStream(input: InputStream, private val stopped: () -> Boolean) : FilterInputStream(input) {
+        override fun read(): Int = super.read().also { checkOpen() }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { checkOpen() }
+
+        private fun checkOpen() {
+            if (stopped()) throw IOException("页面已经关闭")
+        }
+    }
+
     /** 最多读 [remaining] 字节，之后当作结尾，不会读到下一个请求。 */
     private class LimitedInputStream(input: InputStream, private var remaining: Long) : FilterInputStream(input) {
         override fun read(): Int {
@@ -275,27 +357,43 @@ abstract class LanServer internal constructor(private val name: String, private 
         }
     }
 
-    private companion object {
-        const val TAG = "LanServer"
+    internal companion object {
+        private const val TAG = "LanServer"
 
         /** 好记一些的端口，被占用时随便用一个。 */
         const val PREFERRED_PORT = 8790
         const val MAX_CONNECTIONS = 4
         const val SOCKET_TIMEOUT_MS = 30_000
         const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
+        const val REQUEST_HEADER_NANOS = 15_000_000_000L
         const val DISCARD_NANOS = 20_000_000_000L
         const val MAX_FIELD_BYTES = 64L * 1024
         const val MAX_FORM_BYTES = 16L * 1024
+        const val MAX_PARTS = 500
+
+        /** 收文件时至少给系统留这么多空间，每写 [SPACE_CHECK_BYTES] 看一次。 */
+        const val MIN_FREE_BYTES = 50L * 1024 * 1024
+        const val SPACE_CHECK_BYTES = 4L * 1024 * 1024
 
         val STATUS_TEXT = mapOf(
             200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",
-            413 to "Payload Too Large", 503 to "Service Unavailable",
+            413 to "Payload Too Large", 503 to "Service Unavailable", 507 to "Insufficient Storage",
         )
 
         /** IPv4，或者方括号里的 IPv6；后面可以有端口。 */
         val IP_HOST = Regex("""(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:.]+])(:\d+)?""")
 
         fun isIpHost(host: String): Boolean = IP_HOST.matches(host)
+
+        /**
+         * 对方是不是在局域网里（或者 Tailscale 这类组网里）：私有的 IPv4 地址、运营商和组网用的 100.64.0.0/10、
+         * IPv6 的链路本地地址和 fc00::/7。网页上给的只有 IPv4 地址，局域网里的手机不会用公网 IPv6 来连。
+         */
+        internal fun isLanPeer(address: InetAddress): Boolean {
+            if (address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress) return true
+            val bytes = address.address.map { it.toInt() and 0xFF }
+            return if (bytes.size == 4) bytes[0] == 100 && bytes[1] in 64..127 else bytes[0] and 0xFE == 0xFC
+        }
 
         /** 局域网的 IPv4 地址（10.x、172.16–31.x、192.168.x）。 */
         fun lanAddresses(): List<String> =

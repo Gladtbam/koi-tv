@@ -45,7 +45,7 @@ class GitHubUpdates internal constructor(
     private val verify: (File) -> UpdateError?,
     /** 交给系统安装，返回安装会话的编号。 */
     private val install: (File) -> Int,
-    /** 作废之前交给系统、还没有结果的安装会话。 */
+    /** 作废之前交给系统、已经不会再有结果的安装会话。 */
     private val abandonSessions: () -> Unit,
     private val now: () -> Long,
     private val log: (String, Throwable?) -> Unit,
@@ -66,7 +66,7 @@ class GitHubUpdates internal constructor(
         ImportedFonts.allocatableBytes(context),
         { ApkVerifier.verify(context, it) },
         { ApkInstaller.install(context, it) },
-        { ApkInstaller.abandonSessions(context) },
+        { ApkInstaller.abandonSessions(context, keepRecent = true) },
         System::currentTimeMillis,
         { message, error -> Log.w(TAG, message, error) },
     )
@@ -106,7 +106,7 @@ class GitHubUpdates internal constructor(
     private var installSession: Int? = null
 
     init {
-        // 上次下载的安装包和交给系统的会话：安装成功时这个进程已经是新版本，没成功的也不会再有结果
+        // 上次下载的安装包和交给系统的会话：安装成功时这个进程已经是新版本，放了很久还没结果的也不会再有
         scope.launch(io) {
             clearDownloads()
             try {
@@ -236,7 +236,7 @@ class GitHubUpdates internal constructor(
                 }
                 currentCoroutineContext().ensureActive()
                 // 连不上不算检查过：电视刚开机网络还没好时，下次打开再查，不用等一天
-                if (status != UpdateStatus.Failed(UpdateError.NETWORK)) prefs.lastCheckAt = now()
+                if (status !is UpdateStatus.Failed || status.error !in TRY_AGAIN) prefs.lastCheckAt = now()
                 _status.value = status
                 if (auto && status is UpdateStatus.Available && status.update.key != prefs.skipped) {
                     _prompt.value = status.update
@@ -249,7 +249,9 @@ class GitHubUpdates internal constructor(
         val api = checkNotNull(target.apiBase)
         val checkedAt = now()
         return if (test) {
-            val body = http.getText("$api/releases/tags/$TEST_RELEASE_TAG") ?: return UpdateStatus.UpToDate(checkedAt)
+            val body = http.getText("$api/releases/tags/$TEST_RELEASE_TAG")
+                // CI 换安装包时会先删掉旧的，这一小会儿查不到，不算没有新版本
+                ?: return UpdateStatus.Failed(UpdateError.TEST_UNAVAILABLE)
             val release = GitHubJson.decodeFromString(GitHubRelease.serializer(), body)
             val candidate = testCandidate(release, target)
             if (candidate is Candidate.Found && !isAhead(api, target.ref, checkNotNull(candidate.commit))) {
@@ -357,6 +359,8 @@ class GitHubUpdates internal constructor(
         /** 自动检查的间隔：每天最多一次。 */
         const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
 
+        /** 这些不算检查过，下次打开 Koi 再查。 */
+        private val TRY_AGAIN = setOf(UpdateError.NETWORK, UpdateError.TEST_UNAVAILABLE)
 
         /** 下载并安装后至少还要留这么多空间。 */
         private const val RESERVE_BYTES = 50L * 1024 * 1024

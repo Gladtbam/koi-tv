@@ -363,6 +363,7 @@
     <string name="update_retry">重试</string>
     <string name="update_failed">更新失败：%1$s</string>
     <string name="update_error_network">无法连接 GitHub，或下载中断</string>
+    <string name="update_error_test_unavailable">测试版正在更新，请稍后重试</string>
     <string name="update_error_no_apk">这个版本没有适合这台设备的安装包</string>
     <string name="update_error_no_checksum">发布中没有用于核对安装包的校验值</string>
     <string name="update_error_checksum">下载的文件与校验值不符</string>

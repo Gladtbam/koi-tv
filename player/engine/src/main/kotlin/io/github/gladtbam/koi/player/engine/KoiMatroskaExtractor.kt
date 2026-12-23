@@ -115,9 +115,8 @@ internal class KoiMatroskaExtractor(
             super.binaryElement(id, contentSize, input)
             return
         }
-        val data = ByteArray(contentSize)
-        input.readFully(data, 0, contentSize)
-        attachmentData = data
+        attachmentData = if (isWantedAttachment(contentSize)) readAttachment(contentSize, input) else null
+        if (attachmentData == null) input.skipFully(contentSize)
     }
 
     override fun endMasterElement(id: Int) {
@@ -171,19 +170,38 @@ internal class KoiMatroskaExtractor(
         }
     }
 
+    /** 封面图、说明文件这些不用读进内存。名字和类型一般写在内容前面；写在后面时先读进来再看。 */
+    private fun isWantedAttachment(size: Int): Boolean {
+        if (size > SubtitleFontLoader.MAX_FONT_BYTES) return false
+        val name = attachmentName ?: return true
+        val mime = attachmentMime ?: return true
+        return isFont(name, mime)
+    }
+
+    private fun readAttachment(size: Int, input: ExtractorInput): ByteArray? {
+        val data = try {
+            ByteArray(size)
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "Not enough memory for a $size byte attachment, skipped", e)
+            return null
+        }
+        input.readFully(data, 0, size)
+        return data
+    }
+
     /** 按 Matroska 规范认字体，和 libass-android 一样：看 MIME 类型，泛泛的二进制类型再看扩展名。 */
+    private fun isFont(name: String, mime: String): Boolean = mime in fontMimeTypes ||
+        (mime == "application/octet-stream" && fontExtensions.any { name.lowercase().endsWith(it) })
+
     private fun addAttachmentIfFont() {
         val name = attachmentName
         val mime = attachmentMime
         val data = attachmentData
         clearAttachment()
         if (name == null || mime == null || data == null) {
-            Log.w(TAG, "Attachment without a name, MIME type or data, skipped")
             return
         }
-        val isFont = mime in fontMimeTypes ||
-            (mime == "application/octet-stream" && fontExtensions.any { name.lowercase().endsWith(it) })
-        if (isFont) fonts.add(name, data)
+        if (isFont(name, mime)) fonts.add(name, data)
     }
 
     private fun clearAttachment() {

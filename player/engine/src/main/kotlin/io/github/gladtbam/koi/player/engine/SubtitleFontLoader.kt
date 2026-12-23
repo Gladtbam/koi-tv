@@ -2,10 +2,12 @@ package io.github.gladtbam.koi.player.engine
 
 import android.net.Uri
 import android.util.Log
+import androidx.media3.common.C
+import androidx.media3.common.DataReader
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSourceUtil
 import androidx.media3.datasource.DataSpec
 import io.github.gladtbam.koi.core.model.FontAttachment
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -28,7 +30,7 @@ internal class SubtitleFontLoader(
     private val fonts: List<FontAttachment>,
     private val carried: List<LoadedFont>,
     private val playbackFonts: PlaybackFonts,
-    /** 下载一个字体，在下载线程上调用；失败时抛出 [IOException]。 */
+    /** 下载一个字体，在下载线程上调用；失败或者太大时抛出 [IOException]。 */
     private val download: (url: String) -> ByteArray,
 ) {
     private val loaded = CountDownLatch(1)
@@ -107,9 +109,8 @@ internal class SubtitleFontLoader(
         } catch (e: IOException) {
             Log.w(TAG, "字体 ${font.fileName} 下载失败", e)
             return
-        }
-        if (bytes.size > MAX_FONT_BYTES) {
-            Log.w(TAG, "字体 ${font.fileName} 有 ${bytes.size} 字节，太大，跳过")
+        } catch (e: OutOfMemoryError) {
+            Log.w(TAG, "内存放不下字体 ${font.fileName}，跳过", e)
             return
         }
         if (!cancelled) receive(font.fileName ?: "font-$index", bytes)
@@ -124,14 +125,27 @@ internal class SubtitleFontLoader(
         const val MAX_PARALLEL_DOWNLOADS = 3
 
         /** 完整的中日韩字体也就二三十 MB，再大多半不是字体。 */
-        private const val MAX_FONT_BYTES = 64 * 1024 * 1024
+        internal const val MAX_FONT_BYTES = 64 * 1024 * 1024
+
+        /** 读到结尾；超过 [limit] 字节时抛出 [IOException]，不接着往内存里放。服务器不一定给长度。 */
+        internal fun readAtMost(input: DataReader, limit: Int): ByteArray {
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer, 0, buffer.size)
+                if (read == C.RESULT_END_OF_INPUT) return output.toByteArray()
+                output.write(buffer, 0, read)
+                if (output.size() > limit) throw IOException("超过 $limit 字节，太大")
+            }
+        }
 
         /** 用 [dataSourceFactory] 下载，请求时带上它的请求头（登录令牌）。 */
         fun downloader(dataSourceFactory: DataSource.Factory): (String) -> ByteArray = { url ->
             val dataSource = dataSourceFactory.createDataSource()
             try {
-                dataSource.open(DataSpec(Uri.parse(url)))
-                DataSourceUtil.readToEnd(dataSource)
+                val length = dataSource.open(DataSpec(Uri.parse(url)))
+                if (length > MAX_FONT_BYTES) throw IOException("$length 字节，太大")
+                readAtMost(dataSource, MAX_FONT_BYTES)
             } finally {
                 try {
                     dataSource.close()

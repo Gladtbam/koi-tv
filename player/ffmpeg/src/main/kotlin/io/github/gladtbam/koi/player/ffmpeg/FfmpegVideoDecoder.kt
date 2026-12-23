@@ -82,6 +82,9 @@ internal class FfmpegVideoDecoder(
     private var inputEnded = false
     private var outputEnded = false
 
+    /** 连着多少包是坏的、一帧也没解出来。 */
+    private var invalidInARow = 0
+
     @Volatile
     var outputMode = C.VIDEO_OUTPUT_MODE_NONE
 
@@ -104,7 +107,7 @@ internal class FfmpegVideoDecoder(
         // FFmpeg 的解码线程从创建它的线程继承优先级，所以在这个线程上创建，不用播放线程的（那是音频级的高优先级）
         thread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
-            nativeContext = nativeCreate(codecName, extraData, threadCount)
+            nativeContext = nativeCreate(codecName, extraData, threadCount, MAX_PIXELS)
             created.countDown()
             if (nativeContext != 0L) decodeLoop()
         }, "KoiFfmpegVideo")
@@ -199,10 +202,19 @@ internal class FfmpegVideoDecoder(
         try {
             var running = true
             while (running) running = step()
+        } catch (e: OutOfMemoryError) {
+            // 容器写的是 1080p，解出来却大得多：报错，由播放器换别的办法，不能让应用崩溃
+            fail("Out of memory decoding $codecName", e)
         } finally {
             nativeRelease(nativeContext)
             nativeContext = 0L
         }
+    }
+
+    private fun fail(message: String, cause: Throwable? = null) {
+        lock.withLock { if (exception == null) exception = FfmpegVideoDecoderException(message, cause) }
+        // 播放器下次来取帧时就会看到错误
+        notifyCallback { it.onOutputBufferAvailable() }
     }
 
     private fun canReceive() = mayHaveFrame && !outputEnded && availableOutputs.isNotEmpty()
@@ -229,6 +241,7 @@ internal class FfmpegVideoDecoder(
                     sendBlocked = false
                     inputEnded = false
                     outputEnded = false
+                    invalidInARow = 0
                 }
                 canReceive() -> output = availableOutputs.removeFirst()
                 else -> {
@@ -254,9 +267,14 @@ internal class FfmpegVideoDecoder(
         val result = if (input.isEndOfStream) {
             nativeSendEndOfStream(nativeContext)
         } else {
-            val data = checkNotNull(input.data)
-            timestamps.onInput(input.timeUs)
-            nativeSendPacket(nativeContext, data, data.limit(), input.timeUs, input.isKeyFrame, timestamps.decodeOrder)
+            val data = input.data
+            if (data == null || data.limit() == 0) {
+                // 空包对 FFmpeg 来说是“送完了”，会报错；当成坏包跳过
+                RESULT_INVALID_DATA
+            } else {
+                timestamps.onInput(input.timeUs)
+                nativeSendPacket(nativeContext, data, data.limit(), input.timeUs, input.isKeyFrame, timestamps.decodeOrder)
+            }
         }
         var inputReleased = true
         lock.withLock {
@@ -281,6 +299,7 @@ internal class FfmpegVideoDecoder(
                     // 坏包跳过，按少出一帧算，播放器那边的计数才对得上
                     skippedOutputCount++
                     availableInputs.addLast(input)
+                    onInvalidDataLocked()
                 }
                 else -> {
                     exception = FfmpegVideoDecoderException("Failed to decode $codecName ($result)")
@@ -311,6 +330,7 @@ internal class FfmpegVideoDecoder(
             when (result) {
                 RESULT_OK -> {
                     sendBlocked = false
+                    invalidInARow = 0
                     if (skip) {
                         skippedOutputCount++
                         output.clear()
@@ -340,6 +360,7 @@ internal class FfmpegVideoDecoder(
                     skippedOutputCount++
                     output.clear()
                     availableOutputs.addLast(output)
+                    onInvalidDataLocked()
                 }
                 RESULT_UNSUPPORTED_FORMAT -> {
                     exception = FfmpegVideoDecoderException("Unsupported pixel format from $codecName")
@@ -352,6 +373,13 @@ internal class FfmpegVideoDecoder(
             }
         }
         if (queued) notifyCallback { it.onOutputBufferAvailable() }
+    }
+
+    /** 一直解不出一帧（比如画面大得超过 [MAX_PIXELS]，FFmpeg 不肯解）就不再等下去。 */
+    private fun onInvalidDataLocked() {
+        if (++invalidInARow >= MAX_INVALID_IN_A_ROW && exception == null) {
+            exception = FfmpegVideoDecoderException("No frame decoded from $invalidInARow packets of $codecName")
+        }
     }
 
     /** 把刚取出的帧转成 8 位 YUV 写进 [output]。 */
@@ -396,7 +424,7 @@ internal class FfmpegVideoDecoder(
         if (callback != null && executor != null) executor.execute { action(callback) }
     }
 
-    private external fun nativeCreate(codecName: String, extraData: ByteArray?, threadCount: Int): Long
+    private external fun nativeCreate(codecName: String, extraData: ByteArray?, threadCount: Int, maxPixels: Long): Long
 
     private external fun nativeSendPacket(
         context: Long,
@@ -436,6 +464,15 @@ internal class FfmpegVideoDecoder(
         private const val INFO_SAR_DEN = 6
         private const val INFO_REORDER_DELAY = 7
         private const val INFO_SIZE = 8
+
+        /**
+         * 比 4K 还大的画面不解：软解只用在 1080p 以下的片子上，但那是按容器写的大小判断的，写错或故意写错时
+         * FFmpeg 会按实际大小占内存，一个 8K 的片子就要上 GB，系统会直接关掉 Koi。
+         */
+        private const val MAX_PIXELS = 4096L * 2304
+
+        /** 播放器从关键帧开始送，好的片子不会连着这么多包都解不出来。 */
+        private const val MAX_INVALID_IN_A_ROW = 240
 
         // 送完的包 FFmpeg 会自己复制，输入缓冲区很快就还回来，不用多
         private const val INPUT_BUFFER_COUNT = 8

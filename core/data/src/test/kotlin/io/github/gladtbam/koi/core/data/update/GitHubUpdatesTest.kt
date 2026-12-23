@@ -361,4 +361,15 @@ class GitHubUpdatesTest {
         updates.cancelDownload()
         assertEquals(UpdateDownload.None, updates.download.value)
     }
+
+    @Test
+    fun `测试版正在换新时查不到，不算检查过，下次打开再查`() = runTest {
+        val prefs = FakePrefs()
+        val updates = updates(this, FakeHttp(), prefs, commit = "fedcba9")
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.TEST_UNAVAILABLE), updates.status.value)
+        assertEquals(0L, prefs.lastCheckAt)
+    }
+
 }

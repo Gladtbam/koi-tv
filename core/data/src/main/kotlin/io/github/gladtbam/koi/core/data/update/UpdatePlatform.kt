@@ -217,13 +217,23 @@ internal object ApkVerifier {
  * 第一次安装时，系统会先要求允许 Koi 安装应用。
  */
 internal object ApkInstaller {
+    private const val WAITING_MS = 60L * 60 * 1000
+
     /**
      * 作废之前交给系统、还没有结果的会话。用户关掉系统的安装界面（比如在“不允许安装未知应用”的提示上
      * 按了取消）时系统不会结束会话，里面暂存的安装包会占着几十 MB 空间，等系统几天后才清理。
+     *
+     * [keepRecent] 为 true 时留下最近一小时里的：Android 11 起，用户在安装界面上允许 Koi 安装应用时系统会
+     * 关掉 Koi，这时重新打开的 Koi 不能把还等着用户按“安装”的那一个作废，不然按了没反应。
      */
-    fun abandonSessions(context: Context) {
+    fun abandonSessions(context: Context, keepRecent: Boolean = false) {
         val installer = context.packageManager.packageInstaller
         for (stale in installer.mySessions) {
+            if (keepRecent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                System.currentTimeMillis() - stale.createdMillis in 0 until WAITING_MS
+            ) {
+                continue
+            }
             try {
                 installer.abandonSession(stale.sessionId)
             } catch (_: SecurityException) {

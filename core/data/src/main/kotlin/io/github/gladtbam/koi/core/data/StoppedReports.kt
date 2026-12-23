@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,7 +148,7 @@ internal class DefaultStoppedReports(
     private suspend fun catchUp(session: Session, stop: StoredStop): ServerError? {
         val result = when (val last = playbackService.lastPlayed(session, stop.itemId)) {
             is ServerResult.Failure -> last
-            is ServerResult.Success -> if ((last.value?.toEpochMilli() ?: 0) > stop.movedAtMillis) {
+            is ServerResult.Success -> if (last.value?.isAfter(Instant.ofEpochMilli(stop.movedAtMillis)) == true) {
                 log("服务器上有更新的观看进度，不补报")
                 ServerResult.Success(Unit)
             } else {

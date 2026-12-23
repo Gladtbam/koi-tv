@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.core.data.fonts
 
+import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.Socket
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -156,4 +161,77 @@ class FontUploadServerTest {
         )
         assertTrue(response.startsWith("HTTP/1.1 400"))
     }
+
+    @Test
+    fun `存储空间不够时说明原因，不是“上传中断”`() {
+        val full = FontUploadServer(store, File(folder.root, "upload")) { 1024 }
+        val boundary = "b"
+        val body = "--$boundary\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\nabc\r\n--$boundary--\r\n"
+        val out = ByteArrayOutputStream()
+        full.handle(
+            ByteArrayInputStream(
+                (
+                    "POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
+                        "Accept-Language: zh-CN\r\nContent-Length: ${body.length}\r\n\r\n$body"
+                    ).toByteArray(),
+            ),
+            out,
+        )
+        val response = out.toString(Charsets.UTF_8.name())
+        assertTrue(response.startsWith("HTTP/1.1 507"))
+        assertTrue(response.contains("电视存储空间不足"))
+    }
+
+    @Test
+    fun `一次传得太多时停下`() {
+        val files = List(LanServer.MAX_PARTS + 1) { "$it.txt" to ByteArray(0) }
+        assertTrue(post("/upload", files, acceptLanguage = "zh-CN").contains("一次最多上传 500 个文件"))
+    }
+
+    @Test
+    fun `只理局域网里的设备`() {
+        fun lan(address: String) = LanServer.isLanPeer(InetAddress.getByName(address))
+        for (address in listOf("192.168.1.20", "10.0.0.5", "172.20.1.1", "127.0.0.1", "169.254.3.4", "100.101.1.2", "fe80::1", "fd00::1", "::1")) {
+            assertTrue(address, lan(address))
+        }
+        for (address in listOf("8.8.8.8", "100.128.0.1", "2408:8207::1", "2001:db8::1")) assertFalse(address, lan(address))
+    }
+
+    @Test
+    fun `页面关掉后不再收，没收完的不算数`() {
+        File(folder.root, "upload").mkdirs()
+        val leftover = File(folder.root, "upload/upload1.tmp").apply { writeText("上次留下的") }
+        server.start()
+        try {
+            assertFalse(leftover.exists())
+            Socket("127.0.0.1", checkNotNull(server.port)).use { socket ->
+                socket.soTimeout = 5_000
+                val font = testFont("A")
+                val body = "--b\r\nContent-Disposition: form-data; name=\"fonts\"; filename=\"a.ttf\"\r\n\r\n".toByteArray() + font + "\r\n--b--\r\n".toByteArray()
+                val head = "POST /upload HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: ${body.size}\r\n\r\n"
+                socket.getOutputStream().run {
+                    write(head.toByteArray())
+                    write(body, 0, body.size / 2)
+                    flush()
+                }
+                Thread.sleep(200)
+                server.stop()
+                try {
+                    socket.getOutputStream().write(body, body.size / 2, body.size - body.size / 2)
+                } catch (_: IOException) {
+                    // 已经断开
+                }
+                val response = try {
+                    socket.getInputStream().readBytes().decodeToString()
+                } catch (_: IOException) {
+                    ""
+                }
+                assertFalse(response.startsWith("HTTP/1.1 200"))
+            }
+        } finally {
+            server.stop()
+        }
+        assertEquals(null, store.fonts.value)
+    }
+
 }

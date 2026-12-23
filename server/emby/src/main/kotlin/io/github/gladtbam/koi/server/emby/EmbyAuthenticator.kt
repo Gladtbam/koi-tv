@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.checkCandidates
 import java.io.IOException
 import java.net.DatagramPacket
@@ -98,21 +99,22 @@ internal class EmbyAuthenticator @Inject constructor(
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
         checkCandidates(server.id, embyCandidates(address)) { candidate ->
             when (val result = probe(candidate)) {
-                is ServerResult.Success -> ServerResult.Success(result.value.id)
+                is ServerResult.Success -> ServerResult.Success(ServerAt(result.value.id, result.value.baseUrl.takeIf { sameHost(it, candidate) } ?: candidate))
                 is ServerResult.Failure -> result
             }
         }
     }
 
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
-        val body = http.get(baseUrl, "/System/Info/Public", token = null)
+        val (finalUrl, body) = http.getFollowing(baseUrl, INFO_PATH)
         val info = try {
             EmbyJson.decodeFromString<PublicSystemInfoDto>(body)
         } catch (_: IllegalArgumentException) {
             // 地址上是网页或别的服务
             return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
         }
-        checkServerInfo(info, baseUrl)
+        // 从 http:// 转到 https:// 这类：以后直接用转过去的地址，不然密码和令牌每次都先用明文发一遍
+        checkServerInfo(info, redirectedBase(baseUrl, finalUrl, INFO_PATH))
     }
 
     override suspend fun authenticateByName(
@@ -160,6 +162,7 @@ internal class EmbyAuthenticator @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyAuthenticator"
+        const val INFO_PATH = "/System/Info/Public"
         const val DISCOVERY_MESSAGE = "who is EmbyServer?"
         const val DISCOVERY_PORT = 7359
         const val LIMITED_BROADCAST = "255.255.255.255"
@@ -175,6 +178,16 @@ internal class EmbyAuthenticator @Inject constructor(
 private val MIN_VERSION = listOf(4, 8)
 
 /** 检查公开信息是不是来自 Emby，而且版本够新。Jellyfin 的这个接口带 ProductName，Emby 没有。 */
+/** 检查已经登录过的服务器时，只跟着换协议、端口和路径，不跟着换主机：令牌之后要发到这个地址，而检查时的回应谁都能伪造。 */
+internal fun sameHost(a: String, b: String): Boolean {
+    val host = a.toHttpUrlOrNull()?.host ?: return false
+    return host == b.toHttpUrlOrNull()?.host
+}
+
+/** 请求 [baseUrl] 加 [path] 最后到了 [finalUrl]：没被转走时就是 [baseUrl]，转走了就去掉末尾的 [path]；转到别的页面上时不管。 */
+internal fun redirectedBase(baseUrl: String, finalUrl: String, path: String): String =
+    finalUrl.substringBefore('?').takeIf { it.endsWith(path, ignoreCase = true) }?.dropLast(path.length)?.takeIf { it.isNotEmpty() } ?: baseUrl
+
 internal fun checkServerInfo(info: PublicSystemInfoDto, baseUrl: String): ServerResult<ServerInfo> {
     val id = info.id?.takeIf { it.isNotBlank() }
     val version = info.version?.takeIf { it.isNotBlank() }

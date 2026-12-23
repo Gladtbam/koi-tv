@@ -20,7 +20,8 @@ import kotlinx.coroutines.sync.withPermit
  * 条目在哪些合集里。服务器只能按合集查内容，不能反过来按条目查合集，所以第一次要用时把账号的全部合集
  * 各读一遍建成索引（合集数加一个请求，同时最多发 [CONCURRENCY] 个），用 [CACHE_MS]，换账号时重建。
  *
- * 单个合集读不到（比如刚被删掉）就跳过它；合集列表读不到或者令牌失效时整个失败，不留，下次再建。
+ * 单个合集已经没有了（刚被删掉）就跳过它；这次没读到的（网络断了一下）也先跳过，但索引只用 [PARTIAL_CACHE_MS]，
+ * 过后重建。合集列表读不到或者令牌失效时整个失败，不留，下次再建。
  * 建索引在应用的作用域里进行，打开详情页的那一方离开页面也不会打断，下一页接着用。
  */
 @Singleton
@@ -35,12 +36,15 @@ class CollectionIndex internal constructor(
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
     // 索引可能很大，只留当前账号的
-    private val builds = SharedServerRequests<Map<String, List<CollectionContents>>>(scope, now, CACHE_MS, maxAccounts = 1)
+    private val builds = SharedServerRequests<Index>(scope, now, { if (it.complete) CACHE_MS else PARTIAL_CACHE_MS }, maxAccounts = 1)
+
+    /** [complete] 为 false 时有的合集这次没读到。 */
+    private class Index(val byItem: Map<String, List<CollectionContents>>, val complete: Boolean)
 
     /** 包含 [itemId] 的合集，按合集名称排序；不在任何合集里时为空。 */
     suspend fun collectionsContaining(session: Session, itemId: String): ServerResult<List<CollectionContents>> =
         when (val result = builds.get(session) { index(session) }) {
-            is ServerResult.Success -> ServerResult.Success(result.value[itemId].orEmpty())
+            is ServerResult.Success -> ServerResult.Success(result.value.byItem[itemId].orEmpty())
             is ServerResult.Failure -> result
         }
 
@@ -64,7 +68,7 @@ class CollectionIndex internal constructor(
         return ServerResult.Success(null)
     }
 
-    private suspend fun index(session: Session): ServerResult<Map<String, List<CollectionContents>>> {
+    private suspend fun index(session: Session): ServerResult<Index> {
         val collections = when (val result = libraryService.collections(session)) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> return result
@@ -76,20 +80,25 @@ class CollectionIndex internal constructor(
             }.awaitAll()
         }
         val byItem = HashMap<String, MutableList<CollectionContents>>()
+        var complete = true
         for ((collection, result) in contents) {
             when (result) {
                 is ServerResult.Success -> {
                     val entry = CollectionContents(collection, result.value)
                     result.value.distinct().forEach { id -> byItem.getOrPut(id) { mutableListOf() } += entry }
                 }
-                is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) return result
+                is ServerResult.Failure -> {
+                    if (result.error == ServerError.SESSION_EXPIRED) return result
+                    if (result.error.isTemporary) complete = false
+                }
             }
         }
-        return ServerResult.Success(byItem)
+        return ServerResult.Success(Index(byItem, complete))
     }
 
     internal companion object {
         const val CACHE_MS = 30 * 60 * 1000L
+        const val PARTIAL_CACHE_MS = 2 * 60 * 1000L
         const val CONCURRENCY = 6
 
         /** 合集里也可能放着剧集，往后看这么多个来找下一部电影。 */

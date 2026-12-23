@@ -21,7 +21,8 @@ import kotlinx.coroutines.sync.withLock
 internal class SharedServerRequests<T>(
     private val scope: CoroutineScope,
     private val now: () -> Long,
-    private val cacheMs: Long,
+    /** 读到的内容用多久。 */
+    private val cacheMs: (T) -> Long,
     private val maxAccounts: Int = Int.MAX_VALUE,
 ) {
     private class Request<T>(val token: String, val result: Deferred<ServerResult<T>>) {
@@ -49,7 +50,10 @@ internal class SharedServerRequests<T>(
     private fun Request<T>.usable(): Boolean = when {
         result.isActive -> true
         result.isCancelled -> false
-        else -> result.getCompleted() is ServerResult.Success && now() - finishedAtMillis < cacheMs
+        else -> when (val loaded = result.getCompleted()) {
+            is ServerResult.Success -> now() - finishedAtMillis < cacheMs(loaded.value)
+            is ServerResult.Failure -> false
+        }
     }
 
     private fun start(token: String, load: suspend () -> ServerResult<T>): Request<T> {

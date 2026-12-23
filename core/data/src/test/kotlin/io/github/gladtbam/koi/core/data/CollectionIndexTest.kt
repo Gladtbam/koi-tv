@@ -131,6 +131,20 @@ class CollectionIndexTest {
         assertEquals(3, service.collectionCalls)
     }
 
+    @Test
+    fun `有合集这次没读到时先用着，过一会儿重建`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        service.contents["c2"] = ServerResult.Failure(ServerError.UNREACHABLE)
+        assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m3"))
+
+        service.contents["c2"] = ServerResult.Success(listOf("m2", "m3"))
+        clock += CollectionIndex.PARTIAL_CACHE_MS - 1
+        assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m3"))
+        clock += 1
+        assertEquals(ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))), index.collectionsContaining(koi, "m3"))
+        assertEquals(2, service.collectionCalls)
+    }
+
     private companion object {
         /** 其余方法在这些测试里都用不到，调到了就报错。 */
         fun unused(): MediaLibraryService = Proxy.newProxyInstance(

@@ -24,7 +24,7 @@ class HomeSuggestions internal constructor(
     constructor(libraryService: MediaLibraryService, @ApplicationScope scope: CoroutineScope) :
         this(libraryService, scope, { System.nanoTime() / 1_000_000 })
 
-    private val requests = SharedServerRequests<List<MediaItem>>(scope, now, CACHE_MS)
+    private val requests = SharedServerRequests<List<MediaItem>>(scope, now, { CACHE_MS })
 
     suspend fun get(session: Session): ServerResult<List<MediaItem>> {
         var fresh = false

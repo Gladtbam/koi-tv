@@ -372,6 +372,7 @@
     <string name="update_retry">Retry</string>
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_error_network">couldn\'t connect to GitHub, or the download was interrupted</string>
+    <string name="update_error_test_unavailable">The test build is being updated. Try again later.</string>
     <string name="update_error_no_apk">this version has no package for this device</string>
     <string name="update_error_no_checksum">the release has no checksum to verify the package</string>
     <string name="update_error_checksum">the downloaded file doesn\'t match its checksum</string>

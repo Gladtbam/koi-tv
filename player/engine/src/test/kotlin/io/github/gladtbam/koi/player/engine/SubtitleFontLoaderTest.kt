@@ -1,15 +1,18 @@
 package io.github.gladtbam.koi.player.engine
 
+import androidx.media3.common.C
+import androidx.media3.common.DataReader
 import io.github.gladtbam.koi.core.model.FontAttachment
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class SubtitleFontLoaderTest {
 
@@ -133,4 +136,21 @@ class SubtitleFontLoaderTest {
         // b 放不下，没留；c 还放得下
         assertEquals(listOf("a.ttf", "c.ttf"), fonts.snapshot().map { it.fileName })
     }
+
+    @Test
+    fun `字体太大时读到上限就停，不全放进内存`() {
+        class Endless(private val size: Int) : DataReader {
+            var given = 0
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (given >= size) return C.RESULT_END_OF_INPUT
+                return minOf(length, size - given).also { given += it }
+            }
+        }
+        assertEquals(200_000, SubtitleFontLoader.readAtMost(Endless(200_000), limit = 200_000).size)
+        val huge = Endless(100_000_000)
+        assertThrows(IOException::class.java) { SubtitleFontLoader.readAtMost(huge, limit = 200_000) }
+        assertTrue(huge.given < 300_000)
+    }
+
 }

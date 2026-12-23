@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.checkCandidates
 import io.github.gladtbam.koi.server.common.withDefaultPort
 import javax.inject.Inject
@@ -80,7 +81,7 @@ class JellyfinAuthenticator @Inject constructor(
     override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = withContext(Dispatchers.IO) {
         checkCandidates(server.id, withDefaultPort(address)) { candidate ->
             callJellyfin(TAG) {
-                ServerResult.Success(jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id)
+                ServerResult.Success(ServerAt(jellyfin.createApi(baseUrl = candidate).systemApi.getPublicSystemInfo().content.id, candidate))
             }
         }
     }

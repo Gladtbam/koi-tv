@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # main 上的不取消：可能正在换测试版 Release
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   commit-messages:
@@ -50,7 +51,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/dependency-submission@v6
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           dependency-graph: generate-and-submit
           dependency-graph-include-configurations: '.*[rR]eleaseRuntimeClasspath|runtimeClasspath'
@@ -71,7 +72,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: 构建、单元测试与 Lint
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
       - name: 留存标准版
@@ -158,8 +159,8 @@ jobs:
           retention-days: 30
 
   # 推送到 main 时把签好名的安装包放进固定的测试版 Release（标签 ci，预发布，不算“最新版本”），
-  # 打开“接收测试版更新”的 Koi 从这里检查更新。每次删掉旧的再在当前提交上重建，Release 的
-  # target_commitish 就是这次的提交号，Koi 用它比较新旧。
+  # 打开“接收测试版更新”的 Koi 从这里检查更新。先把新的传成草稿，传完再删掉旧的、把草稿换成标签 ci 发布，
+  # 中间只有几秒查不到。Release 的 target_commitish 就是这次的提交号，Koi 用它比较新旧。
   test-release:
     name: 更新测试版 Release
     if: github.event_name == 'push'
@@ -237,12 +238,17 @@ jobs:
 
           文件名带 \`no-telemetry\` 的是无遥测版，不含错误报告功能。
           EOF
+          # 上次中途失败留下的草稿
+          if gh release view ci-next >/dev/null 2>&1; then
+            gh release delete ci-next --yes
+          fi
+          gh release create ci-next dist/* \
+            --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Koi 测试版 $VERSION（$short）" --notes-file "$RUNNER_TEMP/notes.md"
           if gh release view ci >/dev/null 2>&1; then
             gh release delete ci --cleanup-tag --yes
           fi
-          gh release create ci dist/* \
-            --prerelease --latest=false --target "$GITHUB_SHA" \
-            --title "Koi 测试版 $VERSION（$short）" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release edit ci-next --tag ci --target "$GITHUB_SHA" --draft=false --prerelease --latest=false
 
   # 两种安装包都签完名（或签名失败）后删除暂存的未签名 APK
   cleanup:

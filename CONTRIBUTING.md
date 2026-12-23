@@ -3,7 +3,7 @@
 ## 环境
 
 - JDK 21（运行 Gradle 用；代码编译目标为 Java 17）
-- Android SDK：platform `android-37.0`、build-tools `37.0.0`
+- Android SDK：platform `android-37.2`、build-tools `37.0.0`
 - NDK `28.2.13676358`（r28c）和 CMake `3.31.6`：没装的话 Gradle 第一次构建时会自动从 SDK 下载
 - 在 `local.properties` 里写上 `sdk.dir=<SDK 路径>`，或设置环境变量 `ANDROID_HOME`
 - 编译 FFmpeg 要用 bash、make、curl 和 tar，所以目前只支持在 macOS 和 Linux 上构建
@@ -118,7 +118,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 每次推送到 `main`，CI 完成检查后为正式版签名，把标准版和无遥测版的各三个安装包分别作为构建产物发布，保留 30 天：在 GitHub 的 Actions 页面打开该次运行，下载 `koi-<versionName>-<提交>-<ABI>` 或 `koi-<versionName>-<提交>-no-telemetry-<ABI>`（需要登录 GitHub）。它们和正式发布的版本使用同一签名，可以直接覆盖安装。未签名的安装包只在签名任务之间传递，签名完成后即删除；PR 的构建不签名，也不发布安装包。
 
-两种版本都签完名后，`test-release` 任务把六个安装包改名为 `koi-ci-<versionName>[-no-telemetry]-<ABI>.apk`，连同 `SHA256SUMS` 和 FFmpeg 源代码放进标签为 `ci` 的预发布（不算“最新版本”）：每次删掉旧的，在这次的提交上重建，Release 的 `target_commitish` 就是这次的完整提交号。打开“接收测试版更新”的 Koi 从这里检查更新：读 `releases/tags/ci`，再用 `compare/<自己的提交或 v<versionName>>...<ci 的提交>` 判断是否更新。推送时 `main` 已有更新的提交，这次就不动它，由那次构建更新。
+两种版本都签完名后，`test-release` 任务把六个安装包改名为 `koi-ci-<versionName>[-no-telemetry]-<ABI>.apk`，连同 `SHA256SUMS` 和 FFmpeg 源代码放进标签为 `ci` 的预发布（不算“最新版本”）：先把新的传成草稿 `ci-next`，传完再删掉旧的、把草稿的标签换成 `ci` 发布，Release 的 `target_commitish` 就是这次的完整提交号。打开“接收测试版更新”的 Koi 从这里检查更新：读 `releases/tags/ci`，再用 `compare/<自己的提交或 v<versionName>>...<ci 的提交>` 判断是否更新。推送时 `main` 已有更新的提交，这次就不动它，由那次构建更新。
 
 ### 检查更新
 
@@ -155,6 +155,8 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 ## 依赖的安全告警
 
 仓库开着 Dependabot 安全告警，没开自动升级版本的 PR：好几组依赖要一起升（AGP、Kotlin、KSP 和 Hilt；Media3 和 libass 的 Media3 扩展），单独升一个多半编不过。依赖版本照 `libs.versions.toml` 里的注释手动成组升级。
+
+工作流里 GitHub 自己的 `actions/*` 用大版本标签，安全告警会覆盖它们；第三方的 `gradle/actions` 固定到提交号，后面注明版本，升级时两处一起改。
 
 GitHub 不解析 Gradle 脚本，CI 的“提交依赖”任务在推送 `main` 时把各模块正式版的运行时依赖报给 GitHub，告警才覆盖得到 Gradle 依赖。FFmpeg 从源码包编译，不在其中。
 

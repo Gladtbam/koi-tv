@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
 import java.io.IOException
+import java.time.format.DateTimeParseException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.SecureConnectionException
@@ -79,4 +81,11 @@ class JellyfinErrorsTest {
     fun `没有任何候选地址时算作连不上`() {
         assertEquals(ServerError.UNREACHABLE, emptyList<RecommendedServerIssue>().toServerError())
     }
+
+    @Test
+    fun `服务器返回的时间读不出来时算出错，不往外抛`() {
+        val result = callJellyfin<Unit>("test") { throw DateTimeParseException("Text could not be parsed", "0000-00-00", 0) }
+        assertEquals(ServerResult.Failure(ServerError.UNKNOWN), result)
+    }
+
 }

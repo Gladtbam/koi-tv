@@ -46,6 +46,9 @@ enum class UpdateError {
     /** 连不上 GitHub，或者下到一半断了。 */
     NETWORK,
 
+    /** 测试版正在换新，这会儿查不到。 */
+    TEST_UNAVAILABLE,
+
     /** 新版本里没有适合这台设备的安装包。 */
     NO_APK,
 

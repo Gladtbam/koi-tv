@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,4 +125,21 @@ class EmbyConnectTest {
         val url = EmbyHttp.url("https://nas/emby/", "/Users/u1/Items", mapOf("Limit" to 20, "ParentId" to null, "SearchTerm" to "虫师"))
         assertEquals("https://nas/emby/Users/u1/Items?Limit=20&SearchTerm=%E8%99%AB%E5%B8%88", url.toString())
     }
+
+    @Test
+    fun `检查时被转到 https，以后直接用转过去的地址`() {
+        val path = "/System/Info/Public"
+        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "http://nas/emby$path", path))
+        assertEquals("https://nas.example.com/emby", redirectedBase("http://nas.example.com/emby", "https://nas.example.com/emby$path", path))
+        assertEquals("https://nas:8920/media/emby", redirectedBase("http://nas/emby", "https://nas:8920/media/emby/system/info/public?x=1", path))
+        // 转到了登录网页之类
+        assertEquals("http://nas/emby", redirectedBase("http://nas/emby", "https://nas/login", path))
+    }
+
+    @Test
+    fun `已经登录过的服务器只跟着换协议、端口和路径，不换主机`() {
+        assertTrue(sameHost("https://nas.example.com/emby", "http://NAS.example.com:8096/emby"))
+        assertFalse(sameHost("https://evil.example.org/emby", "http://nas.example.com/emby"))
+    }
+
 }

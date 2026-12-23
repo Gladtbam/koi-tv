@@ -11,10 +11,11 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandMessage
@@ -38,6 +39,7 @@ internal val SUPPORTED_COMMANDS = listOf(
 
 /**
  * 接收手机发来的遥控指令。先声明能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
+ * 声明只记在服务器的内存里，服务器重启后就没了，所以每次重连上都再声明一次。
  * 指令从 [JellyfinSocket] 来：Koi 自己的 WebSocket 连接，有人收集时连接，断了自己重连。
  */
 @Singleton
@@ -47,6 +49,27 @@ internal class JellyfinRemoteControl @Inject constructor(
 ) : RemoteControlService {
 
     override fun commands(session: Session): Flow<RemoteCommand> = channelFlow {
+        if (!declare(session)) return@channelFlow
+        Log.i(TAG, "已声明可以被遥控，开始接收指令")
+        var declaring: Job? = null
+        socket.events(session).collect { event ->
+            when (event) {
+                JellyfinSocketEvent.Connected -> {
+                    declaring?.cancel()
+                    declaring = launch { declare(session) }
+                }
+                is JellyfinSocketEvent.Message -> when (val message = event.message) {
+                    is PlayMessage -> message.data?.toRemoteCommand()
+                    is PlaystateMessage -> message.data?.toRemoteCommand()
+                    is GeneralCommandMessage -> message.data?.toRemoteCommand()
+                    else -> null
+                }?.let { send(it) }
+            }
+        }
+    }
+
+    /** 声明能力，连不上时等一会儿再试；令牌失效时返回 false。 */
+    private suspend fun declare(session: Session): Boolean {
         var retryDelay = RETRY_MIN_MS
         while (true) {
             val declared = clients.call(session, TAG) { api ->
@@ -58,20 +81,11 @@ internal class JellyfinRemoteControl @Inject constructor(
                 )
                 ServerResult.Success(Unit)
             }
-            if (declared is ServerResult.Success) break
-            if ((declared as ServerResult.Failure).error == ServerError.SESSION_EXPIRED) return@channelFlow
+            if (declared is ServerResult.Success) return true
+            if ((declared as ServerResult.Failure).error == ServerError.SESSION_EXPIRED) return false
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
-        Log.i(TAG, "已声明可以被遥控，开始接收指令")
-        socket.messages(session).mapNotNull { message ->
-            when (message) {
-                is PlayMessage -> message.data?.toRemoteCommand()
-                is PlaystateMessage -> message.data?.toRemoteCommand()
-                is GeneralCommandMessage -> message.data?.toRemoteCommand()
-                else -> null
-            }
-        }.collect { send(it) }
     }
 
     private companion object {

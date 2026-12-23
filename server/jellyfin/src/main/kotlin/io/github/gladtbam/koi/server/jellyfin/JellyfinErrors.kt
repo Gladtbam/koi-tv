@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.server.common.httpStatusError
+import java.time.DateTimeException
 import kotlin.coroutines.cancellation.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
@@ -37,6 +38,10 @@ internal inline fun <T> callJellyfin(
 } catch (e: IllegalArgumentException) {
     // 条目 ID 不是 Jellyfin 的格式，比如刚从 Emby 账号切换过来、页面还拿着 Emby 的 ID
     Log.w(tag, "参数不对", e)
+    ServerResult.Failure(ServerError.UNKNOWN)
+} catch (e: DateTimeException) {
+    // 服务器返回的时间格式不对
+    Log.w(tag, "Jellyfin 返回的时间读不出来", e)
     ServerResult.Failure(ServerError.UNKNOWN)
 }
 

@@ -144,7 +144,7 @@ class SyncPlay internal constructor(
     private suspend fun connect(current: Session) {
         session = current
         try {
-            _access.value = (service.access(current) as? ServerResult.Success)?.value ?: SyncPlayAccess.NONE
+            _access.value = accessOf(current)
             if (_access.value == SyncPlayAccess.NONE) return
             // Koi 被关掉（崩溃、更新）时来不及离开组，服务器可能还把这台设备算在组里，组会一直等它：
             // 这里自己不在组里，就先离开一次。本来就不在组里时服务器什么也不做
@@ -164,6 +164,20 @@ class SyncPlay internal constructor(
                 }
             }
             if (session == current) session = null
+        }
+    }
+
+    /** 问服务器当前账号能不能用。只是这次没问到时等一会儿再问，不然要到下次打开 Koi 入口才会出现。 */
+    private suspend fun accessOf(current: Session): SyncPlayAccess {
+        var retryDelay = ACCESS_RETRY_MIN_MS
+        while (true) {
+            when (val result = service.access(current)) {
+                is ServerResult.Success -> return result.value
+                is ServerResult.Failure -> if (!result.error.isTemporary) return SyncPlayAccess.NONE
+            }
+            _access.value = SyncPlayAccess.NONE
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(ACCESS_RETRY_MAX_MS)
         }
     }
 
@@ -348,6 +362,8 @@ class SyncPlay internal constructor(
         const val GREEDY_SAMPLES = 4
         const val GREEDY_INTERVAL_MS = 1_000L
         const val STEADY_INTERVAL_MS = 60_000L
+        const val ACCESS_RETRY_MIN_MS = 5_000L
+        const val ACCESS_RETRY_MAX_MS = 5 * 60_000L
         private const val BUFFER = 16
     }
 }

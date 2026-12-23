@@ -53,6 +53,16 @@ internal object LanPage {
             "上傳已中斷，請重試。",
         )
         UploadProblem.TOO_LARGE -> tooLarge
+        UploadProblem.TOO_MANY -> lang.pick(
+            "Upload up to ${LanServer.MAX_PARTS} files at a time.",
+            "一次最多上传 ${LanServer.MAX_PARTS} 个文件。",
+            "一次最多上傳 ${LanServer.MAX_PARTS} 個檔案。",
+        )
+        UploadProblem.NO_SPACE -> lang.pick(
+            "Not enough storage space on the TV. Free up some space and try again.",
+            "电视存储空间不足，请清理后重试。",
+            "電視儲存空間不足，請清理後重試。",
+        )
     }
 
     fun escape(text: String): String =
@@ -65,6 +75,8 @@ internal enum class UploadProblem(val status: Int) {
     TOO_LARGE(413),
     NOT_MULTIPART(400),
     INTERRUPTED(400),
+    TOO_MANY(413),
+    NO_SPACE(507),
 }
 
 /** 局域网网页的语言。看网页的人用的是手机或电脑，所以跟着浏览器走，不跟着电视的界面语言。 */

@@ -28,6 +28,9 @@ data class FontFileInfo(val faces: List<FontFace>) {
         /** 名字表最多看这么多条记录。 */
         private const val MAX_NAME_RECORDS = 2_000
 
+        /** 比这还长的不是字体名；每条最多能写 64 KB，坏文件里两千条都这么长就是一百多 MB。 */
+        private const val MAX_NAME_BYTES = 1_024
+
         /** 文件开头四个字节。 */
         private const val TAG_TRUETYPE = 0x00010000
         private const val TAG_OPENTYPE = 0x4F54544F // OTTO
@@ -113,7 +116,7 @@ data class FontFileInfo(val faces: List<FontFace>) {
                 )
             }
             val wanted = setOf(NAME_FAMILY, NAME_SUBFAMILY, NAME_TYPOGRAPHIC_FAMILY, NAME_TYPOGRAPHIC_SUBFAMILY)
-            return raws.filter { it.nameId in wanted }.mapNotNull { raw ->
+            return raws.filter { it.nameId in wanted && it.length <= MAX_NAME_BYTES }.mapNotNull { raw ->
                 val utf16 = raw.platform == PLATFORM_WINDOWS || raw.platform == PLATFORM_UNICODE
                 // Mac 平台只认西文编码，中日韩的 Mac 编码很少见，跳过
                 val roman = raw.platform == PLATFORM_MAC && raw.encoding == 0

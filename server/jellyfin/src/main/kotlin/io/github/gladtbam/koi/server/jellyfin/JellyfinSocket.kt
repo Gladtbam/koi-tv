@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -34,6 +35,12 @@ import org.jellyfin.sdk.model.api.InboundKeepAliveMessage
 import org.jellyfin.sdk.model.api.OutboundKeepAliveMessage
 import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
 
+internal sealed interface JellyfinSocketEvent {
+    data object Connected : JellyfinSocketEvent
+
+    data class Message(val message: OutboundWebSocketMessage) : JellyfinSocketEvent
+}
+
 /**
  * 和 Jellyfin 服务器的 WebSocket 连接，手机遥控和一起看共用一条。
  *
@@ -42,7 +49,7 @@ import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
  * 组的状态和指令都是同时发来的，丢一条组就乱了。这里每条消息按收到的顺序放进不限长度的队列。
  *
  * 有人收集时才连接，最后一个收集者走后过一会儿断开。断了等一会儿重连；令牌失效（401）时不再重连。
- * 服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive。
+ * 一直连不上时越等越久。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive。
  */
 @Singleton
 internal class JellyfinSocket @Inject constructor(
@@ -60,20 +67,25 @@ internal class JellyfinSocket @Inject constructor(
         .build()
 
     /** 换令牌、换地址都要重新连，所以键里都有。 */
-    private val connections = HashMap<Triple<String, String, String>, SharedFlow<OutboundWebSocketMessage>>()
+    private val connections = HashMap<Triple<String, String, String>, SharedFlow<JellyfinSocketEvent>>()
 
     /** [session] 的连接上收到的消息（心跳除外），按收到的顺序。同一个会话的几个收集者共用一条连接。 */
-    @Synchronized
     fun messages(session: Session): Flow<OutboundWebSocketMessage> =
+        events(session).mapNotNull { (it as? JellyfinSocketEvent.Message)?.message }
+
+    /** 同 [messages]，另外每次连上（包括断线后重连）时有一个 [JellyfinSocketEvent.Connected]。 */
+    @Synchronized
+    fun events(session: Session): Flow<JellyfinSocketEvent> =
         connections.getOrPut(Triple(session.key, session.accessToken, session.server.baseUrl)) {
             connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
         }
 
-    private fun connection(session: Session): Flow<OutboundWebSocketMessage> = channelFlow {
+    private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {
         var retryDelay = RETRY_MIN_MS
         while (isActive) {
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
+            val startedAt = System.nanoTime()
             val request = Request.Builder()
                 .url(clients.client(session).createUrl(SOCKET_PATH))
                 // 和 HTTP 请求一样的登录请求头：服务器按它把这条连接算到 Koi 的会话上
@@ -84,7 +96,7 @@ internal class JellyfinSocket @Inject constructor(
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         Log.i(TAG, "已连上服务器")
-                        retryDelay = RETRY_MIN_MS
+                        trySend(JellyfinSocketEvent.Connected)
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
@@ -108,7 +120,7 @@ internal class JellyfinSocket @Inject constructor(
                             }
                             is OutboundKeepAliveMessage -> Unit
                             // 队列不限长度，放得进去
-                            else -> trySend(message)
+                            else -> trySend(JellyfinSocketEvent.Message(message))
                         }
                     }
 
@@ -132,6 +144,8 @@ internal class JellyfinSocket @Inject constructor(
                 keepAlive?.cancel()
                 socket.cancel()
             }
+            // 连上过一阵才算好了：代理不放行 WebSocket 时每次都马上断开
+            if (System.nanoTime() - startedAt >= STABLE_NANOS) retryDelay = RETRY_MIN_MS
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
@@ -146,6 +160,7 @@ internal class JellyfinSocket @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
         const val RETRY_MIN_MS = 2_000L
         const val RETRY_MAX_MS = 60_000L
+        const val STABLE_NANOS = 60_000_000_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val CLOSE_NORMAL = 1000
         val KEEP_ALIVE: String = ApiSerializer.encodeSocketMessage(InboundKeepAliveMessage())

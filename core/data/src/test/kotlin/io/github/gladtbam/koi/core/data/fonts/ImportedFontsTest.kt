@@ -40,9 +40,13 @@ class ImportedFontsTest {
         assertEquals(emptyList<RejectedFont>(), report.rejected)
         store.import("a.otf", upload(testFont("Aardvark")))
         assertEquals(listOf("Aardvark", "FZLanTingHei"), store.fonts.value!!.map { it.faces.first().family })
-        // 同名文件替换掉
+        // 只是文件名相同、字体不同时两个都留着
         store.import("a.otf", upload(testFont("Abacus")))
-        assertEquals(listOf("Abacus", "FZLanTingHei"), store.fonts.value!!.map { it.faces.first().family })
+        assertEquals(listOf("Aardvark", "Abacus", "FZLanTingHei"), store.fonts.value!!.map { it.faces.first().family })
+        // 同一个字体再传一次时替换掉，不多出一份
+        store.import("a.otf", upload(testFont("Abacus")))
+        store.import("a.otf", upload(testFont("Aardvark")))
+        assertEquals(setOf("a.otf", "a (2).otf", "FZLTH.ttf"), store.fonts.value!!.map { it.fileName }.toSet())
         // 临时文件都清理掉了
         assertEquals(emptyList<String>(), File(folder.root, ".staging").list()!!.toList())
     }

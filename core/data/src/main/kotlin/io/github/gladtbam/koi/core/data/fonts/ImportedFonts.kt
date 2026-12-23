@@ -158,7 +158,6 @@ class ImportedFonts internal constructor(
 
     /** [knownSize] 不知道时为 -1。不关闭 [input]。 */
     private fun importOne(name: String, input: InputStream, knownSize: Long): FontImportReport {
-        val target = File(dir, safeFileName(name))
         if (knownSize > MAX_FONT_BYTES) return rejected(name, FontRejection.TOO_LARGE)
         staging.mkdirs()
         dir.mkdirs()
@@ -173,7 +172,8 @@ class ImportedFonts internal constructor(
                 name,
                 if (readHeader(temp) in WEB_FONT_HEADERS) FontRejection.UNSUPPORTED_FORMAT else FontRejection.NOT_A_FONT,
             )
-            // 改名会直接替换同名的旧字体；先删旧的的话，改名失败时旧的也没了
+            val target = targetFor(safeFileName(name), info)
+            // 改名会直接替换原来那一份；先删旧的的话，改名失败时旧的也没了
             if (!temp.renameTo(target)) return rejected(name, FontRejection.FAILED)
             return FontImportReport(listOf(LocalFont(target.name, target.length(), info.faces)), emptyList())
         } catch (e: IOException) {
@@ -182,6 +182,15 @@ class ImportedFonts internal constructor(
         } finally {
             temp.delete()
         }
+    }
+
+    /** 存成什么文件：里面的字体和已有的那一份一样时替换它，只是文件名相同时换个名字，两个都留着。 */
+    private fun targetFor(fileName: String, info: FontFileInfo): File {
+        val extension = fileName.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        val stem = fileName.removeSuffix(extension)
+        return generateSequence(1) { it + 1 }
+            .map { File(dir, if (it == 1) fileName else "$stem ($it)$extension") }
+            .first { !it.exists() || FontFileInfo.read(it)?.faces == info.faces }
     }
 
     private fun rejected(name: String, reason: FontRejection) =

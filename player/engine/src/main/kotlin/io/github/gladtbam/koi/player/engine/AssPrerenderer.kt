@@ -163,6 +163,9 @@ internal class AssPrerenderer(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Subtitle prerendering stopped", e)
+        } catch (e: OutOfMemoryError) {
+            // 内存不够时只停字幕，片子接着放
+            Log.e(TAG, "Out of memory, subtitle prerendering stopped", e)
         } finally {
             lock.withLock {
                 running = false

@@ -150,6 +150,7 @@ internal fun installedVersionText(version: String, commit: String?): String =
 @StringRes
 internal fun updateErrorText(error: UpdateError): Int = when (error) {
     UpdateError.NETWORK -> R.string.update_error_network
+    UpdateError.TEST_UNAVAILABLE -> R.string.update_error_test_unavailable
     UpdateError.NO_APK -> R.string.update_error_no_apk
     UpdateError.NO_CHECKSUM -> R.string.update_error_no_checksum
     UpdateError.CHECKSUM -> R.string.update_error_checksum

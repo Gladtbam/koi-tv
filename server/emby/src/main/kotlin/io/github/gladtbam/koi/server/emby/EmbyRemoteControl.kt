@@ -48,7 +48,7 @@ internal sealed interface EmbySocketMessage {
 
 /**
  * Emby 的遥控：先声明能力（`POST /Sessions/Capabilities/Full`），再连 `/embywebsocket`（令牌要放在地址里）。
- * 服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连。
+ * 服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久。
  */
 @Singleton
 internal class EmbyRemoteControl @Inject constructor(
@@ -70,6 +70,7 @@ internal class EmbyRemoteControl @Inject constructor(
             }
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
+            val startedAt = System.nanoTime()
             val socket = http.webSocket(
                 session.server.baseUrl,
                 "/embywebsocket",
@@ -123,8 +124,10 @@ internal class EmbyRemoteControl @Inject constructor(
                 keepAlive?.cancel()
                 socket.cancel()
             }
-            retryDelay = RETRY_MIN_MS
+            // 连上过一阵才算好了：代理不放行 WebSocket 时每次都马上断开
+            if (System.nanoTime() - startedAt >= STABLE_NANOS) retryDelay = RETRY_MIN_MS
             delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
     }
 
@@ -138,6 +141,7 @@ internal class EmbyRemoteControl @Inject constructor(
     private companion object {
         const val RETRY_MIN_MS = 5_000L
         const val RETRY_MAX_MS = 60_000L
+        const val STABLE_NANOS = 60_000_000_000L
         const val KEEP_ALIVE_MIN_MS = 5_000L
         const val PING_INTERVAL_SECONDS = 30L
         const val NORMAL_CLOSURE = 1000
