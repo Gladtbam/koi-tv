@@ -5,6 +5,9 @@
     <string name="nav_home">首頁</string>
     <string name="nav_history">觀看紀錄</string>
     <string name="nav_settings">設定</string>
+    <string name="exit_title">要離開 Koi 嗎？</string>
+    <string name="exit_confirm">離開</string>
+    <string name="exit_cancel">取消</string>
     <string name="nav_syncplay">一起看</string>
     <string name="nav_syncplay_in_group">一起看 · %1$s</string>
     <string name="syncplay_intro">加入一個群組，或建立新群組。在群組裡時，在詳細資料頁按「播放」會讓群組裡的人一起播放。</string>

@@ -288,6 +288,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
         }
     }
 
+    ExitPrompt(atRoot = backStack.size <= 1)
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
