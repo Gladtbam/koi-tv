@@ -7,10 +7,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.Consumer
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
-import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.text.CueDecoder
 import androidx.media3.extractor.text.CuesWithTiming
@@ -20,9 +18,7 @@ import androidx.media3.extractor.text.SubtitleParser
 internal object CueRecording {
 
     /** 从文件里边读边解析的字幕（片子里的 SRT、PGS，外挂的 MKS、SUP），在解析结果交给播放器时记下。 */
-    fun ExtractorsFactory.recordingCues(timeline: CueTimeline): ExtractorsFactory = ExtractorsFactory {
-        createExtractors().map { RecordingExtractor(it, timeline) }.toTypedArray()
-    }
+    fun ExtractorsFactory.recordingCues(timeline: CueTimeline): ExtractorsFactory = wrappingOutput { RecordingOutput(it, timeline) }
 
     /**
      * 整个文件一次解析的外挂字幕文本，在解析器这里记下：从中间开始播时，
@@ -41,18 +37,6 @@ internal object CueRecording {
                 if (cues.startTimeUs != C.TIME_UNSET && cues.cues.isNotEmpty()) timeline.add(formatId, cues.startTimeUs)
                 output.accept(cues)
             }
-    }
-
-    private class RecordingExtractor(
-        private val delegate: Extractor,
-        private val timeline: CueTimeline,
-    ) : Extractor by delegate {
-        override fun init(output: ExtractorOutput) = delegate.init(RecordingOutput(output, timeline))
-
-        // Kotlin 的委托不包括 Java 接口的默认方法
-        override fun getSniffFailureDetails(): List<SniffFailure> = delegate.sniffFailureDetails
-
-        override fun getUnderlyingImplementation(): Extractor = delegate.underlyingImplementation
     }
 
     private class RecordingOutput(

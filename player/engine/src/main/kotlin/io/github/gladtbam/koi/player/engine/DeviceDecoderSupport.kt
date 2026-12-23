@@ -104,6 +104,13 @@ internal class DeviceDecoderSupport(
             ?.let { it.name to mimeType }
     }
 
+    /**
+     * 能不能按杜比视界放 [format]。只有 Profile 7 要问（见 [DolbyVisionBaseLayer]），别的 Media3 自己会退回兼容层。
+     * 电视不支持杜比视界时，和 Media3 对别的 Profile 一样，不用杜比视界解码器。
+     */
+    fun playsDolbyVision(context: Context, format: Format, displaySupportsDolbyVision: Boolean): Boolean =
+        displaySupportsDolbyVision && decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.isFormatSupported(context, format) }
+
     /** 这个视频会用哪一类解码器，解不了时为 null。不看以前软解跟不跟得上。 */
     fun decodeBy(video: VideoStream): DecoderKind? {
         deviceDecoder(video, displaySupportsDolbyVision = true)?.let { (name, _) -> return MediaLabels.decoderKind(name) }

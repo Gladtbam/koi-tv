@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.isHdr
 import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
+import io.github.gladtbam.koi.player.engine.DolbyVisionBaseLayer.withDolbyVisionBaseLayer
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
 import io.github.peerless2012.ass.media.kt.withAssSupport
@@ -294,6 +295,7 @@ class KoiPlayerFactory(
         val cueTimeline = CueTimeline()
         val extractorsFactory = KoiMatroskaExtractor.extractorsFactory(assParserFactory, assHandler, playbackFonts)
             .recordingCues(cueTimeline)
+            .withDolbyVisionBaseLayer { decoderSupport.playsDolbyVision(context, it, displayHdr.supportsDolbyVision()) }
         val mediaSourceFactory = KoiMediaSourceFactory(
             videoDataSourceFactory = preloaded?.let { PreloadedDataSource.Factory(dataSource, it) } ?: dataSource,
             subtitleDataSourceFactory = subtitleDataSource,
