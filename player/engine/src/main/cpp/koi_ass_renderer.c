@@ -1,4 +1,4 @@
-// libass-android 没有提供的渲染器设置：边距（画面放大、有一部分在屏幕外时用）和对白的大小。
+// libass-android 没有提供的渲染器设置：边距（画面放大、有一部分在屏幕外，或者字幕要放进黑边时用）和对白的大小。
 
 #include <android/log.h>
 #include <dlfcn.h>
@@ -44,7 +44,7 @@ static void find_functions(void) {
 
 JNIEXPORT void JNICALL
 Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetMargins(
-        JNIEnv *env, jclass clazz, jlong renderer, jint horizontal, jint vertical) {
+        JNIEnv *env, jclass clazz, jlong renderer, jint horizontal, jint top, jint bottom) {
     (void) env;
     (void) clazz;
     if (renderer == 0) return;
@@ -52,8 +52,8 @@ Java_io_github_gladtbam_koi_player_engine_AssRendererSettings_nativeSetMargins(
     if (set_margins == NULL || set_use_margins == NULL) return;
     void *native = (void *) (intptr_t) renderer;
     // 打开以后，没有定位的对白按画布的上下边排，不按画面的边
-    set_use_margins(native, horizontal != 0 || vertical != 0);
-    set_margins(native, vertical, vertical, horizontal, horizontal);
+    set_use_margins(native, horizontal != 0 || top != 0 || bottom != 0);
+    set_margins(native, top, bottom, horizontal, horizontal);
 }
 
 JNIEXPORT void JNICALL

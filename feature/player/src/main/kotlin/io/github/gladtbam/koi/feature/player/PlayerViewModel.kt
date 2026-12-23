@@ -1422,6 +1422,7 @@ class PlayerViewModel @AssistedInject constructor(
             skipSegments = SkipSegments.fromChapters(chapters, runTime),
             skipPreferences = settings.skipPreferences,
             pauseInfo = settings.pauseInfo,
+            subtitlesInBlackBar = settings.subtitlesInBlackBar,
             trickplay = thumbnails?.info,
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,

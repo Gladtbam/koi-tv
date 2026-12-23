@@ -132,6 +132,8 @@
     <string name="settings_subtitle_language_off">不顯示字幕</string>
     <string name="settings_hide_other_subtitles">沒有慣用語言的字幕時不顯示字幕</string>
     <string name="settings_hide_other_subtitles_detail">關閉時，沒有慣用語言的字幕就按伺服器的選擇顯示</string>
+    <string name="settings_subtitles_in_black_bar">對白放進下方黑邊</string>
+    <string name="settings_subtitles_in_black_bar_detail">畫面上下有黑邊時生效，招牌和特效字不動</string>
     <string name="settings_secondary_subtitle_position">第二條字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放時的「字幕」面板中選擇第二條字幕後生效。ASS 字幕保留原有樣式，只調整上下位置</string>
     <string name="secondary_position_avoid">原位置</string>

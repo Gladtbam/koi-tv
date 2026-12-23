@@ -14,24 +14,48 @@ import kotlin.math.roundToInt
  * - [picture] 是视频画面，放大时可能超出屏幕；
  * - [visible] 是画面在屏幕上看得见的部分，libass 字幕按它排版；
  * - [fit] 是按原比例完整显示时画面的大小。Media3 画的字幕（SRT、图形字幕）一直放在这里，
- *   画面怎么放大、拉伸，它们都不会被裁掉，也不会变形。
+ *   画面怎么放大、拉伸，它们都不会被裁掉，也不会变形；
+ * - [bottomBar] 是对白可以用的下方黑边的高度，不用黑边时为 0。两种字幕的层都往下伸出这么多，见 [libassLayer]、[cueLayer]。
  */
-internal data class PictureLayout(val picture: IntSize, val visible: IntSize, val fit: IntSize) {
+internal data class PictureLayout(val picture: IntSize, val visible: IntSize, val fit: IntSize, val bottomBar: Int = 0) {
 
-    /** 画面被屏幕裁掉了多少。 */
+    /** libass 字幕层的高度：画面看得见的部分，加上下方的黑边。 */
+    val libassLayer: IntSize get() = IntSize(visible.width, visible.height + bottomBar)
+
+    /**
+     * Media3 画的字幕所在的层。放进黑边时底边在屏幕底边；画面放大到 4/3 后还有黑边时，[fit] 比画面矮，
+     * 要伸出去更多。
+     */
+    val cueLayer: IntSize
+        get() = if (bottomBar == 0) fit else IntSize(fit.width, fit.height + (visible.height - fit.height) / 2 + bottomBar)
+
+    /** 原比例的画面高度是 [cueLayer] 的几分之几。 */
+    val cueScale: Float get() = if (cueLayer.height <= 0) 1f else fit.height.toFloat() / cueLayer.height
+
+    /** 画面和 libass 字幕层的关系。 */
     val crop: PictureCrop
-        get() = if (picture == visible || visible.width <= 0 || visible.height <= 0) {
+        get() = if (visible.width <= 0 || visible.height <= 0 || (picture == visible && bottomBar == 0)) {
             PictureCrop.NONE
         } else {
-            PictureCrop(picture.width.toFloat() / visible.width, picture.height.toFloat() / visible.height)
+            PictureCrop(
+                width = picture.width.toFloat() / visible.width,
+                height = picture.height.toFloat() / visible.height,
+                bottomBar = bottomBar.toFloat() / libassLayer.height,
+            )
         }
 
     companion object {
         /** [PictureSize.ZOOM] 放大的倍数。 */
         const val ZOOM = 4f / 3
 
-        /** [aspect] 是画面的宽高比，还不知道时为 null，先铺满屏幕。 */
-        fun of(screen: IntSize, aspect: Float?, size: PictureSize): PictureLayout {
+        /** 黑边至少占屏幕高度的这么多才放字幕，大约是一行字的高度。2:1 的画面正好够。 */
+        private const val MIN_BAR = 0.05f
+
+        /**
+         * [aspect] 是画面的宽高比，还不知道时为 null，先铺满屏幕。[useBottomBar] 为 true 时，
+         * 上下有黑边的画面把对白放进下方的黑边；黑边太窄、放不下一行字时不放。
+         */
+        fun of(screen: IntSize, aspect: Float?, size: PictureSize, useBottomBar: Boolean = false): PictureLayout {
             if (aspect == null || aspect <= 0f || screen.width <= 0 || screen.height <= 0) return PictureLayout(screen, screen, screen)
             val wider = aspect * screen.height >= screen.width
             val fit = if (wider) byWidth(screen.width, aspect) else byHeight(screen.height, aspect)
@@ -42,7 +66,8 @@ internal data class PictureLayout(val picture: IntSize, val visible: IntSize, va
                 PictureSize.STRETCH -> screen
             }
             val visible = IntSize(minOf(picture.width, screen.width), minOf(picture.height, screen.height))
-            return PictureLayout(picture, visible, fit)
+            val bar = screen.height - centeredTop(screen.height, visible.height) - visible.height
+            return PictureLayout(picture, visible, fit, bottomBar = if (useBottomBar && bar >= screen.height * MIN_BAR) bar else 0)
         }
 
         private fun byWidth(width: Int, aspect: Float) = IntSize(width, (width / aspect).roundToInt())
@@ -51,12 +76,20 @@ internal data class PictureLayout(val picture: IntSize, val visible: IntSize, va
     }
 }
 
-/** 占满屏幕，内容按 [size] 从屏幕大小算出来的尺寸居中放，可以超出屏幕。 */
-internal fun Modifier.centered(size: (screen: IntSize) -> IntSize): Modifier = layout { measurable, constraints ->
+/**
+ * 占满屏幕，内容按 [size] 从屏幕大小算出来的尺寸放，可以超出屏幕。左右居中；上边和高 [alignTo] 的内容居中时一样，
+ * 不指定时上下也居中。
+ */
+internal fun Modifier.centered(
+    alignTo: ((screen: IntSize) -> IntSize)? = null,
+    size: (screen: IntSize) -> IntSize,
+): Modifier = layout { measurable, constraints ->
     val screen = IntSize(constraints.maxWidth, constraints.maxHeight)
     val target = size(screen)
+    val top = centeredTop(screen.height, (alignTo?.invoke(screen) ?: target).height)
     val placeable = measurable.measure(Constraints.fixed(target.width, target.height))
-    layout(screen.width, screen.height) {
-        placeable.place((screen.width - target.width) / 2, (screen.height - target.height) / 2)
-    }
+    layout(screen.width, screen.height) { placeable.place((screen.width - target.width) / 2, top) }
 }
+
+/** 高 [height] 的内容在屏幕上居中时，上边在哪。 */
+internal fun centeredTop(screenHeight: Int, height: Int): Int = (screenHeight - height) / 2

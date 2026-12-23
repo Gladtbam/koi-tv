@@ -111,4 +111,36 @@ class CuePlacementTest {
     fun `the limit never goes above the middle of the video`() {
         assertEquals(0.5f, subtitleBottomLimit(100f, 1080, 1080))
     }
+
+    @Test
+    fun `字幕层往下加高后，指定了位置的留在原处，没指定的落到底部`() {
+        // 803 高的画面下面接 139 高的黑边
+        val scale = 803f / 942
+        val sign = text("注释").setLine(0.5f, Cue.LINE_TYPE_FRACTION).setLineAnchor(Cue.ANCHOR_TYPE_START)
+            .setTextSize(0.05f, Cue.TEXT_SIZE_TYPE_FRACTIONAL).build()
+        val taller = CuePlacement.onTallerLayer(sign, scale)
+        assertNear(0.5f * 803, taller.line * 942)
+        assertNear(0.05f * 803, taller.textSize * 942)
+
+        val metrics = TextCueMetrics.DEFAULT.onTallerLayer(scale)
+        val dialogue = text("对白").build()
+        assertEquals(Cue.DIMEN_UNSET, CuePlacement.onTallerLayer(dialogue, scale).line, 0f)
+        val box = checkNotNull(CuePlacement.box(dialogue, metrics))
+        // 离屏幕底边只留一点，字的高度和原来一样，单位换成像素
+        assertEquals(942 - 0.01f * 803, box.bottom * 942, 0.1f)
+        assertEquals(0.0533f * 1.45f * 803, (box.bottom - box.top) * 942, 0.1f)
+        // 没有加高时都不变
+        assertSame(dialogue, CuePlacement.onTallerLayer(dialogue, 1f))
+        assertSame(TextCueMetrics.DEFAULT, TextCueMetrics.DEFAULT.onTallerLayer(1f))
+    }
+
+    @Test
+    fun `两层上边对齐、高度不同时换算范围`() {
+        // libass 的层从 138 开始高 942，另一层铺满 1080 的屏幕
+        val layer = CueLayer.of(138f, 942f, 0f, 1080f)
+        val box = layer.toLibass(SubtitleBox(0f, 138f / 1080, 1f, 1f))
+        assertNear(0f, box.top)
+        assertNear(1f, box.bottom)
+        assertNear(94.2f / 1080, layer.fromLibass(0.1f))
+    }
 }

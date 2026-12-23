@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.IntSize
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.player.engine.PictureCrop
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PictureLayoutTest {
@@ -63,5 +64,41 @@ class PictureLayoutTest {
     fun `还不知道画面比例时先铺满`() {
         assertEquals(PictureLayout(screen, screen, screen), layout(null, PictureSize.FILL))
         assertEquals(PictureCrop.NONE, PictureLayout.of(IntSize.Zero, 2.4f, PictureSize.FILL).crop)
+    }
+
+    @Test
+    fun `对白放进黑边时，字幕层从画面上边伸到屏幕底边`() {
+        val layout = PictureLayout.of(IntSize(1920, 1080), 2.39f, PictureSize.ORIGINAL, useBottomBar = true)
+        assertEquals(IntSize(1920, 803), layout.picture)
+        // 画面从 138 到 941，下面的黑边高 139
+        assertEquals(139, layout.bottomBar)
+        assertEquals(IntSize(1920, 942), layout.libassLayer)
+        assertEquals(IntSize(1920, 942), layout.cueLayer)
+        assertEquals(PictureCrop(bottomBar = 139f / 942), layout.crop)
+        assertEquals(803f / 942, layout.cueScale, 1e-4f)
+    }
+
+    @Test
+    fun `左右有黑边、没有黑边或者黑边太窄时，字幕层不变`() {
+        for (aspect in listOf(4f / 3, 16f / 9, 1920f / 1040)) {
+            val layout = PictureLayout.of(IntSize(1920, 1080), aspect, PictureSize.ORIGINAL, useBottomBar = true)
+            assertEquals(PictureLayout.of(IntSize(1920, 1080), aspect, PictureSize.ORIGINAL), layout)
+            assertEquals(1f, layout.cueScale, 0f)
+        }
+        // 2:1 的黑边高 60，放得下一行
+        assertEquals(60, PictureLayout.of(IntSize(1920, 1080), 2f, PictureSize.ORIGINAL, useBottomBar = true).bottomBar)
+        // 放大铺满后黑边没了
+        assertEquals(0, PictureLayout.of(IntSize(1920, 1080), 2.39f, PictureSize.FILL, useBottomBar = true).bottomBar)
+    }
+
+    @Test
+    fun `放大后还剩一点黑边时，两种字幕的层底边都在屏幕底边`() {
+        val screen = IntSize(1920, 1080)
+        val layout = PictureLayout.of(screen, 2.76f, PictureSize.ZOOM, useBottomBar = true)
+        assertTrue(layout.bottomBar > 0)
+        assertTrue(layout.crop.width > 1f)
+        assertEquals(1f, layout.crop.height, 0f)
+        assertEquals(1080, centeredTop(1080, layout.visible.height) + layout.libassLayer.height)
+        assertEquals(1080f, (centeredTop(1080, layout.fit.height) + layout.cueLayer.height).toFloat(), 1f)
     }
 }

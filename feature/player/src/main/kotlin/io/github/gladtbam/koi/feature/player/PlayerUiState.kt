@@ -90,6 +90,8 @@ sealed interface PlayerUiState {
         val volumeBoostDb: Int = 0,
         /** 暂停一会儿后显示片名和简介，见 [PauseInfoOverlay]。 */
         val pauseInfo: Boolean = true,
+        /** 上下有黑边时，对白放到下方的黑边里。 */
+        val subtitlesInBlackBar: Boolean = false,
         /** 夜间模式开着，见设置里的同名开关。 */
         val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */

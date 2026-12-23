@@ -7,17 +7,24 @@ import kotlin.concurrent.withLock
 import kotlin.math.roundToInt
 
 /**
- * 画面放大后超出屏幕被裁掉时，画面的宽、高是看得见的那部分的几倍。没有裁掉时都是 1。画面居中，两边裁掉的一样多。
+ * 画面和 libass 字幕画布不一样大时，两者的关系。
+ *
+ * 画面放大后超出屏幕被裁掉时，[width]、[height] 是画面的宽、高是看得见的那部分的几倍，没有裁掉时都是 1。
+ * 画面居中，两边裁掉的一样多。画布往下伸进黑边时，[bottomBar] 是黑边占画布高度的比例，这时上下没有裁掉。
  */
-data class PictureCrop(val width: Float = 1f, val height: Float = 1f) {
+data class PictureCrop(val width: Float = 1f, val height: Float = 1f, val bottomBar: Float = 0f) {
 
-    /** libass 的边距：左右各 [horizontal]、上下各 [vertical]，负数表示画面伸出字幕画布多少像素。 */
-    internal data class Margins(val horizontal: Int, val vertical: Int)
+    /** libass 的边距：左右各 [horizontal]、上面 [top]、下面 [bottom]。正数是黑边，负数表示画面伸出画布多少像素。 */
+    internal data class Margins(val horizontal: Int, val top: Int, val bottom: Int)
 
-    internal fun margins(frameWidth: Int, frameHeight: Int) = Margins(
-        horizontal = -((width - 1) / 2 * frameWidth).roundToInt(),
-        vertical = -((height - 1) / 2 * frameHeight).roundToInt(),
-    )
+    internal fun margins(frameWidth: Int, frameHeight: Int): Margins {
+        val vertical = -((height - 1) / 2 * frameHeight).roundToInt()
+        return Margins(
+            horizontal = -((width - 1) / 2 * frameWidth).roundToInt(),
+            top = vertical,
+            bottom = if (bottomBar > 0f) (bottomBar * frameHeight).roundToInt() else vertical,
+        )
+    }
 
     companion object {
         val NONE = PictureCrop()
@@ -42,12 +49,12 @@ internal object AssRendererSettings {
     }
 
     /**
-     * 画面被裁掉一部分时告诉 libass：画布只有看得见的那么大，画面四周还伸出去多少。
-     * libass 据此让定位的特效字跟着画面走，对白仍然排在看得见的范围里。
+     * 告诉 libass 画面在画布上的位置：四周伸出去多少，或者下面有多高的黑边。
+     * libass 据此让定位的特效字跟着画面走，对白排在整个画布的范围里：不会跑到屏幕外，有黑边时落到黑边里。
      */
     fun setCrop(render: AssRender, frameWidth: Int, frameHeight: Int, crop: PictureCrop) {
         val margins = crop.margins(frameWidth, frameHeight)
-        withPointer(render) { nativeSetMargins(it, margins.horizontal, margins.vertical) }
+        withPointer(render) { nativeSetMargins(it, margins.horizontal, margins.top, margins.bottom) }
     }
 
     /** 对白放大到 [scale] 倍，1 是原来的大小。带定位、裁剪、绘图标签的特效字不变，仍然和画面对得上。 */
@@ -61,7 +68,7 @@ internal object AssRendererSettings {
     }
 
     @JvmStatic
-    private external fun nativeSetMargins(render: Long, horizontal: Int, vertical: Int)
+    private external fun nativeSetMargins(render: Long, horizontal: Int, top: Int, bottom: Int)
 
     @JvmStatic
     private external fun nativeSetDialogueScale(render: Long, scale: Double)

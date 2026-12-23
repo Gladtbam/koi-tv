@@ -205,6 +205,7 @@ fun PlayerScreen(
                     textStyle = lastReady.state?.textSubtitleStyle ?: TextSubtitleStyle(),
                     brightnessPercent = lastReady.state?.subtitleLook?.brightnessPercent ?: SubtitleLook.DEFAULT_PERCENT,
                     pictureSize = lastReady.state?.pictureSize ?: PictureSize.ORIGINAL,
+                    subtitlesInBlackBar = lastReady.state?.subtitlesInBlackBar == true,
                     controlsTop = controlsTop,
                 )
             }
@@ -300,6 +301,9 @@ private fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modif
  * 字幕的位置才和画面对得上；Media3 画的字幕一直按原比例的画面放，只有 16:9 高清画布的图形字幕铺在整个屏幕上，
  * 见 [BitmapSubtitleLayout]。
  *
+ * [subtitlesInBlackBar] 为 true、画面上下有黑边时，两种字幕的层都往下伸到屏幕底边，没有定位的对白落到黑边里，
+ * 带定位的还在画面上原来的地方。
+ *
  * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
  * 控制栏打开时（[controlsTop] 不为 null），下半的字幕移到控制栏上方，同样两边各挪各的。
  * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。Media3 画的字幕调暗到 [brightnessPercent]，
@@ -313,6 +317,7 @@ private fun BoxScope.VideoLayer(
     textStyle: TextSubtitleStyle,
     brightnessPercent: Int,
     pictureSize: PictureSize,
+    subtitlesInBlackBar: Boolean,
     controlsTop: Float?,
 ) {
     val player = playback.player
@@ -330,10 +335,14 @@ private fun BoxScope.VideoLayer(
     val typeface = remember(subtitleVariant) {
         BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant())
     }
-    val metrics = remember(textStyle, typeface) { TextCueMetrics.of(textStyle).withFont(typeface) }
     val aspect = presentationState.videoSizeDp?.let { if (it.height > 0) it.width / it.height else null }
-    val picture = remember(screenSize, aspect, pictureSize) { PictureLayout.of(screenSize, aspect, pictureSize) }
-    val bottomLimit = subtitleBottomLimit(controlsTop, screenSize.height, picture.visible.height)
+    fun layoutOn(screen: IntSize) = PictureLayout.of(screen, aspect, pictureSize, subtitlesInBlackBar)
+    val picture = remember(screenSize, aspect, pictureSize, subtitlesInBlackBar) { layoutOn(screenSize) }
+    val metrics = remember(textStyle, typeface, picture.cueScale) {
+        TextCueMetrics.of(textStyle).withFont(typeface).onTallerLayer(picture.cueScale)
+    }
+    val libassTop = centeredTop(screenSize.height, picture.visible.height).toFloat()
+    val bottomLimit = subtitleBottomLimit(controlsTop, screenSize.height, picture.libassLayer.height, libassTop)
     val placed = remember(cues, secondaryCues, libass, screenSize, picture, metrics, bottomLimit) {
         placeCues(cues, secondaryCues, libass, playback.secondarySubtitlePosition, screenSize, picture, metrics, bottomLimit)
     }
@@ -342,7 +351,7 @@ private fun BoxScope.VideoLayer(
         playback.subtitleBottomLimit = bottomLimit
         playback.pictureCrop = picture.crop
     }
-    Box(modifier = Modifier.centered { PictureLayout.of(it, aspect, pictureSize).picture }) {
+    Box(modifier = Modifier.centered { layoutOn(it).picture }) {
         // SurfaceView 让视频直接交给硬件合成，不经过界面绘制，低端设备上最省
         PlayerSurface(player = player, modifier = Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
         if (presentationState.coverSurface) {
@@ -351,13 +360,14 @@ private fun BoxScope.VideoLayer(
     }
     // libass 的字幕层是窗口下面的独立 Surface，叠放顺序和 View 的先后无关。但它在窗口上挖洞，
     // 会清掉画在它之前的内容，所以 Media3 自己画的 SRT、PGS 字幕都放在它后面
-    AssSubtitles(playback, Modifier.centered { PictureLayout.of(it, aspect, pictureSize).visible })
+    AssSubtitles(playback, Modifier.centered(alignTo = { layoutOn(it).visible }) { layoutOn(it).libassLayer })
     CueSubtitles(
         cues = placed.video,
         typeface = typeface,
         textStyle = textStyle,
         brightnessPercent = brightnessPercent,
-        modifier = Modifier.centered { PictureLayout.of(it, aspect, pictureSize).fit },
+        metrics = metrics,
+        modifier = Modifier.centered(alignTo = { layoutOn(it).fit }) { layoutOn(it).cueLayer },
     )
     FullFrameBitmapSubtitles(placed.fullFrame, brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
 }
@@ -383,7 +393,7 @@ private class PlacedCues(val video: List<Cue>, val fullFrame: List<Cue>, val lay
 
 /**
  * 第一条字幕 [primary]、第二条 [secondary]（都是 Media3 画的），和 libass 画的 [libass] 一起按 [position] 摆。
- * 16:9 画布的图形字幕先换算到屏幕上（[screen]），再都换算到 libass 字幕层（[picture] 看得见的部分）上来比。
+ * 16:9 画布的图形字幕先换算到屏幕上（[screen]），再都换算到 libass 字幕层上来比，各层的位置见 [picture]。
  * 文字字幕的范围按 [metrics] 估算。
  */
 @OptIn(UnstableApi::class)
@@ -397,13 +407,15 @@ private fun placeCues(
     metrics: TextCueMetrics,
     bottomLimit: Float,
 ): PlacedCues {
-    val libassHeight = picture.visible.height.toFloat()
-    val fitLayer = CueLayer.centered(libassHeight, picture.fit.height.toFloat())
-    val screenLayer = CueLayer.centered(libassHeight, screen.height.toFloat())
+    val libassTop = centeredTop(screen.height, picture.visible.height).toFloat()
+    val libassHeight = picture.libassLayer.height.toFloat()
+    val fitTop = centeredTop(screen.height, picture.fit.height).toFloat()
+    val fitLayer = CueLayer.of(libassTop, libassHeight, fitTop, picture.cueLayer.height.toFloat())
+    val screenLayer = CueLayer.of(libassTop, libassHeight, 0f, screen.height.toFloat())
     fun split(cues: List<Cue>): Pair<List<Cue>, List<Cue>> {
         val (fullFrame, inVideo) = cues.partition { it.isOnFullFrameCanvas() }
         val fitted = if (screen == IntSize.Zero) emptyList() else fullFrame.map { it.fittedToFullFrame(screen.width, screen.height) }
-        return inVideo to fitted
+        return inVideo.map { CuePlacement.onTallerLayer(it, picture.cueScale) } to fitted
     }
     val (primaryVideo, primaryScreen) = split(primary)
     val (secondaryVideo, secondaryScreen) = split(secondary)
@@ -479,6 +491,7 @@ private fun AssSubtitles(playback: KoiPlayback, modifier: Modifier = Modifier) {
  * Media3 自己渲染的 SRT、WebVTT 和图形字幕，选中 ASS 时没有内容。
  *
  * 文字字幕按设置里的 [textStyle] 画，用按字幕语言选好简繁日字形的 [typeface]，换字幕时跟着换。
+ * 字号和底边距用 [metrics] 里的：字幕层伸进黑边时和设置里的不同。
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -487,6 +500,7 @@ private fun CueSubtitles(
     typeface: Typeface,
     textStyle: TextSubtitleStyle,
     brightnessPercent: Int,
+    metrics: TextCueMetrics,
     modifier: Modifier = Modifier,
 ) {
     val colors = KoiTheme.colors
@@ -497,7 +511,11 @@ private fun CueSubtitles(
             setApplyEmbeddedFontSizes(true)
         }
     }
-    LaunchedEffect(subtitleView, textStyle, typeface, colors) { subtitleView.applyTextSubtitleStyle(textStyle, colors, typeface) }
+    LaunchedEffect(subtitleView, textStyle, typeface, colors, metrics) {
+        subtitleView.applyTextSubtitleStyle(textStyle, colors, typeface)
+        subtitleView.setFractionalTextSize(metrics.textSize)
+        subtitleView.setBottomPaddingFraction(metrics.bottomPadding)
+    }
     LaunchedEffect(subtitleView, brightnessPercent) { subtitleView.dimTo(brightnessPercent) }
     AndroidView(
         factory = { subtitleView },

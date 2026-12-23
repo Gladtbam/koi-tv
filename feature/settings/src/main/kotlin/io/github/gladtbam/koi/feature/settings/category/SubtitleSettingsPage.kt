@@ -47,6 +47,15 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
             }
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_subtitles_in_black_bar),
+                detail = stringResource(R.string.settings_subtitles_in_black_bar_detail),
+                checked = uiState.subtitlesInBlackBar,
+                onChange = viewModel::setSubtitlesInBlackBar,
+                modifier = Modifier.settingRow(focusMemory, "subtitlesInBlackBar"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_secondary_subtitle_position),
                 options = SecondarySubtitlePosition.entries,

@@ -138,6 +138,8 @@
     <string name="settings_subtitle_language_off">No subtitles</string>
     <string name="settings_hide_other_subtitles">Hide subtitles in other languages</string>
     <string name="settings_hide_other_subtitles_detail">When off and there are no subtitles in the preferred language, the server decides</string>
+    <string name="settings_subtitles_in_black_bar">Place dialogue in the lower black bar</string>
+    <string name="settings_subtitles_in_black_bar_detail">Used when there are black bars above and below the picture. Signs and effects stay in place</string>
     <string name="settings_secondary_subtitle_position">Second subtitle position</string>
     <string name="settings_secondary_subtitle_position_detail">Used when you pick a second subtitle under Subtitles during playback. ASS subtitles keep their own style and only move up or down</string>
     <string name="secondary_position_avoid">Original position</string>

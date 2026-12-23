@@ -40,6 +40,21 @@ internal object CuePlacement {
         }
     }
 
+    /**
+     * 字幕原来按高 1 的画面放，现在它所在的层往下加高到 1 / [scale]：指定了位置和大小的按比例换算，留在画面上原来的地方。
+     * 没指定位置的不用动，会落到加高后的层的底部。没指定字号的跟着 [TextCueMetrics.onTallerLayer] 走。
+     */
+    fun onTallerLayer(cue: Cue, scale: Float): Cue {
+        if (scale == 1f) return cue
+        val builder = cue.buildUpon()
+        if (cue.line != Cue.DIMEN_UNSET && cue.lineType == Cue.LINE_TYPE_FRACTION) builder.setLine(cue.line * scale, Cue.LINE_TYPE_FRACTION)
+        if (cue.bitmapHeight != Cue.DIMEN_UNSET) builder.setBitmapHeight(cue.bitmapHeight * scale)
+        if (cue.textSizeType == Cue.TEXT_SIZE_TYPE_FRACTIONAL && cue.textSize != Cue.DIMEN_UNSET) {
+            builder.setTextSize(cue.textSize * scale, Cue.TEXT_SIZE_TYPE_FRACTIONAL)
+        }
+        return builder.build()
+    }
+
     /** 中心在中线以上的算上半，和 libass 那边分法一样。 */
     fun isTop(box: SubtitleBox): Boolean = box.centerY < SubtitleLayout.HALF
 
@@ -105,9 +120,19 @@ internal data class TextCueMetrics(
     /** 换成字体量出来的行高和留白。 */
     fun withFont(lineHeight: Float, padding: Float) = copy(lineHeight = lineHeight, padding = padding)
 
+    /**
+     * 字幕所在的层往下加高到 1 / [scale]、伸进黑边后：字号的比例相应变小，画出来还是一样大；
+     * 离底边只留一点，不按设置里的底边距，不然黑边里放不下。
+     */
+    fun onTallerLayer(scale: Float) =
+        if (scale == 1f) this else copy(textSize = textSize * scale, bottomPadding = BLACK_BAR_PADDING * scale)
+
     companion object {
         /** 内置 Noto Sans CJK 不算留白时的行高。 */
         private const val DEFAULT_LINE_HEIGHT = 1.45f
+
+        /** 放在黑边里时离屏幕底边的距离。字体自己还有不少留白。 */
+        const val BLACK_BAR_PADDING = 0.01f
 
         val DEFAULT = of(TextSubtitleStyle())
 
@@ -116,7 +141,7 @@ internal data class TextCueMetrics(
 }
 
 /**
- * Media3 字幕所在的层和 libass 字幕层的关系。两边都在屏幕上居中，高度可能不同，位置要换算到 libass 字幕层上才能比：
+ * Media3 字幕所在的层和 libass 字幕层的关系。两边的上边和高度可能不同，位置要换算到 libass 字幕层上才能比：
  * 一般的字幕画在原比例的画面上，16:9 画布的图形字幕画在整个屏幕上，见 [PictureLayout]。
  */
 internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Float = 1f) {
@@ -132,12 +157,15 @@ internal class CueLayer(private val offsetY: Float = 0f, private val scaleY: Flo
         /** 和 libass 字幕层一样大。 */
         val SAME = CueLayer()
 
-        /** libass 字幕层高 [libassHeight]，这一层高 [layerHeight]。 */
-        fun centered(libassHeight: Float, layerHeight: Float): CueLayer {
+        /** libass 字幕层上边在 [libassTop]、高 [libassHeight]，这一层上边在 [layerTop]、高 [layerHeight]。 */
+        fun of(libassTop: Float, libassHeight: Float, layerTop: Float, layerHeight: Float): CueLayer {
             if (libassHeight <= 0f || layerHeight <= 0f) return SAME
-            val scale = libassHeight / layerHeight
-            return CueLayer(offsetY = (1f - scale) / 2, scaleY = scale)
+            return CueLayer(offsetY = (libassTop - layerTop) / layerHeight, scaleY = libassHeight / layerHeight)
         }
+
+        /** 两层都在屏幕上居中。 */
+        fun centered(libassHeight: Float, layerHeight: Float): CueLayer =
+            of(-libassHeight / 2, libassHeight, -layerHeight / 2, layerHeight)
     }
 }
 
@@ -164,11 +192,15 @@ internal fun List<Cue>.shifted(
 
 /**
  * 控制栏打开时下半字幕的底边最低能到哪，按 libass 字幕层高度的比例，见 [SubtitlePlacement.shifts]。
- * 字幕层（高 [layerHeight]）在屏幕上居中，上下可能有黑边，[controlsTop] 是控制栏上边缘在屏幕上的位置；
+ * 字幕层高 [layerHeight]，上边在屏幕上的 [layerTop] 处，不指定时上下居中；[controlsTop] 是控制栏上边缘在屏幕上的位置；
  * 控制栏收起时（null）或尺寸还不知道时不限制。最多移到画面中线，免得和上半的字幕混在一起。
  */
-internal fun subtitleBottomLimit(controlsTop: Float?, screenHeight: Int, layerHeight: Int): Float {
+internal fun subtitleBottomLimit(
+    controlsTop: Float?,
+    screenHeight: Int,
+    layerHeight: Int,
+    layerTop: Float = (screenHeight - layerHeight) / 2f,
+): Float {
     if (controlsTop == null || screenHeight <= 0 || layerHeight <= 0) return SubtitlePlacement.NO_LIMIT
-    val layerTop = (screenHeight - layerHeight) / 2f
     return ((controlsTop - layerTop) / layerHeight).coerceIn(SubtitleLayout.HALF, SubtitlePlacement.NO_LIMIT)
 }

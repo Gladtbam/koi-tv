@@ -53,6 +53,8 @@ data class PlaybackSettings(
     val autoPlayNext: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
+    /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */
+    val subtitlesInBlackBar: Boolean = false,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
     /** 对白增强，见 [DialogueBoost]。 */
