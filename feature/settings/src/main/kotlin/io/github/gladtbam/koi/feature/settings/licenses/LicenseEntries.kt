@@ -101,6 +101,22 @@ internal val LicenseEntries: List<LicenseEntry> = listOf(
         note = R.string.licenses_note_ffmpeg,
     ),
     LicenseEntry(
+        id = "dav1d",
+        name = "dav1d",
+        license = "BSD-2-Clause",
+        asset = "licenses/dav1d.txt",
+        source = "code.videolan.org/videolan/dav1d",
+        note = R.string.licenses_note_dav1d,
+    ),
+    LicenseEntry(
+        id = "mips-dsp",
+        name = "MIPS fixed-point DSP",
+        license = "BSD-3-Clause",
+        asset = "licenses/mips-dsp.txt",
+        source = "ffmpeg.org",
+        note = R.string.licenses_note_mips_dsp,
+    ),
+    LicenseEntry(
         id = "libcxx",
         name = "LLVM libc++",
         license = "Apache-2.0 WITH LLVM-exception",

@@ -69,7 +69,7 @@ void destroy(VideoDecoder* decoder) {
 
 VideoDecoder* toDecoder(jlong handle) { return reinterpret_cast<VideoDecoder*>(handle); }
 
-// 只处理 4:2:0 三平面、8–14 位的格式，H.264 解出来的就是这些
+// 只处理 4:2:0 三平面、8–14 位的格式，H.264、HEVC 等解出来的就是这些
 bool isSupported(const AVPixFmtDescriptor* desc) {
     if (desc == nullptr || desc->nb_components != 3) return false;
     const uint64_t excluded =

@@ -12,6 +12,8 @@
 | `freetype.txt` | FreeType 2.14.3 | freetype/freetype `docs/FTL.TXT`，提交 `0a0221a` |
 | `harfbuzz.txt` | HarfBuzz | harfbuzz/harfbuzz `COPYING`，提交 `36cb489` |
 | `lgpl-2.1.txt` | GNU FriBidi、FFmpeg | fribidi/fribidi `COPYING`，提交 `68162ba`。和 FFmpeg 9.1 的 `COPYING.LGPLv2.1` 逐词相同，只是换行不同 |
+| `dav1d.txt` | dav1d（FFmpeg 的胶片颗粒代码来自它，编译在 `libffmpegJNI.so` 里） | FFmpeg 9.1 的 `libavcodec/aom_film_grain_template.c` 开头的许可声明，只去掉了注释符号 |
+| `mips-dsp.txt` | MIPS Technologies 的定点运算代码（FFmpeg 自带，编译在 `libffmpegJNI.so` 里） | FFmpeg 9.1 的 `libavutil/fixed_dsp.c` 开头的许可声明，只去掉了注释符号 |
 | `fontconfig.txt` | Fontconfig | gitlab.freedesktop.org fontconfig/fontconfig `COPYING`，提交 `0f23672` |
 | `expat.txt` | Expat | libexpat/libexpat `expat/COPYING`，提交 `12cf0b1` |
 | `libunibreak.txt` | libunibreak | adah1972/libunibreak `LICENCE`，提交 `3ce4bfa` |
@@ -34,7 +36,8 @@ FFmpeg 里 `libavcodec/jfdctfst.c`、`jfdctint_template.c`、`jrevdct.c` 来自 
 （`ff_j_rev_dct`）链接进了 `libffmpegJNI.so`，所以 FFmpeg 一项的说明里写了 IJG 的署名；两个 `jfdct` 文件是编码用的，
 没有链接进去（两个架构的调试版、正式版都查过）。以后增减解码器，用 NDK 的 `llvm-nm` 查一遍
 `player/ffmpeg/build/intermediates/cxx/*/*/obj/*/libffmpegJNI.so` 里有没有 `ff_j_rev_dct`、`ff_jpeg_fdct_islow`、`ff_fdct_ifast`，
-按结果加上或去掉这句署名。
+按结果加上或去掉这句署名。同样查一遍 `ff_aom_apply_film_grain`（dav1d）和 `avpriv_alloc_fixed_dsp`（MIPS），
+没有链接进去时去掉对应的条目。
 
 ## 依赖变了以后
 

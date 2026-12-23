@@ -187,6 +187,8 @@
     <string name="licenses_load_error">無法讀取該授權條款原文。</string>
     <string name="licenses_note_libass_android">FreeType、HarfBuzz、GNU FriBidi、Fontconfig、Expat 和 libunibreak 都編譯在 libass-android 的 libass.so 裡，原始碼和建置指令碼請見 libass-android 儲存庫。</string>
     <string name="licenses_note_ffmpeg">FFmpeg 9.1，原始碼未經修改，按 LGPL 編譯（未啟用 GPL 部分），靜態連結在 libffmpegJNI.so 中。原始碼見 ffmpeg.org，編譯指令碼為 Koi 儲存庫中的 player/ffmpeg/build-ffmpeg.sh。其中含有未經修改的 libjpeg 程式碼：本軟體部分基於 Independent JPEG Group 的工作。</string>
+    <string name="licenses_note_dav1d">FFmpeg 中的底片顆粒程式碼來自 dav1d，靜態連結在 libffmpegJNI.so 中。</string>
+    <string name="licenses_note_mips_dsp">FFmpeg 中的定點運算程式碼來自 MIPS Technologies，靜態連結在 libffmpegJNI.so 中。</string>
     <string name="licenses_note_lgpl3">LGPL-3.0 是在 GPL-3.0 之上附加的授權，GPL-3.0 全文見「Koi」一項。</string>
     <string name="licenses_note_public_suffix">隨 OkHttp 附帶的公用尾碼清單。</string>
 

@@ -1,7 +1,11 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.content.Context
 import android.media.MediaCodecInfo.CodecProfileLevel
+import androidx.media3.common.ColorInfo
+import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.CodecSpecificDataUtil
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -12,7 +16,7 @@ import java.util.Locale
 
 /**
  * 按设备的 MediaCodec 解码器和 Koi 的 FFmpeg 判断能不能解码。和播放器选解码器的规则一致：
- * 视频先找设备的解码器，H.264、VC-1、MPEG-2、MPEG-4 设备解不了时用 FFmpeg 软解；
+ * 视频先找设备的解码器，H.264、HEVC、VC-1、MPEG-2、MPEG-4 设备解不了时用 FFmpeg 软解；
  * 音频除了 PCM 都能用 FFmpeg 或设备解码器。
  *
  * 第一次查询要读系统的解码器列表，几十到上百毫秒，不要在主线程调用。
@@ -37,21 +41,46 @@ internal class DeviceDecoderSupport(
             return if (decodable) DecodingAbility.OK else DecodingAbility.UNSUPPORTED
         }
         val profiles = requiredProfiles(mimeType, video) ?: return DecodingAbility.UNSUPPORTED
-        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return DecodingAbility.OK
+        if (deviceDecoders(mimeType, video).any { it.canDecode(profiles, width, height, frameRate) }) return DecodingAbility.OK
         return softwareDecoding(video)
+    }
+
+    /** 播放时轮得到的设备解码器：FFmpeg 能软解的 HEVC 不用安卓自带的纯软件解码器，见 [needsSoftware]。 */
+    private fun deviceDecoders(mimeType: String, video: VideoStream): List<MediaCodecInfo> {
+        val all = decoders(mimeType)
+        if (mimeType != MimeTypes.VIDEO_H265 || softwareDecoding(video) == DecodingAbility.UNSUPPORTED) return all
+        return all.filterNot { it.softwareOnly }
     }
 
     /** FFmpeg 能不能软解 [video]，不管设备的解码器能不能解。 */
     fun softwareDecoding(video: VideoStream): DecodingAbility {
         val mimeType = videoMimeType(video.codec) ?: return DecodingAbility.UNSUPPORTED
-        // 没有兼容层的杜比视界和 4:2:2 这类，FFmpeg 解出来也显示不对
-        if (video.dynamicRange == DynamicRange.DOLBY_VISION || requiredProfiles(mimeType, video) == null) return DecodingAbility.UNSUPPORTED
+        // 软解的画面按 8 位 SDR 输出，HDR 和 4:2:2 这类解出来也显示不对；带杜比视界的 Media3 不会交给 FFmpeg
+        if (video.dynamicRange in NOT_FOR_SOFTWARE || requiredProfiles(mimeType, video) == null) return DecodingAbility.UNSUPPORTED
         val height = video.height ?: 0
         val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
         if (!ffmpegCanDecode(mimeType, video.interlaced, video.width ?: 0, height, frameRate, FfmpegVideoRenderer::supportsMimeType)) {
             return DecodingAbility.UNSUPPORTED
         }
         return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) DecodingAbility.TOO_SLOW else DecodingAbility.OK
+    }
+
+    /**
+     * 播放 [format] 时要不要用 FFmpeg 软解，而不是设备的解码器。Media3 选轨时用，和 [canDecodeVideo] 的规则一致。
+     *
+     * HEVC 只看设备的硬解：分辨率和位深它能解，就算码流标的 level 高过它报告的也用硬解。安卓自带的纯软件解码器不算，
+     * 它跟不上时 Koi 发现不了，没法改由服务器转码。
+     */
+    fun needsSoftware(context: Context, format: Format): Boolean {
+        val mimeType = format.sampleMimeType ?: return false
+        val decoders = decoders(mimeType)
+        if (mimeType != MimeTypes.VIDEO_H265) return decoders.none { it.isFormatSupported(context, format) }
+        if (ColorInfo.isTransferHdr(format.colorInfo)) return false
+        val frameRate = format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        if (!ffmpegCanDecode(mimeType, interlaced = false, format.width, format.height, frameRate, FfmpegVideoRenderer::supportsMimeType)) return false
+        val profile = CodecSpecificDataUtil.getCodecProfileAndLevel(format)?.first
+        val profiles = if (profile in HEVC_MAIN_10) HEVC_MAIN_10 else emptySet()
+        return decoders.none { !it.softwareOnly && it.canDecode(profiles, format.width, format.height, frameRate) }
     }
 
     /**
@@ -71,7 +100,8 @@ internal class DeviceDecoderSupport(
         if (!hasBaseLayer) return null
         val mimeType = videoMimeType(video.codec) ?: return null
         val profiles = requiredProfiles(mimeType, video) ?: return null
-        return decoders(mimeType).firstOrNull { it.canDecode(profiles, width, height, frameRate) }?.let { it.name to mimeType }
+        return deviceDecoders(mimeType, video).firstOrNull { it.canDecode(profiles, width, height, frameRate) }
+            ?.let { it.name to mimeType }
     }
 
     /** 这个视频会用哪一类解码器，解不了时为 null。不看以前软解跟不跟得上。 */
@@ -163,6 +193,16 @@ internal class DeviceDecoderSupport(
             ffmpegSupports(mimeType)
 
         const val DEFAULT_FRAME_RATE = 24.0
+
+        private val NOT_FOR_SOFTWARE = setOf(
+            DynamicRange.HDR10,
+            DynamicRange.HDR10_PLUS,
+            DynamicRange.HLG,
+            DynamicRange.DOLBY_VISION,
+            DynamicRange.DOLBY_VISION_HDR10,
+            DynamicRange.DOLBY_VISION_HLG,
+            DynamicRange.DOLBY_VISION_SDR,
+        )
         private val DOLBY_VISION_WITH_BASE = setOf(DynamicRange.DOLBY_VISION_HDR10, DynamicRange.DOLBY_VISION_HLG)
         const val SOFTWARE_MAX_PIXELS = 1280L * 720
         const val FFMPEG_MAX_PIXEL_RATE = 1920.0 * 1088 * 30

@@ -17,8 +17,8 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
 
 /**
- * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解；
- * [preferSoftwareVideo] 时反过来，FFmpeg 能解的都软解。
+ * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解，
+ * 见 [DeviceDecoderSupport.needsSoftware]；[preferSoftwareVideo] 时 FFmpeg 能解的都软解。
  *
  * 音频按这个顺序处理：
  * 1. 直通：能原样交给 AudioSink 的不解码，包括 HDMI 或光纤另一端的功放、电视能解的 AC-3、E-AC-3、DTS、TrueHD，
@@ -76,6 +76,7 @@ internal class KoiRenderersFactory(
             allowedVideoJoiningTimeMs,
             out,
         )
+        val support = DeviceDecoderSupport()
         val ffmpeg = FfmpegVideoRenderer(
             context,
             allowedVideoJoiningTimeMs,
@@ -83,10 +84,11 @@ internal class KoiRenderersFactory(
             eventListener,
             MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY,
             logVideoStats,
-            debugExtraDecodeMs,
+            accepts = { preferSoftwareVideo || support.needsSoftware(context, it) },
+            debugExtraDecodeMs = debugExtraDecodeMs,
         )
-        // 都能处理时选轨用排在前面的
-        if (preferSoftwareVideo) out.add(0, ffmpeg) else out += ffmpeg
+        // 都能处理时选轨用排在前面的。它只接设备解不了的，排在前面才不会让安卓自带的纯软件解码器抢走
+        out.add(0, ffmpeg)
     }
 
     // 和父类一样建 DefaultAudioSink，再加上音效处理和音画同步

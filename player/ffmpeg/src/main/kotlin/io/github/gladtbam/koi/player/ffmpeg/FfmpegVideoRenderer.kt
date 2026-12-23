@@ -21,7 +21,7 @@ import androidx.media3.exoplayer.video.VideoFrameReleaseHelper
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 /**
- * 用 FFmpeg 软解视频的渲染器，排在 MediaCodec 后面：设备的解码器解不了（比如 Hi10P）时才轮到它。
+ * 用 FFmpeg 软解视频的渲染器，排在 MediaCodec 前面，只接 [accepts] 返回 true 的：设备的解码器解不了的，比如 Hi10P。
  *
  * Media3 自带的 DecoderVideoRenderer 只管什么时候出帧：离上屏不到 30 毫秒时交过来，告诉字幕层的上屏时间是“现在”。
  * 软解的画面直接贴到 Surface 上又没法指定上屏时间，视频和字幕就可能差一次屏幕刷新。这里改成和 MediaCodec
@@ -39,6 +39,8 @@ class FfmpegVideoRenderer(
     eventListener: VideoRendererEventListener?,
     maxDroppedFramesToNotify: Int,
     logStats: Boolean,
+    /** 要不要由它来解。返回 false 时当作不支持，留给 MediaCodec。 */
+    private val accepts: (Format) -> Boolean = { true },
     /** 调试用：每解出一帧额外等这么多毫秒，模拟软解跟不上的慢设备。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DecoderVideoRenderer(allowedJoiningTimeMs, eventHandler, eventListener, maxDroppedFramesToNotify) {
@@ -67,7 +69,7 @@ class FfmpegVideoRenderer(
     override fun supportsFormat(format: Format): Int {
         val mimeType = format.sampleMimeType
         if (!MimeTypes.isVideo(mimeType)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
-        if (!FfmpegVideoDecoder.isSupported(mimeType)) {
+        if (!FfmpegVideoDecoder.isSupported(mimeType) || !accepts(format)) {
             return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
         }
         if (format.cryptoType != C.CRYPTO_TYPE_NONE) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_DRM)

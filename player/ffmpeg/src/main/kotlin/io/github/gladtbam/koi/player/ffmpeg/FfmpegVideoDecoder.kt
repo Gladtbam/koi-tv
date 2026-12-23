@@ -446,6 +446,7 @@ internal class FfmpegVideoDecoder(
         /** Koi 编进 FFmpeg 的视频解码器，名字和 build-ffmpeg.sh 的 VIDEO_DECODERS 对应。 */
         fun codecNameOf(mimeType: String?): String? = when (mimeType) {
             MimeTypes.VIDEO_H264 -> "h264"
+            MimeTypes.VIDEO_H265 -> "hevc"
             MimeTypes.VIDEO_VC1 -> "vc1"
             MimeTypes.VIDEO_MPEG2 -> "mpeg2video"
             MimeTypes.VIDEO_MP4V -> "mpeg4"

@@ -9,7 +9,8 @@ import org.junit.Test
 
 class DeviceDecoderSupportTest {
 
-    private val koiFfmpeg = setOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_VC1, MimeTypes.VIDEO_MPEG2, MimeTypes.VIDEO_MP4V)
+    private val koiFfmpeg =
+        setOf(MimeTypes.VIDEO_H264, MimeTypes.VIDEO_H265, MimeTypes.VIDEO_VC1, MimeTypes.VIDEO_MPEG2, MimeTypes.VIDEO_MP4V)
 
     private fun canDecode(
         mimeType: String,
@@ -20,17 +21,18 @@ class DeviceDecoderSupportTest {
     ) = ffmpegCanDecode(mimeType, interlaced, width, height, frameRate) { it in koiFfmpeg }
 
     @Test
-    fun `设备解不了的 VC-1、MPEG-2、MPEG-4 和 H_264 用 FFmpeg 软解`() {
+    fun `设备解不了的 VC-1、MPEG-2、MPEG-4、H_264 和 HEVC 用 FFmpeg 软解`() {
         assertTrue(canDecode(MimeTypes.VIDEO_VC1))
         assertTrue(canDecode(MimeTypes.VIDEO_MPEG2, width = 720, height = 576, frameRate = 25.0))
         assertTrue(canDecode(MimeTypes.VIDEO_MP4V, width = 640, height = 352))
         assertTrue(canDecode(MimeTypes.VIDEO_H264))
+        assertTrue(canDecode(MimeTypes.VIDEO_H265))
     }
 
     @Test
     fun `FFmpeg 没编进去的格式不软解`() {
-        assertFalse(canDecode(MimeTypes.VIDEO_H265))
         assertFalse(canDecode(MimeTypes.VIDEO_AV1))
+        assertFalse(canDecode(MimeTypes.VIDEO_VP9))
     }
 
     @Test
@@ -44,6 +46,8 @@ class DeviceDecoderSupportTest {
         assertTrue(canDecode(MimeTypes.VIDEO_VC1, frameRate = 30.0))
         assertFalse(canDecode(MimeTypes.VIDEO_VC1, frameRate = 59.94))
         assertFalse(canDecode(MimeTypes.VIDEO_H264, width = 3840, height = 2160, frameRate = 23.976))
+        assertFalse(canDecode(MimeTypes.VIDEO_H265, width = 3840, height = 2160, frameRate = 23.976))
+        assertFalse(canDecode(MimeTypes.VIDEO_H265, frameRate = 59.94))
     }
 
     @Test
