@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -82,8 +81,7 @@ fun <T> ChoiceSettingRow(
     enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = { open = true },
         modifier = modifier,
         enabled = enabled,
@@ -129,7 +127,7 @@ fun <T> ChoicePanel(
     dimBehind: Boolean = true,
     showSelection: Boolean = true,
 ) {
-    SidePanelDialog(onDismiss = onDismiss, dimBehind = dimBehind) {
+    SidePanelDialog(title = title, onDismiss = onDismiss, dimBehind = dimBehind) {
         val firstFocus = remember { FocusRequester() }
         val focusIndex = options.indexOfFirst(isSelected).coerceAtLeast(0)
         // 选项多时选中的那一项可能在屏幕外，没排版出来就拿不到焦点：一开始就滚到它上面几行
@@ -231,10 +229,10 @@ fun <T> ChoicePanel(
 
 /**
  * 从右侧弹出的面板的外框：盖在整个界面上，返回键收起。[dimBehind] 为 true 时后面的页面变暗。
- * 里面的标题、内容和焦点由 [content] 决定。
+ * 里面的标题、内容和焦点由 [content] 决定，[title] 给读屏在打开时念。
  */
 @Composable
-fun SidePanelDialog(onDismiss: () -> Unit, dimBehind: Boolean = true, content: @Composable () -> Unit) {
+fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = true, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -258,6 +256,7 @@ fun SidePanelDialog(onDismiss: () -> Unit, dimBehind: Boolean = true, content: @
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(SidePanelWidth)
+                        .announced(title)
                         .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
                 ) { content() }
             }

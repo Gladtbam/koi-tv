@@ -6,12 +6,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateChannel
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
@@ -52,8 +52,7 @@ internal fun LazyListScope.updateItems(
     onOpenUpdate: (AvailableUpdate) -> Unit,
 ) {
     item {
-        ListItem(
-            selected = false,
+        ActionListItem(
             onClick = {
                 when (val status = state.status) {
                     is UpdateStatus.Available -> onOpenUpdate(status.update)

@@ -21,18 +21,20 @@ fun TrackListItem(
     /** 为 false 时不画前面的单选圆圈：列的是要执行的操作，不是在几项里选一项。 */
     showRadio: Boolean = true,
 ) {
+    // 播放页面板上的字带阴影，获得焦点的一行变成浅底深字时去掉
+    val headlineContent: @Composable () -> Unit = { ItemText(headline) }
+    val supportingContent: (@Composable () -> Unit)? = supporting?.let { { ItemText(it) } }
+    if (!showRadio) {
+        ActionListItem(onClick, headlineContent, modifier, enabled, supportingContent)
+        return
+    }
     ListItem(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
-        // 播放页面板上的字带阴影，获得焦点的一行变成浅底深字时去掉
-        headlineContent = { ItemText(headline) },
-        supportingContent = supporting?.let { { ItemText(it) } },
-        leadingContent = if (showRadio) {
-            { RadioButton(selected = selected, onClick = null, enabled = enabled) }
-        } else {
-            null
-        },
+        headlineContent = headlineContent,
+        supportingContent = supportingContent,
+        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
         modifier = modifier,
     )
 }

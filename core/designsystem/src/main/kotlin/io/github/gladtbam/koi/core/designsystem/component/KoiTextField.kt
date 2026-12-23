@@ -37,6 +37,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -118,6 +120,8 @@ fun KoiTextField(
     }
     val fieldModifier = Modifier
         .fillMaxWidth()
+        // 上面的标签不能获得焦点，读屏要在输入框上念它
+        .semantics { contentDescription = label }
         .onPreviewKeyEvent { event ->
             if (!event.isRemoteConfirm()) return@onPreviewKeyEvent false
             if (event.type == KeyEventType.KeyUp) {

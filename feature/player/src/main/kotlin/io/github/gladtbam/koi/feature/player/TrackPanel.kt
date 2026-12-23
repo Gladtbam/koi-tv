@@ -25,22 +25,25 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
+import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
+import io.github.gladtbam.koi.core.ui.notSpoken
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.util.Locale
@@ -75,7 +78,7 @@ internal fun SubtitlePanel(
     // 当前字幕前面有标题、字幕时间、大小（ASS 才有）、亮度、关闭字幕几行
     val listState = rememberPanelListState((if (styled) 5 else 4) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
 
-    PanelColumn(modifier, listState) {
+    PanelColumn(stringResource(R.string.player_subtitles), modifier, listState) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
         if (state.selectedSubtitle != null) {
             item(key = "subtitle-delay") {
@@ -209,7 +212,7 @@ internal fun AudioPanel(
     // 当前音轨前面有标题一行
     val listState = rememberPanelListState(1 + state.audioOptions.indexOfFirst { it.track.index == state.selectedAudio })
 
-    PanelColumn(modifier, listState) {
+    PanelColumn(stringResource(R.string.player_audio), modifier, listState) {
         item(key = "audio-title") { SectionTitle(stringResource(R.string.player_audio)) }
         itemsIndexed(state.audioOptions, key = { _, it -> "audio/${it.track.index}" }) { index, option ->
             val selected = state.selectedAudio == option.track.index
@@ -279,8 +282,8 @@ internal fun AudioPanel(
 /** 夜间模式的开关，按确认键切换，改了马上生效，也记进设置。 */
 @Composable
 private fun NightModeItem(enabled: Boolean, passthrough: Boolean, onChange: (Boolean) -> Unit) {
-    ListItem(
-        selected = false,
+    SwitchListItem(
+        checked = enabled,
         onClick = { onChange(!enabled) },
         headlineContent = {
             Text(stringResource(R.string.player_night_mode), style = LocalTextStyle.current.withoutShadowOnDarkContent())
@@ -291,7 +294,6 @@ private fun NightModeItem(enabled: Boolean, passthrough: Boolean, onChange: (Boo
                 style = LocalTextStyle.current.withoutShadowOnDarkContent(),
             )
         },
-        trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
     )
 }
 
@@ -309,8 +311,10 @@ internal fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequest
     }
 }
 
+/** 播放页右侧面板的外框，[title] 给读屏在打开时念，面板里的标题由 [content] 自己放。 */
 @Composable
 internal fun PanelColumn(
+    title: String,
     modifier: Modifier,
     state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
@@ -320,6 +324,7 @@ internal fun PanelColumn(
         modifier = modifier
             .fillMaxHeight()
             .width(SidePanelWidth)
+            .announced(title)
             .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
         content = content,
@@ -360,18 +365,18 @@ private fun AdjustItem(
     onAdjust: (direction: Int, repeats: Int) -> Unit,
     onReset: () -> Unit,
 ) {
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = onReset,
         headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         trailingContent = {
             Text(
                 value,
+                modifier = Modifier.notSpoken(),
                 style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent(),
             )
         },
-        modifier = Modifier.onPreviewKeyEvent { event ->
+        modifier = Modifier.spokenState(value).onPreviewKeyEvent { event ->
             val direction = when (event.key) {
                 Key.DirectionLeft -> -1
                 Key.DirectionRight -> 1

@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
@@ -54,7 +55,7 @@ internal fun SettingsTransferContent(
     // 导入的设置换了主题时页面会重建，焦点要再放回来
     RestoreFocusEffect(focusMemory, themeStyle)
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.transfer_title))) {
         Column(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(8.dp),

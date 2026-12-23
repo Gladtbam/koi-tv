@@ -25,14 +25,16 @@ import java.util.Date
 /** 电视验证不了服务器的证书时，给出指纹，问用户信不信任这一张。 */
 @Composable
 fun CertificateDialog(certificate: ServerCertificate, onTrust: () -> Unit, onDismiss: () -> Unit) {
-    PromptDialog(onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
-        val changed = certificate.replacesTrusted
+    val changed = certificate.replacesTrusted
+    val title = stringResource(if (changed) R.string.ui_certificate_changed_title else R.string.ui_certificate_title)
+    val body = stringResource(if (changed) R.string.ui_certificate_changed_body else R.string.ui_certificate_body, certificate.endpoint)
+    PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus ->
         Text(
-            stringResource(if (changed) R.string.ui_certificate_changed_title else R.string.ui_certificate_title),
+            title,
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            stringResource(if (changed) R.string.ui_certificate_changed_body else R.string.ui_certificate_body, certificate.endpoint),
+            body,
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(

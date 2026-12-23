@@ -57,6 +57,7 @@ import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
@@ -97,7 +98,7 @@ internal fun HomeScreenContent(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.home_title))) {
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(userName = uiState.userName, serverName = uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))

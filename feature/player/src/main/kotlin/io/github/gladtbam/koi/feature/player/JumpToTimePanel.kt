@@ -14,7 +14,10 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.NumberPad
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenTime
 
 /**
  * 右侧的“跳到指定时间”面板：在数字盘上输入时间，遥控器有数字键时也可以直接按（按键在播放页里处理，
@@ -33,19 +36,26 @@ internal fun JumpToTimePanel(
     val pastEnd = durationMillis != null && target >= durationMillis
     val firstFocus = remember { FocusRequester() }
     FocusOnOpen(if (typed.isEmpty()) firstFocus else confirmFocus)
-    PanelColumn(modifier) {
+    PanelColumn(stringResource(R.string.player_jump_to_time), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_jump_to_time)) }
         item(key = "pad") {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(text = TimeEntry.text(typed), style = MaterialTheme.typography.displaySmall)
+                // 不知道片长时留空，数字盘的位置不变
+                val note = durationMillis?.let {
+                    stringResource(if (pastEnd) R.string.player_jump_past_end else R.string.player_jump_duration, positionText(it))
+                }.orEmpty()
+                // 每按一个数字，读屏念一次现在的时间
+                val spoken = if (typed.isEmpty()) null else spokenList(spokenTime(target), note.takeIf { pastEnd })
                 Text(
-                    // 不知道片长时留空，数字盘的位置不变
-                    text = durationMillis?.let {
-                        stringResource(if (pastEnd) R.string.player_jump_past_end else R.string.player_jump_duration, positionText(it))
-                    }.orEmpty(),
+                    text = TimeEntry.text(typed),
+                    modifier = Modifier.announced(spoken),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Text(
+                    text = note,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (pastEnd) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),

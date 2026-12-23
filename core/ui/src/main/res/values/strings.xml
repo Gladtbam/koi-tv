@@ -7,6 +7,7 @@
     <string name="ui_specials">Specials</string>
     <string name="ui_joined_with_dot">%1$s · %2$s</string>
     <string name="ui_played">Watched</string>
+    <string name="ui_not_played">Not watched</string>
 
     <!-- App version: package type and build -->
     <string name="ui_version_32_bit">32-bit</string>
@@ -65,4 +66,14 @@
     <string name="ui_lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>
     <string name="ui_lan_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
     <string name="ui_lan_open">Scan the code with a phone, or open this in a browser on the same network:</string>
+
+    <!-- For screen readers -->
+    <string name="ui_spoken_separator">", "</string>
+    <string name="ui_switch_on">On</string>
+    <string name="ui_switch_off">Off</string>
+    <string name="ui_spoken_progress">Watched %1$d%%</string>
+    <plurals name="ui_spoken_unplayed">
+        <item quantity="one">%1$d episode left to watch</item>
+        <item quantity="other">%1$d episodes left to watch</item>
+    </plurals>
 </resources>

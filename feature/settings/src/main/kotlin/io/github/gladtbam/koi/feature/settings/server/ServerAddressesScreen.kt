@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -42,9 +41,11 @@ import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -79,7 +80,7 @@ internal fun ServerAddressesContent(
     val canAddAnyway = (state.result as? AddAddressResult.Failed)?.unverifiedAddress != null
     LaunchedEffect(state.result) { if (state.result == AddAddressResult.Added) input.clearText() }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.server_addresses_title))) {
         Column(
             modifier = Modifier.padding(
                 start = KoiDimens.SafeAreaHorizontal,
@@ -105,8 +106,7 @@ internal fun ServerAddressesContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.addresses, key = { "address/$it" }) { address ->
-                    ListItem(
-                        selected = false,
+                    ActionListItem(
                         onClick = { if (state.addresses.size > 1) editing = address },
                         modifier = Modifier.restorableFocus(
                             focusMemory,

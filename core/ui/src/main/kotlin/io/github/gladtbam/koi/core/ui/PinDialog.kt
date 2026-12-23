@@ -28,8 +28,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -82,6 +80,7 @@ fun PinDialog(
         Column(
             modifier = Modifier
                 .widthIn(max = DialogMaxWidth)
+                .announced(if (rejected) errorText else title)
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .padding(horizontal = 40.dp, vertical = 28.dp)
                 .onPreviewKeyEvent { event ->
@@ -138,7 +137,7 @@ fun EnterPinDialog(userName: String, onPin: suspend (String) -> Boolean, onDismi
 private fun PinDots(entered: Int, length: Int) {
     val description = pluralStringResource(R.plurals.ui_pin_entered, entered, entered)
     Row(
-        modifier = Modifier.semantics { contentDescription = description },
+        modifier = Modifier.announced(description.takeIf { entered > 0 }).spokenAs(description),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         repeat(length) { index ->

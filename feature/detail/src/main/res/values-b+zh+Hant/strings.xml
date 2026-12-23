@@ -9,6 +9,8 @@
     <string name="detail_go_to_series">前往影集</string>
     <string name="detail_favorite">收藏</string>
     <string name="detail_unfavorite">取消收藏</string>
+    <string name="detail_favorited">已收藏</string>
+    <string name="detail_unfavorited">未收藏</string>
     <string name="detail_mark_played">標記為已看</string>
     <string name="detail_mark_unplayed">標記為未看</string>
     <string name="detail_mark_played_up_to">這一集和之前的都標記為已看</string>

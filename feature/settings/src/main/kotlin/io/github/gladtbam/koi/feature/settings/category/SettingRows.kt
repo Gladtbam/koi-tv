@@ -14,16 +14,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SwitchListItem
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
@@ -40,7 +41,7 @@ internal fun SettingsPage(
     content: LazyListScope.() -> Unit,
 ) {
     RestoreFocusEffect(focusMemory, focusKey)
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(title)) {
         LazyColumn(
             modifier = Modifier.focusMemoryContainer(focusMemory),
             contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
@@ -71,21 +72,19 @@ internal fun SwitchSettingRow(
     modifier: Modifier = Modifier,
     detail: String? = null,
 ) {
-    ListItem(
-        selected = false,
+    SwitchListItem(
+        checked = checked,
         onClick = { onChange(!checked) },
         modifier = modifier,
         headlineContent = { Text(title) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
 }
 
 /** 打开另一页，或者马上执行的一行。 */
 @Composable
 internal fun LinkSettingRow(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = onClick,
         modifier = modifier,
         headlineContent = { Text(title) },

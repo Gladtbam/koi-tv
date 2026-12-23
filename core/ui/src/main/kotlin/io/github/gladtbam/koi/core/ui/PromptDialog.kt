@@ -23,9 +23,10 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 
-/** 各种提示共用的对话框：不能点外面关掉，打开时焦点放在 [content] 用了 initialFocus 的按钮上。 */
+/** 各种提示共用的对话框，[spoken] 是读屏在打开时念的标题和要点：不能点外面关掉，打开时焦点放在 [content] 用了 initialFocus 的按钮上。 */
 @Composable
 fun PromptDialog(
+    spoken: String,
     onDismiss: () -> Unit,
     maxWidth: Dp = 640.dp,
     content: @Composable (initialFocus: FocusRequester) -> Unit,
@@ -45,6 +46,7 @@ fun PromptDialog(
                 modifier = Modifier
                     .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 16.dp)
                     .widthIn(max = maxWidth)
+                    .announced(spoken)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                     // 界面调大后可能比屏幕高，移动焦点时跟着滚动
                     .verticalScroll(rememberScrollState())

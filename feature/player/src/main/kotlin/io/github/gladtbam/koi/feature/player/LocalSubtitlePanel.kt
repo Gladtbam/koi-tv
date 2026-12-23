@@ -18,13 +18,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
@@ -56,11 +56,10 @@ internal fun LocalSubtitlePanel(
         addressFocus.tryRequestFocus()
     }
 
-    PanelColumn(modifier) {
+    PanelColumn(stringResource(R.string.player_subtitle_add_from_phone), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_add_from_phone)) }
         item(key = "address") {
-            ListItem(
-                selected = false,
+            ActionListItem(
                 onClick = {},
                 modifier = Modifier.focusRequester(addressFocus),
                 headlineContent = { Address(page) },

@@ -17,13 +17,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.PendingCrash
 import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.SwitchListItem
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.update.UpdateDialog
 
@@ -83,17 +83,20 @@ private fun NoticeDialog(
     onOpenPrivacyPolicy: () -> Unit,
     onOpenTerms: () -> Unit,
 ) {
-    PromptDialog(onDismiss = onContinue, maxWidth = 760.dp) { initialFocus ->
+    PromptDialog(
+        spoken = spokenList(stringResource(R.string.startup_notice_title), stringResource(R.string.startup_notice_server)),
+        onDismiss = onContinue,
+        maxWidth = 760.dp,
+    ) { initialFocus ->
         Text(stringResource(R.string.startup_notice_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.startup_notice_server), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.startup_notice_other), style = MaterialTheme.typography.bodyMedium)
         if (errorReportsAvailable) {
-            ListItem(
-                selected = false,
+            SwitchListItem(
+                checked = errorReportsOn,
                 onClick = onToggleErrorReports,
                 headlineContent = { Text(stringResource(R.string.settings_error_reports)) },
                 supportingContent = { Text(stringResource(R.string.telemetry_consent_body)) },
-                trailingContent = { Switch(checked = errorReportsOn, onCheckedChange = null) },
             )
         } else {
             Text(stringResource(R.string.startup_notice_no_data), style = MaterialTheme.typography.bodyMedium)
@@ -113,7 +116,10 @@ private fun NoticeDialog(
 
 @Composable
 private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -> Unit, onAlwaysSend: () -> Unit) {
-    PromptDialog(onDismiss = onDiscard) { initialFocus ->
+    PromptDialog(
+        spoken = spokenList(stringResource(R.string.telemetry_crash_title), stringResource(R.string.telemetry_crash_body)),
+        onDismiss = onDiscard,
+    ) { initialFocus ->
         Text(stringResource(R.string.telemetry_crash_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.telemetry_crash_body), style = MaterialTheme.typography.bodyMedium)
         Text(

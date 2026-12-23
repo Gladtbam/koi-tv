@@ -34,7 +34,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.SubtitleView
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -46,10 +45,12 @@ import io.github.gladtbam.koi.core.model.TextSubtitleEdge
 import io.github.gladtbam.koi.core.model.TextSubtitleMargin
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -79,7 +80,7 @@ internal fun TextSubtitleStyleContent(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.text_subtitle_style_title))) {
         // 标题和说明不跟着列表滚动，进页面时焦点落在选项上也看得到
         Column(
             modifier = Modifier.padding(
@@ -149,8 +150,7 @@ internal fun TextSubtitleStyleContent(
                         onSelect = { color -> onChange { it.copy(color = color) } },
                     )
                     item {
-                        ListItem(
-                            selected = false,
+                        ActionListItem(
                             // 一直可以按：按下后变成不可用的话，焦点会跳走
                             onClick = onReset,
                             modifier = Modifier

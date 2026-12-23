@@ -45,7 +45,7 @@ internal fun <T : Any> SingleChoicePanel(
 ) {
     val selectedFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus)
-    PanelColumn(modifier) {
+    PanelColumn(title, modifier) {
         item(key = "title") { SectionTitle(title) }
         items(options, key = optionKey) { option ->
             TrackListItem(

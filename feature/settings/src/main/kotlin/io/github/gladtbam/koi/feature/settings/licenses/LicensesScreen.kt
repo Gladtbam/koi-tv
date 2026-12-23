@@ -27,14 +27,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ScrollingPanel
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -50,7 +51,7 @@ fun LicensesScreen(onOpen: (id: String) -> Unit, modifier: Modifier = Modifier) 
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.licenses_title))) {
         LazyColumn(
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
@@ -72,8 +73,7 @@ fun LicensesScreen(onOpen: (id: String) -> Unit, modifier: Modifier = Modifier) 
                 )
             }
             items(LicenseEntries, key = { it.id }) { entry ->
-                ListItem(
-                    selected = false,
+                ActionListItem(
                     onClick = { onOpen(entry.id) },
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)

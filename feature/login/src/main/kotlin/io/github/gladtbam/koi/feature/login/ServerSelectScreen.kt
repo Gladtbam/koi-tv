@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -41,7 +40,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 选择服务器：左边是局域网里自动发现的服务器，右边手动输入地址。 */
@@ -101,7 +102,7 @@ internal fun ServerSelectContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_server_title))) {
         Column(
             modifier = Modifier.padding(
                 horizontal = KoiDimens.SafeAreaHorizontal,
@@ -192,8 +193,7 @@ private fun DiscoveredServerList(
 ) {
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(servers, key = { _, server -> server.id }) { index, server ->
-            ListItem(
-                selected = false,
+            ActionListItem(
                 onClick = { onConnect(server.address) },
                 headlineContent = { Text(text = server.name) },
                 supportingContent = { Text(text = server.address) },
@@ -222,9 +222,10 @@ internal fun HintText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun ErrorText(error: ServerError, modifier: Modifier = Modifier) {
+    val text = stringResource(error.messageRes())
     Text(
-        text = stringResource(error.messageRes()),
-        modifier = modifier.fillMaxWidth(),
+        text = text,
+        modifier = modifier.fillMaxWidth().announced(text),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.error,
     )

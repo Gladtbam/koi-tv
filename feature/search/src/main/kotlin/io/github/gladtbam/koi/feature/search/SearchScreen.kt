@@ -48,7 +48,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.IconButton
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -60,6 +59,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.PosterCard
@@ -339,8 +339,7 @@ private fun LazyListScope.historyItems(
             )
             history.forEach { query ->
                 key(query) {
-                    ListItem(
-                        selected = false,
+                    ActionListItem(
                         onClick = { onClick(query) },
                         modifier = Modifier.restorableFocus(focusMemory, key = "$HISTORY_KEY/$query"),
                         headlineContent = { Text(query, maxLines = 1, overflow = TextOverflow.Ellipsis) },

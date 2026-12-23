@@ -9,6 +9,8 @@
     <string name="detail_go_to_series">Go to show</string>
     <string name="detail_favorite">Favorite</string>
     <string name="detail_unfavorite">Remove favorite</string>
+    <string name="detail_favorited">In favorites</string>
+    <string name="detail_unfavorited">Not in favorites</string>
     <string name="detail_mark_played">Mark watched</string>
     <string name="detail_mark_unplayed">Mark unwatched</string>
     <string name="detail_mark_played_up_to">Mark this and earlier episodes as watched</string>

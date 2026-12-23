@@ -28,6 +28,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.ScrollingPanel
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.feature.settings.R
@@ -73,7 +74,7 @@ fun DeviceCapabilitiesScreen(modifier: Modifier = Modifier, viewModel: DeviceCap
 
 @Composable
 private fun DeviceCapabilitiesContent(capabilities: DeviceCapabilities?, appVersion: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.device_title))) {
         Column(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(4.dp),

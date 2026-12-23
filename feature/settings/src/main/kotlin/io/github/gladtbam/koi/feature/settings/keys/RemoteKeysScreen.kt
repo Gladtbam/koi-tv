@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -41,8 +40,10 @@ import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -100,7 +101,7 @@ internal fun RemoteKeysContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.remote_keys_title))) {
         // 标题和说明不跟着列表滚动
         Column(
             modifier = Modifier.padding(
@@ -128,8 +129,7 @@ internal fun RemoteKeysContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "add") {
-                    ListItem(
-                        selected = false,
+                    ActionListItem(
                         onClick = { capturing = true },
                         modifier = Modifier.restorableFocus(focusMemory, key = "add", isDefault = true),
                         headlineContent = { Text(stringResource(R.string.remote_keys_add)) },
@@ -139,8 +139,7 @@ internal fun RemoteKeysContent(
                 items(rows, key = { it.keys.joinToString() }) { row ->
                     val key = "key/" + row.keys.joinToString()
                     val longPress = row.longPress?.takeIf { it != RemoteAction.NONE }
-                    ListItem(
-                        selected = false,
+                    ActionListItem(
                         onClick = { open(row.keys) },
                         modifier = Modifier.restorableFocus(focusMemory, key = key),
                         headlineContent = { Text(keyRowName(row.keys)) },
@@ -151,8 +150,7 @@ internal fun RemoteKeysContent(
                     )
                 }
                 item(key = "reset") {
-                    ListItem(
-                        selected = false,
+                    ActionListItem(
                         // 一直可以按：按下后变成不可用的话，焦点会跳走
                         onClick = onReset,
                         modifier = Modifier

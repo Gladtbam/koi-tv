@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
@@ -18,8 +17,7 @@ import androidx.tv.material3.Text
  */
 @Composable
 fun LanAddress(urls: List<String>?, failed: Boolean, hint: String, modifier: Modifier = Modifier) {
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = {},
         modifier = modifier.widthIn(max = ContentMaxWidth),
         headlineContent = {

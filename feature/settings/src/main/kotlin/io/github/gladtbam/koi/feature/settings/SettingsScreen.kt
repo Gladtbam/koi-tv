@@ -16,14 +16,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -57,7 +58,7 @@ fun SettingsScreen(
 private fun SettingsCategories(onOpen: (SettingsCategory) -> Unit, modifier: Modifier = Modifier, newVersion: String? = null) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_title))) {
         LazyColumn(
             // 从左侧导航回来时回到原来的分类
             modifier = Modifier
@@ -75,8 +76,7 @@ private fun SettingsCategories(onOpen: (SettingsCategory) -> Unit, modifier: Mod
             }
             items(SettingsCategory.entries, key = { it.name }) { category ->
                 val (title, detail) = categoryText(category)
-                ListItem(
-                    selected = false,
+                ActionListItem(
                     onClick = { onOpen(category) },
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)

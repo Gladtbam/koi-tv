@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.data.update.UpdateChannel
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateError
 import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.megabytes
@@ -49,23 +50,22 @@ internal fun UpdateDialog(
 ) {
     val busy = download is UpdateDownload.Downloading || download is UpdateDownload.Verifying
     // 下载中按返回键取消下载，其他时候和“以后再说”一样
-    PromptDialog(onDismiss = if (busy) onCancel else onLater, maxWidth = 720.dp) { initialFocus ->
+    val test = update.channel == UpdateChannel.TEST
+    val title = stringResource(if (test) R.string.update_title_test else R.string.update_title)
+    val version = if (test) {
+        stringResource(R.string.update_version_test, update.versionName, update.commit.orEmpty(), installedVersion)
+    } else {
+        stringResource(R.string.update_version, update.versionName, installedVersion)
+    }
+    PromptDialog(spoken = spokenList(title, version), onDismiss = if (busy) onCancel else onLater, maxWidth = 720.dp) { initialFocus ->
         // 进度变化时按钮换了，焦点放回这一步的第一个按钮
         LaunchedEffect(download::class) {
             withFrameNanos { }
             initialFocus.tryRequestFocus()
         }
-        val test = update.channel == UpdateChannel.TEST
+        Text(title, style = MaterialTheme.typography.titleLarge)
         Text(
-            stringResource(if (test) R.string.update_title_test else R.string.update_title),
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Text(
-            if (test) {
-                stringResource(R.string.update_version_test, update.versionName, update.commit.orEmpty(), installedVersion)
-            } else {
-                stringResource(R.string.update_version, update.versionName, installedVersion)
-            },
+            version,
             style = MaterialTheme.typography.bodyMedium,
         )
         val locale = LocalConfiguration.current.locales[0]

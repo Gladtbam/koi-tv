@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -88,7 +89,7 @@ internal fun WatchHistoryContent(
     modifier: Modifier = Modifier,
 ) {
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.library_history))) {
         Box(modifier = Modifier.fillMaxSize()) {
             Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
             Column {

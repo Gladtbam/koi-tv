@@ -27,16 +27,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.SwitchListItem
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -100,7 +101,7 @@ internal fun HomeLayoutContent(
         if (!fullyVisible || index == 0) listState.animateScrollToItem(index)
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.home_layout_title))) {
         // 标题和说明不跟着列表滚动
         Column(
             modifier = Modifier.padding(
@@ -137,8 +138,7 @@ internal fun HomeLayoutContent(
                         )
                     }
                     HomeLayoutUiState.Failed -> item(key = "retry") {
-                        ListItem(
-                            selected = false,
+                        ActionListItem(
                             onClick = onRetry,
                             modifier = Modifier.restorableFocus(focusMemory, key = "retry", isDefault = true),
                             headlineContent = { Text(stringResource(R.string.home_layout_failed)) },
@@ -197,8 +197,7 @@ private fun LazyListScope.readyItems(
 ) {
     item(key = "rows-title") { SectionTitle(stringResource(R.string.home_layout_rows)) }
     items(state.rows, key = { "row/" + it.key }) { row ->
-        ListItem(
-            selected = false,
+        ActionListItem(
             onClick = { onEdit(row.key) },
             modifier = rowModifier(row.key)
                 .restorableFocus(focusMemory, key = "row/" + row.key, isDefault = row == state.rows.first()),
@@ -211,18 +210,16 @@ private fun LazyListScope.readyItems(
     if (state.libraries.isNotEmpty()) {
         item(key = "sidebar-title") { SectionTitle(stringResource(R.string.home_layout_sidebar)) }
         items(state.libraries, key = { "library/" + it.id }) { library ->
-            ListItem(
-                selected = false,
+            SwitchListItem(
+                checked = library.shown,
                 onClick = { onLibraryShownChange(library.id, !library.shown) },
                 modifier = Modifier.restorableFocus(focusMemory, key = "library/" + library.id),
                 headlineContent = { Text(library.name) },
-                trailingContent = { Switch(checked = library.shown, onCheckedChange = null) },
             )
         }
     }
     item(key = "reset") {
-        ListItem(
-            selected = false,
+        ActionListItem(
             // 一直可以按：按下后变成不可用的话，焦点会跳走
             onClick = onReset,
             modifier = Modifier

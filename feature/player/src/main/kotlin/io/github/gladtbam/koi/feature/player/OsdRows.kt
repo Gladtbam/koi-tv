@@ -41,6 +41,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -58,7 +60,11 @@ import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
+import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 控制栏下方按下键进入的几排，从上到下。 */
@@ -242,18 +248,21 @@ private fun LazyListScope.episodeItems(
 ) {
     itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
         val isCurrent = episode.id == currentId
+        val nowPlaying = stringResource(R.string.player_now_playing)
         Box {
             EpisodeCard(
                 item = episode,
                 onClick = { onSelect(episode) },
                 modifier = Modifier
                     .stayInRow(index, episodes.size)
+                    .then(if (isCurrent) Modifier.semantics { stateDescription = nowPlaying } else Modifier)
                     .then(if (isCurrent) Modifier.focusRequester(currentFocus) else Modifier),
             )
             if (isCurrent) {
                 Text(
-                    text = stringResource(R.string.player_now_playing),
+                    text = nowPlaying,
                     modifier = Modifier
+                        .notSpoken()
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
@@ -277,10 +286,12 @@ private fun ChapterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val name = chapter.name?.takeUnless(Chapters::isGeneric) ?: stringResource(R.string.player_chapter_number, number)
+    val spoken = spokenList(name, spokenTime(chapter.startMillis))
     Column(modifier = Modifier.width(ThumbWidth), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Card(
             onClick = onClick,
-            modifier = modifier.size(ThumbWidth, ThumbHeight),
+            modifier = modifier.size(ThumbWidth, ThumbHeight).spokenAs(spoken),
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = KoiTheme.colors.videoBackground),
             scale = CardDefaults.scale(focusedScale = 1.05f),
@@ -288,19 +299,21 @@ private fun ChapterCard(
                 focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), shape = CardShape),
             ),
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxSize().notSpoken(), contentAlignment = Alignment.Center) {
                 ChapterImage(chapter, number, trickplay, loadThumbnail)
                 progress?.let { WatchProgressBar(it, Modifier.align(Alignment.BottomCenter)) }
             }
         }
         Text(
-            text = chapter.name?.takeUnless(Chapters::isGeneric) ?: stringResource(R.string.player_chapter_number, number),
+            text = name,
+            modifier = Modifier.notSpoken(),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = positionText(chapter.startMillis),
+            modifier = Modifier.notSpoken(),
             style = MaterialTheme.typography.bodySmall,
             color = KoiTheme.colors.playerTextSecondary,
             maxLines = 1,

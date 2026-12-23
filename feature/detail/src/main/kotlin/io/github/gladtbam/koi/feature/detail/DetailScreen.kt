@@ -78,6 +78,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -95,6 +96,8 @@ import io.github.gladtbam.koi.core.ui.resolutionLabel
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.seasonName
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import kotlin.math.roundToInt
@@ -130,7 +133,7 @@ fun DetailScreen(
     val actionFailed by viewModel.actionFailed.collectAsStateWithLifecycle()
     val related by viewModel.related.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
-    Surface(modifier = modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
+    Surface(modifier = modifier.fillMaxSize().announced(uiState.spokenTitle()).focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
             DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading))
             is DetailUiState.Error -> StatusMessage(
@@ -788,8 +791,10 @@ private fun InfoSection(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { buttons() }
         if (actionFailed) {
+            val failed = stringResource(R.string.detail_action_failed)
             Text(
-                text = stringResource(R.string.detail_action_failed),
+                text = failed,
+                modifier = Modifier.announced(failed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -799,7 +804,11 @@ private fun InfoSection(
 
 @Composable
 private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory: FocusMemory, isDefault: Boolean = false) {
-    Button(onClick = onToggle, modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault)) {
+    val state = stringResource(if (favorite) R.string.detail_favorited else R.string.detail_unfavorited)
+    Button(
+        onClick = onToggle,
+        modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault).spokenState(state),
+    ) {
         Text(stringResource(if (favorite) R.string.detail_unfavorite else R.string.detail_favorite))
     }
 }
@@ -814,7 +823,8 @@ private fun PlayedButton(item: MediaItem, onTogglePlayed: () -> Unit, onMarkPlay
     var open by remember { mutableStateOf(false) }
     Button(
         onClick = { if (item.canMarkPlayedUpTo) open = true else onTogglePlayed() },
-        modifier = Modifier.restorableFocus(focusMemory, "played"),
+        modifier = Modifier.restorableFocus(focusMemory, "played")
+            .spokenState(stringResource(if (item.played) UiR.string.ui_played else UiR.string.ui_not_played)),
     ) {
         Text(if (item.canMarkPlayedUpTo) stringResource(R.string.detail_watched_status) else markText)
     }
@@ -910,4 +920,16 @@ private fun MediaBadge(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** 打开详情页时读屏念的：片名，单集前面加上剧名和集号。 */
+@Composable
+private fun DetailUiState.spokenTitle(): String? {
+    val item = when (this) {
+        is DetailUiState.Playable -> detail.item
+        is DetailUiState.Series -> detail.item
+        else -> return null
+    }
+    if (item.type != MediaType.EPISODE) return item.name
+    return spokenList(item.seriesName, episodeCode(item), item.name)
 }

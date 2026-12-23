@@ -96,6 +96,7 @@ import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -112,10 +113,15 @@ import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.audioTrackText
+import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -129,6 +135,9 @@ import kotlinx.coroutines.flow.first
 
 /** 播放中一段时间没操作就收起控制栏。 */
 private const val CONTROLS_TIMEOUT_MS = 5_000L
+
+/** 读屏开着时的，等它念完。 */
+private const val SPOKEN_CONTROLS_TIMEOUT_MS = 20_000L
 
 /** 快进快退停下来这么久之后才真正跳转，连按几下只跳一次。 */
 private const val SCRUB_COMMIT_DELAY_MS = 700L
@@ -849,15 +858,16 @@ private fun BoxScope.PlaybackContent(
             commitScrub()
         }
     }
+    val screenReaderOn = isScreenReaderOn()
     // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
     LaunchedEffect(controlsVisible, state.isPlaying, scrubTarget, interactions, osdRow) {
         if (controlsVisible && state.isPlaying && scrubTarget == null && osdRow == null) {
-            delay(CONTROLS_TIMEOUT_MS)
+            delay(if (screenReaderOn) SPOKEN_CONTROLS_TIMEOUT_MS else CONTROLS_TIMEOUT_MS)
             controlsVisible = false
         }
     }
-    // 开着面板、在选章节或剧集、在拖动进度时不打扰
-    val idlePaused = state.pauseInfo && state.isPaused && !groupWaiting && !panelVisible && !infoVisible && osdRow == null && scrubTarget == null
+    // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
+    val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && !panelVisible && !infoVisible && osdRow == null && scrubTarget == null
     LaunchedEffect(idlePaused, interactions) {
         pauseInfoVisible = false
         if (idlePaused) {
@@ -915,10 +925,15 @@ private fun BoxScope.PlaybackContent(
 
     BackHandler(onBack = ::onBack)
 
+    val item = state.item
+    val spokenTitle = spokenList(item.seriesName.takeIf { item.type == MediaType.EPISODE }, episodeCode(item), item.name)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(rootFocus)
+            // 控制栏收起时焦点在整个画面上。上面有别的内容时不能有文字，不然读屏会把焦点从面板拉回画面
+            .then(if (controlsVisible || panelVisible || infoVisible || state.error != null) Modifier else Modifier.spokenAs(spokenTitle))
             .onPreviewKeyEvent { event ->
                 interactions++
                 val keyCode = event.nativeKeyEvent.keyCode
@@ -1256,6 +1271,7 @@ private fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifier
     // 半透明的小提示，不挡画面；和控制栏的按钮一样的底色
     Row(
         modifier = modifier
+            .announced(spokenList(text, hint))
             .background(KoiTheme.colors.osdButton, RoundedCornerShape(percent = 50))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1307,6 +1323,7 @@ private fun PlayerHint(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.bodyLarge,
         modifier = modifier
+            .announced(text)
             .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
             .padding(horizontal = 24.dp, vertical = 12.dp),
     )

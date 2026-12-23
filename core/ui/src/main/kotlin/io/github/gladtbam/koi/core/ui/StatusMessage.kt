@@ -52,7 +52,7 @@ fun StatusMessage(
         val trustedBefore = remember { trusted }
         LaunchedEffect(trusted) { if (trusted != trustedBefore) primaryAction?.onClick?.invoke() }
     }
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().announced(text), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

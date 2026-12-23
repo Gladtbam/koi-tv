@@ -26,7 +26,7 @@ internal fun PicturePanel(
 ) {
     val selectedFocus = remember { FocusRequester() }
     FocusOnOpen(selectedFocus)
-    PanelColumn(modifier) {
+    PanelColumn(stringResource(R.string.player_picture), modifier) {
         item(key = "size-title") { SectionTitle(stringResource(R.string.player_picture_size)) }
         items(PictureSize.entries, key = { it }) { size ->
             val selected = size == state.pictureSize

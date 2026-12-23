@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +33,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import kotlin.math.roundToInt
 
 /*
  * 卡片尺寸按 1080p 电视（约 960dp 宽）设计：一行大约露出 6 张海报或 4 张横版卡片。
@@ -67,6 +69,7 @@ fun PosterCard(
         fillWidth = fillWidth,
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = false),
+        state = item.unplayedCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
@@ -94,6 +97,7 @@ fun ThumbCard(
         fillWidth = fillWidth,
         title = item.cardTitle(),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
+        state = progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
@@ -113,6 +117,7 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
         height = ThumbHeight,
         title = item.name.ifBlank { number.orEmpty() },
         subtitle = listOfNotNull(number, runtime).joinToString("·").ifEmpty { null },
+        state = if (item.played) stringResource(R.string.ui_played) else progressText(item),
         onClick = onClick,
         modifier = modifier,
         onLongClick = onLongClick,
@@ -148,6 +153,7 @@ fun MoreCard(text: String, landscape: Boolean, onClick: () -> Unit, modifier: Mo
         height = if (landscape) ThumbHeight else PosterHeight,
         title = "",
         subtitle = null,
+        spoken = text,
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -160,7 +166,10 @@ fun MoreCard(text: String, landscape: Boolean, onClick: () -> Unit, modifier: Mo
     }
 }
 
-/** 图片卡片加下方的标题。只有图片部分可以获得焦点，获得焦点时放大并加描边。 */
+/**
+ * 图片卡片加下方的标题。只有图片部分可以获得焦点，获得焦点时放大并加描边；读屏念标题、副标题和 [state]
+ * （图片上的角标、进度条说的事）。
+ */
 @Composable
 private fun CardWithCaption(
     width: Dp,
@@ -171,6 +180,8 @@ private fun CardWithCaption(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    state: String? = null,
+    spoken: String = spokenList(title, subtitle, state),
     image: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -180,11 +191,8 @@ private fun CardWithCaption(
         Card(
             onClick = onClick,
             onLongClick = onLongClick,
-            modifier = if (fillWidth) {
-                modifier.fillMaxWidth().aspectRatio(width / height)
-            } else {
-                modifier.size(width, height)
-            },
+            modifier = (if (fillWidth) modifier.fillMaxWidth().aspectRatio(width / height) else modifier.size(width, height))
+                .spokenAs(spoken),
             shape = CardDefaults.shape(CardShape),
             colors = CardDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
             scale = CardDefaults.scale(focusedScale = 1.05f),
@@ -192,17 +200,19 @@ private fun CardWithCaption(
                 focusedBorder = Border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface), shape = CardShape),
             ),
         ) {
-            Box(modifier = Modifier.fillMaxSize(), content = image)
+            Box(modifier = Modifier.fillMaxSize().notSpoken(), content = image)
         }
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.notSpoken(),
         )
         if (subtitle != null) {
             Text(
                 text = subtitle,
+                modifier = Modifier.notSpoken(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -261,6 +271,11 @@ private fun Badge(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onPrimary,
     )
 }
+
+/** 看了一部分时念看到了哪里。 */
+@Composable
+private fun progressText(item: MediaItem): String? =
+    item.progress?.let { stringResource(R.string.ui_spoken_progress, (it * 100).roundToInt()) }
 
 /** 卡片标题：单集显示剧名，其他显示自己的名字。 */
 private fun MediaItem.cardTitle(): String =

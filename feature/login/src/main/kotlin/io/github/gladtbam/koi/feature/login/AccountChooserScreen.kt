@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 打开 Koi 时选谁在看；有 PIN 的账号选中后输入 PIN。 */
@@ -93,7 +94,7 @@ internal fun AccountChooserContent(
             initialFocus.tryRequestFocus()
         }
     }
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_choose_title))) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,

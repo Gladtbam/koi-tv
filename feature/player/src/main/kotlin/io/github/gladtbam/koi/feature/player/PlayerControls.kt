@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +65,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,14 +96,19 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.episodeCode
+import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.screenWidth
+import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 /** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
 private const val PROGRESS_TICK_MS = 500L
@@ -191,18 +199,21 @@ internal fun PlayerControls(
     val episodeFocus = remember(currentEpisode) { OsdRowFocus(currentEpisode) }
     val rowFocus = mapOf(OsdRow.CHAPTERS to chapterFocus, OsdRow.EPISODES to episodeFocus)
     var rowsFocused by remember { mutableStateOf(false) }
+    // 焦点在哪一排，整个控制栏就往上移到露出那一排
+    val rowBottoms = remember { mutableStateMapOf<OsdRow, Int>() }
+    val scroll by animateIntAsState(targetValue = row?.let { rowBottoms[it] } ?: 0, label = "osdRows")
+    val currentScroll by rememberUpdatedState(scroll)
+    val screenReaderOn = isScreenReaderOn()
     LaunchedEffect(row) {
         withFrameNanos { }
+        // 读屏不理会还在屏幕外的控件，等移上来再给焦点
+        if (screenReaderOn && row in rows) snapshotFlow { currentScroll == rowBottoms[row] }.first { it }
         when {
             // 从下面回到按钮时，回到原来那个按钮
             row == null -> if (rowsFocused) buttonsFocus.tryRequestFocus()
             row in rows -> rowFocus.getValue(row).enter()
         }
     }
-    // 焦点在哪一排，整个控制栏就往上移到露出那一排
-    val rowBottoms = remember { mutableStateMapOf<OsdRow, Int>() }
-    val scroll by animateIntAsState(targetValue = row?.let { rowBottoms[it] } ?: 0, label = "osdRows")
-    val currentScroll by rememberUpdatedState(scroll)
 
     // 下方的几排挂在屏幕下边外面，往上移时露出来
     Layout(
@@ -281,6 +292,9 @@ internal fun PlayerControls(
                             }
                         }
                         SeekBar(
+                            player = player,
+                            scrubTarget = scrubTarget,
+                            isPlaying = state.isPlaying,
                             positionMillis = shownPosition,
                             bufferedMillis = progress.bufferedPositionMs,
                             durationMillis = duration,
@@ -475,7 +489,7 @@ private fun OsdButton(
     /** 写在图标中间的数，后退和前进的箭头用。 */
     number: Int? = null,
 ) = OsdButton(label, onClick, modifier, size) { iconSize, focused ->
-    KoiIcon(icon = icon, contentDescription = label, filled = focused, modifier = Modifier.size(iconSize))
+    KoiIcon(icon = icon, contentDescription = null, filled = focused, modifier = Modifier.size(iconSize))
     if (number != null) {
         // 箭头那个圆的圆心比图标的中心低一点
         IconNumber(number.toString(), fontSize = iconSize * NUMBER_SCALE, modifier = Modifier.offset(y = iconSize * NUMBER_OFFSET))
@@ -505,6 +519,7 @@ private fun OsdButton(
             ),
             modifier = Modifier
                 .size(scaledSize)
+                .spokenAs(label)
                 .onFocusChanged { focused = it.isFocused },
         ) {
             content(scaledSize * ICON_SCALE, focused)
@@ -514,6 +529,7 @@ private fun OsdButton(
             style = osdStyle(MaterialTheme.typography.labelMedium),
             maxLines = 1,
             modifier = Modifier
+                .notSpoken()
                 .zeroSizeBelow()
                 .padding(top = 6.dp)
                 .alpha(if (focused) 1f else 0f),
@@ -521,7 +537,7 @@ private fun OsdButton(
     }
 }
 
-/** 按钮上当图标用的数字，大小跟着图标走，不受系统字号影响。读屏念按钮的名字，不念它。 */
+/** 按钮上当图标用的数字，大小跟着图标走，不受系统字号影响。 */
 @Composable
 private fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier) {
     val scaled = with(LocalDensity.current) { fontSize.toSp() }
@@ -535,7 +551,7 @@ private fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier
         ),
         maxLines = 1,
         softWrap = false,
-        modifier = modifier.clearAndSetSemantics { },
+        modifier = modifier.notSpoken(),
     )
 }
 
@@ -553,6 +569,9 @@ private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraint
  */
 @Composable
 private fun SeekBar(
+    player: Player,
+    scrubTarget: Long?,
+    isPlaying: Boolean,
     positionMillis: Long,
     bufferedMillis: Long,
     durationMillis: Long?,
@@ -564,12 +583,29 @@ private fun SeekBar(
     onCenter: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // 读屏在获得焦点、拖动、播放或暂停时念一次位置；跟着播放一直变的话会念个不停
+    var spokenPosition by remember { mutableLongStateOf(player.currentPosition) }
+    LaunchedEffect(focused, scrubTarget, isPlaying) {
+        // 按住不放时等停下来再念
+        if (scrubTarget != null) delay(SPOKEN_SCRUB_DELAY_MS)
+        spokenPosition = scrubTarget ?: player.currentPosition
+    }
+    val description = stringResource(R.string.player_seek_bar)
+    val spokenState = if (durationMillis == null) {
+        spokenTime(spokenPosition)
+    } else {
+        stringResource(R.string.player_seek_bar_position, spokenTime(spokenPosition), spokenTime(durationMillis))
+    }
     val colors = KoiTheme.colors
     val thumbColor = MaterialTheme.colorScheme.onSurface
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(24.dp)
+            .semantics {
+                contentDescription = description
+                stateDescription = spokenState
+            }
             .focusRequester(focusRequester)
             .focusProperties { down = downTarget }
             .onFocusChanged { focused = it.isFocused }
@@ -733,3 +769,6 @@ internal fun TranscodeReason.textRes(): Int = when (this) {
     TranscodeReason.QUALITY -> R.string.player_transcode_reason_quality
     TranscodeReason.BANDWIDTH -> R.string.player_transcode_reason_bandwidth
 }
+
+/** 拖动停下多久后读屏念位置，比真正跳过去的时间短。 */
+private const val SPOKEN_SCRUB_DELAY_MS = 300L

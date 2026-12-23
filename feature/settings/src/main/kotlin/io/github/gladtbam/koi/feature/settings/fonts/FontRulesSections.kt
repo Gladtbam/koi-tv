@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.fonts.FontPackError
 import io.github.gladtbam.koi.core.data.fonts.FontPackState
@@ -22,6 +21,7 @@ import io.github.gladtbam.koi.core.data.fonts.FontPacks
 import io.github.gladtbam.koi.core.fonts.FontPack
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -90,8 +90,7 @@ private fun PackRow(
             else -> Unit
         }
     }.joinToString("\n")
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = {
             when (state) {
                 FontPackState.Missing, is FontPackState.Failed -> onDownload()

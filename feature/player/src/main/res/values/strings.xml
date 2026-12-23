@@ -93,6 +93,8 @@
     <string name="player_night_mode_passthrough">This track goes straight to the receiver, so night mode has no effect. Use the receiver\'s own setting</string>
     <string name="player_key_night_mode_on">Night mode on</string>
     <string name="player_key_night_mode_off">Night mode off</string>
+    <string name="player_seek_bar">Seek bar</string>
+    <string name="player_seek_bar_position">%1$s of %2$s</string>
     <string name="player_jump_to_time">Go to time</string>
     <string name="player_jump">Go</string>
     <string name="player_jump_duration">Length %1$s</string>

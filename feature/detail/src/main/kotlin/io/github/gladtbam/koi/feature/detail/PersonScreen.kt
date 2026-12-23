@@ -49,6 +49,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -67,7 +68,7 @@ fun PersonScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
-    Surface(modifier = modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
+    Surface(modifier = modifier.fillMaxSize().announced((uiState as? PersonUiState.Loaded)?.person?.name).focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
             PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading))
             is PersonUiState.Error -> StatusMessage(

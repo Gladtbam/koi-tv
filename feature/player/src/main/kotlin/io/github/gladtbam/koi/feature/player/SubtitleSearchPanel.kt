@@ -17,7 +17,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -25,6 +24,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -52,7 +52,7 @@ internal fun SubtitleSearchPanel(
     val locale = LocalConfiguration.current.locales[0]
     val phase = search?.phase ?: RemoteSubtitlePhase.Searching
 
-    PanelColumn(modifier) {
+    PanelColumn(stringResource(R.string.player_subtitle_search_title), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_title)) }
         item(key = "language") {
             TrackListItem(
@@ -87,7 +87,7 @@ internal fun SubtitleLanguagePanel(
         selectedFocus.tryRequestFocus()
     }
     val locale = LocalConfiguration.current.locales[0]
-    PanelColumn(modifier) {
+    PanelColumn(stringResource(R.string.player_subtitle_search_language), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_language)) }
         items(SubtitleSearchLanguages.codes, key = { "language/$it" }) { code ->
             TrackListItem(
@@ -124,8 +124,7 @@ private fun StatusRow(phase: RemoteSubtitlePhase, noResults: Boolean, onRetry: (
     }
     if (phase is RemoteSubtitlePhase.SearchFailed) {
         // 搜索失败时这一行可以按，重新搜
-        ListItem(
-            selected = false,
+        ActionListItem(
             onClick = onRetry,
             headlineContent = { PanelText(headline, maxLines = 2) },
             supportingContent = supporting?.let { { PanelText(it, maxLines = 3) } },
@@ -161,8 +160,7 @@ private fun ResultItem(subtitle: RemoteSubtitle, locale: Locale, onClick: () -> 
         if (subtitle.isHearingImpaired) add(stringResource(UiR.string.ui_track_hearing_impaired))
         if (subtitle.machineTranslated) add(stringResource(R.string.player_subtitle_machine_translated))
     }
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = onClick,
         headlineContent = { PanelText(subtitle.name, maxLines = 2) },
         supportingContent = details.takeIf { it.isNotEmpty() }?.let { { PanelText(it.joinToString("·"), maxLines = 1) } },

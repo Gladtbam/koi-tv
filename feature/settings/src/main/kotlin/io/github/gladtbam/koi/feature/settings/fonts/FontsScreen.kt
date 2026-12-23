@@ -28,7 +28,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -49,9 +48,11 @@ import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -107,7 +108,7 @@ internal fun FontsContent(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.fonts_title))) {
         LazyColumn(
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
@@ -128,8 +129,7 @@ internal fun FontsContent(
             item { SectionTitle(stringResource(R.string.fonts_bundled)) }
             item {
                 // 能获得焦点，往下滚动时这一节也能看到
-                ListItem(
-                    selected = false,
+                ActionListItem(
                     onClick = {},
                     modifier = Modifier
                         .widthIn(max = ContentMaxWidth)
@@ -233,8 +233,7 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
             confirming = false
         }
     }
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = { if (confirming) onDelete() else confirming = true },
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
@@ -285,8 +284,7 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
     }
     status?.fonts?.takeIf { it.isNotEmpty() }?.let { fonts ->
         items(fonts, key = { "server/${it.fileName}" }) { font ->
-            ListItem(
-                selected = false,
+            ActionListItem(
                 onClick = {},
                 modifier = Modifier
                     .widthIn(max = ContentMaxWidth)

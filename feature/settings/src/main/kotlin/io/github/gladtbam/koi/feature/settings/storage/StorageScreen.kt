@@ -17,10 +17,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.InfoItem
@@ -63,8 +63,7 @@ private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Un
 private fun StorageRow(kind: StorageKind, bytes: Long?, clearing: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
     var confirming by remember { mutableStateOf(false) }
     val (title, detail) = kindText(kind)
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = {
             if (confirming) onClear()
             confirming = !confirming && !clearing && bytes != null && bytes > 0

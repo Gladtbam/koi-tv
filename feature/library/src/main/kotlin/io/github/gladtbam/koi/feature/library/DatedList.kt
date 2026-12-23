@@ -11,10 +11,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import java.time.LocalDate
@@ -59,8 +59,7 @@ internal fun DatedItemRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,

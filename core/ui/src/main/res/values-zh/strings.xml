@@ -7,6 +7,7 @@
     <string name="ui_specials">特别篇</string>
     <string name="ui_joined_with_dot">%1$s·%2$s</string>
     <string name="ui_played">已看</string>
+    <string name="ui_not_played">未看</string>
 
     <!-- 版本：安装包类型和构建 -->
     <string name="ui_version_32_bit">32 位</string>
@@ -64,4 +65,13 @@
     <string name="ui_lan_failed">无法打开局域网页面：端口无法使用。请退出此页面后重试。</string>
     <string name="ui_lan_no_network">未连接局域网。连接 Wi-Fi 或有线网络后，地址会显示在此处。</string>
     <string name="ui_lan_open">用手机扫描二维码，或在同一局域网的设备上用浏览器打开：</string>
+
+    <!-- 给读屏念的 -->
+    <string name="ui_spoken_separator">，</string>
+    <string name="ui_switch_on">已开启</string>
+    <string name="ui_switch_off">已关闭</string>
+    <string name="ui_spoken_progress">已看 %1$d%%</string>
+    <plurals name="ui_spoken_unplayed">
+        <item quantity="other">还有 %1$d 集未看</item>
+    </plurals>
 </resources>

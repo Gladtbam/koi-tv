@@ -15,13 +15,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.ScrollingPanel
 import io.github.gladtbam.koi.core.ui.SidePanelDialog
@@ -39,8 +39,7 @@ import java.time.format.FormatStyle
 @Composable
 internal fun FileInfoRow(version: MediaVersion, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    ListItem(
-        selected = false,
+    ActionListItem(
         onClick = { open = true },
         modifier = modifier,
         headlineContent = { Text(stringResource(R.string.detail_file_info), maxLines = 1) },
@@ -51,7 +50,7 @@ internal fun FileInfoRow(version: MediaVersion, modifier: Modifier = Modifier) {
 
 @Composable
 private fun FileInfoPanel(version: MediaVersion, onDismiss: () -> Unit) {
-    SidePanelDialog(onDismiss = onDismiss) {
+    SidePanelDialog(title = stringResource(R.string.detail_file_info), onDismiss = onDismiss) {
         Column(modifier = Modifier.fillMaxSize().padding(top = KoiDimens.SafeAreaVertical, start = 8.dp, end = 8.dp)) {
             Text(
                 text = stringResource(R.string.detail_file_info),

@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.LanAddress
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -62,7 +63,7 @@ internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, m
         withFrameNanos { }
         addressFocus.tryRequestFocus()
     }
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_phone_title))) {
         Column(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(8.dp),

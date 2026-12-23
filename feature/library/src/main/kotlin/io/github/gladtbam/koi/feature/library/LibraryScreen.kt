@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.AssistChip
 import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
@@ -77,6 +78,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -234,7 +236,7 @@ internal fun LibraryScreenContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(title)) {
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
             // 背景跟着焦点所在的条目换，焦点停稳了才换
             val focusedBackdrop = (content as? LibraryContent.Items)?.items?.firstOrNull { it.id == focusedItemId }?.backdrop
@@ -372,8 +374,7 @@ private fun LibraryHeader(
         ) {
             // 播出日历只有剧集才有
             if (kind == BrowseKind.TV_SHOWS) {
-                FilterChip(
-                    selected = false,
+                AssistChip(
                     onClick = onOpenUpcoming,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
                 ) { Text(stringResource(R.string.library_upcoming)) }
@@ -386,8 +387,8 @@ private fun LibraryHeader(
                 ) { Text(stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)) }
             }
             var sortOpen by remember { mutableStateOf(false) }
-            FilterChip(
-                selected = false,
+            // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”
+            AssistChip(
                 onClick = { sortOpen = true },
                 modifier = Modifier.restorableFocus(memory = focusMemory, key = "sort", isDefault = sortIsDefault),
             ) { Text(stringResource(R.string.library_sort_by, stringResource(sort.label(kind)))) }

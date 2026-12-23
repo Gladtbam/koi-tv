@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -92,7 +93,7 @@ internal fun LoginContent(
         usernameFocus.tryRequestFocus()
     }
 
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.login_title, server.name))) {
         Column(
             modifier = Modifier.padding(
                 horizontal = KoiDimens.SafeAreaHorizontal,
