@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="search_label">搜尋</string>
-    <string name="search_placeholder">片名、劇名或單集名稱</string>
-    <string name="search_hint">按確定鍵輸入，將搜尋所有媒體庫。也可以用拼音首字母搜尋片名和劇名，例如 bhzj 可找到「冰海戰記」</string>
+    <string name="search_placeholder">片名</string>
+    <string name="search_hint">用左邊的鍵盤輸入，將搜尋所有媒體庫。也可以輸入拼音首字母，例如 bhzj 可找到「冰海戰記」。需要輸入漢字時，移到上面的輸入框按確定鍵，開啟系統輸入法。</string>
+    <string name="search_key_space">空格</string>
+    <string name="search_key_delete">刪除</string>
+    <string name="search_key_clear">清空</string>
     <string name="search_voice">語音搜尋</string>
     <string name="search_voice_prompt">說出要搜尋的名稱</string>
     <string name="search_history">最近搜尋</string>

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="search_label">Search</string>
-    <string name="search_placeholder">Movie, show or episode title</string>
-    <string name="search_hint">Press OK to type. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\"</string>
+    <string name="search_placeholder">Title</string>
+    <string name="search_hint">Type with the keyboard on the left. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\". To use the system keyboard, move up to the search box and press OK.</string>
+    <string name="search_key_space">Space</string>
+    <string name="search_key_delete">Delete</string>
+    <string name="search_key_clear">Clear</string>
     <string name="search_voice">Voice search</string>
     <string name="search_voice_prompt">Say what to search for</string>
     <string name="search_history">Recent searches</string>

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -91,6 +92,16 @@ fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
  * 不用 Compose 的 `focusRestorer`：它分不清由同一段代码生成的几行，离开时在第二行，回来可能到了第一行。
  */
 fun Modifier.returnFocusOnEnter(memory: FocusMemory): Modifier = then(RowFocusElement(memory.saved))
+
+/**
+ * 页面里的一块（比如搜索页左边的键盘）自己记住上次停留的控件，焦点从旁边回来时放回去。
+ * 里面的控件照样用整页的 [restorableFocus]。
+ */
+@Composable
+fun Modifier.returnFocusToLast(): Modifier {
+    val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
+    return then(RowFocusElement(lastKey)).focusGroup()
+}
 
 /**
  * 焦点所在的那一项没了（标记为看过、取消收藏、移出“继续观看”）时，把焦点放到 [replacement] 给出的那一项上。

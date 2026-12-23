@@ -6,18 +6,19 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -27,15 +28,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -70,19 +72,20 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
+import io.github.gladtbam.koi.core.ui.returnFocusToLast
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 
 /**
- * 搜索页：上面是输入框，下面每一类结果一行。
+ * 搜索页：左边是输入框和 Koi 自己的键盘（[SearchKeyboard]），右边每一类结果一行，边输入边出。
  *
- * 进入页面时焦点在输入框上，按确认键弹出键盘。从详情页返回时焦点回到原来那张卡片，
- * 输入的文字和结果都还在。
+ * 进入页面时焦点在键盘的第一个键上。要输入汉字时移到输入框上按确认键，打开系统的输入法。
+ * 从详情页返回时焦点回到原来那张卡片，输入的文字和结果都还在。
  *
  * 输入框右边的麦克风按钮打开系统的语音输入，说完把文字填进输入框并马上搜。
  * 很多盒子没有语音输入，这时不显示这个按钮。Koi 自己不录音，不用麦克风权限。
  *
- * 没输入时下面列出最近搜过的词，选一个直接搜。
+ * 没输入时右边列出最近搜过的词，选一个直接搜。
  *
  * [onOtherItemClick] 打开的是另一台服务器上的条目，[SearchViewModel.switchTo] 会接着换到那个账号。
  */
@@ -173,36 +176,37 @@ internal fun SearchContent(
 ) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
-    val field = remember { FocusRequester() }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    val inputArea = remember { FocusRequester() }
 
-    /** 焦点所在的控件会因为 [action] 消失，先把焦点交给输入框，免得丢掉。搜索历史很长时输入框滚出了屏幕，要先滚回去。 */
-    fun fromField(action: () -> Unit) {
-        if (field.tryRequestFocus()) return action()
-        scope.launch {
-            listState.scrollToItem(0)
-            withFrameNanos { }
-            field.tryRequestFocus()
-            action()
-        }
+    /** 焦点所在的控件会因为 [action] 消失，先把焦点交给左边，免得丢掉。 */
+    fun fromInputArea(action: () -> Unit) {
+        inputArea.tryRequestFocus()
+        action()
     }
 
-    LazyColumn(
-        state = listState,
+    Row(
         // 从左侧导航回来时回到原来的控件
         modifier = modifier
             .fillMaxSize()
             .focusMemoryContainer(focusMemory)
-            .returnFocusOnEnter(focusMemory),
-        contentPadding = PaddingValues(vertical = KoiDimens.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .returnFocusOnEnter(focusMemory)
+            .focusGroup()
+            .onKeyEvent { event ->
+                val key = searchKeyOf(event)
+                if (key != null) textState.press(key)
+                key != null
+            },
     ) {
-        item(key = FIELD_KEY) {
+        Column(
+            modifier = Modifier
+                .padding(start = KoiDimens.SafeAreaHorizontal, top = KoiDimens.SafeAreaVertical)
+                .width(searchKeyboardWidth())
+                .focusRequester(inputArea)
+                // 从结果回来时焦点在上次按的键上
+                .returnFocusToLast(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
-                modifier = Modifier
-                    .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                    .widthIn(max = FieldMaxWidth),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 // 按钮和输入框的框对齐，不和上面的标题对齐
                 verticalAlignment = Alignment.Bottom,
@@ -215,61 +219,80 @@ internal fun SearchContent(
                     onImeAction = onSubmit,
                     modifier = Modifier
                         .weight(1f)
-                        .focusRequester(field)
-                        .restorableFocus(focusMemory, key = FIELD_KEY, isDefault = true),
+                        .restorableFocus(focusMemory, key = FIELD_KEY),
                 )
                 if (onVoiceSearch != null) {
                     VoiceButton(onClick = onVoiceSearch, modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY))
                 }
             }
+            SearchKeyboard(onKey = textState::press, focusMemory = focusMemory)
         }
-        when (val content = uiState.content) {
-            SearchContent.Idle -> {
-                item(key = STATUS_KEY) {
-                    StatusText(stringResource(R.string.search_hint), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
-                }
-                historyItems(
-                    history = history,
-                    focusMemory = focusMemory,
-                    onClick = { fromField { onHistoryClick(it) } },
-                    onClear = { fromField(onClearHistory) },
-                )
-            }
-            SearchContent.Loading -> item(key = STATUS_KEY) {
-                StatusText(stringResource(R.string.search_loading), Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal))
-            }
-            SearchContent.NoResults -> item(key = STATUS_KEY) {
-                StatusText(
-                    stringResource(R.string.search_no_results, uiState.query),
-                    Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
-                )
-            }
-            is SearchContent.Error -> item(key = STATUS_KEY) {
-                ErrorMessage(
-                    error = content.error,
-                    focusMemory = focusMemory,
-                    onRetry = { fromField(onRetry) },
-                )
-            }
-            is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
-                ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
-            }
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
+                .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
+                .returnFocusToLast(),
+            contentPadding = PaddingValues(vertical = KoiDimens.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            results(
+                uiState = uiState,
+                focusMemory = focusMemory,
+                history = history,
+                onRetry = { fromInputArea(onRetry) },
+                onItemClick = onItemClick,
+                onItemMenu = onItemMenu,
+                onOtherItemClick = onOtherItemClick,
+                onHistoryClick = { fromInputArea { onHistoryClick(it) } },
+                onClearHistory = { fromInputArea(onClearHistory) },
+            )
         }
-        // 当前账号的还没搜完时先不列，免得后面插进来的行把焦点挤走
-        if (uiState.content != SearchContent.Loading) {
-            uiState.others.forEach { other ->
-                items(other.rows, key = { "${other.account}/${it.category.name}" }) { row ->
-                    ResultRow(
-                        row = row,
-                        title = joinWithDot(listOf(row.category.title(), other.serverName)),
-                        focusMemory = focusMemory,
-                        focusKeyPrefix = "${other.account}/",
-                        onItemClick = { onOtherItemClick(other.account, it) },
-                        // 卡片菜单里的操作都是对当前账号做的
-                        onItemMenu = null,
-                    )
-                }
-            }
+    }
+}
+
+/** 键盘右边的内容：搜索结果，或者最近搜过的词。 */
+private fun LazyListScope.results(
+    uiState: SearchUiState,
+    focusMemory: FocusMemory,
+    history: List<String>,
+    onRetry: () -> Unit,
+    onItemClick: (MediaItem) -> Unit,
+    onItemMenu: (MediaItem) -> Unit,
+    onOtherItemClick: (account: String, item: MediaItem) -> Unit,
+    onHistoryClick: (String) -> Unit,
+    onClearHistory: () -> Unit,
+) {
+    when (val content = uiState.content) {
+        SearchContent.Idle -> {
+            item(key = STATUS_KEY) { StatusText(stringResource(R.string.search_hint), Modifier.padding(ResultsPadding)) }
+            historyItems(history, focusMemory, onHistoryClick, onClearHistory)
+        }
+        SearchContent.Loading -> item(key = STATUS_KEY) {
+            StatusText(stringResource(R.string.search_loading), Modifier.padding(ResultsPadding))
+        }
+        SearchContent.NoResults -> item(key = STATUS_KEY) {
+            StatusText(stringResource(R.string.search_no_results, uiState.query), Modifier.padding(ResultsPadding))
+        }
+        is SearchContent.Error -> item(key = STATUS_KEY) { ErrorMessage(content.error, focusMemory, onRetry) }
+        is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
+            ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
+        }
+    }
+    // 当前账号的还没搜完时先不列，免得后面插进来的行把焦点挤走
+    if (uiState.content == SearchContent.Loading) return
+    uiState.others.forEach { other ->
+        items(other.rows, key = { "${other.account}/${it.category.name}" }) { row ->
+            ResultRow(
+                row = row,
+                title = joinWithDot(listOf(row.category.title(), other.serverName)),
+                focusMemory = focusMemory,
+                focusKeyPrefix = "${other.account}/",
+                onItemClick = { onOtherItemClick(other.account, it) },
+                // 卡片菜单里的操作都是对当前账号做的
+                onItemMenu = null,
+            )
         }
     }
 }
@@ -284,7 +307,7 @@ private fun ResultRow(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: ((MediaItem) -> Unit)?,
 ) {
-    CardRow(title = title) {
+    CardRow(title = title, startPadding = ResultsStartPadding) {
         items(row.items, key = { it.id }) { item ->
             val cardModifier = Modifier.restorableFocus(focusMemory, key = "$focusKeyPrefix${row.category}/${item.id}")
             val onLongClick = onItemMenu?.let { { it(item) } }
@@ -307,11 +330,7 @@ private fun LazyListScope.historyItems(
     if (history.isEmpty()) return
     item(key = HISTORY_KEY) {
         // 各行放在同一项里，行距比搜索结果小
-        Column(
-            modifier = Modifier
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                .widthIn(max = FieldMaxWidth),
-        ) {
+        Column(modifier = Modifier.padding(ResultsPadding)) {
             Text(
                 text = stringResource(R.string.search_history),
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -364,7 +383,7 @@ private fun StatusText(text: String, modifier: Modifier = Modifier) {
 @Composable
 private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
+        modifier = Modifier.padding(ResultsPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         StatusText(stringResource(error.loadErrorMessage()))
@@ -394,7 +413,10 @@ private const val VOICE_KEY = "voice"
 private const val RETRY_KEY = "retry"
 private const val STATUS_KEY = "status"
 private const val HISTORY_KEY = "history"
-private val FieldMaxWidth = 720.dp
+
+/** 结果离左边键盘的距离，卡片获得焦点放大时不会碰到键盘。 */
+private val ResultsStartPadding = 32.dp
+private val ResultsPadding = PaddingValues(start = ResultsStartPadding, end = KoiDimens.SafeAreaHorizontal)
 
 /** 和输入框的框一样高：上下各 12dp 内边距加一行 24sp 的文字。 */
 private val VoiceButtonSize = 48.dp
