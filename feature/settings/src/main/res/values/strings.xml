@@ -498,6 +498,32 @@
     <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it\'s correct, you can add it anyway.</string>
 
     <!-- 设备能力页 -->
+    <string name="settings_connection">Connection and speed test</string>
+    <string name="settings_connection_detail">Latency and speed to \"%1$s\", and which originals can play directly</string>
+    <string name="connection_intro">Downloads random data from the server for up to 2 seconds. Actual bitrates vary by title, so the results allow a margin of 30%.</string>
+    <string name="connection_testing">Testing…</string>
+    <string name="connection_failed">Couldn\'t reach the server</string>
+    <string name="connection_retest">Test again</string>
+    <string name="connection_section">Connection</string>
+    <string name="connection_server">Server</string>
+    <string name="connection_address">Address</string>
+    <string name="connection_network">Network</string>
+    <string name="connection_wifi">Wi-Fi</string>
+    <string name="connection_ethernet">Ethernet</string>
+    <string name="connection_other_network">Other</string>
+    <string name="connection_no_network">Not connected</string>
+    <string name="connection_latency">Latency</string>
+    <string name="connection_latency_value">%1$d ms</string>
+    <string name="connection_speed">Speed</string>
+    <string name="connection_originals">Playing originals</string>
+    <string name="connection_1080p">1080p</string>
+    <string name="connection_1080p_bluray">1080p Blu-ray</string>
+    <string name="connection_4k">4K</string>
+    <string name="connection_4k_bluray">4K Blu-ray</string>
+    <string name="connection_about">about %1$s</string>
+    <string name="connection_smooth">Smooth</string>
+    <string name="connection_may_stutter">May stutter</string>
+    <string name="connection_too_slow">Too slow</string>
     <string name="settings_device">Device capabilities</string>
     <string name="settings_device_detail">Which video, HDR and audio formats this device can play</string>
     <string name="device_title">Device capabilities</string>

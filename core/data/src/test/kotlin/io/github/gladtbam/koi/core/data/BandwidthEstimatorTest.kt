@@ -44,6 +44,15 @@ class BandwidthEstimatorTest {
         val requested = mutableListOf<Int>()
         var fail = false
 
+        /** 每次来回的毫秒数。 */
+        var roundTrips = listOf(90L, 21L, 60L, 20L, 22L, 19L)
+
+        override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> {
+            if (fail) throw IOException("连不上")
+            assertEquals(count, roundTrips.size)
+            return roundTrips.map { it * 1_000_000 }
+        }
+
         override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> {
             val size = file.url.substringAfter("size=").toInt()
             requested += size
@@ -98,6 +107,32 @@ class BandwidthEstimatorTest {
 
     private fun assertAbout(expected: Long, actual: Long?) {
         assertTrue("$actual 和 $expected 差太多", actual != null && abs(actual - expected) <= expected / 25)
+    }
+
+    @Test
+    fun 延迟不算建立连接的那一次_偶尔慢一次也不影响() = runTest {
+        val network = FakeNetwork(1_000_000)
+        assertEquals(21L, estimator(network).latencyMillis(session()))
+        // 局域网里不到一毫秒，写成一毫秒
+        network.roundTrips = List(BandwidthEstimator.ROUND_TRIPS) { 0L }
+        assertEquals(1L, estimator(network).latencyMillis(session()))
+        network.fail = true
+        assertNull(estimator(network).latencyMillis(session()))
+    }
+
+    @Test
+    fun 重新量时不用以前的结果_之后都用新的() = runTest {
+        val network = FakeNetwork(20_000_000)
+        val estimator = estimator(network)
+        estimator.estimate(session())
+        network.bitsPerSecond = 50_000_000
+        assertAbout(20_000_000L, estimator.estimate(session()))
+        assertAbout(50_000_000L, estimator.remeasure(session()))
+        assertAbout(50_000_000L, estimator.recent(session()))
+        // 这次量不出来时还留着上次的
+        network.fail = true
+        assertNull(estimator.remeasure(session()))
+        assertAbout(50_000_000L, estimator.recent(session()))
     }
 
     @Test

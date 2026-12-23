@@ -60,6 +60,7 @@ import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
+import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
 import io.github.gladtbam.koi.feature.settings.home.HomeLayoutScreen
@@ -75,6 +76,7 @@ import io.github.gladtbam.koi.feature.settings.storage.StorageScreen
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
+import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
@@ -372,6 +374,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         when (destination) {
                             SettingsDestination.ADD_ACCOUNT -> backStack.add(ServerSelectKey)
                             SettingsDestination.SERVER_ADDRESSES -> backStack.add(ServerAddressesKey)
+                            SettingsDestination.CONNECTION -> backStack.add(ConnectionKey)
                             SettingsDestination.HOME_LAYOUT -> backStack.add(HomeLayoutKey)
                             SettingsDestination.SCREENSAVER_PREVIEW -> context.startActivity(ScreensaverPreviewActivity.intent(context))
                             SettingsDestination.TEXT_SUBTITLE_STYLE -> backStack.add(TextSubtitleStyleKey)
@@ -401,6 +404,9 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             }
             entry<ServerAddressesKey> {
                 ServerAddressesScreen()
+            }
+            entry<ConnectionKey> {
+                ConnectionScreen()
             }
             entry<SettingsTransferKey> {
                 SettingsTransferScreen()

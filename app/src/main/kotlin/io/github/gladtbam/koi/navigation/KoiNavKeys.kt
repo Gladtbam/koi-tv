@@ -59,6 +59,10 @@ data object HomeLayoutKey : NavKey
 @Serializable
 data object ServerAddressesKey : NavKey
 
+/** 连接和测速，从设置页打开。 */
+@Serializable
+data object ConnectionKey : NavKey
+
 /** 导出和导入设置，从设置页打开。 */
 @Serializable
 data object SettingsTransferKey : NavKey

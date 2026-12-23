@@ -49,9 +49,13 @@ class PlaybackPrefetchTest {
     /** 每次下载都算 0.6 秒收到 512 KB。 */
     private val estimator = BandwidthEstimator(
         playbackService = bitrateTestOnly(),
-        probe = BandwidthProbe { file, _ ->
-            downloads += file.url
-            listOf(ProbeProgress(nanos = 300_000_000L, bytes = 256 * 1024L), ProbeProgress(nanos = 600_000_000L, bytes = 512 * 1024L))
+        probe = object : BandwidthProbe {
+            override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> {
+                downloads += file.url
+                return listOf(ProbeProgress(nanos = 300_000_000L, bytes = 256 * 1024L), ProbeProgress(nanos = 600_000_000L, bytes = 512 * 1024L))
+            }
+
+            override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = error("没用到")
         },
         now = { clock },
         log = {},

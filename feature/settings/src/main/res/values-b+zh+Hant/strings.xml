@@ -488,6 +488,32 @@
     <string name="server_addresses_add_anyway_hint">有些位址只能在特定的網路中存取，確認無誤可以仍然新增。</string>
 
     <!-- 设备能力页 -->
+    <string name="settings_connection">連線和測速</string>
+    <string name="settings_connection_detail">到「%1$s」的延遲和網速，以及能不能直接播放原始畫質</string>
+    <string name="connection_intro">從伺服器下載一段隨機資料，最多 2 秒。各部影片的位元率不同，判斷時留出 30% 的餘量。</string>
+    <string name="connection_testing">正在測試…</string>
+    <string name="connection_failed">連線伺服器失敗</string>
+    <string name="connection_retest">重新測試</string>
+    <string name="connection_section">連線</string>
+    <string name="connection_server">伺服器</string>
+    <string name="connection_address">位址</string>
+    <string name="connection_network">網路</string>
+    <string name="connection_wifi">Wi-Fi</string>
+    <string name="connection_ethernet">有線網路</string>
+    <string name="connection_other_network">其他</string>
+    <string name="connection_no_network">未連線</string>
+    <string name="connection_latency">延遲</string>
+    <string name="connection_latency_value">%1$d 毫秒</string>
+    <string name="connection_speed">網速</string>
+    <string name="connection_originals">直接播放原始畫質</string>
+    <string name="connection_1080p">1080p</string>
+    <string name="connection_1080p_bluray">1080p 藍光原盤</string>
+    <string name="connection_4k">4K</string>
+    <string name="connection_4k_bluray">4K 藍光原盤</string>
+    <string name="connection_about">約 %1$s</string>
+    <string name="connection_smooth">流暢</string>
+    <string name="connection_may_stutter">可能卡頓</string>
+    <string name="connection_too_slow">網速不足</string>
     <string name="settings_device">裝置能力</string>
     <string name="settings_device_detail">這台裝置能播放哪些影片、HDR 和音訊格式</string>
     <string name="device_title">裝置能力</string>

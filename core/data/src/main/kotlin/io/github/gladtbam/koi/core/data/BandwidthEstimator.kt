@@ -10,6 +10,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -45,18 +46,29 @@ class BandwidthEstimator internal constructor(
     private val measurements = HashMap<String, Measurement>()
 
     /** 到 [session] 的服务器的网速，每秒比特；量不出来时为 null。 */
-    suspend fun estimate(session: Session): Long? = mutex.withLock {
-        valid(session)?.let { return@withLock it }
-        val measured = measure(session) ?: return@withLock null
-        measurements[session.server.baseUrl] = Measurement(measured, now())
-        measured
-    }
+    suspend fun estimate(session: Session): Long? = mutex.withLock { valid(session) ?: measureAndKeep(session) }
+
+    /** 不管有没有量过，重新量一次。之后播放时也用这次的结果。 */
+    suspend fun remeasure(session: Session): Long? = mutex.withLock { measureAndKeep(session) }
+
+    private suspend fun measureAndKeep(session: Session): Long? =
+        measure(session)?.also { measurements[session.server.baseUrl] = Measurement(it, now()) }
 
     /** 有效期内量过的网速；没量过时为 null，不去量。 */
     suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
 
     private fun valid(session: Session): Long? =
         measurements[session.server.baseUrl]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond
+
+    /** 到服务器的延迟，毫秒：连上以后来回几次，取中间的一次。连不上时为 null。 */
+    suspend fun latencyMillis(session: Session): Long? = try {
+        // 第一次包括建立连接，不算
+        val times = probe.roundTrips(playbackService.bitrateTestFile(session, sizeBytes = 1), ROUND_TRIPS).drop(1).sorted()
+        (times[times.size / 2] / 1_000_000.0).roundToLong().coerceAtLeast(1)
+    } catch (e: IOException) {
+        log("测延迟失败：${e.message}")
+        null
+    }
 
     private suspend fun measure(session: Session): Long? {
         val progress = try {
@@ -87,6 +99,8 @@ class BandwidthEstimator internal constructor(
 
         internal const val CACHE_MS = 30 * 60 * 1000L
 
+        internal const val ROUND_TRIPS = 6
+
         private const val BITS_PER_BYTE = 8L
         private const val NANOS_PER_SECOND = 1_000_000_000L
 
@@ -110,12 +124,15 @@ class BandwidthEstimator internal constructor(
 /** 下载进度：从收到响应头起 [nanos] 时，累计收到 [bytes] 字节。 */
 internal data class ProbeProgress(val nanos: Long, val bytes: Long)
 
-internal fun interface BandwidthProbe {
+internal interface BandwidthProbe {
     /**
      * 下载 [file]，最多下 [deadlineMillis]，返回每次读到数据后的进度，按时间先后排列，最后一个是结束时。
      * 用时从收到响应头算起。连不上或者服务器出错时抛 [IOException]。
      */
     suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress>
+
+    /** 用同一个连接请求 [count] 次很小的 [file]，返回每次从发出请求到收到响应头的纳秒数。出错时抛 [IOException]。 */
+    suspend fun roundTrips(file: RemoteFile, count: Int): List<Long>
 }
 
 private object HttpBandwidthProbe : BandwidthProbe {
@@ -123,15 +140,8 @@ private object HttpBandwidthProbe : BandwidthProbe {
     private const val BUFFER_BYTES = 64 * 1024
 
     override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> = withContext(Dispatchers.IO) {
-        val connection = URL(file.url).openConnection() as HttpURLConnection
+        val connection = open(file, readTimeoutMillis = deadlineMillis.toInt())
         try {
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = deadlineMillis.toInt()
-            connection.useCaches = false
-            file.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            connection.setRequestProperty("Cache-Control", "no-cache")
-            // 随机数据压缩不了，也不要让中间的代理去压缩
-            connection.setRequestProperty("Accept-Encoding", "identity")
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
             val start = System.nanoTime()
@@ -153,4 +163,32 @@ private object HttpBandwidthProbe : BandwidthProbe {
             connection.disconnect()
         }
     }
+
+    override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = withContext(Dispatchers.IO) {
+        List(count) {
+            ensureActive()
+            val connection = open(file, readTimeoutMillis = CONNECT_TIMEOUT_MS)
+            val start = System.nanoTime()
+            val code = connection.responseCode
+            val nanos = System.nanoTime() - start
+            if (code != HttpURLConnection.HTTP_OK) {
+                connection.disconnect()
+                throw IOException("HTTP $code")
+            }
+            // 读完内容、不断开，下一次才会接着用这个连接
+            connection.inputStream.use { it.readBytes() }
+            nanos
+        }
+    }
+
+    private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection =
+        (URL(file.url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = readTimeoutMillis
+            useCaches = false
+            file.headers.forEach { (name, value) -> setRequestProperty(name, value) }
+            setRequestProperty("Cache-Control", "no-cache")
+            // 随机数据压缩不了，也不要让中间的代理去压缩
+            setRequestProperty("Accept-Encoding", "identity")
+        }
 }

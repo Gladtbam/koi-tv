@@ -151,6 +151,13 @@ internal object DataModule {
     )
 
     @Provides
+    fun connectionTest(
+        sessions: SessionRepository,
+        readySession: ReadySession,
+        estimator: BandwidthEstimator,
+    ): ConnectionTest = DefaultConnectionTest(sessions, readySession, estimator)
+
+    @Provides
     @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(

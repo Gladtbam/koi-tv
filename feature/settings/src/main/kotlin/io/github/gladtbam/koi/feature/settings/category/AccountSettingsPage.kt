@@ -103,6 +103,14 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
                     modifier = Modifier.settingRow(focusMemory, "serverAddresses"),
                 )
             }
+            item {
+                LinkSettingRow(
+                    title = stringResource(R.string.settings_connection),
+                    detail = stringResource(R.string.settings_connection_detail, account.serverName),
+                    onClick = { onOpen(SettingsDestination.CONNECTION) },
+                    modifier = Modifier.settingRow(focusMemory, "connection"),
+                )
+            }
         }
     }
     unlocking?.let { account ->

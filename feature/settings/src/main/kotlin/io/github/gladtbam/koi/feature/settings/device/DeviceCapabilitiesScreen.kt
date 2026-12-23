@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -31,6 +30,7 @@ import io.github.gladtbam.koi.core.ui.ScrollingPanel
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
+import io.github.gladtbam.koi.feature.settings.InfoSection
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.player.engine.DecoderKind
 import io.github.gladtbam.koi.player.engine.DeviceCapabilities
@@ -93,11 +93,11 @@ private fun DeviceCapabilitiesContent(capabilities: DeviceCapabilities?, appVers
                         .fillMaxWidth(),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        Section(stringResource(R.string.device_video), VideoLabelWidth, Modifier.weight(1f), capabilities.videoRows())
+                        InfoSection(stringResource(R.string.device_video), VideoLabelWidth, Modifier.weight(1f), capabilities.videoRows())
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Section(stringResource(R.string.device_device), LabelWidth, rows = capabilities.deviceRows(appVersion))
-                            Section(stringResource(R.string.device_screen), LabelWidth, rows = capabilities.screenRows())
-                            Section(stringResource(R.string.device_audio), LabelWidth, rows = capabilities.audioRows())
+                            InfoSection(stringResource(R.string.device_device), LabelWidth, rows = capabilities.deviceRows(appVersion))
+                            InfoSection(stringResource(R.string.device_screen), LabelWidth, rows = capabilities.screenRows())
+                            InfoSection(stringResource(R.string.device_audio), LabelWidth, rows = capabilities.audioRows())
                         }
                     }
                 }
@@ -108,25 +108,6 @@ private fun DeviceCapabilitiesContent(capabilities: DeviceCapabilities?, appVers
 
 private val VideoLabelWidth = 100.dp
 private val LabelWidth = 96.dp
-
-/** 一组名称和值。 */
-@Composable
-private fun Section(title: String, labelWidth: Dp, modifier: Modifier = Modifier, rows: List<Pair<String, String>>) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-        rows.forEach { (label, value) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = label,
-                    modifier = Modifier.width(labelWidth),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(text = value, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-    }
-}
 
 @Composable
 private fun DeviceCapabilities.videoRows(): List<Pair<String, String>> = videos.map { video ->
