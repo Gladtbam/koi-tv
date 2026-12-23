@@ -34,7 +34,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 |---|---|
 | `app` | 应用入口、导航（首页、观看历史、媒体库和设置左边的导航栏）、依赖注入（按会话的服务器类型选用 Jellyfin 或 Emby）、图片加载；收到手机推送的播放时打开播放页；卡片上按住确认键打开的菜单（首页、媒体库和搜索共用）；系统屏保（DreamService，自己提供 Compose 要的生命周期）和设置里的屏保预览页 |
 | `core:model` | 统一数据模型和服务器接口（纯 Kotlin） |
-| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；打开 Koi 时进登录、选账号还是首页，以及账号的 PIN（`AccountGate`，登录、换账号、退出都要经过它，不直接改 `SessionRepository`）；同一台服务器的几个地址，打开 Koi 时按顺序试，核对服务器 ID 后才用（`ServerAddresses`）；用户确认过的自签名证书（`PinnedCertificates`：系统先验证，通不过时只放行这个主机和端口上确认过的那一张；四处 HTTP 客户端都用 `ServerTls`，系统自带的 HttpURLConnection 在应用启动时换上）；首选的音轨和字幕语言（`LanguagePreference`），以及按语言代码和标题判断字幕是简体、繁体还是日文（`SubtitleGlyphs`）；每个账号的搜索历史；搜索时一起搜哪些其他服务器的账号（`OtherAccounts`，设了 PIN 的不算）；把一集和之前的一起标记为已看（`markPlayedUpTo`）；一部片有几个版本时选哪个（`VersionChooser`：先选能直接播放的最高分辨率，按剧记住手动选的）；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（观看记录变了）；导入的字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；和手机、电脑互传文件的局域网网页（`LanServer`，收字体、收字幕、导出和导入设置、用手机登录都用它）；用手机登录的表单（`PhoneLoginServer`，只在那一页打开时开着，不保存也不记录填的内容）；从手机添加的字幕（`LocalSubtitles`，按集存在电视上，文字字幕认出编码后转成 UTF-8）；各账号首页的行和自己加的行（`HomeLayoutRepository`）；界面语言和界面大小（`ActivityOverrides`，在创建页面之前改语言和屏幕密度）；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
+| `core:data` | 本地存储：登录会话（可以保存多个账号，连同账号能不能转码：每次打开 Koi、登录和切换账号时向服务器读一次）；打开 Koi 时进登录、选账号还是首页，以及账号的 PIN（`AccountGate`，登录、换账号、退出都要经过它，不直接改 `SessionRepository`）；同一台服务器的几个地址，打开 Koi 时按顺序试，核对服务器 ID 后才用（`ServerAddresses`）；用户确认过的自签名证书（`PinnedCertificates`：系统先验证，通不过时只放行这个主机和端口上确认过的那一张；四处 HTTP 客户端都用 `ServerTls`，系统自带的 HttpURLConnection 在应用启动时换上）；首选的音轨和字幕语言（`LanguagePreference`），以及按语言代码和标题判断字幕是简体、繁体还是日文（`SubtitleGlyphs`）；每个账号的搜索历史；搜索时一起搜哪些其他服务器的账号（`OtherAccounts`，设了 PIN 的不算）；把一集和之前的一起标记为已看（`markPlayedUpTo`）；一部片有几个版本时选哪个（`VersionChooser`：先选能直接播放的最高分辨率，按剧记住手动选的）；媒体库列表（首页和左侧导航共用一次读取）；详情页显示条目时先量好网速、记下详情，按播放后不用再等；应用内事件（观看记录变了）；导入的字体、同步服务器后备字体、下载字体包（核对 SHA-256）、缺字体的替代规则和最近缺失的字体；和手机、电脑互传文件的局域网网页（`LanServer`，收字体、收字幕、导出和导入设置、用手机登录、在手机上输入搜索词都用它）；用手机登录的表单（`PhoneLoginServer`，只在那一页打开时开着，不保存也不记录填的内容）；从手机添加的字幕（`LocalSubtitles`，按集存在电视上，文字字幕认出编码后转成 UTF-8）；各账号首页的行和自己加的行（`HomeLayoutRepository`）；界面语言和界面大小（`ActivityOverrides`，在创建页面之前改语言和屏幕密度）；播放页遥控器按键的对应（只存和默认不同的部分）；名称的首字母和首字母缩写（中文用系统 ICU 按拼音归类）；手机遥控：Koi 在前台时连着服务器接收指令，离开 30 秒后断开，指令交给播放页或首页 |
 | `core:designsystem` | 主题、配色、字号、通用控件、BlurHash 占位图 |
 | `core:icons` | 界面图标，取自 Material Symbols（见 [ICONS.md](core/icons/ICONS.md)） |
 | `core:fonts` | 内置字体 Noto Sans CJK：界面、SRT 字幕和 libass 缺字体时都用它；导入字体、字体包和后备字体的文件夹，字体包的固定版本，按字体名归风格，读字体名 |
@@ -211,7 +211,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 - 繁体中文用台湾的说法，不只是换字形：伺服器、影片、字型、檔案、螢幕、設定，引号用「」。
 - 带数量的英文用 `<plurals>`，中文只写 `other` 一项。
 - 英文里的引号用直引号 `\"`：界面字体是 Noto Sans CJK，弯引号会显示成全角。
-- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SubtitleUploadPage.kt`、`SettingsTransferPage.kt`、`PhoneLoginPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，三种语言一起改。
+- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SubtitleUploadPage.kt`、`SettingsTransferPage.kt`、`PhoneLoginPage.kt`、`SearchInputPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，三种语言一起改。
 - 隐私政策和使用条款在 `docs/legal`，每份有英文、简体和繁体三个文件，一起改。
 - 界面大小会改变屏幕的 dp 宽度：标准是 960dp，特大只有 768dp。新页面要在特大下看一遍，宽度尽量按比例或 `screenWidth()` 算，放不下的内容要能滚动。
 

@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -46,11 +47,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.search.PhoneQuery
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -64,6 +67,7 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
+import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -78,6 +82,8 @@ import io.github.gladtbam.koi.core.ui.returnFocusToLast
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -89,7 +95,7 @@ import kotlinx.coroutines.launch
  * 输入框右边的麦克风按钮打开系统的语音输入，说完把文字填进输入框并马上搜。
  * 很多盒子没有语音输入，这时不显示这个按钮。Koi 自己不录音，不用麦克风权限。
  *
- * 没输入时右边列出最近搜过的词，选一个直接搜。
+ * 没输入时右边列出最近搜过的词，选一个直接搜；上面是二维码，手机扫开后在手机上输入，电视上跟着出结果。
  *
  * [onOtherItemClick] 打开的是另一台服务器上的条目，[SearchViewModel.switchTo] 会接着换到那个账号。
  */
@@ -103,6 +109,11 @@ fun SearchScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
+    val phonePage by viewModel.phonePage.collectAsStateWithLifecycle()
+    LifecycleStartEffect(viewModel) {
+        viewModel.startPhoneInput()
+        onStopOrDispose { viewModel.stopPhoneInput() }
+    }
     // 文字跟着页面状态保存，从详情页返回时还在
     val textState = rememberTextFieldState()
     LaunchedEffect(textState) {
@@ -148,6 +159,8 @@ fun SearchScreen(
             viewModel.submit(query)
         },
         onClearHistory = viewModel::clearHistory,
+        phoneUrls = phonePage.addresses.orEmpty(),
+        phoneQueries = viewModel.phoneQueries,
         onVoiceSearch = if (voiceAvailable) {
             {
                 try {
@@ -176,6 +189,8 @@ internal fun SearchContent(
     history: List<String> = emptyList(),
     onHistoryClick: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
+    phoneUrls: List<String> = emptyList(),
+    phoneQueries: Flow<PhoneQuery> = emptyFlow(),
     onVoiceSearch: (() -> Unit)? = null,
 ) {
     val focusMemory = rememberFocusMemory()
@@ -188,6 +203,18 @@ internal fun SearchContent(
     fun fromInputArea(action: () -> Unit) {
         inputArea.tryRequestFocus()
         action()
+    }
+
+    val currentOnSubmit by rememberUpdatedState(onSubmit)
+    LaunchedEffect(phoneQueries) {
+        phoneQueries.collect { query ->
+            fun apply() {
+                textState.setTextAndPlaceCursorAtEnd(query.text)
+                if (query.submit) currentOnSubmit()
+            }
+            // 焦点在结果或历史上时，文字一变它们就换掉了
+            if (inResults) fromInputArea(::apply) else apply()
+        }
     }
 
     Row(
@@ -251,6 +278,7 @@ internal fun SearchContent(
                 uiState = uiState,
                 focusMemory = focusMemory,
                 history = history,
+                phoneUrls = phoneUrls,
                 onRetry = { fromInputArea(onRetry) },
                 onItemClick = onItemClick,
                 onItemMenu = onItemMenu,
@@ -273,6 +301,7 @@ private fun LazyListScope.results(
     uiState: SearchUiState,
     focusMemory: FocusMemory,
     history: List<String>,
+    phoneUrls: List<String>,
     onRetry: () -> Unit,
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
@@ -282,7 +311,12 @@ private fun LazyListScope.results(
 ) {
     when (val content = uiState.content) {
         SearchContent.Idle -> {
-            item(key = STATUS_KEY) { StatusText(stringResource(R.string.search_hint), Modifier.padding(ResultsPadding)) }
+            item(key = STATUS_KEY) {
+                Column(modifier = Modifier.padding(ResultsPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    StatusText(stringResource(R.string.search_hint))
+                    if (phoneUrls.isNotEmpty()) PhoneInput(phoneUrls)
+                }
+            }
             historyItems(history, focusMemory, onHistoryClick, onClearHistory)
         }
         SearchContent.Loading -> item(key = STATUS_KEY) {
@@ -335,6 +369,19 @@ private fun ResultRow(
                 PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)
             }
         }
+    }
+}
+
+/** 在手机上输入用的二维码和地址。 */
+@Composable
+private fun PhoneInput(urls: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.search_phone),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LanUrls(urls, style = MaterialTheme.typography.titleMedium, compact = true)
     }
 }
 

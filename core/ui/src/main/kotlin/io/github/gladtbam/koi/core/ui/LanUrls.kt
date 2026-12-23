@@ -25,17 +25,17 @@ import androidx.tv.material3.Text
 
 /**
  * 局域网页面的地址，每个地址左边是手机可以扫的二维码。电视同时连着有线和 Wi-Fi 时有几个地址，
- * 手机不一定都打得开，所以每个地址各有一个码。
+ * 手机不一定都打得开，所以每个地址各有一个码。[compact] 为 true 时只有一个地址也用小的码。
  */
 @Composable
-fun LanUrls(urls: List<String>, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current) {
+fun LanUrls(urls: List<String>, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, compact: Boolean = false) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         urls.forEach { url ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                QrCodeImage(url, size = if (urls.size == 1) QrSize else SmallQrSize)
+                QrCodeImage(url, size = if (urls.size == 1 && !compact) QrSize else SmallQrSize)
                 Text(text = url, style = style)
             }
         }

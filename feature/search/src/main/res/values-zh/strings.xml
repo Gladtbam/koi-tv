@@ -3,6 +3,7 @@
     <string name="search_label">搜索</string>
     <string name="search_placeholder">片名</string>
     <string name="search_hint">用左边的键盘输入，将搜索所有媒体库。也可以输入拼音首字母，例如 bhzj 可找到“冰海战记”。需要输入汉字时，移到上面的输入框按确认键，打开系统输入法。</string>
+    <string name="search_phone">也可以扫描二维码，在手机上输入：</string>
     <string name="search_key_space">空格</string>
     <string name="search_key_delete">删除</string>
     <string name="search_key_clear">清空</string>

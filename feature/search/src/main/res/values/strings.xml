@@ -3,6 +3,7 @@
     <string name="search_label">Search</string>
     <string name="search_placeholder">Title</string>
     <string name="search_hint">Type with the keyboard on the left. Searches every library. Chinese titles can also be found by pinyin initials, like bhzj for \"冰海战记\". To use the system keyboard, move up to the search box and press OK.</string>
+    <string name="search_phone">Or scan this code to type on your phone:</string>
     <string name="search_key_space">Space</string>
     <string name="search_key_delete">Delete</string>
     <string name="search_key_clear">Clear</string>

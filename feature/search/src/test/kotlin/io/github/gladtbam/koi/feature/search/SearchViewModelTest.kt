@@ -1,12 +1,14 @@
 package io.github.gladtbam.koi.feature.search
 
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.search.SearchInputServer
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.feature.search.SearchViewModel.Companion.DEBOUNCE_MILLIS
+import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,7 +32,8 @@ class SearchViewModelTest {
     private val history = FakeSearchHistoryRepository()
     private val others = FakeOtherAccounts()
 
-    private fun viewModel() = SearchViewModel(sessions, service, DirectIndexBuilder(), history, others, playbackEvents)
+    private fun viewModel() =
+        SearchViewModel(sessions, service, DirectIndexBuilder(), history, others, SearchInputServer(File("unused")), playbackEvents)
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)

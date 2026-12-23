@@ -7,6 +7,10 @@ import io.github.gladtbam.koi.core.data.OtherAccounts
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.lan.LanPageController
+import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.search.PhoneQuery
+import io.github.gladtbam.koi.core.data.search.SearchInputServer
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -23,6 +27,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +95,7 @@ class SearchViewModel @Inject constructor(
     private val indexBuilder: InitialsIndexBuilder,
     private val searchHistory: SearchHistoryRepository,
     private val otherAccounts: OtherAccounts,
+    private val phoneInput: SearchInputServer,
     playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
@@ -100,6 +106,14 @@ class SearchViewModel @Inject constructor(
     val history: StateFlow<List<String>> = sessionRepository.activeSession
         .flatMapLatest { session -> session?.let { searchHistory.history(it.key) } ?: flowOf(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val phoneInputPage = LanPageController(phoneInput, viewModelScope)
+
+    /** 在手机上输入用的局域网网页，只在搜索页显示时开着。 */
+    val phonePage: StateFlow<LanPageState> = phoneInputPage.state
+
+    /** 手机上输入的内容。 */
+    val phoneQueries: SharedFlow<PhoneQuery> = phoneInput.queries
 
     private val typed = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -132,8 +146,15 @@ class SearchViewModel @Inject constructor(
         }
     }
 
+    fun startPhoneInput() = phoneInputPage.start()
+
+    fun stopPhoneInput() = phoneInputPage.stop()
+
+    override fun onCleared() = phoneInputPage.stop()
+
     /** 输入框的文字变了。 */
     fun onQueryChange(text: String) {
+        phoneInput.current = text
         typed.value = text.trim()
     }
 

@@ -3,6 +3,7 @@
     <string name="search_label">搜尋</string>
     <string name="search_placeholder">片名</string>
     <string name="search_hint">用左邊的鍵盤輸入，將搜尋所有媒體庫。也可以輸入拼音首字母，例如 bhzj 可找到「冰海戰記」。需要輸入漢字時，移到上面的輸入框按確定鍵，開啟系統輸入法。</string>
+    <string name="search_phone">也可以掃描 QR Code，在手機上輸入：</string>
     <string name="search_key_space">空格</string>
     <string name="search_key_delete">刪除</string>
     <string name="search_key_clear">清空</string>
