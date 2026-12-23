@@ -802,6 +802,9 @@ private fun BoxScope.PlaybackContent(
                 when (keyPress.onDown(keyCode, repeatCount, hasLongPress = longPress != null)) {
                     KeyPressTracker.Outcome.PRESS_NOW -> press != null && perform(press, keyCode, repeatCount)
                     KeyPressTracker.Outcome.LONG_PRESS -> {
+                        // 打开了面板时，松开的那一下不能算按了面板里的按钮
+                        swallowKey = event.nativeKeyEvent.keyCode
+                        keyPress.cancel()
                         longPress?.let { perform(it, keyCode, repeatCount = 0) }
                         true
                     }
@@ -989,7 +992,6 @@ private fun BoxScope.PlaybackContent(
                 // 控制栏和面板收起时，方向键和确认键按绑定执行；打开时它们用来移动焦点
                 val keyCode = RemoteKeyBindings.canonical(event.nativeKeyEvent.keyCode)
                 if (!RemoteKeyBindings.isNavigation(keyCode)) return@onKeyEvent false
-                // 长按打开了控制栏时，松开的那一下也在这里收掉
                 if (event.type == KeyEventType.KeyUp && keyPress.isPending(keyCode)) return@onKeyEvent dispatch(keyCode, event)
                 if (controlsVisible || panelVisible || infoVisible || state.error != null) return@onKeyEvent false
                 val prompt = promptSegment

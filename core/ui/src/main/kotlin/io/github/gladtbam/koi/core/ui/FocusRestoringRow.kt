@@ -22,7 +22,7 @@ import androidx.compose.ui.focus.requestFocus
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
-import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.relocation.bringIntoView
@@ -120,8 +120,14 @@ internal class RowFocusItemNode(var key: String) :
     override fun onFocusEvent(focusState: FocusState) {
         settleJob?.cancel()
         if (!focusState.isFocused) return
-        val row = findNearestAncestor(RowFocusNode::class) as? RowFocusNode ?: return
-        row.lastKey.value = key
+        // 列表里的一行：行和整个列表都记下，从旁边回到列表时才能回到原来那一行
+        var inRow = false
+        traverseAncestors(RowFocusNode::class) { row ->
+            (row as RowFocusNode).lastKey.value = key
+            inRow = true
+            true
+        }
+        if (!inRow) return
         // 按住方向键、盒子又慢时，一帧里焦点会连着移动几次。上一次滚动正好收尾时，Compose 会丢掉新来的滚动请求，
         // 焦点就留在屏幕外面。停稳以后再请求几次，已经滚到位时什么也不会发生
         settleJob = coroutineScope.launch {

@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,19 +33,30 @@ import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import kotlinx.coroutines.flow.first
 
-/** 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。 */
+/**
+ * 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。
+ * [defaultRow] 是进来时焦点所在的那一行（从 0 数起）：它可能排在屏幕外面，要先滚过去。
+ */
 @Composable
 internal fun SettingsPage(
     title: String,
     focusMemory: FocusMemory,
     modifier: Modifier = Modifier,
     focusKey: Any? = Unit,
+    defaultRow: Int = 0,
     content: LazyListScope.() -> Unit,
 ) {
-    RestoreFocusEffect(focusMemory, focusKey)
+    val listState = rememberLazyListState()
+    RestoreFocusEffect(focusMemory, focusKey) {
+        if (focusMemory.restoreKey != null) return@RestoreFocusEffect
+        withFrameNanos { }
+        // 第 0 项是标题
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) listState.scrollToItem(defaultRow + 1)
+    }
     Surface(modifier = modifier.fillMaxSize().announced(title)) {
         LazyColumn(
             modifier = Modifier.focusMemoryContainer(focusMemory),
+            state = listState,
             contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

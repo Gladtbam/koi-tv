@@ -54,7 +54,13 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
     val focusMemory = rememberFocusMemory()
     var unlocking by remember { mutableStateOf<AccountItem?>(null) }
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
-    SettingsPage(stringResource(R.string.settings_accounts), focusMemory, modifier, focusKey = uiState.activeAccount?.key) {
+    SettingsPage(
+        title = stringResource(R.string.settings_accounts),
+        focusMemory = focusMemory,
+        modifier = modifier,
+        focusKey = uiState.activeAccount?.key,
+        defaultRow = uiState.accounts.indexOfFirst { it.isActive }.coerceAtLeast(0),
+    ) {
         items(uiState.accounts, key = { it.key }) { account ->
             AccountRow(
                 account = account,

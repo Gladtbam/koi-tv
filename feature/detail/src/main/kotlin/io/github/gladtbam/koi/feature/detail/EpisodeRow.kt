@@ -71,6 +71,8 @@ internal fun EpisodeRow(
     fun jump(index: Int) {
         current = index
         jumpTo = episodes[index].id
+        // 焦点进到这一排时按它放，不改的话会回到上次停留的那一集
+        lastFocused.value = focusKey(episodes[index])
     }
 
     LaunchedEffect(jumpTo) {
@@ -205,7 +207,13 @@ private fun EpisodeNumberDialog(ranges: EpisodeRanges, initial: String, onJump: 
             stringResource(R.string.detail_episode_range, ranges.first, ranges.last)
         },
         isError = rejected,
-        onDigit = { if (typed.length < ranges.maxDigits) type(typed + it) },
+        onDigit = {
+            when {
+                // 提示没有这一集以后再按数字，重新开始输入
+                rejected -> type("$it")
+                typed.length < ranges.maxDigits -> type(typed + it)
+            }
+        },
         onDelete = { type(typed.dropLast(1)) },
         onDismiss = onDismiss,
         confirm = NumberPadConfirm(stringResource(R.string.detail_episode_go), confirmFocus) {

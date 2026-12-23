@@ -177,6 +177,7 @@ internal fun SearchContent(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
     val inputArea = remember { FocusRequester() }
+    var inResults by remember { mutableStateOf(false) }
 
     /** 焦点所在的控件会因为 [action] 消失，先把焦点交给左边，免得丢掉。 */
     fun fromInputArea(action: () -> Unit) {
@@ -192,9 +193,10 @@ internal fun SearchContent(
             .returnFocusOnEnter(focusMemory)
             .focusGroup()
             .onKeyEvent { event ->
-                val key = searchKeyOf(event)
-                if (key != null) textState.press(key)
-                key != null
+                val key = searchKeyOf(event) ?: return@onKeyEvent false
+                // 焦点在结果上时，文字一变结果就换掉了
+                if (inResults) fromInputArea { textState.press(key) } else textState.press(key)
+                true
             },
     ) {
         Column(
@@ -231,6 +233,7 @@ internal fun SearchContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .onFocusChanged { inResults = it.hasFocus }
                 // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
                 .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
                 .returnFocusToLast(),
