@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.library
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,6 +39,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -207,7 +207,7 @@ private const val LOAD_MORE_WITHIN = 10
 private fun HistoryRow(watched: WatchedItem, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val item = watched.item
-    val time = remember(watched.lastPlayed) { DateFormat.getTimeFormat(context).format(Date.from(watched.lastPlayed)) }
+    val time = remember(watched.lastPlayed) { clockFormat(context).format(Date.from(watched.lastPlayed)) }
     DatedItemRow(
         item = item,
         supporting = joinWithDot(

@@ -15,6 +15,19 @@ enum class DeviceTier {
     LOW,
     ;
 
+    /**
+     * 播放缓冲用多少 MB。缓冲放在 Java 内存里，系统给每个应用的上限（[memoryClass]，MB）各家不同：
+     * 1 GB 的盒子一般是 96，也有只给 48 的，照档位给 32 MB 就会把它撑满，跳转后报错。最多用上限的三分之一。
+     */
+    fun bufferMegabytes(memoryClass: Int): Int {
+        val wanted = when (this) {
+            HIGH -> 64
+            MID -> 48
+            LOW -> 32
+        }
+        return minOf(wanted, memoryClass / 3)
+    }
+
     companion object {
         private const val GIB = 1024L * 1024 * 1024
 

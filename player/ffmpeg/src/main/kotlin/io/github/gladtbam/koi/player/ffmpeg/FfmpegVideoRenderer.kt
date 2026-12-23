@@ -6,6 +6,7 @@ import android.view.Surface
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.Util
 import androidx.media3.decoder.CryptoConfig
 import androidx.media3.decoder.Decoder
@@ -108,7 +109,13 @@ class FfmpegVideoRenderer(
         // 播放信息里的丢帧和“软解跟不上”的判断才看得到上屏这一步卡住的情况
         val droppedOnScreen = presenter.takeDropped()
         if (droppedOnScreen > 0) updateDroppedBufferCounters(0, droppedOnScreen)
-        super.render(positionUs + HANDOFF_LEAD_US, elapsedRealtimeUs)
+        try {
+            super.render(positionUs + HANDOFF_LEAD_US, elapsedRealtimeUs)
+        } catch (e: OutOfMemoryError) {
+            // 这里没接住的话播放线程会让整个应用崩溃。按解码失败报，播放器会换别的办法或显示错误
+            val cause = FfmpegVideoDecoderException("Out of memory", e)
+            throw createRendererException(cause, renderingFormat, PlaybackException.ERROR_CODE_DECODING_FAILED)
+        }
     }
 
     // 父类拿到的 earlyUs 少了 HANDOFF_LEAD_US，加回来再判断，丢帧还是按真实的早晚

@@ -19,7 +19,12 @@ import kotlin.concurrent.withLock
 
 class FfmpegVideoDecoderException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
 
-/** 解好的一帧：8 位 YUV 平面，按 `initForYuvFrame` 的布局紧密排列（行宽就是画面宽度）。 */
+/**
+ * 解好的一帧：8 位 YUV 平面，按 `initForYuvFrame` 的布局紧密排列（行宽就是画面宽度）。
+ *
+ * 画面放在原生内存里，用完由 [FfmpegVideoDecoder] 调 [free]。`ByteBuffer.allocateDirect` 占的是 Java 内存：1080p 一帧约
+ * 3 MB，8 帧加上播放缓冲，在每个应用只能用 96 MB 的盒子上就快满了。
+ */
 internal class FfmpegVideoOutputBuffer(
     owner: DecoderOutputBuffer.Owner<VideoDecoderOutputBuffer>,
 ) : VideoDecoderOutputBuffer(owner) {
@@ -27,6 +32,23 @@ internal class FfmpegVideoOutputBuffer(
     var frameWidth = 0
     var frameHeight = 0
     var conversion = YuvColor.conversionOf(0, 0, 0, 0)
+
+    /** 让 [data] 至少有 [size] 字节，之后 `initForYuvFrame` 直接用它。 */
+    fun ensureCapacity(size: Int) {
+        if ((data?.capacity() ?: 0) >= size) return
+        free()
+        data = nativeAllocate(size) ?: throw OutOfMemoryError("$size bytes for a video frame")
+    }
+
+    fun free() {
+        data?.let(::nativeFree)
+        data = null
+        yuvPlanes = null
+    }
+
+    private external fun nativeAllocate(size: Int): ByteBuffer?
+
+    private external fun nativeFree(buffer: ByteBuffer)
 }
 
 /**
@@ -182,12 +204,24 @@ internal class FfmpegVideoDecoder(
             }
         }
         if (interrupted) Thread.currentThread().interrupt()
+        lock.withLock {
+            // 还在播放器或上屏线程手里的，还回来时再释放
+            availableOutputs.forEach { it.free() }
+            queuedOutputs.forEach { it.free() }
+            availableOutputs.clear()
+            queuedOutputs.clear()
+        }
     }
 
     private fun releaseOutputBuffer(buffer: VideoDecoderOutputBuffer) {
         lock.withLock {
             buffer.clear()
-            availableOutputs.addLast(buffer as FfmpegVideoOutputBuffer)
+            buffer as FfmpegVideoOutputBuffer
+            if (released) {
+                buffer.free()
+                return
+            }
+            availableOutputs.addLast(buffer)
             stateChanged.signalAll()
         }
     }
@@ -405,6 +439,7 @@ internal class FfmpegVideoDecoder(
             RESULT_OK
         } else {
             val uvStride = (width + 1) / 2
+            output.ensureCapacity(width * height + 2 * uvStride * ((height + 1) / 2))
             if (!output.initForYuvFrame(width, height, width, uvStride, conversion.standard.media3Colorspace)) {
                 return RESULT_ERROR
             }

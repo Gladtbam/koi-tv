@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -427,13 +428,9 @@ class KoiPlayerFactory(
 
     /** 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。 */
     private fun loadControl(): DefaultLoadControl {
-        val targetBufferBytes = when (deviceTier) {
-            DeviceTier.HIGH -> 64 * MIB
-            DeviceTier.MID -> 48 * MIB
-            DeviceTier.LOW -> 32 * MIB
-        }
+        val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         return DefaultLoadControl.Builder()
-            .setTargetBufferBytes(targetBufferBytes)
+            .setTargetBufferBytes(deviceTier.bufferMegabytes(memoryClass) * MIB)
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
     }

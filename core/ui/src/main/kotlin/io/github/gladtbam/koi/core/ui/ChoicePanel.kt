@@ -44,6 +44,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
@@ -230,6 +231,7 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        HideSystemBarsInDialog()
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             if (dimBehind) {

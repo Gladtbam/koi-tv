@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
+import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -225,7 +226,7 @@ private fun Clock(alignment: Alignment.Horizontal, modifier: Modifier = Modifier
     }
 }
 
-private fun timeText(context: Context, now: Long): String = DateFormat.getTimeFormat(context).format(Date(now))
+private fun timeText(context: Context, now: Long): String = clockFormat(context).format(Date(now))
 
 /**
  * “12月20日星期日”。月份和星期几的名字按界面的语言写：系统屏保不改进程的默认语言，

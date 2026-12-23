@@ -10,6 +10,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
@@ -43,6 +44,7 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
+        hideSystemBars()
         // 把内存留给视频。还显示在浏览页上的图片不受影响，其余的回去后从存储里重新读
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyWindowBackground(this)
@@ -60,6 +62,11 @@ class PlayerActivity : ComponentActivity() {
                 PlayerScreen(viewModel = viewModel, onExit = ::finish)
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
     }
 
     /**

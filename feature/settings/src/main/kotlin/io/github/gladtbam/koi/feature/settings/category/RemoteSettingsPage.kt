@@ -19,6 +19,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
@@ -93,6 +94,7 @@ private fun KeyHelpDialog(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, o
     val hint = stringResource(R.string.settings_key_help_hint)
     var pressed by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HideSystemBarsInDialog()
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }

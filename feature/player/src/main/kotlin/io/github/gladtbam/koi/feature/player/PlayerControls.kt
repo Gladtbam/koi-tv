@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import android.text.format.DateFormat
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateIntAsState
@@ -95,6 +94,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
+import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -438,7 +438,7 @@ private fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoT
 @Composable
 private fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
     val context = LocalContext.current
-    val format = remember(context) { DateFormat.getTimeFormat(context) }
+    val format = remember(context) { clockFormat(context) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {

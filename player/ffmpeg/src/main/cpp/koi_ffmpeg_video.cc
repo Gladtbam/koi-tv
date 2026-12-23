@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 extern "C" {
@@ -297,6 +298,21 @@ JNIEXPORT jboolean JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideo
     const bool found = avcodec_find_decoder_by_name(name) != nullptr;
     env->ReleaseStringUTFChars(codecName, name);
     return found ? JNI_TRUE : JNI_FALSE;
+}
+
+// 一帧画面用的内存，由 Java 那边决定什么时候释放
+JNIEXPORT jobject JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoOutputBuffer_nativeAllocate(
+        JNIEnv* env, jobject, jint size) {
+    void* memory = malloc(static_cast<size_t>(size));
+    if (memory == nullptr) return nullptr;
+    jobject buffer = env->NewDirectByteBuffer(memory, size);
+    if (buffer == nullptr) free(memory);
+    return buffer;
+}
+
+JNIEXPORT void JNICALL Java_io_github_gladtbam_koi_player_ffmpeg_FfmpegVideoOutputBuffer_nativeFree(
+        JNIEnv* env, jobject, jobject buffer) {
+    free(env->GetDirectBufferAddress(buffer));
 }
 
 // 让 Surface 的缓冲区和视频帧一样大，GL 按 1:1 画，缩放交给系统合成器。传 0 恢复默认大小。

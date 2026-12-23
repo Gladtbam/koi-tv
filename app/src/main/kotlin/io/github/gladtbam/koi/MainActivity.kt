@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.data.UiScaleSetting
+import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideSystemBars()
         KoiThemeSetting.applyWindowBackground(this)
         setContent {
             KoiTheme(style = savedKoiThemeStyle()) {
@@ -39,6 +41,11 @@ class MainActivity : ComponentActivity() {
                 RecreateOnScaleChange()
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
     }
 
     /** 改了界面大小（在设置里选，或者导入设置文件），重建页面才换成新的大小；返回栈和焦点都会恢复。 */

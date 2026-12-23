@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
@@ -202,6 +203,7 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
     var pressed by remember { mutableStateOf<Int?>(null) }
     var reserved by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss) {
+        HideSystemBarsInDialog()
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }
