@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
+import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.data.UiScaleSetting
@@ -69,6 +71,8 @@ data class SettingsUiState(
     val subtitlesInBlackBar: Boolean = PlaybackSettings().subtitlesInBlackBar,
     val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
     val seekSeconds: SeekSeconds = PlaybackSettings().seekSeconds,
+    /** 播放时遥控器各个键的操作，按键说明里列出来。 */
+    val keyBindings: KeyBindings = RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()),
     /** 续播时往回退几秒，0 表示不退。 */
     val resumeRewindSeconds: Int = PlaybackSettings().resumeRewindSeconds,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
@@ -154,6 +158,7 @@ class SettingsViewModel @Inject constructor(
             subtitlesInBlackBar = settings.subtitlesInBlackBar,
             skipPreferences = settings.skipPreferences,
             seekSeconds = settings.seekSeconds,
+            keyBindings = RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings),
             resumeRewindSeconds = settings.resumeRewindSeconds,
             nightMode = settings.nightMode,
             audioPassthrough = settings.audioPassthrough,

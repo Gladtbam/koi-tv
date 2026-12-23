@@ -1,8 +1,8 @@
 package io.github.gladtbam.koi.feature.settings.keys
 
 import android.view.KeyEvent
-import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.feature.settings.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
 import org.junit.Assert.assertEquals

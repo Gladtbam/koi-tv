@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.data
 
 import android.view.KeyEvent
+import io.github.gladtbam.koi.core.model.RemoteAction
+import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -130,5 +132,44 @@ class RemoteKeyBindingsTest {
         )
         assertEquals(RemoteAction.SHOW_CONTROLS, bindings[KeyEvent.KEYCODE_MENU])
         assertEquals(RemoteAction.NEXT_AUDIO, bindings[KeyEvent.KEYCODE_PROG_RED])
+    }
+
+    @Test
+    fun `按键说明列方向键、确认键和菜单键，默认的媒体键不列`() {
+        val help = RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()))
+
+        assertEquals(RemoteKeyBindings.NAVIGATION_KEYS + KeyEvent.KEYCODE_MENU, help.map { it.keys.single() })
+        assertEquals(RemoteKeyHelp(listOf(KeyEvent.KEYCODE_DPAD_CENTER), RemoteAction.PLAY_PAUSE, RemoteAction.SHOW_CONTROLS), help.first())
+        // 左右键按住就是连续快退快进，没有长按
+        assertEquals(RemoteKeyHelp(listOf(KeyEvent.KEYCODE_DPAD_LEFT), RemoteAction.SCRUB_BACK, null), help[3])
+    }
+
+    @Test
+    fun `按键说明跟着改过的按键变，数字键相同时合成一行，最多再列两个`() {
+        val digits = RemoteKeyBindings.DIGIT_KEYS.associateWith { RemoteAction.JUMP_BY_DIGIT.name }
+        val changed = mapOf(
+            KeyEvent.KEYCODE_DPAD_UP to RemoteAction.SUBTITLE_PANEL.name,
+            KeyEvent.KEYCODE_MENU to RemoteAction.NONE.name,
+            KeyEvent.KEYCODE_MEDIA_NEXT to RemoteAction.NEXT_EPISODE.name,
+        )
+        fun others(overrides: Map<Int, String>) =
+            RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(overrides, emptyMap())).drop(RemoteKeyBindings.NAVIGATION_KEYS.size)
+
+        val help = RemoteKeyBindings.help(RemoteKeyBindings.resolveAll(changed + digits, emptyMap()))
+        assertEquals(RemoteAction.SUBTITLE_PANEL, help[1].press)
+        assertEquals(
+            listOf(
+                RemoteKeyHelp(listOf(KeyEvent.KEYCODE_MEDIA_NEXT), RemoteAction.NEXT_EPISODE, null),
+                RemoteKeyHelp(RemoteKeyBindings.DIGIT_KEYS, RemoteAction.JUMP_BY_DIGIT, null),
+            ),
+            others(changed + digits),
+        )
+        // 只有一个数字键有操作时单独列它
+        assertEquals(
+            listOf(listOf(KeyEvent.KEYCODE_MEDIA_NEXT), listOf(KeyEvent.KEYCODE_5)),
+            others(changed + (KeyEvent.KEYCODE_5 to RemoteAction.NEXT_AUDIO.name)).map { it.keys },
+        )
+        val many = listOf(KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_INFO)
+        assertEquals(2, others(many.associateWith { RemoteAction.PLAYBACK_INFO.name }).size)
     }
 }

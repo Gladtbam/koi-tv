@@ -85,7 +85,6 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.KeyBindings
-import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
@@ -98,6 +97,8 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.RemoteAction
+import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -109,6 +110,7 @@ import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
@@ -119,6 +121,7 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.remoteKeyHelpSpeech
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -156,6 +159,25 @@ private const val KEY_FEEDBACK_MS = 2_500L
 
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
+
+/** 音量键这类归系统管的键；返回键虽然也归系统，这里要自己处理。 */
+private fun isSystemKey(event: KeyEvent): Boolean = event.key != Key.Back && RemoteKeyBindings.isReserved(event.nativeKeyEvent.keyCode)
+
+/** 第一次播放时盖在画面上的按键说明。 */
+@Composable
+private fun KeyHelpOverlay(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds) {
+    val hint = stringResource(R.string.player_key_help_hint)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(KoiTheme.colors.pauseScrim)
+            .spokenNow(remoteKeyHelpSpeech(rows, seekSeconds, hint))
+            .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        RemoteKeyHelpCard(rows, seekSeconds, hint)
+    }
+}
 
 /** 显示着片名和简介时，绑定了这些操作的键收起后接着播放。 */
 private val RESUME_ACTIONS = setOf(RemoteAction.PLAY_PAUSE, RemoteAction.PLAY)
@@ -264,6 +286,8 @@ fun PlayerScreen(
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
                             transport = viewModel.transport,
+                            onOpenKeyHelp = viewModel::openKeyHelp,
+                            onCloseKeyHelp = viewModel::closeKeyHelp,
                             groupWaiting = groupWaiting,
                             reconnecting = reconnecting,
                         )
@@ -568,6 +592,8 @@ private fun BoxScope.PlaybackContent(
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
     transport: PlayerTransport,
+    onOpenKeyHelp: () -> Boolean,
+    onCloseKeyHelp: () -> Unit,
     groupWaiting: Boolean,
     reconnecting: Boolean,
 ) {
@@ -599,6 +625,8 @@ private fun BoxScope.PlaybackContent(
     var interactions by remember { mutableIntStateOf(0) }
     // 暂停一会儿没按键时，压暗画面显示片名和简介
     var pauseInfoVisible by remember { mutableStateOf(false) }
+    // 第一次播放时的按键说明
+    var keyHelpVisible by remember { mutableStateOf(false) }
     val rootFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
     val keyPress = remember { KeyPressTracker() }
@@ -865,7 +893,7 @@ private fun BoxScope.PlaybackContent(
     }
     // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示。控制栏或面板打开时收起，
     // 关上时还在片段里就再提示一次：跳过只能在提示显示时按确认键
-    val overlayOpen = controlsVisible || panelVisible || infoVisible || pauseInfoVisible
+    val overlayOpen = controlsVisible || panelVisible || infoVisible || pauseInfoVisible || keyHelpVisible
     LaunchedEffect(activeSegment, overlayOpen) {
         promptSegment = activeSegment.takeIf { !overlayOpen }
         if (promptSegment != null) {
@@ -888,7 +916,7 @@ private fun BoxScope.PlaybackContent(
         }
     }
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
-    val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && !panelVisible && !infoVisible && osdRow == null && scrubTarget == null
+    val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && !panelVisible && !infoVisible && !keyHelpVisible && osdRow == null && scrubTarget == null
     LaunchedEffect(idlePaused, interactions) {
         pauseInfoVisible = false
         if (idlePaused) {
@@ -897,6 +925,12 @@ private fun BoxScope.PlaybackContent(
             pauseInfoVisible = true
         }
     }
+    fun closeKeyHelp() {
+        if (!keyHelpVisible) return
+        keyHelpVisible = false
+        onCloseKeyHelp()
+    }
+
     // 音轨都解不了码时播放器照样播放画面，只是没有声音，要告诉用户。
     // 轨道信息在加载时就有了，等画面真正动起来再开始计时，免得提示在加载画面上就过去了
     val currentState by rememberUpdatedState(state)
@@ -907,6 +941,16 @@ private fun BoxScope.PlaybackContent(
         noAudioNotice = true
         delay(NO_AUDIO_NOTICE_MS)
         noAudioNotice = false
+    }
+    // 第一次播放时，画面出来后先停下来显示按键说明；没按键、从手机或耳机接着播放时也收起
+    LaunchedEffect(Unit) {
+        snapshotFlow { currentState.isPlaying && !currentState.isBuffering }.first { it }
+        if (!onOpenKeyHelp()) return@LaunchedEffect
+        keyHelpVisible = true
+        controlsVisible = false
+        snapshotFlow { currentState.isPlaying }.first { !it }
+        snapshotFlow { currentState.isPlaying }.first { it }
+        closeKeyHelp()
     }
     LaunchedEffect(exitArmed) {
         if (exitArmed) {
@@ -931,6 +975,7 @@ private fun BoxScope.PlaybackContent(
     fun onBack() {
         when {
             state.error != null -> onExit()
+            keyHelpVisible -> closeKeyHelp()
             pauseInfoVisible -> pauseInfoVisible = false
             panelVisible -> panel = panel?.parent
             infoVisible -> infoVisible = false
@@ -966,8 +1011,14 @@ private fun BoxScope.PlaybackContent(
                         onDismissSleepPrompt()
                         true
                     }
+                    // 显示着按键说明时，任意键都是看完了；音量键之类照样交给系统
+                    keyHelpVisible && state.error == null && event.type == KeyEventType.KeyDown && !isSystemKey(event) -> {
+                        swallowKey = keyCode
+                        closeKeyHelp()
+                        true
+                    }
                     // 显示着片名和简介时，任意键都先收起：能播放的键接着播放，返回键只收起，其他的打开控制栏
-                    pauseInfoVisible && event.type == KeyEventType.KeyDown -> {
+                    pauseInfoVisible && event.type == KeyEventType.KeyDown && !isSystemKey(event) -> {
                         swallowKey = keyCode
                         pauseInfoVisible = false
                         if (keyBindings.press[RemoteKeyBindings.canonical(keyCode)] in RESUME_ACTIONS) transport.play()
@@ -1007,6 +1058,7 @@ private fun BoxScope.PlaybackContent(
             .focusable(),
     ) {
         if (pauseInfoVisible) PauseInfoOverlay(state)
+        if (keyHelpVisible) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), seekSeconds)
         if (controlsVisible && !panelVisible) {
             PlayerControls(
                 state = state,

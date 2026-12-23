@@ -1,67 +1,8 @@
 package io.github.gladtbam.koi.core.data
 
 import android.view.KeyEvent
-
-/**
- * 播放页里遥控器按键能做的操作。名字存进设置文件（见 [PlaybackSettings.remoteKeyBindings]），改名会让旧设置失效。
- */
-enum class RemoteAction {
-    PLAY_PAUSE,
-    PLAY,
-    PAUSE,
-
-    /** 快退、快进：按住加速，松开一会儿后跳过去。 */
-    SCRUB_BACK,
-    SCRUB_FORWARD,
-
-    /** 直接后退、前进，和控制栏上的按钮一样，秒数见 SeekSeconds。 */
-    SEEK_BACK,
-    SEEK_FORWARD,
-    PREVIOUS_CHAPTER,
-    NEXT_CHAPTER,
-
-    /** 上一章、下一章；没有章节（或者已经是最后一章）时后退、前进一大步，见 Kodi 的 ChapterOrBigStep。 */
-    CHAPTER_OR_BIG_STEP_BACK,
-    CHAPTER_OR_BIG_STEP_FORWARD,
-
-    /** 数字键跳到片长的几成：1 是 10%，0 回到开头。只有数字键能选。 */
-    JUMP_BY_DIGIT,
-
-    /** 打开输入时间的面板；数字键绑定它时，按下的数字就是输入的第一位。 */
-    JUMP_TO_TIME,
-    PREVIOUS_EPISODE,
-    NEXT_EPISODE,
-    SHOW_CONTROLS,
-    SUBTITLE_PANEL,
-    AUDIO_PANEL,
-    QUALITY_PANEL,
-    SPEED_PANEL,
-    PICTURE_SIZE_PANEL,
-    SLEEP_TIMER_PANEL,
-    CHAPTER_PANEL,
-    PLAYBACK_INFO,
-
-    /** 换到下一条字幕，最后一条之后是关闭字幕。 */
-    NEXT_SUBTITLE,
-
-    /** 换到下一条能播放的音轨。 */
-    NEXT_AUDIO,
-    SUBTITLE_EARLIER,
-    SUBTITLE_LATER,
-
-    /** 跳到上一句字幕开始的地方重听；这句已经说了一会儿时回到这句的开头。 */
-    PREVIOUS_SUBTITLE_LINE,
-
-    /** 跳到下一句字幕。 */
-    NEXT_SUBTITLE_LINE,
-
-    /** 打开或关掉夜间模式。 */
-    TOGGLE_NIGHT_MODE,
-    EXIT,
-
-    /** 不做任何事，按键交给系统。 */
-    NONE,
-}
+import io.github.gladtbam.koi.core.model.RemoteAction
+import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 
 /** 播放页用的按键对应：按一下和长按各一份，都不含无操作的键。 */
 data class KeyBindings(
@@ -164,6 +105,8 @@ object RemoteKeyBindings {
         KeyEvent.KEYCODE_SEARCH,
     )
 
+    private const val HELP_MAX_OTHERS = 2
+
     /** 归系统管、不能设置的键。 */
     fun isReserved(keyCode: Int): Boolean = canonical(keyCode) in RESERVED
 
@@ -172,6 +115,23 @@ object RemoteKeyBindings {
         in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> keyCode - KeyEvent.KEYCODE_NUMPAD_0 + KeyEvent.KEYCODE_0
         KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> KeyEvent.KEYCODE_DPAD_CENTER
         else -> keyCode
+    }
+
+    /**
+     * 按键说明里列出的键：方向键和确认键，再加别的有操作的键，最多 [HELP_MAX_OTHERS] 个，免得一屏放不下。
+     * 播放、暂停这类媒体键还是默认的操作时不列，键上就画着；十个数字键操作都相同时合成一行。
+     */
+    fun help(bindings: KeyBindings): List<RemoteKeyHelp> {
+        fun row(keys: List<Int>) = RemoteKeyHelp(keys, bindings.press[keys.first()], bindings.longPress[keys.first()])
+        val digits = DIGIT_KEYS.map { row(listOf(it)) }
+        val digitRows = if (digits.distinctBy { it.press to it.longPress }.size == 1) listOf(row(DIGIT_KEYS)) else digits
+        val others = (bindings.press.keys + bindings.longPress.keys)
+            .filter { it !in NAVIGATION_KEYS && it !in DIGIT_KEYS }
+            .filterNot { isMediaKey(it) && bindings.press[it] == DEFAULTS[it] && it !in bindings.longPress }
+            .sorted()
+            .map { row(listOf(it)) }
+        val shown = (others + digitRows).filter { it.press != null || it.longPress != null }.take(HELP_MAX_OTHERS)
+        return NAVIGATION_KEYS.map { row(listOf(it)) } + shown
     }
 
     fun isNavigation(keyCode: Int): Boolean = canonical(keyCode) in NAVIGATION_KEYS

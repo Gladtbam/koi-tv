@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook

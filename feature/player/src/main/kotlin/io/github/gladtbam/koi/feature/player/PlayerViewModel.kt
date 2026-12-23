@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.PlayerKeyHelp
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoppedReports
@@ -160,6 +161,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val telemetry: Telemetry,
     private val versionChooser: VersionChooser,
     private val collectionIndex: CollectionIndex,
+    private val keyHelp: PlayerKeyHelp,
     syncPlay: SyncPlay,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -511,6 +513,19 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
+
+    /** 第一次播放时先暂停、显示按键说明，返回 true。一起看时不停下来，留到下次播放。 */
+    fun openKeyHelp(): Boolean {
+        if (keyHelp.seen || group.following) return false
+        pause()
+        return true
+    }
+
+    /** 看过按键说明了，接着播放。 */
+    fun closeKeyHelp() {
+        keyHelp.seen = true
+        play()
+    }
 
     /** 播放中断网、正在重新连接。 */
     @OptIn(ExperimentalCoroutinesApi::class)

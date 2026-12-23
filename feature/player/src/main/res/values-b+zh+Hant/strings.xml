@@ -116,6 +116,7 @@
     <string name="player_quality_limit_note">原檔案位元率較高時由伺服器轉碼</string>
     <string name="player_quality_unavailable">伺服器無法轉碼</string>
     <string name="player_exit_hint">再按一次返回鍵離開播放</string>
+    <string name="player_key_help_hint">按任意鍵開始播放。之後可以在 設定 → 遙控器 → 按鍵說明 中查看。</string>
     <string name="player_back">返回</string>
     <string name="player_no_audio">此裝置無法解碼該影片的音軌，目前播放沒有聲音。</string>
     <string name="player_no_next_episode">已是最後一集</string>

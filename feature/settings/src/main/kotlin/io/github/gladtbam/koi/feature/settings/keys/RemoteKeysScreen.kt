@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.keys
 
 import android.view.KeyEvent as AndroidKeyEvent
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,14 +29,17 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.remoteActionDetail
+import io.github.gladtbam.koi.core.ui.remoteActionText
+import io.github.gladtbam.koi.core.ui.remoteKeyName
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
@@ -115,9 +117,9 @@ internal fun RemoteKeysContent(
                 modifier = Modifier.restorableFocus(focusMemory, key = key),
                 headlineContent = { Text(keyRowName(row.keys)) },
                 supportingContent = longPress?.let {
-                    { Text(stringResource(R.string.remote_keys_long_press_value, actionText(it, seekSeconds))) }
+                    { Text(stringResource(R.string.remote_keys_long_press_value, remoteActionText(it, seekSeconds))) }
                 },
-                trailingContent = { Text(actionText(row.action, seekSeconds)) },
+                trailingContent = { Text(remoteActionText(row.action, seekSeconds)) },
             )
         }
         item(key = "reset") {
@@ -151,7 +153,7 @@ internal fun RemoteKeysContent(
             label = { stringResource(if (it) R.string.remote_keys_long_press else R.string.remote_keys_press) },
             optionDetail = { longPress ->
                 val action = (if (longPress) bindings.longPress[key] else bindings.press[key]) ?: RemoteAction.NONE
-                actionText(action, seekSeconds)
+                remoteActionText(action, seekSeconds)
             },
             onSelect = { editing = KeyEdit(keys, longPress = it) },
             onDismiss = { choosing = null },
@@ -170,8 +172,8 @@ internal fun RemoteKeysContent(
             title = if (hasChoice) joinWithDot(listOf(keyRowName(edit.keys), mode)) else keyRowName(edit.keys),
             options = if (edit.longPress) RemoteKeyBindings.longPressActionsFor(key) else RemoteKeyBindings.actionsFor(key),
             isSelected = { it == current },
-            label = { actionText(it, seekSeconds) },
-            optionDetail = { actionDetail(it)?.let { res -> stringResource(res) } },
+            label = { remoteActionText(it, seekSeconds) },
+            optionDetail = { remoteActionDetail(it)?.let { res -> stringResource(res) } },
             // 选好后整个收起；按返回键回到选按一下还是长按
             onSelect = {
                 if (edit.longPress) onSetLongPressAction(edit.keys, it) else onSetAction(edit.keys, it)
@@ -246,98 +248,4 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 private fun keyRowName(keys: List<Int>): String =
-    if (keys.size > 1) stringResource(R.string.remote_key_digits) else keyName(keys.first())
-
-@Composable
-private fun keyName(keyCode: Int): String {
-    RemoteKeyBindings.digit(keyCode)?.let { return stringResource(R.string.remote_key_digit, it) }
-    val res = when (keyCode) {
-        AndroidKeyEvent.KEYCODE_DPAD_CENTER -> R.string.remote_key_ok
-        AndroidKeyEvent.KEYCODE_DPAD_UP -> R.string.remote_key_up
-        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> R.string.remote_key_down
-        AndroidKeyEvent.KEYCODE_DPAD_LEFT -> R.string.remote_key_left
-        AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> R.string.remote_key_right
-        AndroidKeyEvent.KEYCODE_CHANNEL_UP -> R.string.remote_key_channel_up
-        AndroidKeyEvent.KEYCODE_CHANNEL_DOWN -> R.string.remote_key_channel_down
-        AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> R.string.remote_key_play_pause
-        AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> R.string.remote_key_play
-        AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> R.string.remote_key_pause
-        AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> R.string.remote_key_rewind
-        AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> R.string.remote_key_fast_forward
-        AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS -> R.string.remote_key_previous
-        AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> R.string.remote_key_next
-        AndroidKeyEvent.KEYCODE_MEDIA_STOP -> R.string.remote_key_stop
-        AndroidKeyEvent.KEYCODE_INFO -> R.string.remote_key_info
-        AndroidKeyEvent.KEYCODE_MENU -> R.string.remote_key_menu
-        AndroidKeyEvent.KEYCODE_PROG_RED -> R.string.remote_key_red
-        AndroidKeyEvent.KEYCODE_PROG_GREEN -> R.string.remote_key_green
-        AndroidKeyEvent.KEYCODE_PROG_YELLOW -> R.string.remote_key_yellow
-        AndroidKeyEvent.KEYCODE_PROG_BLUE -> R.string.remote_key_blue
-        AndroidKeyEvent.KEYCODE_CAPTIONS -> R.string.remote_key_captions
-        AndroidKeyEvent.KEYCODE_MEDIA_AUDIO_TRACK -> R.string.remote_key_audio_track
-        AndroidKeyEvent.KEYCODE_GUIDE -> R.string.remote_key_guide
-        AndroidKeyEvent.KEYCODE_SETTINGS -> R.string.remote_key_settings
-        AndroidKeyEvent.KEYCODE_BOOKMARK -> R.string.remote_key_bookmark
-        AndroidKeyEvent.KEYCODE_LAST_CHANNEL -> R.string.remote_key_last_channel
-        AndroidKeyEvent.KEYCODE_MEDIA_RECORD -> R.string.remote_key_record
-        else -> null
-    }
-    return if (res != null) {
-        stringResource(res)
-    } else {
-        stringResource(R.string.remote_key_other, AndroidKeyEvent.keyCodeToString(keyCode).removePrefix("KEYCODE_"))
-    }
-}
-
-@StringRes
-private fun actionLabel(action: RemoteAction): Int = when (action) {
-    RemoteAction.PLAY_PAUSE -> R.string.remote_action_play_pause
-    RemoteAction.PLAY -> R.string.remote_action_play
-    RemoteAction.PAUSE -> R.string.remote_action_pause
-    RemoteAction.SCRUB_BACK -> R.string.remote_action_scrub_back
-    RemoteAction.SCRUB_FORWARD -> R.string.remote_action_scrub_forward
-    RemoteAction.SEEK_BACK -> R.string.remote_action_seek_back
-    RemoteAction.SEEK_FORWARD -> R.string.remote_action_seek_forward
-    RemoteAction.PREVIOUS_CHAPTER -> R.string.remote_action_previous_chapter
-    RemoteAction.NEXT_CHAPTER -> R.string.remote_action_next_chapter
-    RemoteAction.CHAPTER_OR_BIG_STEP_BACK -> R.string.remote_action_chapter_or_big_step_back
-    RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.remote_action_chapter_or_big_step_forward
-    RemoteAction.JUMP_BY_DIGIT -> R.string.remote_action_jump_by_digit
-    RemoteAction.JUMP_TO_TIME -> R.string.remote_action_jump_to_time
-    RemoteAction.PREVIOUS_EPISODE -> R.string.remote_action_previous_episode
-    RemoteAction.NEXT_EPISODE -> R.string.remote_action_next_episode
-    RemoteAction.SHOW_CONTROLS -> R.string.remote_action_show_controls
-    RemoteAction.SUBTITLE_PANEL -> R.string.remote_action_subtitle_panel
-    RemoteAction.AUDIO_PANEL -> R.string.remote_action_audio_panel
-    RemoteAction.QUALITY_PANEL -> R.string.remote_action_quality_panel
-    RemoteAction.SPEED_PANEL -> R.string.remote_action_speed_panel
-    RemoteAction.PICTURE_SIZE_PANEL -> R.string.remote_action_picture_panel
-    RemoteAction.SLEEP_TIMER_PANEL -> R.string.remote_action_sleep_timer_panel
-    RemoteAction.TOGGLE_NIGHT_MODE -> R.string.remote_action_toggle_night_mode
-    RemoteAction.CHAPTER_PANEL -> R.string.remote_action_chapter_panel
-    RemoteAction.PLAYBACK_INFO -> R.string.remote_action_playback_info
-    RemoteAction.NEXT_SUBTITLE -> R.string.remote_action_next_subtitle
-    RemoteAction.NEXT_AUDIO -> R.string.remote_action_next_audio
-    RemoteAction.SUBTITLE_EARLIER -> R.string.remote_action_subtitle_earlier
-    RemoteAction.SUBTITLE_LATER -> R.string.remote_action_subtitle_later
-    RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.remote_action_previous_subtitle_line
-    RemoteAction.NEXT_SUBTITLE_LINE -> R.string.remote_action_next_subtitle_line
-    RemoteAction.EXIT -> R.string.remote_action_exit
-    RemoteAction.NONE -> R.string.remote_action_none
-}
-
-/** 操作的名字，后退、前进写上设置里选的秒数。 */
-@Composable
-private fun actionText(action: RemoteAction, seekSeconds: SeekSeconds): String = when (action) {
-    RemoteAction.SEEK_BACK -> stringResource(R.string.remote_action_seek_back, seekSeconds.back.toString())
-    RemoteAction.SEEK_FORWARD -> stringResource(R.string.remote_action_seek_forward, seekSeconds.forward.toString())
-    else -> stringResource(actionLabel(action))
-}
-
-/** 操作名字下面的一行说明；不用说明的为 null。 */
-@StringRes
-private fun actionDetail(action: RemoteAction): Int? = when (action) {
-    RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.remote_action_big_step_detail
-    RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.remote_action_previous_subtitle_line_detail
-    else -> null
-}
+    remoteKeyName(keys.map(RemoteKeyBindings::canonical))

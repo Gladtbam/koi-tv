@@ -1,0 +1,65 @@
+package io.github.gladtbam.koi.core.model
+
+/**
+ * 播放页里遥控器按键能做的操作。名字存进设置文件，改名会让旧设置失效。
+ */
+enum class RemoteAction {
+    PLAY_PAUSE,
+    PLAY,
+    PAUSE,
+
+    /** 快退、快进：按住加速，松开一会儿后跳过去。 */
+    SCRUB_BACK,
+    SCRUB_FORWARD,
+
+    /** 直接后退、前进，和控制栏上的按钮一样，秒数见 [SeekSeconds]。 */
+    SEEK_BACK,
+    SEEK_FORWARD,
+    PREVIOUS_CHAPTER,
+    NEXT_CHAPTER,
+
+    /** 上一章、下一章；没有章节（或者已经是最后一章）时后退、前进一大步，见 Kodi 的 ChapterOrBigStep。 */
+    CHAPTER_OR_BIG_STEP_BACK,
+    CHAPTER_OR_BIG_STEP_FORWARD,
+
+    /** 数字键跳到片长的几成：1 是 10%，0 回到开头。只有数字键能选。 */
+    JUMP_BY_DIGIT,
+
+    /** 打开输入时间的面板；数字键绑定它时，按下的数字就是输入的第一位。 */
+    JUMP_TO_TIME,
+    PREVIOUS_EPISODE,
+    NEXT_EPISODE,
+    SHOW_CONTROLS,
+    SUBTITLE_PANEL,
+    AUDIO_PANEL,
+    QUALITY_PANEL,
+    SPEED_PANEL,
+    PICTURE_SIZE_PANEL,
+    SLEEP_TIMER_PANEL,
+    CHAPTER_PANEL,
+    PLAYBACK_INFO,
+
+    /** 换到下一条字幕，最后一条之后是关闭字幕。 */
+    NEXT_SUBTITLE,
+
+    /** 换到下一条能播放的音轨。 */
+    NEXT_AUDIO,
+    SUBTITLE_EARLIER,
+    SUBTITLE_LATER,
+
+    /** 跳到上一句字幕开始的地方重听；这句已经说了一会儿时回到这句的开头。 */
+    PREVIOUS_SUBTITLE_LINE,
+
+    /** 跳到下一句字幕。 */
+    NEXT_SUBTITLE_LINE,
+
+    /** 打开或关掉夜间模式。 */
+    TOGGLE_NIGHT_MODE,
+    EXIT,
+
+    /** 不做任何事，按键交给系统。 */
+    NONE,
+}
+
+/** 按键说明里的一行：一个键（或者操作都相同的十个数字键），按一下和长按各做什么，没有时为 null。 */
+data class RemoteKeyHelp(val keys: List<Int>, val press: RemoteAction?, val longPress: RemoteAction?)

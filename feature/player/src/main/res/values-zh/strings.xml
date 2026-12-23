@@ -116,6 +116,7 @@
     <string name="player_quality_limit_note">原文件码率较高时由服务器转码</string>
     <string name="player_quality_unavailable">服务器无法转码</string>
     <string name="player_exit_hint">再按一次返回键退出播放</string>
+    <string name="player_key_help_hint">按任意键开始播放。以后可以在 设置 → 遥控器 → 按键说明 中查看。</string>
     <string name="player_back">返回</string>
     <string name="player_no_audio">此设备无法解码该视频的音轨，当前播放没有声音。</string>
     <string name="player_no_next_episode">已是最后一集</string>

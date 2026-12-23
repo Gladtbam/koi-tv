@@ -119,6 +119,7 @@
     <string name="player_quality_limit_note">Transcoded by the server when the original bitrate is higher</string>
     <string name="player_quality_unavailable">The server can\'t transcode</string>
     <string name="player_exit_hint">Press Back again to stop playing</string>
+    <string name="player_key_help_hint">Press any button to start watching. To see this again: Settings → Remote → Button guide.</string>
     <string name="player_back">Back</string>
     <string name="player_no_audio">This device can\'t decode this video\'s audio, so it\'s playing without sound.</string>
     <string name="player_no_next_episode">This is the last episode</string>
