@@ -93,6 +93,10 @@
     <string name="player_night_mode_passthrough">這條音軌直接交給擴大機，夜間模式不起作用，請在擴大機上開啟</string>
     <string name="player_key_night_mode_on">夜間模式：開</string>
     <string name="player_key_night_mode_off">夜間模式：關</string>
+    <string name="player_jump_to_time">跳到指定時間</string>
+    <string name="player_jump">前往</string>
+    <string name="player_jump_duration">片長 %1$s</string>
+    <string name="player_jump_past_end">超過片長（%1$s）</string>
     <string name="player_sleep_timer">睡眠定時</string>
     <string name="player_sleep_off">關閉</string>
     <string name="player_sleep_end_of_episode">本集結束</string>

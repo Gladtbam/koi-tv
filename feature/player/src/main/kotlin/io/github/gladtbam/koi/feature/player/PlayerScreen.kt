@@ -4,6 +4,7 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.view.KeyEvent as AndroidKeyEvent
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -552,6 +553,9 @@ private fun BoxScope.PlaybackContent(
     // 控制栏下方焦点所在的那一排（章节、本季剧集）；焦点在进度条或按钮上时为 null
     var osdRow by remember { mutableStateOf<OsdRow?>(null) }
     val panelVisible = panel != null
+    // 跳到指定时间面板里已经输入的数字，见 TimeEntry
+    var typedTime by remember { mutableStateOf("") }
+    val jumpFocus = remember { FocusRequester() }
     val locale = LocalConfiguration.current.locales[0]
     // 服务器说这个账号不能转码时没有画质可选了，开着的画质面板也收起
     val canPickQuality = state.qualityOptions.size > 1
@@ -635,6 +639,12 @@ private fun BoxScope.PlaybackContent(
         panel = target
     }
 
+    /** 打开输入时间的面板，[firstDigit] 是用数字键打开时按下的那个数字。 */
+    fun openJumpToTime(firstDigit: Int? = null) {
+        typedTime = firstDigit?.let { TimeEntry.add("", it) }.orEmpty()
+        openPanel(SidePanel.JumpToTime)
+    }
+
     fun showFeedback(make: (Int) -> KeyFeedback) = onKeyFeedback(make)
 
     /** 现在做不了的操作（比如没有章节时跳章节）不处理，按键交给系统。 */
@@ -692,6 +702,7 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = true
                 }
             }
+            RemoteAction.JUMP_TO_TIME -> if (first) openJumpToTime(RemoteKeyBindings.digit(keyCode))
             RemoteAction.PREVIOUS_EPISODE -> if (first) onPreviousEpisode()
             RemoteAction.NEXT_EPISODE -> if (first) onNextEpisode()
             RemoteAction.SHOW_CONTROLS -> if (first) {
@@ -780,6 +791,18 @@ private fun BoxScope.PlaybackContent(
             }
             else -> false
         }
+    }
+
+    /** 跳到指定时间的面板打开时，数字键和退格键用来输入，不按绑定执行。不是这些键时返回 false。 */
+    fun onTimeKey(event: KeyEvent): Boolean {
+        val keyCode = event.nativeKeyEvent.keyCode
+        val digit = RemoteKeyBindings.digit(keyCode)
+        if (panel != SidePanel.JumpToTime || (digit == null && keyCode != AndroidKeyEvent.KEYCODE_DEL)) return false
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+            typedTime = if (digit == null) TimeEntry.delete(typedTime) else TimeEntry.add(typedTime, digit)
+            jumpFocus.tryRequestFocus()
+        }
+        return true
     }
 
     /** 方向键和确认键以外的键：控制栏、面板打开时也按绑定执行。方向键和确认键在下面 onKeyEvent 里处理。 */
@@ -926,7 +949,7 @@ private fun BoxScope.PlaybackContent(
                         if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) onBack()
                         true
                     }
-                    else -> state.error == null && onBoundKey(event)
+                    else -> state.error == null && (onTimeKey(event) || onBoundKey(event))
                 }
             }
             .onKeyEvent { event ->
@@ -987,6 +1010,7 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panel = SidePanel.SleepTimer
                 },
+                onOpenJumpToTime = { openJumpToTime() },
                 onOpenInfo = {
                     controlsVisible = false
                     infoVisible = true
@@ -1075,6 +1099,19 @@ private fun BoxScope.PlaybackContent(
                     passthrough = rememberPassthrough(diagnostics),
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
+                SidePanel.JumpToTime -> JumpToTimePanel(
+                    typed = typedTime,
+                    onTypedChange = { typedTime = it },
+                    durationMillis = player.duration.takeIf { it != C.TIME_UNSET && it > 0 },
+                    confirmFocus = jumpFocus,
+                    onJump = {
+                        scrubTarget = null
+                        transport.seekTo(it)
+                        panel = null
+                        controlsVisible = true
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 SidePanel.Quality -> QualityPanel(
                     state = state,
                     onSelect = onSelectQuality,
@@ -1155,6 +1192,9 @@ private enum class SidePanel {
     Speed,
     Picture,
     SleepTimer,
+
+    /** 输入时间跳过去。 */
+    JumpToTime,
 
     /** 从手机添加字幕，从字幕面板进入。 */
     LocalSubtitles,

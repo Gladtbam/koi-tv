@@ -156,6 +156,7 @@ internal fun PlayerControls(
     onOpenSpeed: () -> Unit,
     onOpenPicture: () -> Unit,
     onOpenSleepTimer: () -> Unit,
+    onOpenJumpToTime: () -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
@@ -360,6 +361,12 @@ internal fun PlayerControls(
                             OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture), onOpenPicture)
                             OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
                             OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
+                            OsdButton(
+                                label = stringResource(R.string.player_jump_to_time),
+                                onClick = onOpenJumpToTime,
+                                // 数字比图标更看得出是输入时间
+                                content = { iconSize, _ -> IconNumber(JUMP_ICON_TEXT, fontSize = iconSize * JUMP_TEXT_SCALE) },
+                            )
                             if (state.chapters.isNotEmpty()) {
                                 OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
                             }
@@ -445,7 +452,11 @@ private fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?)
 }
 
 /** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、播放信息。 */
-private const val OSD_FIXED_BUTTONS = 10
+private const val OSD_FIXED_BUTTONS = 11
+
+/** “跳到指定时间”按钮上的字。 */
+private const val JUMP_ICON_TEXT = "0:00"
+private const val JUMP_TEXT_SCALE = 0.58f
 
 /** [count] 个按钮和它们之间的间隔排进 [available] 要缩小到几成，放得下时不变。左右两组中间也算一个间隔。 */
 internal fun osdButtonScale(available: Dp, count: Int): Float {
@@ -453,7 +464,7 @@ internal fun osdButtonScale(available: Dp, count: Int): Float {
     return (available / needed).coerceAtMost(1f)
 }
 
-/** 只有图标的按钮，获得焦点时换成填充图标，并在下面显示 [label]。名字不占宽度也不占高度，按钮之间的距离和对齐都不受影响。 */
+/** 只有图标的按钮，获得焦点时换成填充图标。 */
 @Composable
 private fun OsdButton(
     icon: KoiIcons,
@@ -463,6 +474,25 @@ private fun OsdButton(
     size: Dp = BUTTON_SIZE,
     /** 写在图标中间的数，后退和前进的箭头用。 */
     number: Int? = null,
+) = OsdButton(label, onClick, modifier, size) { iconSize, focused ->
+    KoiIcon(icon = icon, contentDescription = label, filled = focused, modifier = Modifier.size(iconSize))
+    if (number != null) {
+        // 箭头那个圆的圆心比图标的中心低一点
+        IconNumber(number.toString(), fontSize = iconSize * NUMBER_SCALE, modifier = Modifier.offset(y = iconSize * NUMBER_OFFSET))
+    }
+}
+
+/**
+ * 控制栏上的按钮，获得焦点时在下面显示 [label]。名字不占宽度也不占高度，按钮之间的距离和对齐都不受影响。
+ * [content] 的参数是图标的大小和有没有焦点。
+ */
+@Composable
+private fun OsdButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = BUTTON_SIZE,
+    content: @Composable (iconSize: Dp, focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scaledSize = size * LocalOsdButtonScale.current
@@ -477,13 +507,7 @@ private fun OsdButton(
                 .size(scaledSize)
                 .onFocusChanged { focused = it.isFocused },
         ) {
-            KoiIcon(
-                icon = icon,
-                contentDescription = label,
-                filled = focused,
-                modifier = Modifier.size(scaledSize * ICON_SCALE),
-            )
-            if (number != null) IconNumber(number, iconSize = scaledSize * ICON_SCALE)
+            content(scaledSize * ICON_SCALE, focused)
         }
         Text(
             text = label,
@@ -497,24 +521,21 @@ private fun OsdButton(
     }
 }
 
-/** 图标箭头中间的数字，大小跟着图标走，不受系统字号影响。读屏念按钮的名字，不念它。 */
+/** 按钮上当图标用的数字，大小跟着图标走，不受系统字号影响。读屏念按钮的名字，不念它。 */
 @Composable
-private fun IconNumber(number: Int, iconSize: Dp) {
-    val fontSize = with(LocalDensity.current) { (iconSize * NUMBER_SCALE).toSp() }
+private fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier) {
+    val scaled = with(LocalDensity.current) { fontSize.toSp() }
     Text(
-        text = number.toString(),
+        text = text,
         style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = fontSize,
-            lineHeight = fontSize,
+            fontSize = scaled,
+            lineHeight = scaled,
             letterSpacing = 0.sp,
             fontWeight = FontWeight.Bold,
         ),
         maxLines = 1,
         softWrap = false,
-        // 箭头那个圆的圆心比图标的中心低一点
-        modifier = Modifier
-            .offset(y = iconSize * NUMBER_OFFSET)
-            .clearAndSetSemantics { },
+        modifier = modifier.clearAndSetSemantics { },
     )
 }
 

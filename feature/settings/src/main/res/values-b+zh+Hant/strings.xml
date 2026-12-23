@@ -347,6 +347,7 @@
     <string name="remote_action_chapter_or_big_step_forward">下一章或前進一大步</string>
     <string name="remote_action_big_step_detail">沒有章節時跳過片長的十分之一，最多 10 分鐘</string>
     <string name="remote_action_jump_by_digit">跳到片長的幾成（1 為 10%，0 為開頭）</string>
+    <string name="remote_action_jump_to_time">跳到指定時間</string>
     <string name="remote_action_previous_episode">上一集</string>
     <string name="remote_action_next_episode">下一集</string>
     <string name="remote_action_show_controls">顯示控制列</string>

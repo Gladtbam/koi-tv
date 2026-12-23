@@ -26,6 +26,9 @@ enum class RemoteAction {
 
     /** 数字键跳到片长的几成：1 是 10%，0 回到开头。只有数字键能选。 */
     JUMP_BY_DIGIT,
+
+    /** 打开输入时间的面板；数字键绑定它时，按下的数字就是输入的第一位。 */
+    JUMP_TO_TIME,
     PREVIOUS_EPISODE,
     NEXT_EPISODE,
     SHOW_CONTROLS,

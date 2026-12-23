@@ -355,6 +355,7 @@
     <string name="remote_action_chapter_or_big_step_forward">Next chapter or big step forward</string>
     <string name="remote_action_big_step_detail">Without chapters, jumps a tenth of the length, up to 10 minutes</string>
     <string name="remote_action_jump_by_digit">Jump to a tenth of the video (1 = 10%, 0 = start)</string>
+    <string name="remote_action_jump_to_time">Go to time</string>
     <string name="remote_action_previous_episode">Previous episode</string>
     <string name="remote_action_next_episode">Next episode</string>
     <string name="remote_action_show_controls">Show controls</string>

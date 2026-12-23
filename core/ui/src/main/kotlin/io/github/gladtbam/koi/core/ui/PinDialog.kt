@@ -3,15 +3,12 @@ package io.github.gladtbam.koi.core.ui
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +23,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -37,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -118,25 +113,7 @@ fun PinDialog(
                 minLines = 2,
                 maxLines = 2,
             )
-            Column(modifier = Modifier.focusGroup(), verticalArrangement = Arrangement.spacedBy(KeyGap)) {
-                for (row in 0..2) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                        for (digit in row * 3 + 1..row * 3 + 3) {
-                            // 从正中间的 5 开始，到每个数字都只要一两下
-                            PinKey(
-                                label = "$digit",
-                                onClick = { add(digit) },
-                                modifier = if (digit == 5) Modifier.focusRequester(firstFocus) else Modifier,
-                            )
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-                    Spacer(Modifier.width(KeyWidth))
-                    PinKey(label = "0", onClick = { add(0) })
-                    PinKey(label = stringResource(R.string.ui_pin_delete), onClick = ::delete, small = true)
-                }
-            }
+            NumberPad(onDigit = ::add, onDelete = ::delete, firstFocus = firstFocus)
         }
     }
 }
@@ -177,20 +154,6 @@ private fun PinDots(entered: Int, length: Int) {
     }
 }
 
-@Composable
-private fun PinKey(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, small: Boolean = false) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.size(KeyWidth, KeyHeight),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-    ) {
-        Box(modifier = Modifier.size(KeyWidth, KeyHeight), contentAlignment = Alignment.Center) {
-            Text(text = label, style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleLarge, maxLines = 1)
-        }
-    }
-}
-
 private fun digitOf(keyCode: Int): Int? = when (keyCode) {
     in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> keyCode - AndroidKeyEvent.KEYCODE_0
     in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> keyCode - AndroidKeyEvent.KEYCODE_NUMPAD_0
@@ -198,6 +161,3 @@ private fun digitOf(keyCode: Int): Int? = when (keyCode) {
 }
 
 private val DialogMaxWidth = 420.dp
-private val KeyWidth = 80.dp
-private val KeyHeight = 48.dp
-private val KeyGap = 8.dp

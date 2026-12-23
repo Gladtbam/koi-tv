@@ -93,6 +93,10 @@
     <string name="player_night_mode_passthrough">这条音轨直接交给功放，夜间模式不起作用，请在功放上开启</string>
     <string name="player_key_night_mode_on">夜间模式：开</string>
     <string name="player_key_night_mode_off">夜间模式：关</string>
+    <string name="player_jump_to_time">跳到指定时间</string>
+    <string name="player_jump">跳转</string>
+    <string name="player_jump_duration">片长 %1$s</string>
+    <string name="player_jump_past_end">超过片长（%1$s）</string>
     <string name="player_sleep_timer">睡眠定时</string>
     <string name="player_sleep_off">关闭</string>
     <string name="player_sleep_end_of_episode">本集结束</string>
