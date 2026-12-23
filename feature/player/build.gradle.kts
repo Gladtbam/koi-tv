@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.coil.compose)
     // 向系统登记正在播放的内容，耳机按键、语音助手和手机遥控才能控制
     implementation(libs.media3.session)
     implementation(libs.media3.ui)

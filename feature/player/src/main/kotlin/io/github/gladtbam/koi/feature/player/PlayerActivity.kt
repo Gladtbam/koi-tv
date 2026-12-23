@@ -7,22 +7,26 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.player.engine.DeviceTier
+import javax.inject.Inject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/**
- * 独立的播放页。和浏览页分开，播放时浏览页可以释放图片缓存。
- */
+/** 独立的播放页。和浏览页分开，低档设备播放时放掉浏览页攒下的图片缓存。 */
 @AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var deviceTier: DeviceTier
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
 
@@ -39,6 +43,8 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
+        // 把内存留给视频。还显示在浏览页上的图片不受影响，其余的回去后从存储里重新读
+        if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyWindowBackground(this)
         setContent {
             KoiTheme(style = savedKoiThemeStyle()) {

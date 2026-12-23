@@ -221,6 +221,9 @@ class KoiPlayback internal constructor(
         diagnostics.release()
         decodeWatch.release()
         speedControl.release()
+        // 释放时 Media3 会把没派发完的事件再派发一次。那时还在播的话，它的卡住检测会重新排一个延时消息，
+        // 到这一集剩下的时长过完才放开播放器和整个播放页；先暂停就不会排
+        player.playWhenReady = false
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
         secondary.release()
