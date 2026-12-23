@@ -490,7 +490,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_connection">连接和测速</string>
-    <string name="settings_connection_detail">到“%1$s”的延迟和网速，以及能不能直接播放原画</string>
+    <string name="settings_connection_detail">到“%1$s”的延迟和网速，以及能否直接播放原画</string>
     <string name="connection_intro">从服务器下载一段随机数据，最多 2 秒。各部影片的码率不同，判断时留出 30% 的余量。</string>
     <string name="connection_testing">正在测试…</string>
     <string name="connection_failed">连接服务器失败</string>
@@ -557,7 +557,7 @@
     <string name="storage_images_detail">海报和背景图，浏览时会重新下载</string>
     <string name="storage_imported_fonts">导入的字体</string>
     <string name="storage_imported_fonts_detail">从手机或电脑导入的字幕字体</string>
-    <string name="storage_font_packs_detail">可在“字幕 → 字幕字体”中重新下载</string>
+    <string name="storage_font_packs_detail">可在“设置 → 字幕 → 字幕字体”中重新下载</string>
     <string name="storage_server_fonts_detail">从 Jellyfin 同步的字体，下次打开 Koi 时会重新同步</string>
     <string name="storage_subtitles">从手机添加的字幕</string>
     <string name="storage_subtitles_detail">只存在电视上，不影响服务器上的字幕</string>

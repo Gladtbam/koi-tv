@@ -567,7 +567,7 @@
     <string name="storage_images_detail">Posters and backgrounds. Downloaded again as you browse</string>
     <string name="storage_imported_fonts">Imported fonts</string>
     <string name="storage_imported_fonts_detail">Subtitle fonts imported from a phone or computer</string>
-    <string name="storage_font_packs_detail">Can be downloaded again under Subtitles → Subtitle fonts</string>
+    <string name="storage_font_packs_detail">Can be downloaded again in Settings → Subtitles → Subtitle fonts</string>
     <string name="storage_server_fonts_detail">Synced from Jellyfin. Synced again the next time Koi opens</string>
     <string name="storage_subtitles">Subtitles added from phone</string>
     <string name="storage_subtitles_detail">Stored only on this TV. Subtitles on the server aren\'t affected</string>

@@ -61,25 +61,27 @@ internal fun SettingsTransferContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(text = stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineMedium)
-            Paragraph(stringResource(R.string.transfer_intro))
+            // 导入的结果换掉说明，不写在地址下面：界面放到最大、有几个地址时下面放不下
+            if (lastImport == null) Paragraph(stringResource(R.string.transfer_intro)) else ImportResult(lastImport)
             LanAddress(
                 urls = page.addresses,
                 failed = page == LanPageState.Failed,
                 hint = stringResource(R.string.transfer_hint),
                 modifier = Modifier.restorableFocus(focusMemory, key = "address", isDefault = true),
             )
-            lastImport?.let {
-                Text(
-                    text = importText(it),
-                    modifier = Modifier
-                        .widthIn(max = ContentMaxWidth)
-                        .padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
-            }
         }
     }
+}
+
+@Composable
+private fun ImportResult(result: SettingsImport) {
+    val text = importText(result)
+    Text(
+        text = text,
+        modifier = Modifier.widthIn(max = ContentMaxWidth).announced(text),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.secondary,
+    )
 }
 
 @Composable

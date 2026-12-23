@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import kotlinx.coroutines.flow.first
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.first
 /**
  * 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。
  * [defaultRow] 是进来时焦点所在的那一行（从 0 数起）：它可能排在屏幕外面，要先滚过去。
+ * [spoken] 是读屏念完标题接着念的内容：[InfoItem] 不能获得焦点，读屏念不到。
  */
 @Composable
 internal fun SettingsPage(
@@ -44,6 +46,7 @@ internal fun SettingsPage(
     modifier: Modifier = Modifier,
     focusKey: Any? = Unit,
     defaultRow: Int = 0,
+    spoken: String? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -53,7 +56,7 @@ internal fun SettingsPage(
         // 第 0 项是标题
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) listState.scrollToItem(defaultRow + 1)
     }
-    Surface(modifier = modifier.fillMaxSize().announced(title)) {
+    Surface(modifier = modifier.fillMaxSize().announced(spokenList(title, spoken))) {
         LazyColumn(
             modifier = Modifier.focusMemoryContainer(focusMemory),
             state = listState,
@@ -163,3 +166,8 @@ internal fun InfoItem(label: String, value: String) {
         Text(text = value, style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+/** 把几个 [InfoItem] 的说明和内容连成一句，给 [SettingsPage] 的 spoken 用；为 null 的跳过。 */
+@Composable
+internal fun spokenInfo(vararg items: Pair<String, String>?): String =
+    spokenList(*items.map { item -> item?.let { "${it.first} ${it.second}" } }.toTypedArray())

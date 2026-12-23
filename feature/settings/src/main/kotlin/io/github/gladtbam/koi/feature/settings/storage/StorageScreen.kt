@@ -21,11 +21,14 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.InfoItem
 import io.github.gladtbam.koi.feature.settings.category.SettingsPage
 import io.github.gladtbam.koi.feature.settings.category.settingRow
+import io.github.gladtbam.koi.feature.settings.category.spokenInfo
 
 /** 设置里的“存储占用”：图片缓存、字体和字幕各占多少空间，按两次确认键清除一类。 */
 @Composable
@@ -38,12 +41,20 @@ fun StorageScreen(modifier: Modifier = Modifier, viewModel: StorageViewModel = h
 private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Unit, modifier: Modifier = Modifier) {
     val focusMemory = rememberFocusMemory()
     val usage = uiState.usage
-    SettingsPage(stringResource(R.string.settings_storage), focusMemory, modifier) {
+    val totals = listOf(
+        stringResource(R.string.storage_total) to sizeText(usage?.totalBytes),
+        stringResource(R.string.storage_other) to sizeText(usage?.otherBytes),
+        stringResource(R.string.storage_free) to sizeText(usage?.freeBytes),
+    )
+    SettingsPage(
+        title = stringResource(R.string.settings_storage),
+        focusMemory = focusMemory,
+        modifier = modifier,
+        spoken = if (usage == null) null else spokenInfo(*totals.toTypedArray()),
+    ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                InfoItem(stringResource(R.string.storage_total), sizeText(usage?.totalBytes))
-                InfoItem(stringResource(R.string.storage_other), sizeText(usage?.otherBytes))
-                InfoItem(stringResource(R.string.storage_free), sizeText(usage?.freeBytes))
+                totals.forEach { (label, value) -> InfoItem(label, value) }
             }
         }
         items(StorageKind.entries, key = { it }) { kind ->
@@ -63,25 +74,22 @@ private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Un
 private fun StorageRow(kind: StorageKind, bytes: Long?, clearing: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
     var confirming by remember { mutableStateOf(false) }
     val (title, detail) = kindText(kind)
+    val prompt = when {
+        clearing -> stringResource(R.string.storage_clearing)
+        confirming -> stringResource(R.string.storage_confirm)
+        else -> null
+    }
+    val size = sizeText(bytes)
     ActionListItem(
         onClick = {
             if (confirming) onClear()
             confirming = !confirming && !clearing && bytes != null && bytes > 0
         },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
+        // 清除完念出剩下多少
+        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false }.spokenState(prompt ?: size),
         headlineContent = { Text(stringResource(title)) },
-        supportingContent = {
-            Text(
-                stringResource(
-                    when {
-                        clearing -> R.string.storage_clearing
-                        confirming -> R.string.storage_confirm
-                        else -> detail
-                    },
-                ),
-            )
-        },
-        trailingContent = { Text(sizeText(bytes), style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(prompt ?: stringResource(detail)) },
+        trailingContent = { Text(size, modifier = Modifier.notSpoken(), style = MaterialTheme.typography.titleMedium) },
     )
 }
 

@@ -51,6 +51,9 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
     LaunchedEffect(Unit) { buttonFocus.tryRequestFocus() }
     val latency = uiState.result.latencyMillis?.let { stringResource(R.string.connection_latency_value, it) }
     val speed = uiState.result.bitsPerSecond?.let { MediaNumbers.bitrate(it) }
+    val originals = uiState.result.bitsPerSecond?.let { bandwidth ->
+        TypicalOriginal.entries.map { "${originalName(it)} ${playabilityText(it, bandwidth)}" }
+    }
     val status = when {
         uiState.testing -> stringResource(R.string.connection_testing)
         uiState.failed -> stringResource(R.string.connection_failed)
@@ -73,6 +76,7 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                             spokenList(
                                 "${stringResource(R.string.connection_latency)} $latency",
                                 "${stringResource(R.string.connection_speed)} $speed",
+                                *originals.orEmpty().toTypedArray(),
                             )
                         },
                     ),
@@ -135,15 +139,17 @@ private fun originalName(original: TypicalOriginal): String = stringResource(
 private fun originalText(original: TypicalOriginal, uiState: ConnectionUiState): String {
     val bitrate = stringResource(R.string.connection_about, "${original.bitsPerSecond / 1_000_000} Mbps")
     val bandwidth = uiState.result.bitsPerSecond ?: return bitrate
-    val playability = stringResource(
-        when (Playability.of(original, bandwidth)) {
-            Playability.SMOOTH -> R.string.connection_smooth
-            Playability.MAY_STUTTER -> R.string.connection_may_stutter
-            Playability.TOO_SLOW -> R.string.connection_too_slow
-        },
-    )
-    return joinWithDot(listOf(playability, bitrate))
+    return joinWithDot(listOf(playabilityText(original, bandwidth), bitrate))
 }
+
+@Composable
+private fun playabilityText(original: TypicalOriginal, bandwidth: Long): String = stringResource(
+    when (Playability.of(original, bandwidth)) {
+        Playability.SMOOTH -> R.string.connection_smooth
+        Playability.MAY_STUTTER -> R.string.connection_may_stutter
+        Playability.TOO_SLOW -> R.string.connection_too_slow
+    },
+)
 
 private fun networkName(context: Context): Int {
     val manager = context.getSystemService(ConnectivityManager::class.java)

@@ -69,27 +69,28 @@ internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, m
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(text = stringResource(R.string.login_phone_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.login_phone_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.widthIn(max = ContentMaxWidth).padding(bottom = 8.dp),
-            )
+            LoginStatus(uiState, Modifier.widthIn(max = ContentMaxWidth).padding(bottom = 8.dp))
             LanAddress(
                 urls = page.addresses,
                 failed = page == LanPageState.Failed,
                 hint = stringResource(R.string.login_phone_hint),
                 modifier = Modifier.focusRequester(addressFocus),
             )
-            val error = uiState.error
-            val status = Modifier.widthIn(max = ContentMaxWidth).padding(top = 8.dp)
-            when {
-                uiState.signingIn != null -> HintText(stringResource(R.string.login_phone_signing_in, uiState.signingIn), status)
-                error != null -> ErrorText(error, status)
-                uiState.trusted -> HintText(stringResource(R.string.login_phone_trusted), status)
-            }
         }
     }
+}
+
+/** 手机提交以前是说明，之后换成登录的进展。写在地址上面：界面放到最大、有几个地址时，地址下面放不下。 */
+@Composable
+private fun LoginStatus(uiState: PhoneLoginUiState, modifier: Modifier = Modifier) {
+    val error = uiState.error
+    val status = when {
+        uiState.signingIn != null -> stringResource(R.string.login_phone_signing_in, uiState.signingIn)
+        error != null -> return ErrorText(error, modifier)
+        uiState.trusted -> stringResource(R.string.login_phone_trusted)
+        else -> null
+    }
+    HintText(status ?: stringResource(R.string.login_phone_intro), modifier.announced(status))
 }
 
 private val ContentMaxWidth = 720.dp

@@ -66,6 +66,7 @@ import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ThumbCard
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -73,6 +74,7 @@ import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.returnFocusToLast
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 
@@ -178,6 +180,7 @@ internal fun SearchContent(
     RestoreFocusEffect(focusMemory, Unit)
     val inputArea = remember { FocusRequester() }
     var inResults by remember { mutableStateOf(false) }
+    val found = (uiState.content as? SearchContent.Results)?.rows?.map { it.category.title() }
 
     /** 焦点所在的控件会因为 [action] 消失，先把焦点交给左边，免得丢掉。 */
     fun fromInputArea(action: () -> Unit) {
@@ -205,7 +208,9 @@ internal fun SearchContent(
                 .width(searchKeyboardWidth())
                 .focusRequester(inputArea)
                 // 从结果回来时焦点在上次按的键上
-                .returnFocusToLast(),
+                .returnFocusToLast()
+                // 焦点在键盘上，读屏不念输入框里的字
+                .announced { textState.text.toString().ifEmpty { null } },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -234,6 +239,7 @@ internal fun SearchContent(
                 .weight(1f)
                 .fillMaxHeight()
                 .onFocusChanged { inResults = it.hasFocus }
+                .announced(found?.let { spokenList(*it.toTypedArray()) })
                 // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
                 .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
                 .returnFocusToLast(),
@@ -273,10 +279,12 @@ private fun LazyListScope.results(
             historyItems(history, focusMemory, onHistoryClick, onClearHistory)
         }
         SearchContent.Loading -> item(key = STATUS_KEY) {
-            StatusText(stringResource(R.string.search_loading), Modifier.padding(ResultsPadding))
+            val text = stringResource(R.string.search_loading)
+            StatusText(text, Modifier.padding(ResultsPadding).announced(text))
         }
         SearchContent.NoResults -> item(key = STATUS_KEY) {
-            StatusText(stringResource(R.string.search_no_results, uiState.query), Modifier.padding(ResultsPadding))
+            val text = stringResource(R.string.search_no_results, uiState.query)
+            StatusText(text, Modifier.padding(ResultsPadding).announced(text))
         }
         is SearchContent.Error -> item(key = STATUS_KEY) { ErrorMessage(content.error, focusMemory, onRetry) }
         is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
@@ -388,7 +396,8 @@ private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: 
         modifier = Modifier.padding(ResultsPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        StatusText(stringResource(error.loadErrorMessage()))
+        val text = stringResource(error.loadErrorMessage())
+        StatusText(text, Modifier.announced(text))
         Button(onClick = onRetry, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
             Text(stringResource(UiR.string.ui_retry))
         }

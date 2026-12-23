@@ -42,22 +42,21 @@ internal fun AboutSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDe
     var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
     var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
     val focusMemory = rememberFocusMemory()
-    SettingsPage(stringResource(R.string.settings_about), focusMemory, modifier) {
+    val version = stringResource(R.string.settings_app_version) to rememberAppVersionText()
+    val server = uiState.activeAccount?.let {
+        stringResource(R.string.settings_server) to
+            stringResource(R.string.settings_server_detail, it.serverName, it.serverType.productName, it.serverVersion)
+    }
+    SettingsPage(
+        title = stringResource(R.string.settings_about),
+        focusMemory = focusMemory,
+        modifier = modifier,
+        spoken = spokenInfo(version, server),
+    ) {
         item {
             // 排成一行，打开时第一项不用往下滚，标题也看得到
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                InfoItem(label = stringResource(R.string.settings_app_version), value = rememberAppVersionText())
-                uiState.activeAccount?.let { account ->
-                    InfoItem(
-                        label = stringResource(R.string.settings_server),
-                        value = stringResource(
-                            R.string.settings_server_detail,
-                            account.serverName,
-                            account.serverType.productName,
-                            account.serverVersion,
-                        ),
-                    )
-                }
+                listOfNotNull(version, server).forEach { (label, value) -> InfoItem(label, value) }
             }
         }
         updateItems(

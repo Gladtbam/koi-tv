@@ -37,6 +37,7 @@ import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FocusRestoringRow
 import io.github.gladtbam.koi.core.ui.NumberDialog
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.digitOf
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -175,13 +176,20 @@ private fun EpisodeRangeRow(
             ) { Text(stringResource(R.string.detail_episode_number)) }
         }
         items(ranges, key = { it.first }) { range ->
+            val single = range.first == range.last
             FilterChip(
                 selected = range == selected,
                 onClick = { onSelect(range) },
                 modifier = Modifier
                     .restorableFocus(focusMemory, key(range))
-                    .spokenAs(stringResource(R.string.detail_episode_range, range.first, range.last)),
-            ) { Text(if (range.first == range.last) "${range.first}" else "${range.first}–${range.last}") }
+                    .spokenAs(
+                        if (single) {
+                            stringResource(UiR.string.ui_episode_number, range.first)
+                        } else {
+                            stringResource(R.string.detail_episode_range, range.first, range.last)
+                        },
+                    ),
+            ) { Text(if (single) "${range.first}" else "${range.first}–${range.last}") }
         }
     }
 }

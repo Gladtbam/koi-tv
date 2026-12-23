@@ -221,7 +221,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 
 - 只有图片或图标的控件用 `spokenAs` 写明念什么；角标、进度条这些看得见的信息也要写进去。`core:ui` 的媒体卡片已经处理好。
 - 页面、面板、对话框和过一会儿就消失的提示用 `announced`，出现时会念。`SidePanelDialog`、`PromptDialog`、`PanelColumn` 有对应的参数。
-- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念。
+- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念。要按两次才执行的，等确认时也用它念出提示。
 - 按下去做一件事的行用 `ActionListItem`，不用 `ListItem`：后者每一行都会先念“未选择”。
 - 焦点不要给还在屏幕外的控件，TalkBack 不理会；整个画面这类大块的控件上面盖着别的内容时不能有文字，否则 TalkBack 会把焦点拉回去。
 - 改完在模拟器上打开 TalkBack 走一遍。在 TalkBack 设置的 Advanced settings → Developer settings 里打开“Display speech output”，念的内容会显示在屏幕上；测完两个都关掉。

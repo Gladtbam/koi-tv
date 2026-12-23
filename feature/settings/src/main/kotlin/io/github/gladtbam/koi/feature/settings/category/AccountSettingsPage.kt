@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.feature.settings.AccountItem
 import io.github.gladtbam.koi.feature.settings.AccountLockActions
 import io.github.gladtbam.koi.feature.settings.AskAccountRow
@@ -170,6 +171,7 @@ private fun AccountActions(
 ) {
     val addAccount = remember { FocusRequester() }
     var confirming by remember { mutableStateOf(false) }
+    val confirm = if (confirming) stringResource(R.string.settings_sign_out_confirm) else null
     LaunchedEffect(confirming) {
         if (confirming) {
             delay(SIGN_OUT_CONFIRM_MS)
@@ -197,14 +199,15 @@ private fun AccountActions(
             enabled = !signingOut && canSignOut,
             modifier = Modifier
                 .restorableFocus(focusMemory, key = "signOut")
-                .onFocusChanged { if (!it.isFocused) confirming = false },
+                .onFocusChanged { if (!it.isFocused) confirming = false }
+                .spokenState(confirm),
         ) {
-            val label = when {
-                signingOut -> R.string.settings_signing_out
-                confirming -> R.string.settings_sign_out_confirm
-                else -> R.string.settings_sign_out
-            }
-            Text(stringResource(label))
+            Text(
+                when {
+                    signingOut -> stringResource(R.string.settings_signing_out)
+                    else -> confirm ?: stringResource(R.string.settings_sign_out)
+                },
+            )
         }
     }
 }

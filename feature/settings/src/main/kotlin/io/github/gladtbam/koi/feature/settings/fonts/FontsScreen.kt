@@ -57,6 +57,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
@@ -233,11 +234,13 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
             confirming = false
         }
     }
+    val confirm = if (confirming) stringResource(R.string.fonts_delete_confirm) else null
     ActionListItem(
         onClick = { if (confirming) onDelete() else confirming = true },
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
-            .onFocusChanged { if (!it.isFocused) confirming = false },
+            .onFocusChanged { if (!it.isFocused) confirming = false }
+            .spokenState(confirm),
         headlineContent = { Text(text = faceName(font.faces), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(
@@ -246,9 +249,7 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        trailingContent = {
-            Text(stringResource(if (confirming) R.string.fonts_delete_confirm else R.string.fonts_delete))
-        },
+        trailingContent = { Text(confirm ?: stringResource(R.string.fonts_delete)) },
     )
 }
 

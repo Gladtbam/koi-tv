@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
@@ -70,6 +71,7 @@ private fun PackRow(
             confirming = false
         }
     }
+    val confirm = if (confirming) stringResource(R.string.fonts_delete_confirm) else null
     val size = megabytes(pack.sizeBytes)
     val detail = buildList {
         add(stringResource(packDetail(pack), size))
@@ -100,19 +102,18 @@ private fun PackRow(
         },
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
-            .onFocusChanged { if (!it.isFocused) confirming = false },
+            .onFocusChanged { if (!it.isFocused) confirming = false }
+            .spokenState(confirm),
         headlineContent = { Text(stringResource(packName(pack)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail) },
         trailingContent = {
             Text(
-                stringResource(
-                    when (state) {
-                        FontPackState.Missing -> R.string.fonts_pack_download
-                        is FontPackState.Failed -> R.string.fonts_pack_retry
-                        is FontPackState.Downloading -> R.string.fonts_pack_cancel
-                        FontPackState.Installed -> if (confirming) R.string.fonts_delete_confirm else R.string.fonts_pack_installed
-                    },
-                ),
+                when (state) {
+                    FontPackState.Missing -> stringResource(R.string.fonts_pack_download)
+                    is FontPackState.Failed -> stringResource(R.string.fonts_pack_retry)
+                    is FontPackState.Downloading -> stringResource(R.string.fonts_pack_cancel)
+                    FontPackState.Installed -> confirm ?: stringResource(R.string.fonts_pack_installed)
+                },
             )
         },
     )

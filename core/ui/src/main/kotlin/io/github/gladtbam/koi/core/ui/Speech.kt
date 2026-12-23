@@ -38,11 +38,14 @@ fun Modifier.notSpoken(): Modifier = clearAndSetSemantics { }
 /** 出现时、[text] 变化时马上念：页面、面板和对话框用标题，提示和出错用整句话。为 null 时不念。 */
 fun Modifier.announced(text: String?): Modifier = if (text == null) this else semantics { paneTitle = text }
 
+/** 同上，用于打字这类变得很快的内容：文字变了不用重组。为 null 时不念。 */
+fun Modifier.announced(text: () -> String?): Modifier = semantics { text()?.let { paneTitle = it } }
+
 /**
  * 控件现在的状态：开着还是关着、调到了多少。焦点移上来时和名字一起念，焦点没动、状态变了时也念。
- * 界面上写着同样内容的文字要用 [notSpoken] 去掉，不然念两遍。
+ * 界面上写着同样内容的文字要用 [notSpoken] 去掉，不然念两遍。为 null 时没有状态：“再按一次确认”只在等确认时才有。
  */
-fun Modifier.spokenState(text: String): Modifier = semantics { stateDescription = text }
+fun Modifier.spokenState(text: String?): Modifier = if (text == null) this else semantics { stateDescription = text }
 
 /** 把几段内容连成一句，念的时候中间有停顿；空的跳过。 */
 @Composable

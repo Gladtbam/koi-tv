@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -69,19 +70,19 @@ internal fun LocalSubtitlePanel(
         if (subtitles.isNotEmpty()) {
             item(key = "added-title") { SectionTitle(stringResource(R.string.player_subtitle_added)) }
             items(subtitles, key = { "local/${it.id}" }) { subtitle ->
+                val confirm = if (confirming == subtitle.id) stringResource(R.string.player_subtitle_delete_confirm) else null
                 TrackListItem(
                     headline = subtitle.name,
-                    supporting = if (confirming == subtitle.id) {
-                        stringResource(R.string.player_subtitle_delete_confirm)
-                    } else {
-                        stringResource(R.string.player_subtitle_delete_hint, subtitleFormatLabel(subtitle.format).orEmpty())
-                    },
+                    supporting = confirm
+                        ?: stringResource(R.string.player_subtitle_delete_hint, subtitleFormatLabel(subtitle.format).orEmpty()),
                     selected = false,
                     onClick = {
                         if (confirming == subtitle.id) onDelete(subtitle) else confirming = subtitle.id
                     },
                     showRadio = false,
-                    modifier = Modifier.onFocusChanged { if (!it.hasFocus && confirming == subtitle.id) confirming = null },
+                    modifier = Modifier
+                        .onFocusChanged { if (!it.hasFocus && confirming == subtitle.id) confirming = null }
+                        .spokenState(confirm),
                 )
             }
         }
