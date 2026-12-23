@@ -90,7 +90,7 @@ class WatchHistoryViewModel @Inject constructor(
         // 一页里可能大多是放过但不用列的，读到够一屏为止
         val before = items.size
         var pages = 0
-        while (items.size - before < MIN_NEW_ITEMS && pages++ < MAX_PAGES_AT_ONCE) {
+        while (items.size - before < MIN_NEW_ITEMS && pages++ < (if (items.isEmpty()) MAX_PAGES_WHILE_EMPTY else MAX_PAGES_AT_ONCE)) {
             val start = nextStart ?: break
             val page = read(session, start, PAGE_SIZE)
             if (page == null) {
@@ -146,5 +146,8 @@ class WatchHistoryViewModel @Inject constructor(
 
         /** 一次最多接着读这么多页，再往后的等用户翻到底时读。 */
         const val MAX_PAGES_AT_ONCE = 20
+
+        /** 一项能列的都还没有时没法往下翻，多读一些；服务器不理会起始位置时也不能一直读。 */
+        const val MAX_PAGES_WHILE_EMPTY = 100
     }
 }

@@ -8,10 +8,13 @@ import android.os.Bundle
  * 数一数正在显示的页面：从没有变成有，是打开了 Koi（启动或者从后台切回来）；变回没有，是离开了 Koi。
  * 在 Koi 里换页面时新页面先显示、旧页面后隐藏，中间不会变成没有。
  *
- * Android 11 起系统把屏保放在应用里的一个页面（DreamActivity）中显示，Koi 的屏保不算打开了 Koi：
- * 不然选了 Koi 屏保的电视放着不管，永远算不上离开，账号不会重新上锁。
+ * Android 11 起系统把屏保放在应用里的一个页面（DreamActivity）中显示。[countDream] 为 false 时 Koi 的屏保不算打开了
+ * Koi：不然选了 Koi 屏保的电视放着不管，永远算不上离开，账号不会重新上锁。
  */
-internal class AppForeground(private val onChange: (visible: Boolean) -> Unit) : Application.ActivityLifecycleCallbacks {
+internal class AppForeground(
+    private val countDream: Boolean,
+    private val onChange: (visible: Boolean) -> Unit,
+) : Application.ActivityLifecycleCallbacks {
 
     private var started = 0
 
@@ -19,13 +22,13 @@ internal class AppForeground(private val onChange: (visible: Boolean) -> Unit) :
     private val Activity.isDream: Boolean get() = javaClass.name.startsWith("android.service.dreams.")
 
     override fun onActivityStarted(activity: Activity) {
-        if (activity.isDream) return
+        if (activity.isDream && !countDream) return
         started++
         if (started == 1) onChange(true)
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if (activity.isDream || started == 0) return
+        if ((activity.isDream && !countDream) || started == 0) return
         started--
         if (started == 0) onChange(false)
     }

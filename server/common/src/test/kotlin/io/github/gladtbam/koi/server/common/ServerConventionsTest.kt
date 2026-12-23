@@ -75,6 +75,6 @@ class ServerConventionsTest {
         assertEquals(AddressCheck.NoAnswer, check(unreachable, ServerResult.Failure(ServerError.SECURE_CONNECTION_FAILED)))
         // 被转到了 https，以后用转过去的地址
         val moved = checkCandidates("server-1", listOf("http://nas")) { ServerResult.Success(ServerAt("server-1", "https://nas")) }
-        assertEquals(AddressCheck.Found("https://nas"), moved)
+        assertEquals(AddressCheck.Found("https://nas", redirected = true), moved)
     }
 }

@@ -167,6 +167,7 @@ internal class DefaultServerAddresses(
             combine(sessions.activeSession.map { it?.key }.distinctUntilChanged(), visible) { key, visible -> key.takeIf { visible } }
                 .collectLatest { key ->
                     if (key == null) return@collectLatest
+                    followMovedAddress(key)
                     while (true) {
                         // 电视刚唤醒时网络可能还没连上：一个都连不上就隔一会儿再试，用户按“重试”时地址已经选好了
                         while (!select(key)) delay(RETRY_INTERVAL)
@@ -175,6 +176,24 @@ internal class DefaultServerAddresses(
                         delay(RETRY_INTERVAL)
                     }
                 }
+        }
+    }
+
+    /**
+     * 只有一个地址的服务器不用选，但它可能把这个地址转到同一个主机的另一个端口上：令牌不跟着重定向走，
+     * 不改用转过去的地址就一直连不上。几个地址的在 [select] 里一起改。
+     */
+    private suspend fun followMovedAddress(key: String) {
+        val server = sessions.sessions.first().firstOrNull { it.key == key }?.server ?: return
+        if (server.addresses.size >= 2 || checked.value[server.id]?.address == server.baseUrl) return
+        val check = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, server.baseUrl) }
+        if (check !is AddressCheck.Found) return
+        // 只是补上默认端口才连上的不改：原来的端口可能只是暂时不通
+        val address = if (check.redirected) check.address else server.baseUrl
+        checked.update { it + (server.id to Checked(address, elapsedMillis())) }
+        if (address != server.baseUrl) {
+            log("服务器的地址换了端口或协议，改用新的")
+            store.useAddress(server.id, server.baseUrl, address)
         }
     }
 

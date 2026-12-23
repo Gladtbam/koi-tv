@@ -122,8 +122,8 @@ internal class DataStoreSessionRepository(
     override suspend fun useAddress(serverId: String, stored: String, address: String) {
         dataStore.updateData { sessions ->
             sessions.withServer(serverId) { server ->
-                if (stored !in server.addresses) return@withServer server
-                val addresses = server.addresses.map { if (it == stored) address else it }.distinct()
+                if (stored !in server.allAddresses) return@withServer server
+                val addresses = server.allAddresses.map { if (it == stored) address else it }.distinct()
                 server.copy(baseUrl = address, addresses = addresses.takeIf { it.size > 1 }.orEmpty())
             }
         }

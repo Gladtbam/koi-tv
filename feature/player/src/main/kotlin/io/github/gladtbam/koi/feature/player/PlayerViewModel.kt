@@ -352,6 +352,25 @@ class PlayerViewModel @AssistedInject constructor(
     /** 正在换播放方式（换成转码、转码时换音轨）。 */
     private var switchJob: Job? = null
 
+    /** 传给 [switchSource] 的内容。[onlyQuality]：只是为了换画质，没有别的要换。 */
+    private class SwitchRequest(
+        val audioIndex: Int?,
+        val subtitle: () -> Int?,
+        val secondary: () -> Int?,
+        val onSuccess: () -> Unit,
+        val onFailure: (ServerError) -> Unit,
+        var onlyQuality: Boolean = false,
+    )
+
+    private var switchRequest: SwitchRequest? = null
+
+    /**
+     * 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了：
+     * 它可能是解码出错后改由服务器转码，换不成时还要改用软解。
+     */
+    private val pendingSwitch: SwitchRequest?
+        get() = switchRequest?.takeIf { switchJob?.isActive == true && !it.onlyQuality }
+
     /**
      * 正在读条目、选播放方式。新的加载开始时取消旧的：两次加载都走到建播放器那一步时，
      * 先建的那个没人释放，会在后台一直播（比如在本季剧集里很快连选两集）。
@@ -713,8 +732,10 @@ class PlayerViewModel @AssistedInject constructor(
             load(target)
             return
         }
-        // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误
-        if (!isServerStream && (decodeFailure != null || transcodeError != null)) {
+        // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误。
+        // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
+        val interrupted = playbackErrorKind(lastErrorCode).let { it == PlaybackErrorKind.NETWORK || it == PlaybackErrorKind.READ }
+        if (!isServerStream && !interrupted && (decodeFailure != null || transcodeError != null)) {
             transcodeError = null
             updateReady { it.copy(error = null, isBuffering = true) }
             switchSource(currentAudio()) { showPlaybackError(lastErrorCode) }
@@ -747,7 +768,11 @@ class PlayerViewModel @AssistedInject constructor(
         val switching = switchJob?.isActive == true || qualityJob?.isActive == true
         when {
             // 正在换画质、换解码方式：连同新选的音轨一起重新换
-            switching && !switchingAudio -> switchSource(index)
+            switching && !switchingAudio -> {
+                val pending = pendingSwitch
+                if (pending == null) switchSource(index)
+                else switchSource(index, pending.subtitle, pending.secondary, pending.onSuccess, pending.onFailure)
+            }
             playable -> {
                 cancelSwitch()
                 applyAudio(index)
@@ -786,25 +811,33 @@ class PlayerViewModel @AssistedInject constructor(
         this.quality = quality
         updateReady { it.copy(quality = quality, autoQuality = false) }
         if (quality == previous) return
-        if (switchingFrom?.current == quality) {
+        val pending = pendingSwitch
+        if (switchingFrom?.current == quality && pending == null) {
             // 还没换好又选回来
             cancelSwitch()
             qualityBeforeSwitch = null
             return
         }
-        val audio = ((_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio).forServer()
+        val audio = if (pending != null) pending.audioIndex.forServer()
+        else ((_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio).forServer()
         val forItem = itemId
         cancelSwitch()
         qualityBeforeSwitch = before
         qualityJob = viewModelScope.launch {
-            if (!isServerStream && decodeFailure == null) {
+            if (!isServerStream && decodeFailure == null && pending == null) {
                 val reason = withContext(Dispatchers.Default) { playerFactory.directPlayReason(version, audio, quality) }
                 if (reason == null) {
                     qualityBeforeSwitch = null
                     return@launch
                 }
             }
-            if (itemId == forItem) switchSource(audio)
+            if (itemId != forItem) return@launch
+            if (pending != null) {
+                switchSource(audio, pending.subtitle, pending.secondary, pending.onSuccess, pending.onFailure)
+            } else {
+                switchSource(audio)
+                switchRequest?.onlyQuality = true
+            }
         }
     }
 
@@ -1722,6 +1755,7 @@ class PlayerViewModel @AssistedInject constructor(
         qualityJob?.cancel()
         switchJob?.cancel()
         switchingAudio = false
+        switchRequest = SwitchRequest(audioIndex, subtitle, secondary, onSuccess, onFailure)
         switchJob = viewModelScope.launch {
             when (val result = chooseSource(session, itemId, version, audioIndex.forServer())) {
                 is SourceChoice.Ready -> {
@@ -2200,9 +2234,14 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private fun onUnauthorized(errorCode: Int) {
         val session = session
+        val playback = _playback.value
         viewModelScope.launch {
             val account = session?.let { playbackService.account(it) }
-            if ((account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED) expireSession(session) else showPlaybackError(errorCode)
+            when {
+                (account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED -> expireSession(session)
+                // 问的这会儿已经换了集或者重试了，出错的那个播放器不在了
+                _playback.value === playback -> showPlaybackError(errorCode)
+            }
         }
     }
 

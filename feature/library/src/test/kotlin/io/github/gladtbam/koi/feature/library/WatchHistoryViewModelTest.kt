@@ -148,7 +148,6 @@ class WatchHistoryViewModelTest {
     fun `一直没有能列的也不会没完没了地读`() = runTest {
         for (start in 0..60_000 step 60) service.history[start] = ServerResult.Success(WatchHistoryPage(emptyList(), nextStart = start + 60))
         viewModel()
-        assertEquals(WatchHistoryViewModel.MAX_PAGES_AT_ONCE, service.historyRequests.size)
+        assertEquals(WatchHistoryViewModel.MAX_PAGES_WHILE_EMPTY, service.historyRequests.size)
     }
-
 }

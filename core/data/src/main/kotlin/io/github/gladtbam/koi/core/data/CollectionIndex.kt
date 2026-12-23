@@ -21,7 +21,7 @@ import kotlinx.coroutines.sync.withPermit
  * 各读一遍建成索引（合集数加一个请求，同时最多发 [CONCURRENCY] 个），用 [CACHE_MS]，换账号时重建。
  *
  * 单个合集已经没有了（刚被删掉）就跳过它；这次没读到的（网络断了一下）也先跳过，但索引只用 [PARTIAL_CACHE_MS]，
- * 过后重建。合集列表读不到或者令牌失效时整个失败，不留，下次再建。
+ * 过后重建；重建时还是同样几个读不到，就是一直读不到的（没有权限、服务器出错），不再当成一时的。合集列表读不到或者令牌失效时整个失败，不留，下次再建。
  * 建索引在应用的作用域里进行，打开详情页的那一方离开页面也不会打断，下一页接着用。
  */
 @Singleton
@@ -37,6 +37,10 @@ class CollectionIndex internal constructor(
 
     // 索引可能很大，只留当前账号的
     private val builds = SharedServerRequests<Index>(scope, now, { if (it.complete) CACHE_MS else PARTIAL_CACHE_MS }, maxAccounts = 1)
+
+    /** 上次建索引时没读到的合集。 */
+    @Volatile
+    private var missedBefore = emptySet<String>()
 
     /** [complete] 为 false 时有的合集这次没读到。 */
     private class Index(val byItem: Map<String, List<CollectionContents>>, val complete: Boolean)
@@ -80,7 +84,7 @@ class CollectionIndex internal constructor(
             }.awaitAll()
         }
         val byItem = HashMap<String, MutableList<CollectionContents>>()
-        var complete = true
+        val missed = mutableSetOf<String>()
         for ((collection, result) in contents) {
             when (result) {
                 is ServerResult.Success -> {
@@ -89,10 +93,12 @@ class CollectionIndex internal constructor(
                 }
                 is ServerResult.Failure -> {
                     if (result.error == ServerError.SESSION_EXPIRED) return result
-                    if (result.error.isTemporary) complete = false
+                    if (result.error.isTemporary) missed += collection.id
                 }
             }
         }
+        val complete = missedBefore.containsAll(missed)
+        missedBefore = missed
         return ServerResult.Success(Index(byItem, complete))
     }
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,29 @@ class ServerAddressesTest {
         addresses.setForeground(true)
         network.answers.clear()
         assertFalse(addresses.confirm(server))
+    }
+
+    @Test
+    fun `只有一个地址、服务器把它转到别的端口时，以后改用转过去的`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaohong)
+            setActive(xiaoming)
+        }
+        val addresses = addresses(repository)
+        // 只是默认端口也连得上：原来的不改
+        network.answers[LAN] = { AddressCheck.Found("http://192.168.1.10:9999") }
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        runCurrent()
+        assertEquals(LAN, repository.current())
+
+        addresses.setForeground(false)
+        delay(ReadySession.AWAY_AFTER_MS)
+        network.answers[LAN] = { AddressCheck.Found("https://192.168.1.10:8920", redirected = true) }
+        addresses.setForeground(true)
+        runCurrent()
+        assertEquals(setOf("https://192.168.1.10:8920"), repository.sessions.first().map { it.server.baseUrl }.toSet())
+        assertEquals(emptyList<String>(), repository.activeSession.first()!!.server.addresses)
     }
 
     @Test

@@ -44,8 +44,11 @@ interface ServerAuthenticator {
 
 /** 一个地址上有没有要找的那台服务器。 */
 sealed interface AddressCheck {
-    /** 是它，用 [address] 连接；原来的地址没写端口时，这里可能补上了默认端口。 */
-    data class Found(val address: String) : AddressCheck
+    /**
+     * 是它，用 [address] 连接；原来的地址没写端口时，这里可能补上了默认端口。
+     * [redirected]：服务器把原来的地址转到了 [address]，以后都该用它。
+     */
+    data class Found(val address: String, val redirected: Boolean = false) : AddressCheck
 
     /** 有回应，但不是它。把令牌发过去就泄露了。 */
     data object OtherServer : AddressCheck

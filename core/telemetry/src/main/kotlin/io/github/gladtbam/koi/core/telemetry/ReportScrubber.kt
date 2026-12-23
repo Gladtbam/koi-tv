@@ -39,7 +39,7 @@ internal object ReportScrubber {
     private val IPV6 = Regex("""(?<![\w:.])(?=[0-9A-Fa-f:]*[0-9A-Fa-f])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%\w+)?(?![\w:.])""")
 
     /** 绝对路径里媒体库和存储卡的部分可能带片名；应用自己和系统的目录留着。 */
-    private const val NOT_MEDIA_ROOT = """(?!(?:data|system|apex|vendor|product|proc|dev|sys)/)"""
+    private const val NOT_MEDIA_ROOT = """(?!(?:data|system|system_ext|apex|vendor|product|odm|proc|dev|sys)/)"""
     private const val MEDIA_EXTENSIONS =
         """(?:mkv|mp4|m4v|avi|ts|m2ts|mov|wmv|flv|webm|rmvb|iso|ass|ssa|srt|sup|mks|vtt|flac|mp3|m4a|ttf|otf|ttc)"""
 
@@ -47,12 +47,18 @@ internal object ReportScrubber {
     private val MEDIA_FILE = Regex("""(?i)(?<![\w.:/])/$NOT_MEDIA_ROOT[^\n"'<>]*?\.$MEDIA_EXTENSIONS\b""")
     private val WINDOWS_MEDIA_FILE = Regex("""(?i)\b[A-Za-z]:\\[^\n"'<>]*?\.$MEDIA_EXTENSIONS\b""")
 
-    /** 其他路径到空白为止；空白后面紧跟的一段还带 `/` 的，也算同一个路径（文件夹名里有空格）。 */
+    /**
+     * 其他路径到空白为止；空白后面紧跟的一段还带 `/` 的，也算同一个路径（文件夹名里有空格）。
+     * 安装包里的路径（`base.apk!/lib/arm64-v8a/libass.so`）不算，原生崩溃要靠它看出是哪个库。
+     */
     private val MEDIA_PATH = Regex(
-        """(?<![\w.:/])/$NOT_MEDIA_ROOT[^\s"':,;()]+/[^\s"':,;()]+(?:[ ()]+[^\s"':,;()]*/[^\s"':,;()]*)*""",
+        """(?<![\w.:/]|\.apk!)/$NOT_MEDIA_ROOT[^\s"':,;()]+/[^\s"':,;()]+(?:[ ()]+[^\s"':,;()]*/[^\s"':,;()]*)*""",
     )
-    /** 应用的安装目录，两段随机字符每次安装都不同，留着能认出是同一台设备：`/data/app/~~x==/包名-y==/lib/…`。 */
-    private val INSTALL_PATH = Regex("""/data/app/(?:~~[^/\s]+/)?([A-Za-z0-9_.]+)-[^/\s]+(?=/)""")
+    /**
+     * 应用的安装目录，两段随机字符每次安装都不同，留着能认出是同一台设备：`/data/app/~~x==/包名-y==/lib/…`，
+     * 装在扩展存储上时是 `/mnt/expand/编号/app/…`。
+     */
+    private val INSTALL_PATH = Regex("""/(?:data|mnt/expand/[^/\s]+)/app/(?:~~[^/\s]+/)?([A-Za-z0-9_.]+)-[^/\s]+(?=/)""")
     private val WINDOWS_PATH = Regex("""\b[A-Za-z]:\\[^\s"':,;]+""")
 
     /**

@@ -93,7 +93,8 @@ suspend fun checkCandidates(
         async {
             when (val result = serverAt(address)) {
                 is ServerResult.Success ->
-                    if (result.value.id == serverId) AddressCheck.Found(result.value.address) else AddressCheck.OtherServer
+                    if (result.value.id == serverId) AddressCheck.Found(result.value.address, redirected = result.value.address != address)
+                    else AddressCheck.OtherServer
                 is ServerResult.Failure ->
                     if (result.error in NOTHING_SENT) AddressCheck.NoAnswer else AddressCheck.OtherServer
             }

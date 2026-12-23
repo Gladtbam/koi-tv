@@ -72,6 +72,22 @@ class ReportScrubberTest {
     }
 
     @Test
+    fun `原生崩溃里看得出是哪个库，安装目录的随机部分去掉`() {
+        val installed = "/data/app/~~aB1==/io.github.gladtbam.koi-xY2=="
+        assertEquals(
+            "/data/app/io.github.gladtbam.koi/base.apk!/lib/arm64-v8a/libass.so",
+            ReportScrubber.text("$installed/base.apk!/lib/arm64-v8a/libass.so"),
+        )
+        assertEquals(
+            "/data/app/io.github.gladtbam.koi/lib/arm/libkoiffmpeg.so",
+            ReportScrubber.text("/mnt/expand/0f1e2d3c-aaaa/app/~~aB1==/io.github.gladtbam.koi-xY2==/lib/arm/libkoiffmpeg.so"),
+        )
+        assertEquals("/system_ext/lib64/libfoo.so", ReportScrubber.text("/system_ext/lib64/libfoo.so"))
+        assertEquals("/odm/lib64/libfoo.so", ReportScrubber.text("/odm/lib64/libfoo.so"))
+        assertEquals("<path>", ReportScrubber.text("/mnt/expand/0f1e2d3c-aaaa/media/某部动画"))
+    }
+
+    @Test
     fun `类名和普通信息不变`() {
         val text = "io.github.gladtbam.koi.Foo cannot be cast to java.lang.String (index 3 of 10)"
         assertEquals(text, ReportScrubber.text(text))

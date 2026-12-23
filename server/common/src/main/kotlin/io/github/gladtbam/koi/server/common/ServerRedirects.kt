@@ -32,7 +32,7 @@ private fun isSameServer(from: HttpUrl, to: HttpUrl): Boolean =
  * 这里改成按是不是同一台服务器决定（见 [isSameServer]）：
  *
  * - 跳到别的主机：令牌都不带。它返回 401 时抛 [IOException]，不能当成服务器上的令牌失效，那样会退出账号。
- * - 服务器自己从 http 跳到 https：令牌照样带。提交数据的请求遇到 301、302 时 OkHttp 会改成 GET，
+ * - 服务器自己从 http 跳到 https：令牌照样带。GET 以外的请求遇到 301、302 时 OkHttp 会改成 GET，
  *   换成意思相同、但保留原请求的 308、307。
  */
 internal object ServerRedirects : Interceptor {
@@ -55,7 +55,9 @@ internal object ServerRedirects : Interceptor {
             response.close()
             throw IOException("HTTP 401 from the redirect target")
         }
-        return if (request.body != null && response.redirectsWithin(original.url)) response.keepingMethod() else response
+        // 删除（取消收藏、标记没看过）常常没有内容，也要保留
+        val changes = request.method != "GET" && request.method != "HEAD"
+        return if (changes && response.redirectsWithin(original.url)) response.keepingMethod() else response
     }
 
     private fun Response.redirectsWithin(server: HttpUrl): Boolean {

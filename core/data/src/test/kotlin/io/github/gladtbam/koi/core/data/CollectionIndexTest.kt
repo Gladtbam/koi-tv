@@ -152,4 +152,21 @@ class CollectionIndexTest {
             arrayOf(MediaLibraryService::class.java),
         ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
     }
+
+    @Test
+    fun `一直读不到的合集只当一次临时的，之后照常用半小时`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        service.contents["c2"] = ServerResult.Failure(ServerError.UNKNOWN)
+        index.collectionsContaining(koi, "m1")
+        clock += CollectionIndex.PARTIAL_CACHE_MS
+        index.collectionsContaining(koi, "m1")
+        assertEquals(2, service.collectionCalls)
+
+        clock += CollectionIndex.PARTIAL_CACHE_MS
+        index.collectionsContaining(koi, "m1")
+        assertEquals(2, service.collectionCalls)
+        clock += CollectionIndex.CACHE_MS
+        index.collectionsContaining(koi, "m1")
+        assertEquals(3, service.collectionCalls)
+    }
 }

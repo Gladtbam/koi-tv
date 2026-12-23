@@ -90,6 +90,15 @@ class ServerRedirectsTest {
     }
 
     @Test
+    fun `没有内容的删除请求跳转后还是删除`() {
+        val koi = server(mapOf("/favorite" to Redirect(301, "/emby/favorite")))
+
+        client.newCall(request("$koi/favorite").method("DELETE", null).build()).execute().close()
+
+        assertEquals(Received("DELETE", "/emby/favorite", "secret", "secret", ""), received[1])
+    }
+
+    @Test
     fun `WebSocket 只跟着跳到同一台服务器`() {
         val socketClient = OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects).build()
         val other = server()

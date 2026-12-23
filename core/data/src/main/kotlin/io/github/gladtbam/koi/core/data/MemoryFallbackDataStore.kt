@@ -3,12 +3,14 @@ package io.github.gladtbam.koi.core.data
 import android.util.Log
 import androidx.datastore.core.DataStore
 import java.io.IOException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * 电视的存储空间满了时，DataStore 写文件会抛 [IOException]，界面的协程里没人接就会崩溃；令牌被服务器作废时
@@ -36,8 +38,11 @@ internal class MemoryFallbackDataStore<T>(private val store: DataStore<T>) : Dat
         val current = kept.value
         var updated: Kept<T>? = null
         try {
-            val saved = store.updateData { stored ->
-                transform(if (current != null) current.value else stored).also { updated = Kept(it) }
+            // 写到一半时调用的那一方取消了（离开了页面），DataStore 照样会写完：要等到结果，[kept] 才和文件一致
+            val saved = withContext(NonCancellable) {
+                store.updateData { stored ->
+                    transform(if (current != null) current.value else stored).also { updated = Kept(it) }
+                }
             }
             if (current != null) kept.value = Kept(saved)
             saved

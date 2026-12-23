@@ -33,6 +33,10 @@ internal class FfmpegVideoOutputBuffer(
     var frameHeight = 0
     var conversion = YuvColor.conversionOf(0, 0, 0, 0)
 
+    /** 已经交给上屏线程，由它归还。 */
+    @Volatile
+    var presenting = false
+
     /** 让 [data] 至少有 [size] 字节，之后 `initForYuvFrame` 直接用它。 */
     fun ensureCapacity(size: Int) {
         if ((data?.capacity() ?: 0) >= size) return
@@ -80,6 +84,9 @@ internal class FfmpegVideoDecoder(
     private val queuedInputs = ArrayDeque<DecoderInputBuffer>()
     private val availableOutputs = ArrayDeque<FfmpegVideoOutputBuffer>()
     private val queuedOutputs = ArrayDeque<FfmpegVideoOutputBuffer>()
+
+    /** 播放器取走、还没归还的帧。 */
+    private val dequeuedOutputs = mutableSetOf<FfmpegVideoOutputBuffer>()
     private var dequeuedInput: DecoderInputBuffer? = null
 
     /** 送进 FFmpeg 时被退回（要先取帧）的那一包，下次再送。 */
@@ -172,7 +179,7 @@ internal class FfmpegVideoDecoder(
 
     override fun dequeueOutputBuffer(): FfmpegVideoOutputBuffer? = lock.withLock {
         maybeThrowException()
-        queuedOutputs.removeFirstOrNull()
+        queuedOutputs.removeFirstOrNull()?.also { dequeuedOutputs += it }
     }
 
     override fun flush() {
@@ -205,11 +212,14 @@ internal class FfmpegVideoDecoder(
         }
         if (interrupted) Thread.currentThread().interrupt()
         lock.withLock {
-            // 还在播放器或上屏线程手里的，还回来时再释放
             availableOutputs.forEach { it.free() }
             queuedOutputs.forEach { it.free() }
+            // 播放器手里等着上屏的那一帧：父类释放解码器时只是不要它了，不会还回来。
+            // 已经交给上屏线程的可能还在用，等它还回来再释放
+            dequeuedOutputs.filterNot { it.presenting }.forEach { it.free() }
             availableOutputs.clear()
             queuedOutputs.clear()
+            dequeuedOutputs.clear()
         }
     }
 
@@ -217,6 +227,8 @@ internal class FfmpegVideoDecoder(
         lock.withLock {
             buffer.clear()
             buffer as FfmpegVideoOutputBuffer
+            buffer.presenting = false
+            dequeuedOutputs -= buffer
             if (released) {
                 buffer.free()
                 return

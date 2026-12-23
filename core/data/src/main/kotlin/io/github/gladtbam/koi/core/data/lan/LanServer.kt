@@ -61,8 +61,8 @@ abstract class LanServer internal constructor(
             ServerSocket(0)
         }
         serverSocket = socket
-        // 上次收到一半应用就被关掉时留下的
-        tempDir.listFiles()?.forEach { it.delete() }
+        // 上次收到一半应用就被关掉时留下的。这次运行里的不动：离开页面再打开时，上一次收完的可能还在导入
+        if (cleanedDirs.add(tempDir)) tempDir.listFiles()?.forEach { it.delete() }
         Thread({ acceptLoop(socket) }, name).apply { isDaemon = true }.start()
         Log.i(TAG, "$name 在端口 ${socket.localPort} 上启动")
     }
@@ -261,11 +261,13 @@ abstract class LanServer internal constructor(
         val lines = mutableListOf<String>()
         var total = 0
         val line = ByteArrayOutputStream()
-        // 一个字节一个字节慢慢发的连接会占着名额，别的手机就打不开页面了
-        val deadline = System.nanoTime() + REQUEST_HEADER_NANOS
+        // 一个字节一个字节慢慢发的连接会占着名额，别的手机就打不开页面了。从收到第一个字节算起：
+        // 浏览器打开网页时会多连一个备用，用户选好文件、填好表单提交时才用它
+        var startedAt = 0L
         while (true) {
             val byte = input.read()
-            if (byte < 0 || System.nanoTime() > deadline) return null
+            if (byte < 0) return null
+            if (total == 0) startedAt = System.nanoTime() else if (System.nanoTime() - startedAt > REQUEST_HEADER_NANOS) return null
             total++
             if (total > MAX_REQUEST_HEADER_BYTES) return null
             if (byte == '\n'.code) {
@@ -359,6 +361,9 @@ abstract class LanServer internal constructor(
 
     internal companion object {
         private const val TAG = "LanServer"
+
+        /** 这次运行里清理过的临时目录。 */
+        private val cleanedDirs: MutableSet<File> = ConcurrentHashMap.newKeySet()
 
         /** 好记一些的端口，被占用时随便用一个。 */
         const val PREFERRED_PORT = 8790

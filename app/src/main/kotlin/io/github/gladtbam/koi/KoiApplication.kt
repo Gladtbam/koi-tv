@@ -91,12 +91,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         RemoteControlLauncher(this, remoteControl).start(applicationScope)
         // 一起看：Koi 在前台时接收组的消息
         SyncPlayLauncher(this, syncPlay).start(applicationScope)
-        registerActivityLifecycleCallbacks(
-            AppForeground { visible ->
-                accountGate.setForeground(visible)
-                readySession.setForeground(visible)
-            },
-        )
+        registerActivityLifecycleCallbacks(AppForeground(countDream = false, accountGate::setForeground))
+        // 看到一半暂停、进了 Koi 的屏保时，手机遥控和一起看还要连着
+        registerActivityLifecycleCallbacks(AppForeground(countDream = true, readySession::setForeground))
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成

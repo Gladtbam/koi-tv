@@ -72,6 +72,7 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
             return
         }
         val h = handler ?: startThread()
+        buffer.presenting = true
         synchronized(queue) { queue.addLast(Frame(buffer, surface, releaseTimeNs)) }
         h.sendEmptyMessage(MSG_PRESENT)
     }
