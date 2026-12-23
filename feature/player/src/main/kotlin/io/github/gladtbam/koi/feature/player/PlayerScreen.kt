@@ -793,10 +793,12 @@ private fun BoxScope.PlaybackContent(
         while (true) {
             val position = player.currentPosition
             val segment = SkipSegments.active(segments, position)
-            val skipped = segment != null && scrubTarget == null && skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
+            // 还在加载、在换显示模式时不跳，等真的播起来
+            val playing = player.isPlaying
+            val skipped = playing && segment != null && scrubTarget == null && skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
                 SkipSegments.reachedByPlaying(segment, previous, position) && onAutoSkip(segment)
             activeSegment = segment.takeUnless { skipped }
-            previous = position
+            if (playing) previous = position
             delay(SEGMENT_POLL_MS)
         }
     }

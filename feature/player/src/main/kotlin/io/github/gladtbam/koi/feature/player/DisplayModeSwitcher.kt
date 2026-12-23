@@ -23,21 +23,23 @@ internal class DisplayModeSwitcher(private val activity: Activity) {
 
     private val displayManager = activity.getSystemService(DisplayManager::class.java)
 
-    /** 在主线程上调用。换的时候要等系统换好、电视出画面，最多几秒。 */
-    suspend fun switchFor(target: DisplayTarget): FrameRateSwitch {
+    /** 播放前的显示模式。每个片子都从它出发挑，不受上一个片子换成了什么影响。 */
+    private var original: DisplayModeSpec? = null
+
+    /** 换成适合 [target] 的模式；不用换、没有合适的，或者 [target] 为 null 时换回播放前的。在主线程上调用，要等电视出画面，最多几秒。 */
+    suspend fun switchFor(target: DisplayTarget?): FrameRateSwitch {
         val display = activity.window.decorView.display
             ?: displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             ?: return FrameRateSwitch.NoMatchingMode
         val current = display.mode.toSpec()
+        val original = original ?: current.also { original = it }
         val modes = display.supportedModes.map { it.toSpec() }
-        return when (val choice = RefreshRateMatcher.pick(target, current, modes)) {
-            RefreshRateChoice.AlreadyMatching -> FrameRateSwitch.AlreadyMatching
-            RefreshRateChoice.NoMatchingMode -> {
-                Log.i(TAG, "片源 $target，屏幕没有合适的模式：$modes")
-                FrameRateSwitch.NoMatchingMode
-            }
-            is RefreshRateChoice.Switch -> switchTo(display.displayId, current, choice.mode)
-        }
+        val choice = target?.let { RefreshRateMatcher.pick(it, original, modes) } ?: RefreshRateChoice.AlreadyMatching
+        val wanted = (choice as? RefreshRateChoice.Switch)?.mode ?: original
+        val result = if (wanted.id == current.id) FrameRateSwitch.AlreadyMatching else switchTo(display.displayId, current, wanted)
+        if (choice != RefreshRateChoice.NoMatchingMode) return result
+        Log.i(TAG, "片源 $target，屏幕没有合适的模式：$modes")
+        return FrameRateSwitch.NoMatchingMode
     }
 
     private suspend fun switchTo(displayId: Int, from: DisplayModeSpec, mode: DisplayModeSpec): FrameRateSwitch {

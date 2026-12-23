@@ -33,7 +33,7 @@ internal class DolbyDigitalOutput(val enabled: Boolean) {
  * 把多声道 PCM 编成 AC-3 再交给音频输出，给只支持杜比数字的功放、回音壁用：
  * 它们收不了多声道 PCM，不转的话 AAC、FLAC 的 5.1 只能混成立体声。
  *
- * 只接要编码的格式（见 [supportsFormat]），所以单独给一个 FFmpeg 音频渲染器用，排在普通的那个前面；
+ * 只接要编码的格式（见 [supportsFormat]），所以单独给一个 FFmpeg 音频渲染器、一个接 PCM 的渲染器用，都排在普通的那个前面；
  * 设备不支持 AC-3、声道数不够、不让直通（变速播放）时选轨会落到普通的那个上，照旧输出 PCM。
  *
  * [processors] 是对白增强等处理（见 [AudioEffects]）：音频输出不处理已经编码的声音，所以在编码之前做。

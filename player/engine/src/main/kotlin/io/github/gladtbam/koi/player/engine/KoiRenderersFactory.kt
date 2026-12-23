@@ -110,23 +110,27 @@ internal class KoiRenderersFactory(
     ) {
         // 不调用父类：父类只会加 Media3 的 MediaCodecAudioRenderer，再按类名反射加载扩展。
         // 这里换成 Koi 的子类，FFmpeg 由下面直接加，混淆后也不会丢。
-        // 三个渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
-        fun mediaCodecRenderer(directOnly: Boolean) = KoiMediaCodecAudioRenderer(
+        // 这些渲染器共用同一个 AudioSink：同一时间只有一个音频渲染器在工作
+        fun mediaCodecRenderer(directOnly: Boolean, sink: AudioSink = audioSink) = KoiMediaCodecAudioRenderer(
             context,
             getCodecAdapterFactory(),
             mediaCodecSelector,
             enableDecoderFallback,
             eventHandler,
             eventListener,
-            audioSink,
+            sink,
             directOnly,
             passthroughAllowed,
         )
-        out += mediaCodecRenderer(directOnly = true)
-        if (dolbyDigital.enabled) {
-            val encodingSink = DolbyDigitalAudioSink(audioSink, dolbyDigital, passthroughAllowed, effects.dolbyDigital.processors)
-            out += FfmpegAudioRenderer(eventHandler, eventListener, encodingSink)
+        val encodingSink = if (dolbyDigital.enabled) {
+            DolbyDigitalAudioSink(audioSink, dolbyDigital, passthroughAllowed, effects.dolbyDigital.processors)
+        } else {
+            null
         }
+        // 片子里就是多声道 PCM 的不用解码，也要编成 AC-3：排在最前面，不然下面那个会直接把 PCM 接走
+        encodingSink?.let { out += mediaCodecRenderer(directOnly = true, sink = it) }
+        out += mediaCodecRenderer(directOnly = true)
+        encodingSink?.let { out += FfmpegAudioRenderer(eventHandler, eventListener, it) }
         out += FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
         out += mediaCodecRenderer(directOnly = false)
     }

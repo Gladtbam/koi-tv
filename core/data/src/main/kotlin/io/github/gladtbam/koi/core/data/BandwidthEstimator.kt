@@ -46,12 +46,17 @@ class BandwidthEstimator internal constructor(
 
     /** 到 [session] 的服务器的网速，每秒比特；量不出来时为 null。 */
     suspend fun estimate(session: Session): Long? = mutex.withLock {
-        val key = session.server.baseUrl
-        measurements[key]?.takeIf { now() - it.atMillis < CACHE_MS }?.let { return@withLock it.bitsPerSecond }
+        valid(session)?.let { return@withLock it }
         val measured = measure(session) ?: return@withLock null
-        measurements[key] = Measurement(measured, now())
+        measurements[session.server.baseUrl] = Measurement(measured, now())
         measured
     }
+
+    /** 有效期内量过的网速；没量过时为 null，不去量。 */
+    suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
+
+    private fun valid(session: Session): Long? =
+        measurements[session.server.baseUrl]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond
 
     private suspend fun measure(session: Session): Long? {
         val progress = try {

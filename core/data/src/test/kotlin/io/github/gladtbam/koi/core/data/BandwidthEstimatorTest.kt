@@ -140,6 +140,18 @@ class BandwidthEstimatorTest {
     }
 
     @Test
+    fun 只要量过的时不去量() = runTest {
+        val network = FakeNetwork(1_000_000)
+        val estimator = estimator(network)
+        assertNull(estimator.recent(session()))
+        estimator.estimate(session())
+        assertEquals(1_000_000L, estimator.recent(session()))
+        clock += BandwidthEstimator.CACHE_MS
+        assertNull(estimator.recent(session()))
+        assertEquals(1, network.requested.size)
+    }
+
+    @Test
     fun 有效期内用上次的结果_每台服务器分开量() = runTest {
         val network = FakeNetwork(1_000_000)
         val estimator = estimator(network)

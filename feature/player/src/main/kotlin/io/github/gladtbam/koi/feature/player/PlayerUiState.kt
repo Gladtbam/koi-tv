@@ -169,10 +169,10 @@ sealed interface FrameRateSwitch {
 }
 
 /**
- * 开始播放前请播放页按 [target] 换屏幕的显示模式。播放页换好（或判断不用换、换不了）后调用 [complete]。
+ * 开始播放前请播放页按 [target] 换屏幕的显示模式，为 null 时换回播放前的。播放页换好（或判断不用换、换不了）后调用 [complete]。
  * 每次请求是一个新对象，连着两集帧率一样也会再收到。
  */
-class DisplayModeRequest internal constructor(internal val target: DisplayTarget) {
+class DisplayModeRequest internal constructor(internal val target: DisplayTarget?) {
     internal val result = CompletableDeferred<FrameRateSwitch>()
 
     fun complete(result: FrameRateSwitch) {
