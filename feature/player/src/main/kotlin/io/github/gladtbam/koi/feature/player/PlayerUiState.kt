@@ -40,6 +40,8 @@ sealed interface PlayerUiState {
         /** 简介；单集是这一集的。 */
         val overview: String? = null,
         val isPlaying: Boolean = false,
+        /** 没暂停：正在播放，或者在缓冲、缓冲好了就播。播放按钮按它显示，按下去做的也是这个。 */
+        val wantsToPlay: Boolean = false,
         val isBuffering: Boolean = true,
         val audioOptions: List<AudioOption> = emptyList(),
         val subtitleOptions: List<SubtitleOption> = emptyList(),

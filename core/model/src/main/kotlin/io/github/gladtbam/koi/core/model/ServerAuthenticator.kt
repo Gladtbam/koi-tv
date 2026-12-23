@@ -108,6 +108,10 @@ enum class ServerError {
     NOT_SAVED,
 
     UNKNOWN,
+    ;
+
+    /** 多半是一时的问题（网络断了、服务器忙或者正在重启），过一会儿再请求可能就好了。 */
+    val isTemporary: Boolean get() = this == UNREACHABLE || this == NOT_A_SERVER || this == UNKNOWN
 }
 
 /** 快速连接的进度。 */

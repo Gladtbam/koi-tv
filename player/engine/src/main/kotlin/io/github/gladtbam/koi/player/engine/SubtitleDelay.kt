@@ -1,12 +1,18 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.util.Log
+import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.Timeline
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ForwardingRenderer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.RendererConfiguration
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SampleStream
+import androidx.media3.exoplayer.text.TextRenderer
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -48,7 +54,7 @@ internal class SubtitleDelay {
  * 字幕提前出现要读到更后面的字幕，超出已缓冲的部分时要等缓冲到了才显示，所以提前的量不宜太大。
  */
 internal class DelayedTextRenderer(
-    renderer: Renderer,
+    private val renderer: Renderer,
     private val delay: SubtitleDelay,
     /** 不为 null 时对选轨报这个轨道类型，见 [KoiTrackSelector]。 */
     private val trackType: Int? = null,
@@ -71,9 +77,71 @@ internal class DelayedTextRenderer(
 
     override fun getCapabilities(): RendererCapabilities = capabilities ?: super.getCapabilities()
 
+    /** 第二条字幕读不出来或者解析出错了，这次播放就不显示它。 */
+    private var failed = false
+
+    private var timeline = Timeline.EMPTY
+    private var periodId: MediaSource.MediaPeriodId? = null
+    private var offsetUs = 0L
+
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
-        super.render(positionUs - delay.delayUs, elapsedRealtimeUs)
+        updateStreamEnd()
+        unlessFailed { super.render(positionUs - delay.delayUs, elapsedRealtimeUs) }
     }
+
+    /**
+     * 字幕出错时 Media3 只关掉字幕、视频照播，但它按轨道类型认字幕，不认得第二条的类型，会让整个视频停下。
+     * 所以第二条的错误在这里接住，之后当作已经放完；第一条照旧交给 Media3。
+     */
+    private inline fun unlessFailed(block: () -> Unit) {
+        if (failed) return
+        try {
+            block()
+        } catch (e: ExoPlaybackException) {
+            fail(e)
+        } catch (e: IOException) {
+            fail(e)
+        }
+    }
+
+    private fun fail(e: Exception) {
+        if (trackType == null) throw e
+        Log.w(TAG, "Second subtitle disabled", e)
+        failed = true
+    }
+
+    override fun maybeThrowStreamError() = unlessFailed { super.maybeThrowStreamError() }
+
+    override fun isReady(): Boolean = failed || super.isReady()
+
+    override fun isEnded(): Boolean = failed || super.isEnded()
+
+    override fun hasReadStreamToEnd(): Boolean = failed || super.hasReadStreamToEnd()
+
+    override fun setTimeline(timeline: Timeline) {
+        this.timeline = timeline
+        super.setTimeline(timeline)
+    }
+
+    override fun setCurrentStreamFinal() {
+        super.setCurrentStreamFinal()
+        updateStreamEnd()
+    }
+
+    /**
+     * 告诉字幕渲染器片子到哪里结束，之后的字幕不再等。Media3 只对 TextRenderer 这个类直接设，包了一层它认不出来：
+     * 最后一句字幕的时间超出片长、或者字幕延后时，片子要等字幕放完才算播完，下一集也跟着晚开始。
+     * 字幕延迟播放中会改，渲染时每次都重新设。
+     */
+    private fun updateStreamEnd() {
+        if (renderer !is TextRenderer || !renderer.isCurrentStreamFinal) return
+        val index = periodId?.let { timeline.getIndexOfPeriod(it.periodUid) } ?: return
+        if (index == C.INDEX_UNSET) return
+        val durationUs = timeline.getPeriod(index, period).durationUs
+        if (durationUs != C.TIME_UNSET) renderer.setFinalStreamEndPositionUs(offsetUs + durationUs - delay.delayUs)
+    }
+
+    private val period = Timeline.Period()
 
     override fun resetPosition(positionUs: Long, sampleStreamIsResetToKeyFrame: Boolean) {
         super.resetPosition(positionUs - delay.delayUs, sampleStreamIsResetToKeyFrame)
@@ -91,6 +159,9 @@ internal class DelayedTextRenderer(
         offsetUs: Long,
         mediaPeriodId: MediaSource.MediaPeriodId,
     ) {
+        failed = false
+        periodId = mediaPeriodId
+        this.offsetUs = offsetUs
         super.enable(
             configuration,
             formats,
@@ -104,7 +175,20 @@ internal class DelayedTextRenderer(
         )
     }
 
+    override fun replaceStream(
+        formats: Array<out Format>,
+        stream: SampleStream,
+        startPositionUs: Long,
+        offsetUs: Long,
+        mediaPeriodId: MediaSource.MediaPeriodId,
+    ) {
+        periodId = mediaPeriodId
+        this.offsetUs = offsetUs
+        super.replaceStream(formats, stream, startPositionUs, offsetUs, mediaPeriodId)
+    }
+
     private companion object {
+        const val TAG = "KoiSubtitles"
         const val SECONDARY_NAME = "KoiSecondaryTextRenderer"
     }
 }

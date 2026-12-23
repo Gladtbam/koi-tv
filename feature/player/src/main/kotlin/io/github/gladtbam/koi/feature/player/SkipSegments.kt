@@ -12,9 +12,15 @@ internal object SkipSegments {
     /** 进入片段后、离结束不到这么久时不再提示跳过，跳了也没意义。 */
     const val MIN_REMAINING_MS = 1_000L
 
-    /** 服务器给了片段就用服务器的；没有时从章节名推断。 */
+    /**
+     * 服务器给了片段就用服务器的；没有时从章节名推断。
+     * 一直标到片尾的片头和前情回顾是标错了，跳过就等于整集看完、接着播下一集，所以不要。
+     */
     fun resolve(serverSegments: List<MediaSegment>, chapters: List<Chapter>, durationMillis: Long?): List<MediaSegment> =
-        serverSegments.ifEmpty { fromChapters(chapters, durationMillis) }
+        serverSegments.ifEmpty { fromChapters(chapters, durationMillis) }.filterNot {
+            (it.type == SegmentType.INTRO || it.type == SegmentType.RECAP) &&
+                durationMillis != null && it.endMillis > durationMillis - TO_END_TOLERANCE_MS
+        }
 
     /**
      * 从章节名推断片段。只认明确的片头曲、片尾曲、预告和回顾的名字；“Intro”“アバン”“Prologue”
@@ -85,6 +91,9 @@ internal object SkipSegments {
     /** 两个片段隔得比这还近就算连着。 */
     private const val ADJACENT_MS = 2_000L
     private const val MINUTE_MS = 60_000L
+
+    /** 离片尾这么近就算标到了片尾。 */
+    private const val TO_END_TOLERANCE_MS = 10_000L
     private const val MIN_LENGTH_MS = 5_000L
     private val TRAILING_NUMBER = Regex("""[\s._#-]*\d+$""")
     private val INTRO_NAMES = setOf(

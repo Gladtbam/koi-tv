@@ -337,7 +337,7 @@ class KoiPlayerFactory(
                     assHandler.onMediaItemTransition(mediaItem, reason)
 
                 override fun onTracksChanged(tracks: Tracks) =
-                    assHandler.onTracksChanged(trackSelector.withoutSecondary(tracks, player.trackSelectionParameters))
+                    assHandler.select(trackSelector.withoutSecondary(tracks, player.trackSelectionParameters), assParserFactory)
 
                 override fun onSurfaceSizeChanged(width: Int, height: Int) = assHandler.onSurfaceSizeChanged(width, height)
 
@@ -380,6 +380,24 @@ class KoiPlayerFactory(
             displayHdr = displayHdr,
             reconnecting = networkRecovery.reconnecting,
         )
+    }
+
+    /** 让 libass-android 换成 [tracks] 里选中的字幕。 */
+    private fun AssHandler.select(tracks: Tracks, assTracks: KoiAssSubtitleParserFactory) {
+        // 它在这里遍历轨道表，读字幕的线程正好往里加时会抛异常；加一条只是一瞬间，再来一次就好
+        for (attempt in 1..SELECT_ATTEMPTS) {
+            try {
+                onTracksChanged(tracks)
+                break
+            } catch (e: ConcurrentModificationException) {
+                if (attempt == SELECT_ATTEMPTS) throw e
+            }
+        }
+        // 和它的选法一致：第一组选中的 ASS 字幕
+        val selected = tracks.groups.firstOrNull { group ->
+            group.isSelected && (0 until group.length).any { group.getTrackFormat(it).isAss }
+        }
+        assTracks.select(selected?.getTrackFormat(0)?.id)
     }
 
     /** [headers] 是登录请求头，只发给 [serverUrl] 这台服务器。 */
@@ -428,6 +446,7 @@ class KoiPlayerFactory(
         const val PRELOAD_SECONDS = 4
         const val PRELOAD_HEADER_BYTES = 1L * MIB
         const val USER_AGENT_NAME = "Koi"
+        const val SELECT_ATTEMPTS = 5
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 30_000
         const val SUBTITLE_READ_TIMEOUT_MS = 120_000

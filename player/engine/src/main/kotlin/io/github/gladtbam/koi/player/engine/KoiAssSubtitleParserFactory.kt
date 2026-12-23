@@ -28,18 +28,40 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
     /** 按建轨道时的格式 ID 记下。 */
     private val tracks = ConcurrentHashMap<String, AssTrack>()
 
+    /** 建轨道和 [select] 在不同的线程上，选中的那条刚好这时读到也要能显示。 */
+    private val selectionLock = Any()
+    private var selectedId: String? = null
+
     override fun supportsFormat(format: Format): Boolean = defaults.supportsFormat(format)
 
     override fun getCueReplacementBehavior(format: Format): Int = defaults.getCueReplacementBehavior(format)
 
     override fun create(format: Format): SubtitleParser {
         if (format.sampleMimeType != MimeTypes.TEXT_SSA) return defaults.create(format)
-        val track = assHandler.createTrack(format)
-        format.id?.let { tracks[it] = track }
+        // 几条外挂字幕会同时在不同的线程上读，而 libass-android 记轨道的表不能同时改
+        val track = synchronized(assHandler) { assHandler.createTrack(format) }
+        format.id?.let { id ->
+            synchronized(selectionLock) {
+                tracks[id] = track
+                if (id == selectedId) assHandler.render?.setTrack(track)
+            }
+        }
         return if (MimeTypes.VIDEO_MATROSKA.contentEquals(format.containerMimeType)) {
             AssNoOpSubtitleParser()
         } else {
             AssFullSubtitleParser(assHandler, track)
+        }
+    }
+
+    /**
+     * 选中了 ID 为 [formatId] 的 ASS 字幕，没选 ASS 时为 null。外挂字幕这时才开始读，读到之前 libass-android
+     * 会一直画原来那条，所以先什么也不画。
+     */
+    fun select(formatId: String?) {
+        val id = formatId?.substringAfter(':')
+        synchronized(selectionLock) {
+            selectedId = id
+            if (id != null) assHandler.render?.setTrack(tracks[id])
         }
     }
 
@@ -52,3 +74,6 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
         return tracks[id]
     }
 }
+
+/** 是不是 ASS 字幕。Media3 解析过的字幕，原来的格式写在 codecs 里。 */
+internal val Format.isAss: Boolean get() = sampleMimeType == MimeTypes.TEXT_SSA || codecs == MimeTypes.TEXT_SSA

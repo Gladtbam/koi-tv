@@ -146,9 +146,15 @@ internal class GroupFollower(
         bufferingJob?.cancel()
         lastCommand = null
         reportedBuffering = false
+        val wasFollowing = following
         item = groupItem
         awaitingReady = groupItem != null
-        if (groupItem != null) syncPlay.setIgnoreWait(false)
+        if (groupItem != null) {
+            syncPlay.setIgnoreWait(false)
+        } else if (wasFollowing) {
+            // 自己去看别的了（比如手机单独投来一个片子），组不用再等这台设备
+            syncPlay.setIgnoreWait(true)
+        }
         return groupItem != null
     }
 

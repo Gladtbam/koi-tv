@@ -87,10 +87,9 @@ class KoiPlayback internal constructor(
     fun selectSecondarySubtitle(track: PlayerTrack?) {
         val group = track?.let { player.currentTracks.groups.getOrNull(it.groupIndex) }
         val format = group?.getTrackFormat(0)
-        val isAss = format != null && (format.sampleMimeType == MimeTypes.TEXT_SSA || format.codecs == MimeTypes.TEXT_SSA)
         // ASS 也交给第二个字幕渲染器：外挂的 ASS 要有渲染器选中才会下载，下载后交给 libass，渲染器本身不出字幕
         trackSelector.setSecondaryTextGroup(group?.mediaTrackGroup)
-        secondary.select(active = group != null, assFormatId = if (isAss) format?.id else null)
+        secondary.select(active = group != null, assFormatId = format?.takeIf { it.isAss }?.id)
     }
 
     /** 第二条字幕放在哪，见 [SecondarySubtitlePosition]。在主线程上设置。 */

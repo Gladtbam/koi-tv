@@ -77,6 +77,9 @@ internal class AssOverlayRenderer(
 
     private val released = CountDownLatch(1)
 
+    /** 出错后重建过几次。 */
+    private var glRestarts = 0
+
     override fun start() {
         super.start()
         // looper 准备好之前，播放线程来的请求会被忽略
@@ -134,9 +137,23 @@ internal class AssOverlayRenderer(
             }
         } catch (e: GlUtil.GlException) {
             Log.e(TAG, "Subtitle rendering failed", e)
-            releaseInternal()
+            restartGl()
         }
         return true
+    }
+
+    /**
+     * GL 出错（弱设备上显存一时不够、驱动丢了上下文）时全部重建再画，不然直到离开播放页都没有字幕。
+     * 一直出错就不再试，也不影响视频。
+     */
+    private fun restartGl() {
+        val h = handler
+        if (h == null || ++glRestarts > MAX_GL_RESTARTS) {
+            releaseInternal()
+            return
+        }
+        releaseGl()
+        h.sendEmptyMessageDelayed(MSG_INIT, GL_RESTART_DELAY_MS)
     }
 
     private fun init() {
@@ -175,6 +192,8 @@ internal class AssOverlayRenderer(
                 handler?.let { if (!it.hasMessages(MSG_FRAME_READY)) it.sendEmptyMessage(MSG_FRAME_READY) }
             },
         ).also { it.start() }
+        // 出错后重建的：尺寸早就知道了，马上补画现在这一帧
+        if (width > 0 && height > 0) applySize()
     }
 
     private fun createEglSurface() {
@@ -198,9 +217,12 @@ internal class AssOverlayRenderer(
     }
 
     private fun onResize(width: Int, height: Int) {
-        if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
         this.width = width
         this.height = height
+        if (eglDisplay != EGL14.EGL_NO_DISPLAY) applySize()
+    }
+
+    private fun applySize() {
         matchBufferSize()
         GLES20.glViewport(0, 0, width, height)
         // 缓冲区换过，原来的内容作废；libass 按新尺寸重新排版
@@ -318,6 +340,13 @@ internal class AssOverlayRenderer(
     private fun releaseInternal() {
         handler = null
         pending.set(null)
+        releaseGl()
+        if (logStats) stats.log(TAG, null)
+        quit()
+        released.countDown()
+    }
+
+    private fun releaseGl() {
         waiting = null
         // 先停预渲染线程，它释放自己手上的纹理
         prerenderer?.shutdown(PRERENDER_JOIN_TIMEOUT_MS)
@@ -339,9 +368,6 @@ internal class AssOverlayRenderer(
                 eglSurface = EGL14.EGL_NO_SURFACE
             }
         }
-        if (logStats) stats.log(TAG, null)
-        quit()
-        released.countDown()
     }
 
     private fun uploadStaticBuffer(buffer: Int, data: FloatArray) {
@@ -357,6 +383,8 @@ internal class AssOverlayRenderer(
 
     private companion object {
         const val TAG = "KoiAssOverlay"
+        const val MAX_GL_RESTARTS = 3
+        const val GL_RESTART_DELAY_MS = 500L
         const val MSG_INIT = 1
         const val MSG_DRAW = 2
         const val MSG_RESIZE = 3

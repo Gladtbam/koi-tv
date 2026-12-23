@@ -148,4 +148,16 @@ class SkipSegmentsTest {
         assertEquals(SkipMode.NEVER, preferences.modeOf(SegmentType.OUTRO))
         assertEquals(SkipMode.ASK, preferences.modeOf(SegmentType.COMMERCIAL))
     }
+
+    @Test
+    fun `标到片尾的片头不提示跳过，片尾照常`() {
+        val runTime = 1_400_000L
+        val server = listOf(
+            MediaSegment(SegmentType.INTRO, 100_000, 1_395_000),
+            MediaSegment(SegmentType.RECAP, 0, runTime),
+            MediaSegment(SegmentType.OUTRO, 1_300_000, runTime),
+        )
+        assertEquals(listOf(SegmentType.OUTRO), SkipSegments.resolve(server, emptyList(), runTime).map { it.type })
+        assertEquals(3, SkipSegments.resolve(server, emptyList(), durationMillis = null).size)
+    }
 }

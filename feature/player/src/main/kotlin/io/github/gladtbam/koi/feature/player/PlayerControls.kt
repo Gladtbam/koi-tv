@@ -350,8 +350,8 @@ internal fun PlayerControls(
                                 number = seekSeconds.back,
                             )
                             OsdButton(
-                                icon = if (state.isPlaying) KoiIcons.Pause else KoiIcons.PlayArrow,
-                                label = stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
+                                icon = if (state.wantsToPlay) KoiIcons.Pause else KoiIcons.PlayArrow,
+                                label = stringResource(if (state.wantsToPlay) R.string.player_pause else R.string.player_play),
                                 onClick = onTogglePlay,
                                 size = PLAY_BUTTON_SIZE,
                                 modifier = Modifier.focusRequester(playFocus),

@@ -68,13 +68,14 @@ internal class DeviceDecoderSupport(
     /**
      * 播放 [format] 时要不要用 FFmpeg 软解，而不是设备的解码器。Media3 选轨时用，和 [canDecodeVideo] 的规则一致。
      *
+     * 码流标的 level 高过解码器报告的不算解不了：Media3 照样会用它，多半也能解，判断能不能直接播放时也不看 level。
      * HEVC 只看设备的硬解：分辨率和位深它能解，就算码流标的 level 高过它报告的也用硬解。安卓自带的纯软件解码器不算，
      * 它跟不上时 Koi 发现不了，没法改由服务器转码。
      */
     fun needsSoftware(context: Context, format: Format): Boolean {
         val mimeType = format.sampleMimeType ?: return false
         val decoders = decoders(mimeType)
-        if (mimeType != MimeTypes.VIDEO_H265) return decoders.none { it.isFormatSupported(context, format) }
+        if (mimeType != MimeTypes.VIDEO_H265) return decoders.none { it.isFormatSupported(context, format) || it.canDecodeIgnoringLevel(context, format) }
         if (ColorInfo.isTransferHdr(format.colorInfo)) return false
         val frameRate = format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
         if (!ffmpegCanDecode(mimeType, interlaced = false, format.width, format.height, frameRate, FfmpegVideoRenderer::supportsMimeType)) return false
@@ -179,6 +180,10 @@ internal class DeviceDecoderSupport(
         }
         return supportsSize(width, height, frameRate)
     }
+
+    private fun MediaCodecInfo.canDecodeIgnoringLevel(context: Context, format: Format): Boolean =
+        isFormatFunctionallySupported(context, format) &&
+            supportsSize(format.width, format.height, format.frameRate.toDouble().takeIf { it > 0 } ?: DEFAULT_FRAME_RATE)
 
     private fun MediaCodecInfo.supportsSize(width: Int, height: Int, frameRate: Double): Boolean =
         width <= 0 || height <= 0 || isVideoSizeAndRateSupported(width, height, frameRate)
