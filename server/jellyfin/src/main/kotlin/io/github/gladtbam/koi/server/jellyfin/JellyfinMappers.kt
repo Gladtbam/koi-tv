@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
@@ -44,6 +45,7 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PersonKind
 import org.jellyfin.sdk.model.api.RemoteSubtitleInfo
 import org.jellyfin.sdk.model.api.TrickplayInfoDto
+import org.jellyfin.sdk.model.api.UserDto
 import org.jellyfin.sdk.model.api.UserPolicy
 import org.jellyfin.sdk.model.api.VideoRangeType
 
@@ -367,6 +369,11 @@ internal fun imageUrl(baseUrl: String, itemId: UUID, type: ImageType, tag: Strin
 }
 
 /** 没有 Policy 的服务器（不该出现）当作都允许，真不允许时服务器会拒绝。 */
+internal fun UserDto.toAccountInfo(): AccountInfo = AccountInfo(
+    permissions = policy.toPlaybackPermissions(),
+    avatarPath = primaryImageTag?.let { "/UserImage?userId=$id&tag=$it" },
+)
+
 internal fun UserPolicy?.toPlaybackPermissions(): PlaybackPermissions = this?.let {
     PlaybackPermissions(
         remux = it.enablePlaybackRemuxing,

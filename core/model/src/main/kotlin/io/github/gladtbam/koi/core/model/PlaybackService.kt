@@ -23,11 +23,8 @@ interface PlaybackService {
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource>
 
-    /**
-     * 账号让服务器转封装、转码视频、转码音频的权限（管理员在用户设置里勾的那几项）。
-     * 怎么用这三项判断见 [allowsServerStream]。
-     */
-    suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions>
+    /** 当前账号的权限和头像。 */
+    suspend fun account(session: Session): ServerResult<AccountInfo>
 
     /**
      * 服务器的后备字体：管理员在服务器上指定的字体文件夹，客户端下载后给字幕用。

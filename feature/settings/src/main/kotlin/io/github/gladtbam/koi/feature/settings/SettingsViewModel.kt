@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -47,6 +48,7 @@ data class AccountItem(
     val serverAddress: String,
     val serverType: ServerType,
     val serverVersion: String,
+    val avatar: ItemImage?,
     val isActive: Boolean,
     /** 设了 PIN，换过去要输入。 */
     val locked: Boolean = false,
@@ -140,6 +142,7 @@ class SettingsViewModel @Inject constructor(
                     serverAddress = session.server.baseUrl,
                     serverType = session.server.type,
                     serverVersion = session.server.version,
+                    avatar = session.avatar,
                     isActive = session.key == active?.key,
                     locked = session.key in lock.locked,
                 )

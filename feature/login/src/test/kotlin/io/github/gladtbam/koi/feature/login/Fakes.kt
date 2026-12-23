@@ -7,7 +7,6 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DiscoveredServer
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
@@ -83,7 +82,7 @@ class FakeSessionRepository : SessionRepository {
 
     override suspend fun switchTo(key: String) = error("测试里用不到")
 
-    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
+    override suspend fun update(key: String, transform: (Session) -> Session) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }

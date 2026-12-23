@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.Session
 import java.security.MessageDigest
@@ -38,6 +37,7 @@ internal class DataStoreSessionRepository(
             val previous = stored.sessions.firstOrNull { it.key == session.key }
             val saved = session.copy(
                 permissions = session.permissions ?: previous?.permissions,
+                avatarPath = session.avatarPath ?: previous?.avatarPath,
                 server = session.server.withKnownAddresses(stored.sessions),
             )
             stored.copy(
@@ -51,13 +51,10 @@ internal class DataStoreSessionRepository(
         }
     }
 
-    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) {
+    override suspend fun update(key: String, transform: (Session) -> Session) {
+        // 没有变化时 DataStore 不会重写文件
         dataStore.updateData { stored ->
-            if (stored.sessions.none { it.key == key && it.permissions != permissions }) {
-                stored
-            } else {
-                stored.copy(sessions = stored.sessions.map { if (it.key == key) it.copy(permissions = permissions) else it })
-            }
+            stored.copy(sessions = stored.sessions.map { if (it.key == key) transform(it) else it })
         }
     }
 

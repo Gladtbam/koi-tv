@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.data
 
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.flow.Flow
 
@@ -15,12 +14,12 @@ interface SessionRepository {
 
     /**
      * 保存会话并设为当前会话。同一服务器上同一用户的旧会话会被替换；
-     * 新会话还不知道转码权限时沿用旧会话记下的。
+     * 新会话还不知道转码权限和头像时沿用旧会话记下的。
      */
     suspend fun setActive(session: Session)
 
-    /** 记下会话 [key] 的账号的转封装、转码权限，不改当前会话；没有这个会话时什么也不做。 */
-    suspend fun setPermissions(key: String, permissions: PlaybackPermissions)
+    /** 修改会话 [key] 里记下的账号信息，不改当前会话；没有这个会话时什么也不做。 */
+    suspend fun update(key: String, transform: (Session) -> Session)
 
     /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
     suspend fun switchTo(key: String)

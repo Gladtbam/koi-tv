@@ -1,11 +1,11 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -103,10 +103,9 @@ internal class JellyfinPlaybackService @Inject constructor(
             ServerResult.Success(Unit)
         }
 
-    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> =
-        clients.call(session, TAG) { api ->
-            ServerResult.Success(api.userApi.getCurrentUser().content.policy.toPlaybackPermissions())
-        }
+    override suspend fun account(session: Session): ServerResult<AccountInfo> = clients.call(session, TAG) { api ->
+        ServerResult.Success(api.userApi.getCurrentUser().content.toAccountInfo())
+    }
 
     override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> =
         clients.call(session, TAG) { api ->

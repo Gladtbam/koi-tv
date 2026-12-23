@@ -21,7 +21,6 @@ import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -88,7 +87,7 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
         state.value = list.filterNot { it.key == active } to null
     }
 
-    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
+    override suspend fun update(key: String, transform: (Session) -> Session) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) {
         val (list, active) = state.value

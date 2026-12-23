@@ -1,11 +1,11 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlayMethod
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -172,9 +172,15 @@ internal class EmbyPlaybackService @Inject constructor(
         if (e.status == HTTP_FORBIDDEN) ServerResult.Failure(ServerError.NOT_ALLOWED) else throw e
     }
 
-    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = callEmby(TAG) {
-        val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}", session.accessToken)
-        ServerResult.Success(EmbyJson.decodeFromString<UserDto>(body).policy.toPlaybackPermissions())
+    override suspend fun account(session: Session): ServerResult<AccountInfo> = callEmby(TAG) {
+        val path = "/Users/${encode(session.userId)}"
+        val user = EmbyJson.decodeFromString<UserDto>(http.get(session.server.baseUrl, path, session.accessToken))
+        ServerResult.Success(
+            AccountInfo(
+                permissions = user.policy.toPlaybackPermissions(),
+                avatarPath = user.primaryImageTag?.let { "$path/Images/Primary?tag=${encode(it)}" },
+            ),
+        )
     }
 
     /** Emby 没有后备字体。 */

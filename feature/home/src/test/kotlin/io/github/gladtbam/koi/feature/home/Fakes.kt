@@ -18,7 +18,6 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PersonDetail
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
@@ -205,7 +204,7 @@ class FakeSessionRepository(initial: Session? = testSession) : SessionRepository
 
     override suspend fun switchTo(key: String) = error("测试里用不到")
 
-    override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("测试里用不到")
+    override suspend fun update(key: String, transform: (Session) -> Session) = error("测试里用不到")
 
     override suspend fun remove(key: String, next: String?) = error("测试里用不到")
 }

@@ -24,7 +24,6 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     Folder(R.drawable.ic_folder, R.drawable.ic_folder_filled),
     Group(R.drawable.ic_group, R.drawable.ic_group_filled),
     Settings(R.drawable.ic_settings, R.drawable.ic_settings_filled),
-    Account(R.drawable.ic_account_circle, R.drawable.ic_account_circle_filled),
     Mic(R.drawable.ic_mic, R.drawable.ic_mic_filled),
     PlayArrow(R.drawable.ic_play_arrow, R.drawable.ic_play_arrow_filled),
     Pause(R.drawable.ic_pause, R.drawable.ic_pause_filled),

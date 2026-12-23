@@ -4,6 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -19,7 +20,6 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PersonDetail
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -253,8 +253,7 @@ internal class RoutingPlaybackService @Inject constructor(
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource> = of(session).transcodeSource(session, itemId, version, request)
 
-    override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> =
-        of(session).playbackPermissions(session)
+    override suspend fun account(session: Session): ServerResult<AccountInfo> = of(session).account(session)
 
     override suspend fun fallbackFonts(session: Session): ServerResult<List<RemoteFont>> = of(session).fallbackFonts(session)
 

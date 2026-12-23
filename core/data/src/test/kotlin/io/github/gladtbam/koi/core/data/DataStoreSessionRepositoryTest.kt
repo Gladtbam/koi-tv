@@ -156,12 +156,12 @@ class DataStoreSessionRepositoryTest {
         repository.setActive(other)
         repository.setActive(session)
 
-        repository.setPermissions(other.key, PlaybackPermissions.NONE)
+        repository.update(other.key) { it.copy(permissions = PlaybackPermissions.NONE) }
         assertEquals(session, repository.activeSession.first())
         assertEquals(listOf(other.copy(permissions = PlaybackPermissions.NONE), session), repository.sessions.first())
 
         // 没有这个账号时什么也不做
-        repository.setPermissions("server-1/没有这个人", PlaybackPermissions.ALL)
+        repository.update("server-1/没有这个人") { it.copy(permissions = PlaybackPermissions.ALL) }
         assertEquals(listOf(other.copy(permissions = PlaybackPermissions.NONE), session), repository.sessions.first())
     }
 
@@ -169,7 +169,7 @@ class DataStoreSessionRepositoryTest {
     fun `重新登录同一账号时沿用记下的转码权限，直到读到新的`() = runTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
-        repository.setPermissions(session.key, PlaybackPermissions.NONE)
+        repository.update(session.key) { it.copy(permissions = PlaybackPermissions.NONE) }
 
         val renewed = session.copy(accessToken = "token-2")
         repository.setActive(renewed)

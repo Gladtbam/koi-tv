@@ -3,9 +3,9 @@ package io.github.gladtbam.koi.core.data.fonts
 import io.github.gladtbam.koi.core.data.FakeAddresses
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -53,7 +53,7 @@ class FallbackFontsTest {
         override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource = error("没用到")
         override suspend fun transcodeSource(session: Session, itemId: String, version: MediaVersion, request: TranscodeRequest) =
             error("没用到")
-        override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> = error("没用到")
+        override suspend fun account(session: Session): ServerResult<AccountInfo> = error("没用到")
         override suspend fun stopTranscode(session: Session, playSessionId: String): ServerResult<Unit> = error("没用到")
         override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> = error("没用到")
         override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> = error("没用到")
@@ -83,7 +83,7 @@ class FallbackFontsTest {
         override suspend fun setActive(session: Session) = Unit
         override suspend fun switchTo(key: String) = Unit
         override suspend fun expire(key: String) = Unit
-        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = Unit
+        override suspend fun update(key: String, transform: (Session) -> Session) = Unit
 
         override suspend fun remove(key: String, next: String?) = Unit
     }

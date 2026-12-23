@@ -25,6 +25,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -128,7 +129,7 @@ private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modi
         selected = account.isActive,
         onClick = onClick,
         modifier = modifier,
-        leadingContent = { KoiIcon(icon = KoiIcons.Account, contentDescription = null, filled = account.isActive) },
+        leadingContent = { AccountAvatar(userName = account.userName, image = account.avatar, size = 32.dp) },
         headlineContent = { Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(

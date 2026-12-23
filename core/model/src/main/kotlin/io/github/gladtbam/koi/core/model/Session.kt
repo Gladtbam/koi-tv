@@ -14,9 +14,13 @@ data class Session(
      * null 表示还没读到（刚登录、旧版本保存的会话、读的时候服务器出错），当作都允许。
      */
     val permissions: PlaybackPermissions? = null,
+    /** 账号在服务器上设的头像，从服务器地址后面写起；没设或者还没读到时为 null。和 [permissions] 一起读。 */
+    val avatarPath: String? = null,
 ) {
     /** 同一台服务器上的同一个用户只保留一个会话。 */
     val key: String get() = "${server.id}/$userId"
+
+    val avatar: ItemImage? get() = avatarPath?.let { ItemImage(server.baseUrl.trimEnd('/') + it, blurHash = null) }
 
     // 令牌等同于密码，不能出现在日志和崩溃报告里
     override fun toString(): String =

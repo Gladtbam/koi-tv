@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerError
@@ -32,11 +33,11 @@ class TranscodePermissionTest {
     private val xiaohong = Session(server, userId = "user-2", userName = "小红", accessToken = "token-2")
 
     /** 只实现读转码权限；记下每次读用的令牌。 */
-    private class Service(private val answer: (Session) -> ServerResult<PlaybackPermissions>) :
+    private class Service(private val answer: (Session) -> ServerResult<AccountInfo>) :
         PlaybackService by unused() {
         val asked = MutableStateFlow(emptyList<String>())
 
-        override suspend fun playbackPermissions(session: Session): ServerResult<PlaybackPermissions> {
+        override suspend fun account(session: Session): ServerResult<AccountInfo> {
             asked.update { it + session.accessToken }
             return answer(session)
         }
@@ -104,6 +105,24 @@ class TranscodePermissionTest {
     }
 
     @Test
+    fun `头像一起存，服务器上去掉以后也跟着去掉`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming)
+        var path: String? = "/UserImage?userId=user-1&tag=1"
+        val permission = TranscodePermission(sessions, readySession(sessions.activeSession), Service { ServerResult.Success(video(true, path)) }) { logged += it }
+
+        permission.refresh(xiaoming)
+        assertEquals("http://192.168.1.10:8096/UserImage?userId=user-1&tag=1", sessions.activeSession.first()?.avatar?.url)
+        // 重新登录时还不知道头像，沿用记下的
+        sessions.setActive(xiaoming.copy(accessToken = "token-2"))
+        assertEquals(path, sessions.activeSession.first()?.avatarPath)
+
+        path = null
+        permission.refresh(xiaoming)
+        assertEquals(null, sessions.activeSession.first()?.avatar)
+    }
+
+    @Test
     fun `读不到时保留上次的结果`() = runTest {
         val sessions = repository()
         sessions.setActive(xiaoming.copy(permissions = PlaybackPermissions.ALL))
@@ -125,7 +144,10 @@ class TranscodePermissionTest {
 
     private companion object {
         /** 只有视频转码权限有变化。 */
-        fun video(allowed: Boolean) = PlaybackPermissions(remux = true, videoTranscoding = allowed, audioTranscoding = true)
+        fun video(allowed: Boolean, avatarPath: String? = null) = AccountInfo(
+            PlaybackPermissions(remux = true, videoTranscoding = allowed, audioTranscoding = true),
+            avatarPath,
+        )
 
         /** 其余方法在这些测试里都用不到，调到了就报错。 */
         fun unused(): PlaybackService = Proxy.newProxyInstance(

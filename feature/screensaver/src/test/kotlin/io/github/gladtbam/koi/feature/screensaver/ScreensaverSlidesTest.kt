@@ -7,7 +7,6 @@ import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -40,7 +39,7 @@ class ScreensaverSlidesTest {
         override val activeSession = MutableStateFlow(initial)
         override val sessions = MutableStateFlow(emptyList<Session>())
         override suspend fun setActive(session: Session) = error("用不到")
-        override suspend fun setPermissions(key: String, permissions: PlaybackPermissions) = error("用不到")
+        override suspend fun update(key: String, transform: (Session) -> Session) = error("用不到")
         override suspend fun switchTo(key: String) = error("用不到")
         override suspend fun expire(key: String) = error("用不到")
         override suspend fun remove(key: String, next: String?) = error("用不到")

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.ItemImage
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +18,7 @@ data class ChooserAccount(
     val key: String,
     val userName: String,
     val serverName: String,
+    val avatar: ItemImage?,
     /** 要输入 PIN 才能进。 */
     val locked: Boolean,
     /** 上次用的就是它。 */
@@ -41,6 +43,7 @@ class AccountChooserViewModel @Inject constructor(
                 key = it.key,
                 userName = it.userName,
                 serverName = it.server.name,
+                avatar = it.avatar,
                 locked = it.key in lock.locked,
                 lastUsed = it.key == active?.key,
             )

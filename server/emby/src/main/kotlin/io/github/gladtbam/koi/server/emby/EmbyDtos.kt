@@ -42,7 +42,12 @@ internal data class AuthenticationResultDto(
 )
 
 @Serializable
-internal data class UserDto(val id: String? = null, val name: String? = null, val policy: UserPolicyDto? = null)
+internal data class UserDto(
+    val id: String? = null,
+    val name: String? = null,
+    val policy: UserPolicyDto? = null,
+    val primaryImageTag: String? = null,
+)
 
 /** 只取用到的权限；转码几项没写的当作允许，真不允许时服务器会拒绝。管理字幕没写的当作没有，不显示入口。 */
 @Serializable

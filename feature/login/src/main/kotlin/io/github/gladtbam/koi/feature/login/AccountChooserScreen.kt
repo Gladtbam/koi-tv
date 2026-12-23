@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -144,7 +145,7 @@ private fun AccountCard(account: ChooserAccount, onClick: () -> Unit, modifier: 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            KoiIcon(icon = KoiIcons.Account, contentDescription = null, modifier = Modifier.size(56.dp))
+            AccountAvatar(userName = account.userName, image = account.avatar, size = 56.dp)
             Row(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -186,8 +187,8 @@ private fun AccountChooserPreview() {
     KoiTheme {
         AccountChooserContent(
             accounts = listOf(
-                ChooserAccount("s/1", "小明", "家里的服务器", locked = true, lastUsed = true),
-                ChooserAccount("s/2", "小红", "家里的服务器", locked = false, lastUsed = false),
+                ChooserAccount("s/1", "小明", "家里的服务器", avatar = null, locked = true, lastUsed = true),
+                ChooserAccount("s/2", "小红", "家里的服务器", avatar = null, locked = false, lastUsed = false),
             ),
             onChoose = {},
             onAddAccount = {},
