@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -62,11 +63,11 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ThumbCard
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -75,6 +76,7 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.returnFocusToLast
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 
@@ -208,9 +210,7 @@ internal fun SearchContent(
                 .width(searchKeyboardWidth())
                 .focusRequester(inputArea)
                 // 从结果回来时焦点在上次按的键上
-                .returnFocusToLast()
-                // 焦点在键盘上，读屏不念输入框里的字
-                .announced { textState.text.toString().ifEmpty { null } },
+                .returnFocusToLast(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -233,13 +233,14 @@ internal fun SearchContent(
                 }
             }
             SearchKeyboard(onKey = textState::press, focusMemory = focusMemory)
+            SpokenQuery(textState)
         }
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
                 .onFocusChanged { inResults = it.hasFocus }
-                .announced(found?.let { spokenList(*it.toTypedArray()) })
+                .spokenNow(found?.let { spokenList(*it.toTypedArray()) })
                 // 在第一行上按上键时留在原处，不跳到左上角的输入框或语音按钮
                 .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up) cancelFocusChange() } }
                 .returnFocusToLast(),
@@ -261,6 +262,12 @@ internal fun SearchContent(
     }
 }
 
+/** 焦点在键盘上，读屏不念输入框里的字：每按一个键念一遍输入的内容。单独一个函数，打字时不用重组整个页面。 */
+@Composable
+private fun SpokenQuery(textState: TextFieldState) {
+    Spacer(Modifier.spokenNow(textState.text.toString().ifEmpty { null }))
+}
+
 /** 键盘右边的内容：搜索结果，或者最近搜过的词。 */
 private fun LazyListScope.results(
     uiState: SearchUiState,
@@ -280,11 +287,11 @@ private fun LazyListScope.results(
         }
         SearchContent.Loading -> item(key = STATUS_KEY) {
             val text = stringResource(R.string.search_loading)
-            StatusText(text, Modifier.padding(ResultsPadding).announced(text))
+            StatusText(text, Modifier.padding(ResultsPadding).spokenNow(text, LOADING_SPEECH_DELAY_MS))
         }
         SearchContent.NoResults -> item(key = STATUS_KEY) {
             val text = stringResource(R.string.search_no_results, uiState.query)
-            StatusText(text, Modifier.padding(ResultsPadding).announced(text))
+            StatusText(text, Modifier.padding(ResultsPadding).spokenNow(text))
         }
         is SearchContent.Error -> item(key = STATUS_KEY) { ErrorMessage(content.error, focusMemory, onRetry) }
         is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
@@ -397,7 +404,7 @@ private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val text = stringResource(error.loadErrorMessage())
-        StatusText(text, Modifier.announced(text))
+        StatusText(text, Modifier.spokenNow(text))
         Button(onClick = onRetry, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
             Text(stringResource(UiR.string.ui_retry))
         }

@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
@@ -78,7 +79,7 @@ private fun ImportResult(result: SettingsImport) {
     val text = importText(result)
     Text(
         text = text,
-        modifier = Modifier.widthIn(max = ContentMaxWidth).announced(text),
+        modifier = Modifier.widthIn(max = ContentMaxWidth).spokenNow(text),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.secondary,
     )

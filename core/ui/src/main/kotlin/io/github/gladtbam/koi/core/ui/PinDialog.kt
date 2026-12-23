@@ -86,7 +86,7 @@ fun EnterPinDialog(userName: String, onPin: suspend (String) -> Boolean, onDismi
 private fun PinDots(entered: Int, length: Int) {
     val description = pluralStringResource(R.plurals.ui_pin_entered, entered, entered)
     Row(
-        modifier = Modifier.announced(description.takeIf { entered > 0 }).spokenAs(description),
+        modifier = Modifier.spokenNow(description.takeIf { entered > 0 }).spokenAs(description),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         repeat(length) { index ->

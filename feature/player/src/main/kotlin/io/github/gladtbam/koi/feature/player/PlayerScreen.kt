@@ -113,7 +113,6 @@ import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.TrackText
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.episodeCode
@@ -122,6 +121,7 @@ import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -1291,7 +1291,7 @@ private fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifier
     // 半透明的小提示，不挡画面；和控制栏的按钮一样的底色
     Row(
         modifier = modifier
-            .announced(spokenList(text, hint))
+            .spokenNow(spokenList(text, hint))
             .background(KoiTheme.colors.osdButton, RoundedCornerShape(percent = 50))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1343,7 +1343,7 @@ private fun PlayerHint(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = MaterialTheme.typography.bodyLarge,
         modifier = modifier
-            .announced(text)
+            .spokenNow(text)
             .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
             .padding(horizontal = 24.dp, vertical = 12.dp),
     )

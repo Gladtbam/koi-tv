@@ -38,10 +38,10 @@ import io.github.gladtbam.koi.core.ui.FocusRestoringRow
 import io.github.gladtbam.koi.core.ui.NumberDialog
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
 import io.github.gladtbam.koi.core.ui.R as UiR
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.digitOf
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -233,7 +233,7 @@ private fun EpisodeNumberDialog(ranges: EpisodeRanges, initial: String, onJump: 
     ) {
         Text(
             text = typed.ifEmpty { "–" },
-            modifier = Modifier.announced(typed.ifEmpty { null }),
+            modifier = Modifier.spokenNow(typed.ifEmpty { null }),
             style = MaterialTheme.typography.displaySmall,
             color = MaterialTheme.colorScheme.onSurface,
         )

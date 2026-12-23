@@ -30,13 +30,17 @@ data class StatusAction(val label: String, val onClick: () -> Unit)
 /** 用户每信任一张服务器证书加一：还停在“证书无法验证”上的页面自动重试，不用再按一次。 */
 val LocalTrustedCertificates = compositionLocalOf { 0 }
 
-/** 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。 */
+/**
+ * 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。
+ * [loading] 是在加载：很快就好时读屏不念，免得打断页面的标题。
+ */
 @Composable
 fun StatusMessage(
     text: String,
     modifier: Modifier = Modifier,
     primaryAction: StatusAction? = null,
     secondaryAction: StatusAction? = null,
+    loading: Boolean = false,
 ) {
     val primaryFocus = remember { FocusRequester() }
     val secondaryFocus = remember { FocusRequester() }
@@ -52,7 +56,7 @@ fun StatusMessage(
         val trustedBefore = remember { trusted }
         LaunchedEffect(trusted) { if (trusted != trustedBefore) primaryAction?.onClick?.invoke() }
     }
-    Box(modifier = modifier.fillMaxSize().announced(text), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize().spokenNow(text, delayMillis = if (loading) LOADING_SPEECH_DELAY_MS else 300), contentAlignment = Alignment.Center) {
         Column(
             modifier = Modifier.widthIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

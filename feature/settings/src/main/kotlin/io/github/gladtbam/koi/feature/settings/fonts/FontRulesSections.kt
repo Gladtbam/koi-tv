@@ -25,7 +25,7 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
@@ -104,7 +104,7 @@ private fun PackRow(
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
-            .spokenState(confirm),
+            .spokenNow(confirm),
         headlineContent = { Text(stringResource(packName(pack)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail) },
         trailingContent = {

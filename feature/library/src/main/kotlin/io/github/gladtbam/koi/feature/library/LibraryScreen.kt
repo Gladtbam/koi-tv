@@ -264,7 +264,7 @@ internal fun LibraryScreenContent(
                     },
                 )
                 when (content) {
-                    LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
+                    LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
                     LibraryContent.Empty -> if (uiState.filter.isActive) {
                         StatusMessage(
                             text = stringResource(R.string.library_filter_empty),

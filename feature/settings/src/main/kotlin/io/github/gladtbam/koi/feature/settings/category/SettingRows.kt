@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -37,7 +38,8 @@ import kotlinx.coroutines.flow.first
 /**
  * 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。
  * [defaultRow] 是进来时焦点所在的那一行（从 0 数起）：它可能排在屏幕外面，要先滚过去。
- * [spoken] 是读屏念完标题接着念的内容：[InfoItem] 不能获得焦点，读屏念不到。
+ * [info] 是读屏接着标题念的内容：[InfoItem] 不能获得焦点，读屏念不到。[infoPending] 表示它还没算出来，
+ * 要等它才念标题（标题出现后不能变，见 [announced]）；之后变了也不再念，从下一页返回时只念标题。
  */
 @Composable
 internal fun SettingsPage(
@@ -46,7 +48,8 @@ internal fun SettingsPage(
     modifier: Modifier = Modifier,
     focusKey: Any? = Unit,
     defaultRow: Int = 0,
-    spoken: String? = null,
+    info: String? = null,
+    infoPending: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -56,7 +59,9 @@ internal fun SettingsPage(
         // 第 0 项是标题
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) listState.scrollToItem(defaultRow + 1)
     }
-    Surface(modifier = modifier.fillMaxSize().announced(spokenList(title, spoken))) {
+    val opened = if (focusMemory.restoreKey == null) spokenList(title, info) else title
+    val spoken = if (infoPending) null else remember { opened }
+    Surface(modifier = modifier.fillMaxSize().announced(spoken)) {
         LazyColumn(
             modifier = Modifier.focusMemoryContainer(focusMemory),
             state = listState,
@@ -167,7 +172,7 @@ internal fun InfoItem(label: String, value: String) {
     }
 }
 
-/** 把几个 [InfoItem] 的说明和内容连成一句，给 [SettingsPage] 的 spoken 用；为 null 的跳过。 */
+/** 把几个 [InfoItem] 的说明和内容连成一句，给 [SettingsPage] 的 info 用；为 null 的跳过。 */
 @Composable
 internal fun spokenInfo(vararg items: Pair<String, String>?): String =
     spokenList(*items.map { item -> item?.let { "${it.first} ${it.second}" } }.toTypedArray())

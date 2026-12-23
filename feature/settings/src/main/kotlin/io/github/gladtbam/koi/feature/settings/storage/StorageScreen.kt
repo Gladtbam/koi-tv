@@ -21,9 +21,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.ActionListItem
-import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.InfoItem
 import io.github.gladtbam.koi.feature.settings.category.SettingsPage
@@ -50,7 +49,8 @@ private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Un
         title = stringResource(R.string.settings_storage),
         focusMemory = focusMemory,
         modifier = modifier,
-        spoken = if (usage == null) null else spokenInfo(*totals.toTypedArray()),
+        info = spokenInfo(*totals.toTypedArray()),
+        infoPending = usage == null,
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
@@ -73,6 +73,8 @@ private fun StorageContent(uiState: StorageUiState, onClear: (StorageKind) -> Un
 @Composable
 private fun StorageRow(kind: StorageKind, bytes: Long?, clearing: Boolean, onClear: () -> Unit, modifier: Modifier = Modifier) {
     var confirming by remember { mutableStateOf(false) }
+    // 在这一行上清除过：清除完念出还剩多少
+    var cleared by remember { mutableStateOf(false) }
     val (title, detail) = kindText(kind)
     val prompt = when {
         clearing -> stringResource(R.string.storage_clearing)
@@ -82,14 +84,23 @@ private fun StorageRow(kind: StorageKind, bytes: Long?, clearing: Boolean, onCle
     val size = sizeText(bytes)
     ActionListItem(
         onClick = {
-            if (confirming) onClear()
+            if (confirming) {
+                cleared = true
+                onClear()
+            }
             confirming = !confirming && !clearing && bytes != null && bytes > 0
         },
-        // 清除完念出剩下多少
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false }.spokenState(prompt ?: size),
+        modifier = modifier
+            .onFocusChanged {
+                if (!it.hasFocus) {
+                    confirming = false
+                    cleared = false
+                }
+            }
+            .spokenNow(prompt ?: size.takeIf { cleared }),
         headlineContent = { Text(stringResource(title)) },
         supportingContent = { Text(prompt ?: stringResource(detail)) },
-        trailingContent = { Text(size, modifier = Modifier.notSpoken(), style = MaterialTheme.typography.titleMedium) },
+        trailingContent = { Text(size, style = MaterialTheme.typography.titleMedium) },
     )
 }
 

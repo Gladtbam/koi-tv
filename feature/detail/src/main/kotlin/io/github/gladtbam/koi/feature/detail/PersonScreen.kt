@@ -70,7 +70,7 @@ fun PersonScreen(
     val focusMemory = rememberFocusMemory()
     Surface(modifier = modifier.fillMaxSize().announced((uiState as? PersonUiState.Loaded)?.person?.name).focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
-            PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading))
+            PersonUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
             is PersonUiState.Error -> StatusMessage(
                 text = stringResource(state.error.loadErrorMessage()),
                 primaryAction = StatusAction(stringResource(UiR.string.ui_retry), viewModel::retry),

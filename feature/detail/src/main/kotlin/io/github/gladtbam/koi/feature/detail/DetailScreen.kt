@@ -97,7 +97,8 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.seasonName
 import io.github.gladtbam.koi.core.ui.spokenList
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.spokenToggle
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import kotlin.math.roundToInt
@@ -135,7 +136,7 @@ fun DetailScreen(
     val focusMemory = rememberFocusMemory()
     Surface(modifier = modifier.fillMaxSize().announced(uiState.spokenTitle()).focusMemoryContainer(focusMemory)) {
         when (val state = uiState) {
-            DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading))
+            DetailUiState.Loading -> StatusMessage(text = stringResource(R.string.detail_loading), loading = true)
             is DetailUiState.Error -> StatusMessage(
                 text = stringResource(state.error.loadErrorMessage()),
                 primaryAction = StatusAction(stringResource(UiR.string.ui_retry), viewModel::retry),
@@ -791,7 +792,7 @@ private fun InfoSection(
             val failed = stringResource(R.string.detail_action_failed)
             Text(
                 text = failed,
-                modifier = Modifier.announced(failed),
+                modifier = Modifier.spokenNow(failed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -804,7 +805,7 @@ private fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, focusMemory:
     val state = stringResource(if (favorite) R.string.detail_favorited else R.string.detail_unfavorited)
     Button(
         onClick = onToggle,
-        modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault).spokenState(state),
+        modifier = Modifier.restorableFocus(focusMemory, "favorite", isDefault = isDefault).spokenToggle(state),
     ) {
         Text(stringResource(if (favorite) R.string.detail_unfavorite else R.string.detail_favorite))
     }
@@ -821,7 +822,7 @@ private fun PlayedButton(item: MediaItem, onTogglePlayed: () -> Unit, onMarkPlay
     Button(
         onClick = { if (item.canMarkPlayedUpTo) open = true else onTogglePlayed() },
         modifier = Modifier.restorableFocus(focusMemory, "played")
-            .spokenState(stringResource(if (item.played) UiR.string.ui_played else UiR.string.ui_not_played)),
+            .spokenToggle(stringResource(if (item.played) UiR.string.ui_played else UiR.string.ui_not_played)),
     ) {
         Text(if (item.canMarkPlayedUpTo) stringResource(R.string.detail_watched_status) else markText)
     }

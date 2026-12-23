@@ -51,7 +51,7 @@ internal fun AboutSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDe
         title = stringResource(R.string.settings_about),
         focusMemory = focusMemory,
         modifier = modifier,
-        spoken = spokenInfo(version, server),
+        info = spokenInfo(version, server),
     ) {
         item {
             // 排成一行，打开时第一项不用往下滚，标题也看得到

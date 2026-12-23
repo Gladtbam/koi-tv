@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateError
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.megabytes
@@ -123,8 +124,10 @@ internal fun UpdateDialog(
                 }
             }
             is UpdateDownload.Failed -> {
+                val failed = stringResource(R.string.update_failed, stringResource(updateErrorText(download.error)))
                 Text(
-                    stringResource(R.string.update_failed, stringResource(updateErrorText(download.error))),
+                    failed,
+                    modifier = Modifier.spokenNow(failed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )

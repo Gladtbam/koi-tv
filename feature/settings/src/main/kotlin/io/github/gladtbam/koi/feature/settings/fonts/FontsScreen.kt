@@ -57,7 +57,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
@@ -241,7 +241,7 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
-            .spokenState(confirm),
+            .spokenNow(confirm),
         headlineContent = { Text(text = faceName(font.faces), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(

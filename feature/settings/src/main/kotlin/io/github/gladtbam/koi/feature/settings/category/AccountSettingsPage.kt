@@ -30,7 +30,7 @@ import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.AccountItem
 import io.github.gladtbam.koi.feature.settings.AccountLockActions
 import io.github.gladtbam.koi.feature.settings.AskAccountRow
@@ -200,7 +200,7 @@ private fun AccountActions(
             modifier = Modifier
                 .restorableFocus(focusMemory, key = "signOut")
                 .onFocusChanged { if (!it.isFocused) confirming = false }
-                .spokenState(confirm),
+                .spokenNow(confirm),
         ) {
             Text(
                 when {

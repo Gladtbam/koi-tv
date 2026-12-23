@@ -27,7 +27,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.TrackListItem
-import io.github.gladtbam.koi.core.ui.spokenState
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
@@ -82,7 +82,7 @@ internal fun LocalSubtitlePanel(
                     showRadio = false,
                     modifier = Modifier
                         .onFocusChanged { if (!it.hasFocus && confirming == subtitle.id) confirming = null }
-                        .spokenState(confirm),
+                        .spokenNow(confirm),
                 )
             }
         }

@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /**
@@ -90,7 +91,7 @@ private fun LoginStatus(uiState: PhoneLoginUiState, modifier: Modifier = Modifie
         uiState.trusted -> stringResource(R.string.login_phone_trusted)
         else -> null
     }
-    HintText(status ?: stringResource(R.string.login_phone_intro), modifier.announced(status))
+    HintText(status ?: stringResource(R.string.login_phone_intro), modifier.spokenNow(status))
 }
 
 private val ContentMaxWidth = 720.dp

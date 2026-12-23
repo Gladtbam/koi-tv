@@ -220,8 +220,9 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 电视上的读屏软件 TalkBack 跟着遥控器的焦点念，不能获得焦点的文字不会念。加新页面或控件时：
 
 - 只有图片或图标的控件用 `spokenAs` 写明念什么；角标、进度条这些看得见的信息也要写进去。`core:ui` 的媒体卡片已经处理好。
-- 页面、面板、对话框和过一会儿就消失的提示用 `announced`，出现时会念。`SidePanelDialog`、`PromptDialog`、`PanelColumn` 有对应的参数。
-- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念。要按两次才执行的，等确认时也用它念出提示。
+- 页面、面板和对话框的标题用 `announced`，打开时会念。一个窗口里只放一个，出现后也不要变，几个一起变时 TalkBack 只念最后的。`SidePanelDialog`、`PromptDialog`、`PanelColumn` 有对应的参数。
+- 打开之后才出现的状态、出错、结果、“再按一次确认”和过一会儿就消失的提示用 `spokenNow`。它可能打断正在念的内容，打开时就有的不要用它，接在标题后面。
+- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念；按确认键切换的（收藏、看过）用 `spokenToggle`，TalkBack 不念按下以后的变化。
 - 按下去做一件事的行用 `ActionListItem`，不用 `ListItem`：后者每一行都会先念“未选择”。
 - 焦点不要给还在屏幕外的控件，TalkBack 不理会；整个画面这类大块的控件上面盖着别的内容时不能有文字，否则 TalkBack 会把焦点拉回去。
 - 改完在模拟器上打开 TalkBack 走一遍。在 TalkBack 设置的 Advanced settings → Developer settings 里打开“Display speech output”，念的内容会显示在屏幕上；测完两个都关掉。

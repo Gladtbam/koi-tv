@@ -106,7 +106,7 @@ internal fun WatchHistoryContent(
                     )
                 }
                 when (uiState) {
-                    WatchHistoryUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
+                    WatchHistoryUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
                     is WatchHistoryUiState.Error -> StatusMessage(
                         text = stringResource(uiState.error.loadErrorMessage()),
                         primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),

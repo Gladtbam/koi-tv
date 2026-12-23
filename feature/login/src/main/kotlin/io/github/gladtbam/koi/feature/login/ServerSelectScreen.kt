@@ -43,6 +43,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 选择服务器：左边是局域网里自动发现的服务器，右边手动输入地址。 */
@@ -225,7 +226,7 @@ internal fun ErrorText(error: ServerError, modifier: Modifier = Modifier) {
     val text = stringResource(error.messageRes())
     Text(
         text = text,
-        modifier = modifier.fillMaxWidth().announced(text),
+        modifier = modifier.fillMaxWidth().spokenNow(text),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.error,
     )

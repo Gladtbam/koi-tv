@@ -14,9 +14,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.ui.NumberPad
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenTime
 
 /**
@@ -51,7 +51,7 @@ internal fun JumpToTimePanel(
                 val spoken = if (typed.isEmpty()) null else spokenList(spokenTime(target), note.takeIf { pastEnd })
                 Text(
                     text = TimeEntry.text(typed),
-                    modifier = Modifier.announced(spoken),
+                    modifier = Modifier.spokenNow(spoken),
                     style = MaterialTheme.typography.displaySmall,
                 )
                 Text(

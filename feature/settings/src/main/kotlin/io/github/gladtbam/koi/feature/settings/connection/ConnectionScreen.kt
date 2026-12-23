@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -34,6 +36,7 @@ import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.InfoSection
 import io.github.gladtbam.koi.feature.settings.R
@@ -48,6 +51,8 @@ fun ConnectionScreen(modifier: Modifier = Modifier, viewModel: ConnectionViewMod
 @Composable
 private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, modifier: Modifier = Modifier) {
     val buttonFocus = remember { FocusRequester() }
+    // 打开页面时就在测，不念“正在测速”，免得打断标题
+    var retested by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { buttonFocus.tryRequestFocus() }
     val latency = uiState.result.latencyMillis?.let { stringResource(R.string.connection_latency_value, it) }
     val speed = uiState.result.bitsPerSecond?.let { MediaNumbers.bitrate(it) }
@@ -69,11 +74,11 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                 Text(
                     text = status,
                     // 测完后念出结果
-                    modifier = Modifier.announced(
-                        if (uiState.testing || uiState.failed) {
-                            status
-                        } else {
-                            spokenList(
+                    modifier = Modifier.spokenNow(
+                        when {
+                            uiState.testing && !retested -> null
+                            uiState.testing || uiState.failed -> status
+                            else -> spokenList(
                                 "${stringResource(R.string.connection_latency)} $latency",
                                 "${stringResource(R.string.connection_speed)} $speed",
                                 *originals.orEmpty().toTypedArray(),
@@ -99,7 +104,13 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
                 )
             }
             // 正在测时也能停在上面，按了没有反应
-            Button(onClick = onRetest, modifier = Modifier.focusRequester(buttonFocus)) {
+            Button(
+                onClick = {
+                    retested = true
+                    onRetest()
+                },
+                modifier = Modifier.focusRequester(buttonFocus),
+            ) {
                 Text(stringResource(R.string.connection_retest))
             }
         }

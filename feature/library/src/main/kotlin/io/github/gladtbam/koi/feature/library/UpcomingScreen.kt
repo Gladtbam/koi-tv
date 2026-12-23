@@ -90,7 +90,7 @@ internal fun UpcomingContent(
                     )
                 }
                 when (uiState) {
-                    UpcomingUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading))
+                    UpcomingUiState.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
                     is UpcomingUiState.Error -> StatusMessage(
                         text = stringResource(uiState.error.loadErrorMessage()),
                         primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),

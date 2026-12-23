@@ -50,7 +50,8 @@ fun NumberDialog(
         Column(
             modifier = Modifier
                 .widthIn(max = DialogMaxWidth)
-                .announced(if (isError) note else title)
+                .announced(title)
+                .spokenNow(note.takeIf { isError })
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .padding(horizontal = 40.dp, vertical = 28.dp)
                 .onPreviewKeyEvent { event ->
