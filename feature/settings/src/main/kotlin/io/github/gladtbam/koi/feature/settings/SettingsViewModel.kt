@@ -64,6 +64,7 @@ data class SettingsUiState(
     val matchResolution: Boolean = PlaybackSettings().matchResolution,
     /** 剧集播完后马上播下一集。 */
     val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
+    val autoPlayCollection: Boolean = PlaybackSettings().autoPlayCollection,
     val pauseInfo: Boolean = PlaybackSettings().pauseInfo,
     val subtitlesInBlackBar: Boolean = PlaybackSettings().subtitlesInBlackBar,
     val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
@@ -148,6 +149,7 @@ class SettingsViewModel @Inject constructor(
             autoFrameRate = settings.autoFrameRate,
             matchResolution = settings.matchResolution,
             autoPlayNext = settings.autoPlayNext,
+            autoPlayCollection = settings.autoPlayCollection,
             pauseInfo = settings.pauseInfo,
             subtitlesInBlackBar = settings.subtitlesInBlackBar,
             skipPreferences = settings.skipPreferences,
@@ -216,6 +218,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoPlayNext(enabled: Boolean) {
         viewModelScope.launch { playbackSettings.setAutoPlayNext(enabled) }
+    }
+
+    fun setAutoPlayCollection(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.setAutoPlayCollection(enabled) }
     }
 
     fun setPauseInfo(enabled: Boolean) {

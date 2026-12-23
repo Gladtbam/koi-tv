@@ -22,6 +22,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
+import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
@@ -158,6 +159,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val subtitleUploads: SubtitleUploadServer,
     private val telemetry: Telemetry,
     private val versionChooser: VersionChooser,
+    private val collectionIndex: CollectionIndex,
     syncPlay: SyncPlay,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -279,14 +281,17 @@ class PlayerViewModel @AssistedInject constructor(
     /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
     private var playSessionId = UUID.randomUUID().toString()
 
-    /** 这一集之后的一集，开始播放时就去找好；不是剧集或者已经是最后一集时为 null。 */
-    private var nextEpisode: MediaItem? = null
-    private var nextEpisodeJob: Job? = null
+    /**
+     * 接下来放的那一项，开始播放时就去找好：剧集是下一集；电影是同一合集里的下一部，设置里打开了连播才找。
+     * 没有时为 null。
+     */
+    private var nextItem: MediaItem? = null
+    private var nextItemJob: Job? = null
     /** 播完后等找下一集、决定播下一集还是退出。 */
     private var endedJob: Job? = null
 
     /** 找下一集时服务器出错；按频道键时据此提示，不说成已经是最后一集。 */
-    private var nextEpisodeFailed = false
+    private var nextItemFailed = false
 
     /** 按频道键切换剧集；切换中再按不重复找。 */
     private var episodeSwitchJob: Job? = null
@@ -330,10 +335,10 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private var loadJob: Job? = null
 
-    /** 提前读好的下一集，见 [prepareNextEpisode]。 */
-    private class PreparedEpisode(val session: Session, val detail: ItemDetail, val video: PreloadedVideo?, val atMillis: Long)
+    /** 提前读好的下一集，见 [prepareNextItem]。 */
+    private class PreparedItem(val session: Session, val detail: ItemDetail, val video: PreloadedVideo?, val atMillis: Long)
 
-    private var prepared: PreparedEpisode? = null
+    private var prepared: PreparedItem? = null
     private var prepareJob: Job? = null
 
     /** 接下来要播的视频提前读好的那部分，开始播放时用掉。 */
@@ -1105,7 +1110,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 播放下一集；跟着一起看的组时让组换到下一项。 */
     private fun playNext() {
         if (groupNext()) return
-        nextEpisode?.let(::playEpisode)
+        nextItem?.let(::startItem)
     }
 
     /** 跟着一起看的组时让组换到下一项（没有时提示），返回 true；不跟着组时返回 false。 */
@@ -1121,13 +1126,13 @@ class PlayerViewModel @AssistedInject constructor(
         if (currentEpisode() == null || episodeSwitchJob?.isActive == true) return
         val forItem = itemId
         episodeSwitchJob = viewModelScope.launch {
-            nextEpisodeJob?.join()
+            nextItemJob?.join()
             // 等的时候已经换成别的了（比如一起看的组换了一项），这次按键作废
             if (itemId != forItem) return@launch
-            val next = nextEpisode
+            val next = nextItem
             when {
-                next != null -> playEpisode(next)
-                nextEpisodeFailed -> showNotice(PlayerNotice.LOOKUP_FAILED)
+                next != null -> startItem(next)
+                nextItemFailed -> showNotice(PlayerNotice.LOOKUP_FAILED)
                 else -> showNotice(PlayerNotice.NO_NEXT)
             }
         }
@@ -1146,7 +1151,7 @@ class PlayerViewModel @AssistedInject constructor(
             val result = libraryService.previousEpisode(session, seriesId, episode.id)
             if (itemId != episode.id) return@launch
             when (result) {
-                is ServerResult.Success -> result.value?.let(::playEpisode) ?: showNotice(PlayerNotice.NO_PREVIOUS)
+                is ServerResult.Success -> result.value?.let(::startItem) ?: showNotice(PlayerNotice.NO_PREVIOUS)
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     expireSession()
                 } else {
@@ -1163,9 +1168,13 @@ class PlayerViewModel @AssistedInject constructor(
         return if (item.type == MediaType.EPISODE && seriesId != null) item to seriesId else null
     }
 
-    /** 换成播 [episode]，从它上次看到的地方开始。 */
-    private fun playEpisode(episode: MediaItem) =
-        playRequest(PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0))
+    /** 换成播 [item]，从它上次看到的地方开始。 */
+    private fun startItem(item: MediaItem) =
+        playRequest(PlaybackRequest(itemId = item.id, startPositionMillis = item.resumePositionMillis ?: 0))
+
+    /** 放完后接不接着放 [next]。电影只有打开了合集连播才会找到下一部。 */
+    private suspend fun continuesWith(next: MediaItem): Boolean =
+        next.type == MediaType.MOVIE || playbackSettings.settings.first().autoPlayNext
 
     /** 一起看的组换成了 [target]。别人的下一集指令可能比这边播完早到，睡眠定时选了“本集结束”时不跟过去。 */
     private fun loadFromGroup(target: PlaybackRequest) {
@@ -1236,7 +1245,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    private fun PreparedEpisode.isFor(session: Session, itemId: String): Boolean =
+    private fun PreparedItem.isFor(session: Session, itemId: String): Boolean =
         detail.item.id == itemId && this.session.key == session.key && this.session.server.baseUrl == session.server.baseUrl &&
             SystemClock.elapsedRealtime() - atMillis < PREPARED_VALID_MS
 
@@ -1251,8 +1260,8 @@ class PlayerViewModel @AssistedInject constructor(
                 if (sleepTimer == SleepTimer.EndOfEpisode) continue
                 if (NextEpisodePreload.isTime(player.currentPosition, player.bufferedPosition, player.duration)) break
             }
-            nextEpisodeJob?.join()
-            nextEpisode?.let { prepareNextEpisode(it) }
+            nextItemJob?.join()
+            nextItem?.let { prepareNextItem(it) }
         }
     }
 
@@ -1262,16 +1271,16 @@ class PlayerViewModel @AssistedInject constructor(
      * 不要字幕，也不请求转码：有的服务器插件第一次被要字幕时才开始转换，转好之前给的是原来的字幕，
      * 而且播放器只要一次，提前要了反而用不上转好的。字幕照常等真的开始播放再要。
      */
-    private suspend fun prepareNextEpisode(next: MediaItem) {
+    private suspend fun prepareNextItem(next: MediaItem) {
         val session = session ?: return
         val detail = (libraryService.itemDetail(session, next.id) as? ServerResult.Success)?.value ?: return
         val atMillis = SystemClock.elapsedRealtime()
-        prepared = PreparedEpisode(session, detail, video = null, atMillis)
+        prepared = PreparedItem(session, detail, video = null, atMillis)
         val version = versionChooser.choose(session, detail, quality, qualityPicked) ?: return
         if (!playsDirectly(session, detail, version)) return
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         val video = playerFactory.preload(source.url, source.headers, version.bitrate) ?: return
-        prepared = PreparedEpisode(session, detail, video, atMillis)
+        prepared = PreparedItem(session, detail, video, atMillis)
     }
 
     /** 播 [version] 时会不会直接播放原文件，照 [start] 和 [chooseSource] 的规则。 */
@@ -1461,7 +1470,7 @@ class PlayerViewModel @AssistedInject constructor(
         noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
         noticedAutoQuality = lowered
         loadSegments(session, detail, chapters, runTime)
-        findNextEpisode(session, detail.item)
+        findNextItem(session, detail.item)
         watchForEnd()
         loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
@@ -1690,10 +1699,10 @@ class PlayerViewModel @AssistedInject constructor(
         if (groupNext()) return
         val forItem = itemId
         viewModelScope.launch {
-            nextEpisodeJob?.join()
-            val autoPlayNext = playbackSettings.settings.first().autoPlayNext
+            nextItemJob?.join()
+            val continues = nextItem?.let { continuesWith(it) } == true
             if (itemId != forItem) return@launch
-            if (nextEpisode != null && autoPlayNext) {
+            if (continues) {
                 skippedToEnd = true
                 playNext()
                 autoSkippedWhenStarted = undo
@@ -1781,24 +1790,28 @@ class PlayerViewModel @AssistedInject constructor(
         if (episode.id == current.id) return
         val request = PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0)
         if (group.playItem(request)) return
-        playEpisode(episode)
+        startItem(episode)
     }
 
     /** 找不到下一集（出错、令牌失效）时当作没有下一集，播完就退出；令牌失效由播放请求去发现。 */
-    private fun findNextEpisode(session: Session, item: MediaItem) {
-        nextEpisodeJob?.cancel()
-        nextEpisode = null
-        nextEpisodeFailed = false
+    private fun findNextItem(session: Session, item: MediaItem) {
+        nextItemJob?.cancel()
+        nextItem = null
+        nextItemFailed = false
         val seriesId = item.seriesId
-        if (item.type != MediaType.EPISODE || seriesId == null) return
-        nextEpisodeJob = viewModelScope.launch {
-            val result = libraryService.nextEpisode(session, seriesId, item.id)
-            nextEpisode = (result as? ServerResult.Success)?.value
-            nextEpisodeFailed = result is ServerResult.Failure
+        if (item.type != MediaType.MOVIE && (item.type != MediaType.EPISODE || seriesId == null)) return
+        nextItemJob = viewModelScope.launch {
+            val result = when {
+                seriesId != null -> libraryService.nextEpisode(session, seriesId, item.id)
+                playbackSettings.settings.first().autoPlayCollection -> collectionIndex.nextMovie(session, item.id)
+                else -> return@launch
+            }
+            nextItem = (result as? ServerResult.Success)?.value
+            nextItemFailed = result is ServerResult.Failure
         }
     }
 
-    /** 播完了：设置里开着自动播放下一集、也有下一集时马上播下一集，否则退出。 */
+    /** 播完了：设置里开着自动播放、也有下一集（或者合集里的下一部）时马上接着播，否则退出。 */
     private fun onEnded() {
         if (_uiState.value !is PlayerUiState.Ready) {
             _uiState.value = PlayerUiState.Finished
@@ -1817,10 +1830,10 @@ class PlayerViewModel @AssistedInject constructor(
         if (endedJob?.isActive == true) return
         endedJob = viewModelScope.launch {
             // 片子很短或者服务器慢时，播完了可能还没找到下一集，等它找完
-            nextEpisodeJob?.join()
-            val next = nextEpisode
-            if (next != null && playbackSettings.settings.first().autoPlayNext) {
-                playEpisode(next)
+            nextItemJob?.join()
+            val next = nextItem
+            if (next != null && continuesWith(next)) {
+                startItem(next)
             } else {
                 _uiState.value = PlayerUiState.Finished
             }

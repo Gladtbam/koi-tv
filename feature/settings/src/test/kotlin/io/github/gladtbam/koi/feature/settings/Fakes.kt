@@ -147,6 +147,10 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
         state.value = state.value.copy(autoPlayNext = enabled)
     }
 
+    override suspend fun setAutoPlayCollection(enabled: Boolean) {
+        state.value = state.value.copy(autoPlayCollection = enabled)
+    }
+
     override suspend fun setLanguages(languages: LanguagePreference) {
         state.value = state.value.copy(languages = languages)
     }

@@ -50,6 +50,15 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_auto_play_collection),
+                detail = stringResource(R.string.settings_auto_play_collection_detail),
+                checked = uiState.autoPlayCollection,
+                onChange = viewModel::setAutoPlayCollection,
+                modifier = Modifier.settingRow(focusMemory, "autoPlayCollection"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_intro),
                 options = SkipMode.entries,

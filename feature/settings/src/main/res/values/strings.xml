@@ -66,6 +66,8 @@
     <string name="settings_match_resolution_detail">For example, output 1080p for 1080p videos and let a 4K TV upscale them. The screen may go black for a second or two</string>
     <string name="settings_auto_play_next">Auto-play next episode</string>
     <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
+    <string name="settings_auto_play_collection">Auto-play next movie in collection</string>
+    <string name="settings_auto_play_collection_detail">When a movie ends, the next one in its collection starts, in release order</string>
     <string name="settings_skip_intro">Skip intro</string>
     <string name="settings_skip_outro">Skip credits</string>
     <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>

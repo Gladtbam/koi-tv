@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.CollectionContents
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -42,6 +44,26 @@ class CollectionIndex internal constructor(
             is ServerResult.Failure -> result
         }
 
+    /**
+     * 同一个合集里排在 [itemId] 后面的那部电影，也就是下一部上映的；没有时为 null。
+     * 在几个合集里时先看小的：系列合集比“超级英雄”这种大合集更像是要接着看的。
+     */
+    suspend fun nextMovie(session: Session, itemId: String): ServerResult<MediaItem?> {
+        val collections = when (val result = collectionsContaining(session, itemId)) {
+            is ServerResult.Success -> result.value.sortedBy { it.itemIds.size }
+            is ServerResult.Failure -> return result
+        }
+        for (collection in collections) {
+            val following = collection.itemIds.dropWhile { it != itemId }.drop(1).take(MAX_LOOKAHEAD)
+            if (following.isEmpty()) continue
+            when (val result = libraryService.itemsByIds(session, following)) {
+                is ServerResult.Success -> result.value.firstOrNull { it.type == MediaType.MOVIE }?.let { return ServerResult.Success(it) }
+                is ServerResult.Failure -> return result
+            }
+        }
+        return ServerResult.Success(null)
+    }
+
     private suspend fun index(session: Session): ServerResult<Map<String, List<CollectionContents>>> {
         val collections = when (val result = libraryService.collections(session)) {
             is ServerResult.Success -> result.value
@@ -69,5 +91,8 @@ class CollectionIndex internal constructor(
     internal companion object {
         const val CACHE_MS = 30 * 60 * 1000L
         const val CONCURRENCY = 6
+
+        /** 合集里也可能放着剧集，往后看这么多个来找下一部电影。 */
+        const val MAX_LOOKAHEAD = 20
     }
 }

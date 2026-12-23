@@ -51,6 +51,8 @@ data class PlaybackSettings(
     val remoteLongPressBindings: Map<Int, String> = emptyMap(),
     /** 剧集播完后马上播下一集；关掉时播完就退出播放。 */
     val autoPlayNext: Boolean = true,
+    /** 电影播完后接着播同一个合集里的下一部。 */
+    val autoPlayCollection: Boolean = false,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */
@@ -121,6 +123,8 @@ interface PlaybackSettingsRepository {
 
     suspend fun setAutoPlayNext(enabled: Boolean)
 
+    suspend fun setAutoPlayCollection(enabled: Boolean)
+
     suspend fun setNightMode(enabled: Boolean)
 
     suspend fun setDolbyDigitalOutput(enabled: Boolean)
@@ -190,6 +194,10 @@ internal class DataStorePlaybackSettingsRepository(
 
     override suspend fun setAutoPlayNext(enabled: Boolean) {
         dataStore.updateData { it.copy(autoPlayNext = enabled) }
+    }
+
+    override suspend fun setAutoPlayCollection(enabled: Boolean) {
+        dataStore.updateData { it.copy(autoPlayCollection = enabled) }
     }
 
     override suspend fun setNightMode(enabled: Boolean) {

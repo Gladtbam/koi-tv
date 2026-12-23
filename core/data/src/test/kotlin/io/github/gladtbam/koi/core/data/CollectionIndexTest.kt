@@ -34,6 +34,7 @@ class CollectionIndexTest {
         var collections: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
         val contents = mutableMapOf<String, ServerResult<List<String>>>()
         var gate: CompletableDeferred<Unit>? = null
+        val items = mutableMapOf<String, MediaItem>()
 
         override suspend fun collections(session: Session): ServerResult<List<MediaItem>> {
             collectionCalls++
@@ -45,6 +46,9 @@ class CollectionIndexTest {
             contentCalls += collectionId
             return contents[collectionId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
         }
+
+        override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
+            ServerResult.Success(ids.mapNotNull(items::get))
     }
 
     private val service = Service().apply {
@@ -68,6 +72,24 @@ class CollectionIndexTest {
         assertEquals(ServerResult.Success(emptyList<CollectionContents>()), index.collectionsContaining(koi, "m9"))
         assertEquals(1, service.collectionCalls)
         assertEquals(listOf("c1", "c2", "c3"), service.contentCalls.sorted())
+    }
+
+    @Test
+    fun `下一部电影是同一个合集里排在后面的，先看小的合集`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        for (id in listOf("m1", "m2", "m3", "m4")) service.items[id] = MediaItem(id = id, type = MediaType.MOVIE, name = id)
+        service.items["s1"] = MediaItem(id = "s1", type = MediaType.SERIES, name = "合集里的剧集")
+        service.contents["c1"] = ServerResult.Success(listOf("m1", "m2", "s1", "m3"))
+        service.contents["c2"] = ServerResult.Success(listOf("m0", "m1", "m4", "m2", "m3"))
+
+        assertEquals(ServerResult.Success(service.items["m2"]), index.nextMovie(koi, "m1"))
+        // 中间的剧集跳过
+        assertEquals(ServerResult.Success(service.items["m3"]), index.nextMovie(koi, "m2"))
+        // 小合集里已经是最后一部，大合集里也是
+        assertEquals(ServerResult.Success(null), index.nextMovie(koi, "m3"))
+        // 只在大合集里
+        assertEquals(ServerResult.Success(service.items["m2"]), index.nextMovie(koi, "m4"))
+        assertEquals(ServerResult.Success(null), index.nextMovie(koi, "m9"))
     }
 
     @Test
