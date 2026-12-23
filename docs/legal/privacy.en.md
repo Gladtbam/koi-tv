@@ -12,7 +12,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - Playback settings, the audio and subtitle tracks and picture size remembered for each series, subtitle timing, remote key settings, and the home and sidebar layout of each account.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
 - Watch progress that could not be reported while the server was unreachable: sent and deleted automatically once it can be reached again, kept for at most 30 days, and deleted when you sign out.
-- Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings.
+- Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings. This list is kept per account and deleted when you sign out.
 - Subtitle files you add to a video from a phone or computer: stored only on the TV and never sent to the server. You can delete them one by one in the subtitle panel, or all at once in Settings → About → Storage.
 - The kinds of video that software decoding on this device couldn't keep up with.
 - Update settings: whether to check for updates automatically and whether to receive test builds, the time of the last check and any skipped version. A downloaded update package is deleted once it is installed or cancelled, or the next time you open Koi.
@@ -44,7 +44,7 @@ A report includes:
 - The Koi version and package type; the device manufacturer and model, Android version, and device details such as memory, storage, screen, processor, battery, network connection type, time zone and system language.
 - For playback problems: the video and audio codecs, resolution, frame rate, bit depth, HDR type, channels, the decoders used, how the video was played (direct play or server transcoding), and the subtitle format and how it rendered.
 
-A report does not include titles, file paths, server addresses, user names, passwords or tokens. URLs, host names, IP addresses, tokens and media file paths in error messages are removed before sending. Reports contain no identifier for you or your device, and Koi does not track how often or how long you use it.
+A report does not include titles, file paths, server addresses, user names, passwords or tokens. URLs, host names, IP addresses, tokens, media file paths and the part of the install folder's name that differs for every installation are removed from error messages before sending. Reports contain no identifier for you or your device, and Koi does not track how often or how long you use it.
 
 Reports go to a GlitchTip server run by the developer. Only the developer can see them, they are used only to fix problems, and they are deleted automatically after 90 days. The receiving server sees your IP address when Koi connects; Koi does not put it in the report. Koi sends reports with Sentry's open-source SDK (MIT license); reports are not sent to Sentry the company.
 

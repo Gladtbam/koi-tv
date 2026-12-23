@@ -229,6 +229,15 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 - 焦点不要给还在屏幕外的控件，TalkBack 不理会；整个画面这类大块的控件上面盖着别的内容时不能有文字，否则 TalkBack 会把焦点拉回去。
 - 改完在模拟器上打开 TalkBack 走一遍。在 TalkBack 设置的 Advanced settings → Developer settings 里打开“Display speech output”，念的内容会显示在屏幕上；测完两个都关掉。
 
+## 旧系统和小内存盒子
+
+最低支持 Android 8.0，很多盒子用的是平板系统，留给每个应用的内存也很少（1 GB 的盒子一般是 96 MB，有的只有 48 MB）。写新代码时：
+
+- 直接用 `Dialog` 时，内容里先放一个 `HideSystemBarsInDialog()`；新的 Activity 在 `onCreate` 和窗口拿到焦点时调 `hideSystemBars()`。不然平板系统的状态栏会盖在画面上。`SidePanelDialog`、`PromptDialog`、`NumberDialog` 已经处理好。
+- 显示时间用 `core:ui` 的 `clockFormat`，不用 `DateFormat.getTimeFormat`：后者在旧系统上按系统语言写上午、下午，不管 Koi 选的界面语言。
+- `ByteBuffer.allocateDirect` 占的也是 Java 内存。视频帧这样的大块数据用原生内存（见 `FfmpegVideoOutputBuffer`），缓冲大小按 `ActivityManager.memoryClass` 算。
+- 改了播放、更新、局域网网页或弹窗，在 Android 8.0（API 26）和最新版本的模拟器上各走一遍。Google 的 `system-images;android-26;default` 镜像只给每个应用 48 MB，适合检查内存。
+
 ## 分支
 
 - `main` 保持随时可构建，不直接在上面开发。
