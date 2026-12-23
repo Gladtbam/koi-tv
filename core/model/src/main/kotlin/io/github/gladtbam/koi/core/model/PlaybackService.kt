@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.core.model
 
+import java.time.Instant
+
 /**
  * 播放用到的服务器接口：直接播放原文件的地址、请服务器转码，以及向服务器报告播放进度。
  * 进度报告决定了“继续观看”和已看标记，退出播放时一定要报告结束。
@@ -92,6 +94,9 @@ interface PlaybackService {
     suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit>
 
     suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit>
+
+    /** 当前账号最后一次播放 [itemId] 是什么时候，在哪台设备上播放的都算；没播放过时为 null。 */
+    suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?>
 }
 
 /** 播放地址。 */

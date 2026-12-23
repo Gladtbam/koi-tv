@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.certificates.PinnedCertificates
 import io.github.gladtbam.koi.core.data.certificates.PreferencesPinStore
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
+import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerTls
 import javax.inject.Singleton
@@ -125,6 +126,29 @@ internal object DataModule {
                 produceFile = { context.dataStoreFile("search_history.json") },
             ),
         )
+
+    @Provides
+    @Singleton
+    fun stoppedReports(
+        @ApplicationContext context: Context,
+        sessions: SessionRepository,
+        readySession: ReadySession,
+        addresses: ServerAddresses,
+        playbackService: PlaybackService,
+        playbackEvents: PlaybackEvents,
+    ): StoppedReports = DefaultStoppedReports(
+        DataStoreFactory.create(
+            serializer = StoredStopsSerializer,
+            // 文件损坏时当作都报告过了
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredStops() },
+            produceFile = { context.dataStoreFile("stopped_reports.json") },
+        ),
+        sessions,
+        readySession,
+        addresses,
+        playbackService,
+        playbackEvents,
+    )
 
     @Provides
     @Singleton

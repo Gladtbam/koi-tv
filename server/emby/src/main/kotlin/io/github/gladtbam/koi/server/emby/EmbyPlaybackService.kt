@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
 import io.github.gladtbam.koi.server.common.withoutToken
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.sync.Mutex
@@ -109,6 +110,12 @@ internal class EmbyPlaybackService @Inject constructor(
                 positionTicks = report.positionMillis * TICKS_PER_MILLISECOND,
             ),
         )
+
+    override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
+        callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
+            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+            ServerResult.Success(instant(EmbyJson.decodeFromString(BaseItemDto.serializer(), body).userData?.lastPlayedDate))
+        }
 
     private suspend fun report(session: Session, path: String, dto: PlaybackProgressDto): ServerResult<Unit> = callEmby(TAG) {
         http.post(session.server.baseUrl, path, session.accessToken, EmbyJson.encodeToString(PlaybackProgressDto.serializer(), dto))

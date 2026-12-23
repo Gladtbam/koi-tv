@@ -2,11 +2,15 @@ package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.LanguagePreference
+import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.PlaybackReport
+import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,10 +28,18 @@ class SettingsViewModelTest {
 
     private val playbackSettings = FakePlaybackSettingsRepository()
     private val searchHistory = FakeSearchHistoryRepository()
+    private val stoppedReports = object : StoppedReports {
+        val cleared = mutableListOf<String>()
+        override fun start(scope: CoroutineScope) = error("用不到")
+        override suspend fun report(session: Session, report: PlaybackReport) = error("用不到")
+        override suspend fun clear(accountKey: String) {
+            cleared += accountKey
+        }
+    }
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
+        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, stoppedReports, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
@@ -141,6 +153,7 @@ class SettingsViewModelTest {
         viewModel(repository).signOut()
         assertEquals(listOf(xiaohong.key), authenticator.loggedOut)
         assertEquals(setOf(xiaoming.key), searchHistory.accounts.value.keys)
+        assertEquals(listOf(xiaohong.key), stoppedReports.cleared)
         assertEquals(listOf(xiaoming.key, xiaogang.key), repository.savedKeys)
         assertEquals(xiaogang.key, repository.activeKey)
     }

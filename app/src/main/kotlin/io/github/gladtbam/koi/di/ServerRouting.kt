@@ -271,6 +271,9 @@ internal class RoutingPlaybackService @Inject constructor(
     override suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit> =
         of(session).reportStopped(session, report)
 
+    override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
+        of(session).lastPlayed(session, itemId)
+
     override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> =
         of(session).uploadDiagnostics(session, report)
 

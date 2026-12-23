@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
 import io.github.gladtbam.koi.server.common.withoutToken
 import java.net.URLEncoder
+import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
@@ -37,6 +38,7 @@ import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.trickPlayApi
 import org.jellyfin.sdk.api.client.extensions.userApi
+import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.model.api.ClientLogDocumentResponseDto
 import org.jellyfin.sdk.model.api.CodecProfile
 import org.jellyfin.sdk.model.api.CodecType
@@ -253,6 +255,12 @@ internal class JellyfinPlaybackService @Inject constructor(
                 ),
             )
             ServerResult.Success(Unit)
+        }
+
+    override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
+        clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            val data = api.userDataApi.getItemUserData(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId)).content
+            ServerResult.Success(data.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant())
         }
 
     private companion object {

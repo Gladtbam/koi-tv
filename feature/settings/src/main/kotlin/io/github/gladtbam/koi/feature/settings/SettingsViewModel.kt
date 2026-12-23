@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -105,6 +106,7 @@ class SettingsViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
     private val searchHistory: SearchHistoryRepository,
+    private val stoppedReports: StoppedReports,
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
@@ -310,6 +312,7 @@ class SettingsViewModel @Inject constructor(
             val next = sessionRepository.sessions.first().lastOrNull { it.key != current.key }
             // 不留下搜过什么；进度和收藏在服务器上，其他按账号记的设置重新登录后还能用
             searchHistory.clear(current.key)
+            stoppedReports.clear(current.key)
             gate.leave(current.key, next = next?.key)
         }
     }

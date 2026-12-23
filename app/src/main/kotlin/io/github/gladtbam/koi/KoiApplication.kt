@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
+import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.certificates.CertificateSetup
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
@@ -67,6 +68,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var readySession: ReadySession
 
+    @Inject
+    lateinit var stoppedReports: StoppedReports
+
     override fun onCreate() {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
@@ -79,6 +83,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         serverAddresses.start(applicationScope)
         // 打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次账号的转码权限，播放前就知道能不能请求转码
         transcodePermission.start(applicationScope)
+        // 上次退出播放时断网，没报给服务器的进度
+        stoppedReports.start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器

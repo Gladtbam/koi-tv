@@ -11,6 +11,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - Any PIN you set for an account: only a salted hash is stored, never the PIN itself, and it is never sent to the server.
 - Playback settings, the audio and subtitle tracks and picture size remembered for each series, subtitle timing, remote key settings, and the home and sidebar layout of each account.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
+- Watch progress that could not be reported while the server was unreachable: sent and deleted automatically once it can be reached again, and deleted when you sign out.
 - Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings.
 - Subtitle files you add to a video from a phone or computer: stored only on the TV and never sent to the server. You can delete them one by one in the subtitle panel, or all at once in Settings → About → Storage.
 - The kinds of video that software decoding on this device couldn't keep up with.

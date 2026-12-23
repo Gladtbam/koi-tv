@@ -24,13 +24,13 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.KeyBindings
-import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
@@ -145,8 +145,8 @@ class PlayerViewModel @AssistedInject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val playbackService: PlaybackService,
+    private val stoppedReports: StoppedReports,
     private val playerFactory: KoiPlayerFactory,
-    private val playbackEvents: PlaybackEvents,
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
     private val remoteControl: RemoteControl,
@@ -2124,10 +2124,7 @@ class PlayerViewModel @AssistedInject constructor(
         started = false
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch {
-                playbackService.reportStopped(session, report)
-                playbackEvents.onUserDataChanged(report.itemId)
-            }
+            applicationScope.launch { stoppedReports.report(session, report) }
         } else if (session != null && isServerStream) {
             // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
             val playSessionId = playSessionId
