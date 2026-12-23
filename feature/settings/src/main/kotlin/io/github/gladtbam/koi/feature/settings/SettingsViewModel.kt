@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitleUsage
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
+import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -71,6 +72,7 @@ data class SettingsUiState(
     val resumeRewindSeconds: Int = PlaybackSettings().resumeRewindSeconds,
     /** 夜间模式，播放页的音轨面板里也能开关。 */
     val nightMode: Boolean = PlaybackSettings().nightMode,
+    val audioPassthrough: AudioPassthrough = PlaybackSettings().audioPassthrough,
     val dolbyDigitalOutput: Boolean = PlaybackSettings().dolbyDigitalOutput,
     val dialogueBoost: DialogueBoost = PlaybackSettings().dialogueBoost,
     val languages: LanguagePreference = PlaybackSettings().languages,
@@ -171,6 +173,7 @@ class SettingsViewModel @Inject constructor(
             seekSeconds = settings.seekSeconds,
             resumeRewindSeconds = settings.resumeRewindSeconds,
             nightMode = settings.nightMode,
+            audioPassthrough = settings.audioPassthrough,
             dolbyDigitalOutput = settings.dolbyDigitalOutput,
             dialogueBoost = settings.dialogueBoost,
             languages = settings.languages,
@@ -252,6 +255,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDialogueBoost(level: DialogueBoost) {
         viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
+    }
+
+    fun updateAudioPassthrough(transform: (AudioPassthrough) -> AudioPassthrough) {
+        viewModelScope.launch { playbackSettings.update { it.copy(audioPassthrough = transform(it.audioPassthrough)) } }
     }
 
     fun setDolbyDigitalOutput(enabled: Boolean) {

@@ -39,6 +39,7 @@
     <string name="player_transcode_reason_playback_failed">直接播放時解碼失敗</string>
     <string name="player_transcode_reason_slow_decoding">本機軟體解碼跟不上</string>
     <string name="player_transcode_reason_hdr_to_sdr">HDR 轉為 SDR</string>
+    <string name="player_transcode_reason_decoding_choice">依所選的影片解碼方式</string>
     <string name="player_transcode_reason_quality">依所選畫質</string>
     <string name="player_transcode_reason_bandwidth">網速不足</string>
     <string name="player_slow_decoding_transcoded">本機軟體解碼跟不上，已改由伺服器轉碼</string>
@@ -48,6 +49,7 @@
     <string name="player_quality_original_note">直接播放原檔案，不再根據網速自動降低畫質</string>
     <string name="player_info_bandwidth_value">網速約 %1$s</string>
     <string name="player_quality">畫質</string>
+    <string name="player_picture">畫面</string>
     <string name="player_picture_size">畫面比例</string>
     <string name="player_picture_size_original">原比例</string>
     <string name="player_picture_size_original_detail">完整顯示畫面，比例不同時留黑邊</string>
@@ -57,7 +59,17 @@
     <string name="player_picture_size_zoom_detail">裁掉片源內建的黑邊</string>
     <string name="player_picture_size_stretch">拉伸填滿</string>
     <string name="player_picture_size_stretch_detail">畫面會變形，用於比例標錯的片源</string>
-    <string name="player_picture_size_note">依影集或電影分別記住</string>
+    <string name="player_picture_note">依影集或電影分別記住</string>
+    <string name="player_video_decoding">影片解碼</string>
+    <string name="player_video_decoding_auto">自動</string>
+    <string name="player_video_decoding_auto_detail">優先使用硬體解碼</string>
+    <string name="player_video_decoding_software">軟體解碼</string>
+    <string name="player_video_decoding_software_detail">畫面破圖或偏綠時可以嘗試</string>
+    <string name="player_video_decoding_software_unsupported">不支援這部影片</string>
+    <string name="player_video_decoding_software_slow">先前跟不上，將由伺服器轉碼</string>
+    <string name="player_video_decoding_server">伺服器轉碼</string>
+    <string name="player_video_decoding_server_detail">由伺服器轉為 H.264 後播放</string>
+    <string name="player_video_decoding_server_no_permission">帳號沒有影片轉碼權限</string>
     <string name="player_speed">播放速度</string>
     <string name="player_speed_normal">正常</string>
     <string name="player_speed_value">%1$s×</string>

@@ -19,6 +19,8 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.player.engine.DecodingAbility
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.playerOnlyAudio
@@ -78,6 +80,10 @@ sealed interface PlayerUiState {
         val playbackSpeed: Float = 1f,
         /** 画面怎么放进屏幕，按剧记住。 */
         val pictureSize: PictureSize = PictureSize.ORIGINAL,
+        /** 选的视频解码方式，按剧记住。这一集用不了时按自动，见 [selectedDecoding]。 */
+        val videoDecoding: VideoDecoding = VideoDecoding.AUTO,
+        /** Koi 能不能软解这个视频。 */
+        val softwareDecoding: DecodingAbility = DecodingAbility.UNSUPPORTED,
         /** 音量提高几分贝，0 是原来的音量。这部剧各集都用它。 */
         val volumeBoostDb: Int = 0,
         /** 夜间模式开着，见设置里的同名开关。 */
@@ -110,7 +116,19 @@ sealed interface PlayerUiState {
         val remoteSubtitlesAllowed: Boolean = false,
         /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
         val remoteSubtitles: RemoteSubtitleSearch? = null,
-    ) : PlayerUiState
+    ) : PlayerUiState {
+        /** 账号能让服务器转码视频。不能时没有画质可选。 */
+        val serverDecodes: Boolean get() = qualityOptions.isNotEmpty() && transcodeAllowed
+
+        /** 这个视频实际按哪种方式解码：选的那种用不了时是自动。 */
+        val selectedDecoding: VideoDecoding
+            get() = when (videoDecoding) {
+                VideoDecoding.AUTO -> VideoDecoding.AUTO
+                VideoDecoding.SOFTWARE ->
+                    if (softwareDecoding == DecodingAbility.UNSUPPORTED) VideoDecoding.AUTO else VideoDecoding.SOFTWARE
+                VideoDecoding.SERVER -> if (serverDecodes) VideoDecoding.SERVER else VideoDecoding.AUTO
+            }
+    }
 
     /** 播放完了，或者不能继续（比如登录失效），退出播放页。 */
     data object Finished : PlayerUiState

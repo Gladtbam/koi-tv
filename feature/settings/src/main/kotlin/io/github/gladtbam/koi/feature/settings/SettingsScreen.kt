@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,8 +56,11 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PassthroughFormat
+import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -167,6 +171,7 @@ fun SettingsScreen(
         onMatchResolutionChange = viewModel::setMatchResolution,
         onAutoPlayNextChange = viewModel::setAutoPlayNext,
         onNightModeChange = viewModel::setNightMode,
+        onAudioPassthroughChange = viewModel::updateAudioPassthrough,
         onDolbyDigitalOutputChange = viewModel::setDolbyDigitalOutput,
         onDialogueBoostChange = viewModel::setDialogueBoost,
         onSkipPreferencesChange = viewModel::updateSkipPreferences,
@@ -217,6 +222,7 @@ internal fun SettingsContent(
     onMatchResolutionChange: (Boolean) -> Unit,
     onAutoPlayNextChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
+    onAudioPassthroughChange: ((AudioPassthrough) -> AudioPassthrough) -> Unit,
     onDolbyDigitalOutputChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
     onSkipPreferencesChange: ((SkipPreferences) -> SkipPreferences) -> Unit,
@@ -532,6 +538,7 @@ internal fun SettingsContent(
                     trailingContent = { Switch(checked = uiState.nightMode, onCheckedChange = null) },
                 )
             }
+            audioPassthroughItems(uiState.audioPassthrough, onAudioPassthroughChange, focusMemory)
             item {
                 ListItem(
                     selected = false,
@@ -540,7 +547,10 @@ internal fun SettingsContent(
                         .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "dolbyDigitalOutput"),
                     headlineContent = { Text(stringResource(R.string.settings_dolby_digital)) },
-                    supportingContent = { Text(stringResource(R.string.settings_dolby_digital_detail)) },
+                    supportingContent = {
+                        val ac3Allowed = uiState.audioPassthrough.allows(PassthroughFormat.AC3)
+                        Text(stringResource(if (ac3Allowed) R.string.settings_dolby_digital_detail else R.string.settings_dolby_digital_ac3_off))
+                    },
                     trailingContent = { Switch(checked = uiState.dolbyDigitalOutput, onCheckedChange = null) },
                 )
             }
@@ -851,6 +861,58 @@ internal fun SettingsContent(
     )
 }
 
+/** 音频直通；选了按格式时下面再列出每种格式的开关。 */
+private fun LazyListScope.audioPassthroughItems(
+    passthrough: AudioPassthrough,
+    onChange: ((AudioPassthrough) -> AudioPassthrough) -> Unit,
+    focusMemory: FocusMemory,
+) {
+    item {
+        ChoiceSettingRow(
+            title = stringResource(R.string.settings_passthrough),
+            value = stringResource(passthroughModeText(passthrough.mode).first),
+            options = PassthroughMode.entries,
+            isSelected = { it == passthrough.mode },
+            label = { stringResource(passthroughModeText(it).first) },
+            optionDetail = { stringResource(passthroughModeText(it).second) },
+            onSelect = { mode -> onChange { it.copy(mode = mode) } },
+            panelDescription = stringResource(R.string.settings_passthrough_description),
+            modifier = Modifier
+                .widthIn(max = ContentMaxWidth)
+                .restorableFocus(focusMemory, key = "passthrough"),
+        )
+    }
+    if (passthrough.mode != PassthroughMode.CUSTOM) return
+    items(PassthroughFormat.entries, key = { "passthrough/$it" }) { format ->
+        val selected = passthrough.isSelected(format)
+        ListItem(
+            selected = false,
+            onClick = { onChange { it.withSelected(format, !selected) } },
+            modifier = Modifier
+                .widthIn(max = ContentMaxWidth)
+                .restorableFocus(focusMemory, key = "passthrough/$format"),
+            headlineContent = { Text(stringResource(R.string.settings_passthrough_format, passthroughFormatText(format))) },
+            trailingContent = { Switch(checked = selected, onCheckedChange = null) },
+        )
+    }
+}
+
+private fun passthroughModeText(mode: PassthroughMode): Pair<Int, Int> = when (mode) {
+    PassthroughMode.AUTO -> R.string.settings_passthrough_auto to R.string.settings_passthrough_auto_detail
+    PassthroughMode.OFF -> R.string.settings_passthrough_off to R.string.settings_passthrough_off_detail
+    PassthroughMode.CUSTOM -> R.string.settings_passthrough_custom to R.string.settings_passthrough_custom_detail
+}
+
+/** DTS 和 TrueHD 是技术名词，不翻译。 */
+@Composable
+private fun passthroughFormatText(format: PassthroughFormat): String = when (format) {
+    PassthroughFormat.AC3 -> stringResource(R.string.settings_passthrough_ac3)
+    PassthroughFormat.E_AC3 -> stringResource(R.string.settings_passthrough_eac3)
+    PassthroughFormat.DTS -> "DTS"
+    PassthroughFormat.DTS_HD -> "DTS-HD"
+    PassthroughFormat.TRUEHD -> "TrueHD"
+}
+
 /**
  * 添加账号和退出当前账号。从上面的账号列表按下键先到“添加账号”，不会一下落到退出上；
  * 退出要按两次：第一次只把按钮换成确认的文字，焦点离开或过几秒后恢复原样。
@@ -1126,6 +1188,7 @@ private fun SettingsPreview() {
             onMatchResolutionChange = {},
             onAutoPlayNextChange = {},
             onNightModeChange = {},
+            onAudioPassthroughChange = {},
             onDolbyDigitalOutputChange = {},
             onDialogueBoostChange = {},
             onSkipPreferencesChange = {},

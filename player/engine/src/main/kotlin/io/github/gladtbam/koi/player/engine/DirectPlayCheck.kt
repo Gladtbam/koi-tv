@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.isHdr
 import java.util.Locale
@@ -33,11 +34,23 @@ enum class TranscodeReason {
     /** HDR 视频按设置转为 SDR，本机的解码器转不了，或者设置成了交给服务器。 */
     HDR_TO_SDR,
 
+    /** 播放时选了由服务器转码视频。 */
+    DECODING_CHOICE,
+
     /** 原文件超过了选的画质。 */
     QUALITY,
 
     /** 网速不够播放原文件，按网速自动降了画质。判断能不能直接播放时不会给出，由播放页按网速换上。 */
     BANDWIDTH,
+}
+
+/** 某一种解码方式解不解得了一个视频。 */
+enum class DecodingAbility {
+    OK,
+
+    /** 能解，但这台设备以前软解这类视频跟不上，见 [SoftwareDecodeKey]。 */
+    TOO_SLOW,
+    UNSUPPORTED,
 }
 
 /** 设备能解码什么。真实设备查 MediaCodec 和 Koi 的 FFmpeg，测试里用假的。 */
@@ -49,6 +62,9 @@ interface DecoderSupport {
 
     /** 设备能解这个 HDR 视频，但要交给服务器转为 SDR，[canDecodeVideo] 因此为 false。 */
     fun convertsHdr(video: VideoStream): Boolean = false
+
+    /** 设备能解这个视频，但用户选了由服务器转码，[canDecodeVideo] 因此为 false。 */
+    fun leftToServer(video: VideoStream): Boolean = false
 
     /** [codec] 用服务器的写法，比如 aac、truehd、pcm_s24le。 */
     fun canDecodeAudio(codec: String?): Boolean
@@ -78,6 +94,7 @@ object DirectPlayCheck {
                 return when {
                     support.convertsHdr(it) -> TranscodeReason.HDR_TO_SDR
                     support.softwareTooSlow(it) -> TranscodeReason.SLOW_DECODING
+                    support.leftToServer(it) -> TranscodeReason.DECODING_CHOICE
                     else -> TranscodeReason.VIDEO
                 }
             }
@@ -211,4 +228,22 @@ internal class SdrOnlyDecoderSupport(private val base: DecoderSupport) : Decoder
 
     // 设备本来就解不了时按原来的原因说
     override fun convertsHdr(video: VideoStream): Boolean = video.dynamicRange.isHdr && base.canDecodeVideo(video)
+}
+
+/** 只用 FFmpeg 解视频，不看设备的解码器，见 [VideoDecoding.SOFTWARE]。 */
+internal class SoftwareOnlyDecoderSupport(
+    private val base: DecoderSupport,
+    private val ability: (VideoStream) -> DecodingAbility,
+) : DecoderSupport by base {
+    override fun canDecodeVideo(video: VideoStream): Boolean = ability(video) == DecodingAbility.OK
+
+    override fun softwareTooSlow(video: VideoStream): Boolean = ability(video) == DecodingAbility.TOO_SLOW
+}
+
+/** 视频一律交给服务器转码，见 [VideoDecoding.SERVER]。 */
+internal class ServerOnlyDecoderSupport(private val base: DecoderSupport) : DecoderSupport by base {
+    override fun canDecodeVideo(video: VideoStream): Boolean = false
+
+    // 设备本来就解不了时按原来的原因说
+    override fun leftToServer(video: VideoStream): Boolean = base.canDecodeVideo(video)
 }

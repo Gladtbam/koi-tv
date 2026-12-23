@@ -39,6 +39,7 @@
     <string name="player_transcode_reason_playback_failed">Decoding failed in direct play</string>
     <string name="player_transcode_reason_slow_decoding">Software decoding is too slow on this device</string>
     <string name="player_transcode_reason_hdr_to_sdr">HDR converted to SDR</string>
+    <string name="player_transcode_reason_decoding_choice">Selected video decoding</string>
     <string name="player_transcode_reason_quality">Selected quality</string>
     <string name="player_transcode_reason_bandwidth">Insufficient bandwidth</string>
     <string name="player_slow_decoding_transcoded">Software decoding couldn\'t keep up on this device. The server is now transcoding</string>
@@ -48,6 +49,7 @@
     <string name="player_quality_original_note">Plays the original file and no longer lowers quality for slow networks</string>
     <string name="player_info_bandwidth_value">network about %1$s</string>
     <string name="player_quality">Quality</string>
+    <string name="player_picture">Picture</string>
     <string name="player_picture_size">Picture size</string>
     <string name="player_picture_size_original">Original</string>
     <string name="player_picture_size_original_detail">Shows the whole picture, with black bars if needed</string>
@@ -57,7 +59,17 @@
     <string name="player_picture_size_zoom_detail">Crops black bars that are part of the video</string>
     <string name="player_picture_size_stretch">Stretch</string>
     <string name="player_picture_size_stretch_detail">Distorts the picture. For videos with a wrong aspect ratio</string>
-    <string name="player_picture_size_note">Remembered for each series or movie</string>
+    <string name="player_picture_note">Remembered for each series or movie</string>
+    <string name="player_video_decoding">Video decoding</string>
+    <string name="player_video_decoding_auto">Automatic</string>
+    <string name="player_video_decoding_auto_detail">Prefers hardware decoding</string>
+    <string name="player_video_decoding_software">Software decoding</string>
+    <string name="player_video_decoding_software_detail">Try this if the picture is garbled or green</string>
+    <string name="player_video_decoding_software_unsupported">Not available for this video</string>
+    <string name="player_video_decoding_software_slow">Too slow before, so the server will transcode</string>
+    <string name="player_video_decoding_server">Server transcoding</string>
+    <string name="player_video_decoding_server_detail">The server converts the video to H.264</string>
+    <string name="player_video_decoding_server_no_permission">This account can’t transcode video</string>
     <string name="player_speed">Speed</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_speed_value">%1$s×</string>

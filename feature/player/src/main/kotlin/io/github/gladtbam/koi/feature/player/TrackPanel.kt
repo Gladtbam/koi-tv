@@ -302,10 +302,10 @@ private fun rememberPanelListState(selectedItem: Int): LazyListState =
 
 /** 打开面板时焦点放在当前选中的一项；没有选中的时放在第一项。 */
 @Composable
-private fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequester) {
+internal fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequester? = null) {
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        if (!selectedFocus.tryRequestFocus()) firstFocus.tryRequestFocus()
+        if (!selectedFocus.tryRequestFocus()) firstFocus?.tryRequestFocus()
     }
 }
 

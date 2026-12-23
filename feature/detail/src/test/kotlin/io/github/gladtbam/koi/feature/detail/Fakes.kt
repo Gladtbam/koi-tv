@@ -33,6 +33,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
@@ -264,6 +265,8 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int = 0
     override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) = Unit
+    override suspend fun videoDecoding(session: Session, group: String): VideoDecoding = VideoDecoding.AUTO
+    override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) = Unit
     override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
     override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit

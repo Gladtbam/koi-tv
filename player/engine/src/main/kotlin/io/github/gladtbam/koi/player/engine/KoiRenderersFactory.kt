@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.player.engine
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.MimeTypes
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
@@ -16,7 +17,8 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
 
 /**
- * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解。
+ * 视频先用设备的解码器（硬解），设备解不了或超出它的能力（比如 H.264 High 10，也就是 Hi10P）时用 FFmpeg 软解；
+ * [preferSoftwareVideo] 时反过来，FFmpeg 能解的都软解。
  *
  * 音频按这个顺序处理：
  * 1. 直通：能原样交给 AudioSink 的不解码，包括 HDMI 或光纤另一端的功放、电视能解的 AC-3、E-AC-3、DTS、TrueHD，
@@ -29,7 +31,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * 1 和 3 是 [KoiMediaCodecAudioRenderer] 的两个实例，FFmpeg 排在中间（编成 AC-3 的那个在前）。
  * 选轨时同一条音轨有几个渲染器都能处理的话，用排在前面的。
  *
- * 变速播放时 [passthroughAllowed] 为 false，压缩音频不再直通，改用 FFmpeg 解码，见 [KoiPlayback.playbackSpeed]。
+ * [passthroughAllowed] 返回 false 的压缩音频不直通，改用 FFmpeg 解码：在设置里关掉了，或者在变速播放（见 [KoiPlayback.playbackSpeed]）。
  *
  * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、音量增强）。
  * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面。
@@ -42,11 +44,12 @@ internal class KoiRenderersFactory(
     private val logVideoStats: Boolean,
     private val subtitleDelay: SubtitleDelay,
     private val secondaryOutput: TextOutput,
-    private val passthroughAllowed: () -> Boolean = { true },
+    private val passthroughAllowed: (mimeType: String?) -> Boolean = { true },
     private val effects: AudioEffects,
     private val dolbyDigital: DolbyDigitalOutput,
     private val audioDelay: AudioDelay = AudioDelay(),
     private val hdrConverter: HdrConverter,
+    private val preferSoftwareVideo: Boolean = false,
     /** 调试用：FFmpeg 软解每帧额外等的毫秒数。 */
     private val debugExtraDecodeMs: () -> Int = { 0 },
 ) : DefaultRenderersFactory(context) {
@@ -73,7 +76,7 @@ internal class KoiRenderersFactory(
             allowedVideoJoiningTimeMs,
             out,
         )
-        out += FfmpegVideoRenderer(
+        val ffmpeg = FfmpegVideoRenderer(
             context,
             allowedVideoJoiningTimeMs,
             eventHandler,
@@ -82,6 +85,8 @@ internal class KoiRenderersFactory(
             logVideoStats,
             debugExtraDecodeMs,
         )
+        // 都能处理时选轨用排在前面的
+        if (preferSoftwareVideo) out.add(0, ffmpeg) else out += ffmpeg
     }
 
     // 和父类一样建 DefaultAudioSink，再加上音效处理和音画同步
@@ -123,7 +128,7 @@ internal class KoiRenderersFactory(
             passthroughAllowed,
         )
         val encodingSink = if (dolbyDigital.enabled) {
-            DolbyDigitalAudioSink(audioSink, dolbyDigital, passthroughAllowed, effects.dolbyDigital.processors)
+            DolbyDigitalAudioSink(audioSink, dolbyDigital, { passthroughAllowed(MimeTypes.AUDIO_AC3) }, effects.dolbyDigital.processors)
         } else {
             null
         }

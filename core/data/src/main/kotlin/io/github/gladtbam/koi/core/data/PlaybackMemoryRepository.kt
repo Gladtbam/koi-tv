@@ -4,12 +4,13 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 /**
- * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕和画面比例，每个文件调过的字幕延迟。
+ * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕、画面比例和解码方式，每个文件调过的字幕延迟。
  *
  * 只记用户自己选的，服务器默认给的不记：某一集没有记下的语言、用了服务器的默认选择时，不会把记下的覆盖掉。
  */
@@ -38,6 +39,12 @@ interface PlaybackMemoryRepository {
     /** 记下音量增强；调回 0 就删掉这条。 */
     suspend fun rememberVolumeBoost(session: Session, group: String, db: Int)
 
+    /** [group] 上选过的视频解码方式，没选过是自动。 */
+    suspend fun videoDecoding(session: Session, group: String): VideoDecoding
+
+    /** 记下视频解码方式；选回自动就删掉这条。 */
+    suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding)
+
     /** 这个文件（[itemId] 的 [versionId] 版本）调过的字幕延迟，没调过是 0。 */
     suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long
 
@@ -55,6 +62,8 @@ internal data class PlaybackMemory(
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
     /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
     val volumeBoosts: Map<String, RememberedVolumeBoost> = emptyMap(),
+    /** 键和 [tracks] 一样：设备解不好的多半是整部剧的编码方式，各集都一样。 */
+    val videoDecodings: Map<String, RememberedVideoDecoding> = emptyMap(),
 )
 
 @Serializable
@@ -69,6 +78,9 @@ internal data class RememberedPictureSize(
 
 @Serializable
 internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedVideoDecoding(val decoding: VideoDecoding = VideoDecoding.AUTO, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
@@ -119,6 +131,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.volumeBoosts + (key to RememberedVolumeBoost(db, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(volumeBoosts = boosts)
+        }
+    }
+
+    override suspend fun videoDecoding(session: Session, group: String): VideoDecoding =
+        dataStore.data.first().videoDecodings[trackKey(session, group)]?.decoding ?: VideoDecoding.AUTO
+
+    override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val decodings = if (decoding == VideoDecoding.AUTO) {
+                memory.videoDecodings - key
+            } else {
+                (memory.videoDecodings + (key to RememberedVideoDecoding(decoding, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(videoDecodings = decodings)
         }
     }
 

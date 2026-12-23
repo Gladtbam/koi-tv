@@ -51,6 +51,7 @@ import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -81,6 +82,7 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.initialAudio
@@ -88,6 +90,7 @@ import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
+import io.github.gladtbam.koi.player.engine.DecodeOptions
 import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -222,6 +225,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 这次播放让本机的解码器把 HDR 转成 SDR，见 [HdrOutput.SDR_ON_DEVICE]。 */
     private var convertHdr = false
+
+    /** 现在的播放器先用 FFmpeg 软解视频。 */
+    private var softwareVideo = false
     private var itemId: String? = null
 
     /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
@@ -239,13 +245,17 @@ class PlayerViewModel @AssistedInject constructor(
     /** 画面比例，按剧记住，换集时重新读。 */
     private var pictureSize = PictureSize.ORIGINAL
 
+    /** 视频由谁解码，按剧记住，见 [selectVideoDecoding]。 */
+    private var videoDecoding = VideoDecoding.AUTO
+
     /** 音量增强的分贝数，按剧记住，见 [setVolumeBoost]。 */
     private var volumeBoostDb = 0
 
     /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
     private var nightMode = false
 
-    /** 多声道转成杜比数字输出，下一次建播放器时生效。 */
+    /** 哪些音频直通、多声道要不要转成杜比数字输出，开始播放时从设置读。 */
+    private var passthrough = AudioPassthrough()
     private var dolbyDigital = false
 
     /** 对白增强，和夜间模式一样跟着设置走。 */
@@ -495,9 +505,6 @@ class PlayerViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     init {
-        viewModelScope.launch {
-            playbackSettings.settings.map { it.dolbyDigitalOutput }.distinctUntilChanged().collect { dolbyDigital = it }
-        }
         viewModelScope.launch {
             playbackSettings.settings.map { it.nightMode }.distinctUntilChanged().collect { enabled ->
                 nightMode = enabled
@@ -818,6 +825,36 @@ class PlayerViewModel @AssistedInject constructor(
         val session = session ?: return
         val group = preferenceGroup ?: return
         applicationScope.launch { playbackMemory.rememberPictureSize(session, group, size) }
+    }
+
+    /**
+     * 换视频解码方式，从当前位置重新加载，这部剧以后都用它。
+     * 之前解码出错、软解跟不上而改用服务器的，换了方式就重新试一次。服务器不肯转码时退回原来的方式。
+     */
+    fun selectVideoDecoding(decoding: VideoDecoding) {
+        if (decoding == videoDecoding) return
+        val previous = videoDecoding
+        val previousFailure = decodeFailure
+        videoDecoding = decoding
+        decodeFailure = null
+        noticeWhenStarted = null
+        updateReady { it.copy(videoDecoding = decoding) }
+        switchSource(
+            currentAudio(),
+            onSuccess = {
+                val session = session
+                val group = preferenceGroup
+                if (session != null && group != null) {
+                    applicationScope.launch { playbackMemory.rememberVideoDecoding(session, group, decoding) }
+                }
+            },
+            onFailure = { error ->
+                videoDecoding = previous
+                decodeFailure = previousFailure
+                updateReady { it.copy(videoDecoding = previous) }
+                showTranscodeError(error)
+            },
+        )
     }
 
     /** 音量调高或调低几档，马上生效，这部剧以后都用它。 */
@@ -1235,10 +1272,15 @@ class PlayerViewModel @AssistedInject constructor(
         val audio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
         val lowered = AutoQuality.choose(version, measureBandwidth(session, whilePlaying = true), canTranscodeVideo)
         val quality = if (canTranscodeVideo == false) StreamQuality.AUTO else lowered ?: quality ?: settings.defaultQuality
-        val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
+        val serverDecodes = permissions.allowsServerStream(reencodeVideo = true)
+        val chosen = playbackMemory.videoDecoding(session, detail.item.trackPreferenceGroup)
         return withContext(Dispatchers.Default) {
-            playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = avoidSlow) != HdrOutput.SDR_ON_SERVER &&
-                playerFactory.directPlayReason(version, audio, quality, avoidSlowSoftware = avoidSlow) == null
+            val options = DecodeOptions(
+                avoidSlowSoftware = serverDecodes,
+                decoding = playerFactory.videoDecoding(version, chosen, serverAllowed = serverDecodes),
+            )
+            playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = serverDecodes) != HdrOutput.SDR_ON_SERVER &&
+                playerFactory.directPlayReason(version, audio, quality, options) == null
         }
     }
 
@@ -1276,10 +1318,11 @@ class PlayerViewModel @AssistedInject constructor(
         this.version = version
         substituteRules = fontRules.rules.first()
         val group = detail.item.trackPreferenceGroup
-        // 换集时画面比例不用重新读：刚选的可能还没存完
+        // 换集时这几项不用重新读：刚选的可能还没存完
         if (group != preferenceGroup) {
             pictureSize = playbackMemory.pictureSize(session, group)
             volumeBoostDb = playbackMemory.volumeBoostDb(session, group)
+            videoDecoding = playbackMemory.videoDecoding(session, group)
         }
         preferenceGroup = group
         // 没指定的轨道依次按：为这部剧选过的（刚选的要等存好）、设置里的首选语言、服务器的默认选择
@@ -1313,6 +1356,8 @@ class PlayerViewModel @AssistedInject constructor(
         this.bandwidth = bandwidth
         autoQuality = AutoQuality.choose(version, bandwidth, canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
+        passthrough = settings.audioPassthrough
+        dolbyDigital = settings.dolbyDigitalOutput
         val choice = when (val result = chooseSource(session, detail.item.id, version, wantedAudio)) {
             is SourceChoice.Ready -> result
             is SourceChoice.Failed -> when (result.error) {
@@ -1326,13 +1371,15 @@ class PlayerViewModel @AssistedInject constructor(
                     transcodeError = result.error
                     autoQuality = null
                     // 本来想让服务器把 HDR 转成 SDR 时，能转的话改由本机转
-                    val hdrOutput = withContext(Dispatchers.Default) {
-                        playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = false)
+                    val (hdrOutput, decoding) = withContext(Dispatchers.Default) {
+                        playerFactory.hdrOutput(version, settings.hdrVideo, serverAllowed = false) to
+                            playerFactory.videoDecoding(version, videoDecoding, serverAllowed = false)
                     }
                     SourceChoice.Ready(
                         playbackService.directPlaySource(session, detail.item.id, version),
                         reason = null,
                         convertHdr = hdrOutput == HdrOutput.SDR_ON_DEVICE,
+                        softwareVideo = decoding == VideoDecoding.SOFTWARE,
                     )
                 }
             }
@@ -1357,6 +1404,7 @@ class PlayerViewModel @AssistedInject constructor(
             ResumeRewind.startPosition(target.startPositionMillis, settings.resumeRewindSeconds)
         }
         resumeRewindSeconds = settings.resumeRewindSeconds
+        val softwareDecoding = withContext(Dispatchers.Default) { playerFactory.softwareDecoding(version) }
         startPlayer(choice.source, detail.item.id, startPosition)
         _uiState.value = PlayerUiState.Ready(
             item = detail.item,
@@ -1374,6 +1422,8 @@ class PlayerViewModel @AssistedInject constructor(
             subtitleDelayMillis = subtitleDelayMillis,
             playbackSpeed = playbackSpeed,
             pictureSize = pictureSize,
+            videoDecoding = videoDecoding,
+            softwareDecoding = softwareDecoding,
             volumeBoostDb = volumeBoostDb,
             nightMode = nightMode,
             dialogueBoost = dialogueBoost,
@@ -1450,32 +1500,36 @@ class PlayerViewModel @AssistedInject constructor(
     private suspend fun chooseSource(session: Session, itemId: String, version: MediaVersion, audioIndex: Int?): SourceChoice {
         val failure = decodeFailure
         // 本机软解跟不上的视频记了下来；账号不能让服务器转码视频时，跟不上也只能在本机播。HDR 转 SDR 也一样
-        val avoidSlow = permissions.allowsServerStream(reencodeVideo = true)
+        val serverDecodes = permissions.allowsServerStream(reencodeVideo = true)
         val hdrMode = playbackSettings.settings.first().hdrVideo
-        val hdrOutput = withContext(Dispatchers.Default) { playerFactory.hdrOutput(version, hdrMode, serverAllowed = avoidSlow) }
-        val hdrToSdr = hdrOutput == HdrOutput.SDR_ON_SERVER
+        val chosenDecoding = videoDecoding
+        val (hdrOutput, decoding) = withContext(Dispatchers.Default) {
+            playerFactory.hdrOutput(version, hdrMode, serverAllowed = serverDecodes) to
+                playerFactory.videoDecoding(version, chosenDecoding, serverAllowed = serverDecodes)
+        }
         val convertHdr = hdrOutput == HdrOutput.SDR_ON_DEVICE
+        val softwareVideo = decoding == VideoDecoding.SOFTWARE
+        val options = DecodeOptions(
+            avoidSlowSoftware = serverDecodes,
+            hdrToSdr = hdrOutput == HdrOutput.SDR_ON_SERVER,
+            decoding = decoding,
+        )
         val reason = if (failure != null) {
             if (failure.tooSlow) TranscodeReason.SLOW_DECODING else TranscodeReason.PLAYBACK_FAILED
         } else {
             withContext(Dispatchers.Default) {
-                playerFactory.directPlayReason(version, audioIndex, currentQuality, avoidSlowSoftware = avoidSlow, hdrToSdr = hdrToSdr)
+                playerFactory.directPlayReason(version, audioIndex, currentQuality, options)
             }
                 // 超过的是按网速选的画质
                 ?.let { if (it == TranscodeReason.QUALITY && autoQuality != null) TranscodeReason.BANDWIDTH else it }
         }
         if (reason == null) {
-            return SourceChoice.Ready(playbackService.directPlaySource(session, itemId, version), reason = null, convertHdr = convertHdr)
+            val source = playbackService.directPlaySource(session, itemId, version)
+            return SourceChoice.Ready(source, reason = null, convertHdr = convertHdr, softwareVideo = softwareVideo)
         }
         // 账号的权限不够时不去请求：比如只能转封装的账号要重新编码视频，服务器会给地址，取流时才失败
         val reencodeVideo = withContext(Dispatchers.Default) {
-            playerFactory.reencodesVideo(
-                version,
-                failedVideo = failure?.video == true,
-                quality = currentQuality,
-                avoidSlowSoftware = avoidSlow,
-                hdrToSdr = hdrToSdr,
-            )
+            playerFactory.reencodesVideo(version, failedVideo = failure?.video == true, quality = currentQuality, options = options)
         }
         if (!permissions.allowsServerStream(reencodeVideo)) {
             return SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED, fromServer = false)
@@ -1487,13 +1541,17 @@ class PlayerViewModel @AssistedInject constructor(
                 failedVideo = failure?.video == true,
                 failedAudio = failure?.audio == true,
                 quality = currentQuality,
-                avoidSlowSoftware = avoidSlow,
-                hdrToSdr = hdrToSdr,
+                options = options,
             )
         }
         return when (val result = playbackService.transcodeSource(session, itemId, version, request)) {
-            // 服务器原样复制视频（只换容器或音频）时，HDR 还是由本机转
-            is ServerResult.Success -> SourceChoice.Ready(result.value, reason, convertHdr = convertHdr && !reencodeVideo)
+            // 服务器原样复制视频（只换容器或音频）时，HDR 还是由本机转，选了软解的也照样软解
+            is ServerResult.Success -> SourceChoice.Ready(
+                result.value,
+                reason,
+                convertHdr = convertHdr && !reencodeVideo,
+                softwareVideo = softwareVideo && !reencodeVideo,
+            )
             is ServerResult.Failure -> SourceChoice.Failed(result.error)
         }
     }
@@ -1502,6 +1560,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun useSource(choice: SourceChoice.Ready) {
         source = choice.source
         convertHdr = choice.convertHdr
+        softwareVideo = choice.softwareVideo
         playSessionId = choice.source.playSessionId ?: UUID.randomUUID().toString()
     }
 
@@ -1777,6 +1836,8 @@ class PlayerViewModel @AssistedInject constructor(
             serverId = session?.server?.id,
             substituteRules = substituteRules,
             convertHdr = convertHdr,
+            softwareVideo = softwareVideo,
+            passthrough = passthrough,
             dolbyDigital = dolbyDigital,
             preloaded = preloadedVideo,
         )
@@ -2077,6 +2138,8 @@ class PlayerViewModel @AssistedInject constructor(
             val reason: TranscodeReason?,
             /** 让本机的解码器把 HDR 转成 SDR。 */
             val convertHdr: Boolean = false,
+            /** 不用设备的视频解码器，用 FFmpeg 软解。 */
+            val softwareVideo: Boolean = false,
         ) : SourceChoice
 
         /** [fromServer] 为 false 时是 Koi 按账号权限自己判断的，没有问服务器。 */

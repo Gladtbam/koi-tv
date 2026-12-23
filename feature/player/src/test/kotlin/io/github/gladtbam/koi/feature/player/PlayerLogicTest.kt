@@ -2,8 +2,12 @@ package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.player.engine.DecodingAbility
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TrackMatcher
@@ -128,6 +132,32 @@ class PlayerLogicTest {
         assertEquals(6, audio[0].track.channels)
         assertEquals(TrackMatcher.playerOnlyIndex(0), selectedAudio(match))
         assertEquals(listOf("ass"), subtitleOptions(version, match).map { it.track.codec })
+    }
+
+    @Test
+    fun `选过的解码方式这一集用不了时按自动，面板里写明原因`() {
+        val item = MediaItem(id = "i", name = "i", type = MediaType.EPISODE)
+        val state = PlayerUiState.Ready(item = item, videoDecoding = VideoDecoding.SOFTWARE)
+        assertEquals(VideoDecoding.AUTO, state.selectedDecoding)
+        assertFalse(state.canSelect(VideoDecoding.SOFTWARE))
+        assertEquals(R.string.player_video_decoding_software_unsupported, state.decodingDetail(VideoDecoding.SOFTWARE))
+
+        // 以前跟不上的还能选：服务器能转码时会交给服务器
+        val slow = state.copy(softwareDecoding = DecodingAbility.TOO_SLOW)
+        assertEquals(VideoDecoding.SOFTWARE, slow.selectedDecoding)
+        assertTrue(slow.canSelect(VideoDecoding.SOFTWARE))
+        assertEquals(R.string.player_video_decoding_software_slow, slow.decodingDetail(VideoDecoding.SOFTWARE))
+
+        // 账号不能转码视频时没有画质可选
+        val denied = slow.copy(videoDecoding = VideoDecoding.SERVER, qualityOptions = emptyList())
+        assertEquals(VideoDecoding.AUTO, denied.selectedDecoding)
+        assertFalse(denied.canSelect(VideoDecoding.SERVER))
+        assertEquals(R.string.player_video_decoding_server_no_permission, denied.decodingDetail(VideoDecoding.SERVER))
+        assertEquals(R.string.player_video_decoding_software_detail, denied.decodingDetail(VideoDecoding.SOFTWARE))
+        assertEquals(
+            R.string.player_quality_unavailable,
+            slow.copy(transcodeAllowed = false).decodingDetail(VideoDecoding.SERVER),
+        )
     }
 
     @Test

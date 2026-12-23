@@ -22,28 +22,36 @@ internal class DeviceDecoderSupport(
     private val slowSoftware: () -> Set<String> = { emptySet() },
 ) : DecoderSupport {
 
-    override fun canDecodeVideo(video: VideoStream): Boolean = videoDecoding(video) == VideoDecoding.OK
+    override fun canDecodeVideo(video: VideoStream): Boolean = videoDecoding(video) == DecodingAbility.OK
 
-    override fun softwareTooSlow(video: VideoStream): Boolean = videoDecoding(video) == VideoDecoding.TOO_SLOW
+    override fun softwareTooSlow(video: VideoStream): Boolean = videoDecoding(video) == DecodingAbility.TOO_SLOW
 
-    private enum class VideoDecoding { OK, TOO_SLOW, UNSUPPORTED }
-
-    private fun videoDecoding(video: VideoStream): VideoDecoding {
-        val mimeType = videoMimeType(video.codec) ?: return VideoDecoding.UNSUPPORTED
+    private fun videoDecoding(video: VideoStream): DecodingAbility {
+        val mimeType = videoMimeType(video.codec) ?: return DecodingAbility.UNSUPPORTED
         val width = video.width ?: 0
         val height = video.height ?: 0
         val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
         // 杜比视界没有兼容层，只能用杜比视界解码器
         if (video.dynamicRange == DynamicRange.DOLBY_VISION) {
             val decodable = decoders(MimeTypes.VIDEO_DOLBY_VISION).any { it.supportsSize(width, height, frameRate) }
-            return if (decodable) VideoDecoding.OK else VideoDecoding.UNSUPPORTED
+            return if (decodable) DecodingAbility.OK else DecodingAbility.UNSUPPORTED
         }
-        val profiles = requiredProfiles(mimeType, video) ?: return VideoDecoding.UNSUPPORTED
-        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return VideoDecoding.OK
-        if (!ffmpegCanDecode(mimeType, video.interlaced, width, height, frameRate, FfmpegVideoRenderer::supportsMimeType)) {
-            return VideoDecoding.UNSUPPORTED
+        val profiles = requiredProfiles(mimeType, video) ?: return DecodingAbility.UNSUPPORTED
+        if (decoders(mimeType).any { it.canDecode(profiles, width, height, frameRate) }) return DecodingAbility.OK
+        return softwareDecoding(video)
+    }
+
+    /** FFmpeg 能不能软解 [video]，不管设备的解码器能不能解。 */
+    fun softwareDecoding(video: VideoStream): DecodingAbility {
+        val mimeType = videoMimeType(video.codec) ?: return DecodingAbility.UNSUPPORTED
+        // 没有兼容层的杜比视界和 4:2:2 这类，FFmpeg 解出来也显示不对
+        if (video.dynamicRange == DynamicRange.DOLBY_VISION || requiredProfiles(mimeType, video) == null) return DecodingAbility.UNSUPPORTED
+        val height = video.height ?: 0
+        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        if (!ffmpegCanDecode(mimeType, video.interlaced, video.width ?: 0, height, frameRate, FfmpegVideoRenderer::supportsMimeType)) {
+            return DecodingAbility.UNSUPPORTED
         }
-        return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) VideoDecoding.TOO_SLOW else VideoDecoding.OK
+        return if (SoftwareDecodeKey.of(mimeType, height) in slowSoftware()) DecodingAbility.TOO_SLOW else DecodingAbility.OK
     }
 
     /**

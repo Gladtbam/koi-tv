@@ -73,6 +73,34 @@ class DirectPlayCheckTest {
     }
 
     @Test
+    fun `选了由服务器转码时，设备能解的视频也重新编码`() {
+        val server = ServerOnlyDecoderSupport(support)
+        assertEquals(TranscodeReason.DECODING_CHOICE, DirectPlayCheck.reason(version(), 1, server))
+        assertTrue(DirectPlayCheck.reencodesVideo(version(), server))
+        assertFalse(DirectPlayCheck.transcodeRequest(version(), 1, server).allowVideoCopy)
+        // 设备本来就解不了的按原来的原因说；音频照样原样复制
+        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(bitDepth = 10), 1, server))
+        assertTrue("flac" in DirectPlayCheck.transcodeRequest(version(), 1, server).audioCodecs)
+        // 同时要转成 SDR 的 HDR 视频，按选的方式说
+        val hdr10 = version().let { it.copy(video = it.video!!.copy(dynamicRange = DynamicRange.HDR10)) }
+        assertEquals(TranscodeReason.DECODING_CHOICE, DirectPlayCheck.reason(hdr10, 1, SdrOnlyDecoderSupport(server)))
+    }
+
+    @Test
+    fun `选了软解时只看 FFmpeg 能不能解，不看设备的解码器`() {
+        val software = SoftwareOnlyDecoderSupport(support) { video ->
+            when (video.codec) {
+                "vc1" -> DecodingAbility.OK
+                "h264" -> DecodingAbility.TOO_SLOW
+                else -> DecodingAbility.UNSUPPORTED
+            }
+        }
+        assertNull(DirectPlayCheck.reason(version(videoCodec = "vc1"), 1, software))
+        assertEquals(TranscodeReason.SLOW_DECODING, DirectPlayCheck.reason(version(videoCodec = "h264"), 1, software))
+        assertEquals(TranscodeReason.VIDEO, DirectPlayCheck.reason(version(), 1, software))
+    }
+
+    @Test
     fun `都能解时直接播放`() {
         assertNull(DirectPlayCheck.reason(version(), audioIndex = 1, support = support))
     }

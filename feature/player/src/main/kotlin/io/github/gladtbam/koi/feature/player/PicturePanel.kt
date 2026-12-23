@@ -1,0 +1,101 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.player.engine.DecodingAbility
+
+/** 右侧的画面面板：画面比例和视频解码方式，都按剧记住。换比例时面板不收起；换解码方式要从当前位置重新加载，面板跟着收起。 */
+@Composable
+internal fun PicturePanel(
+    state: PlayerUiState.Ready,
+    onSelectSize: (PictureSize) -> Unit,
+    onSelectDecoding: (VideoDecoding) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val selectedFocus = remember { FocusRequester() }
+    FocusOnOpen(selectedFocus)
+    PanelColumn(modifier) {
+        item(key = "size-title") { SectionTitle(stringResource(R.string.player_picture_size)) }
+        items(PictureSize.entries, key = { it }) { size ->
+            val selected = size == state.pictureSize
+            TrackListItem(
+                headline = stringResource(size.label()),
+                supporting = stringResource(size.detail()),
+                selected = selected,
+                onClick = { onSelectSize(size) },
+                modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier,
+            )
+        }
+        item(key = "decoding-title") { SectionTitle(stringResource(R.string.player_video_decoding)) }
+        items(VideoDecoding.entries, key = { it }) { decoding ->
+            TrackListItem(
+                headline = stringResource(decoding.label()),
+                supporting = stringResource(state.decodingDetail(decoding)),
+                selected = decoding == state.selectedDecoding,
+                onClick = { onSelectDecoding(decoding) },
+                enabled = state.canSelect(decoding),
+            )
+        }
+        item(key = "note") {
+            Text(
+                text = stringResource(R.string.player_picture_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
+internal fun PictureSize.label(): Int = when (this) {
+    PictureSize.ORIGINAL -> R.string.player_picture_size_original
+    PictureSize.FILL -> R.string.player_picture_size_fill
+    PictureSize.ZOOM -> R.string.player_picture_size_zoom
+    PictureSize.STRETCH -> R.string.player_picture_size_stretch
+}
+
+private fun PictureSize.detail(): Int = when (this) {
+    PictureSize.ORIGINAL -> R.string.player_picture_size_original_detail
+    PictureSize.FILL -> R.string.player_picture_size_fill_detail
+    PictureSize.ZOOM -> R.string.player_picture_size_zoom_detail
+    PictureSize.STRETCH -> R.string.player_picture_size_stretch_detail
+}
+
+private fun VideoDecoding.label(): Int = when (this) {
+    VideoDecoding.AUTO -> R.string.player_video_decoding_auto
+    VideoDecoding.SOFTWARE -> R.string.player_video_decoding_software
+    VideoDecoding.SERVER -> R.string.player_video_decoding_server
+}
+
+internal fun PlayerUiState.Ready.canSelect(decoding: VideoDecoding): Boolean = when (decoding) {
+    VideoDecoding.AUTO -> true
+    VideoDecoding.SOFTWARE -> softwareDecoding != DecodingAbility.UNSUPPORTED
+    VideoDecoding.SERVER -> serverDecodes
+}
+
+/** 选不了时写原因。以前软解跟不上的，服务器能转码时选了也会交给服务器。 */
+internal fun PlayerUiState.Ready.decodingDetail(decoding: VideoDecoding): Int = when (decoding) {
+    VideoDecoding.AUTO -> R.string.player_video_decoding_auto_detail
+    VideoDecoding.SOFTWARE -> when {
+        softwareDecoding == DecodingAbility.UNSUPPORTED -> R.string.player_video_decoding_software_unsupported
+        softwareDecoding == DecodingAbility.TOO_SLOW && serverDecodes -> R.string.player_video_decoding_software_slow
+        else -> R.string.player_video_decoding_software_detail
+    }
+    VideoDecoding.SERVER -> when {
+        serverDecodes -> R.string.player_video_decoding_server_detail
+        transcodeAllowed -> R.string.player_video_decoding_server_no_permission
+        else -> R.string.player_quality_unavailable
+    }
+}

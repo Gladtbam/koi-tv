@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -108,6 +109,20 @@ class DataStorePlaybackMemoryRepositoryTest {
         assertEquals(0, repository.volumeBoostDb(session(user = "u2"), "series"))
         repository.rememberVolumeBoost(session(), "series", 0)
         assertEquals(0, repository.volumeBoostDb(session(), "series"))
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `视频解码方式按用户和剧分别记，选回自动就删掉`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        assertEquals(VideoDecoding.AUTO, repository.videoDecoding(session(), "series"))
+        repository.rememberVideoDecoding(session(), "series", VideoDecoding.SOFTWARE)
+        assertEquals(VideoDecoding.SOFTWARE, repository.videoDecoding(session(), "series"))
+        assertEquals(VideoDecoding.AUTO, repository.videoDecoding(session(), "other"))
+        assertEquals(VideoDecoding.AUTO, repository.videoDecoding(session(user = "u2"), "series"))
+        repository.rememberVideoDecoding(session(), "series", VideoDecoding.AUTO)
+        assertEquals("{}", file().readText())
         job.cancelAndJoin()
     }
 

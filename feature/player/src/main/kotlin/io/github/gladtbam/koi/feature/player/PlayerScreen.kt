@@ -104,6 +104,7 @@ import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
@@ -228,6 +229,7 @@ fun PlayerScreen(
                             onSelectQuality = viewModel::selectQuality,
                             onSelectSpeed = viewModel::setPlaybackSpeed,
                             onSelectPictureSize = viewModel::setPictureSize,
+                            onSelectVideoDecoding = viewModel::selectVideoDecoding,
                             onSelectSleepTimer = viewModel::setSleepTimer,
                             onDismissSleepPrompt = viewModel::dismissSleepPrompt,
                             onNightModeChange = viewModel::setNightMode,
@@ -514,6 +516,7 @@ private fun BoxScope.PlaybackContent(
     onSelectQuality: (StreamQuality) -> Unit,
     onSelectSpeed: (Float) -> Unit,
     onSelectPictureSize: (PictureSize) -> Unit,
+    onSelectVideoDecoding: (VideoDecoding) -> Unit,
     onSelectSleepTimer: (SleepTimerOption) -> Unit,
     onDismissSleepPrompt: () -> Unit,
     onNightModeChange: (Boolean) -> Unit,
@@ -695,7 +698,7 @@ private fun BoxScope.PlaybackContent(
             RemoteAction.AUDIO_PANEL -> if (first) openPanel(SidePanel.Audio)
             RemoteAction.QUALITY_PANEL -> if (first) openPanel(SidePanel.Quality)
             RemoteAction.SPEED_PANEL -> if (first) openPanel(SidePanel.Speed)
-            RemoteAction.PICTURE_SIZE_PANEL -> if (first) openPanel(SidePanel.PictureSize)
+            RemoteAction.PICTURE_SIZE_PANEL -> if (first) openPanel(SidePanel.Picture)
             RemoteAction.SLEEP_TIMER_PANEL -> if (first) openPanel(SidePanel.SleepTimer)
             RemoteAction.TOGGLE_NIGHT_MODE -> if (first) {
                 val enabled = !state.nightMode
@@ -947,9 +950,9 @@ private fun BoxScope.PlaybackContent(
                     controlsVisible = false
                     panel = SidePanel.Quality
                 },
-                onOpenPictureSize = {
+                onOpenPicture = {
                     controlsVisible = false
-                    panel = SidePanel.PictureSize
+                    panel = SidePanel.Picture
                 },
                 onOpenSpeed = {
                     controlsVisible = false
@@ -1052,9 +1055,10 @@ private fun BoxScope.PlaybackContent(
                     onSelect = onSelectQuality,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
-                SidePanel.PictureSize -> PictureSizePanel(
-                    size = state.pictureSize,
-                    onSelect = onSelectPictureSize,
+                SidePanel.Picture -> PicturePanel(
+                    state = state,
+                    onSelectSize = onSelectPictureSize,
+                    onSelectDecoding = onSelectVideoDecoding,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 SidePanel.Speed -> SpeedPanel(
@@ -1124,7 +1128,7 @@ private enum class SidePanel {
     Audio,
     Quality,
     Speed,
-    PictureSize,
+    Picture,
     SleepTimer,
 
     /** 从手机添加字幕，从字幕面板进入。 */

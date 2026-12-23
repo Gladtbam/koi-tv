@@ -39,6 +39,7 @@
     <string name="player_transcode_reason_playback_failed">直接播放时解码失败</string>
     <string name="player_transcode_reason_slow_decoding">本机软件解码跟不上</string>
     <string name="player_transcode_reason_hdr_to_sdr">HDR 转为 SDR</string>
+    <string name="player_transcode_reason_decoding_choice">按所选的视频解码方式</string>
     <string name="player_transcode_reason_quality">按所选画质</string>
     <string name="player_transcode_reason_bandwidth">网速不足</string>
     <string name="player_slow_decoding_transcoded">本机软件解码跟不上，已改由服务器转码</string>
@@ -48,6 +49,7 @@
     <string name="player_quality_original_note">直接播放原文件，不再根据网速自动降低画质</string>
     <string name="player_info_bandwidth_value">网速约 %1$s</string>
     <string name="player_quality">画质</string>
+    <string name="player_picture">画面</string>
     <string name="player_picture_size">画面比例</string>
     <string name="player_picture_size_original">原比例</string>
     <string name="player_picture_size_original_detail">完整显示画面，比例不同时留黑边</string>
@@ -57,7 +59,17 @@
     <string name="player_picture_size_zoom_detail">裁掉片源自带的黑边</string>
     <string name="player_picture_size_stretch">拉伸铺满</string>
     <string name="player_picture_size_stretch_detail">画面会变形，用于比例标错的片源</string>
-    <string name="player_picture_size_note">按剧集或电影分别记住</string>
+    <string name="player_picture_note">按剧集或电影分别记住</string>
+    <string name="player_video_decoding">视频解码</string>
+    <string name="player_video_decoding_auto">自动</string>
+    <string name="player_video_decoding_auto_detail">优先使用硬件解码</string>
+    <string name="player_video_decoding_software">软件解码</string>
+    <string name="player_video_decoding_software_detail">画面花屏或发绿时可以尝试</string>
+    <string name="player_video_decoding_software_unsupported">不支持这个视频</string>
+    <string name="player_video_decoding_software_slow">此前跟不上，将由服务器转码</string>
+    <string name="player_video_decoding_server">服务器转码</string>
+    <string name="player_video_decoding_server_detail">由服务器转为 H.264 后播放</string>
+    <string name="player_video_decoding_server_no_permission">账号没有视频转码权限</string>
     <string name="player_speed">播放速度</string>
     <string name="player_speed_normal">正常</string>
     <string name="player_speed_value">%1$s×</string>

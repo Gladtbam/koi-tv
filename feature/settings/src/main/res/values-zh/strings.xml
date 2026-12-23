@@ -75,6 +75,18 @@
     <string name="settings_dialogue_boost_detail">5.1、7.1 声道的音轨在电视喇叭上对白偏小时，抬高对白所在的中置声道。对立体声音轨和直接交给功放的杜比、DTS 不起作用</string>
     <string name="settings_night_mode">夜间模式</string>
     <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
+    <string name="settings_passthrough">音频直通</string>
+    <string name="settings_passthrough_description">把杜比、DTS 音频原样交给电视或功放解码。没有声音或有杂音时可以关闭，改由 Koi 解码</string>
+    <string name="settings_passthrough_auto">自动</string>
+    <string name="settings_passthrough_auto_detail">按电视或功放报告的支持情况</string>
+    <string name="settings_passthrough_off">关闭</string>
+    <string name="settings_passthrough_off_detail">全部由 Koi 解码</string>
+    <string name="settings_passthrough_custom">按格式选择</string>
+    <string name="settings_passthrough_custom_detail">关闭的格式由 Koi 解码</string>
+    <string name="settings_passthrough_format">直通 %1$s</string>
+    <string name="settings_passthrough_ac3">AC-3（杜比数字）</string>
+    <string name="settings_passthrough_eac3">E-AC-3（杜比数字+）</string>
+    <string name="settings_dolby_digital_ac3_off">AC-3 直通已关闭，不起作用</string>
     <string name="settings_dolby_digital">多声道转为杜比数字</string>
     <string name="settings_dolby_digital_detail">功放或回音壁只支持杜比数字（AC-3）时打开，5.1、7.1 的 AAC、FLAC 等音轨会转换后输出。设备不支持杜比数字时不起作用</string>
     <string name="settings_default_quality">默认画质</string>
@@ -335,7 +347,7 @@
     <string name="remote_action_audio_panel">音轨面板</string>
     <string name="remote_action_quality_panel">画质面板</string>
     <string name="remote_action_speed_panel">播放速度面板</string>
-    <string name="remote_action_picture_size_panel">画面比例面板</string>
+    <string name="remote_action_picture_panel">画面面板</string>
     <string name="remote_action_sleep_timer_panel">睡眠定时面板</string>
     <string name="remote_action_toggle_night_mode">开关夜间模式</string>
     <string name="remote_action_chapter_panel">显示章节</string>

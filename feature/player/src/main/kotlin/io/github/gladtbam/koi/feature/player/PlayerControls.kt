@@ -154,7 +154,7 @@ internal fun PlayerControls(
     onOpenAudio: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenSpeed: () -> Unit,
-    onOpenPictureSize: () -> Unit,
+    onOpenPicture: () -> Unit,
     onOpenSleepTimer: () -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
@@ -357,7 +357,7 @@ internal fun PlayerControls(
                             if (state.qualityOptions.size > 1) {
                                 OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
                             }
-                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture_size), onOpenPictureSize)
+                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture), onOpenPicture)
                             OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
                             OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
                             if (state.chapters.isNotEmpty()) {
@@ -708,6 +708,7 @@ internal fun TranscodeReason.textRes(): Int = when (this) {
     TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
     TranscodeReason.SLOW_DECODING -> R.string.player_transcode_reason_slow_decoding
     TranscodeReason.HDR_TO_SDR -> R.string.player_transcode_reason_hdr_to_sdr
+    TranscodeReason.DECODING_CHOICE -> R.string.player_transcode_reason_decoding_choice
     TranscodeReason.QUALITY -> R.string.player_transcode_reason_quality
     TranscodeReason.BANDWIDTH -> R.string.player_transcode_reason_bandwidth
 }

@@ -79,6 +79,18 @@
     <string name="settings_dialogue_boost_detail">Raises the center channel, which carries dialogue, when 5.1 or 7.1 audio sounds too quiet on TV speakers. No effect on stereo audio or on Dolby and DTS sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>
     <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
+    <string name="settings_passthrough">Audio passthrough</string>
+    <string name="settings_passthrough_description">Sends Dolby and DTS audio to the TV or receiver as is. If there is no sound or it crackles, turn it off and Koi decodes the audio</string>
+    <string name="settings_passthrough_auto">Automatic</string>
+    <string name="settings_passthrough_auto_detail">Uses what the TV or receiver reports</string>
+    <string name="settings_passthrough_off">Off</string>
+    <string name="settings_passthrough_off_detail">Koi decodes everything</string>
+    <string name="settings_passthrough_custom">By format</string>
+    <string name="settings_passthrough_custom_detail">Koi decodes the formats you turn off</string>
+    <string name="settings_passthrough_format">Pass through %1$s</string>
+    <string name="settings_passthrough_ac3">AC-3 (Dolby Digital)</string>
+    <string name="settings_passthrough_eac3">E-AC-3 (Dolby Digital Plus)</string>
+    <string name="settings_dolby_digital_ac3_off">AC-3 passthrough is off, so this has no effect</string>
     <string name="settings_dolby_digital">Multichannel audio as Dolby Digital</string>
     <string name="settings_dolby_digital_detail">For receivers and soundbars that only accept Dolby Digital (AC-3): converts 5.1 and 7.1 AAC, FLAC and other tracks. Has no effect if the device doesn’t support Dolby Digital</string>
     <string name="settings_default_quality">Default quality</string>
@@ -344,7 +356,7 @@
     <string name="remote_action_audio_panel">Audio panel</string>
     <string name="remote_action_quality_panel">Quality panel</string>
     <string name="remote_action_speed_panel">Speed panel</string>
-    <string name="remote_action_picture_size_panel">Picture size panel</string>
+    <string name="remote_action_picture_panel">Picture panel</string>
     <string name="remote_action_sleep_timer_panel">Sleep timer panel</string>
     <string name="remote_action_toggle_night_mode">Toggle night mode</string>
     <string name="remote_action_chapter_panel">Show chapters</string>

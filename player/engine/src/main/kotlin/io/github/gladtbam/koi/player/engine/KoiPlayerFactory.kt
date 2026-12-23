@@ -19,12 +19,14 @@ import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.isHdr
 import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
 import io.github.peerless2012.ass.media.AssHandler
@@ -37,6 +39,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
+
+/** 判断能不能直接播放时要考虑的选择。 */
+data class DecodeOptions(
+    /** 这台设备以前软解跟不上的视频不再软解。 */
+    val avoidSlowSoftware: Boolean = true,
+    /** HDR 视频交给服务器转为 SDR。 */
+    val hdrToSdr: Boolean = false,
+    /** 视频由谁解码，要先用 [KoiPlayerFactory.videoDecoding] 算出实际按哪种来。 */
+    val decoding: VideoDecoding = VideoDecoding.AUTO,
+)
 
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
 class KoiPlayerFactory(
@@ -79,9 +91,29 @@ class KoiPlayerFactory(
         return HdrOutput.choose(mode, displayHdr.supportsHdr(), converts, serverAllowed)
     }
 
-    private fun support(avoidSlowSoftware: Boolean, hdrToSdr: Boolean): DecoderSupport {
-        val base = if (avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
-        return if (hdrToSdr) SdrOnlyDecoderSupport(base) else base
+    private fun support(options: DecodeOptions): DecoderSupport {
+        val device = if (options.avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
+        val base = when (options.decoding) {
+            VideoDecoding.AUTO -> device
+            VideoDecoding.SOFTWARE -> SoftwareOnlyDecoderSupport(device, device::softwareDecoding)
+            VideoDecoding.SERVER -> ServerOnlyDecoderSupport(device)
+        }
+        return if (options.hdrToSdr) SdrOnlyDecoderSupport(base) else base
+    }
+
+    /** Koi 能不能软解这个视频，软解跟不上的也列出来。 */
+    fun softwareDecoding(version: MediaVersion): DecodingAbility =
+        version.video?.let(decoderSupport::softwareDecoding) ?: DecodingAbility.UNSUPPORTED
+
+    /**
+     * 选了 [chosen] 的解码方式时，这个视频实际按哪种来：这一集软解不了、或者账号不能让服务器转码视频
+     * （[serverAllowed] 为 false）时按自动。
+     */
+    fun videoDecoding(version: MediaVersion, chosen: VideoDecoding, serverAllowed: Boolean): VideoDecoding = when (chosen) {
+        VideoDecoding.AUTO -> VideoDecoding.AUTO
+        VideoDecoding.SOFTWARE ->
+            if (softwareDecoding(version) == DecodingAbility.UNSUPPORTED) VideoDecoding.AUTO else VideoDecoding.SOFTWARE
+        VideoDecoding.SERVER -> if (serverAllowed) VideoDecoding.SERVER else VideoDecoding.AUTO
     }
 
     /**
@@ -92,18 +124,16 @@ class KoiPlayerFactory(
         version: MediaVersion,
         audioIndex: Int?,
         quality: StreamQuality = StreamQuality.AUTO,
-        avoidSlowSoftware: Boolean = true,
-        hdrToSdr: Boolean = false,
-    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(avoidSlowSoftware, hdrToSdr), quality)
+        options: DecodeOptions = DecodeOptions(),
+    ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(options), quality)
 
     /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
     fun reencodesVideo(
         version: MediaVersion,
         failedVideo: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
-        avoidSlowSoftware: Boolean = true,
-        hdrToSdr: Boolean = false,
-    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(avoidSlowSoftware, hdrToSdr), failedVideo, quality)
+        options: DecodeOptions = DecodeOptions(),
+    ): Boolean = DirectPlayCheck.reencodesVideo(version, support(options), failedVideo, quality)
 
     /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
     fun transcodeRequest(
@@ -112,12 +142,11 @@ class KoiPlayerFactory(
         failedVideo: Boolean = false,
         failedAudio: Boolean = false,
         quality: StreamQuality = StreamQuality.AUTO,
-        avoidSlowSoftware: Boolean = true,
-        hdrToSdr: Boolean = false,
+        options: DecodeOptions = DecodeOptions(),
     ): TranscodeRequest = DirectPlayCheck.transcodeRequest(
         version,
         audioIndex,
-        support(avoidSlowSoftware, hdrToSdr),
+        support(options),
         failedVideo,
         failedAudio,
         quality,
@@ -162,6 +191,8 @@ class KoiPlayerFactory(
      * [serverId] 是片子所在的服务器，用它同步下来的后备字体。
      * [substituteRules] 是用户在设置里选的缺字体替代规则。
      * [convertHdr] 为 true 时让解码器把 HDR 转成 SDR 输出，见 [HdrOutput.SDR_ON_DEVICE]。
+     * [softwareVideo] 为 true 时 FFmpeg 能解的视频都软解，不用设备的解码器。
+     * [passthrough] 是设置里让哪些音频直通。
      * [dolbyDigital] 为 true 时把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      */
@@ -173,6 +204,8 @@ class KoiPlayerFactory(
         serverId: String? = null,
         substituteRules: SubstituteRules = SubstituteRules(),
         convertHdr: Boolean = false,
+        softwareVideo: Boolean = false,
+        passthrough: AudioPassthrough = AudioPassthrough(),
         dolbyDigital: Boolean = false,
         preloaded: PreloadedVideo? = null,
     ): KoiPlayback {
@@ -197,17 +230,18 @@ class KoiPlayerFactory(
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
 
-        // 视频能硬解就硬解，解不了时用 FFmpeg；音频能直通就直通，其余一律用 FFmpeg 软解
+        // 视频能硬解就硬解，解不了时用 FFmpeg（[softwareVideo] 时先用 FFmpeg）；音频能直通就直通，其余一律用 FFmpeg 软解
         val renderersFactory = KoiRenderersFactory(
             context,
             logVideoStats = isDebuggable,
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
-            passthroughAllowed = { speedControl.passthroughAllowed },
+            passthroughAllowed = { speedControl.passthroughAllowed && passthrough.allowsMimeType(it) },
             effects = audioEffects,
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
             hdrConverter = hdrConverter,
+            preferSoftwareVideo = softwareVideo,
             // 调试版可以模拟软解跟不上：往这个文件里写一个毫秒数，FFmpeg 每解出一帧额外等这么久
             debugExtraDecodeMs = debugVideoDecodeLoad?.let { it::extraMs } ?: { 0 },
         )
