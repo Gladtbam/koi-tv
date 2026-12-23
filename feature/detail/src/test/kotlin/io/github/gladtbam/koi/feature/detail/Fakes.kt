@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.VersionTraits
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -259,6 +260,15 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
     override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
         val key = "${session.key}/$group"
         tracks[key] = (tracks[key] ?: TrackPreference()).withSecondarySubtitle(subtitle)
+    }
+
+    val versions = mutableMapOf<String, VersionTraits>()
+
+    override suspend fun version(session: Session, group: String) = versions["${session.key}/$group"]
+
+    override suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?) {
+        val key = "${session.key}/$group"
+        if (version == null) versions -= key else versions[key] = version
     }
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L

@@ -9,6 +9,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.BuildConfig
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.VersionSupportCheck
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.ui.ApkVariant
@@ -19,9 +20,11 @@ import io.github.gladtbam.koi.server.emby.EmbyClientInfo
 import io.github.gladtbam.koi.server.jellyfin.KoiJellyfin
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.Jellyfin
 
 @Module
@@ -46,6 +49,22 @@ object AppModule {
             .stateIn(scope, SharingStarted.Eagerly, emptySet())
         return KoiPlayerFactory(context, deviceTier) { slowSoftwareDecoding.value }
     }
+
+    /** 第一次要查询设备的解码器，几十到上百毫秒，放在后台线程。 */
+    @Provides
+    fun versionSupportCheck(playerFactory: KoiPlayerFactory): VersionSupportCheck =
+        VersionSupportCheck { version, audioIndex, conditions ->
+            withContext(Dispatchers.Default) {
+                playerFactory.versionSupport(
+                    version,
+                    audioIndex,
+                    conditions.quality,
+                    conditions.hdrVideo,
+                    conditions.decoding,
+                    conditions.serverTranscodes,
+                )
+            }
+        }
 
     @Provides
     @Singleton

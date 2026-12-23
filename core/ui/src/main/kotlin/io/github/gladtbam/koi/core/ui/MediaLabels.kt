@@ -4,6 +4,7 @@ import android.icu.text.LocaleDisplayNames
 import android.icu.util.ULocale
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.model.resolutionTier
 import java.util.IllformedLocaleException
 import java.util.Locale
 import java.util.MissingResourceException
@@ -12,18 +13,11 @@ import java.util.MissingResourceException
  * 编码、分辨率、声道这类技术标签。它们在各语言里写法都一样，不放进字符串资源。
  */
 
-/** 分辨率档位：按宽度判断，宽银幕（比如 3840×1600）也算 4K。 */
-fun resolutionLabel(video: VideoStream): String? {
-    val width = video.width ?: 0
-    val height = video.height ?: 0
-    return when {
-        width >= 3200 || height >= 2000 -> "4K"
-        width >= 2400 || height >= 1400 -> "1440p"
-        width >= 1800 || height >= 1000 -> "1080p"
-        width >= 1200 || height >= 700 -> "720p"
-        height > 0 -> "${height}p"
-        else -> null
-    }
+/** 分辨率档位，见 [resolutionTier]。 */
+fun resolutionLabel(video: VideoStream): String? = when (val tier = video.resolutionTier) {
+    null -> null
+    2160 -> "4K"
+    else -> "${tier}p"
 }
 
 /** 动态范围标签；SDR 不标。 */

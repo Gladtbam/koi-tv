@@ -127,6 +127,20 @@ class DataStorePlaybackMemoryRepositoryTest {
     }
 
     @Test
+    fun `选的版本按用户和剧分别记，改回自动就删掉`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        val version = VersionTraits("4K HDR", 2160, hdr = true)
+        assertEquals(null, repository.version(session(), "series"))
+        repository.rememberVersion(session(), "series", version)
+        assertEquals(version, repository.version(session(), "series"))
+        assertEquals(null, repository.version(session(user = "u2"), "series"))
+        repository.rememberVersion(session(), "series", null)
+        assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
     fun `画面比例按用户和剧分别记，选回原比例就删掉`() = runTest {
         val job = Job()
         val repository = repository(job)

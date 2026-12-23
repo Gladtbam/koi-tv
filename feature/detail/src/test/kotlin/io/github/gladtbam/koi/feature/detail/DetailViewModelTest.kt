@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.traits
@@ -13,6 +14,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
 import java.io.File
@@ -47,9 +49,15 @@ class DetailViewModelTest {
     val folder = TemporaryFolder()
     private val localSubtitles by lazy { LocalSubtitles(folder.root, io = EmptyCoroutineContext) }
 
+    /** 这台设备能直接播放的版本，其余的要服务器转。 */
+    private var directVersions = setOf("4k", "1080p")
+    private val versionChooser = VersionChooser(memory, settings) { version, _, _ ->
+        VersionSupport(direct = version.id in directVersions, reencodes = version.id !in directVersions, losesHdr = false)
+    }
+
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles,
+        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles, versionChooser,
     )
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -93,6 +101,19 @@ class DetailViewModelTest {
         assertEquals(2, viewModel.playable().audioIndex)
         viewModel.selectVersion(1)
         assertEquals(5, viewModel.playable().subtitleIndex)
+    }
+
+    @Test
+    fun `默认选能直接播放的版本，选过的按剧记下，选回默认的就不记`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("8k"), version("1080p"), version("720p"))))
+        val viewModel = viewModel("movie")
+        assertEquals("1080p", viewModel.playable().version?.id)
+        assertEquals("1080p", viewModel.playRequest(fromStart = true)?.mediaSourceId)
+
+        viewModel.selectVersion(2)
+        assertEquals("720p", viewModel("movie").playable().version?.id)
+        viewModel.selectVersion(1)
+        assertTrue(memory.versions.isEmpty())
     }
 
     @Test
@@ -340,7 +361,7 @@ class DetailViewModelTest {
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles,
+            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles, versionChooser,
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())

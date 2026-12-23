@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 /**
- * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕、画面比例和解码方式，每个文件调过的字幕延迟。
+ * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕、版本、画面比例和解码方式，每个文件调过的字幕延迟。
  *
  * 只记用户自己选的，服务器默认给的不记：某一集没有记下的语言、用了服务器的默认选择时，不会把记下的覆盖掉。
  */
@@ -45,6 +45,12 @@ interface PlaybackMemoryRepository {
     /** 记下视频解码方式；选回自动就删掉这条。 */
     suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding)
 
+    /** [group] 上选过的版本（一部片有几个版本时），没选过为 null，自动挑。 */
+    suspend fun version(session: Session, group: String): VersionTraits?
+
+    /** 记下选的版本；[version] 为 null 表示改回自动，删掉这条。 */
+    suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?)
+
     /** 这个文件（[itemId] 的 [versionId] 版本）调过的字幕延迟，没调过是 0。 */
     suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String): Long
 
@@ -64,6 +70,8 @@ internal data class PlaybackMemory(
     val volumeBoosts: Map<String, RememberedVolumeBoost> = emptyMap(),
     /** 键和 [tracks] 一样：设备解不好的多半是整部剧的编码方式，各集都一样。 */
     val videoDecodings: Map<String, RememberedVideoDecoding> = emptyMap(),
+    /** 键和 [tracks] 一样。 */
+    val versions: Map<String, RememberedVersion> = emptyMap(),
 )
 
 @Serializable
@@ -81,6 +89,9 @@ internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedVideoDecoding(val decoding: VideoDecoding = VideoDecoding.AUTO, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedVersion(val version: VersionTraits = VersionTraits(), val updatedAt: Long)
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
@@ -146,6 +157,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.videoDecodings + (key to RememberedVideoDecoding(decoding, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(videoDecodings = decodings)
+        }
+    }
+
+    override suspend fun version(session: Session, group: String): VersionTraits? =
+        dataStore.data.first().versions[trackKey(session, group)]?.version
+
+    override suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val versions = if (version == null) {
+                memory.versions - key
+            } else {
+                (memory.versions + (key to RememberedVersion(version, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(versions = versions)
         }
     }
 

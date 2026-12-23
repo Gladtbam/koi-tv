@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.isHdr
 import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
@@ -126,6 +127,32 @@ class KoiPlayerFactory(
         quality: StreamQuality = StreamQuality.AUTO,
         options: DecodeOptions = DecodeOptions(),
     ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(options), quality)
+
+    /**
+     * 这台设备怎么播 [version]，一部片有几个版本时用来挑。软解跟不上的不算能直接播放。
+     * [chosen] 是为这部剧选的解码方式，[serverAllowed] 是账号能不能让服务器转码视频。不要在主线程调用。
+     */
+    fun versionSupport(
+        version: MediaVersion,
+        audioIndex: Int?,
+        quality: StreamQuality,
+        hdrMode: HdrVideoMode,
+        chosen: VideoDecoding,
+        serverAllowed: Boolean,
+    ): VersionSupport {
+        val hdr = hdrOutput(version, hdrMode, serverAllowed)
+        val options = DecodeOptions(
+            hdrToSdr = hdr == HdrOutput.SDR_ON_SERVER,
+            decoding = videoDecoding(version, chosen, serverAllowed),
+        )
+        // 设置成不转换时，用户说了这台电视能显示 HDR，只是系统报得不对
+        val showsHdr = hdr == HdrOutput.ORIGINAL && (hdrMode == HdrVideoMode.ORIGINAL || displayHdr.supportsHdr())
+        return VersionSupport(
+            direct = directPlayReason(version, audioIndex, quality, options) == null,
+            reencodes = reencodesVideo(version, quality = quality, options = options),
+            losesHdr = version.video?.dynamicRange?.isHdr == true && !showsHdr,
+        )
+    }
 
     /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
     fun reencodesVideo(

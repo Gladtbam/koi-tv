@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TranscodePermission
+import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.closestIn
 import io.github.gladtbam.koi.core.data.lan.LanPageController
@@ -156,6 +157,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val localSubtitles: LocalSubtitles,
     private val subtitleUploads: SubtitleUploadServer,
     private val telemetry: Telemetry,
+    private val versionChooser: VersionChooser,
     syncPlay: SyncPlay,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
@@ -1258,7 +1260,7 @@ class PlayerViewModel @AssistedInject constructor(
         val detail = (libraryService.itemDetail(session, next.id) as? ServerResult.Success)?.value ?: return
         val atMillis = SystemClock.elapsedRealtime()
         prepared = PreparedEpisode(session, detail, video = null, atMillis)
-        val version = detail.versions.firstOrNull() ?: return
+        val version = versionChooser.choose(session, detail, quality) ?: return
         if (!playsDirectly(session, detail, version)) return
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         val video = playerFactory.preload(source.url, source.headers, version.bitrate) ?: return
@@ -1303,7 +1305,7 @@ class PlayerViewModel @AssistedInject constructor(
         target: PlaybackRequest,
         bandwidth: Long?,
     ) {
-        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: detail.versions.firstOrNull())
+        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, quality))
             // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
             ?.withLocalSubtitles(emptyList())
         if (fileVersion == null) {

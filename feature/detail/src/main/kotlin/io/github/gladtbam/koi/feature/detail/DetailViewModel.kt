@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.markPlayedUpTo
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.preferredSubtitle
@@ -100,6 +101,7 @@ class DetailViewModel @AssistedInject constructor(
     private val playbackPrefetch: PlaybackPrefetch,
     private val collectionIndex: CollectionIndex,
     private val localSubtitles: LocalSubtitles,
+    private val versionChooser: VersionChooser,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -153,14 +155,21 @@ class DetailViewModel @AssistedInject constructor(
 
     // ---- 可播放的条目 ----
 
-    /** 换版本时音轨和字幕重新按偏好选，不同版本的轨道序号对不上。 */
-    fun selectVersion(index: Int) = updatePlayable { state ->
-        val version = state.detail.versions.getOrNull(index) ?: return@updatePlayable state
-        state.copy(
-            versionIndex = index,
-            audioIndex = version.preferredAudio(preferences(), languages),
-            subtitleIndex = localSubtitleIndex ?: version.preferredSubtitle(preferences(), languages),
-        )
+    /** 换版本时音轨和字幕重新按偏好选，不同版本的轨道序号对不上。选的版本按剧记下。 */
+    fun selectVersion(index: Int) {
+        val detail = (_uiState.value as? DetailUiState.Playable)?.detail ?: return
+        val version = detail.versions.getOrNull(index) ?: return
+        updatePlayable { state ->
+            state.copy(
+                versionIndex = index,
+                audioIndex = version.preferredAudio(preferences(), languages),
+                subtitleIndex = localSubtitleIndex ?: version.preferredSubtitle(preferences(), languages),
+            )
+        }
+        applicationScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            versionChooser.remember(session, detail, version)
+        }
     }
 
     /** 选的音轨按剧记下，以后播放这部剧的其他集也照着选。 */
@@ -353,13 +362,13 @@ class DetailViewModel @AssistedInject constructor(
                 else -> {
                     val (shown, localIndex) = detail.withLocalSubtitles(session)
                     localSubtitleIndex = localIndex
-                    val version = detail.versions.firstOrNull()
+                    val version = versionChooser.choose(session, detail)
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
                     languages = playbackSettings.settings.first().languages
                     _uiState.value = DetailUiState.Playable(
                         detail = shown,
-                        versionIndex = 0,
+                        versionIndex = detail.versions.indexOf(version).coerceAtLeast(0),
                         audioIndex = version?.preferredAudio(preferences(), languages),
                         subtitleIndex = localIndex ?: version?.preferredSubtitle(preferences(), languages),
                     )
@@ -437,8 +446,9 @@ class DetailViewModel @AssistedInject constructor(
                     // 刚才播放时传了字幕、删了字幕或者换了别的字幕
                     val changed = localIndex != localSubtitleIndex
                     localSubtitleIndex = localIndex
+                    val chosen = versionChooser.choose(session, shown)
                     updatePlayable { state ->
-                        val updated = state.withDetail(shown)
+                        val updated = state.withDetail(shown, chosen)
                         if (!changed) return@updatePlayable updated
                         updated.copy(subtitleIndex = localIndex ?: updated.version?.preferredSubtitle(preferences(), languages))
                     }
@@ -497,16 +507,15 @@ class DetailViewModel @AssistedInject constructor(
         return copy(versions = versions.map { it.withLocalSubtitles(local.files) }) to local.selected?.trackIndex
     }
 
-    /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择。 */
-    private fun DetailUiState.Playable.withDetail(detail: ItemDetail): DetailUiState.Playable {
+    /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择，不在了就换成 [chosen]。 */
+    private fun DetailUiState.Playable.withDetail(detail: ItemDetail, chosen: MediaVersion?): DetailUiState.Playable {
         val index = detail.versions.indexOfFirst { it.id == version?.id }
         if (index >= 0) return copy(detail = detail, versionIndex = index)
-        val first = detail.versions.firstOrNull()
         return copy(
             detail = detail,
-            versionIndex = 0,
-            audioIndex = first?.preferredAudio(preferences(), languages),
-            subtitleIndex = localSubtitleIndex ?: first?.preferredSubtitle(preferences(), languages),
+            versionIndex = detail.versions.indexOf(chosen).coerceAtLeast(0),
+            audioIndex = chosen?.preferredAudio(preferences(), languages),
+            subtitleIndex = localSubtitleIndex ?: chosen?.preferredSubtitle(preferences(), languages),
         )
     }
 
