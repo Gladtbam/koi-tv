@@ -10,13 +10,18 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import java.util.UUID
+import org.jellyfin.sdk.model.api.AudioSpatialFormat
 import org.jellyfin.sdk.model.api.MediaProtocol
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaSourceType
+import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
 import org.jellyfin.sdk.model.api.ProfileConditionValue
+import org.jellyfin.sdk.model.api.VideoRange
+import org.jellyfin.sdk.model.api.VideoRangeType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,6 +67,7 @@ class JellyfinTranscodeTest {
             "&PlaySessionId=play-1&ApiKey=secret-token&TranscodeReasons=VideoCodecNotSupported",
         errorCode: PlaybackErrorCode? = null,
         directStream: Boolean = false,
+        streams: List<MediaStream>? = null,
     ) = PlaybackInfoResponse(
         mediaSources = listOf(
             MediaSourceInfo(
@@ -85,6 +91,7 @@ class JellyfinTranscodeTest {
                 hasSegments = false,
                 transcodingSubProtocol = MediaStreamProtocol.HLS,
                 transcodingUrl = transcodingUrl,
+                mediaStreams = streams,
             ),
         ),
         playSessionId = "play-1",
@@ -128,6 +135,51 @@ class JellyfinTranscodeTest {
         assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)
         assertEquals("1080", limits.single { it.property == ProfileConditionValue.HEIGHT }.value)
     }
+
+    @Test
+    fun `服务器选了 fMP4 却要重新编码音频时，改成只要 TS`() {
+        fun reencodes(query: String, channels: Int? = 6, bitrate: Int? = 3_640_354) = reencodesAudioInFmp4(
+            version(emptyList()),
+            request,
+            response("/videos/item-1/master.m3u8?$query", streams = listOf(flac(channels, bitrate))),
+        )
+
+        val copied = "SegmentContainer=mp4&AudioCodec=flac&TranscodingMaxAudioChannels=6&AudioBitrate=3640354"
+        assertFalse(reencodes(copied))
+        // 总码率上限低时，留给音频的码率不够
+        assertTrue(reencodes(copied.replace("3640354", "3584000")))
+        assertFalse(reencodes(copied.replace("3640354", "3584000"), bitrate = null))
+        // 声道太多或者不知道有几个
+        assertTrue(reencodes(copied.replace("Channels=6", "Channels=2")))
+        assertTrue(reencodes(copied, channels = null))
+        // 不能原样复制时，服务器列出全部能转成的编码
+        assertTrue(reencodes(copied.replace("flac", "aac%2Cac3%2Cflac")))
+        // TS 没有这个问题；没给转码地址时留给后面报错
+        assertFalse(reencodes("SegmentContainer=ts&AudioCodec=aac,ac3"))
+        assertFalse(reencodesAudioInFmp4(version(emptyList()), request, response(transcodingUrl = null)))
+
+        val tsOnly = transcodePlaybackInfo(UUID.randomUUID(), version(emptyList()), request, allowFmp4 = false)
+        assertEquals("ts", checkNotNull(tsOnly.deviceProfile).transcodingProfiles.single().container)
+    }
+
+    private fun flac(channels: Int?, bitrate: Int?) = MediaStream(
+        type = MediaStreamType.AUDIO,
+        index = 1,
+        codec = "flac",
+        channels = channels,
+        bitRate = bitrate,
+        isInterlaced = false,
+        isDefault = true,
+        isForced = false,
+        isHearingImpaired = false,
+        isOriginal = false,
+        isExternal = true,
+        isTextSubtitleStream = false,
+        supportsExternalStream = false,
+        videoRange = VideoRange.UNKNOWN,
+        videoRangeType = VideoRangeType.UNKNOWN,
+        audioSpatialFormat = AudioSpatialFormat.NONE,
+    )
 
     @Test
     fun `转码地址去掉令牌，令牌放在请求头里`() {

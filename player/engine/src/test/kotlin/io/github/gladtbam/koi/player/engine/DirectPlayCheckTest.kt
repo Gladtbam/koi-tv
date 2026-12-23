@@ -178,6 +178,21 @@ class DirectPlayCheckTest {
     }
 
     @Test
+    fun `视频和无损音轨都原样转发时提高码率上限，给音频留够`() {
+        fun request(codec: String, failedVideo: Boolean = false, quality: StreamQuality = StreamQuality.AUTO) =
+            DirectPlayCheck.transcodeRequest(
+                version(audio = listOf(audio(1, codec, external = true))), 1, support, failedVideo = failedVideo, quality = quality,
+            ).maxBitrate
+
+        assertEquals(25_000_000, request("flac"))
+        assertEquals(20_000_000, request("aac"))
+        // 视频要重新编码时不提高，免得转出来的视频码率变高
+        assertEquals(20_000_000, request("flac", failedVideo = true))
+        // 限了画质时不超过它
+        assertEquals(20_000_000, request("flac", quality = StreamQuality.P1080_20M))
+    }
+
+    @Test
     fun `外挂音轨设备能解时原样转发，限了画质时无损的照样转成有损的`() {
         // DTS 不在转码目标里，只有允许原样转发时才会出现在列表里
         val dts = version(audio = listOf(audio(1, "dts", channels = 6, external = true)))

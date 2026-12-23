@@ -159,7 +159,15 @@ object DirectPlayCheck {
             audioCodecs = (audioTargets + listOfNotNull(audioCodec?.takeIf { audioCopy })).distinct(),
             maxWidth = width,
             maxHeight = height,
-            maxBitrate = minOf(maxBitrate(width, height), quality.maxBitrate ?: Int.MAX_VALUE),
+            maxBitrate = minOf(
+                // 视频原样复制时这个上限只影响音频
+                if (videoCopy && audioCopy && audioCodec !in LOSSY_AUDIO_CODECS) {
+                    maxOf(maxBitrate(width, height), LOSSLESS_AUDIO_BITRATE)
+                } else {
+                    maxBitrate(width, height)
+                },
+                quality.maxBitrate ?: Int.MAX_VALUE,
+            ),
             maxAudioChannels = MAX_AUDIO_CHANNELS,
             // 设备用不了原来的视频时不让服务器原样复制：原视频也是 H.264 时（比如 Hi10P、HDR），光看编码名服务器会照样复制
             allowVideoCopy = !failedVideo && (video == null || videoCopy),
@@ -199,6 +207,9 @@ object DirectPlayCheck {
     /** 限了画质时可以原样转发的音频：码率最多几百 kbps。 */
     private val LOSSY_AUDIO_CODECS = setOf("aac", "ac3", "eac3", "mp3", "mp2", "opus", "vorbis")
     private const val MAX_AUDIO_CHANNELS = 6
+
+    /** Jellyfin 按总码率上限给音频定上限，20 Mbps 以内音频最多 3.5 Mbps，5.1 声道的无损音轨会超，超了就重新编码。 */
+    private const val LOSSLESS_AUDIO_BITRATE = 25_000_000
 }
 
 /** 直接播放时出错的是视频还是音频；都不是时是读文件出错。 */

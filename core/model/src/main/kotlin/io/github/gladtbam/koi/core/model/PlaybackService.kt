@@ -161,8 +161,8 @@ data class TranscodeRequest(
 
     /**
      * fMP4 分段还装得下 FLAC、ALAC、Opus、DTS，无损音轨能原样复制。Jellyfin 两种都给时，按能原样复制的多少挑，
-     * 一样多时用先列的 TS：只有音频能原样复制、TS 又装不下时才用 fMP4，要重新编码音频时仍是 TS，
-     * 避开上面的负时间戳。和 Jellyfin 官方 Android TV 客户端的做法一样。
+     * 一样多时用先列的 TS：只有音频能原样复制、TS 又装不下时才用 fMP4。和 Jellyfin 官方 Android TV 客户端的
+     * 做法一样。它挑了 fMP4 却还要重新编码音频时，Koi 会改成只要 TS，避开上面的负时间戳。
      */
     val fmp4AudioCodecs: List<String> get() = audioCodecs.filter { it in FMP4_AUDIO_CODECS }.ifEmpty { listOf("aac") }
 

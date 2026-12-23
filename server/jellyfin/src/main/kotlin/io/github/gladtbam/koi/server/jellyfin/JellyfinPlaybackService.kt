@@ -48,6 +48,7 @@ import org.jellyfin.sdk.model.api.EncodingContext
 import org.jellyfin.sdk.model.api.FontFile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStreamProtocol
+import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
@@ -81,10 +82,14 @@ internal class JellyfinPlaybackService @Inject constructor(
         version: MediaVersion,
         request: TranscodeRequest,
     ): ServerResult<PlaybackSource> = clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-        val response = api.mediaInfoApi.getPostedPlaybackInfo(
+        suspend fun ask(allowFmp4: Boolean) = api.mediaInfoApi.getPostedPlaybackInfo(
             UUID.fromString(itemId),
-            transcodePlaybackInfo(UUID.fromString(session.userId), version, request),
+            transcodePlaybackInfo(UUID.fromString(session.userId), version, request, allowFmp4),
         ).content
+
+        val response = ask(allowFmp4 = request.allowAudioCopy).let {
+            if (reencodesAudioInFmp4(version, request, it)) ask(allowFmp4 = false) else it
+        }
         transcodeSource(session.server.baseUrl, itemId, version, request, response, clients.authorizationHeader(session))
     }
 
@@ -351,18 +356,24 @@ private fun hlsProfile(container: String, request: TranscodeRequest, audioCodecs
  * 转码请求：不直接播放（Koi 自己判断过了，能直接播放时不会来问），视频和音频能原样转发就转发，不能才转码。
  * 分段给两种，TS 在前、fMP4 在后，服务器挑能原样复制更多的那种，一样时用 TS
  * （见 [TranscodeRequest.tsAudioCodecs]、[TranscodeRequest.fmp4AudioCodecs]）。
+ * [allowFmp4] 为 false 时只给 TS：不让原样复制音频，或者服务器选了 fMP4 却要重新编码音频（[reencodesAudioInFmp4]）时用。
  * 不指定字幕（-1），服务器就不会把字幕烧进画面。
  */
-internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request: TranscodeRequest): PlaybackInfoDto {
+internal fun transcodePlaybackInfo(
+    userId: UUID,
+    version: MediaVersion,
+    request: TranscodeRequest,
+    allowFmp4: Boolean = true,
+): PlaybackInfoDto {
     val profile = DeviceProfile(
         name = "Koi",
         maxStreamingBitrate = request.maxBitrate,
         maxStaticBitrate = request.maxBitrate,
         directPlayProfiles = emptyList(),
-        transcodingProfiles = listOf(
+        transcodingProfiles = listOfNotNull(
             // Jellyfin 的 TS 分段装不下 DTS，给了也会去掉；留着的话服务器以为 TS 能原样复制 DTS，就不挑 fMP4 了
             hlsProfile("ts", request, request.tsAudioCodecs.filter { it != "dts" }.ifEmpty { listOf("aac") }),
-            hlsProfile("mp4", request, request.fmp4AudioCodecs),
+            if (allowFmp4) hlsProfile("mp4", request, request.fmp4AudioCodecs) else null,
         ),
         containerProfiles = emptyList(),
         // 转出来的 H.264 不超过设备解码器的尺寸
@@ -405,6 +416,26 @@ internal fun transcodePlaybackInfo(userId: UUID, version: MediaVersion, request:
         autoOpenLiveStream = false,
         alwaysBurnInSubtitleWhenTranscoding = false,
     )
+}
+
+/**
+ * 服务器选了 fMP4 分段，却要重新编码音频。选分段时它只看编码名，真正转码时还要看声道数和码率：
+ * 5.1 声道 24 位的 FLAC 有 3.6 Mbps，总码率上限 20 Mbps 时音频最多 3.5 Mbps，就会重新编码。
+ * 重新编码的音频在 fMP4 里开头的时间戳是负数，Media3 播不了，要改用 TS。
+ */
+internal fun reencodesAudioInFmp4(version: MediaVersion, request: TranscodeRequest, response: PlaybackInfoResponse): Boolean {
+    val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
+    val url = source?.transcodingUrl ?: return false
+    fun parameter(name: String) = ServerTranscodeReasons.parameter(url, name)
+    if (parameter("SegmentContainer") != "mp4") return false
+    val index = request.audioIndex ?: source.defaultAudioStreamIndex
+    val audio = source.mediaStreams.orEmpty().firstOrNull { it.type == MediaStreamType.AUDIO && it.index == index } ?: return true
+    // 能原样复制时，服务器只留下原来的编码
+    if (!parameter("AudioCodec").equals(audio.codec, ignoreCase = true)) return true
+    val maxChannels = parameter("TranscodingMaxAudioChannels")?.toIntOrNull()
+    if (maxChannels != null && (audio.channels ?: 0) !in 1..maxChannels) return true
+    val maxBitrate = parameter("AudioBitrate")?.toIntOrNull()
+    return maxBitrate != null && (audio.bitRate ?: 0) > maxBitrate
 }
 
 /**

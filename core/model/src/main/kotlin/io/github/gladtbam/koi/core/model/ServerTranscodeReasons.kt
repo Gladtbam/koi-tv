@@ -9,14 +9,13 @@ import java.net.URLDecoder
 object ServerTranscodeReasons {
 
     /** 地址里没有这个参数时为 null。 */
-    fun fromUrl(url: String): Set<String>? {
-        val query = url.substringAfter('?', "").ifEmpty { return null }
-        val value = query.split('&')
-            .firstOrNull { it.substringBefore('=').equals("TranscodeReasons", ignoreCase = true) }
-            ?.substringAfter('=', "")
-            ?: return null
-        return URLDecoder.decode(value, "UTF-8").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-    }
+    fun fromUrl(url: String): Set<String>? =
+        parameter(url, "TranscodeReasons")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+
+    /** 转码地址里名为 [name] 的参数，不分大小写；没有时为 null。 */
+    fun parameter(url: String, name: String): String? = url.substringAfter('?', "").split('&')
+        .firstOrNull { it.substringBefore('=').equals(name, ignoreCase = true) }
+        ?.let { URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
 
     /** 视频和音频都原样复制。[reasons] 为 null（不知道）时当作要转码。 */
     fun copiesBoth(reasons: Set<String>?): Boolean = reasons != null && reasons.none { it in REENCODE_REASONS }
