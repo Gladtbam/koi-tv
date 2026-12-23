@@ -7,9 +7,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontFace
 import io.github.gladtbam.koi.core.fonts.FontFileInfo
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -18,6 +15,9 @@ import java.nio.charset.Charset
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** 一个字体文件。[faces] 是里面各个字形的名字，字体集（TTC）有好几个。 */
 data class LocalFont(val fileName: String, val sizeBytes: Long, val faces: List<FontFace>)
@@ -108,6 +108,12 @@ class ImportedFonts internal constructor(
         val deleted = file.parentFile == dir && file.delete()
         _fonts.value = listFonts(dir)
         deleted
+    }
+
+    /** 删掉所有导入的字体。 */
+    fun clear() = synchronized(this) {
+        dir.listFiles().orEmpty().forEach { it.delete() }
+        _fonts.value = listFonts(dir)
     }
 
     private fun importZip(name: String, file: File): FontImportReport =

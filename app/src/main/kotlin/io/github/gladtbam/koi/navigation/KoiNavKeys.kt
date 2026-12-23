@@ -67,6 +67,10 @@ data object FontsKey : NavKey
 @Serializable
 data object DeviceCapabilitiesKey : NavKey
 
+/** 存储占用，从设置页打开。 */
+@Serializable
+data object StorageKey : NavKey
+
 /** 开源许可列表，从设置页打开。 */
 @Serializable
 data object LicensesKey : NavKey

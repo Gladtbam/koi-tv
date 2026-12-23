@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.category
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -140,4 +141,13 @@ internal fun SecondsSettingRow(
         panelDescription = description,
         modifier = modifier,
     )
+}
+
+/** 只读的一项：上面说明，下面内容。不能获得焦点。 */
+@Composable
+internal fun InfoItem(label: String, value: String) {
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = value, style = MaterialTheme.typography.bodyLarge)
+    }
 }

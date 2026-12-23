@@ -1,21 +1,12 @@
 package io.github.gladtbam.koi.feature.settings.category
 
-import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.ListItem
-import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.LanguagePreference
-import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitleUsage
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -28,8 +19,6 @@ import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummar
 @Composable
 internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val localSubtitles by viewModel.localSubtitleUsage.collectAsStateWithLifecycle()
-    var clearedLocalSubtitles by remember { mutableStateOf(false) }
     val languages = uiState.languages
     val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_subtitles), focusMemory, modifier) {
@@ -84,49 +73,7 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
                 modifier = Modifier.settingRow(focusMemory, "fonts"),
             )
         }
-        // 没有传过字幕时不列出。刚清除时保留这一行，焦点不会跳走
-        localSubtitles?.takeIf { it.count > 0 || clearedLocalSubtitles }?.let { usage ->
-            item {
-                LocalSubtitlesRow(
-                    usage = usage,
-                    onClear = {
-                        clearedLocalSubtitles = true
-                        viewModel.clearLocalSubtitles()
-                    },
-                    modifier = Modifier.settingRow(focusMemory, "localSubtitles"),
-                )
-            }
-        }
     }
-}
-
-/** 从手机传来的字幕占了多少空间，按两次确认键全部删除。 */
-@Composable
-private fun LocalSubtitlesRow(usage: LocalSubtitleUsage, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    var confirming by remember { mutableStateOf(false) }
-    ListItem(
-        selected = false,
-        onClick = {
-            if (confirming) onClear()
-            confirming = !confirming && usage.count > 0
-        },
-        modifier = modifier.onFocusChanged { if (!it.hasFocus) confirming = false },
-        headlineContent = { Text(stringResource(R.string.settings_local_subtitles)) },
-        supportingContent = {
-            Text(
-                when {
-                    usage.count == 0 -> stringResource(R.string.settings_local_subtitles_empty)
-                    confirming -> stringResource(R.string.settings_local_subtitles_confirm)
-                    else -> pluralStringResource(
-                        R.plurals.settings_local_subtitles_usage,
-                        usage.count,
-                        usage.count,
-                        Formatter.formatShortFileSize(LocalContext.current, usage.bytes),
-                    )
-                },
-            )
-        },
-    )
 }
 
 @Composable

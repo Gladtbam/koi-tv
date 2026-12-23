@@ -1,15 +1,15 @@
 package io.github.gladtbam.koi.core.data.fonts
 
+import java.io.File
+import java.nio.charset.Charset
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.nio.charset.Charset
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 class ImportedFontsTest {
 
@@ -96,6 +96,15 @@ class ImportedFontsTest {
         assertTrue(store.delete("a.ttf"))
         assertFalse(store.delete("../a.ttf"))
         assertEquals(emptyList<LocalFont>(), store.fonts.value)
+    }
+
+    @Test
+    fun `全部删除`() {
+        store.import("a.ttf", upload(testFont("A")))
+        store.import("b.ttf", upload(testFont("B")))
+        store.clear()
+        assertEquals(emptyList<LocalFont>(), store.fonts.value)
+        assertEquals(0, fontDir.list()!!.size)
     }
 
     @Test

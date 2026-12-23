@@ -70,7 +70,7 @@ class LocalSubtitlesTest {
         val stored = subtitles.load(first)
         assertEquals(listOf(newer.id), stored.files.map { it.id })
         assertTrue(stored.files.single().file.readText().contains("那里"))
-        assertEquals(1, subtitles.usage().count)
+        assertTrue(subtitles.sizeBytes() > 0)
     }
 
     @Test
@@ -90,7 +90,7 @@ class LocalSubtitlesTest {
         assertEquals(SubtitleRejection.TOO_LARGE, (subtitles.import(first, "a.ass", large) as SubtitleImport.Rejected).reason)
         free = 1024
         assertEquals(SubtitleRejection.NO_SPACE, reason("a.srt", srt.toByteArray()))
-        assertEquals(LocalSubtitleUsage(0, 0), subtitles.usage())
+        assertEquals(0, subtitles.sizeBytes())
         assertTrue(root.listFiles().orEmpty().isEmpty())
     }
 
@@ -115,7 +115,7 @@ class LocalSubtitlesTest {
     fun `全部删除`() = runTest {
         subtitles.add(first, "a.srt", srt.toByteArray())
         subtitles.add(second, "b.ass", ass.toByteArray())
-        assertEquals(LocalSubtitleUsage(2, (srt.toByteArray().size + ass.length).toLong()), subtitles.usage())
+        assertEquals((srt.toByteArray().size + ass.length).toLong(), subtitles.sizeBytes())
         subtitles.clear()
         assertEquals(ItemSubtitles.EMPTY, subtitles.load(first))
     }

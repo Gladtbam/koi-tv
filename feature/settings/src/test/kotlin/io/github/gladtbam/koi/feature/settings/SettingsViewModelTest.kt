@@ -2,13 +2,11 @@ package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.LanguagePreference
-import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,17 +14,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class SettingsViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    @get:Rule
-    val folder = TemporaryFolder()
-
-    private val localSubtitles by lazy { LocalSubtitles(folder.root, io = EmptyCoroutineContext) }
     private val authenticator = FakeServerAuthenticator()
 
     private val playbackSettings = FakePlaybackSettingsRepository()
@@ -34,7 +27,7 @@ class SettingsViewModelTest {
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates, FakePosterSize(), FakeUiScale(), localSubtitles)
+        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {

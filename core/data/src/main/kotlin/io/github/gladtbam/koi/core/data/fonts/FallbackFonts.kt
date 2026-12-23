@@ -139,6 +139,13 @@ class FallbackFonts internal constructor(
         }
     }
 
+    /** 删掉设备上所有服务器的后备字体。下次打开 Koi 或手动同步时重新下载。正在同步时等它结束。 */
+    suspend fun clear() = mutex.withLock {
+        withContext(Dispatchers.IO) { root.listFiles().orEmpty().forEach { it.deleteRecursively() } }
+        // 记下的同步情况也没了，打开过的服务器改成没同步过
+        _status.update { status -> status.mapValues { FallbackFontStatus() } }
+    }
+
     private suspend fun syncFiles(session: Session, remote: List<RemoteFont>): FallbackFontStatus {
         val serverId = session.server.id
         val dir = FontDirs.fallbackDir(root, serverId)

@@ -12,7 +12,7 @@
     <string name="settings_subtitles_detail">慣用語言、樣式、字型</string>
     <string name="settings_remote">遙控器</string>
     <string name="settings_remote_detail">按鍵、快轉倒轉的秒數</string>
-    <string name="settings_about_detail">版本和更新、裝置能力、匯出和匯入設定、授權</string>
+    <string name="settings_about_detail">版本和更新、裝置能力、儲存空間、匯出和匯入設定、授權</string>
     <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">目前使用</string>
     <string name="settings_account_server">%1$s·%2$s</string>
@@ -114,12 +114,6 @@
     <string name="hdr_video_sdr">交給伺服器轉為 SDR</string>
     <string name="hdr_video_sdr_detail">伺服器開啟了色調對應，顏色才正常</string>
     <string name="settings_lower_quality_on_slow_network">網速不足時自動降低畫質</string>
-    <string name="settings_local_subtitles">從手機新增的字幕</string>
-    <plurals name="settings_local_subtitles_usage">
-        <item quantity="other">%1$d 個檔案，共 %2$s。按確定鍵全部刪除</item>
-    </plurals>
-    <string name="settings_local_subtitles_confirm">再按一次確定鍵，全部刪除</string>
-    <string name="settings_local_subtitles_empty">已全部刪除</string>
     <string name="settings_decode_records">清除解碼記錄</string>
     <string name="settings_decode_records_empty">暫無記錄。本機軟體解碼跟不上的影片會記在這裡，下次直接由伺服器轉碼</string>
     <plurals name="settings_decode_records_count">
@@ -526,4 +520,19 @@
     <string name="device_unsupported">不支援</string>
     <string name="device_unknown">未知</string>
     <string name="device_list_separator">、</string>
+    <string name="settings_storage">儲存空間</string>
+    <string name="settings_storage_detail">檢視圖片快取、字型和字幕占用的空間，可分別清除</string>
+    <string name="storage_total">Koi 占用</string>
+    <string name="storage_other">其中內建字型和設定</string>
+    <string name="storage_free">電視可用空間</string>
+    <string name="storage_images">圖片快取</string>
+    <string name="storage_images_detail">海報和背景圖，瀏覽時會重新下載</string>
+    <string name="storage_imported_fonts">匯入的字型</string>
+    <string name="storage_imported_fonts_detail">從手機或電腦匯入的字幕字型</string>
+    <string name="storage_font_packs_detail">可在「字幕 → 字幕字型」中重新下載</string>
+    <string name="storage_server_fonts_detail">從 Jellyfin 同步的字型，下次開啟 Koi 時會重新同步</string>
+    <string name="storage_subtitles">從手機新增的字幕</string>
+    <string name="storage_subtitles_detail">只存在電視上，不影響伺服器上的字幕</string>
+    <string name="storage_confirm">再按一次確定鍵清除</string>
+    <string name="storage_clearing">正在清除…</string>
 </resources>

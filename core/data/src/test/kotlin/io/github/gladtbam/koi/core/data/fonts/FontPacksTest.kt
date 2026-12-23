@@ -134,4 +134,13 @@ class FontPacksTest {
         assertEquals(FontPackState.Missing, state(reopened))
         assertFalse(File(dir, FontPack.SERIF.fileName).exists())
     }
+    @Test
+    fun `全部清除时以前的版本留下的文件也删掉`() = runTest {
+        val packs = packs(this).apply { download(FontPack.SERIF) }
+        assertEquals(FontPackState.Installed, state(packs))
+        File(dir, "old-version.otf").writeBytes(content)
+        packs.clear()
+        assertEquals(FontPackState.Missing, state(packs))
+        assertEquals(0, dir.list()!!.size)
+    }
 }

@@ -16,6 +16,7 @@ enum class SettingsDestination {
     FONTS,
     REMOTE_KEYS,
     DEVICE,
+    STORAGE,
     TRANSFER,
     PRIVACY_POLICY,
     TERMS,

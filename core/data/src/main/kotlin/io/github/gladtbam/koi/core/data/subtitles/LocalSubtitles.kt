@@ -74,9 +74,6 @@ sealed interface SubtitleImport {
     data class Rejected(val name: String, val reason: SubtitleRejection) : SubtitleImport
 }
 
-/** 所有传来的字幕一共多少。 */
-data class LocalSubtitleUsage(val count: Int, val bytes: Long)
-
 /** 版本里加上传来的字幕，原来加过的去掉。 */
 fun MediaVersion.withLocalSubtitles(subtitles: List<LocalSubtitle>): MediaVersion =
     copy(subtitleTracks = subtitleTracks.filterNot { LocalSubtitles.isLocal(it.index) } + subtitles.map { it.toTrack() })
@@ -161,9 +158,9 @@ class LocalSubtitles(
         deleteIfEmpty(folder)
     }
 
-    suspend fun usage(): LocalSubtitleUsage = locked {
-        val files = root.listFiles().orEmpty().flatMap { folder -> read(folder).files.map { File(folder, it.fileName) } }.filter { it.isFile }
-        LocalSubtitleUsage(files.size, files.sumOf { it.length() })
+    /** 所有字幕一共占多少字节。 */
+    suspend fun sizeBytes(): Long = locked {
+        root.listFiles().orEmpty().flatMap { folder -> read(folder).files.map { File(folder, it.fileName) } }.sumOf { it.length() }
     }
 
     /** 全部删除。 */

@@ -112,6 +112,19 @@ class FallbackFontsTest {
     private val dir get() = File(root, "srv1")
 
     @Test
+    fun `清除后没有字体，下次同步重新下载`() = runTest {
+        publish("a.ttf" to testFont("A"))
+        fonts.sync(session)
+        fonts.clear()
+        assertEquals(0, root.list()!!.size)
+        assertEquals(FallbackFontStatus(), fonts.status.value.getValue("srv1"))
+
+        downloaded.clear()
+        fonts.sync(session)
+        assertEquals(listOf("a.ttf"), downloaded)
+    }
+
+    @Test
     fun `只下载新增和改过的，服务器上删掉的也删掉`() = runTest {
         publish("a.ttf" to testFont("A"), "b.otf" to testFont("B"))
         fonts.sync(session)

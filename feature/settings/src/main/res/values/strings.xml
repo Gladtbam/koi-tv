@@ -12,7 +12,7 @@
     <string name="settings_subtitles_detail">Preferred language, style, fonts</string>
     <string name="settings_remote">Remote</string>
     <string name="settings_remote_detail">Buttons, how far to skip</string>
-    <string name="settings_about_detail">Version and updates, device capabilities, export and import, licenses</string>
+    <string name="settings_about_detail">Version and updates, device capabilities, storage, export and import, licenses</string>
     <string name="settings_about_new_version">Version %1$s is available</string>
     <string name="settings_account_current">In use</string>
     <string name="settings_account_server">%1$s · %2$s</string>
@@ -118,13 +118,6 @@
     <string name="hdr_video_sdr">Convert to SDR on the server</string>
     <string name="hdr_video_sdr_detail">Needs tone mapping enabled on the server</string>
     <string name="settings_lower_quality_on_slow_network">Lower quality on slow networks</string>
-    <string name="settings_local_subtitles">Subtitles added from phone</string>
-    <plurals name="settings_local_subtitles_usage">
-        <item quantity="one">%1$d file, %2$s. Press OK to delete it</item>
-        <item quantity="other">%1$d files, %2$s. Press OK to delete them all</item>
-    </plurals>
-    <string name="settings_local_subtitles_confirm">Press OK again to delete all of them</string>
-    <string name="settings_local_subtitles_empty">Deleted</string>
     <string name="settings_decode_records">Clear decoding records</string>
     <string name="settings_decode_records_empty">No records. Videos that this device can\'t software-decode fast enough are recorded here and transcoded by the server next time</string>
     <plurals name="settings_decode_records_count">
@@ -537,4 +530,19 @@
     <string name="device_unsupported">Not supported</string>
     <string name="device_unknown">Unknown</string>
     <string name="device_list_separator">", "</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_detail">How much space the image cache, fonts and subtitles take up, and clearing them</string>
+    <string name="storage_total">Used by Koi</string>
+    <string name="storage_other">Built-in fonts and settings</string>
+    <string name="storage_free">Free on this TV</string>
+    <string name="storage_images">Image cache</string>
+    <string name="storage_images_detail">Posters and backgrounds. Downloaded again as you browse</string>
+    <string name="storage_imported_fonts">Imported fonts</string>
+    <string name="storage_imported_fonts_detail">Subtitle fonts imported from a phone or computer</string>
+    <string name="storage_font_packs_detail">Can be downloaded again under Subtitles → Subtitle fonts</string>
+    <string name="storage_server_fonts_detail">Synced from Jellyfin. Synced again the next time Koi opens</string>
+    <string name="storage_subtitles">Subtitles added from phone</string>
+    <string name="storage_subtitles_detail">Stored only on this TV. Subtitles on the server aren\'t affected</string>
+    <string name="storage_confirm">Press OK again to clear</string>
+    <string name="storage_clearing">Clearing…</string>
 </resources>

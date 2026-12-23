@@ -1,9 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.category
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -27,7 +23,7 @@ import io.github.gladtbam.koi.feature.settings.update.UpdateActions
 import io.github.gladtbam.koi.feature.settings.update.UpdateCheckRequest
 import io.github.gladtbam.koi.feature.settings.update.updateItems
 
-/** “关于”：版本和更新、设备能力、导出和导入设置、法律文件。 */
+/** “关于”：版本和更新、设备能力、存储占用、导出和导入设置、法律文件。 */
 @Composable
 internal fun AboutSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -50,9 +46,9 @@ internal fun AboutSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDe
         item {
             // 排成一行，打开时第一项不用往下滚，标题也看得到
             Row(horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-                Info(label = stringResource(R.string.settings_app_version), value = rememberAppVersionText())
+                InfoItem(label = stringResource(R.string.settings_app_version), value = rememberAppVersionText())
                 uiState.activeAccount?.let { account ->
-                    Info(
+                    InfoItem(
                         label = stringResource(R.string.settings_server),
                         value = stringResource(
                             R.string.settings_server_detail,
@@ -109,17 +105,9 @@ private class AboutLink(val destination: SettingsDestination, val title: Int, va
 
 private val ABOUT_LINKS = listOf(
     AboutLink(SettingsDestination.DEVICE, R.string.settings_device, R.string.settings_device_detail),
+    AboutLink(SettingsDestination.STORAGE, R.string.settings_storage, R.string.settings_storage_detail),
     AboutLink(SettingsDestination.TRANSFER, R.string.settings_transfer, R.string.settings_transfer_detail),
     AboutLink(SettingsDestination.PRIVACY_POLICY, R.string.settings_privacy_policy, R.string.settings_privacy_policy_detail),
     AboutLink(SettingsDestination.TERMS, R.string.settings_terms, R.string.settings_terms_detail),
     AboutLink(SettingsDestination.LICENSES, R.string.settings_licenses, R.string.settings_licenses_detail),
 )
-
-/** 只读的一项：上面说明，下面内容。不能获得焦点。 */
-@Composable
-private fun Info(label: String, value: String) {
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text = value, style = MaterialTheme.typography.bodyLarge)
-    }
-}

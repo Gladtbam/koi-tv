@@ -121,6 +121,12 @@ class FontPacks internal constructor(
         set(pack, FontPackState.Missing)
     }
 
+    /** 删掉所有字体包，包括以前的版本下载的、现在已经不用的文件。 */
+    fun clear() {
+        FontPack.entries.forEach(::delete)
+        dir.listFiles().orEmpty().forEach { it.delete() }
+    }
+
     private suspend fun fetch(pack: FontPack): FontPackState {
         val spec = file(pack)
         val staging = FontDirs.staging(dir).apply { mkdirs() }
