@@ -46,6 +46,10 @@
     <string name="detail_episodes_loading">Loading this season…</string>
     <string name="detail_episodes_failed">Couldn\'t load this season.</string>
     <string name="detail_no_episodes">This season has no playable episodes.</string>
+    <string name="detail_episode_number">Episode number</string>
+    <string name="detail_episode_range">Episodes %1$d–%2$d</string>
+    <string name="detail_episode_missing">There\'s no episode %1$d</string>
+    <string name="detail_episode_go">Go</string>
     <string name="detail_cast">Cast &amp; crew</string>
     <string name="detail_person_actor">Actor</string>
     <string name="detail_person_guest_star">Guest star</string>

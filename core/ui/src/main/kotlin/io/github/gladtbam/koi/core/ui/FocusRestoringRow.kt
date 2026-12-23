@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +45,16 @@ fun FocusRestoringRow(
     // 上下留出空间，卡片获得焦点放大时不会被裁掉
     contentPadding: PaddingValues = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
     spacing: Dp = 16.dp,
+    state: LazyListState = rememberLazyListState(),
+    /** 上次停留的那一项的 key，焦点进来时放到它上面。要指定第一次进来时放到哪里时传进来。 */
+    lastFocused: MutableState<String?> = rememberSaveable { mutableStateOf(null) },
     content: LazyListScope.() -> Unit,
 ) {
-    val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
     LazyRow(
         modifier = modifier
             .fillMaxWidth()
-            .then(RowFocusElement(lastKey)),
+            .then(RowFocusElement(lastFocused)),
+        state = state,
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(spacing),
         content = content,

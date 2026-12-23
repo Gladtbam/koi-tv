@@ -46,6 +46,10 @@
     <string name="detail_episodes_loading">正在加载本季…</string>
     <string name="detail_episodes_failed">本季加载失败。</string>
     <string name="detail_no_episodes">本季没有可播放的剧集。</string>
+    <string name="detail_episode_number">输入集数</string>
+    <string name="detail_episode_range">第 %1$d 到 %2$d 集</string>
+    <string name="detail_episode_missing">没有第 %1$d 集</string>
+    <string name="detail_episode_go">跳转</string>
     <string name="detail_cast">演职人员</string>
     <string name="detail_person_actor">演员</string>
     <string name="detail_person_guest_star">客串</string>

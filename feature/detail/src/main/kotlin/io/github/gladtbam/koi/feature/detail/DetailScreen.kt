@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -30,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -572,6 +572,8 @@ private fun SeriesContent(
             item(key = "episodes") {
                 EpisodesSection(
                     episodes = state.episodes,
+                    seasonId = state.selectedSeasonId,
+                    targetId = target?.id,
                     focusMemory = focusMemory,
                     // 只有一季、又没有可播放的集时，让第一集获得默认焦点
                     defaultFocusFirst = target == null && state.seasons.size <= 1,
@@ -589,6 +591,9 @@ private fun SeriesContent(
 @Composable
 private fun EpisodesSection(
     episodes: EpisodeList,
+    seasonId: String?,
+    /** 要接着看的那一集。 */
+    targetId: String?,
     focusMemory: FocusMemory,
     defaultFocusFirst: Boolean,
     onOpenItem: (String) -> Unit,
@@ -614,25 +619,17 @@ private fun EpisodesSection(
         is EpisodeList.Loaded -> if (episodes.items.isEmpty()) {
             EpisodesMessage(stringResource(R.string.detail_no_episodes))
         } else {
-            FocusRestoringRow(
-                modifier = Modifier
-                    .showWholeOnFocus()
-                    .onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) },
-            ) {
-                itemsIndexed(episodes.items, key = { _, it -> it.id }) { index, episode ->
-                    EpisodeCard(
-                        item = episode,
-                        onClick = { onOpenItem(episode.id) },
-                        onLongClick = { onItemMenu(episode) },
-                        modifier = Modifier
-                            .restorableFocus(
-                                memory = focusMemory,
-                                key = "episode/${episode.id}",
-                                isDefault = defaultFocusFirst && index == 0,
-                            )
-                            .onFocusChanged { if (it.isFocused) onEpisodeFocused(episode) },
-                    )
-                }
+            // 换一季时位置和记住的焦点都从头来
+            key(seasonId) {
+                EpisodeRow(
+                    episodes = episodes.items,
+                    targetId = targetId,
+                    focusMemory = focusMemory,
+                    defaultFocusFirst = defaultFocusFirst,
+                    onOpenItem = onOpenItem,
+                    onItemMenu = onItemMenu,
+                    onEpisodeFocused = onEpisodeFocused,
+                )
             }
         }
     }

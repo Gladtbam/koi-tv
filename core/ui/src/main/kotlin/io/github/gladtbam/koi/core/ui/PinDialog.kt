@@ -1,39 +1,23 @@
 package io.github.gladtbam.koi.core.ui
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 
 /**
@@ -71,50 +55,15 @@ fun PinDialog(
         if (pin.length < length) pin = pin.dropLast(1)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        val firstFocus = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            firstFocus.tryRequestFocus()
-        }
-        Column(
-            modifier = Modifier
-                .widthIn(max = DialogMaxWidth)
-                .announced(if (rejected) errorText else title)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-                .padding(horizontal = 40.dp, vertical = 28.dp)
-                .onPreviewKeyEvent { event ->
-                    val keyCode = event.nativeKeyEvent.keyCode
-                    val digit = digitOf(keyCode)
-                    if (digit == null && keyCode != AndroidKeyEvent.KEYCODE_DEL) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                        if (digit == null) delete() else add(digit)
-                    }
-                    true
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // 对话框不在 Surface 里，文字颜色要自己给
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            PinDots(entered = pin.length, length = length)
-            // 说明和出错提示占同一个位置，出错时数字盘不会上下跳
-            Text(
-                text = if (rejected) errorText else detail.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (rejected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                minLines = 2,
-                maxLines = 2,
-            )
-            NumberPad(onDigit = ::add, onDelete = ::delete, firstFocus = firstFocus)
-        }
-    }
+    NumberDialog(
+        title = title,
+        // 说明和出错提示占同一个位置，出错时数字盘不会上下跳
+        note = if (rejected) errorText else detail.orEmpty(),
+        isError = rejected,
+        onDigit = ::add,
+        onDelete = ::delete,
+        onDismiss = onDismiss,
+    ) { PinDots(entered = pin.length, length = length) }
 }
 
 /** 账号的 PIN 有几位。 */
@@ -152,11 +101,3 @@ private fun PinDots(entered: Int, length: Int) {
         }
     }
 }
-
-private fun digitOf(keyCode: Int): Int? = when (keyCode) {
-    in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> keyCode - AndroidKeyEvent.KEYCODE_0
-    in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> keyCode - AndroidKeyEvent.KEYCODE_NUMPAD_0
-    else -> null
-}
-
-private val DialogMaxWidth = 420.dp
