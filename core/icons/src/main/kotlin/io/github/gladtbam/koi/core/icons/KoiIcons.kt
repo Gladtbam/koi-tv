@@ -15,6 +15,9 @@ import androidx.tv.material3.LocalContentColor
 enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val filled: Int) {
     Search(R.drawable.ic_search, R.drawable.ic_search_filled),
     Home(R.drawable.ic_home, R.drawable.ic_home_filled),
+
+    /** 原图标的描边和填充两版相同。 */
+    History(R.drawable.ic_history, R.drawable.ic_history),
     Movie(R.drawable.ic_movie, R.drawable.ic_movie_filled),
     Tv(R.drawable.ic_tv, R.drawable.ic_tv_filled),
     VideoLibrary(R.drawable.ic_video_library, R.drawable.ic_video_library_filled),

@@ -48,6 +48,7 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.time.Instant
 import java.time.LocalDate
@@ -141,15 +142,20 @@ private fun HistoryList(
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory),
+        // 从左侧导航回来时回到原来那一行
+        modifier = Modifier
+            .fillMaxSize()
+            .focusMemoryContainer(focusMemory)
+            .returnFocusOnEnter(focusMemory),
         contentPadding = PaddingValues(
-            start = KoiDimens.SafeAreaHorizontal - RowInset,
-            end = KoiDimens.SafeAreaHorizontal - RowInset,
+            // 行不能伸到标题左边：那里是导航的图标
+            start = KoiDimens.SafeAreaHorizontal,
+            end = KoiDimens.SafeAreaHorizontal,
             bottom = KoiDimens.SafeAreaVertical,
         ),
     ) {
         state.days.forEach { day ->
-            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today)) }
+            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today), inset = 0.dp) }
             items(day.items, key = { it.item.id }) { watched ->
                 val id = watched.item.id
                 HistoryRow(

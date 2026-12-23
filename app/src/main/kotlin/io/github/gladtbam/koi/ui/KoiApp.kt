@@ -231,6 +231,7 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                 when (target) {
                     TopLevel.Search -> backStack.openTopLevel(SearchKey)
                     TopLevel.Home -> backStack.openTopLevel(null)
+                    TopLevel.History -> backStack.openTopLevel(WatchHistoryKey)
                     TopLevel.Settings -> backStack.openTopLevel(SettingsKey)
                     is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
                 }
@@ -317,10 +318,12 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                 )
             }
             entry<WatchHistoryKey> {
-                WatchHistoryScreen(
-                    onOpenItem = { backStack.openItem(it) },
-                    onItemMenu = { openCardMenu(it, inHistory = true) },
-                )
+                WithDrawer(TopLevel.History) {
+                    WatchHistoryScreen(
+                        onOpenItem = { backStack.openItem(it) },
+                        onItemMenu = { openCardMenu(it, inHistory = true) },
+                    )
+                }
             }
             entry<SearchKey> {
                 WithDrawer(TopLevel.Search) {
@@ -339,7 +342,6 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         onOpenFonts = { backStack.add(FontsKey) },
                         onOpenRemoteKeys = { backStack.add(RemoteKeysKey) },
                         onOpenHomeLayout = { backStack.add(HomeLayoutKey) },
-                        onOpenHistory = { backStack.add(WatchHistoryKey) },
                         onOpenServerAddresses = { backStack.add(ServerAddressesKey) },
                         onOpenTransfer = { backStack.add(SettingsTransferKey) },
                         onPreviewScreensaver = { context.startActivity(ScreensaverPreviewActivity.intent(context)) },

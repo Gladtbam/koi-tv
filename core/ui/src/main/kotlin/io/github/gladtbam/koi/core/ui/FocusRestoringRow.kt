@@ -52,8 +52,8 @@ fun FocusRestoringRow(
     )
 }
 
-/** 记着这一行里上次停留的是哪一项，焦点从外面进来时放回去。 */
-private data class RowFocusElement(private val lastKey: MutableState<String?>) : ModifierNodeElement<RowFocusNode>() {
+/** 记着这一行（或整个列表，见 [returnFocusOnEnter]）里上次停留的是哪一项，焦点从外面进来时放回去。 */
+internal data class RowFocusElement(private val lastKey: MutableState<String?>) : ModifierNodeElement<RowFocusNode>() {
     override fun create() = RowFocusNode(lastKey)
 
     override fun update(node: RowFocusNode) {
@@ -65,7 +65,7 @@ private data class RowFocusElement(private val lastKey: MutableState<String?>) :
     }
 }
 
-private class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(), TraversableNode, FocusPropertiesModifierNode {
+internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(), TraversableNode, FocusPropertiesModifierNode {
     override val traverseKey: Any get() = RowFocusNode::class
 
     override fun applyFocusProperties(focusProperties: FocusProperties) {
@@ -83,7 +83,7 @@ private class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node()
     }
 }
 
-/** 标出 [FocusRestoringRow] 里的一项，由 [restorableFocus] 加上；不在那样的一行里时什么也不做。 */
+/** 标出 [FocusRestoringRow] 或 [returnFocusOnEnter] 的列表里的一项，由 [restorableFocus] 加上；不在那样的一行或列表里时什么也不做。 */
 internal data class RowFocusItemElement(private val key: String) : ModifierNodeElement<RowFocusItemNode>() {
     override fun create() = RowFocusItemNode(key)
 

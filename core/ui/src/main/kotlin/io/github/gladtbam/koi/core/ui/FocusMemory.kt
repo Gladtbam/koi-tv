@@ -23,7 +23,7 @@ import androidx.compose.ui.focus.onFocusChanged
  * 页面的外层容器加上 [focusMemoryContainer]，内容刷新时焦点还在页面上就不去动它。
  */
 @Stable
-class FocusMemory internal constructor(private val saved: MutableState<String?>) {
+class FocusMemory internal constructor(internal val saved: MutableState<String?>) {
 
     /** 这次进入页面时要恢复的控件。进入时就定下来，之后焦点移动不改变它，免得焦点请求器在控件之间来回挂。 */
     val restoreKey: String? = saved.value
@@ -81,6 +81,13 @@ fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolea
 /** 标出页面的外层容器，让 [RestoreFocusEffect] 知道焦点是否还在页面上。 */
 fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
     onFocusChanged { memory.containerHasFocus = it.hasFocus }
+
+/**
+ * 焦点从外面（比如左侧导航）进到这个滚动列表时，回到上次停留的控件。里面能获得焦点的控件都要加上 [restorableFocus]。
+ *
+ * 不用 Compose 的 `focusRestorer`：它分不清由同一段代码生成的几行，离开时在第二行，回来可能到了第一行。
+ */
+fun Modifier.returnFocusOnEnter(memory: FocusMemory): Modifier = then(RowFocusElement(memory.saved))
 
 /**
  * 内容显示出来后恢复焦点。[key] 变化时（比如重新加载后内容换了一批）再恢复一次，

@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,6 +65,7 @@ import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -178,7 +178,7 @@ private fun HomeRows(
             // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
-                .focusRestorer(),
+                .returnFocusOnEnter(focusMemory),
             state = listState,
             contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(16.dp),

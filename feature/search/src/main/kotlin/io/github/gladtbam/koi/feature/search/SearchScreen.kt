@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -70,6 +69,7 @@ import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
 
@@ -194,7 +194,7 @@ internal fun SearchContent(
         modifier = modifier
             .fillMaxSize()
             .focusMemoryContainer(focusMemory)
-            .focusRestorer(),
+            .returnFocusOnEnter(focusMemory),
         contentPadding = PaddingValues(vertical = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -245,7 +245,11 @@ internal fun SearchContent(
                 )
             }
             is SearchContent.Error -> item(key = STATUS_KEY) {
-                ErrorMessage(error = content.error, onRetry = { fromField(onRetry) })
+                ErrorMessage(
+                    error = content.error,
+                    focusMemory = focusMemory,
+                    onRetry = { fromField(onRetry) },
+                )
             }
             is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
                 ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
@@ -358,13 +362,15 @@ private fun StatusText(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ErrorMessage(error: ServerError, onRetry: () -> Unit) {
+private fun ErrorMessage(error: ServerError, focusMemory: FocusMemory, onRetry: () -> Unit) {
     Column(
         modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         StatusText(stringResource(error.loadErrorMessage()))
-        Button(onClick = onRetry) { Text(stringResource(UiR.string.ui_retry)) }
+        Button(onClick = onRetry, modifier = Modifier.restorableFocus(focusMemory, key = RETRY_KEY)) {
+            Text(stringResource(UiR.string.ui_retry))
+        }
     }
 }
 
@@ -385,6 +391,7 @@ private fun SearchCategory.title(): String = stringResource(
 
 private const val FIELD_KEY = "field"
 private const val VOICE_KEY = "voice"
+private const val RETRY_KEY = "retry"
 private const val STATUS_KEY = "status"
 private const val HISTORY_KEY = "history"
 private val FieldMaxWidth = 720.dp

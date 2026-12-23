@@ -16,8 +16,6 @@
     <string name="settings_ask_account">Choose account at startup</string>
     <string name="settings_ask_account_detail">Ask who\'s watching when Koi opens</string>
     <string name="settings_account_locked">PIN required</string>
-    <string name="settings_history">Watch history</string>
-    <string name="settings_history_detail">Movies and episodes %1$s watched recently</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_general">General</string>
     <string name="settings_language">Language</string>

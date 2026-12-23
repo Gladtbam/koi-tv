@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
@@ -21,18 +22,19 @@ import java.time.format.DateTimeFormatter
 
 // 按日期分组的列表：播出日历和观看历史共用
 
-/** 行里的内容离行边的距离，让文字和页面标题对齐。 */
+/** 行里的内容离行边的距离。 */
 internal val RowInset = 16.dp
 private val ThumbWidth = 96.dp
 private val ThumbHeight = 54.dp
 
+/** 一天的日期。[inset] 是离列表左边的距离，默认和行里的内容对齐。 */
 @Composable
-internal fun DateHeader(text: String) {
+internal fun DateHeader(text: String, inset: Dp = RowInset) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = RowInset, top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = inset, top = 16.dp, bottom = 4.dp),
     )
 }
 

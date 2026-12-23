@@ -47,6 +47,9 @@ sealed interface TopLevel {
 
     data object Home : TopLevel
 
+    /** 观看历史。 */
+    data object History : TopLevel
+
     /** 媒体库 [id]。 */
     data class Library(val id: String) : TopLevel
 
@@ -54,7 +57,7 @@ sealed interface TopLevel {
 }
 
 /**
- * 带左侧导航的页面：搜索、首页、媒体库和设置。
+ * 带左侧导航的页面：搜索、首页、观看历史、媒体库和设置。
  *
  * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
  * 焦点移进来时先落在当前页面那一项上；在当前页面那一项上按确认键，焦点回到页面上原来的控件。
@@ -111,6 +114,13 @@ fun KoiDrawerScaffold(
                         selected = selected == TopLevel.Home,
                         onClick = { select(TopLevel.Home) },
                         modifier = Modifier.selectedFocus(selected == TopLevel.Home),
+                    )
+                    DrawerItem(
+                        icon = KoiIcons.History,
+                        label = stringResource(R.string.nav_history),
+                        selected = selected == TopLevel.History,
+                        onClick = { select(TopLevel.History) },
+                        modifier = Modifier.selectedFocus(selected == TopLevel.History),
                     )
                     libraries.forEach { library ->
                         val isSelected = selected == TopLevel.Library(library.id)
