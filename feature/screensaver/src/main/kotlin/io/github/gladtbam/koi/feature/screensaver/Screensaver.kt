@@ -44,10 +44,12 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
-import kotlinx.coroutines.delay
+import io.github.gladtbam.koi.core.ui.TitleLogoImage
+import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** 背景图最宽要这么大：1080p 电视上原样显示，更大的屏幕放大一点也看不出来，解码后的内存不至于太大。 */
 private const val MAX_IMAGE_WIDTH_PX = 1920
@@ -146,15 +148,20 @@ private fun Slide(item: MediaItem, index: Int, request: ImageRequest) {
 private fun ItemInfo(item: MediaItem, alignment: Alignment.Horizontal, modifier: Modifier = Modifier) {
     val textAlign = if (alignment == Alignment.End) TextAlign.End else TextAlign.Start
     Column(modifier = modifier, horizontalAlignment = alignment, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.headlineLarge.onImage(),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = textAlign,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        itemDetail(item)?.let {
+        val logo = rememberTitleLogo(item.logo)
+        if (logo != null) {
+            TitleLogoImage(logo, if (alignment == Alignment.End) Alignment.BottomEnd else Alignment.BottomStart)
+        } else {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.headlineLarge.onImage(),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = textAlign,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        itemDetail(item, withName = logo != null)?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.titleMedium.onImage(),
@@ -165,15 +172,15 @@ private fun ItemInfo(item: MediaItem, alignment: Alignment.Horizontal, modifier:
     }
 }
 
-/** “2019 · 电影”：年份和类型，都没有时为 null。 */
+/** “2019 · 电影”：年份和类型，都没有时为 null。[withName] 时片名写在最前面。 */
 @Composable
-private fun itemDetail(item: MediaItem): String? {
+private fun itemDetail(item: MediaItem, withName: Boolean): String? {
     val type = when (item.type) {
         MediaType.MOVIE -> stringResource(R.string.screensaver_movie)
         MediaType.SERIES -> stringResource(R.string.screensaver_series)
         else -> null
     }
-    return listOfNotNull(item.productionYear?.toString(), type).joinToString(" · ").ifEmpty { null }
+    return listOfNotNull(item.name.takeIf { withName }, item.productionYear?.toString(), type).joinToString(" · ").ifEmpty { null }
 }
 
 /** 还没有图可放：黑底上只有时钟，四个角轮流放。 */

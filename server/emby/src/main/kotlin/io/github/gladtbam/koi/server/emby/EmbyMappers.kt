@@ -40,6 +40,7 @@ import java.time.format.DateTimeParseException
 private const val IMAGE_QUALITY = 90
 
 private const val TYPE_EPISODE = "Episode"
+private const val TYPE_MOVIE = "Movie"
 private const val TYPE_SEASON = "Season"
 private const val TYPE_SERIES = "Series"
 private const val TYPE_VIDEO = "Video"
@@ -88,6 +89,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
         backdrop = backdropImage(baseUrl),
+        logo = image(baseUrl, id, IMAGE_LOGO, imageTags?.get(IMAGE_LOGO)).takeIf { type == TYPE_MOVIE || type == TYPE_SERIES },
     )
 }
 
@@ -351,7 +353,7 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
 
 /** 这类条目在搜索页上归到哪一类；搜索页不列的类型为 null。 */
 internal fun String?.toSearchCategory(): SearchCategory? = when (this) {
-    "Movie" -> SearchCategory.MOVIES
+    TYPE_MOVIE -> SearchCategory.MOVIES
     TYPE_SERIES -> SearchCategory.SERIES
     TYPE_EPISODE -> SearchCategory.EPISODES
     TYPE_VIDEO, "MusicVideo" -> SearchCategory.VIDEOS
@@ -360,7 +362,7 @@ internal fun String?.toSearchCategory(): SearchCategory? = when (this) {
 }
 
 internal fun String?.toMediaType(): MediaType = when (this) {
-    "Movie" -> MediaType.MOVIE
+    TYPE_MOVIE -> MediaType.MOVIE
     TYPE_SERIES -> MediaType.SERIES
     TYPE_SEASON -> MediaType.SEASON
     TYPE_EPISODE -> MediaType.EPISODE
@@ -388,6 +390,7 @@ internal fun String?.toLibraryType(): LibraryType = when (this?.lowercase()) {
 private const val IMAGE_PRIMARY = "Primary"
 private const val IMAGE_THUMB = "Thumb"
 private const val IMAGE_BACKDROP = "Backdrop"
+private const val IMAGE_LOGO = "Logo"
 private const val IMAGE_CHAPTER = "Chapter"
 
 /** 竖版海报：单集用所属剧集的海报，季没有海报时也用剧集的。 */

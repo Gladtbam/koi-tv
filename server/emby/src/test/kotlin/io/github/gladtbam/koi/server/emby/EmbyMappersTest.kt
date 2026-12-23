@@ -67,6 +67,15 @@ class EmbyMappersTest {
     }
 
     @Test
+    fun `电影和剧集带标志图，单集不带`() {
+        fun logo(type: String) =
+            BaseItemDto(id = "400", name = "作品", type = type, imageTags = mapOf("Logo" to "l")).toMediaItem(base).logo?.url
+        assertEquals("https://nas/emby/Items/400/Images/Logo?tag=l&quality=90", logo("Movie"))
+        assertEquals("https://nas/emby/Items/400/Images/Logo?tag=l&quality=90", logo("Series"))
+        assertNull(logo("Episode"))
+    }
+
+    @Test
     fun `详情：版本、音轨、字幕、附件，默认不开字幕`() {
         val detail = EmbyJson.decodeFromString<BaseItemDto>(episodeJson).toItemDetail(base)
         // 服务器记的是当地零点的时刻，还原成当地的日期

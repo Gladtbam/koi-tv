@@ -110,7 +110,7 @@ internal class JellyfinLibraryService @Inject constructor(
             sortBy = listOf(ItemSortBy.RANDOM),
             limit = limit,
             enableUserData = false,
-            enableImageTypes = listOf(ImageType.BACKDROP),
+            enableImageTypes = listOf(ImageType.BACKDROP, ImageType.LOGO),
             imageTypeLimit = 1,
             enableTotalRecordCount = false,
         ).content

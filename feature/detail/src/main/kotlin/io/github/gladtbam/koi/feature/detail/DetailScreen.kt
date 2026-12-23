@@ -77,6 +77,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
+import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -85,9 +86,11 @@ import io.github.gladtbam.koi.core.ui.dynamicRangeLabel
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberTitleLogo
 import io.github.gladtbam.koi.core.ui.resolutionLabel
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.screenWidth
@@ -733,14 +736,26 @@ private fun InfoSection(
                 Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Text(
-            text = item.name,
-            style = MaterialTheme.typography.headlineLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        detail.originalTitle?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val logo = rememberTitleLogo(item.logo)
+        if (logo != null) {
+            TitleLogoImage(logo, Alignment.BottomStart)
+        } else {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.headlineLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val names = listOfNotNull(item.name.takeIf { logo != null }, detail.originalTitle)
+        if (names.isNotEmpty()) {
+            Text(
+                text = joinWithDot(names),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         metaLine(detail)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

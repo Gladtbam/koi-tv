@@ -95,7 +95,7 @@ internal class EmbyLibraryService @Inject constructor(
                 "SortBy" to "Random",
                 "Limit" to limit,
                 "EnableUserData" to false,
-                "EnableImageTypes" to "Backdrop",
+                "EnableImageTypes" to "Backdrop,Logo",
                 "ImageTypeLimit" to 1,
                 "Fields" to CARD_FIELDS,
                 "EnableTotalRecordCount" to false,

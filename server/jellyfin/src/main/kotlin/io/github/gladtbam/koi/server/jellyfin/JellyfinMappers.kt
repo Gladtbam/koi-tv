@@ -79,6 +79,8 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
         poster = posterImage(baseUrl),
         thumb = thumbImage(baseUrl),
         backdrop = backdropImage(baseUrl),
+        logo = image(baseUrl, id, ImageType.LOGO, imageTags?.get(ImageType.LOGO))
+            .takeIf { type == BaseItemKind.MOVIE || type == BaseItemKind.SERIES },
     )
 }
 

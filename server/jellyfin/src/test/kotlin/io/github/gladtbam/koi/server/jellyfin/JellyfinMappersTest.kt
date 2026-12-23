@@ -97,6 +97,16 @@ class JellyfinMappersTest {
     }
 
     @Test
+    fun `电影和剧集带标志图，单集不带`() {
+        fun item(type: BaseItemKind) =
+            BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toMediaItem(baseUrl)
+
+        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.MOVIE).logo?.url)
+        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.SERIES).logo?.url)
+        assertNull(item(BaseItemKind.EPISODE).logo)
+    }
+
+    @Test
     fun `看了一半时给出进度，没开始看时进度为空`() {
         val watching = episode(userData = userData(percentage = 42.5, position = 1_000)).toMediaItem(baseUrl)
         assertEquals(0.425f, watching.progress!!, 0.0001f)
