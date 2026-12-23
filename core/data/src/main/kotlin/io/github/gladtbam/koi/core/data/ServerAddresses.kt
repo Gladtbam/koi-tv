@@ -89,6 +89,12 @@ interface ServerAddresses {
     /** [server] 现在的地址核对过了，可以带着令牌去连。只有一个地址的服务器不核对。 */
     fun isChecked(server: ServerInfo): Boolean
 
+    /**
+     * 不是正在用的服务器，发请求之前确认现在的地址上还是它。几个地址的看 [prepare] 的结果；
+     * 只有一个地址的平时不核对，这里去问一次，问过就记着，离开 Koi 一会儿再回来重新问。
+     */
+    suspend fun confirm(server: ServerInfo): Boolean
+
     /** 上次选的时候几个地址都用不了的服务器的 ID。只有一个地址的服务器不在里面。 */
     val unusable: StateFlow<Set<String>>
 }
@@ -140,6 +146,14 @@ internal class DefaultServerAddresses(
 
     override fun isChecked(server: ServerInfo): Boolean =
         server.addresses.size < 2 || checked.value[server.id]?.address == server.baseUrl
+
+    override suspend fun confirm(server: ServerInfo): Boolean {
+        if (server.addresses.size >= 2) return isChecked(server)
+        if (checked.value[server.id]?.address == server.baseUrl) return true
+        val found = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, server.baseUrl) } is AddressCheck.Found
+        if (found) checked.update { it + (server.id to Checked(server.baseUrl, elapsedMillis())) }
+        return found
+    }
 
     override fun setForeground(visible: Boolean) {
         val away = leftAt?.let { elapsedMillis() - it }

@@ -37,10 +37,10 @@ internal class DefaultOtherAccounts @Inject constructor(
             .distinctBy { it.server.identity }
         for (other in others) {
             launch {
-                // 有几个地址时先选一个；没核对过的地址上可能是别的设备，不能把令牌发过去
+                // 有几个地址时先选一个。电视换了网络时，地址上可能是别的设备，确认过才把令牌发过去
                 addresses.prepare(other.key)
                 val ready = sessions.sessions.first().firstOrNull { it.key == other.key } ?: return@launch
-                if (addresses.isChecked(ready.server)) send(ready)
+                if (addresses.confirm(ready.server)) send(ready)
             }
         }
     }

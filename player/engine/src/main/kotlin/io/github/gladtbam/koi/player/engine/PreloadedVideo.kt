@@ -108,12 +108,13 @@ internal fun videoPreloader(dataSources: DataSource.Factory) = VideoPreloader { 
 internal object VideoIndex {
     const val HEADER_BYTES = 16
 
-    /** 没有、已经在 [head] 里的，或者读不懂时返回 null。 */
+    /** 没有、已经在 [head] 里的，或者读不懂（包括文件太短）时返回 null。 */
     fun position(head: ByteArray, length: Long): Long? =
-        (matroskaCues(head) ?: mp4Moov(head))?.takeIf { it in 1 until length - HEADER_BYTES }
+        if (head.size < HEADER_BYTES) null else (matroskaCues(head) ?: mp4Moov(head))?.takeIf { it in 1 until length - HEADER_BYTES }
 
-    /** 索引连同它的头一共多长，[header] 是开头的 [HEADER_BYTES] 字节。 */
+    /** 索引连同它的头一共多长，[header] 是开头的 [HEADER_BYTES] 字节；没读满时返回 null。 */
     fun size(header: ByteArray): Long? {
+        if (header.size < HEADER_BYTES) return null
         EbmlElements(header).next(allowTruncated = true)?.takeIf { it.id == MatroskaIds.CUES }?.let { return it.start + it.size }
         return if (boxType(header, 0) == "moov") boxSize(header, 0) else null
     }
@@ -138,7 +139,8 @@ internal object VideoIndex {
     private fun mp4Moov(head: ByteArray): Long? {
         if (boxType(head, 0) != "ftyp") return null
         var offset = 0L
-        while (offset + HEADER_BYTES <= head.size) {
+        // 坏文件里写的长度可能大得离谱，加起来会变成负数
+        while (offset in 0..head.size - HEADER_BYTES) {
             val size = boxSize(head, offset.toInt()) ?: return null
             when (boxType(head, offset.toInt())) {
                 "moov" -> return null

@@ -83,6 +83,25 @@ class ServerAddressesTest {
     }
 
     @Test
+    fun `搜索其他服务器前，只有一个地址的也确认一次，离开一会儿再回来重新确认`() = runTest {
+        val repository = repository().apply { setActive(xiaoming) }
+        val addresses = addresses(repository)
+        // 换了网络，这个地址上是别的设备
+        network.answers[LAN] = { AddressCheck.OtherServer }
+        assertFalse(addresses.confirm(server))
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        assertTrue(addresses.confirm(server))
+        assertTrue(addresses.confirm(server))
+        assertEquals(2, network.probed.size)
+
+        addresses.setForeground(false)
+        delay(ReadySession.AWAY_AFTER_MS)
+        addresses.setForeground(true)
+        network.answers.clear()
+        assertFalse(addresses.confirm(server))
+    }
+
+    @Test
     fun `局域网地址连得上就用它，即使外网先回应`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)

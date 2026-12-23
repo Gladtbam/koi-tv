@@ -22,6 +22,7 @@ internal class FakeAddresses : ServerAddresses {
     override fun setForeground(visible: Boolean) = Unit
     override fun start(scope: CoroutineScope) = error("用不到")
     override suspend fun prepare(key: String) = error("用不到")
+    override suspend fun confirm(server: ServerInfo) = error("用不到")
     override suspend fun add(server: ServerInfo, address: String) = error("用不到")
     override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) = error("用不到")
 }

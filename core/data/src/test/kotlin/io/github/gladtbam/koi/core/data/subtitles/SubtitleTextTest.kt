@@ -4,9 +4,24 @@ import java.nio.charset.Charset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class SubtitleTextTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    /** 认出编码、转成 UTF-8 以后的文字；不是文字时为 null。 */
+    private fun decode(bytes: ByteArray): String? {
+        val source = folder.newFile().apply { writeBytes(bytes) }
+        val encoding = SubtitleText.detect(source) ?: return null
+        val target = folder.newFile()
+        SubtitleText.writeUtf8(source, encoding, target)
+        assertEquals(target.readText().take(200), encoding.head.take(200))
+        return target.readText()
+    }
 
     private val simplified = "1\n00:00:01,000 --> 00:00:03,500\n你们怎么会在这里？我以为你已经回去了。\n\n" +
         "2\n00:00:04,000 --> 00:00:06,000\n没什么，就是想来看看。\n"
@@ -16,44 +31,56 @@ class SubtitleTextTest {
 
     @Test
     fun `各种编码的字幕都解得出来`() {
-        assertEquals(simplified, SubtitleText.decode(simplified.toByteArray(Charset.forName("GBK"))))
-        assertEquals(traditional, SubtitleText.decode(traditional.toByteArray(Charset.forName("Big5"))))
-        assertEquals(japanese, SubtitleText.decode(japanese.toByteArray(Charset.forName("Shift_JIS"))))
-        assertEquals(simplified, SubtitleText.decode(simplified.toByteArray()))
-        assertEquals(simplified, SubtitleText.decode("\uFEFF$simplified".toByteArray()))
-        assertEquals(simplified, SubtitleText.decode("\uFEFF$simplified".toByteArray(Charsets.UTF_16LE)))
-        assertEquals(traditional, SubtitleText.decode("\uFEFF$traditional".toByteArray(Charsets.UTF_16BE)))
-        assertEquals(simplified, SubtitleText.decode(simplified.toByteArray(Charsets.UTF_16LE)))
+        assertEquals(simplified, decode(simplified.toByteArray(Charset.forName("GBK"))))
+        assertEquals(traditional, decode(traditional.toByteArray(Charset.forName("Big5"))))
+        assertEquals(japanese, decode(japanese.toByteArray(Charset.forName("Shift_JIS"))))
+        assertEquals(simplified, decode(simplified.toByteArray()))
+        assertEquals(simplified, decode("\uFEFF$simplified".toByteArray()))
+        assertEquals(simplified, decode("\uFEFF$simplified".toByteArray(Charsets.UTF_16LE)))
+        assertEquals(traditional, decode("\uFEFF$traditional".toByteArray(Charsets.UTF_16BE)))
+        assertEquals(simplified, decode(simplified.toByteArray(Charsets.UTF_16LE)))
     }
 
     @Test
     fun `简日双语的 GBK 字幕不会当成日文编码`() {
         val dual = "1\n00:00:01,000 --> 00:00:03,500\n为什么你会在这里\nどうしてここにいるの\n"
-        assertEquals(dual, SubtitleText.decode(dual.toByteArray(Charset.forName("GBK"))))
+        assertEquals(dual, decode(dual.toByteArray(Charset.forName("GBK"))))
     }
 
     @Test
     fun `每句都差不多、常用字少的 GBK 字幕不会当成韩文`() {
         val text = (1..50).joinToString("") { "$it\n00:00:01,000 --> 00:00:03,500\n手机传来的简体字幕，第 $it 句\n\n" }
-        assertEquals(text, SubtitleText.decode(text.toByteArray(Charset.forName("GBK"))))
+        assertEquals(text, decode(text.toByteArray(Charset.forName("GBK"))))
     }
 
     @Test
     fun `繁体 GBK 和韩文也认得`() {
-        assertEquals(traditional, SubtitleText.decode(traditional.toByteArray(Charset.forName("GBK"))))
+        assertEquals(traditional, decode(traditional.toByteArray(Charset.forName("GBK"))))
         val korean = "1\n00:00:01,000 --> 00:00:03,500\n왜 여기 있는 거야? 벌써 돌아간 줄 알았어.\n"
-        assertEquals(korean, SubtitleText.decode(korean.toByteArray(Charset.forName("EUC-KR"))))
+        assertEquals(korean, decode(korean.toByteArray(Charset.forName("EUC-KR"))))
     }
 
     @Test
     fun `西欧文字按 windows-1252`() {
         val french = "1\n00:00:01,000 --> 00:00:03,500\nPourquoi es-tu là ? Je croyais que tu étais rentré.\n"
-        assertEquals(french, SubtitleText.decode(french.toByteArray(Charset.forName("windows-1252"))))
+        assertEquals(french, decode(french.toByteArray(Charset.forName("windows-1252"))))
     }
 
     @Test
     fun `二进制文件不当文字`() {
-        assertNull(SubtitleText.decode(byteArrayOf(0x7F, 'E'.code.toByte(), 0, 0, 1, 2, 3, 0, 9, 8, 7, 0, 5, 5, 5, 5, 5, 5)))
+        assertNull(decode(byteArrayOf(0x7F, 'E'.code.toByte(), 0, 0, 1, 2, 3, 0, 9, 8, 7, 0, 5, 5, 5, 5, 5, 5)))
+    }
+
+    @Test
+    fun `开头是文字、后面夹着二进制的也不当文字`() {
+        assertNull(decode(simplified.repeat(300).toByteArray(Charset.forName("GBK")) + byteArrayOf(0, 1, 2, 0)))
+    }
+
+    @Test
+    fun `很长的文件后面才有中文也认得`() {
+        val text = (1..3_000).joinToString("") { "$it\n00:00:01,000 --> 00:00:03,500\nOK\n\n" } + simplified
+        assertEquals(text, decode(text.toByteArray(Charset.forName("GBK"))))
+        assertEquals(text, decode("\uFEFF$text".toByteArray()))
     }
 
     @Test

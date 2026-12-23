@@ -215,6 +215,16 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `自己加的合集不让看了时不退出账号，只是不显示那一行`() = runTest {
+        service.pages["box"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        homeLayouts.update(testSession.key) { it.withCustomRow(CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)) }
+
+        val content = viewModel().uiState.value.content
+        assertEquals(testSession, sessions.activeSession.value)
+        assertTrue(content !is HomeContent.Error)
+    }
+
+    @Test
     fun `读取媒体库时发现令牌失效也删掉本地会话`() = runTest {
         service.libraries = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         viewModel()

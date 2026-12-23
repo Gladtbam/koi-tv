@@ -125,11 +125,9 @@ class LocalSubtitles(
             if (freeBytes(folder) < RESERVED_SPACE_BYTES + file.length()) return rejected(SubtitleRejection.NO_SPACE)
             // 先写到临时文件，写完再改名，写到一半断电不会留下坏的字幕
             val staged = File(folder, "incoming.tmp").also { temp = it }
-            // 已经是 UTF-8 的原样复制，不用整个读进内存：带内嵌字体的 ASS 有十几 MB
-            val utf8 = if (sup) null else SubtitleText.utf8Head(file)
-            val text = if (sup || utf8 != null) null else SubtitleText.decode(file.readBytes())
-            val format = if (sup) "sup" else (utf8 ?: text)?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
-            if (text != null) staged.writeText(text) else file.copyTo(staged, overwrite = true)
+            val encoding = if (sup) null else SubtitleText.detect(file)
+            val format = if (sup) "sup" else encoding?.head?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
+            if (encoding != null) SubtitleText.writeUtf8(file, encoding, staged) else file.copyTo(staged, overwrite = true)
             val stored = read(folder)
             val replaced = stored.files.filter { it.name == name }
             val entry = StoredSubtitle(id = (stored.files.maxOfOrNull { it.id } ?: 0) + 1, name = name, format = format)

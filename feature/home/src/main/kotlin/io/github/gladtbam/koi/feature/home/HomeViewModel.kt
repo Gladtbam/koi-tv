@@ -208,8 +208,9 @@ class HomeViewModel @Inject constructor(
         val latest = latestCalls.map { (library, call) -> library to call.await() }
         val custom = customCalls.map { (row, call) -> row to call.await() }
 
-        val results = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second } + custom.map { it.second }
-        if (results.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
+        // 自己加的行不算：合集后来不让这个账号看了，有的服务器回的也是“没登录”，不能因此退出账号
+        val own = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second }
+        if (own.any { it is ServerResult.Failure && it.error == ServerError.SESSION_EXPIRED }) {
             return@coroutineScope null
         }
         if (libraries.isEmpty()) return@coroutineScope HomeContent.Empty
@@ -229,7 +230,7 @@ class HomeViewModel @Inject constructor(
         when {
             rows.isNotEmpty() -> HomeContent.Rows(rows)
             // 一行也没有：有读取失败的就显示错误、可以重试，不然就是真的没有内容
-            else -> results.firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
+            else -> own.firstNotNullOfOrNull { (it as? ServerResult.Failure)?.error }
                 ?.let { HomeContent.Error(it) }
                 ?: HomeContent.NothingToShow
         }

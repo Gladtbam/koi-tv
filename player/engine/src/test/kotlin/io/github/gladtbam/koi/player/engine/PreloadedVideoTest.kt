@@ -99,6 +99,19 @@ class PreloadedVideoTest {
     }
 
     @Test
+    fun `文件太短、写的长度不对时不找索引，也不出错`() {
+        for (size in 1..20) {
+            assertEquals(size, preloader(ByteArray(size) { 'f'.code.toByte() }).load("u", headBytes = 1_000)?.sizeBytes)
+        }
+        // moov 的位置写在文件末尾，实际读不满它的头
+        val cut = box("ftyp", 20) + box("mdat", 5_000)
+        assertEquals(1_000, preloader(cut, length = cut.size + 500L).load("u", headBytes = 1_000)?.sizeBytes)
+        // 64 位长度写成最大，加起来会溢出
+        val huge = box("ftyp", 20) + bytes(1, 4) + "free".toByteArray() + bytes(Long.MAX_VALUE, 8) + ByteArray(100)
+        assertEquals(huge.size, preloader(huge).load("u", headBytes = 1_000)?.sizeBytes)
+    }
+
+    @Test
     fun `先给内存里的，再从断开的地方接着读`() {
         val file = ByteArray(5_000) { (it / 7).toByte() }
         val part = PreloadedVideo.Part(0, file.copyOf(2_000))

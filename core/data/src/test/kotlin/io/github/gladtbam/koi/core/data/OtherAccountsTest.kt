@@ -39,7 +39,7 @@ class OtherAccountsTest {
     }
 
     @Test
-    fun `地址没核对过的不发出`() = runTest {
+    fun `地址上不是那台服务器时不发出`() = runTest {
         unchecked += "nas"
         assertEquals(emptyList<Session>(), accounts(this, current, other).searchable(current).toList())
     }
@@ -76,7 +76,8 @@ class OtherAccountsTest {
         override suspend fun add(server: ServerInfo, address: String) = error("用不到")
         override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) = error("用不到")
         override val checks: Flow<Any> = flowOf(Unit)
-        override fun isChecked(server: ServerInfo) = server.id !in unchecked
+        override fun isChecked(server: ServerInfo) = error("用不到")
+        override suspend fun confirm(server: ServerInfo) = server.id !in unchecked
         override val unusable: StateFlow<Set<String>> = MutableStateFlow(emptySet())
     }
 }
