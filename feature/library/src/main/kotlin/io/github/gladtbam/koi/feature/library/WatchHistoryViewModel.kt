@@ -29,8 +29,8 @@ sealed interface WatchHistoryUiState {
 
     data class Error(val error: ServerError) : WatchHistoryUiState
 
-    /** [days] 为空时还没有看过什么。[today] 是读取时的日期，用来写“今天”“昨天”。 */
-    data class Loaded(val today: LocalDate, val days: List<WatchedDay>) : WatchHistoryUiState
+    /** [days] 为空时还没有看过什么。[today] 是读取时的日期，用来写“今天”“昨天”。[moreFailed] 为 true 时后面的没读到，可以重试。 */
+    data class Loaded(val today: LocalDate, val days: List<WatchedDay>, val moreFailed: Boolean = false) : WatchHistoryUiState
 }
 
 /**
@@ -73,9 +73,15 @@ class WatchHistoryViewModel @Inject constructor(
         loadJob = viewModelScope.launch { readNext() }
     }
 
-    /** 快翻到底了：接着读下一页。正在读或者没有更多时什么也不做。 */
+    /** 快翻到底了：接着读下一页。正在读、没有更多或者刚才没读到时什么也不做，没读到的由用户按重试。 */
     fun loadMore() {
+        if ((_uiState.value as? WatchHistoryUiState.Loaded)?.moreFailed != true) retryLoadMore()
+    }
+
+    /** 后面的没读到，用户按了重试。 */
+    fun retryLoadMore() {
         if (nextStart == null || loadJob?.isActive == true) return
+        show()
         loadJob = viewModelScope.launch { readNext() }
     }
 
@@ -85,7 +91,12 @@ class WatchHistoryViewModel @Inject constructor(
         val before = items.size
         while (items.size - before < MIN_NEW_ITEMS) {
             val start = nextStart ?: break
-            val page = read(session, start, PAGE_SIZE) ?: return
+            val page = read(session, start, PAGE_SIZE)
+            if (page == null) {
+                // 前面读到的照样列出来
+                if (items.isNotEmpty()) show(moreFailed = true)
+                return
+            }
             requested = start + PAGE_SIZE
             items = (items + page.items).distinctBy { it.item.id }
             nextStart = page.nextStart
@@ -93,14 +104,14 @@ class WatchHistoryViewModel @Inject constructor(
         show()
     }
 
-    /** 出错时只在什么都还没显示的情况下显示错误，返回 null。 */
+    /** 出错时返回 null；一项都还没读到时整页显示错误。 */
     private suspend fun read(session: Session, start: Int, limit: Int): WatchHistoryPage? =
         when (val result = libraryService.watchHistory(session, start, limit)) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
                 when {
                     result.error == ServerError.SESSION_EXPIRED -> sessionRepository.expire(session.key)
-                    _uiState.value is WatchHistoryUiState.Loading -> _uiState.value = WatchHistoryUiState.Error(result.error)
+                    items.isEmpty() && _uiState.value is WatchHistoryUiState.Loading -> _uiState.value = WatchHistoryUiState.Error(result.error)
                 }
                 null
             }
@@ -118,10 +129,10 @@ class WatchHistoryViewModel @Inject constructor(
         }
     }
 
-    private fun show() {
+    private fun show(moreFailed: Boolean = false) {
         val zone = ZoneId.systemDefault()
         val days = items.groupBy { it.lastPlayed.atZone(zone).toLocalDate() }.map { (date, sameDay) -> WatchedDay(date, sameDay) }
-        _uiState.value = WatchHistoryUiState.Loaded(LocalDate.now(zone), days)
+        _uiState.value = WatchHistoryUiState.Loaded(LocalDate.now(zone), days, moreFailed)
     }
 
     internal companion object {

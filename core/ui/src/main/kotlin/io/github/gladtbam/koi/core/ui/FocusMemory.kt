@@ -7,13 +7,16 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 
 /**
  * 记住页面上最后获得焦点的控件。页面重新显示时（比如从下一页返回），焦点回到那个控件；
@@ -88,6 +91,43 @@ fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
  * 不用 Compose 的 `focusRestorer`：它分不清由同一段代码生成的几行，离开时在第二行，回来可能到了第一行。
  */
 fun Modifier.returnFocusOnEnter(memory: FocusMemory): Modifier = then(RowFocusElement(memory.saved))
+
+/**
+ * 焦点所在的那一项没了（标记为看过、取消收藏、移出“继续观看”）时，把焦点放到 [replacement] 给出的那一项上。
+ * 加在滚动列表上，排在 [returnFocusOnEnter] 前面。
+ *
+ * [replacement] 的参数和返回值都是 [restorableFocus] 的 key，按现在的内容判断：那一项还在时返回 null，
+ * 说明焦点是用户自己移走的，不去动它。新的那一项可能还没排出来，[scrollTo] 先把它滚到屏幕上。
+ */
+@Composable
+fun Modifier.refocusWhenGone(
+    memory: FocusMemory,
+    replacement: (gone: String) -> String?,
+    scrollTo: suspend (key: String) -> Unit = {},
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val requester = remember { FocusRequester() }
+    val currentReplacement by rememberUpdatedState(replacement)
+    val currentScrollTo by rememberUpdatedState(scrollTo)
+    var hadFocus by remember { mutableStateOf(false) }
+    return this
+        .focusRequester(requester)
+        .onFocusChanged { state ->
+            val lost = hadFocus && !state.hasFocus
+            hadFocus = state.hasFocus
+            if (!lost) return@onFocusChanged
+            val next = memory.saved.value?.let { currentReplacement(it) } ?: return@onFocusChanged
+            memory.saved.value = next
+            scope.launch {
+                currentScrollTo(next)
+                // 等新的内容排好版
+                withFrameNanos { }
+                withFrameNanos { }
+                // 焦点进到列表时放到 [next] 上，见 [returnFocusOnEnter]
+                if (!hadFocus) requester.tryRequestFocus()
+            }
+        }
+}
 
 /**
  * 内容显示出来后恢复焦点。[key] 变化时（比如重新加载后内容换了一批）再恢复一次，

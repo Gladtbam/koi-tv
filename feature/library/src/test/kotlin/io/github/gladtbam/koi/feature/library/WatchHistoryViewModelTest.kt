@@ -88,6 +88,24 @@ class WatchHistoryViewModelTest {
     }
 
     @Test
+    fun `后面的没读到时列出已经读到的，按重试接着读`() = runTest {
+        service.history[0] = page(1..2, next = 60)
+        service.history[60] = ServerResult.Failure(ServerError.UNREACHABLE)
+        val viewModel = viewModel()
+        assertEquals(listOf("e1", "e2"), viewModel.ids())
+        assertEquals(true, (viewModel.uiState.value as WatchHistoryUiState.Loaded).moreFailed)
+
+        // 焦点移动时不自动重试
+        viewModel.loadMore()
+        assertEquals(2, service.historyRequests.size)
+
+        service.history[60] = page(3..30, next = null)
+        viewModel.retryLoadMore()
+        assertEquals(30, viewModel.ids().size)
+        assertEquals(false, (viewModel.uiState.value as WatchHistoryUiState.Loaded).moreFailed)
+    }
+
+    @Test
     fun `标记为没看过后，从头重读到翻过的地方`() = runTest {
         service.history[0] = page(1..60, next = 60)
         service.history[60] = page(61..70, next = null)

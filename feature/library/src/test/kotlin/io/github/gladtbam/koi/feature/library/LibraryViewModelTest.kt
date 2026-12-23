@@ -392,6 +392,19 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `一行 7 张时按 7 的倍数读，往回读以后卡片还在原来那一列`() = runTest {
+        service.items = lettered()
+        val viewModel = viewModel()
+        viewModel.onColumns(7)
+        viewModel.jumpTo('C')
+        assertEquals(63, viewModel.items().startIndex)
+
+        viewModel.loadEarlier()
+        assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 63), service.requests.last())
+        assertEquals(lettered().map { it.id }, viewModel.items().items.map { it.id })
+    }
+
+    @Test
     fun `前一页读取失败后不自动重读，点重试才读`() = runTest {
         service.items = lettered()
         val viewModel = viewModel()

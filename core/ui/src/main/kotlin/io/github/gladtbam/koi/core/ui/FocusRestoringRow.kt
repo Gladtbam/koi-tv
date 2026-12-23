@@ -23,9 +23,13 @@ import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAct
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 横向的一行，离开再回来时，焦点回到上次停留的那一项。里面可以获得焦点的控件要加上 [restorableFocus]。
@@ -106,7 +110,26 @@ internal class RowFocusItemNode(var key: String) :
 
     override val traverseKey: Any get() = RowFocusItemNode::class
 
+    private var settleJob: Job? = null
+
     override fun onFocusEvent(focusState: FocusState) {
-        if (focusState.isFocused) (findNearestAncestor(RowFocusNode::class) as? RowFocusNode)?.lastKey?.value = key
+        settleJob?.cancel()
+        if (!focusState.isFocused) return
+        val row = findNearestAncestor(RowFocusNode::class) as? RowFocusNode ?: return
+        row.lastKey.value = key
+        // 按住方向键、盒子又慢时，一帧里焦点会连着移动几次。上一次滚动正好收尾时，Compose 会丢掉新来的滚动请求，
+        // 焦点就留在屏幕外面。停稳以后再请求几次，已经滚到位时什么也不会发生
+        settleJob = coroutineScope.launch {
+            repeat(SETTLE_CHECKS) {
+                delay(SETTLE_MS)
+                bringIntoView()
+            }
+        }
+    }
+
+    private companion object {
+        /** 比按住方向键时两次按键的间隔（50 毫秒左右）长，移动途中不会触发。 */
+        const val SETTLE_MS = 200L
+        const val SETTLE_CHECKS = 3
     }
 }

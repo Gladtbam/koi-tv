@@ -17,6 +17,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -103,8 +104,8 @@ class SearchViewModel @Inject constructor(
     private val typed = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
 
-    /** 看完或标记了某一项：在后台重新搜一次，结果卡片上的进度和看过标记跟着更新。 */
-    private val refreshed = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    /** 看完或标记了某一项后在后台重新搜，见 [refresh]。 */
+    private var refreshJob: Job? = null
 
     /** 各账号的名称表，键是会话的 key。放在 viewModelScope 里读，搜索词变了、这次搜索作废时也不中断。 */
     private val nameIndexes = mutableMapOf<String, Pair<Session, Deferred<List<IndexedName>?>>>()
@@ -114,19 +115,19 @@ class SearchViewModel @Inject constructor(
             merge(
                 typed.debounce { if (it.isEmpty()) 0L else DEBOUNCE_MILLIS }.map { Request(it, force = false) },
                 submitted.map { Request(it, force = true) },
-                refreshed.map { Request(it, force = true, quiet = true) },
             )
                 // 已经搜过（或正在搜）这个词时，输入停下来不用再搜一次；按搜索键和重试总是重新搜
                 .filter { it.force || it.query != _uiState.value.query }
                 .collectLatest {
-                    search(it.query, it.quiet)
-                    if (it.force && !it.quiet && _uiState.value.hasResults) record(it.query)
+                    refreshJob?.cancel()
+                    search(it.query)
+                    if (it.force && _uiState.value.hasResults) record(it.query)
                 }
         }
         viewModelScope.launch {
             playbackEvents.userDataChanged.collect {
-                val state = _uiState.value
-                if (state.content is SearchContent.Results) refreshed.tryEmit(state.query)
+                refreshJob?.cancel()
+                refreshJob = launch { refresh() }
             }
         }
     }
@@ -164,17 +165,31 @@ class SearchViewModel @Inject constructor(
         sessionRepository.activeSession.first()?.let { searchHistory.record(it.key, query) }
     }
 
-    /** [quiet] 为 true 时是后台刷新：不显示正在搜索，搜不到或出错时保留现在的结果。 */
-    private suspend fun search(query: String, quiet: Boolean = false) {
+    /**
+     * 在后台重新搜一次现在的词，结果卡片上的进度和看过标记跟着更新；搜不到或出错时保留现在的结果。
+     * 和 [search] 分开：别的服务器还没搜完时不能打断它。变的是当前账号的观看记录，别的服务器上的不用重新搜。
+     */
+    private suspend fun refresh() {
+        val before = _uiState.value
+        if (before.content !is SearchContent.Results) return
+        val session = sessionRepository.activeSession.first() ?: return
+        val found = search(session, before.query)
+        if (found.failure == ServerError.SESSION_EXPIRED) {
+            sessionRepository.expire(session.key)
+        } else if (found.rows.isNotEmpty()) {
+            _uiState.update { if (it.query == before.query) it.copy(content = SearchContent.Results(found.rows)) else it }
+        }
+    }
+
+    private suspend fun search(query: String) {
         if (query.isEmpty()) {
             _uiState.value = SearchUiState()
             return
         }
-        if (!quiet) _uiState.value = SearchUiState(query, SearchContent.Loading)
+        _uiState.value = SearchUiState(query, SearchContent.Loading)
         val session = sessionRepository.activeSession.first() ?: return
         coroutineScope {
-            // 后台刷新是因为当前账号的观看记录变了，别的服务器上的不用重新搜
-            if (!quiet) launch { searchOthers(session, query) }
+            launch { searchOthers(session, query) }
             val found = search(session, query)
             if (found.failure == ServerError.SESSION_EXPIRED) {
                 sessionRepository.expire(session.key)
@@ -186,7 +201,7 @@ class SearchViewModel @Inject constructor(
                 found.failure != null -> SearchContent.Error(found.failure)
                 else -> SearchContent.NoResults
             }
-            if (!quiet || content is SearchContent.Results) _uiState.update { it.copy(query = query, content = content) }
+            _uiState.update { it.copy(query = query, content = content) }
         }
     }
 
@@ -248,7 +263,7 @@ class SearchViewModel @Inject constructor(
         return index
     }
 
-    private data class Request(val query: String, val force: Boolean, val quiet: Boolean = false)
+    private data class Request(val query: String, val force: Boolean)
 
     internal companion object {
         /** 停止输入多久后开始搜。电视上打字慢，太短会每个字都搜一次。 */

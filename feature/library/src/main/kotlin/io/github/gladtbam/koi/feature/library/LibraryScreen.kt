@@ -115,6 +115,8 @@ internal class LibraryActions(
     val onRetryLoadEarlier: () -> Unit,
     val onJump: (Char) -> Unit,
     val onJumpFocused: () -> Unit,
+    /** 网格一行排得下几张卡片。 */
+    val onColumns: (Int) -> Unit,
 )
 
 /**
@@ -159,6 +161,7 @@ fun LibraryScreen(
             onRetryLoadEarlier = viewModel::retryLoadEarlier,
             onJump = viewModel::jumpTo,
             onJumpFocused = viewModel::onJumpFocused,
+            onColumns = viewModel::onColumns,
         )
     }
     LibraryScreenContent(
@@ -488,6 +491,15 @@ private fun ItemGrid(
         }
     }
 
+    // 按了重试，按钮就收起来了，焦点先放回原来那张卡片
+    fun retry(load: () -> Unit) {
+        lastFocusedRequester.tryRequestFocus()
+        load()
+    }
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.maxSpan }.collect { if (it > 0) currentActions.onColumns(it) }
+    }
+
     LazyVerticalGrid(
         // 按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
         columns = GridCells.Adaptive(cellMinWidth),
@@ -546,7 +558,7 @@ private fun ItemGrid(
                 LoadStatusRow(
                     failed = content.loadEarlierFailed,
                     failedText = stringResource(R.string.library_load_earlier_failed),
-                    onRetry = actions.onRetryLoadEarlier,
+                    onRetry = { retry(actions.onRetryLoadEarlier) },
                 )
             }
         }
@@ -590,7 +602,7 @@ private fun ItemGrid(
                 LoadStatusRow(
                     failed = content.loadMoreFailed,
                     failedText = stringResource(R.string.library_load_more_failed),
-                    onRetry = actions.onRetryLoadMore,
+                    onRetry = { retry(actions.onRetryLoadMore) },
                 )
             }
         }
@@ -607,9 +619,9 @@ private fun PosterSize.gridCellMinWidth(landscape: Boolean): Dp = when (this) {
 /** 背景图再压暗的程度：网格里的标题、年份压在上面要看得清。 */
 internal const val BACKDROP_DIM = 0.65f
 
-/** 网格首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮。 */
+/** 网格和列表首尾的一行：正在读前一页或下一页，或者读失败时的重试按钮，它在 [focusMemory] 里的 key 是 [LOAD_RETRY_KEY]。 */
 @Composable
-private fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Unit) {
+internal fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Unit, focusMemory: FocusMemory? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -619,7 +631,10 @@ private fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Un
     ) {
         if (failed) {
             Text(text = failedText, style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onRetry) { Text(stringResource(UiR.string.ui_retry)) }
+            Button(
+                onClick = onRetry,
+                modifier = if (focusMemory != null) Modifier.restorableFocus(focusMemory, LOAD_RETRY_KEY) else Modifier,
+            ) { Text(stringResource(UiR.string.ui_retry)) }
         } else {
             Text(
                 text = stringResource(R.string.library_loading),
@@ -630,6 +645,7 @@ private fun LoadStatusRow(failed: Boolean, failedText: String, onRetry: () -> Un
     }
 }
 
+internal const val LOAD_RETRY_KEY = "retry"
 private const val EARLIER_KEY = "earlier"
 private const val FOOTER_KEY = "footer"
 private const val ITEM_FOCUS_PREFIX = "item/"
@@ -695,6 +711,7 @@ private fun LibraryPreview() {
                 onRetryLoadEarlier = {},
                 onJump = {},
                 onJumpFocused = {},
+                onColumns = {},
             ),
         )
     }

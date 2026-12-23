@@ -10,12 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -45,6 +44,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -66,7 +66,15 @@ fun WatchHistoryScreen(
     viewModel: WatchHistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    WatchHistoryContent(uiState, viewModel::retry, viewModel::loadMore, onOpenItem, onItemMenu, modifier)
+    WatchHistoryContent(
+        uiState = uiState,
+        onRetry = viewModel::retry,
+        onLoadMore = viewModel::loadMore,
+        onRetryLoadMore = viewModel::retryLoadMore,
+        onOpenItem = onOpenItem,
+        onItemMenu = onItemMenu,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -74,6 +82,7 @@ internal fun WatchHistoryContent(
     uiState: WatchHistoryUiState,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
     onOpenItem: (String) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -104,7 +113,7 @@ internal fun WatchHistoryContent(
                     is WatchHistoryUiState.Loaded -> if (uiState.days.isEmpty()) {
                         StatusMessage(text = stringResource(R.string.library_history_empty))
                     } else {
-                        HistoryList(uiState, onLoadMore, onOpenItem, onItemMenu) { focusedBackdrop = it }
+                        HistoryList(uiState, onLoadMore, onRetryLoadMore, onOpenItem, onItemMenu) { focusedBackdrop = it }
                     }
                 }
             }
@@ -116,6 +125,7 @@ internal fun WatchHistoryContent(
 private fun HistoryList(
     state: WatchHistoryUiState.Loaded,
     onLoadMore: () -> Unit,
+    onRetryLoadMore: () -> Unit,
     onOpenItem: (String) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onBackdrop: (ItemImage?) -> Unit,
@@ -123,29 +133,30 @@ private fun HistoryList(
     val focusMemory = rememberFocusMemory()
     // 滚动位置跟着页面保存，从详情页返回时上次那一行还在屏幕上，焦点能直接放回去
     val listState = rememberLazyListState()
-    RestoreFocusEffect(focusMemory, Unit)
+    val listFocus = remember { FocusRequester() }
+    // 上次那一项没了（在详情页标记为没看过）、第一项又不在屏幕上时，放到屏幕上的某一项
+    RestoreFocusEffect(focusMemory, Unit, onNotRestored = { listFocus.tryRequestFocus() })
     val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
-
-    // 焦点所在的那一项没了（标记为没看过），焦点放到顶上它位置的那一项
-    var focused by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    var refocusId by remember { mutableStateOf<String?>(null) }
-    val refocusRequester = remember { FocusRequester() }
-    LaunchedEffect(ids) {
-        val (id, index) = focused ?: return@LaunchedEffect
-        if (id in ids) return@LaunchedEffect
-        refocusId = ids[index.coerceAtMost(ids.lastIndex)]
-        // 等新的一行排好版、挂上焦点请求器
-        withFrameNanos { }
-        withFrameNanos { }
-        refocusRequester.tryRequestFocus()
-        refocusId = null
-    }
+    var focusedIndex by remember { mutableIntStateOf(0) }
     LazyColumn(
         state = listState,
         // 从左侧导航回来时回到原来那一行
         modifier = Modifier
             .fillMaxSize()
+            .focusRequester(listFocus)
             .focusMemoryContainer(focusMemory)
+            .refocusWhenGone(
+                memory = focusMemory,
+                replacement = { gone ->
+                    when (gone) {
+                        // 按了重试，按钮收起来了
+                        LOAD_RETRY_KEY -> ids.lastOrNull().takeIf { !state.moreFailed }
+                        in ids -> null
+                        // 标记为没看过：放到顶上它位置的那一项
+                        else -> ids.getOrNull(focusedIndex.coerceAtMost(ids.lastIndex))
+                    }
+                },
+            )
             .returnFocusOnEnter(focusMemory),
         contentPadding = PaddingValues(
             // 行不能伸到标题左边：那里是导航的图标
@@ -164,15 +175,24 @@ private fun HistoryList(
                     onLongClick = { onItemMenu(watched.item) },
                     modifier = Modifier
                         .restorableFocus(focusMemory, id, isDefault = id == ids.first())
-                        .then(if (id == refocusId) Modifier.focusRequester(refocusRequester) else Modifier)
                         .onFocusChanged {
                             if (it.isFocused) {
                                 val index = ids.indexOf(id)
-                                focused = id to index
+                                focusedIndex = index
                                 onBackdrop(watched.item.backdrop)
                                 if (index >= ids.size - LOAD_MORE_WITHIN) onLoadMore()
                             }
                         },
+                )
+            }
+        }
+        if (state.moreFailed) {
+            item(key = LOAD_RETRY_KEY) {
+                LoadStatusRow(
+                    failed = true,
+                    failedText = stringResource(R.string.library_load_more_failed),
+                    onRetry = onRetryLoadMore,
+                    focusMemory = focusMemory,
                 )
             }
         }
@@ -234,6 +254,7 @@ private fun WatchHistoryPreview() {
             ),
             onRetry = {},
             onLoadMore = {},
+            onRetryLoadMore = {},
             onOpenItem = {},
             onItemMenu = {},
         )

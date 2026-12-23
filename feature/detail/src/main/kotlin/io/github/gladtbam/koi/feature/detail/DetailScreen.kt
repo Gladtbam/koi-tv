@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,6 +90,7 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.resolutionLabel
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.seasonName
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
@@ -758,15 +760,17 @@ private fun InfoSection(
             )
         }
         // 不加的话，从下面的列表按上键会落到离得最近的按钮（常常是“前往剧集”），而不是“播放”。
-        // focusRestorer 只设置焦点属性，要配一个 focusGroup 才生效（LazyRow 自带，Row 没有）
-        // 按钮多时可以超出上面文字的宽度
-        Row(
+        // focusRestorer 只设置焦点属性，要配一个 focusGroup 才生效（LazyRow 自带，FlowRow 没有）
+        // 按钮多时可以超出上面文字的宽度；一行放不下时（英文界面、界面调大）换行
+        FlowRow(
             modifier = Modifier
                 .padding(top = 8.dp)
                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                .widthIn(max = screenWidth() - KoiDimens.SafeAreaHorizontal * 2)
                 .focusRestorer(buttonsEntry)
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) { buttons() }
         if (actionFailed) {
             Text(

@@ -347,6 +347,26 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun `别的服务器还没搜完时标记了某一项，不打断它，照样记进历史`() = runTest {
+        others.sessions = listOf(emby)
+        others.readyAfterMillis = 3_000
+        service.results["虫师" to SearchCategory.SERIES] = listOf(item("a"))
+        service.resultsBySession[emby.key] = mapOf(("虫师" to SearchCategory.MOVIES) to listOf(item("b")))
+        val viewModel = viewModel()
+        viewModel.submit("虫师")
+        runCurrent()
+
+        playbackEvents.onUserDataChanged("a")
+        runCurrent()
+        assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
+
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.others.size)
+        assertEquals(listOf("虫师"), viewModel.history.value)
+    }
+
+    @Test
     fun `别的服务器出错或令牌失效时不影响当前账号`() = runTest {
         others.sessions = listOf(emby)
         service.results["虫师" to SearchCategory.SERIES] = listOf(item("a"))

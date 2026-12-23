@@ -25,12 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,11 +59,11 @@ import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -137,7 +134,8 @@ private fun HomeRows(
     val focusMemory = rememberFocusMemory()
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
-    RestoreFocusEffect(focusMemory, rows) {
+    // 之后内容刷新时不再恢复：焦点可能已经移到左侧导航上了。焦点所在的卡片没了时见下面的 refocusWhenGone
+    RestoreFocusEffect(focusMemory, Unit) {
         // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
         val remembered = focusMemory.restoreKey
         val gone = remembered != null && rows.none { row ->
@@ -159,25 +157,22 @@ private fun HomeRows(
     // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
 
-    // 焦点所在的卡片没了（从“继续观看”移除、标记看过、取消收藏），焦点放到顶上它位置的那张
     var focusedCard by remember { mutableStateOf<FocusedCard?>(null) }
-    var refocusCard by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val refocusRequester = remember { FocusRequester() }
-    LaunchedEffect(rows) {
-        val card = focusedCard ?: return@LaunchedEffect
-        refocusCard = card.replacementIn(rows) ?: return@LaunchedEffect
-        // 等新的卡片排好版、挂上焦点请求器
-        withFrameNanos { }
-        withFrameNanos { }
-        refocusRequester.tryRequestFocus()
-        refocusCard = null
-    }
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
         LazyColumn(
             // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
+                .refocusWhenGone(
+                    memory = focusMemory,
+                    replacement = { focusedCard?.replacementIn(rows)?.let { (row, item) -> "$row/$item" } },
+                    // 整行没了时，顶上来的那一行可能在屏幕外面
+                    scrollTo = { key ->
+                        val index = rows.indexOfFirst { key.startsWith("${it.key}/") } + 1
+                        if (listState.layoutInfo.visibleItemsInfo.none { it.index == index }) listState.scrollBackTo(index, 0)
+                    },
+                )
                 .returnFocusOnEnter(focusMemory),
             state = listState,
             contentPadding = PaddingValues(bottom = KoiDimens.SafeAreaVertical),
@@ -196,7 +191,6 @@ private fun HomeRows(
                                     key = "${row.key}/${item.id}",
                                     isDefault = rowIndex == 0 && itemIndex == 0,
                                 )
-                                .then(if (row.key to item.id == refocusCard) Modifier.focusRequester(refocusRequester) else Modifier)
                                 .onFocusChanged {
                                     if (it.isFocused) {
                                         focusedBackdrop = item.backdrop
@@ -219,7 +213,9 @@ private fun HomeRows(
                                     onClick = { onOpenRow(more) },
                                     modifier = Modifier
                                         .restorableFocus(memory = focusMemory, key = "${row.key}/$MORE_KEY")
-                                        .onFocusChanged { if (it.isFocused) focusedCard = null },
+                                        .onFocusChanged {
+                                            if (it.isFocused) focusedCard = FocusedCard(row.key, rowIndex, MORE_KEY, row.items.size)
+                                        },
                                 )
                             }
                         }
@@ -233,9 +229,9 @@ private fun HomeRows(
 private const val HEADER_KEY = "header"
 
 /** 一行最后“查看全部”那张卡片的 key，不会和条目 ID 重复。 */
-private const val MORE_KEY = "more"
+internal const val MORE_KEY = "more"
 
-/** 焦点所在的卡片：在哪一行、第几张。 */
+/** 焦点所在的卡片：在哪一行、第几张。“查看全部”那张的 [itemId] 是 [MORE_KEY]。 */
 internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemId: String, val itemIndex: Int) {
 
     /** 内容换成 [rows] 后焦点该放到哪张卡片（行的 key 和条目 ID）；原来那张还在时返回 null，不用动。 */
@@ -243,7 +239,7 @@ internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemI
         val lists = rows.filterIsInstance<HomeRow.Items>()
         val same = lists.firstOrNull { it.key == rowKey }
         if (same != null) {
-            if (same.items.any { it.id == itemId }) return null
+            if (same.items.any { it.id == itemId } || (itemId == MORE_KEY && same.more != null)) return null
             return rowKey to same.items[itemIndex.coerceIn(same.items.indices)].id
         }
         // 整行没了，放到顶上来的那一行的第一张

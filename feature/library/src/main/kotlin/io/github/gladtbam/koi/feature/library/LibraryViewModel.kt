@@ -210,10 +210,21 @@ class LibraryViewModel @AssistedInject constructor(
             _uiState.update { it.copy(jumpFocus = JumpFocus(target.itemId, ++jumpSerial)) }
             return
         }
-        // 从整页的位置开始读：一页的数量是一行卡片数的整数倍，往回读前一页时卡片还在原来那一列
-        val start = target.serverIndex / PAGE_SIZE * PAGE_SIZE
-        fetchWindow(start, JUMP_WINDOW, focusItemId = target.itemId)
+        // 从整页的位置开始读：一页的数量是一行卡片数的整数倍，往回读前一页时卡片还在原来那一列。
+        // 读两页：目标在第一页里，后面至少还有一页，滚动不会马上又要读
+        val page = wholeRows()
+        fetchWindow(target.serverIndex / page * page, page * 2, focusItemId = target.itemId)
     }
+
+    /** 一行排得下几张卡片，由页面告诉。 */
+    fun onColumns(count: Int) {
+        columns = count
+    }
+
+    private var columns = 1
+
+    /** 差不多一页、正好排满若干行的数量。 */
+    private fun wholeRows(): Int = (PAGE_SIZE + columns - 1) / columns * columns
 
     /** 跳转后焦点已经放到目标条目上。 */
     fun onJumpFocused() {
@@ -280,7 +291,7 @@ class LibraryViewModel @AssistedInject constructor(
         if (!content.hasEarlier || content.loadingEarlier || loadJob?.isActive == true) return
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
-        val start = maxOf(0, content.startIndex - PAGE_SIZE)
+        val start = maxOf(0, content.startIndex - wholeRows())
         val limit = content.startIndex - start
         updateItems { it.copy(loadingEarlier = true, loadEarlierFailed = false) }
         loadJob = viewModelScope.launch {
@@ -418,11 +429,8 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     private companion object {
-        /** 一页 10 行海报。60 是 1 到 6 的公倍数，一行几张卡片都能整行整行地读。 */
+        /** 一页大约 10 行海报。 */
         const val PAGE_SIZE = 60
-
-        /** 跳转时读两页：目标在第一页里，后面至少还有一页，滚动不会马上又要读。 */
-        const val JUMP_WINDOW = PAGE_SIZE * 2
 
         /** 少于这么多项时不显示跳转栏，大约 5 行海报，滚一滚就到了。 */
         const val MIN_JUMP_ITEMS = 30

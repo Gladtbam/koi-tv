@@ -28,10 +28,12 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -75,7 +77,10 @@ class FakeSessionRepository(session: Session?) : SessionRepository {
 class FakeOtherAccounts : OtherAccounts {
     var sessions: List<Session> = emptyList()
 
-    override fun searchable(current: Session): Flow<Session> = sessions.asFlow()
+    /** 过这么久才准备好，比如还在选地址。 */
+    var readyAfterMillis = 0L
+
+    override fun searchable(current: Session): Flow<Session> = sessions.asFlow().onStart { delay(readyAfterMillis) }
 
     override fun switchTo(key: String) = error("测试里用不到")
 }

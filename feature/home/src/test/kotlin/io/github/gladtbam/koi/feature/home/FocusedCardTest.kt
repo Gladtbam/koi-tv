@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,6 +24,14 @@ class FocusedCardTest {
         val rows = listOf(row("resume", "a", "c"), latest)
         assertEquals("resume" to "c", FocusedCard("resume", 0, "b", 1).replacementIn(rows))
         assertEquals("resume" to "b", FocusedCard("resume", 0, "c", 2).replacementIn(listOf(row("resume", "a", "b"), latest)))
+    }
+
+    @Test
+    fun `焦点在“查看全部”上时，它还在就不动，没了给前一张`() {
+        val more = resume.copy(more = CustomHomeRow("box", "合集", BrowseKind.FOLDER))
+        val onMore = FocusedCard("resume", 0, MORE_KEY, 3)
+        assertNull(onMore.replacementIn(listOf(more, latest)))
+        assertEquals("resume" to "c", onMore.replacementIn(listOf(resume, latest)))
     }
 
     @Test
