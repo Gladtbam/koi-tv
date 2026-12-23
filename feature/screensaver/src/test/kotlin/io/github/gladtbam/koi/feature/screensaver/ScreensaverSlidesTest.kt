@@ -92,6 +92,20 @@ class ScreensaverSlidesTest {
     }
 
     @Test
+    fun `放到一半账号上了锁，下一页就只剩时钟`() = runTest {
+        val gate = Gate()
+        val slides = ScreensaverSlides(Sessions(session), gate, addresses, Library(batch("a", "b", "c"), batch("d")))
+        val shown = mutableListOf<ScreensaverSlide>()
+        val job = launch { slides.slides(allLoad).collect { shown += it } }
+        runCurrent()
+        gate.open = false
+        advanceTimeBy(ScreensaverSlides.SLIDE_MILLIS)
+        runCurrent()
+        assertEquals(listOf("a", null), shown.map { it.item?.id })
+        job.cancel()
+    }
+
+    @Test
     fun `按一批里的顺序放，每张显示一阵`() = runTest {
         val library = Library(batch("a", "b", "c"))
         val slides = ScreensaverSlides(Sessions(session), Gate(), addresses, library)

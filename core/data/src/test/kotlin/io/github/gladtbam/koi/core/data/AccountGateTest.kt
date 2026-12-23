@@ -168,6 +168,21 @@ class AccountGateTest {
     }
 
     @Test
+    fun `离开太久、还没回来时（放着屏保）有 PIN 的账号也算上了锁`() = runTest {
+        val fixture = Fixture(this)
+        fixture.sessions.setActive(ming)
+        val gate = fixture.open(this)
+        gate.setPin(ming.key, "1234")
+        gate.enter(ming.key, "1234")
+        gate.setForeground(true)
+        gate.setForeground(false)
+        clock += DefaultAccountGate.ASK_AGAIN_AFTER_MS - 1
+        assertTrue(gate.isOpen(ming.key))
+        clock += 1
+        assertFalse(gate.isOpen(ming.key))
+    }
+
+    @Test
     fun `PIN 不对时不能去掉`() = runTest {
         val fixture = Fixture(this)
         fixture.sessions.setActive(ming)

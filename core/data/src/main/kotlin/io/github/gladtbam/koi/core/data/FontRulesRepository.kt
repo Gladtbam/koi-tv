@@ -9,16 +9,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
-/** 最近一次播放里找不到、用了替代字体的字体。[item] 是在哪个片子里遇到的。 */
+/**
+ * 最近一次播放里找不到、用了替代字体的字体。[item] 是在哪个片子里遇到的，[account] 是当时的账号
+ * （[io.github.gladtbam.koi.core.model.Session.key]）：别的账号不该看到这个账号看过什么。以前没记账号的不再显示。
+ */
 @Serializable
-data class MissingFont(val name: String, val item: String, val atMillis: Long)
+data class MissingFont(val name: String, val item: String, val atMillis: Long, val account: String? = null)
 
 /** 缺字体时的替代规则（[SubstituteRules]），和最近播放里找不到的字体。 */
 interface FontRulesRepository {
     val rules: Flow<SubstituteRules>
 
-    /** 最近的在前，最多 [MAX_MISSING] 个，同一个字体名只留最近一次。 */
-    val missing: Flow<List<MissingFont>>
+    /** 账号 [account] 遇到的，最近的在前，最多 [MAX_MISSING] 个，同一个字体名只留最近一次。 */
+    fun missing(account: String): Flow<List<MissingFont>>
 
     /** [family] 为 null 时改回默认。 */
     suspend fun setStyle(style: SubtitleFontStyle, family: String?)
@@ -29,8 +32,11 @@ interface FontRulesRepository {
     /** 全部换成 [rules]，导入设置时用。找不到的字体的记录不变。 */
     suspend fun replace(rules: SubstituteRules)
 
-    /** 播放 [item] 时这些字体找不到。 */
-    suspend fun recordMissing(names: Collection<String>, item: String)
+    /** 账号 [account] 播放 [item] 时这些字体找不到。 */
+    suspend fun recordMissing(account: String, names: Collection<String>, item: String)
+
+    /** 忘掉账号 [account] 遇到的，退出这个账号时用。 */
+    suspend fun clearMissing(account: String)
 
     companion object {
         const val MAX_MISSING = 50
@@ -44,7 +50,8 @@ internal class DataStoreFontRulesRepository(
 
     override val rules: Flow<SubstituteRules> = dataStore.data.map { it.toRules() }.distinctUntilChanged()
 
-    override val missing: Flow<List<MissingFont>> = dataStore.data.map { it.missing }.distinctUntilChanged()
+    override fun missing(account: String): Flow<List<MissingFont>> =
+        dataStore.data.map { stored -> stored.missing.filter { it.account == account } }.distinctUntilChanged()
 
     override suspend fun setStyle(style: SubtitleFontStyle, family: String?) {
         dataStore.updateData { stored ->
@@ -63,14 +70,20 @@ internal class DataStoreFontRulesRepository(
         dataStore.updateData { it.copy(styles = rules.styles.mapKeys { (style, _) -> style.name }, fonts = rules.fonts) }
     }
 
-    override suspend fun recordMissing(names: Collection<String>, item: String) {
+    override suspend fun recordMissing(account: String, names: Collection<String>, item: String) {
         val fresh = names.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
         if (fresh.isEmpty()) return
         dataStore.updateData { stored ->
             val time = now()
-            val older = stored.missing.filter { old -> fresh.none { it.equals(old.name, ignoreCase = true) } }
-            stored.copy(missing = (fresh.map { MissingFont(it, item, time) } + older).take(FontRulesRepository.MAX_MISSING))
+            val (own, others) = stored.missing.filter { it.account != null }.partition { it.account == account }
+            val older = own.filter { old -> fresh.none { it.equals(old.name, ignoreCase = true) } }
+            val updated = (fresh.map { MissingFont(it, item, time, account) } + older).take(FontRulesRepository.MAX_MISSING)
+            stored.copy(missing = updated + others)
         }
+    }
+
+    override suspend fun clearMissing(account: String) {
+        dataStore.updateData { stored -> stored.copy(missing = stored.missing.filter { it.account != null && it.account != account }) }
     }
 
     private fun StoredFontRules.toRules() = SubstituteRules(

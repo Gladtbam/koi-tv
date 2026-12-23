@@ -2,9 +2,13 @@ package io.github.gladtbam.koi.core.telemetry
 
 import io.sentry.Breadcrumb
 import io.sentry.SentryEvent
+import io.sentry.protocol.DebugImage
+import io.sentry.protocol.DebugMeta
 import io.sentry.protocol.Device
 import io.sentry.protocol.Message
 import io.sentry.protocol.SentryException
+import io.sentry.protocol.SentryStackFrame
+import io.sentry.protocol.SentryStackTrace
 import io.sentry.protocol.SentryThread
 import io.sentry.protocol.User
 import org.junit.Assert.assertEquals
@@ -109,6 +113,35 @@ class ReportScrubberTest {
         assertNull(event.contexts.device?.id)
         assertEquals("<host>", event.threads!!.single().name)
         assertEquals("OkHttp <host>", event.getTag("thread"))
+    }
+
+    @Test
+    fun `只有一段的主机名也去掉，普通单词不碰`() {
+        assertEquals("Unable to resolve host \"<host>\": x", ReportScrubber.text("Unable to resolve host \"nas\": x"))
+        assertEquals("Failed to connect to <host>/<host>", ReportScrubber.text("Failed to connect to nas/192.168.1.2:8096"))
+        assertEquals("Hostname <host> not verified:", ReportScrubber.text("Hostname nas not verified:"))
+        assertEquals("Failed to connect to server", ReportScrubber.text("Failed to connect to server"))
+        assertEquals("OkHttp <host> ping", ReportScrubber.threadName("OkHttp nas ping", APP))
+        assertEquals("OkHttp <host>[3] onStream", ReportScrubber.threadName("OkHttp nas[3] onStream", APP))
+        assertEquals("OkHttp TaskRunner", ReportScrubber.threadName("OkHttp TaskRunner", APP))
+        assertEquals("OkHttp Dispatcher", ReportScrubber.threadName("OkHttp Dispatcher", APP))
+    }
+
+    @Test
+    fun `安装目录里的随机字符去掉，调用栈和动态库列表里的也一样`() {
+        val installed = "/data/app/~~kX9_a-b==/io.github.gladtbam.koi-Zz1_-Q==/lib/arm64/libffmpegJNI.so"
+        val clean = "/data/app/io.github.gladtbam.koi/lib/arm64/libffmpegJNI.so"
+        assertEquals("dlopen $clean failed", ReportScrubber.text("dlopen $installed failed"))
+        assertEquals("$clean", ReportScrubber.text("/data/app/io.github.gladtbam.koi-1/lib/arm64/libffmpegJNI.so"))
+        assertEquals("/data/app/io.github.gladtbam.koi/base.apk!classes.dex", ReportScrubber.text("/data/app/~~a==/io.github.gladtbam.koi-b==/base.apk!classes.dex"))
+
+        val event = SentryEvent().apply {
+            exceptions = listOf(SentryException().apply { stacktrace = SentryStackTrace(listOf(SentryStackFrame().apply { `package` = installed })) })
+            debugMeta = DebugMeta().apply { images = listOf(DebugImage().apply { codeFile = installed }) }
+        }
+        ReportScrubber.event(event, APP)
+        assertEquals(clean, event.exceptions!!.single().stacktrace!!.frames!!.single().`package`)
+        assertEquals(clean, event.debugMeta!!.images!!.single().codeFile)
     }
 
     private companion object {

@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.telemetry
 
 import io.sentry.Breadcrumb
 import io.sentry.SentryEvent
+import io.sentry.protocol.SentryStackTrace
 
 /**
  * 发出报告前去掉能认出用户的内容：网址、服务器的主机名和 IP、令牌、媒体文件路径，以及 Sentry 默认带上的
@@ -27,6 +28,11 @@ internal object ReportScrubber {
     /** 异常信息里出现主机名的几种写法，比如 `Unable to resolve host "example.org"`、`connect to example.org/…`。 */
     private val HOST_PHRASE = Regex("""(?i)\b(resolve host |connect to |hostname |host )"?([A-Za-z0-9.-]+\.[A-Za-z]{2,}|\[[0-9A-Fa-f:]+])"?""")
 
+    /** 局域网里的主机名常常只有一段，比如 `nas`。后面跟着引号、`/`、`:` 或固定的说法时才算，免得碰到普通的单词。 */
+    private val SHORT_HOST_PHRASE = Regex(
+        """(?i)\b(resolve host ")[^"\s]+(?=")|\b(connect to )[A-Za-z0-9_-]+(?=[/:]\S)|\b(hostname )\S+(?= not verified)""",
+    )
+
     private val IPV4 = Regex("""(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\d.])""")
 
     /** IPv6 地址，比如 `/2408:8207::5`；至少两个冒号，至少一个数字。 */
@@ -45,6 +51,8 @@ internal object ReportScrubber {
     private val MEDIA_PATH = Regex(
         """(?<![\w.:/])/$NOT_MEDIA_ROOT[^\s"':,;()]+/[^\s"':,;()]+(?:[ ()]+[^\s"':,;()]*/[^\s"':,;()]*)*""",
     )
+    /** 应用的安装目录，两段随机字符每次安装都不同，留着能认出是同一台设备：`/data/app/~~x==/包名-y==/lib/…`。 */
+    private val INSTALL_PATH = Regex("""/data/app/(?:~~[^/\s]+/)?([A-Za-z0-9_.]+)-[^/\s]+(?=/)""")
     private val WINDOWS_PATH = Regex("""\b[A-Za-z]:\\[^\s"':,;]+""")
 
     /**
@@ -53,6 +61,12 @@ internal object ReportScrubber {
      * 只认全小写、到名字末尾或空格、`/`、`:`、`[` 为止的，不碰 `kotlinx.coroutines.DefaultExecutor` 这类。
      */
     private val HOST_IN_NAME = Regex("""[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=$|[\s/:\[])""")
+
+    /**
+     * OkHttp 的线程名，主机名只有一段（`OkHttp nas ping`）时按上面的认不出来：除了它自己的几个固定名字，
+     * 第二个词都当作主机名。
+     */
+    private val OKHTTP_THREAD = Regex("""^(OkHttp )(?!TaskRunner|Dispatcher|ConnectionPool|WebSocket|<)[^\s\[]+""")
 
     /** 报告里放线程名的标签。 */
     private const val THREAD_TAG = "thread"
@@ -63,8 +77,10 @@ internal object ReportScrubber {
         result = URL.replace(result, URL_MARK)
         result = SECRET.replace(result) { "${it.groupValues[1]}${it.groupValues[2]}${it.groupValues[3]}$SECRET_MARK" }
         result = HOST_PHRASE.replace(result) { "${it.groupValues[1]}$HOST_MARK" }
+        result = SHORT_HOST_PHRASE.replace(result) { match -> match.groupValues.drop(1).joinToString("") + HOST_MARK }
         result = IPV4.replace(result, HOST_MARK)
         result = IPV6.replace(result, HOST_MARK)
+        result = INSTALL_PATH.replace(result) { "/data/app/${it.groupValues[1]}" }
         result = MEDIA_FILE.replace(result, PATH_MARK)
         result = WINDOWS_MEDIA_FILE.replace(result, PATH_MARK)
         result = MEDIA_PATH.replace(result, PATH_MARK)
@@ -76,7 +92,7 @@ internal object ReportScrubber {
     fun threadName(name: String?, appPackage: String): String? {
         val scrubbed = text(name) ?: return null
         if (scrubbed.isNotEmpty() && appPackage.endsWith(scrubbed)) return scrubbed
-        return HOST_IN_NAME.replace(scrubbed, HOST_MARK)
+        return OKHTTP_THREAD.replace(HOST_IN_NAME.replace(scrubbed, HOST_MARK)) { "${it.groupValues[1]}$HOST_MARK" }
     }
 
     fun event(event: SentryEvent, appPackage: String): SentryEvent {
@@ -84,9 +100,19 @@ internal object ReportScrubber {
             message.formatted = text(message.formatted)
             message.message = text(message.message)
         }
-        event.exceptions?.forEach { it.value = text(it.value) }
+        event.exceptions?.forEach {
+            it.value = text(it.value)
+            stackTrace(it.stacktrace)
+        }
         // 原生崩溃和卡死的报告带着所有线程，线程名里可能有服务器的主机名
-        event.threads?.forEach { it.name = threadName(it.name, appPackage) }
+        event.threads?.forEach {
+            it.name = threadName(it.name, appPackage)
+            stackTrace(it.stacktrace)
+        }
+        event.debugMeta?.images?.forEach { image ->
+            image.codeFile = text(image.codeFile)
+            image.debugFile = text(image.debugFile)
+        }
         event.breadcrumbs?.forEach(::breadcrumb)
         event.tags?.toMap()?.forEach { (key, value) ->
             // 补发的崩溃记录把线程名放在标签里
@@ -103,6 +129,15 @@ internal object ReportScrubber {
         event.serverName = null
         event.request = null
         return event
+    }
+
+    /** 原生代码的每一帧都带着动态库的路径。 */
+    private fun stackTrace(trace: SentryStackTrace?) {
+        trace?.frames?.forEach { frame ->
+            frame.`package` = text(frame.`package`)
+            frame.absPath = text(frame.absPath)
+            frame.filename = text(frame.filename)
+        }
     }
 
     fun breadcrumb(breadcrumb: Breadcrumb): Breadcrumb {

@@ -81,11 +81,13 @@ internal object DataModule {
     @Singleton
     fun playbackSettingsRepository(@ApplicationContext context: Context): PlaybackSettingsRepository =
         DataStorePlaybackSettingsRepository(
-            DataStoreFactory.create(
-                serializer = PlaybackSettingsSerializer,
-                // 文件损坏时恢复默认设置
-                corruptionHandler = ReplaceFileCorruptionHandler { PlaybackSettings() },
-                produceFile = { context.dataStoreFile("playback_settings.json") },
+            MemoryFallbackDataStore(
+                DataStoreFactory.create(
+                    serializer = PlaybackSettingsSerializer,
+                    // 文件损坏时恢复默认设置
+                    corruptionHandler = ReplaceFileCorruptionHandler { PlaybackSettings() },
+                    produceFile = { context.dataStoreFile("playback_settings.json") },
+                ),
             ),
         )
 
@@ -102,11 +104,13 @@ internal object DataModule {
     @Singleton
     fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository =
         DataStoreFontRulesRepository(
-            DataStoreFactory.create(
-                serializer = StoredFontRulesSerializer,
-                // 文件损坏时当作没改过规则，不影响播放
-                corruptionHandler = ReplaceFileCorruptionHandler { StoredFontRules() },
-                produceFile = { context.dataStoreFile("font_rules.json") },
+            MemoryFallbackDataStore(
+                DataStoreFactory.create(
+                    serializer = StoredFontRulesSerializer,
+                    // 文件损坏时当作没改过规则，不影响播放
+                    corruptionHandler = ReplaceFileCorruptionHandler { StoredFontRules() },
+                    produceFile = { context.dataStoreFile("font_rules.json") },
+                ),
             ),
         )
 
@@ -114,11 +118,13 @@ internal object DataModule {
     @Singleton
     fun homeLayoutRepository(@ApplicationContext context: Context): HomeLayoutRepository =
         DataStoreHomeLayoutRepository(
-            DataStoreFactory.create(
-                serializer = StoredHomeLayoutsSerializer,
-                // 文件损坏时当作没改过，首页和导航用默认布局
-                corruptionHandler = ReplaceFileCorruptionHandler { StoredHomeLayouts() },
-                produceFile = { context.dataStoreFile("home_layout.json") },
+            MemoryFallbackDataStore(
+                DataStoreFactory.create(
+                    serializer = StoredHomeLayoutsSerializer,
+                    // 文件损坏时当作没改过，首页和导航用默认布局
+                    corruptionHandler = ReplaceFileCorruptionHandler { StoredHomeLayouts() },
+                    produceFile = { context.dataStoreFile("home_layout.json") },
+                ),
             ),
         )
 
@@ -126,10 +132,12 @@ internal object DataModule {
     @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
         DataStoreSearchHistoryRepository(
-            DataStoreFactory.create(
-                serializer = StoredSearchHistorySerializer,
-                corruptionHandler = ReplaceFileCorruptionHandler { StoredSearchHistory() },
-                produceFile = { context.dataStoreFile("search_history.json") },
+            MemoryFallbackDataStore(
+                DataStoreFactory.create(
+                    serializer = StoredSearchHistorySerializer,
+                    corruptionHandler = ReplaceFileCorruptionHandler { StoredSearchHistory() },
+                    produceFile = { context.dataStoreFile("search_history.json") },
+                ),
             ),
         )
 
@@ -143,11 +151,13 @@ internal object DataModule {
         playbackService: PlaybackService,
         playbackEvents: PlaybackEvents,
     ): StoppedReports = DefaultStoppedReports(
-        DataStoreFactory.create(
-            serializer = StoredStopsSerializer,
-            // 文件损坏时当作都报告过了
-            corruptionHandler = ReplaceFileCorruptionHandler { StoredStops() },
-            produceFile = { context.dataStoreFile("stopped_reports.json") },
+        MemoryFallbackDataStore(
+            DataStoreFactory.create(
+                serializer = StoredStopsSerializer,
+                // 文件损坏时当作都报告过了
+                corruptionHandler = ReplaceFileCorruptionHandler { StoredStops() },
+                produceFile = { context.dataStoreFile("stopped_reports.json") },
+            ),
         ),
         sessions,
         readySession,
@@ -167,11 +177,13 @@ internal object DataModule {
     @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
         DataStorePlaybackMemoryRepository(
-            DataStoreFactory.create(
-                serializer = PlaybackMemorySerializer,
-                // 文件损坏时当作什么都没记，不影响播放
-                corruptionHandler = ReplaceFileCorruptionHandler { PlaybackMemory() },
-                produceFile = { context.dataStoreFile("playback_memory.json") },
+            MemoryFallbackDataStore(
+                DataStoreFactory.create(
+                    serializer = PlaybackMemorySerializer,
+                    // 文件损坏时当作什么都没记，不影响播放
+                    corruptionHandler = ReplaceFileCorruptionHandler { PlaybackMemory() },
+                    produceFile = { context.dataStoreFile("playback_memory.json") },
+                ),
             ),
         )
 }

@@ -223,6 +223,8 @@ internal object SubtitleFonts {
         appendLine("  </match>")
     }
 
+    /** XML 里不能有控制字符，有一个整份配置就都读不出来；字体名可能来自导入的字体文件。 */
     private fun String.escapeXml(): String =
-        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        filterNot { it.isISOControl() || it == '\uFFFE' || it == '\uFFFF' }
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

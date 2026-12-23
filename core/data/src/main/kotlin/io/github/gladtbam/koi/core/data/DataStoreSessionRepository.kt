@@ -19,10 +19,12 @@ import kotlinx.serialization.Serializable
  * 账号的 PIN 也在这个文件里，删掉账号时跟着删掉。
  */
 internal class DataStoreSessionRepository(
-    private val dataStore: DataStore<StoredSessions>,
+    store: DataStore<StoredSessions>,
 ) : SessionRepository,
     AccountStore,
     ServerAddressStore {
+
+    private val dataStore = MemoryFallbackDataStore(store)
 
     override val activeSession: Flow<Session?> = dataStore.data
         .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
@@ -32,8 +34,9 @@ internal class DataStoreSessionRepository(
         .map { it.sessions }
         .distinctUntilChanged()
 
+    /** 登录要存得下才算成功，存不下时抛 [java.io.IOException]。 */
     override suspend fun setActive(session: Session) {
-        dataStore.updateData { stored ->
+        dataStore.updateOrThrow { stored ->
             val previous = stored.sessions.firstOrNull { it.key == session.key }
             val saved = session.copy(
                 permissions = session.permissions ?: previous?.permissions,

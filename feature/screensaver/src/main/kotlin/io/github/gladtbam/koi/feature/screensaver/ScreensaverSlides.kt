@@ -22,7 +22,7 @@ data class ScreensaverSlide(val item: MediaItem?, val index: Int)
 /**
  * 屏保轮流显示的内容：从当前账号的所有媒体库里随机取一批有背景图的电影和剧集，一张张放，放完再取一批。
  * 每张图先下载好再换上，换的时候不会先黑一下；下载失败的跳过。
- * 账号有 PIN 而还没输入过时只显示时钟，不在客厅里放出这个账号的内容。
+ * 账号有 PIN 而还没输入过、或者离开 Koi 太久又上了锁时只显示时钟，不在客厅里放出这个账号的内容。
  */
 class ScreensaverSlides @Inject constructor(
     private val sessionRepository: SessionRepository,
@@ -42,6 +42,11 @@ class ScreensaverSlides @Inject constructor(
         var index = 0
         var lastId: String? = null
         while (true) {
+            // 每一页都看一次：取来的一批能放十分钟，中间账号可能上锁或者退出了
+            if (openAccount() == null) {
+                queue.clear()
+                lastId = null
+            }
             val item = next(queue, lastId, preload)
             when {
                 item != null -> {
@@ -77,7 +82,7 @@ class ScreensaverSlides @Inject constructor(
 
     /** 取一批新的；没登录、出错或一张都没有时返回 false。 */
     private suspend fun refill(queue: ArrayDeque<MediaItem>): Boolean {
-        val key = sessionRepository.activeSession.first()?.key?.takeIf { gate.isOpen(it) } ?: return false
+        val key = openAccount() ?: return false
         // 屏保启动时 Koi 可能没在运行，服务器有几个地址时先选一个
         addresses.prepare(key)
         val session = sessionRepository.activeSession.first()?.takeIf { it.key == key } ?: return false
@@ -85,6 +90,9 @@ class ScreensaverSlides @Inject constructor(
         queue.addAll(items.orEmpty().filter { it.backdrop != null })
         return queue.isNotEmpty()
     }
+
+    /** 当前账号的 key；没登录或者上着锁时为 null。 */
+    private suspend fun openAccount(): String? = sessionRepository.activeSession.first()?.key?.takeIf { gate.isOpen(it) }
 
     internal companion object {
         /** 一张图显示多久。 */

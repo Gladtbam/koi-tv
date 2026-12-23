@@ -126,4 +126,14 @@ class HomeLayoutTest {
         assertTrue(file.readText().contains("s/xiaohong"))
         second.cancelAndJoin()
     }
+
+    @Test
+    fun `导入的布局里重复的行去掉，自己加的行有上限`() {
+        fun row(id: String) = CustomHomeRow(parentId = id, name = id, kind = BrowseKind.entries.first())
+        val layout = HomeLayout(customRows = List(3) { row("a") } + (1..80).map { row("$it") }).coerced()
+        assertEquals(50, layout.customRows.size)
+        assertEquals(1, layout.customRows.count { it.parentId == "a" })
+        assertEquals(listOf("b", "a"), HomeLayout(rowOrder = listOf("b", "b")).order(listOf("a", "a", "b")))
+    }
+
 }

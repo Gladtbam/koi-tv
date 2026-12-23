@@ -25,11 +25,14 @@ import io.github.gladtbam.koi.core.model.ServerType
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -103,7 +106,10 @@ class FontsViewModel @Inject constructor(
     private val activeSession = sessionRepository.activeSession.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val systemHasSerif = MutableStateFlow(false)
 
-    private val substitution = combine(fontPacks.states, systemHasSerif, fontRules.rules, fontRules.missing) {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val missing = activeSession.flatMapLatest { session -> session?.let { fontRules.missing(it.key) } ?: flowOf(emptyList()) }
+
+    private val substitution = combine(fontPacks.states, systemHasSerif, fontRules.rules, missing) {
             packs, systemHasSerif, rules, missing ->
         FontsUiState(packs = packs, systemHasSerif = systemHasSerif, rules = rules, missing = missing)
     }

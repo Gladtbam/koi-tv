@@ -98,7 +98,8 @@ class SettingsTransferTest {
         val theme = FakeTheme()
         val posters = FakePosterSize()
         val uiScale = FakeUiScale()
-        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, model)
+        var hasSpace = true
+        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, model) { hasSpace }
     }
 
     /** 各样设置都改过的电视。 */
@@ -117,10 +118,18 @@ class SettingsTransferTest {
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
         fonts.setStyle(SubtitleFontStyle.KAI, "霞鹜文楷")
         fonts.setFont("方正准圆_GBK", "Noto Sans CJK")
-        fonts.recordMissing(listOf("华康少女"), "葬送的芙莉莲")
+        fonts.recordMissing(xiaoming.key, listOf("华康少女"), "葬送的芙莉莲")
         theme.value = "matcha"
         posters.set(PosterSize.LARGE)
         uiScale.set(UiScale.EXTRA_LARGE)
+    }
+
+    @Test
+    fun `电视存满了时提示失败，什么都不改`() = runTest {
+        val old = Tv("old").apply { customize() }
+        val new = Tv("new").apply { hasSpace = false }
+        assertEquals(SettingsImport.Failed, new.transfer.import(old.transfer.export()))
+        assertEquals(PlaybackSettings(), new.playback.settings.first())
     }
 
     @Test

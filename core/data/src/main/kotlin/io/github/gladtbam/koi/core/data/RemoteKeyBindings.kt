@@ -166,7 +166,8 @@ object RemoteKeyBindings {
         val result = defaults.toMutableMap()
         overrides.forEach { (key, name) ->
             val action = RemoteAction.entries.firstOrNull { it.name == name } ?: return@forEach
-            if (action in allowed(key)) result[key] = action
+            // 设置页里选不到系统的键，但导入的文件可能被改过
+            if (!isReserved(key) && action in allowed(key)) result[key] = action
         }
         return result.filterValues { it != RemoteAction.NONE }
     }

@@ -172,4 +172,12 @@ class RemoteKeyBindingsTest {
         val many = listOf(KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_PROG_GREEN, KeyEvent.KEYCODE_PROG_BLUE, KeyEvent.KEYCODE_INFO)
         assertEquals(2, others(many.associateWith { RemoteAction.PLAYBACK_INFO.name }).size)
     }
+
+    @Test
+    fun `导入的文件里给系统的键设的操作不算`() {
+        val bindings = RemoteKeyBindings.resolve(mapOf(KeyEvent.KEYCODE_VOLUME_UP to RemoteAction.PLAY_PAUSE.name, KeyEvent.KEYCODE_BACK to RemoteAction.PLAY_PAUSE.name))
+        assertEquals(null, bindings[KeyEvent.KEYCODE_VOLUME_UP])
+        assertEquals(null, bindings[KeyEvent.KEYCODE_BACK])
+    }
+
 }

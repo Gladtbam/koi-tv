@@ -43,9 +43,8 @@ data class HomeLayout(
     /** 把默认顺序的 [defaultKeys] 按这个布局排好，不显示的行也在里面。 */
     fun order(defaultKeys: List<String>): List<String> {
         val present = defaultKeys.toSet()
-        val head = rowOrder.filter { it in present }.distinct()
-        val placed = head.toSet()
-        return head + defaultKeys.filter { it !in placed }
+        // 去重：首页和设置用这些键区分各行，重复的会让页面崩溃
+        return (rowOrder.filter { it in present } + defaultKeys).distinct()
     }
 
     fun isRowShown(key: String): Boolean = key !in hiddenRows
@@ -78,11 +77,17 @@ data class HomeLayout(
     /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行留着。 */
     fun reset(): HomeLayout = HomeLayout(customRows = customRows)
 
+    /** 导入的文件可能被改过：去掉重复的行，自己加的行最多 50 个。 */
+    fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))
+
     fun isLibraryShown(id: String): Boolean = id !in hiddenLibraries
 
     fun withLibraryShown(id: String, shown: Boolean): HomeLayout =
         copy(hiddenLibraries = if (shown) hiddenLibraries - id else hiddenLibraries + id)
 }
+
+/** 每一行打开首页时都要请求一次服务器。 */
+private const val MAX_CUSTOM_ROWS = 50
 
 /**
  * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上的一类（[facet]），或者合集、文件夹 [parentId] 里的内容。

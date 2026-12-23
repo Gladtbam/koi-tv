@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.core.data.transfer
 
+import android.content.Context
 import android.os.Build
+import android.os.StatFs
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
@@ -64,6 +67,8 @@ class SettingsTransfer internal constructor(
     private val posterSize: PosterSizeSetting,
     private val uiScale: UiScaleSetting,
     private val device: String,
+    /** 电视上还有没有空间存设置。 */
+    private val hasSpace: () -> Boolean = { true },
 ) {
     @Inject
     constructor(
@@ -74,7 +79,18 @@ class SettingsTransfer internal constructor(
         theme: ThemeStore,
         posterSize: PosterSizeSetting,
         uiScale: UiScaleSetting,
-    ) : this(sessions, playbackSettings, homeLayouts, fontRules, theme, posterSize, uiScale, "${Build.MANUFACTURER} ${Build.MODEL}")
+        @ApplicationContext context: Context,
+    ) : this(
+        sessions,
+        playbackSettings,
+        homeLayouts,
+        fontRules,
+        theme,
+        posterSize,
+        uiScale,
+        device = "${Build.MANUFACTURER} ${Build.MODEL}",
+        hasSpace = { StatFs(context.filesDir.path).availableBytes >= MIN_FREE_BYTES },
+    )
 
     suspend fun export(): ByteArray {
         val rules = fontRules.rules.first()
@@ -98,6 +114,7 @@ class SettingsTransfer internal constructor(
         val header = decode(SettingsFile.Header.serializer(), bytes)?.takeIf { it.app == APP } ?: return SettingsImport.NotSettings
         if (header.format > FORMAT) return SettingsImport.TooNew
         val file = decode(SettingsFile.serializer(), bytes) ?: return SettingsImport.NotSettings
+        if (!hasSpace()) return SettingsImport.Failed
 
         playbackSettings.update { current ->
             val imported = file.playback.copy(subtitleLook = file.playback.subtitleLook.coerced())
@@ -114,7 +131,7 @@ class SettingsTransfer internal constructor(
             }
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
-        for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout } }
+        for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }
         val styles = file.fontRules.styles.mapNotNull { (name, family) ->
             SubtitleFontStyle.entries.firstOrNull { it.name == name }?.let { it to family }
         }
@@ -138,6 +155,9 @@ class SettingsTransfer internal constructor(
 
     private companion object {
         const val APP = "koi"
+
+        /** 设置文件都很小，留这么多就够重写一遍。 */
+        const val MIN_FREE_BYTES = 1024L * 1024
 
         /** 以后改得旧版本读不懂时加一；只是多几个字段时不用加。 */
         const val FORMAT = 1

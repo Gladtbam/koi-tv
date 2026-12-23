@@ -45,13 +45,18 @@ class SignOutTest {
                 calls += "clear stops $accountKey"
             }
         },
+        fontRules = object : FontRulesRepository by unused() {
+            override suspend fun clearMissing(account: String) {
+                calls += "clear fonts $account"
+            }
+        },
     )
 
     @Test
-    fun `退出后不留下搜索记录和没报成的进度，改用最近登录的另一个账号`() = runTest {
+    fun `退出后不留下搜索记录、没报成的进度和缺字体的记录，改用最近登录的另一个账号`() = runTest {
         signOut(xiaohong)
         val key = xiaohong.key
-        assertEquals(listOf("logout token-2", "clear searches $key", "clear stops $key", "leave $key next ${xiaogang.key}"), calls)
+        assertEquals(listOf("logout token-2", "clear searches $key", "clear stops $key", "clear fonts $key", "leave $key next ${xiaogang.key}"), calls)
     }
 
     @Test

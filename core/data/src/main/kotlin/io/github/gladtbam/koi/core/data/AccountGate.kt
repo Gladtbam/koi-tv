@@ -61,7 +61,7 @@ interface AccountGate {
     /** 删除当前会话 [key]，改用 [next]；[next] 有 PIN 时先回到选账号。 */
     suspend fun leave(key: String, next: String?)
 
-    /** 能不能显示会话 [key] 的内容：没有 PIN，或者已经输过。 */
+    /** 能不能显示会话 [key] 的内容：没有 PIN，或者已经输过、没有离开 Koi 太久。 */
     suspend fun isOpen(key: String): Boolean
 
     /** 给会话 [key] 设 PIN。 */
@@ -162,7 +162,10 @@ internal class DefaultAccountGate(
     }
 
     override suspend fun isOpen(key: String): Boolean =
-        key !in store.accounts.first().lock.locked || key in entered.value.orEmpty()
+        key !in store.accounts.first().lock.locked || (key in entered.value.orEmpty() && !isAwayTooLong())
+
+    /** 重新上锁要等 Koi 再打开时才做；一直没回来（放着屏保）时按这个算。 */
+    private fun isAwayTooLong(): Boolean = leftAt?.let { elapsedMillis() - it >= ASK_AGAIN_AFTER_MS } == true
 
     override suspend fun setPin(key: String, pin: String) = store.setPin(key, pin)
 

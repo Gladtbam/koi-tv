@@ -2270,12 +2270,13 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。要在放掉播放器之前取。 */
     private fun recordMissingFonts(playback: KoiPlayback) {
+        val account = session?.key ?: return
         val item = readyForCurrentItem()?.item ?: return
         val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
         if (names.isEmpty()) return
         // 和界面语言无关的写法：记下来以后，换了界面语言也照样显示
         val title = item.seriesName?.let { "$it - ${item.name}" } ?: item.name
-        applicationScope.launch { fontRules.recordMissing(names, title) }
+        applicationScope.launch { fontRules.recordMissing(account, names, title) }
     }
 
     /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
