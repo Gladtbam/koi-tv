@@ -19,6 +19,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.ui.MediaNumbers
@@ -108,7 +109,7 @@ private fun videoText(video: VideoStream): TrackText = TrackText(
             video.width?.let { width -> video.height?.let { height -> "$width×$height" } },
             video.frameRate?.takeIf { it > 0 }?.let { "${MediaNumbers.frameRate(it)} fps" },
             video.bitDepth?.let { stringResource(R.string.detail_bit_depth, it) },
-            dynamicRangeLabel(video.dynamicRange) ?: "SDR",
+            dynamicRangeLabel(video.dynamicRange) ?: "SDR".takeIf { video.dynamicRange != DynamicRange.UNKNOWN },
             stringResource(R.string.detail_interlaced).takeIf { video.interlaced },
         ),
     ),

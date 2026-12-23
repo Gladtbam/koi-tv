@@ -92,8 +92,12 @@ import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.navigation.UpcomingKey
 import io.github.gladtbam.koi.navigation.WatchHistoryKey
 import io.github.gladtbam.koi.screensaver.ScreensaverPreviewActivity
+import kotlinx.coroutines.delay
 
 // 低端设备上过渡动画越短越好，只用淡入淡出
+/** 换账号最多等这么久。 */
+private const val SWITCH_ACCOUNT_TIMEOUT_MS = 10_000L
+
 private const val TRANSITION_MILLIS = 150
 
 @Composable
@@ -246,6 +250,13 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
 
     // 搜索时选了另一台服务器上的条目：换到那个账号以后打开它
     var pendingItem by remember { mutableStateOf<Pair<String, MediaItem>?>(null) }
+    LaunchedEffect(pendingItem) {
+        // 没换过去（账号刚被删掉或上了锁）就作废，不然以后换到那个账号时会突然打开它
+        if (pendingItem != null) {
+            delay(SWITCH_ACCOUNT_TIMEOUT_MS)
+            pendingItem = null
+        }
+    }
     // 登录或退出登录后整个返回栈换成新的起点，按返回键不会回到登录页或已退出的页面
     LaunchedEffect(root) {
         if (backStack.firstOrNull() != root) {

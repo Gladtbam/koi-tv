@@ -208,6 +208,25 @@ class ServerAddressesTest {
     }
 
     @Test
+    fun `刚发现都用不了时不再等一遍，要求重新选时才选`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        network.answers[LAN] = { AddressCheck.NoAnswer }
+        network.answers[WAN] = { AddressCheck.NoAnswer }
+        val addresses = addresses(repository)
+        addresses.prepare(xiaoming.key)
+
+        // 刚信任了证书，马上就连得上了
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        addresses.prepare(xiaoming.key)
+        assertEquals(LAN, repository.current())
+        addresses.prepare(xiaoming.key, recheck = true)
+        assertEquals(WAN, repository.current())
+    }
+
+    @Test
     fun `几个地址都用不了时记下来，有一个能用后去掉`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)

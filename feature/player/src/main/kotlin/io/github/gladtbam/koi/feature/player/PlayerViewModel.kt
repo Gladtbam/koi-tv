@@ -745,11 +745,12 @@ class PlayerViewModel @AssistedInject constructor(
         finishPlayback()
     }
 
-    /** 改对白增强的档位，记进设置，以后播放都按它。 */
+    /** 改字幕大小和亮度，记进设置，以后播放都按它。 */
     fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
         viewModelScope.launch { playbackSettings.updateSubtitleLook(transform) }
     }
 
+    /** 改对白增强的档位，记进设置，以后播放都按它。 */
     fun setDialogueBoost(level: DialogueBoost) {
         viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
     }

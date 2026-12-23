@@ -110,7 +110,7 @@ class LocalSubtitles(
         )
     }
 
-    /** 收下上传的 [file]（由调用方删除），[fileName] 是上传时的文件名。同一集里同名的换成新的。新加的就是接下来要用的。 */
+    /** 收下上传的 [file]（由调用方删除），[fileName] 是上传时的文件名。同一集里同名、同格式的换成新的。新加的就是接下来要用的。 */
     fun import(item: SubtitleItem, fileName: String, file: File): SubtitleImport = synchronized(this) {
         val uploaded = ImportedFonts.baseName(fileName)
         val name = uploaded.substringBeforeLast('.').ifBlank { uploaded }.take(MAX_NAME_CHARS)
@@ -129,7 +129,7 @@ class LocalSubtitles(
             val format = if (sup) "sup" else encoding?.head?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
             if (encoding != null) SubtitleText.writeUtf8(file, encoding, staged) else file.copyTo(staged, overwrite = true)
             val stored = read(folder)
-            val replaced = stored.files.filter { it.name == name }
+            val replaced = stored.files.filter { it.name == name && it.format == format }
             val entry = StoredSubtitle(id = (stored.files.maxOfOrNull { it.id } ?: 0) + 1, name = name, format = format)
             val target = File(folder, entry.fileName)
             if (!staged.renameTo(target)) return rejected(SubtitleRejection.FAILED)

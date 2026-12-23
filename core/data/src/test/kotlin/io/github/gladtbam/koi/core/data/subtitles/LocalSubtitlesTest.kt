@@ -74,6 +74,13 @@ class LocalSubtitlesTest {
     }
 
     @Test
+    fun `同名但格式不同的都留着`() = runTest {
+        subtitles.add(first, "a.srt", srt.toByteArray())
+        subtitles.add(first, "a.ass", "[Script Info]\nScriptType: v4.00+\n[V4+ Styles]\n".toByteArray())
+        assertEquals(listOf("srt", "ass"), subtitles.load(first).files.map { it.format })
+    }
+
+    @Test
     fun `不是字幕的、太大的、空间不够时不收，也不留下东西`() = runTest {
         fun reason(name: String, bytes: ByteArray) = (subtitles.import(first, name, file(bytes)) as SubtitleImport.Rejected).reason
         assertEquals(SubtitleRejection.NOT_A_SUBTITLE, reason("小说.srt", "很久很久以前".toByteArray()))

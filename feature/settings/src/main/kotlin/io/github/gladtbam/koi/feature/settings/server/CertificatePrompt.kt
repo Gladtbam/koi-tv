@@ -65,8 +65,8 @@ class CertificatePromptViewModel @Inject constructor(
     fun trust(certificate: ServerCertificate, onReady: () -> Unit) {
         certificates.trust(certificate)
         viewModelScope.launch {
-            // 有几个地址时马上重新选，不用等下一轮
-            sessions.activeSession.first()?.let { addresses.prepare(it.key) }
+            // 有几个地址时马上重新选：刚才因为证书没连上的，现在能用了
+            sessions.activeSession.first()?.let { addresses.prepare(it.key, recheck = true) }
             onReady()
         }
     }

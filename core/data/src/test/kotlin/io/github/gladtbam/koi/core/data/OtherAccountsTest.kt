@@ -70,7 +70,7 @@ class OtherAccountsTest {
     private inner class Addresses : ServerAddresses {
         override fun start(scope: CoroutineScope) = error("用不到")
         override fun setForeground(visible: Boolean) = error("用不到")
-        override suspend fun prepare(key: String) {
+        override suspend fun prepare(key: String, recheck: Boolean) {
             prepared += key
         }
         override suspend fun add(server: ServerInfo, address: String) = error("用不到")

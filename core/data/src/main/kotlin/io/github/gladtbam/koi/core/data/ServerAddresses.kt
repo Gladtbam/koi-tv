@@ -71,8 +71,8 @@ interface ServerAddresses {
     /** 有没有 Koi 的页面在显示。 */
     fun setForeground(visible: Boolean)
 
-    /** 进入会话 [key] 之前选好地址，最多等几秒。只有一个地址或者刚刚选过时马上返回。 */
-    suspend fun prepare(key: String)
+    /** 进入会话 [key] 之前选好地址，最多等几秒。只有一个地址或者刚刚选过时马上返回；[recheck] 为 true 时刚选过也再选一次。 */
+    suspend fun prepare(key: String, recheck: Boolean = false)
 
     /** 连一下 [address]，是同一台服务器时加到列表最后。地址可以省略协议和端口。 */
     suspend fun add(server: ServerInfo, address: String): AddAddressResult
@@ -173,8 +173,8 @@ internal class DefaultServerAddresses(
         }
     }
 
-    override suspend fun prepare(key: String) {
-        select(key)
+    override suspend fun prepare(key: String, recheck: Boolean) {
+        select(key, force = recheck)
     }
 
     override suspend fun add(server: ServerInfo, address: String): AddAddressResult {

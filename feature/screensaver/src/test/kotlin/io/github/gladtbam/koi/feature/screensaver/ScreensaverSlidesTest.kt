@@ -47,7 +47,7 @@ class ScreensaverSlidesTest {
     }
 
     private val addresses = object : ServerAddresses by unused<ServerAddresses>() {
-        override suspend fun prepare(key: String) = Unit
+        override suspend fun prepare(key: String, recheck: Boolean) = Unit
     }
 
     private class Gate(var open: Boolean = true) : AccountGate by unused<AccountGate>() {

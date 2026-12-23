@@ -370,6 +370,8 @@ internal class JellyfinLibraryService @Inject constructor(
             enableUserData = true,
             enableImageTypes = CARD_IMAGE_TYPES,
             imageTypeLimit = 1,
+            // 服务器设了把电影合并成合集显示时，也要列出电影本身
+            collapseBoxSetItems = false,
             enableTotalRecordCount = false,
         ).content
         val items = result.items.map { item ->

@@ -14,5 +14,5 @@
     <!-- 狀態 -->
     <string name="home_empty">此伺服器上沒有可存取的媒體庫。</string>
     <string name="home_nothing_to_show">目前沒有觀看中或新加入的內容，可從左側開啟媒體庫。</string>
-    <string name="home_all_rows_hidden">首頁的行都已關閉，可在「設定 → 首頁和側邊欄」裡重新開啟，也可從左側開啟媒體庫。</string>
+    <string name="home_all_rows_hidden">首頁的列都已關閉，可在「設定 → 首頁和側邊欄」裡重新開啟，也可從左側開啟媒體庫。</string>
 </resources>

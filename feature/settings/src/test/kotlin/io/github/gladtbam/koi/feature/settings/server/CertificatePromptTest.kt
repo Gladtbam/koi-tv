@@ -34,7 +34,8 @@ class CertificatePromptTest {
         var checked = true
         val prepared = mutableListOf<String>()
         override fun isChecked(server: ServerInfo) = checked
-        override suspend fun prepare(key: String) {
+        override suspend fun prepare(key: String, recheck: Boolean) {
+            assertTrue(recheck)
             prepared += key
         }
     }
