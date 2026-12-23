@@ -302,6 +302,7 @@ class KoiPlayerFactory(
             fonts = playbackFonts,
             cueTimeline = cueTimeline,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
+            onSubtitleLoaded = secondary::onSubtitleLoaded,
         ).setLoadErrorHandlingPolicy(networkRecovery)
 
         val player = ExoPlayer.Builder(context)

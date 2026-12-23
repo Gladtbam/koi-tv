@@ -17,6 +17,7 @@ import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
+import androidx.media3.extractor.SniffFailure
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.gladtbam.koi.player.engine.CueRecording.recordingCues
@@ -33,7 +34,8 @@ import io.github.peerless2012.ass.media.AssHandler
  *
  * 其余做法和 Media3 1.11.1 的 DefaultMediaSourceFactory 一样：外挂字幕选中后才下载，和视频合并成一个媒体源，
  * 视频在第一个，字幕按配置的顺序排在后面。字幕用 [subtitleDataSourceFactory] 下载，失败时按
- * [SubtitleLoadErrorHandlingPolicy] 多试几次；每条字幕开始读之前先调用 [beforeSubtitleLoad]（在读字幕的线程上）。
+ * [SubtitleLoadErrorHandlingPolicy] 多试几次；每条字幕开始读之前先调用 [beforeSubtitleLoad]，
+ * 读完后调用 [onSubtitleLoaded]（都在读字幕的线程上）。
  */
 internal class KoiMediaSourceFactory(
     videoDataSourceFactory: DataSource.Factory,
@@ -44,6 +46,7 @@ internal class KoiMediaSourceFactory(
     private val fonts: PlaybackFonts,
     private val cueTimeline: CueTimeline,
     private val beforeSubtitleLoad: () -> Unit = {},
+    private val onSubtitleLoaded: () -> Unit = {},
 ) : MediaSource.Factory {
 
     private val delegate = DefaultMediaSourceFactory(videoDataSourceFactory, extractorsFactory)
@@ -90,7 +93,7 @@ internal class KoiMediaSourceFactory(
                 SupExtractor(declared) { addEmptyAssTrackIfDeclaredAss(format, declared) },
                 TextSubtitleExtractor { subtitleParserFactory.create(format).recordingCues(format.id, cueTimeline) },
             )
-        }.recordingCues(cueTimeline)
+        }.recordingCues(cueTimeline).notifyingWhenRead()
         val factory = ProgressiveMediaSource.Factory(subtitleDataSourceFactory, extractors)
             .loadSingleTrackWhenSelected(SubtitleExtractor.TRACK_ID, declared)
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
@@ -108,6 +111,24 @@ internal class KoiMediaSourceFactory(
      */
     private fun addEmptyAssTrackIfDeclaredAss(format: Format, declared: Format) {
         if (format.sampleMimeType == MimeTypes.TEXT_SSA && assHandler.render != null) assHandler.createTrack(declared)
+    }
+
+    private fun ExtractorsFactory.notifyingWhenRead() = ExtractorsFactory {
+        createExtractors().map { NotifyingExtractor(it, onSubtitleLoaded) }.toTypedArray<Extractor>()
+    }
+
+    /** 读到文件末尾时调用 [onRead]，这时字幕已经交给 libass 或者 Media3 了。 */
+    private class NotifyingExtractor(
+        private val delegate: Extractor,
+        private val onRead: () -> Unit,
+    ) : Extractor by delegate {
+        override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int =
+            delegate.read(input, seekPosition).also { if (it == Extractor.RESULT_END_OF_INPUT) onRead() }
+
+        // Kotlin 的委托不包括 Java 接口的默认方法
+        override fun getSniffFailureDetails(): List<SniffFailure> = delegate.sniffFailureDetails
+
+        override fun getUnderlyingImplementation(): Extractor = delegate.underlyingImplementation
     }
 
     private companion object {

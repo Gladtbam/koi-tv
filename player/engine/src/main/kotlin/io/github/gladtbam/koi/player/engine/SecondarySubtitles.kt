@@ -144,6 +144,12 @@ internal class SecondarySubtitles(
         if (isActive || bottomLimit < SubtitlePlacement.NO_LIMIT) notifyChanged()
     }
 
+    /**
+     * 有一条外挂字幕读完了，在读字幕的线程上调用。暂停时没有新的视频帧来触发重画，
+     * 刚选的字幕这时才有内容，要重画一次。
+     */
+    fun onSubtitleLoaded() = notifyChanged()
+
     fun onCues(cues: List<Cue>) {
         _cues.value = cues
     }

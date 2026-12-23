@@ -142,8 +142,7 @@ internal class AssOverlayRenderer(
     private fun init() {
         eglDisplay = GlUtil.getDefaultEglDisplay()
         eglContext = GlUtil.createEglContext(eglDisplay)
-        eglSurface = GlUtil.createEglSurface(eglDisplay, surface, C.COLOR_TRANSFER_SDR, false)
-        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        createEglSurface()
 
         program = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER)
         val buffers = IntArray(1)
@@ -178,10 +177,31 @@ internal class AssOverlayRenderer(
         ).also { it.start() }
     }
 
+    private fun createEglSurface() {
+        eglSurface = GlUtil.createEglSurface(eglDisplay, surface, C.COLOR_TRANSFER_SDR, false)
+        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+    }
+
+    /**
+     * 缓冲区还是旧尺寸时重建 EGL Surface。不重建的话，第一帧会画进尺寸改变之前就取出来的缓冲区，字偏了位、
+     * 还会拉伸，到下一次上屏才正常；字幕不变或者暂停着时，会一直错下去。
+     */
+    private fun matchBufferSize() {
+        val size = IntArray(2)
+        EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_WIDTH, size, 0)
+        EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_HEIGHT, size, 1)
+        if (size[0] == width && size[1] == height) return
+        EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        GlUtil.destroyEglSurface(eglDisplay, eglSurface)
+        eglSurface = EGL14.EGL_NO_SURFACE
+        createEglSurface()
+    }
+
     private fun onResize(width: Int, height: Int) {
         if (eglDisplay == EGL14.EGL_NO_DISPLAY) return
         this.width = width
         this.height = height
+        matchBufferSize()
         GLES20.glViewport(0, 0, width, height)
         // 缓冲区换过，原来的内容作废；libass 按新尺寸重新排版
         onScreen?.release()
