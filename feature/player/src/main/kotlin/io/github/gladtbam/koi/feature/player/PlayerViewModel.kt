@@ -1294,7 +1294,7 @@ class PlayerViewModel @AssistedInject constructor(
         val version = versionChooser.choose(session, detail, quality, qualityPicked) ?: return
         if (!playsDirectly(session, detail, version)) return
         val source = playbackService.directPlaySource(session, detail.item.id, version)
-        val video = playerFactory.preload(source.url, source.headers, version.bitrate) ?: return
+        val video = playerFactory.preload(source.url, session.server.baseUrl, source.headers, version.bitrate) ?: return
         prepared = PreparedItem(session, detail, video, atMillis)
     }
 
@@ -1870,6 +1870,7 @@ class PlayerViewModel @AssistedInject constructor(
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = version?.subtitleTracks?.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
         val playback = playerFactory.create(
+            serverUrl = session?.server?.baseUrl,
             httpHeaders = source.headers,
             subtitleVariant = subtitleVariant,
             fonts = source.fonts,
@@ -1980,7 +1981,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun onPlaybackError(error: PlaybackException) {
         if (error.isUnauthorized()) {
-            viewModelScope.launch { expireSession() }
+            onUnauthorized(error.errorCode)
             return
         }
         val failure = error.decodeFailure()
@@ -2059,6 +2060,18 @@ class PlayerViewModel @AssistedInject constructor(
     private fun PlaybackException.isUnauthorized(): Boolean =
         generateSequence<Throwable>(this) { it.cause }
             .any { it is HttpDataSource.InvalidResponseCodeException && it.responseCode == HTTP_UNAUTHORIZED }
+
+    /**
+     * 视频地址返回 401：令牌可能失效了，也可能只是这个地址不让看，或者服务器前面的代理不放行。
+     * 再问一次服务器，确实失效才退出账号，否则当作普通的播放错误。
+     */
+    private fun onUnauthorized(errorCode: Int) {
+        val session = session
+        viewModelScope.launch {
+            val account = session?.let { playbackService.account(it) }
+            if ((account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED) expireSession(session) else showPlaybackError(errorCode)
+        }
+    }
 
     /** 登录失效：删掉会话后退出播放，主页面会回到登录。 */
     private suspend fun expireSession(session: Session? = this.session) {

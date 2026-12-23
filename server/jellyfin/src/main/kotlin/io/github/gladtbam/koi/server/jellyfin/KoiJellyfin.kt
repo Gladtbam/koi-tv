@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.jellyfin
 
 import android.content.Context
 import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.server.common.forServer
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
@@ -25,12 +26,9 @@ object KoiJellyfin {
             clientInfo = ClientInfo(name = CLIENT_NAME, version = appVersion)
             // 传入 Context 后，SDK 会自动生成设备名和设备 ID
             this.context = context.applicationContext
-            val http = OkHttpFactory(OkHttpClient.Builder().serverTls(tls).build())
+            val http = OkHttpFactory(OkHttpClient.Builder().forServer(tls).build())
             apiClientFactory = http
             socketConnectionFactory = http
         }
     }
 }
-
-internal fun OkHttpClient.Builder.serverTls(tls: ServerTls): OkHttpClient.Builder =
-    sslSocketFactory(tls.socketFactory, tls.trustManager).hostnameVerifier(tls.hostnameVerifier)

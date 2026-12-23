@@ -16,7 +16,7 @@
 ## Media3 的 FFmpeg 音频解码器
 
 取自 [androidx/media](https://github.com/androidx/media) 的 `1.11.1` 标签（提交 `915b73c`），
-目录 `libraries/decoder_ffmpeg`，Apache-2.0。下面这些文件原样复制，和 git 里的哈希一致，没有改动：
+目录 `libraries/decoder_ffmpeg`，Apache-2.0。除了 `ffmpeg_jni.cc`，下面这些文件都原样复制，和 git 里的哈希一致，没有改动：
 
 | 本模块里的文件 | 原文件 |
 |---|---|
@@ -31,12 +31,18 @@
 `src/main/cpp/CMakeLists.txt` 是照着原来的 `src/main/jni/CMakeLists.txt` 改写的：FFmpeg 的位置由 Gradle 传入，
 不导出 FFmpeg 的符号，并且把下面 Koi 自己的视频和 AC-3 编码代码一起编进 `libffmpegJNI.so`。
 
+`ffmpeg_jni.cc` 改了重采样的部分，改过的地方有 `Koi:` 开头的注释。原来的重采样器按第一帧建好后不再变，
+中途换声道数（比如 AC-3 从 5.1 变成立体声）时会读空指针或写到缓冲区外面，应用直接崩溃。现在每帧都核对声道布局、
+采样格式和采样率，变了就重建，输出始终保持第一帧的声道数和采样率。同一个包里有几帧、缓冲区要变大时，
+后面的帧也不再盖掉前面的。
+
 Media3 不在 Maven 上发布这个模块，只给源码，要自己编 FFmpeg，所以收进了 Koi。
 包名保持 `androidx.media3.decoder.ffmpeg` 不变，因为 `ffmpeg_jni.cc` 按这个类名注册原生方法。
 `FfmpegLibrary.java` 的注释里提到的 `ExperimentalFfmpegVideoRenderer` 没有收进来：
 Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Koi 自己写的（见下一节）。
 
-升级 Media3 时，按新版本的标签重新复制这些文件，核对和 git 里的一致，再更新上面的版本和提交。
+升级 Media3 时，按新版本的标签重新复制这些文件，核对和 git 里的一致，再更新上面的版本和提交；
+`ffmpeg_jni.cc` 要把上面的改动重新加上，上游已经修好的话就不用了。
 
 ## Koi 自己的视频软解
 

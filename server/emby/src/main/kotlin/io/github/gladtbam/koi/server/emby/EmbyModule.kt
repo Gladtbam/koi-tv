@@ -13,6 +13,8 @@ import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.SyncPlayService
+import io.github.gladtbam.koi.server.common.forServer
+import io.github.gladtbam.koi.server.common.forServerSocket
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
@@ -54,13 +56,18 @@ internal abstract class EmbyModule {
         @Provides
         @Singleton
         fun http(info: EmbyClientInfo, tls: ServerTls): EmbyHttp = EmbyHttp(
-            OkHttpClient.Builder()
+            client = OkHttpClient.Builder()
                 .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .sslSocketFactory(tls.socketFactory, tls.trustManager)
-                .hostnameVerifier(tls.hostnameVerifier)
+                .forServer(tls)
                 .build(),
-            info,
+            // 连接后没有读超时，靠心跳发现断线
+            socketClient = OkHttpClient.Builder()
+                .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.SECONDS)
+                .forServerSocket(tls)
+                .build(),
+            info = info,
         )
     }
 }

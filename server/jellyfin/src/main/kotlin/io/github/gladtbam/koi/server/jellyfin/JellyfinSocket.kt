@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.forServerSocket
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -52,7 +53,7 @@ internal class JellyfinSocket @Inject constructor(
 
     // 连接上之后没有读超时，靠心跳发现断线
     private val http = OkHttpClient.Builder()
-        .serverTls(tls)
+        .forServerSocket(tls)
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)

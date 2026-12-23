@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -171,8 +172,8 @@ private object HttpBandwidthProbe : BandwidthProbe {
     override suspend fun roundTrips(file: RemoteFile, count: Int): List<Long> = withContext(Dispatchers.IO) {
         List(count) {
             ensureActive()
-            val connection = open(file, readTimeoutMillis = CONNECT_TIMEOUT_MS)
             val start = System.nanoTime()
+            val connection = open(file, readTimeoutMillis = CONNECT_TIMEOUT_MS)
             val code = connection.responseCode
             val nanos = System.nanoTime() - start
             if (code != HttpURLConnection.HTTP_OK) {
@@ -186,13 +187,12 @@ private object HttpBandwidthProbe : BandwidthProbe {
     }
 
     private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection =
-        (URL(file.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = readTimeoutMillis
-            useCaches = false
-            file.headers.forEach { (name, value) -> setRequestProperty(name, value) }
-            setRequestProperty("Cache-Control", "no-cache")
+        openServerConnection(URL(file.url), file.headers) { connection ->
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = readTimeoutMillis
+            connection.useCaches = false
+            connection.setRequestProperty("Cache-Control", "no-cache")
             // 随机数据压缩不了，也不要让中间的代理去压缩
-            setRequestProperty("Accept-Encoding", "identity")
-        }
+            connection.setRequestProperty("Accept-Encoding", "identity")
+        }.connection
 }

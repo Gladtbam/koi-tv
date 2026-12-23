@@ -12,7 +12,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.fonts.BundledFonts
@@ -185,7 +185,7 @@ class KoiPlayerFactory(
      * 提前读 [url] 这个视频的开头（约 [PRELOAD_SECONDS] 秒，按码率 [bitrate] 算）和跳转索引，开始播放时给 [create] 用。
      * 低档设备内存小，不读；空闲内存不够、读取失败时也返回 null，播放时照常从服务器读。
      */
-    suspend fun preload(url: String, httpHeaders: Map<String, String>, bitrate: Int?): PreloadedVideo? {
+    suspend fun preload(url: String, serverUrl: String, httpHeaders: Map<String, String>, bitrate: Int?): PreloadedVideo? {
         val limit = when (deviceTier) {
             DeviceTier.HIGH -> 12 * MIB
             DeviceTier.MID -> 8 * MIB
@@ -197,7 +197,7 @@ class KoiPlayerFactory(
         val free = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
         if (free < bytes * 4L) return null
         return try {
-            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(httpHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
+            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
         } catch (e: IOException) {
             // 不用再读了、中断的时候也是 IOException
             currentCoroutineContext().ensureActive()
@@ -226,6 +226,7 @@ class KoiPlayerFactory(
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      */
     fun create(
+        serverUrl: String? = null,
         httpHeaders: Map<String, String> = emptyMap(),
         subtitleVariant: CjkVariant? = null,
         fonts: List<FontAttachment> = emptyList(),
@@ -283,10 +284,10 @@ class KoiPlayerFactory(
         val networkRecovery = NetworkRecovery()
         val dataSource = DefaultDataSource.Factory(
             context,
-            httpDataSource(httpHeaders, READ_TIMEOUT_MS).setTransferListener(networkRecovery),
+            httpDataSource(serverUrl, httpHeaders, READ_TIMEOUT_MS, networkRecovery),
         )
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
-        val subtitleDataSource = DefaultDataSource.Factory(context, httpDataSource(httpHeaders, SUBTITLE_READ_TIMEOUT_MS))
+        val subtitleDataSource = DefaultDataSource.Factory(context, httpDataSource(serverUrl, httpHeaders, SUBTITLE_READ_TIMEOUT_MS))
         val playbackFonts = PlaybackFonts(assHandler::addFont)
         val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
             .also { it.start() }
@@ -381,13 +382,20 @@ class KoiPlayerFactory(
         )
     }
 
-    private fun httpDataSource(headers: Map<String, String>, readTimeoutMs: Int) = DefaultHttpDataSource.Factory()
-        .setUserAgent(Util.getUserAgent(context, USER_AGENT_NAME))
-        .setDefaultRequestProperties(headers)
-        // 反向代理常把 http 跳到 https
-        .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
-        .setReadTimeoutMs(readTimeoutMs)
+    /** [headers] 是登录请求头，只发给 [serverUrl] 这台服务器。 */
+    private fun httpDataSource(
+        serverUrl: String?,
+        headers: Map<String, String>,
+        readTimeoutMs: Int,
+        listener: TransferListener? = null,
+    ) = ServerHttpDataSource.Factory(
+        serverUrl = serverUrl,
+        credentials = headers,
+        userAgent = Util.getUserAgent(context, USER_AGENT_NAME),
+        connectTimeoutMs = CONNECT_TIMEOUT_MS,
+        readTimeoutMs = readTimeoutMs,
+        listener = listener,
+    )
 
     /**
      * libass 的位图缓存默认 128 MB，对 1–2 GB 内存的盒子太大。

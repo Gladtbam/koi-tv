@@ -53,6 +53,23 @@ static const int AUDIO_DECODER_ERROR_OTHER = -2;
 static jmethodID growOutputBufferMethod;
 
 /**
+ * Koi: converts decoded frames to the output format, stored in AVCodecContext.opaque.
+ *
+ * The channel layout, sample format and sample rate can change in the middle of a stream (for example
+ * AC-3 switching from 5.1 to stereo), so the input side is rebuilt whenever a frame differs from the
+ * previous one. The output side keeps the layout and rate of the first frame, because
+ * FfmpegAudioDecoder reads them only once.
+ */
+struct Resampler {
+  SwrContext* swr;
+  AVChannelLayout inLayout;
+  int inFormat;
+  int inRate;
+  AVChannelLayout outLayout;
+  int outRate;
+};
+
+/**
  * Returns the AVCodec with the specified name, or NULL if it is not available.
  */
 const AVCodec* getCodecByName(JNIEnv* env, jstring codecName);
@@ -92,6 +109,16 @@ int transformError(int errorNumber);
  * Outputs a log message describing the avcodec error number.
  */
 void logError(const char* functionName, int errorNumber);
+
+/**
+ * Koi: releases the resampler, which may be NULL.
+ */
+void releaseResampler(Resampler* resampler);
+
+/**
+ * Koi: returns the resampler of the context, set up for the frame, or NULL in the case of an error.
+ */
+Resampler* getResampler(AVCodecContext* context, const AVFrame* frame);
 
 /**
  * Releases the specified context.
@@ -173,6 +200,9 @@ jint ffmpegGetChannelCount(JNIEnv* env, jobject thiz, jlong context) {
     LOGE("Context must be non-NULL.");
     return -1;
   }
+  const Resampler* resampler =
+      static_cast<Resampler*>(((AVCodecContext*)context)->opaque);
+  if (resampler) return resampler->outLayout.nb_channels;
   return ((AVCodecContext*)context)->ch_layout.nb_channels;
 }
 
@@ -181,6 +211,9 @@ jint ffmpegGetSampleRate(JNIEnv* env, jobject thiz, jlong context) {
     LOGE("Context must be non-NULL.");
     return -1;
   }
+  const Resampler* resampler =
+      static_cast<Resampler*>(((AVCodecContext*)context)->opaque);
+  if (resampler) return resampler->outRate;
   return ((AVCodecContext*)context)->sample_rate;
 }
 
@@ -198,15 +231,25 @@ jlong ffmpegReset(JNIEnv* env, jobject thiz, jlong jContext,
         (jboolean)(context->request_sample_fmt == OUTPUT_FORMAT_PCM_FLOAT);
     // Release and recreate the context if the codec is TrueHD.
     // TODO: Figure out why flushing doesn't work for this codec.
+    // Koi: keep the resampler, FfmpegAudioDecoder doesn't read the output format again.
+    void* resampler = context->opaque;
+    context->opaque = NULL;
     releaseContext(context);
     const AVCodec* codec = avcodec_find_decoder(codecId);
     if (!codec) {
       LOGE("Unexpected error finding codec %d.", codecId);
+      releaseResampler(static_cast<Resampler*>(resampler));
       return 0L;
     }
-    return (jlong)createContext(env, codec, extraData, outputFloat,
-                                /* rawSampleRate= */ -1,
-                                /* rawChannelCount= */ -1);
+    context = createContext(env, codec, extraData, outputFloat,
+                            /* rawSampleRate= */ -1,
+                            /* rawChannelCount= */ -1);
+    if (context) {
+      context->opaque = resampler;
+    } else {
+      releaseResampler(static_cast<Resampler*>(resampler));
+    }
+    return (jlong)context;
   }
 
   avcodec_flush_buffers(context);
@@ -296,42 +339,21 @@ int decodePacket(AVCodecContext* context, AVPacket* packet,
     }
 
     // Resample output.
-    AVSampleFormat sampleFormat = context->sample_fmt;
-    int channelCount = context->ch_layout.nb_channels;
-    int sampleRate = context->sample_rate;
-    int sampleCount = frame->nb_samples;
-    int dataSize = av_samples_get_buffer_size(NULL, channelCount, sampleCount,
-                                              sampleFormat, 1);
-    SwrContext* resampleContext = static_cast<SwrContext*>(context->opaque);
-    if (!resampleContext) {
-      result =
-          swr_alloc_set_opts2(&resampleContext,             // ps
-                              &context->ch_layout,          // out_ch_layout
-                              context->request_sample_fmt,  // out_sample_fmt
-                              sampleRate,                   // out_sample_rate
-                              &context->ch_layout,          // in_ch_layout
-                              sampleFormat,                 // in_sample_fmt
-                              sampleRate,                   // in_sample_rate
-                              0,                            // log_offset
-                              NULL                          // log_ctx
-          );
-      if (result < 0) {
-        logError("swr_alloc_set_opts2", result);
-        av_frame_free(&frame);
-        return transformError(result);
-      }
-      result = swr_init(resampleContext);
-      if (result < 0) {
-        logError("swr_init", result);
-        av_frame_free(&frame);
-        return transformError(result);
-      }
-      context->opaque = resampleContext;
+    Resampler* resampler = getResampler(context, frame);
+    if (!resampler) {
+      av_frame_free(&frame);
+      return AUDIO_DECODER_ERROR_INVALID_DATA;
     }
-
-    int outSampleSize = av_get_bytes_per_sample(context->request_sample_fmt);
-    int outSamples = swr_get_out_samples(resampleContext, sampleCount);
-    int bufferOutSize = outSampleSize * channelCount * outSamples;
+    SwrContext* resampleContext = resampler->swr;
+    int bytesPerSample = av_get_bytes_per_sample(context->request_sample_fmt) *
+                         resampler->outLayout.nb_channels;
+    int outSamples = swr_get_out_samples(resampleContext, frame->nb_samples);
+    if (outSamples < 0) {
+      logError("swr_get_out_samples", outSamples);
+      av_frame_free(&frame);
+      return AUDIO_DECODER_ERROR_INVALID_DATA;
+    }
+    int bufferOutSize = bytesPerSample * outSamples;
     if (outSize + bufferOutSize > outputSize) {
       LOGD(
           "Output buffer size (%d) too small for output data (%d), "
@@ -344,24 +366,103 @@ int decodePacket(AVCodecContext* context, AVPacket* packet,
         av_frame_free(&frame);
         return AUDIO_DECODER_ERROR_OTHER;
       }
+      // Koi: the new buffer already holds the samples of the earlier frames.
+      outputBuffer += outSize;
     }
-    result = swr_convert(resampleContext, &outputBuffer, bufferOutSize,
-                         (const uint8_t**)frame->data, frame->nb_samples);
+    // Koi: the capacity is in samples per channel, not in bytes.
+    result = swr_convert(resampleContext, &outputBuffer, outSamples,
+                         (const uint8_t**)frame->extended_data,
+                         frame->nb_samples);
     av_frame_free(&frame);
     if (result < 0) {
       logError("swr_convert", result);
       return AUDIO_DECODER_ERROR_INVALID_DATA;
     }
-    int available = swr_get_out_samples(resampleContext, 0);
-    if (available != 0) {
-      LOGE("Expected no samples remaining after resampling, but found %d.",
-           available);
-      return AUDIO_DECODER_ERROR_INVALID_DATA;
+    // Koi: when the sample rate changed, the resampler keeps a few samples for the next frame.
+    if (resampler->inRate == resampler->outRate) {
+      int available = swr_get_out_samples(resampleContext, 0);
+      if (available != 0) {
+        LOGE("Expected no samples remaining after resampling, but found %d.",
+             available);
+        return AUDIO_DECODER_ERROR_INVALID_DATA;
+      }
     }
-    outputBuffer += bufferOutSize;
-    outSize += bufferOutSize;
+    outputBuffer += bytesPerSample * result;
+    outSize += bytesPerSample * result;
   }
   return outSize;
+}
+
+/** Copies the layout; one that only states the number of channels becomes the usual one for that number. */
+static int copyLayout(AVChannelLayout* to, const AVChannelLayout* from) {
+  if (from->order != AV_CHANNEL_ORDER_UNSPEC) {
+    return av_channel_layout_copy(to, from);
+  }
+  int channels = from->nb_channels;
+  av_channel_layout_uninit(to);
+  av_channel_layout_default(to, channels);
+  return 0;
+}
+
+Resampler* getResampler(AVCodecContext* context, const AVFrame* frame) {
+  AVChannelLayout layout = {};
+  int result = copyLayout(&layout, &frame->ch_layout);
+  if (result < 0 || layout.nb_channels <= 0 || frame->sample_rate <= 0) {
+    LOGE("Unusable frame: %d channels, %d Hz.", layout.nb_channels,
+         frame->sample_rate);
+    av_channel_layout_uninit(&layout);
+    return NULL;
+  }
+  Resampler* resampler = static_cast<Resampler*>(context->opaque);
+  if (!resampler) {
+    resampler = static_cast<Resampler*>(av_mallocz(sizeof(Resampler)));
+    if (!resampler || copyLayout(&resampler->outLayout, &layout) < 0) {
+      LOGE("Failed to allocate resampler.");
+      av_free(resampler);
+      av_channel_layout_uninit(&layout);
+      return NULL;
+    }
+    resampler->outRate = frame->sample_rate;
+    context->opaque = resampler;
+  }
+  if (resampler->swr && resampler->inFormat == frame->format &&
+      resampler->inRate == frame->sample_rate &&
+      av_channel_layout_compare(&resampler->inLayout, &layout) == 0) {
+    av_channel_layout_uninit(&layout);
+    return resampler;
+  }
+
+  if (resampler->swr) {
+    LOGD("Audio changed to %d channels, %d Hz.", layout.nb_channels,
+         frame->sample_rate);
+  }
+  swr_free(&resampler->swr);
+  result = swr_alloc_set_opts2(
+      &resampler->swr, &resampler->outLayout, context->request_sample_fmt,
+      resampler->outRate, &layout, static_cast<AVSampleFormat>(frame->format),
+      frame->sample_rate, /* log_offset= */ 0, /* log_ctx= */ NULL);
+  if (result >= 0) result = swr_init(resampler->swr);
+  if (result < 0) {
+    logError("swr_init", result);
+    swr_free(&resampler->swr);
+    av_channel_layout_uninit(&layout);
+    return NULL;
+  }
+  av_channel_layout_uninit(&resampler->inLayout);
+  resampler->inLayout = layout;
+  resampler->inFormat = frame->format;
+  resampler->inRate = frame->sample_rate;
+  return resampler;
+}
+
+void releaseResampler(Resampler* resampler) {
+  if (!resampler) {
+    return;
+  }
+  swr_free(&resampler->swr);
+  av_channel_layout_uninit(&resampler->inLayout);
+  av_channel_layout_uninit(&resampler->outLayout);
+  av_free(resampler);
 }
 
 int transformError(int errorNumber) {
@@ -380,11 +481,8 @@ void releaseContext(AVCodecContext* context) {
   if (!context) {
     return;
   }
-  SwrContext* swrContext;
-  if ((swrContext = (SwrContext*)context->opaque)) {
-    swr_free(&swrContext);
-    context->opaque = NULL;
-  }
+  releaseResampler(static_cast<Resampler*>(context->opaque));
+  context->opaque = NULL;
   avcodec_free_context(&context);
 }
 

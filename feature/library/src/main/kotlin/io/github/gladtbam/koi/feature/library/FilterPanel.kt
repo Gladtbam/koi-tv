@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -60,6 +61,8 @@ internal fun FilterPanel(
         firstFocus.tryRequestFocus()
     }
     val all = stringResource(R.string.library_filter_all)
+    // Android 16 起返回键可能不当作按键发来，只走这里；当作按键时由下面接住
+    BackHandler(onBack = onClose)
 
     LazyColumn(
         modifier = modifier

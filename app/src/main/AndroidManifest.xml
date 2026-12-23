@@ -13,6 +13,10 @@
         android:required="false" />
 
     <!--
+      enableOnBackInvokedCallback：Android 16 起默认把返回键改成手势回调，不再当作按键发给应用。
+      Koi 没有返回动画，播放页和面板靠按键的按下、松开区分操作，所以照旧用按键。
+    -->
+    <!--
       备份全部关闭：Android 11 及以下由 allowBackup="false" 关闭，
       Android 12 起由 dataExtractionRules 关闭，所以不需要 fullBackupContent。
     -->
@@ -20,6 +24,8 @@
         android:name=".KoiApplication"
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="false"
+        tools:targetApi="33"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

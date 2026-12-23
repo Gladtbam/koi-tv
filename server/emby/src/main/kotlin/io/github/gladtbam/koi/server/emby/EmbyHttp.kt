@@ -67,17 +67,18 @@ internal class EmbyContentException(message: String, cause: Throwable? = null) :
 internal class EmbyHttp(
     private val client: OkHttpClient,
     val info: EmbyClientInfo,
+    private val socketClient: OkHttpClient = client,
 ) {
 
     /**
      * 登录请求头。令牌也放在里面；服务器生成的转码地址里的令牌会被去掉，播放器请求视频和字幕时带这个头。
-     * 值里的引号和逗号会打乱服务器的解析，设备名里有的话去掉。
+     * 请求头只能是 ASCII，电视常叫“客厅电视”，引号和逗号还会打乱服务器的解析，所以值要编码，见 [encode]。
      */
     fun authorization(token: String?): String = buildString {
-        append("Emby Client=\"").append(clean(info.clientName))
-        append("\", Device=\"").append(clean(info.deviceName))
-        append("\", DeviceId=\"").append(clean(info.deviceId))
-        append("\", Version=\"").append(clean(info.clientVersion)).append('"')
+        append("Emby Client=\"").append(encode(info.clientName))
+        append("\", Device=\"").append(encode(info.deviceName))
+        append("\", DeviceId=\"").append(encode(info.deviceId))
+        append("\", Version=\"").append(encode(info.clientVersion)).append('"')
         if (token != null) append(", Token=\"").append(token).append('"')
     }
 
@@ -119,11 +120,10 @@ internal class EmbyHttp(
             .header(AUTHORIZATION, authorization(token))
             .header(TOKEN, token)
             .build()
-        val socketClient = client.newBuilder()
-            .readTimeout(0, TimeUnit.SECONDS)
+        return socketClient.newBuilder()
             .pingInterval(pingIntervalSeconds, TimeUnit.SECONDS)
             .build()
-        return socketClient.newWebSocket(request, listener)
+            .newWebSocket(request, listener)
     }
 
     /** 读回应时还要从网络收数据，在 IO 线程上读：调用方常在主线程。 */
@@ -180,7 +180,17 @@ internal class EmbyHttp(
             }.build()
         }
 
-        private fun clean(value: String) = value.replace("\"", "").replace(",", " ")
+        /** 百分号编码，服务器会还原。普通的 ASCII 字符和空格不变。 */
+        internal fun encode(value: String): String = buildString {
+            for (byte in value.encodeToByteArray()) {
+                val code = byte.toInt() and 0xFF
+                if (code in 0x20..0x7E && code.toChar() !in "%+\",") {
+                    append(code.toChar())
+                } else {
+                    append('%').append(code.toString(16).uppercase().padStart(2, '0'))
+                }
+            }
+        }
     }
 }
 

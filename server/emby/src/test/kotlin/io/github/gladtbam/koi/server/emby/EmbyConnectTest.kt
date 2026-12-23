@@ -107,14 +107,14 @@ class EmbyConnectTest {
     }
 
     @Test
-    fun `登录请求头带上客户端、设备和令牌，值里的引号和逗号去掉`() {
-        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123", "Living \"Room\", TV"))
+    fun `登录请求头带上客户端、设备和令牌，值里的引号、逗号和中文要编码`() {
+        val http = EmbyHttp(OkHttpClient(), EmbyClientInfo("Koi", "0.1.0", "abc123", "客厅 \"TV\", 50%"))
         assertEquals(
-            "Emby Client=\"Koi\", Device=\"Living Room  TV\", DeviceId=\"abc123\", Version=\"0.1.0\", Token=\"t0ken\"",
+            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", Version=\"0.1.0\", Token=\"t0ken\"",
             http.authorization("t0ken"),
         )
         assertEquals(
-            "Emby Client=\"Koi\", Device=\"Living Room  TV\", DeviceId=\"abc123\", Version=\"0.1.0\"",
+            "Emby Client=\"Koi\", Device=\"%E5%AE%A2%E5%8E%85 %22TV%22%2C 50%25\", DeviceId=\"abc123\", Version=\"0.1.0\"",
             http.authorization(null),
         )
     }

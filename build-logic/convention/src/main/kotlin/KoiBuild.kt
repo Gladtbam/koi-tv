@@ -11,7 +11,12 @@ internal object KoiBuild {
     /** 编译用 SDK 37.2：Compose 1.13 起要求至少 37.1。 */
     const val COMPILE_SDK = 37
     const val COMPILE_SDK_MINOR = 2
-    const val TARGET_SDK = 37
+
+    /**
+     * 先停在 36（Android 16）。目标版本是 37 的应用在 Android 17 上访问局域网（连服务器、自动发现、手机网页）
+     * 要申请 ACCESS_LOCAL_NETWORK 权限，没有就连接超时；36 及以下由系统自动给。升到 37 之前要先加上申请权限的流程。
+     */
+    const val TARGET_SDK = 36
 
     /** Android 8.0。 */
     const val MIN_SDK = 26

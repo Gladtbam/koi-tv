@@ -975,6 +975,8 @@ private fun BoxScope.PlaybackContent(
     fun onBack() {
         when {
             state.error != null -> onExit()
+            // Android 16 起返回键可能不当作按键发来，直接调到这里
+            state.sleepPromptSeconds != null -> onDismissSleepPrompt()
             keyHelpVisible -> closeKeyHelp()
             pauseInfoVisible -> pauseInfoVisible = false
             panelVisible -> panel = panel?.parent

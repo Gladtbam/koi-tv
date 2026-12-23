@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -278,11 +279,11 @@ class FallbackFonts internal constructor(
         private const val READ_TIMEOUT_MS = 30_000
 
         private fun httpDownload(file: RemoteFile, target: File) {
-            val connection = URL(file.url).openConnection() as HttpURLConnection
+            val connection = openServerConnection(URL(file.url), file.headers) {
+                it.connectTimeout = CONNECT_TIMEOUT_MS
+                it.readTimeout = READ_TIMEOUT_MS
+            }.connection
             try {
-                connection.connectTimeout = CONNECT_TIMEOUT_MS
-                connection.readTimeout = READ_TIMEOUT_MS
-                file.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
                 val code = connection.responseCode
                 if (code != HttpURLConnection.HTTP_OK) throw IOException("HTTP $code")
                 connection.inputStream.use { input ->

@@ -17,6 +17,8 @@ class KoiJvmLibraryPlugin : Plugin<Project> {
             extensions.configure<KotlinJvmProjectExtension> {
                 compilerOptions.jvmTarget.set(JvmTarget.fromTarget(KoiBuild.JAVA_VERSION.toString()))
             }
+            // 纯 Kotlin 模块的测试任务叫 test，CI 和 CONTRIBUTING 里跑的是 testDebugUnitTest，加个同名的才不会漏掉
+            tasks.register("testDebugUnitTest") { dependsOn("test") }
         }
     }
 }
