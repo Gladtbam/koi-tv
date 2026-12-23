@@ -33,6 +33,14 @@
     <string name="login_quick_connect_unavailable">此服务器未开启或不支持快速连接，请使用用户名和密码登录。</string>
     <string name="login_quick_connect_retry">重试</string>
 
+    <!-- 用手机登录 -->
+    <string name="login_with_phone">用手机登录</string>
+    <string name="login_phone_title">用手机登录</string>
+    <string name="login_phone_intro">在手机上输入服务器地址、用户名和密码，电视会直接登录。</string>
+    <string name="login_phone_hint">密码只用来登录，不会保存。手机与电视之间的连接没有加密，请只在自己的网络中使用。</string>
+    <string name="login_phone_signing_in">正在用“%1$s”登录…</string>
+    <string name="login_phone_trusted">已信任该证书，请在手机上重新提交。</string>
+
     <!-- 失败原因 -->
     <string name="login_error_invalid_address">地址格式不正确，请输入类似 192.168.1.10:8096 的地址。</string>
     <string name="login_error_unreachable">无法连接此地址。请检查地址和端口，并确认服务器已启动且与电视处于同一网络。</string>

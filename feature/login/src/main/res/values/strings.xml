@@ -33,6 +33,14 @@
     <string name="login_quick_connect_unavailable">This server has Quick Connect turned off or doesn\'t support it. Sign in with your username and password.</string>
     <string name="login_quick_connect_retry">Retry</string>
 
+    <!-- Sign in with a phone -->
+    <string name="login_with_phone">Use your phone</string>
+    <string name="login_phone_title">Sign in with your phone</string>
+    <string name="login_phone_intro">Enter the server address, username and password on your phone, and the TV signs in for you.</string>
+    <string name="login_phone_hint">Your password is only used to sign in and isn\'t saved. The connection between your phone and the TV isn\'t encrypted, so only do this on your own network.</string>
+    <string name="login_phone_signing_in">Signing in as %1$s…</string>
+    <string name="login_phone_trusted">Certificate trusted. Submit the form on your phone again.</string>
+
     <!-- Errors -->
     <string name="login_error_invalid_address">That address doesn\'t look right. Enter something like 192.168.1.10:8096.</string>
     <string name="login_error_unreachable">Can\'t reach this address. Check the address and port, make sure the server is running and on the same network as the TV.</string>

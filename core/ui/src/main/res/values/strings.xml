@@ -59,4 +59,10 @@
     <string name="ui_dialogue_boost_medium">Medium</string>
     <string name="ui_dialogue_boost_high">High</string>
     <string name="ui_choice_paging">Press left or right to skip ahead</string>
+
+    <!-- Pages for phones and computers on the local network -->
+    <string name="ui_lan_starting">Getting ready…</string>
+    <string name="ui_lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>
+    <string name="ui_lan_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
+    <string name="ui_lan_open">Scan the code with a phone, or open this in a browser on the same network:</string>
 </resources>

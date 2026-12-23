@@ -58,4 +58,10 @@
     <string name="ui_dialogue_boost_medium">中</string>
     <string name="ui_dialogue_boost_high">高</string>
     <string name="ui_choice_paging">按左右鍵可快速翻頁</string>
+
+    <!-- 區域網路裡給手機和電腦用的網頁 -->
+    <string name="ui_lan_starting">正在準備…</string>
+    <string name="ui_lan_failed">無法開啟區域網路頁面：連接埠無法使用。請離開此頁面後重試。</string>
+    <string name="ui_lan_no_network">未連線區域網路。連線 Wi-Fi 或有線網路後，位址會顯示在此處。</string>
+    <string name="ui_lan_open">用手機掃描 QR Code，或在同一區域網路的裝置上用瀏覽器開啟：</string>
 </resources>

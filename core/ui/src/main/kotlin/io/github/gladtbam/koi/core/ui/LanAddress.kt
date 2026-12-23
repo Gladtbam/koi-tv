@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.feature.settings.lan
+package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -10,18 +10,14 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.data.lan.LanPageState
-import io.github.gladtbam.koi.core.ui.LanUrls
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
-import io.github.gladtbam.koi.feature.settings.R
 
 /**
- * 在手机或电脑上打开的地址，地址出来后下面是 [hint]。整块可以获得焦点，进页面时焦点放在这里，
+ * 在手机或电脑上打开的局域网地址，地址出来后下面是 [hint]。[urls] 为 null 时还在启动，为空时没连上局域网，
+ * [failed] 表示端口打不开。整块可以获得焦点，进页面时焦点放在这里，
  * 页面从顶上开始显示，不会滚到下面的按钮把地址挡住。
  */
 @Composable
-internal fun LanAddress(state: LanPageState, hint: String, modifier: Modifier = Modifier) {
-    val urls = (state as? LanPageState.Ready)?.urls.orEmpty()
+fun LanAddress(urls: List<String>?, failed: Boolean, hint: String, modifier: Modifier = Modifier) {
     ListItem(
         selected = false,
         onClick = {},
@@ -29,20 +25,22 @@ internal fun LanAddress(state: LanPageState, hint: String, modifier: Modifier = 
         headlineContent = {
             Column {
                 when {
-                    state == LanPageState.Starting -> Text(stringResource(R.string.lan_starting))
-                    state == LanPageState.Failed -> Text(stringResource(R.string.lan_failed))
-                    urls.isEmpty() -> Text(stringResource(R.string.lan_no_network))
+                    failed -> Text(stringResource(R.string.ui_lan_failed))
+                    urls == null -> Text(stringResource(R.string.ui_lan_starting))
+                    urls.isEmpty() -> Text(stringResource(R.string.ui_lan_no_network))
                     else -> {
-                        Text(stringResource(R.string.lan_open))
+                        Text(stringResource(R.string.ui_lan_open))
                         LanUrls(urls, Modifier.padding(vertical = 8.dp), MaterialTheme.typography.headlineSmall)
                     }
                 }
             }
         },
-        supportingContent = if (urls.isNotEmpty()) {
+        supportingContent = if (!failed && !urls.isNullOrEmpty()) {
             { Text(hint) }
         } else {
             null
         },
     )
 }
+
+private val ContentMaxWidth = 720.dp

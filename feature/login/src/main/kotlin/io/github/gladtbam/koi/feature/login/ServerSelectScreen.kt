@@ -48,6 +48,7 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 @Composable
 fun ServerSelectScreen(
     onServerConnected: (ServerInfo) -> Unit,
+    onPhoneLogin: (address: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSelectViewModel = hiltViewModel(),
 ) {
@@ -63,6 +64,7 @@ fun ServerSelectScreen(
         uiState = uiState,
         onConnect = viewModel::connect,
         onDiscoverAgain = viewModel::discover,
+        onPhoneLogin = onPhoneLogin,
         modifier = modifier,
     )
     uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
@@ -73,6 +75,7 @@ internal fun ServerSelectContent(
     uiState: ServerSelectUiState,
     onConnect: (String) -> Unit,
     onDiscoverAgain: () -> Unit,
+    onPhoneLogin: (address: String) -> Unit,
     modifier: Modifier = Modifier,
     address: TextFieldState = rememberTextFieldState(),
 ) {
@@ -158,11 +161,19 @@ internal fun ServerSelectContent(
                             .onFocusChanged { addressFocused = it.hasFocus },
                     )
                     // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
-                    Button(onClick = submit) {
-                        Text(
-                            text = stringResource(
-                                if (uiState.connecting) R.string.login_connecting else R.string.login_connect,
-                            ),
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = submit) {
+                            Text(
+                                text = stringResource(
+                                    if (uiState.connecting) R.string.login_connecting else R.string.login_connect,
+                                ),
+                            )
+                        }
+                        PhoneLoginButton(
+                            // 已经输入了地址，或者局域网里找到了服务器时，手机上先填好
+                            onClick = {
+                                onPhoneLogin(address.text.trim().toString().ifEmpty { uiState.discovered.firstOrNull()?.address.orEmpty() })
+                            },
                         )
                     }
                     uiState.error?.let { ErrorText(it) }
@@ -189,6 +200,13 @@ private fun DiscoveredServerList(
                 modifier = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier,
             )
         }
+    }
+}
+
+@Composable
+internal fun PhoneLoginButton(onClick: () -> Unit) {
+    Button(onClick = onClick) {
+        Text(text = stringResource(R.string.login_with_phone))
     }
 }
 
@@ -226,6 +244,7 @@ private fun ServerSelectPreview() {
             ),
             onConnect = {},
             onDiscoverAgain = {},
+            onPhoneLogin = {},
         )
     }
 }

@@ -200,10 +200,6 @@
     <string name="fonts_title">Subtitle fonts</string>
     <string name="fonts_intro">When a font an ASS subtitle asks for is neither in the video nor on this device, Koi looks here first, then picks a substitute by the rules below. Changes on this page take effect the next time playback starts.</string>
     <string name="fonts_upload">Import from a phone or computer</string>
-    <string name="lan_starting">Getting ready…</string>
-    <string name="lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>
-    <string name="lan_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
-    <string name="lan_open">Scan the code with a phone, or open this in a browser on the same network:</string>
     <string name="fonts_upload_formats">You can pick TTF, OTF and TTC fonts, or a fansub group\'s zip font pack, several at a time. Receiving stops when you leave this page.</string>
     <string name="fonts_import_done">Fonts just imported: %1$d.</string>
     <string name="fonts_import_rejected">Not imported (%1$d): %2$s</string>

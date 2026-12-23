@@ -53,6 +53,7 @@ import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
+import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
 import io.github.gladtbam.koi.feature.search.SearchScreen
@@ -85,6 +86,7 @@ import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.PersonKey
+import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
@@ -205,6 +207,12 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
+    /** 登录成功。添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置。 */
+    fun leaveLogin(account: String) {
+        if (currentRoot == HomeKey(account)) {
+            backStack.removeAll { it is ServerSelectKey || it is LoginKey || it is PhoneLoginKey }
+        }
+    }
     // 导航里的媒体库整个应用共用一份，不跟着页面走
     val navigationViewModel: NavigationViewModel = hiltViewModel()
     val libraries by navigationViewModel.libraries.collectAsStateWithLifecycle()
@@ -288,18 +296,20 @@ private fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                 AccountChooserScreen(onAddAccount = { backStack.add(ServerSelectKey) })
             }
             entry<ServerSelectKey> {
-                ServerSelectScreen(onServerConnected = { server -> backStack.add(LoginKey(server)) })
+                ServerSelectScreen(
+                    onServerConnected = { server -> backStack.add(LoginKey(server)) },
+                    onPhoneLogin = { address -> backStack.add(PhoneLoginKey(address)) },
+                )
             }
             entry<LoginKey> { key ->
                 LoginScreen(
                     server = key.server,
-                    onSignedIn = { account ->
-                        // 添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置
-                        if (currentRoot == HomeKey(account)) {
-                            backStack.removeAll { it is ServerSelectKey || it is LoginKey }
-                        }
-                    },
+                    onPhoneLogin = { backStack.add(PhoneLoginKey(key.server.baseUrl)) },
+                    onSignedIn = ::leaveLogin,
                 )
+            }
+            entry<PhoneLoginKey> { key ->
+                PhoneLoginScreen(address = key.address, onSignedIn = ::leaveLogin)
             }
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {

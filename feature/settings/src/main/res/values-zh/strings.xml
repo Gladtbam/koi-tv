@@ -193,10 +193,6 @@
     <string name="fonts_title">字幕字体</string>
     <string name="fonts_intro">ASS 字幕指定的字体在视频和本设备上都找不到时，Koi 先查找此处的字体，仍找不到时按替代规则替换。此页的更改在下次开始播放时生效。</string>
     <string name="fonts_upload">从手机或电脑导入</string>
-    <string name="lan_starting">正在准备…</string>
-    <string name="lan_failed">无法打开局域网页面：端口无法使用。请退出此页面后重试。</string>
-    <string name="lan_no_network">未连接局域网。连接 Wi-Fi 或有线网络后，地址会显示在此处。</string>
-    <string name="lan_open">用手机扫描二维码，或在同一局域网的设备上用浏览器打开：</string>
     <string name="fonts_upload_formats">支持 TTF、OTF、TTC 字体和字幕组的 zip 字体包，可一次选择多个。离开此页面后停止接收。</string>
     <string name="fonts_import_done">已导入 %1$d 个字体。</string>
     <string name="fonts_import_rejected">%1$d 个没有导入：%2$s</string>

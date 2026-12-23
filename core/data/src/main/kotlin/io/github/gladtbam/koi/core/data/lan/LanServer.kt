@@ -14,6 +14,7 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
+import java.net.URLDecoder
 import java.util.concurrent.Semaphore
 
 /**
@@ -182,6 +183,25 @@ abstract class LanServer internal constructor(private val name: String, private 
         }
     }
 
+    /**
+     * 读普通表单（没有文件）的各个字段；格式不对、太长时返回 null。里面可能有密码，出错时不写日志，
+     * 解码失败的异常信息里带着原文，也不往外抛。
+     */
+    internal fun receiveForm(request: Request, input: InputStream): Map<String, String>? {
+        val length = request.headers["content-length"]?.toLongOrNull()?.takeIf { it <= MAX_FORM_BYTES } ?: return null
+        val type = request.headers["content-type"].orEmpty().substringBefore(';').trim()
+        if (!type.equals("application/x-www-form-urlencoded", ignoreCase = true)) return null
+        val body = input.readBytes()
+        if (body.size < length) return null
+        return try {
+            String(body, Charsets.ISO_8859_1).split('&').filter { it.isNotEmpty() }.associate { field ->
+                URLDecoder.decode(field.substringBefore('='), "UTF-8") to URLDecoder.decode(field.substringAfter('=', ""), "UTF-8")
+            }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     internal class Request(val method: String, val path: String, val headers: Map<String, String>)
 
     /** 请求行和请求头；格式不对或太长时返回 null。 */
@@ -259,6 +279,7 @@ abstract class LanServer internal constructor(private val name: String, private 
         const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
         const val DISCARD_NANOS = 20_000_000_000L
         const val MAX_FIELD_BYTES = 64L * 1024
+        const val MAX_FORM_BYTES = 16L * 1024
 
         val STATUS_TEXT = mapOf(
             200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",

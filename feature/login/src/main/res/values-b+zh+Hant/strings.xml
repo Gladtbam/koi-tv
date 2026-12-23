@@ -33,6 +33,14 @@
     <string name="login_quick_connect_unavailable">此伺服器未開啟或不支援快速連線，請使用使用者名稱和密碼登入。</string>
     <string name="login_quick_connect_retry">重試</string>
 
+    <!-- 用手機登入 -->
+    <string name="login_with_phone">用手機登入</string>
+    <string name="login_phone_title">用手機登入</string>
+    <string name="login_phone_intro">在手機上輸入伺服器位址、使用者名稱和密碼，電視會直接登入。</string>
+    <string name="login_phone_hint">密碼只用來登入，不會儲存。手機與電視之間的連線沒有加密，請只在自己的網路中使用。</string>
+    <string name="login_phone_signing_in">正在用「%1$s」登入…</string>
+    <string name="login_phone_trusted">已信任該憑證，請在手機上重新提交。</string>
+
     <!-- 失敗原因 -->
     <string name="login_error_invalid_address">位址格式不正確，請輸入類似 192.168.1.10:8096 的位址。</string>
     <string name="login_error_unreachable">無法連線至此位址。請檢查位址和連接埠，並確認伺服器已啟動且與電視處於同一網路。</string>

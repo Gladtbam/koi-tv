@@ -50,6 +50,7 @@ import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
@@ -58,7 +59,6 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
-import io.github.gladtbam.koi.feature.settings.lan.LanAddress
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -146,7 +146,8 @@ private fun LazyListScope.uploadSection(upload: LanPageState, lastImport: FontIm
     item { SectionTitle(stringResource(R.string.fonts_upload)) }
     item {
         LanAddress(
-            state = upload,
+            urls = upload.addresses,
+            failed = upload == LanPageState.Failed,
             hint = stringResource(R.string.fonts_upload_formats),
             modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true),
         )

@@ -24,13 +24,13 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.Paragraph
-import io.github.gladtbam.koi.feature.settings.lan.LanAddress
 
 @Composable
 fun SettingsTransferScreen(modifier: Modifier = Modifier, viewModel: SettingsTransferViewModel = hiltViewModel()) {
@@ -62,7 +62,8 @@ internal fun SettingsTransferContent(
             Text(text = stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineMedium)
             Paragraph(stringResource(R.string.transfer_intro))
             LanAddress(
-                state = page,
+                urls = page.addresses,
+                failed = page == LanPageState.Failed,
                 hint = stringResource(R.string.transfer_hint),
                 modifier = Modifier.restorableFocus(focusMemory, key = "address", isDefault = true),
             )

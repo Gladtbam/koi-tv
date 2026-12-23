@@ -21,6 +21,9 @@ sealed interface LanPageState {
 
     /** 端口打不开。 */
     data object Failed : LanPageState
+
+    /** 要显示的地址，还没启动好时为 null。 */
+    val addresses: List<String>? get() = (this as? Ready)?.urls
 }
 
 /** 电视上的页面显示时开着 [server]（[start]），离开时关掉（[stop]），不在后台一直开着端口。 */

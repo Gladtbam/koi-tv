@@ -22,6 +22,10 @@ data object ServerSelectKey : NavKey
 @Serializable
 data class LoginKey(val server: ServerInfo) : NavKey
 
+/** 用手机登录。[address] 是手机表单里先填好的服务器地址，不知道时为空。 */
+@Serializable
+data class PhoneLoginKey(val address: String) : NavKey
+
 /**
  * 首页，也是登录后返回栈的起点。带上账号（会话的 key）：切换账号后是另一个键，
  * 旧账号的页面和它们的 ViewModel 会全部清掉，不会把上一个账号的内容带过来。

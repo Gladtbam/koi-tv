@@ -1,0 +1,81 @@
+package io.github.gladtbam.koi.feature.login
+
+import androidx.lifecycle.ViewModelStore
+import io.github.gladtbam.koi.core.data.login.PhoneLoginForm
+import io.github.gladtbam.koi.core.data.login.PhoneLoginResult
+import io.github.gladtbam.koi.core.data.login.PhoneLoginServer
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class PhoneLoginViewModelTest {
+
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val authenticator = FakeServerAuthenticator()
+    private val certificates = FakeCertificates()
+    private val sessions = FakeSessionRepository()
+    private val server = PhoneLoginServer(File("unused"))
+    private val viewModel = PhoneLoginViewModel("http://192.168.1.10:8096", server, authenticator, certificates, FakeAccountGate(sessions))
+
+    private val form = PhoneLoginForm("192.168.1.10", "小明", "secret")
+
+    @Test
+    fun `登录成功后保存会话，告诉手机登录到哪里`() = runTest {
+        assertEquals("http://192.168.1.10:8096", server.address)
+        val result = server.signIn?.invoke(form)
+        assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), result)
+        assertEquals(listOf("192.168.1.10"), authenticator.connectedAddresses)
+        assertEquals(testSession, sessions.activeSession.value)
+        assertEquals(testSession.key, viewModel.uiState.value.savedAccount)
+    }
+
+    @Test
+    fun `连不上服务器、密码不对时电视和手机都显示原因`() = runTest {
+        authenticator.connectResult = failure(ServerError.UNREACHABLE)
+        assertEquals(PhoneLoginResult.Failed(ServerError.UNREACHABLE), viewModel.signIn(form))
+        assertEquals(PhoneLoginUiState(error = ServerError.UNREACHABLE), viewModel.uiState.value)
+
+        authenticator.connectResult = ServerResult.Success(testServer)
+        authenticator.signInResult = failure(ServerError.INVALID_CREDENTIALS)
+        assertEquals(PhoneLoginResult.Failed(ServerError.INVALID_CREDENTIALS), viewModel.signIn(form))
+        assertEquals(PhoneLoginUiState(error = ServerError.INVALID_CREDENTIALS), viewModel.uiState.value)
+        assertNull(sessions.activeSession.value)
+    }
+
+    @Test
+    fun `证书通不过验证时在电视上问，信任后等手机重新提交`() = runTest {
+        val certificate = testCertificate("192.168.1.10:443")
+        authenticator.connectResult = failure(ServerError.SECURE_CONNECTION_FAILED)
+        authenticator.onConnect = { certificates.reject(certificate) }
+        val https = PhoneLoginForm("https://192.168.1.10", "小明", "secret")
+        assertEquals(PhoneLoginResult.AskingCertificate, viewModel.signIn(https))
+        assertEquals(certificate, viewModel.uiState.value.untrusted)
+        assertNull(viewModel.uiState.value.error)
+
+        viewModel.trustCertificate()
+        assertEquals(listOf(certificate), certificates.trusted)
+        assertTrue(viewModel.uiState.value.trusted)
+
+        authenticator.connectResult = ServerResult.Success(testServer)
+        authenticator.onConnect = {}
+        assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), viewModel.signIn(https))
+        assertFalse(viewModel.uiState.value.trusted)
+    }
+
+    @Test
+    fun `离开页面后不再登录`() = runTest {
+        ViewModelStore().apply { put("phone", viewModel) }.clear()
+        assertEquals(PhoneLoginResult.Closed, viewModel.signIn(form))
+        assertTrue(authenticator.connectedAddresses.isEmpty())
+        assertNull(sessions.activeSession.value)
+    }
+}

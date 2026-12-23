@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 @Composable
 fun LoginScreen(
     server: ServerInfo,
+    onPhoneLogin: () -> Unit,
     modifier: Modifier = Modifier,
     onSignedIn: (account: String) -> Unit = {},
     viewModel: LoginViewModel = hiltViewModel<LoginViewModel, LoginViewModel.Factory>(
@@ -60,6 +61,7 @@ fun LoginScreen(
         uiState = uiState,
         onSignIn = viewModel::signIn,
         onRetryQuickConnect = viewModel::startQuickConnect,
+        onPhoneLogin = onPhoneLogin,
         modifier = modifier,
     )
 }
@@ -70,6 +72,7 @@ internal fun LoginContent(
     uiState: LoginUiState,
     onSignIn: (username: String, password: String) -> Unit,
     onRetryQuickConnect: () -> Unit,
+    onPhoneLogin: () -> Unit,
     modifier: Modifier = Modifier,
     username: TextFieldState = rememberTextFieldState(),
     password: TextFieldState = rememberTextFieldState(),
@@ -128,12 +131,15 @@ internal fun LoginContent(
                         imeAction = ImeAction.Done,
                         onImeAction = submit,
                     )
-                    Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
-                        Text(
-                            text = stringResource(
-                                if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
-                            ),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = submit, modifier = Modifier.focusRequester(signInFocus)) {
+                            Text(
+                                text = stringResource(
+                                    if (uiState.signingIn) R.string.login_signing_in else R.string.login_sign_in,
+                                ),
+                            )
+                        }
+                        PhoneLoginButton(onClick = onPhoneLogin)
                     }
                     uiState.error?.let { ErrorText(it) }
                 }
@@ -196,6 +202,7 @@ private fun LoginPreview() {
             ),
             onSignIn = { _, _ -> },
             onRetryQuickConnect = {},
+            onPhoneLogin = {},
         )
     }
 }
