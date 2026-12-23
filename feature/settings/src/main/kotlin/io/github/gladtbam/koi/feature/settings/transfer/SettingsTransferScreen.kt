@@ -30,8 +30,8 @@ import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
+import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
-import io.github.gladtbam.koi.feature.settings.fonts.Paragraph
 
 @Composable
 fun SettingsTransferScreen(modifier: Modifier = Modifier, viewModel: SettingsTransferViewModel = hiltViewModel()) {

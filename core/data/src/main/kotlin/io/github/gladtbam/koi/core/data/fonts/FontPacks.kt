@@ -6,14 +6,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.DownloadCheck
 import io.github.gladtbam.koi.core.data.downloadVerified
+import io.github.gladtbam.koi.core.data.httpConnection
+import io.github.gladtbam.koi.core.data.openDownload
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontPack
 import java.io.File
-import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
@@ -81,7 +80,7 @@ class FontPacks internal constructor(
         FontDirs.packs(context),
         scope,
         Dispatchers.IO,
-        ::httpOpen,
+        { url -> httpConnection(url).openDownload() },
         ImportedFonts.allocatableBytes(context),
         { message, error -> Log.w(TAG, message, error) },
     )
@@ -170,28 +169,5 @@ class FontPacks internal constructor(
 
         /** 下载后至少还要留这么多空间，不把存储占满。 */
         const val RESERVE_BYTES = 50L * 1024 * 1024
-
-        private const val CONNECT_TIMEOUT_MS = 15_000
-        private const val READ_TIMEOUT_MS = 30_000
-
-        private fun httpOpen(url: String): InputStream {
-            val connection = URL(url).openConnection() as HttpURLConnection
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            val code = connection.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
-                connection.disconnect()
-                throw IOException("HTTP $code")
-            }
-            return object : FilterInputStream(connection.inputStream) {
-                override fun close() {
-                    try {
-                        super.close()
-                    } finally {
-                        connection.disconnect()
-                    }
-                }
-            }
-        }
     }
 }

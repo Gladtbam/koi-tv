@@ -1,13 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,24 +21,20 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SwitchListItem
-import io.github.gladtbam.koi.core.ui.announced
-import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
+import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
 /**
  * 设置里的“首页和侧栏”：按下首页的一行，从右侧选显示或不显示、上下移动；面板不收起，可以连续移动。
@@ -101,60 +90,38 @@ internal fun HomeLayoutContent(
         if (!fullyVisible || index == 0) listState.animateScrollToItem(index)
     }
 
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.home_layout_title))) {
-        // 标题和说明不跟着列表滚动
-        Column(
-            modifier = Modifier.padding(
-                start = KoiDimens.SafeAreaHorizontal,
-                end = KoiDimens.SafeAreaHorizontal,
-                top = KoiDimens.SafeAreaVertical,
-            ),
-        ) {
-            Text(text = stringResource(R.string.home_layout_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.home_layout_intro),
-                modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
-                    .padding(vertical = 4.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
-                    .fillMaxHeight()
-                    .focusMemoryContainer(focusMemory)
-                    .focusRestorer(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                when (state) {
-                    HomeLayoutUiState.Loading -> item(key = "loading") {
-                        Text(
-                            text = stringResource(R.string.home_layout_loading),
-                            modifier = Modifier.padding(top = 16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                    }
-                    HomeLayoutUiState.Failed -> item(key = "retry") {
-                        ActionListItem(
-                            onClick = onRetry,
-                            modifier = Modifier.restorableFocus(focusMemory, key = "retry", isDefault = true),
-                            headlineContent = { Text(stringResource(R.string.home_layout_failed)) },
-                            supportingContent = { Text(stringResource(R.string.home_layout_retry)) },
-                        )
-                    }
-                    is HomeLayoutUiState.Ready -> readyItems(
-                        state = state,
-                        focusMemory = focusMemory,
-                        onEdit = { editing = it },
-                        onLibraryShownChange = onLibraryShownChange,
-                        onReset = onReset,
-                        rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
-                    )
-                }
+    SettingsListPage(
+        title = stringResource(R.string.home_layout_title),
+        intro = stringResource(R.string.home_layout_intro),
+        focusMemory = focusMemory,
+        modifier = modifier,
+        listModifier = Modifier.focusRestorer(),
+        listState = listState,
+    ) {
+        when (state) {
+            HomeLayoutUiState.Loading -> item(key = "loading") {
+                Text(
+                    text = stringResource(R.string.home_layout_loading),
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
+            HomeLayoutUiState.Failed -> item(key = "retry") {
+                ActionListItem(
+                    onClick = onRetry,
+                    modifier = Modifier.restorableFocus(focusMemory, key = "retry", isDefault = true),
+                    headlineContent = { Text(stringResource(R.string.home_layout_failed)) },
+                    supportingContent = { Text(stringResource(R.string.home_layout_retry)) },
+                )
+            }
+            is HomeLayoutUiState.Ready -> readyItems(
+                state = state,
+                focusMemory = focusMemory,
+                onEdit = { editing = it },
+                onLibraryShownChange = onLibraryShownChange,
+                onReset = onReset,
+                rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
+            )
         }
     }
 

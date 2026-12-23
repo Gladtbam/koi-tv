@@ -15,12 +15,12 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.data.httpConnection
+import io.github.gladtbam.koi.core.data.openDownload
 import java.io.File
-import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 // GitHubUpdates 用到的 Android 和网络部分，单元测试里换成假的。
@@ -75,10 +75,7 @@ internal interface UpdateHttp {
     fun open(url: String): InputStream
 }
 
-/** 用系统自带的 HttpURLConnection：只是几个请求，不为它带上 OkHttp。会跟随 GitHub 下载地址的跳转。 */
 internal object GitHubHttp : UpdateHttp {
-    private const val CONNECT_TIMEOUT_MS = 15_000
-    private const val READ_TIMEOUT_MS = 30_000
 
     /** 接口返回的内容不会这么大，超过时当作出错，不全读进内存。 */
     private const val MAX_TEXT_BYTES = 2 * 1024 * 1024
@@ -97,28 +94,10 @@ internal object GitHubHttp : UpdateHttp {
         }
     }
 
-    override fun open(url: String): InputStream {
-        val connection = connect(url)
-        val code = connection.responseCode
-        if (code != HttpURLConnection.HTTP_OK) {
-            connection.disconnect()
-            throw IOException("HTTP $code")
-        }
-        return object : FilterInputStream(connection.inputStream) {
-            override fun close() {
-                try {
-                    super.close()
-                } finally {
-                    connection.disconnect()
-                }
-            }
-        }
-    }
+    override fun open(url: String): InputStream = connect(url).openDownload()
 
     private fun connect(url: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
+        httpConnection(url).apply {
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }

@@ -20,8 +20,8 @@ class PhoneLoginServerTest {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    private fun submit(body: String, type: String = "application/x-www-form-urlencoded", origin: String = "http://tv:8790") = request(
-        "POST /login HTTP/1.1\r\nHost: tv:8790\r\nOrigin: $origin\r\nAccept-Language: zh-CN\r\n" +
+    private fun submit(body: String, type: String = "application/x-www-form-urlencoded", origin: String = "http://192.168.1.20:8790") = request(
+        "POST /login HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nOrigin: $origin\r\nAccept-Language: zh-CN\r\n" +
             "Content-Type: $type\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body",
     )
 
@@ -35,7 +35,7 @@ class PhoneLoginServerTest {
     @Test
     fun `表单里先填好服务器地址`() {
         server.address = "http://192.168.1.10:8096/\"x"
-        val page = request("GET / HTTP/1.1\r\nHost: tv\r\nAccept-Language: zh-CN\r\n\r\n")
+        val page = request("GET / HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n\r\n")
         assertTrue(page.startsWith("HTTP/1.1 200"))
         assertTrue(page.contains("value=\"http://192.168.1.10:8096/&quot;x\""))
         assertTrue(page.contains("没有加密"))

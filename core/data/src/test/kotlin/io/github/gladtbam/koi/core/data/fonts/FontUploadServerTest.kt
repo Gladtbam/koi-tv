@@ -25,7 +25,7 @@ class FontUploadServerTest {
     }
 
     private fun get(path: String, acceptLanguage: String? = null) = request(
-        ("GET $path HTTP/1.1\r\nHost: tv\r\n" + (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n").toByteArray(),
+        ("GET $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\n" + (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n").toByteArray(),
     )
 
     private fun post(
@@ -44,7 +44,7 @@ class FontUploadServerTest {
             }
             write("--$boundary--\r\n".toByteArray())
         }.toByteArray()
-        val head = "POST $path HTTP/1.1\r\nHost: tv\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
+        val head = "POST $path HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nContent-Type: multipart/form-data; boundary=$boundary\r\n" +
             "Content-Length: ${body.size}\r\n" + (if (expectContinue) "Expect: 100-continue\r\n" else "") +
             (acceptLanguage?.let { "Accept-Language: $it\r\n" } ?: "") + "\r\n"
         return request(head.toByteArray() + body)
@@ -116,8 +116,23 @@ class FontUploadServerTest {
     }
 
     @Test
+    fun `用域名打开时不理，只认 IP 地址`() {
+        fun open(host: String) = request("GET / HTTP/1.1\r\nHost: $host\r\n\r\n".toByteArray())
+        assertTrue(open("evil.example.com:8790").startsWith("HTTP/1.1 403"))
+        assertTrue(open("192.168.1.20.evil.example.com").startsWith("HTTP/1.1 403"))
+        assertTrue(open("192.168.1.20").startsWith("HTTP/1.1 200"))
+        assertTrue(open("[fe80::1]:8790").startsWith("HTTP/1.1 200"))
+        // 来源和域名对得上也不行
+        val post = request(
+            ("POST /upload HTTP/1.1\r\nHost: evil.example.com:8790\r\nOrigin: http://evil.example.com:8790\r\n" +
+                "Content-Length: 2\r\n\r\nhi").toByteArray(),
+        )
+        assertTrue(post.startsWith("HTTP/1.1 403"))
+    }
+
+    @Test
     fun `没收完就回应时把剩下的读掉`() {
-        val head = "POST /nowhere HTTP/1.1\r\nHost: tv\r\nContent-Length: 5\r\n\r\n"
+        val head = "POST /nowhere HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nContent-Length: 5\r\n\r\n"
         val input = ByteArrayInputStream((head + "hello" + "next").toByteArray())
         val out = ByteArrayOutputStream()
         server.handle(input, out)

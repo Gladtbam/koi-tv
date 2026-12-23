@@ -29,13 +29,13 @@ class SubtitlePlacementTest {
 
     @Test
     fun `nothing moves without a second subtitle`() {
-        assertTrue(SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.ABOVE).isZero)
+        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.ABOVE))
     }
 
     @Test
     fun `avoid keeps the second subtitle where it is when they do not overlap`() {
         val secondary = SubtitleLayout(bottom = line(0.6f, 0.66f))
-        assertTrue(SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.AVOID).isZero)
+        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(primary, secondary, SecondarySubtitlePosition.AVOID))
     }
 
     @Test
@@ -101,13 +101,13 @@ class SubtitlePlacementTest {
     fun `second subtitle alone stays where it is`() {
         val secondary = SubtitleLayout(bottom = line(0.86f, 0.93f))
         for (position in listOf(SecondarySubtitlePosition.AVOID, SecondarySubtitlePosition.ABOVE, SecondarySubtitlePosition.BELOW)) {
-            assertTrue(position.name, SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, position).isZero)
+            assertEquals(position.name, SubtitleShifts.ZERO, SubtitlePlacement.shifts(SubtitleLayout.EMPTY, secondary, position))
         }
     }
 
     @Test
     fun `without a limit nothing moves for one subtitle`() {
-        assertTrue(SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID).isZero)
+        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(primary, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID))
     }
 
     @Test
@@ -128,7 +128,7 @@ class SubtitlePlacementTest {
     @Test
     fun `dialogue already above the controls does not move`() {
         val high = SubtitleLayout(bottom = line(0.6f, 0.7f))
-        assertTrue(SubtitlePlacement.shifts(high, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f).isZero)
+        assertEquals(SubtitleShifts.ZERO, SubtitlePlacement.shifts(high, SubtitleLayout.EMPTY, SecondarySubtitlePosition.AVOID, bottomLimit = 0.8f))
     }
 
     @Test

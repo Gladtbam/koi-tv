@@ -55,8 +55,6 @@ data class SubtitleShifts(
     val secondaryTop: Float = 0f,
     val secondaryBottom: Float = 0f,
 ) {
-    val isZero: Boolean get() = primaryTop == 0f && primaryBottom == 0f && secondaryTop == 0f && secondaryBottom == 0f
-
     companion object {
         val ZERO = SubtitleShifts()
     }

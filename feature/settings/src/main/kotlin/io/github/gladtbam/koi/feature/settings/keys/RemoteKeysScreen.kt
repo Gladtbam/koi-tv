@@ -6,12 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -34,23 +29,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
-import io.github.gladtbam.koi.core.ui.announced
-import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
 /**
  * 设置里的遥控器按键：列出各个键在播放页做什么，按下一行先选“按一下”或“长按”，再从右侧选操作。
@@ -101,66 +92,44 @@ internal fun RemoteKeysContent(
         }
     }
 
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.remote_keys_title))) {
-        // 标题和说明不跟着列表滚动
-        Column(
-            modifier = Modifier.padding(
-                start = KoiDimens.SafeAreaHorizontal,
-                end = KoiDimens.SafeAreaHorizontal,
-                top = KoiDimens.SafeAreaVertical,
-            ),
-        ) {
-            Text(text = stringResource(R.string.remote_keys_title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                text = stringResource(R.string.remote_keys_intro),
-                modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
-                    .padding(vertical = 4.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    SettingsListPage(
+        title = stringResource(R.string.remote_keys_title),
+        intro = stringResource(R.string.remote_keys_intro),
+        focusMemory = focusMemory,
+        modifier = modifier,
+        listModifier = Modifier.focusRestorer(),
+    ) {
+        item(key = "add") {
+            ActionListItem(
+                onClick = { capturing = true },
+                modifier = Modifier.restorableFocus(focusMemory, key = "add", isDefault = true),
+                headlineContent = { Text(stringResource(R.string.remote_keys_add)) },
+                supportingContent = { Text(stringResource(R.string.remote_keys_add_detail)) },
             )
-            LazyColumn(
+        }
+        items(rows, key = { it.keys.joinToString() }) { row ->
+            val key = "key/" + row.keys.joinToString()
+            val longPress = row.longPress?.takeIf { it != RemoteAction.NONE }
+            ActionListItem(
+                onClick = { open(row.keys) },
+                modifier = Modifier.restorableFocus(focusMemory, key = key),
+                headlineContent = { Text(keyRowName(row.keys)) },
+                supportingContent = longPress?.let {
+                    { Text(stringResource(R.string.remote_keys_long_press_value, actionText(it, seekSeconds))) }
+                },
+                trailingContent = { Text(actionText(row.action, seekSeconds)) },
+            )
+        }
+        item(key = "reset") {
+            ActionListItem(
+                // 一直可以按：按下后变成不可用的话，焦点会跳走
+                onClick = onReset,
                 modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
-                    .fillMaxHeight()
-                    .focusMemoryContainer(focusMemory)
-                    .focusRestorer(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(key = "add") {
-                    ActionListItem(
-                        onClick = { capturing = true },
-                        modifier = Modifier.restorableFocus(focusMemory, key = "add", isDefault = true),
-                        headlineContent = { Text(stringResource(R.string.remote_keys_add)) },
-                        supportingContent = { Text(stringResource(R.string.remote_keys_add_detail)) },
-                    )
-                }
-                items(rows, key = { it.keys.joinToString() }) { row ->
-                    val key = "key/" + row.keys.joinToString()
-                    val longPress = row.longPress?.takeIf { it != RemoteAction.NONE }
-                    ActionListItem(
-                        onClick = { open(row.keys) },
-                        modifier = Modifier.restorableFocus(focusMemory, key = key),
-                        headlineContent = { Text(keyRowName(row.keys)) },
-                        supportingContent = longPress?.let {
-                            { Text(stringResource(R.string.remote_keys_long_press_value, actionText(it, seekSeconds))) }
-                        },
-                        trailingContent = { Text(actionText(row.action, seekSeconds)) },
-                    )
-                }
-                item(key = "reset") {
-                    ActionListItem(
-                        // 一直可以按：按下后变成不可用的话，焦点会跳走
-                        onClick = onReset,
-                        modifier = Modifier
-                            .padding(top = 16.dp)
-                            .restorableFocus(focusMemory, key = "reset"),
-                        headlineContent = { Text(stringResource(R.string.remote_keys_reset)) },
-                        supportingContent = { Text(stringResource(R.string.remote_keys_reset_detail)) },
-                    )
-                }
-            }
+                    .padding(top = 16.dp)
+                    .restorableFocus(focusMemory, key = "reset"),
+                headlineContent = { Text(stringResource(R.string.remote_keys_reset)) },
+                supportingContent = { Text(stringResource(R.string.remote_keys_reset_detail)) },
+            )
         }
     }
 

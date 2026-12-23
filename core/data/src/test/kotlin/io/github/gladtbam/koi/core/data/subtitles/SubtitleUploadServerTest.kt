@@ -31,14 +31,14 @@ class SubtitleUploadServerTest {
         return out.toString(Charsets.UTF_8.name())
     }
 
-    private fun get() = request("GET / HTTP/1.1\r\nHost: tv\r\nAccept-Language: zh-CN\r\n\r\n".toByteArray())
+    private fun get() = request("GET / HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n\r\n".toByteArray())
 
     private fun upload(vararg files: Pair<String, String>): String {
         val body = files.joinToString("") { (name, text) ->
             "--b\r\nContent-Disposition: form-data; name=\"subtitles\"; filename=\"$name\"\r\n\r\n$text\r\n"
         } + "--b--\r\n"
         val bytes = body.toByteArray()
-        val head = "POST /upload HTTP/1.1\r\nHost: tv\r\nAccept-Language: zh-CN\r\n" +
+        val head = "POST /upload HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n" +
             "Content-Type: multipart/form-data; boundary=b\r\nContent-Length: ${bytes.size}\r\n\r\n"
         return request(head.toByteArray() + bytes)
     }

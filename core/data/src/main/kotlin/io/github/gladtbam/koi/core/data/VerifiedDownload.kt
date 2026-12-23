@@ -1,12 +1,15 @@
 package io.github.gladtbam.koi.core.data
 
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** [downloadVerified] 的结果。 */
 internal enum class DownloadCheck {
@@ -69,3 +72,28 @@ internal suspend fun downloadVerified(
 
 private const val BUFFER_BYTES = 64 * 1024
 private const val DEFAULT_PROGRESS_STEP_BYTES = 256 * 1024L
+
+/** 用系统自带的 HttpURLConnection：只是下载字体包和检查更新的几个请求，不为它们带上 OkHttp。会跟随跳转。 */
+internal fun httpConnection(url: String): HttpURLConnection =
+    (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 15_000
+        readTimeout = 30_000
+    }
+
+/** 打开要下载的文件，关掉流时一起断开连接；不是 200 时抛 [IOException]。 */
+internal fun HttpURLConnection.openDownload(): InputStream {
+    val code = responseCode
+    if (code != HttpURLConnection.HTTP_OK) {
+        disconnect()
+        throw IOException("HTTP $code")
+    }
+    return object : FilterInputStream(inputStream) {
+        override fun close() {
+            try {
+                super.close()
+            } finally {
+                disconnect()
+            }
+        }
+    }
+}

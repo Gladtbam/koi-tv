@@ -108,9 +108,15 @@ abstract class LanServer internal constructor(private val name: String, private 
     /** 处理一个请求，测试也用它。 */
     internal fun handle(input: InputStream, output: OutputStream) {
         val request = readRequest(input) ?: return respond(output, 400, "text/plain", "bad request".toByteArray())
+        // 电视上显示的都是 IP 地址。用域名打开的不理：别的网站可以把自己的域名指到这个地址，
+        // 用户的浏览器就把它当成同一个网站，能读到页面内容，也能提交
+        val host = request.headers["host"]
+        if (host != null && !isIpHost(host)) {
+            return respond(output, 403, "text/plain", "Open the IP address shown on the TV.".toByteArray())
+        }
         // 只收这个网页自己的表单：别的网站也能让用户的浏览器往这里提交
         val origin = request.headers["origin"]
-        if (request.method == "POST" && origin != null && origin.substringAfter("://") != request.headers["host"]) {
+        if (request.method == "POST" && origin != null && origin.substringAfter("://") != host) {
             return respond(output, 403, "text/plain", "forbidden".toByteArray())
         }
         val lang = PageLanguage.fromAcceptLanguage(request.headers["accept-language"])
@@ -285,6 +291,11 @@ abstract class LanServer internal constructor(private val name: String, private 
             200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 411 to "Length Required",
             413 to "Payload Too Large", 503 to "Service Unavailable",
         )
+
+        /** IPv4，或者方括号里的 IPv6；后面可以有端口。 */
+        val IP_HOST = Regex("""(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:.]+])(:\d+)?""")
+
+        fun isIpHost(host: String): Boolean = IP_HOST.matches(host)
 
         /** 局域网的 IPv4 地址（10.x、172.16–31.x、192.168.x）。 */
         fun lanAddresses(): List<String> =

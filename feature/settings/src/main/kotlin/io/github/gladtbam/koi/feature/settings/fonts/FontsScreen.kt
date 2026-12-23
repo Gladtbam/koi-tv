@@ -59,6 +59,7 @@ import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
+import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import java.text.DateFormat
@@ -346,18 +347,6 @@ private fun ServerNotes(status: FallbackFontStatus) {
         }
     }
     notes.forEach { Paragraph(it) }
-}
-
-@Composable
-internal fun Paragraph(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier
-            .widthIn(max = ContentMaxWidth)
-            .padding(vertical = 4.dp),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** 字体名和样式，比如“方正兰亭黑 Regular”；字体集写上一共几个字形。 */
