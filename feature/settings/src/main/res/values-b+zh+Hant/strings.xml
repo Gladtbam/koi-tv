@@ -196,7 +196,7 @@
     <string name="lan_starting">正在準備…</string>
     <string name="lan_failed">無法開啟區域網路頁面：連接埠無法使用。請離開此頁面後重試。</string>
     <string name="lan_no_network">未連線區域網路。連線 Wi-Fi 或有線網路後，位址會顯示在此處。</string>
-    <string name="lan_open">在同一區域網路的手機或電腦上，用瀏覽器開啟：</string>
+    <string name="lan_open">用手機掃描 QR Code，或在同一區域網路的裝置上用瀏覽器開啟：</string>
     <string name="fonts_upload_formats">支援 TTF、OTF、TTC 字型和字幕組的 zip 字型包，可一次選擇多個。離開此頁面後停止接收。</string>
     <string name="fonts_import_done">已匯入 %1$d 個字型。</string>
     <string name="fonts_import_rejected">%1$d 個沒有匯入：%2$s</string>

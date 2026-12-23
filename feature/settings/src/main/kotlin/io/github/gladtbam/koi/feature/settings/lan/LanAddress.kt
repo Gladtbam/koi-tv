@@ -11,6 +11,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 
@@ -33,13 +34,7 @@ internal fun LanAddress(state: LanPageState, hint: String, modifier: Modifier = 
                     urls.isEmpty() -> Text(stringResource(R.string.lan_no_network))
                     else -> {
                         Text(stringResource(R.string.lan_open))
-                        urls.forEach { url ->
-                            Text(
-                                text = url,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                        }
+                        LanUrls(urls, Modifier.padding(vertical = 8.dp), MaterialTheme.typography.headlineSmall)
                     }
                 }
             }

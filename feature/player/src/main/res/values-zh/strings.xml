@@ -246,7 +246,7 @@
     <string name="player_subtitle_page_starting">正在启动…</string>
     <string name="player_subtitle_page_failed">无法打开上传页面</string>
     <string name="player_subtitle_page_no_network">未连接局域网</string>
-    <string name="player_subtitle_page_open">在同一网络的设备上打开：</string>
+    <string name="player_subtitle_page_open">扫描二维码，或在同一网络的设备上打开：</string>
     <string name="player_subtitle_search_online">搜索在线字幕</string>
     <string name="player_subtitle_search_online_detail">由服务器从字幕网站下载</string>
     <string name="player_subtitle_search_title">在线字幕</string>

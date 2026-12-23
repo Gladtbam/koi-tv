@@ -250,7 +250,7 @@
     <string name="player_subtitle_page_starting">Starting…</string>
     <string name="player_subtitle_page_failed">Couldn\'t open the upload page</string>
     <string name="player_subtitle_page_no_network">Not connected to a local network</string>
-    <string name="player_subtitle_page_open">Open this address on the same network:</string>
+    <string name="player_subtitle_page_open">Scan the code with a phone, or open this in a browser on the same network:</string>
     <string name="player_subtitle_search_online">Search online subtitles</string>
     <string name="player_subtitle_search_online_detail">The server downloads them from subtitle sites</string>
     <string name="player_subtitle_search_title">Online subtitles</string>

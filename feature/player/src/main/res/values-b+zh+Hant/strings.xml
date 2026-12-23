@@ -246,7 +246,7 @@
     <string name="player_subtitle_page_starting">正在啟動…</string>
     <string name="player_subtitle_page_failed">無法開啟上傳頁面</string>
     <string name="player_subtitle_page_no_network">未連線區域網路</string>
-    <string name="player_subtitle_page_open">在同一網路的裝置上開啟：</string>
+    <string name="player_subtitle_page_open">掃描 QR Code，或在同一網路的裝置上開啟：</string>
     <string name="player_subtitle_search_online">搜尋線上字幕</string>
     <string name="player_subtitle_search_online_detail">由伺服器從字幕網站下載</string>
     <string name="player_subtitle_search_title">線上字幕</string>

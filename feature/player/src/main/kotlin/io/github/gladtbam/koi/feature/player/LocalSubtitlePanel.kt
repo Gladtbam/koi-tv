@@ -25,6 +25,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.ui.LanUrls
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -101,7 +102,7 @@ private fun Address(page: LanPageState) {
             urls.isEmpty() -> Text(stringResource(R.string.player_subtitle_page_no_network), style = style)
             else -> {
                 Text(stringResource(R.string.player_subtitle_page_open), style = style)
-                urls.forEach { Text(it, style = large, modifier = Modifier.padding(vertical = 4.dp)) }
+                LanUrls(urls, Modifier.padding(vertical = 4.dp), large)
             }
         }
     }
