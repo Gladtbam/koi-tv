@@ -42,7 +42,7 @@ class StoppedReportsTest {
 
     @Test
     fun `报告成功后不留在电视上`() = runTest {
-        reports().report(xiaoming, stopped("ep1", 60_000))
+        reports().report(xiaoming, stopped("ep1", 60_000), STOPPED_AT)
         assertEquals(listOf("token-1 ep1 60000"), service.sent)
         assertTrue(store.stops.isEmpty())
     }
@@ -53,7 +53,7 @@ class StoppedReportsTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { events.userDataChanged.collect { changed += it } }
         val reports = started()
         service.stop = { ServerResult.Failure(ServerError.UNREACHABLE) }
-        reports.report(xiaoming, stopped("ep1", 60_000))
+        reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT)
         runCurrent()
         assertEquals(listOf("ep1"), store.stops.map { it.itemId })
 
@@ -101,9 +101,21 @@ class StoppedReportsTest {
     }
 
     @Test
-    fun `条目已经删了、账号已经退出的不再补报`() = runTest {
-        sessions.value = listOf(xiaoming)
-        store.updateData { StoredStops(listOf(stored(xiaoming, "gone", 60_000), stored(xiaohong, "ep9", 90_000))) }
+    fun `断网停住很久才退出时，按停住的时刻比较`() = runTest {
+        val reports = started()
+        service.stop = { ServerResult.Failure(ServerError.UNREACHABLE) }
+        // 一小时前断网停在这里，中间在手机上看到了后面
+        reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT - 3_600_000)
+        service.played = { ServerResult.Success(Instant.ofEpochMilli(STOPPED_AT - 1_800_000)) }
+        service.sent.clear()
+        advanceTimeBy(DefaultStoppedReports.FIRST_RETRY_MS + 1)
+        assertTrue(service.sent.isEmpty())
+        assertTrue(store.stops.isEmpty())
+    }
+
+    @Test
+    fun `条目已经删了的不再补报`() = runTest {
+        store.updateData { StoredStops(listOf(stored(xiaoming, "gone", 60_000))) }
         service.played = { ServerResult.Failure(ServerError.ITEM_NOT_FOUND) }
         started()
         runCurrent()
@@ -112,11 +124,53 @@ class StoppedReportsTest {
     }
 
     @Test
+    fun `登录失效的账号先留着，重新登录后补报，太久的不要`() = runTest {
+        sessions.value = listOf(xiaoming)
+        val old = stored(xiaohong, "ep8", 30_000).copy(movedAtMillis = STOPPED_AT - DefaultStoppedReports.KEEP_MS - 1)
+        store.updateData { StoredStops(listOf(old, stored(xiaohong, "ep9", 90_000))) }
+        started()
+        advanceTimeBy(DefaultStoppedReports.MAX_RETRY_MS)
+        assertTrue(service.sent.isEmpty())
+        assertEquals(listOf("ep9"), store.stops.map { it.itemId })
+
+        sessions.value = listOf(xiaoming, xiaohong.copy(accessToken = "token-3"))
+        runCurrent()
+        assertEquals(listOf("token-3 ep9 90000"), service.sent)
+        assertTrue(store.stops.isEmpty())
+    }
+
+    @Test
+    fun `服务器不认的令牌不再拿去试，没报成时不让页面刷新`() = runTest {
+        val changed = mutableListOf<String>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { events.userDataChanged.collect { changed += it } }
+        store.updateData { StoredStops(listOf(stored(xiaohong, "ep1", 60_000), stored(xiaohong, "ep2", 60_000), stored(xiaoming, "ep9", 90_000))) }
+        service.played = { ServerResult.Failure(if (it == "ep9") ServerError.UNREACHABLE else ServerError.SESSION_EXPIRED) }
+        started()
+        advanceTimeBy(DefaultStoppedReports.FIRST_RETRY_MS + 1)
+        assertEquals(listOf("ep1", "ep9", "ep9"), service.asked)
+        assertTrue(changed.isEmpty())
+        assertEquals(3, store.stops.size)
+    }
+
+    @Test
+    fun `在 Koi 里标记过的不再补报，标记整季和整部剧也算`() = runTest {
+        service.stop = { ServerResult.Failure(ServerError.UNREACHABLE) }
+        val reports = reports()
+        for (id in listOf("ep1", "ep2", "ep3")) reports.report(xiaoming, stopped(id, 60_000), STOPPED_AT, setOf("season-$id", "series-1"))
+        reports.report(xiaohong, stopped("ep1", 60_000), STOPPED_AT, setOf("series-1"))
+        reports.forget(xiaoming, "ep1")
+        reports.forget(xiaoming, "season-ep2")
+        assertEquals(listOf("ep3", "ep1"), store.stops.map { it.itemId })
+        reports.forget(xiaoming, "series-1")
+        assertEquals(listOf(xiaohong.key), store.stops.map { it.accountKey })
+    }
+
+    @Test
     fun `正在报告的不重复报`() = runTest {
         val reports = started()
         val answer = CompletableDeferred<ServerResult<Unit>>()
         service.stop = { answer.await() }
-        backgroundScope.launch { reports.report(xiaoming, stopped("ep1", 60_000)) }
+        backgroundScope.launch { reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT) }
         advanceTimeBy(DefaultStoppedReports.MAX_RETRY_MS)
         assertEquals(1, service.sent.size)
         assertEquals(1, store.stops.size)
@@ -129,9 +183,9 @@ class StoppedReportsTest {
     fun `同一部片只留最近一次的，退出账号时删掉`() = runTest {
         service.stop = { ServerResult.Failure(ServerError.UNREACHABLE) }
         val reports = reports()
-        reports.report(xiaoming, stopped("ep1", 60_000))
-        reports.report(xiaohong, stopped("ep1", 70_000))
-        reports.report(xiaoming, stopped("ep1", 80_000))
+        reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT)
+        reports.report(xiaohong, stopped("ep1", 70_000), STOPPED_AT)
+        reports.report(xiaoming, stopped("ep1", 80_000), STOPPED_AT)
         assertEquals(listOf(70_000L, 80_000L), store.stops.map { it.positionMillis })
         reports.clear(xiaoming.key)
         assertEquals(listOf(70_000L), store.stops.map { it.positionMillis })
@@ -140,7 +194,7 @@ class StoppedReportsTest {
     @Test
     fun `存不下时照常报告`() = runTest {
         store.full = true
-        reports().report(xiaoming, stopped("ep1", 60_000))
+        reports().report(xiaoming, stopped("ep1", 60_000), STOPPED_AT)
         assertEquals(1, service.sent.size)
     }
 

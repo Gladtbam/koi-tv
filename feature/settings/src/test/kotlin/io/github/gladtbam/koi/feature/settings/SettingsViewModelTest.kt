@@ -2,15 +2,11 @@ package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.LanguagePreference
-import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
-import io.github.gladtbam.koi.core.model.PlaybackReport
-import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,22 +20,11 @@ class SettingsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val authenticator = FakeServerAuthenticator()
-
     private val playbackSettings = FakePlaybackSettingsRepository()
-    private val searchHistory = FakeSearchHistoryRepository()
-    private val stoppedReports = object : StoppedReports {
-        val cleared = mutableListOf<String>()
-        override fun start(scope: CoroutineScope) = error("用不到")
-        override suspend fun report(session: Session, report: PlaybackReport) = error("用不到")
-        override suspend fun clear(accountKey: String) {
-            cleared += accountKey
-        }
-    }
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, authenticator, playbackSettings, searchHistory, stoppedReports, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
+        SettingsViewModel(repository, gate, playbackSettings, { repository.remove(it.key) }, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
@@ -147,36 +132,14 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `退出当前账号后改用最近登录的另一个账号`() {
-        val repository = FakeSessionRepository(listOf(xiaoming, xiaohong, xiaogang), active = xiaohong)
-        searchHistory.accounts.value = mapOf(xiaohong.key to listOf("冰海"), xiaoming.key to listOf("虫师"))
-        viewModel(repository).signOut()
-        assertEquals(listOf(xiaohong.key), authenticator.loggedOut)
-        assertEquals(setOf(xiaoming.key), searchHistory.accounts.value.keys)
-        assertEquals(listOf(xiaohong.key), stoppedReports.cleared)
-        assertEquals(listOf(xiaoming.key, xiaogang.key), repository.savedKeys)
-        assertEquals(xiaogang.key, repository.activeKey)
-    }
-
-    @Test
-    fun `退出唯一的账号后回到未登录`() {
-        val repository = FakeSessionRepository(listOf(xiaoming), active = xiaoming)
-        val viewModel = viewModel(repository)
-        viewModel.signOut()
-        assertNull(repository.activeKey)
-        assertTrue(repository.savedKeys.isEmpty())
-        assertTrue(viewModel.uiState.value.signingOut)
-    }
-
-    @Test
-    fun `正在退出时不能切换账号`() {
+    fun `退出的是当前账号，正在退出时不能切换账号`() {
         val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
         val viewModel = viewModel(repository)
         viewModel.signOut()
-        viewModel.switchTo(xiaohong.key)
-        // 退出后已经改用小明，退出过程中再选小红不会生效
-        assertEquals(xiaoming.key, repository.activeKey)
-        assertFalse(repository.savedKeys.contains(xiaohong.key))
+        assertEquals(listOf(xiaoming.key), repository.savedKeys)
+        assertTrue(viewModel.uiState.value.signingOut)
+        viewModel.switchTo(xiaoming.key)
+        assertNull(repository.activeKey)
     }
 
     @Test

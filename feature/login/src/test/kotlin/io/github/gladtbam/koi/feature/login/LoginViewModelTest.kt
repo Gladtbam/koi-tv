@@ -26,7 +26,24 @@ class LoginViewModelTest {
     private val authenticator = FakeServerAuthenticator()
     private val sessions = FakeSessionRepository()
 
-    private fun viewModel() = LoginViewModel(testServer, authenticator, FakeAccountGate(sessions))
+    private val gate = FakeAccountGate(sessions)
+
+    private fun viewModel() = LoginViewModel(testServer, authenticator, gate)
+
+    @Test
+    fun `存储空间满了时说明原因，可以再登录`() = runTest {
+        gate.full = true
+        authenticator.quickConnectStates = flow { emit(QuickConnectState.Authorized(testSession)) }
+        val viewModel = viewModel()
+        assertEquals(QuickConnectUi.Failed(ServerError.NOT_SAVED), viewModel.uiState.value.quickConnect)
+        viewModel.signIn("小明", "密码")
+        assertEquals(ServerError.NOT_SAVED, viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.signingIn)
+
+        gate.full = false
+        viewModel.signIn("小明", "密码")
+        assertEquals(testSession.key, viewModel.uiState.value.savedAccount)
+    }
 
     @Test
     fun `服务器没开快速连接时提示改用密码`() = runTest {

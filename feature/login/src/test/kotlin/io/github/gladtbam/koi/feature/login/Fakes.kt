@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -104,7 +105,13 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
     override val settings: Flow<AccountLockSettings> = lock
     override val state: Flow<AccountGateState> get() = error("测试里用不到")
 
-    override suspend fun signIn(session: Session) = sessions.setActive(session)
+    /** 电视的存储空间满了。 */
+    var full = false
+
+    override suspend fun signIn(session: Session) {
+        if (full) throw IOException("没有空间")
+        sessions.setActive(session)
+    }
 
     override suspend fun enter(key: String, pin: String?): Boolean {
         if (pins[key] != null && pins[key] != pin) return false

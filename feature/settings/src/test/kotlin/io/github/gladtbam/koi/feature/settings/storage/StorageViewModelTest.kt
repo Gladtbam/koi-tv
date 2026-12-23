@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings.storage
 
 import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,9 @@ class StorageViewModelTest {
         var sizes = mapOf(StorageKind.IMAGES to 100L, StorageKind.IMPORTED_FONTS to 40L, StorageKind.SUBTITLES to 0L)
         val cleared = mutableListOf<StorageKind>()
 
+        /** 存储空间满了，清单改不了。 */
+        var full = false
+
         /** 清除要等它完成。 */
         var gate = CompletableDeferred(Unit)
 
@@ -24,6 +28,7 @@ class StorageViewModelTest {
         override suspend fun clear(kind: StorageKind) {
             cleared += kind
             gate.await()
+            if (full) throw IOException("没有空间")
             sizes = sizes + (kind to 0L)
         }
     }
@@ -44,6 +49,15 @@ class StorageViewModelTest {
         assertNull(viewModel.uiState.value.clearing)
         assertEquals(60L, viewModel.uiState.value.usage?.totalBytes)
         assertEquals(0L, viewModel.uiState.value.usage?.clearable?.get(StorageKind.IMAGES))
+    }
+
+    @Test
+    fun `没清掉时照样列着，可以再清`() {
+        val viewModel = StorageViewModel(storage)
+        storage.full = true
+        viewModel.clear(StorageKind.IMPORTED_FONTS)
+        assertNull(viewModel.uiState.value.clearing)
+        assertEquals(40L, viewModel.uiState.value.usage?.clearable?.get(StorageKind.IMPORTED_FONTS))
     }
 
     @Test

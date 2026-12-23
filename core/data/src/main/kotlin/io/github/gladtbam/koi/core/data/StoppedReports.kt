@@ -26,8 +26,16 @@ interface StoppedReports {
     /** 应用启动时调用。Koi 开着时，有没报成的就隔一会儿试一次。 */
     fun start(scope: CoroutineScope)
 
-    /** 报告播放结束，服务器同时会停掉这次播放的转码。 */
-    suspend fun report(session: Session, report: PlaybackReport)
+    /**
+     * 报告播放结束，服务器同时会停掉这次播放的转码。
+     *
+     * [movedAtMillis] 是播放位置最后一次变化的时刻，按电视的时钟；断网停住、暂停很久再退出时，比退出的时刻早得多。
+     * [parentIds] 是单集所属的季和剧集。
+     */
+    suspend fun report(session: Session, report: PlaybackReport, movedAtMillis: Long, parentIds: Set<String> = emptySet())
+
+    /** 在 Koi 里标记了 [itemId]（影片、一集、一季或整部剧）看没看过，或者移出了“继续观看”：之前没报成的不再补报，免得盖掉。 */
+    suspend fun forget(session: Session, itemId: String)
 
     /** 退出账号 [accountKey] 时删掉它没报成的。 */
     suspend fun clear(accountKey: String)
@@ -37,6 +45,8 @@ interface StoppedReports {
  * 每次都先存、报告成功再删：断网时一次请求要等很久才失败，这期间 Koi 可能已经被关掉。
  * 补报前先看服务器上这一条最后是什么时候播放的，比存下来的晚（在别的设备上接着看了）就不报，免得盖掉新的进度。
  * 电视时钟不准时可能判断错，最多是少补一次或者盖掉别处几分钟内的进度。
+ *
+ * 登录失效的账号先留着，重新登录后再补报；[KEEP_MS] 以后就不要了。
  *
  * 播放中的进度报告失败不用管，下一次会带上新的位置。
  */
@@ -53,10 +63,14 @@ internal class DefaultStoppedReports(
     /** 正在报告的，不用补。 */
     private val reporting = MutableStateFlow(emptySet<StoredStop>())
 
+    /** 服务器已经不认的令牌，不再拿去试。 */
+    private val rejectedTokens = mutableSetOf<String>()
+
     override fun start(scope: CoroutineScope) {
         scope.launch {
-            combine(readySession.whileVisible, store.data, reporting) { session, stored, busy ->
-                session != null && stored.stops.any { it !in busy }
+            dropOld()
+            combine(readySession.whileVisible, store.data, reporting, sessions.sessions) { session, stored, busy, accounts ->
+                session != null && (stored.stops - busy).any { stop -> accounts.any { it.key == stop.accountKey } }
             }.distinctUntilChanged().collectLatest { waiting ->
                 var pause = FIRST_RETRY_MS
                 while (waiting) {
@@ -68,63 +82,95 @@ internal class DefaultStoppedReports(
         }
     }
 
-    override suspend fun report(session: Session, report: PlaybackReport) {
+    override suspend fun report(session: Session, report: PlaybackReport, movedAtMillis: Long, parentIds: Set<String>) {
         val stop = StoredStop(
             accountKey = session.key,
             itemId = report.itemId,
             mediaSourceId = report.mediaSourceId,
             playSessionId = report.playSessionId,
             positionMillis = report.positionMillis,
-            stoppedAtMillis = nowMillis(),
+            movedAtMillis = movedAtMillis,
+            parentIds = parentIds,
         )
         reporting.update { it + stop }
         try {
             change { it.with(stop) }
-            send(session, stop, report)
+            val result = playbackService.reportStopped(session, report)
+            // 没报成时也通知：播放中报告过进度，页面上的可能已经旧了
+            playbackEvents.onUserDataChanged(stop.itemId)
+            settle(stop, result)
         } finally {
             reporting.update { it - stop }
         }
     }
 
-    override suspend fun clear(accountKey: String) =
-        change { stored -> StoredStops(stored.stops.filterNot { it.accountKey == accountKey }) }
+    override suspend fun forget(session: Session, itemId: String) = drop {
+        it.accountKey == session.key && (it.itemId == itemId || itemId in it.parentIds)
+    }
+
+    override suspend fun clear(accountKey: String) = drop { it.accountKey == accountKey }
+
+    private suspend fun dropOld() {
+        val oldest = nowMillis() - KEEP_MS
+        drop { it.movedAtMillis < oldest }
+    }
 
     private suspend fun catchUp() {
+        dropOld()
         val waiting = store.data.first().stops - reporting.value
         for ((key, stops) in waiting.groupBy { it.accountKey }) {
-            if (sessions.sessions.first().none { it.key == key }) {
-                clear(key)
-                continue
-            }
+            val token = sessions.sessions.first().firstOrNull { it.key == key }?.accessToken
+            if (token == null || token in rejectedTokens) continue
             // 有几个地址时先选一个。电视换了网络时，地址上可能是别的设备，确认过才把令牌发过去
             addresses.prepare(key)
             val session = sessions.sessions.first().firstOrNull { it.key == key } ?: continue
             if (!addresses.confirm(session.server)) continue
-            for (stop in stops) catchUp(session, stop)
+            catchUp(session, stops)
         }
     }
 
-    private suspend fun catchUp(session: Session, stop: StoredStop) {
-        when (val last = playbackService.lastPlayed(session, stop.itemId)) {
-            is ServerResult.Failure -> if (last.error in HOPELESS) remove(stop)
-            is ServerResult.Success -> if ((last.value?.toEpochMilli() ?: 0) > stop.stoppedAtMillis) {
-                log("服务器上有更新的观看进度，不补报")
-                remove(stop)
-            } else {
-                log("补报断网时没报成的观看进度")
-                send(session, stop, stop.toReport())
+    private suspend fun catchUp(session: Session, stops: List<StoredStop>) {
+        for (stop in stops) {
+            when (catchUp(session, stop)) {
+                ServerError.SESSION_EXPIRED -> {
+                    rejectedTokens += session.accessToken
+                    return
+                }
+                // 又断网了，剩下的也不用试
+                ServerError.UNREACHABLE -> return
+                else -> Unit
             }
         }
     }
 
-    private suspend fun send(session: Session, stop: StoredStop, report: PlaybackReport) {
-        val result = playbackService.reportStopped(session, report)
-        // 先通知再删：删掉最后一条后，补报的循环就停了，后面的代码不一定会执行
-        playbackEvents.onUserDataChanged(stop.itemId)
-        if (result is ServerResult.Success || (result as ServerResult.Failure).error in HOPELESS) remove(stop)
+    /** 返回没成功的原因。 */
+    private suspend fun catchUp(session: Session, stop: StoredStop): ServerError? {
+        val result = when (val last = playbackService.lastPlayed(session, stop.itemId)) {
+            is ServerResult.Failure -> last
+            is ServerResult.Success -> if ((last.value?.toEpochMilli() ?: 0) > stop.movedAtMillis) {
+                log("服务器上有更新的观看进度，不补报")
+                ServerResult.Success(Unit)
+            } else {
+                log("补报断网时没报成的观看进度")
+                playbackService.reportStopped(session, stop.toReport()).also {
+                    // 先通知再删：删掉最后一条后，补报的循环就停了，后面的代码不一定会执行
+                    if (it is ServerResult.Success) playbackEvents.onUserDataChanged(stop.itemId)
+                }
+            }
+        }
+        settle(stop, result)
+        return (result as? ServerResult.Failure)?.error
     }
 
-    private suspend fun remove(stop: StoredStop) = change { StoredStops(it.stops - stop) }
+    /** 报成了，或者再试也没用时删掉。 */
+    private suspend fun settle(stop: StoredStop, result: ServerResult<*>) {
+        if (result is ServerResult.Success || (result as ServerResult.Failure).error in HOPELESS) drop { it == stop }
+    }
+
+    private suspend fun drop(unwanted: (StoredStop) -> Boolean) {
+        if (store.data.first().stops.none(unwanted)) return
+        change { stored -> StoredStops(stored.stops.filterNot(unwanted)) }
+    }
 
     /** 存储空间满了之类写不进去时，照常报告，只是这次没有兜底。 */
     private suspend fun change(transform: (StoredStops) -> StoredStops) {
@@ -140,12 +186,15 @@ internal class DefaultStoppedReports(
         const val FIRST_RETRY_MS = 15_000L
         const val MAX_RETRY_MS = 5 * 60_000L
 
+        /** 一直没报成的最多留 30 天。 */
+        const val KEEP_MS = 30 * 24 * 60 * 60_000L
+
         /** 再试也没用的错误：条目已经从服务器上删了，或者账号看不到它了。 */
         private val HOPELESS = setOf(ServerError.ITEM_NOT_FOUND, ServerError.NOT_ALLOWED)
     }
 }
 
-/** 一次播放结束时的位置。[stoppedAtMillis] 是退出播放的时刻，按电视的时钟。 */
+/** 一次播放结束时的位置。[movedAtMillis] 是位置最后一次变化的时刻，按电视的时钟。 */
 @Serializable
 internal data class StoredStop(
     /** [Session.key]。 */
@@ -154,7 +203,9 @@ internal data class StoredStop(
     val mediaSourceId: String,
     val playSessionId: String,
     val positionMillis: Long,
-    val stoppedAtMillis: Long,
+    val movedAtMillis: Long,
+    /** 单集所属的季和剧集。 */
+    val parentIds: Set<String> = emptySet(),
 ) {
     fun toReport() = PlaybackReport(
         itemId = itemId,

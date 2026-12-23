@@ -4,6 +4,7 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.model.AccountInfo
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -129,6 +130,7 @@ internal class RoutingServerAuthenticator @Inject constructor(
 @Singleton
 internal class RoutingMediaLibraryService @Inject constructor(
     private val services: Map<String, @JvmSuppressWildcards MediaLibraryService>,
+    private val stoppedReports: StoppedReports,
 ) : MediaLibraryService {
 
     private fun of(session: Session) = services.of(session.server.type)
@@ -153,10 +155,10 @@ internal class RoutingMediaLibraryService @Inject constructor(
         of(session).setFavorite(session, itemId, favorite)
 
     override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
-        of(session).setPlayed(session, itemId, played)
+        of(session).setPlayed(session, itemId, played).also { if (it is ServerResult.Success) stoppedReports.forget(session, itemId) }
 
     override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> =
-        of(session).removeFromResume(session, itemId)
+        of(session).removeFromResume(session, itemId).also { if (it is ServerResult.Success) stoppedReports.forget(session, itemId) }
 
     override suspend fun browse(
         session: Session,

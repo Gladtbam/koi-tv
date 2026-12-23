@@ -160,6 +160,31 @@ class ServerAddressesTest {
     }
 
     @Test
+    fun `选好以后断了网，别处发现都用不了后也会接着试`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        val addresses = addresses(repository)
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        addresses.checks.first { addresses.isChecked(repository.activeSession.first()!!.server) }
+
+        // 断网，补报进度时重新选地址
+        delay(60_000)
+        network.answers.clear()
+        addresses.prepare(xiaoming.key)
+        assertFalse(addresses.isChecked(repository.activeSession.first()!!.server))
+        assertEquals(setOf("server-1"), addresses.unusable.value)
+
+        // 网络恢复
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        addresses.checks.first { addresses.isChecked(repository.activeSession.first()!!.server) }
+        assertEquals(emptySet<String>(), addresses.unusable.value)
+    }
+
+    @Test
     fun `添加连得上的地址，同一台服务器上的账号都有`() = runTest {
         val repository = repository().apply {
             setActive(xiaoming)

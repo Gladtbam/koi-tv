@@ -434,6 +434,7 @@ class PlayerViewModel @AssistedInject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             updateReady { it.copy(isPlaying = isPlaying) }
+            if (!isPlaying) movedAtMillis = System.currentTimeMillis()
             if (started) report(PlaybackService::reportProgress)
         }
 
@@ -444,7 +445,10 @@ class PlayerViewModel @AssistedInject constructor(
         ) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK && started) report(PlaybackService::reportProgress)
             // 暂停时自己挑了位置，继续时就从那里开始
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) pausedAtMillis = null
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                pausedAtMillis = null
+                movedAtMillis = System.currentTimeMillis()
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
@@ -452,6 +456,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 什么时候暂停的（开机后的毫秒数）；没暂停，或者暂停后自己跳转过时为 null。 */
     private var pausedAtMillis: Long? = null
+
+    /** 停着的时候，播放位置是什么时候停在这里的（电视的时钟）；断网停住也算。 */
+    private var movedAtMillis: Long? = null
 
     /** 跳过片尾后马上换集或者退出：位置还在片尾前面，但这一集算看完了。 */
     private var skippedToEnd = false
@@ -2097,6 +2104,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
     private fun dispose(playback: KoiPlayback) {
+        if (playback.player.isPlaying) movedAtMillis = System.currentTimeMillis()
         playback.player.removeListener(listener)
         mediaSession?.player = null
         recordMissingFonts(playback)
@@ -2110,6 +2118,7 @@ class PlayerViewModel @AssistedInject constructor(
         val player = playback.player
         // 播完、跳过片尾时报告片长，服务器据此标记为已看
         val finished = player.playbackState == Player.STATE_ENDED || skippedToEnd
+        if (skippedToEnd) movedAtMillis = System.currentTimeMillis()
         skippedToEnd = false
         val position = if (finished && player.duration != C.TIME_UNSET) {
             player.duration
@@ -2117,15 +2126,18 @@ class PlayerViewModel @AssistedInject constructor(
             player.currentPosition
         }
         val report = currentReport(position, isPaused = true)
+        val parentIds = readyForCurrentItem()?.item?.let { setOfNotNull(it.seasonId, it.seriesId) }.orEmpty()
         dispose(playback)
         _playback.value = null
+        val movedAt = movedAtMillis ?: System.currentTimeMillis()
+        movedAtMillis = null
 
         val session = session
         val wasStarted = started
         started = false
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch { stoppedReports.report(session, report) }
+            applicationScope.launch { stoppedReports.report(session, report, movedAt, parentIds) }
         } else if (session != null && isServerStream) {
             // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
             val playSessionId = playSessionId

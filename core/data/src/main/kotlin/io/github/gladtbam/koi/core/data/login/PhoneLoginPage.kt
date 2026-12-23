@@ -120,6 +120,11 @@ internal object PhoneLoginPage {
             "伺服器版本過舊，請升級後重試。Emby 需要 4.8 或更高版本。",
         )
         ServerError.INVALID_CREDENTIALS -> lang.pick("Wrong username or password.", "用户名或密码错误。", "使用者名稱或密碼錯誤。")
+        ServerError.NOT_SAVED -> lang.pick(
+            "The TV couldn't save the sign-in. Check its storage space and try again.",
+            "电视保存登录信息失败，请检查电视的存储空间后重试。",
+            "電視儲存登入資訊失敗，請檢查電視的儲存空間後重試。",
+        )
         else -> lang.pick("Something went wrong. Try again later.", "发生未知错误，请稍后重试。", "發生未知錯誤，請稍後重試。")
     }
 

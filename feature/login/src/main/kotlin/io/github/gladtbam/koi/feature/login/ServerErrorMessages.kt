@@ -13,6 +13,7 @@ internal fun ServerError.messageRes(): Int = when (this) {
     ServerError.INVALID_CREDENTIALS -> R.string.login_error_invalid_credentials
     ServerError.QUICK_CONNECT_DISABLED -> R.string.login_error_quick_connect_disabled
     ServerError.SESSION_EXPIRED -> R.string.login_error_session_expired
+    ServerError.NOT_SAVED -> R.string.login_error_not_saved
     // 登录页不会读条目、不会转码、不会上传日志、不会搜字幕，不会遇到
     ServerError.ITEM_NOT_FOUND,
     ServerError.TRANSCODE_NOT_ALLOWED,

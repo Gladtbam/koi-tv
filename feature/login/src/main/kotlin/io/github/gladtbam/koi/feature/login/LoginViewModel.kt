@@ -76,7 +76,9 @@ class LoginViewModel @AssistedInject constructor(
                 when (state) {
                     is QuickConnectState.WaitingForApproval ->
                         _uiState.update { it.copy(quickConnect = QuickConnectUi.Code(state.code)) }
-                    is QuickConnectState.Authorized -> complete(state.session)
+                    is QuickConnectState.Authorized -> complete(state.session)?.let { error ->
+                        _uiState.update { it.copy(quickConnect = QuickConnectUi.Failed(error)) }
+                    }
                     is QuickConnectState.Failed -> _uiState.update {
                         it.copy(
                             quickConnect = if (state.error == ServerError.QUICK_CONNECT_DISABLED) {
@@ -97,19 +99,27 @@ class LoginViewModel @AssistedInject constructor(
         signInJob = viewModelScope.launch {
             _uiState.update { it.copy(signingIn = true, error = null) }
             when (val result = authenticator.authenticateByName(server, name, password)) {
-                is ServerResult.Success -> complete(result.value)
+                is ServerResult.Success -> complete(result.value)?.let { error ->
+                    _uiState.update { it.copy(signingIn = false, error = error) }
+                }
                 is ServerResult.Failure -> _uiState.update { it.copy(signingIn = false, error = result.error) }
             }
         }
     }
 
-    private suspend fun complete(session: Session) {
-        if (_uiState.value.signedIn) return
+    /** 存下会话；没存下时返回原因。 */
+    private suspend fun complete(session: Session): ServerError? {
+        if (_uiState.value.signedIn) return null
         _uiState.update { it.copy(signedIn = true) }
-        gate.signIn(session)
+        val saved = gate.trySignIn(session)
+        if (saved is ServerResult.Failure) {
+            _uiState.update { it.copy(signedIn = false) }
+            return saved.error
+        }
         _uiState.update { it.copy(savedAccount = session.key) }
         // 另一种方式不用再等了；如果是当前协程自己，保存已经完成，取消没有影响
         quickConnectJob?.cancel()
         signInJob?.cancel()
+        return null
     }
 }

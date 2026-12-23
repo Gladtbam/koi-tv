@@ -1,0 +1,70 @@
+package io.github.gladtbam.koi.core.data
+
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SignOutTest {
+
+    private val server = ServerInfo("server-1", "家里的服务器", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096")
+    private val xiaoming = Session(server, userId = "user-1", userName = "小明", accessToken = "token-1")
+    private val xiaohong = Session(server, userId = "user-2", userName = "小红", accessToken = "token-2")
+    private val xiaogang = Session(server, userId = "user-3", userName = "小刚", accessToken = "token-3")
+
+    private val calls = mutableListOf<String>()
+    private val saved = MutableStateFlow(listOf(xiaoming, xiaohong, xiaogang))
+
+    private val signOut = DefaultSignOut(
+        sessions = object : SessionRepository by unused() {
+            override val sessions: Flow<List<Session>> = saved
+        },
+        gate = object : AccountGate by unused() {
+            override suspend fun leave(key: String, next: String?) {
+                calls += "leave $key next $next"
+            }
+        },
+        authenticator = object : ServerAuthenticator by unused() {
+            override suspend fun logout(session: Session) {
+                calls += "logout ${session.accessToken}"
+            }
+        },
+        searchHistory = object : SearchHistoryRepository by unused() {
+            override suspend fun clear(accountKey: String) {
+                calls += "clear searches $accountKey"
+            }
+        },
+        stoppedReports = object : StoppedReports by unused() {
+            override suspend fun clear(accountKey: String) {
+                calls += "clear stops $accountKey"
+            }
+        },
+    )
+
+    @Test
+    fun `退出后不留下搜索记录和没报成的进度，改用最近登录的另一个账号`() = runTest {
+        signOut(xiaohong)
+        val key = xiaohong.key
+        assertEquals(listOf("logout token-2", "clear searches $key", "clear stops $key", "leave $key next ${xiaogang.key}"), calls)
+    }
+
+    @Test
+    fun `退出唯一的账号后没有可换的`() = runTest {
+        saved.value = listOf(xiaoming)
+        signOut(xiaoming)
+        assertEquals("leave ${xiaoming.key} next null", calls.last())
+    }
+
+    private companion object {
+        /** 其余方法在这些测试里都用不到，调到了就报错。 */
+        inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+            error("测试里用不到：${method.name}")
+        } as T
+    }
+}

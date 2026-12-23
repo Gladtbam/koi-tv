@@ -104,6 +104,9 @@ enum class ServerError {
     /** 账号没有这项权限，服务器拒绝了（HTTP 403），比如没有“允许管理字幕”时搜索在线字幕。 */
     NOT_ALLOWED,
 
+    /** 服务器没问题，是电视上存不下，多半是存储空间满了。 */
+    NOT_SAVED,
+
     UNKNOWN,
 }
 

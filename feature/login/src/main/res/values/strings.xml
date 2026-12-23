@@ -50,5 +50,6 @@
     <string name="login_error_invalid_credentials">Wrong username or password.</string>
     <string name="login_error_quick_connect_disabled">This server has Quick Connect turned off or doesn\'t support it.</string>
     <string name="login_error_session_expired">Your session expired. Sign in again.</string>
+    <string name="login_error_not_saved">Couldn\'t save the sign-in. Check the storage space on the TV and try again.</string>
     <string name="login_error_unknown">Something went wrong. Try again later.</string>
 </resources>

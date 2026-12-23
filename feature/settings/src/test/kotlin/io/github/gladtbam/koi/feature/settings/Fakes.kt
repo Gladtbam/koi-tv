@@ -9,7 +9,6 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.RemoteAction
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
-import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.certificates.certificateAt
@@ -17,18 +16,13 @@ import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
-import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.DialogueBoost
-import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PosterSize
-import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
-import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerInfo
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -39,7 +33,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestDispatcher
@@ -187,22 +180,6 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
     }
 }
 
-class FakeServerAuthenticator : ServerAuthenticator {
-    val loggedOut = mutableListOf<String>()
-
-    override fun discoverLocalServers(): Flow<DiscoveredServer> = emptyFlow()
-    override suspend fun connect(address: String): ServerResult<ServerInfo> = error("测试里用不到")
-    override suspend fun checkAddress(server: ServerInfo, address: String): AddressCheck = error("测试里用不到")
-
-    override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) =
-        error("测试里用不到")
-    override suspend fun isQuickConnectEnabled(server: ServerInfo) = false
-    override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = emptyFlow()
-    override suspend fun logout(session: Session) {
-        loggedOut += session.key
-    }
-}
-
 /** 记下调用，状态由测试直接改。 */
 class FakeAppUpdates(
     override val available: Boolean = true,
@@ -297,21 +274,6 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
     }
 
     override fun setForeground(visible: Boolean) = Unit
-}
-
-/** 按账号记下搜过的词，最近的在前。 */
-class FakeSearchHistoryRepository : SearchHistoryRepository {
-    val accounts = MutableStateFlow(emptyMap<String, List<String>>())
-
-    override fun history(accountKey: String): Flow<List<String>> = accounts.map { it[accountKey].orEmpty() }
-
-    override suspend fun record(accountKey: String, query: String) {
-        accounts.value += accountKey to (listOf(query) + (accounts.value[accountKey].orEmpty() - query))
-    }
-
-    override suspend fun clear(accountKey: String) {
-        accounts.value -= accountKey
-    }
 }
 
 /** 测试用的证书记录：[reject] 相当于连的时候没通过验证，[trusted] 是信任过的。 */

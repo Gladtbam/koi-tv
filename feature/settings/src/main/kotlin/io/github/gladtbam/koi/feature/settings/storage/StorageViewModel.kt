@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.settings.storage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,11 @@ class StorageViewModel @Inject constructor(private val storage: KoiStorage) : Vi
         if (state.clearing != null || (state.usage?.clearable?.get(kind) ?: 0) == 0L) return
         _uiState.update { it.copy(clearing = kind) }
         viewModelScope.launch {
-            storage.clear(kind)
+            try {
+                storage.clear(kind)
+            } catch (_: IOException) {
+                // 存储空间满时连清单都改不了；下面重新算，没清掉的照样列着
+            }
             _uiState.value = StorageUiState(storage.usage())
         }
     }

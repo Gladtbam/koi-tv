@@ -10,12 +10,12 @@ import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -105,7 +105,7 @@ enum class CardStyle {
 class HomeViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
-    private val authenticator: ServerAuthenticator,
+    private val signOut: SignOut,
     playbackEvents: PlaybackEvents,
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
@@ -164,10 +164,7 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(loggingOut = true) }
         loadJob?.cancel()
         viewModelScope.launch {
-            // 先通知服务器再删本地会话：会话一删，这个页面马上关闭，协程也随之取消
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            authenticator.logout(session)
-            sessionRepository.expire(session.key)
+            signOut(sessionRepository.activeSession.first() ?: return@launch)
         }
     }
 

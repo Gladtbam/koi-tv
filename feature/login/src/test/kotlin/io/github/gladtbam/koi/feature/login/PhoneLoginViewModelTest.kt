@@ -24,7 +24,8 @@ class PhoneLoginViewModelTest {
     private val certificates = FakeCertificates()
     private val sessions = FakeSessionRepository()
     private val server = PhoneLoginServer(File("unused"))
-    private val viewModel = PhoneLoginViewModel("http://192.168.1.10:8096", server, authenticator, certificates, FakeAccountGate(sessions))
+    private val gate = FakeAccountGate(sessions)
+    private val viewModel = PhoneLoginViewModel("http://192.168.1.10:8096", server, authenticator, certificates, gate)
 
     private val form = PhoneLoginForm("192.168.1.10", "小明", "secret")
 
@@ -49,6 +50,15 @@ class PhoneLoginViewModelTest {
         assertEquals(PhoneLoginResult.Failed(ServerError.INVALID_CREDENTIALS), viewModel.signIn(form))
         assertEquals(PhoneLoginUiState(error = ServerError.INVALID_CREDENTIALS), viewModel.uiState.value)
         assertNull(sessions.activeSession.value)
+    }
+
+    @Test
+    fun `存储空间满了时说明原因，可以再登录`() = runTest {
+        gate.full = true
+        assertEquals(PhoneLoginResult.Failed(ServerError.NOT_SAVED), viewModel.signIn(form))
+        assertEquals(PhoneLoginUiState(error = ServerError.NOT_SAVED), viewModel.uiState.value)
+        gate.full = false
+        assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), viewModel.signIn(form))
     }
 
     @Test

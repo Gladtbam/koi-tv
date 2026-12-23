@@ -167,8 +167,13 @@ internal class DefaultServerAddresses(
             combine(sessions.activeSession.map { it?.key }.distinctUntilChanged(), visible) { key, visible -> key.takeIf { visible } }
                 .collectLatest { key ->
                     if (key == null) return@collectLatest
-                    // 电视刚唤醒时网络可能还没连上：一个都连不上就隔一会儿再试，用户按“重试”时地址已经选好了
-                    while (!select(key)) delay(RETRY_INTERVAL)
+                    while (true) {
+                        // 电视刚唤醒时网络可能还没连上：一个都连不上就隔一会儿再试，用户按“重试”时地址已经选好了
+                        while (!select(key)) delay(RETRY_INTERVAL)
+                        // 选好以后断了网，页面或者补报进度重新选的时候才会发现都用不了，这时也要接着试
+                        unusable.first { unusable -> sessions.sessions.first().any { it.key == key && it.server.id in unusable } }
+                        delay(RETRY_INTERVAL)
+                    }
                 }
         }
     }
@@ -210,7 +215,10 @@ internal class DefaultServerAddresses(
     /** 选好了、不用选时返回 true，几个地址都用不了时返回 false。 */
     private suspend fun select(key: String, force: Boolean = false): Boolean = mutex.withLock {
         val server = sessions.sessions.first().firstOrNull { it.key == key }?.server ?: return true
-        if (server.addresses.size < 2) return true
+        if (server.addresses.size < 2) {
+            _unusable.update { it - server.id }
+            return true
+        }
         if (!force) {
             checked.value[server.id]?.let { if (elapsedMillis() - it.at < RECENT_MILLIS) return true }
             // 启动时后台和首页会一前一后来选，前一次刚等到超时，后一次不用再等一遍

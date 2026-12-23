@@ -113,14 +113,16 @@ class PhoneLoginViewModel @AssistedInject constructor(
             is ServerResult.Failure -> PhoneLoginResult.Failed(signedIn.error)
             is ServerResult.Success -> {
                 val session = signedIn.value
-                val success = PhoneLoginResult.SignedIn(session.userName, server.name)
                 // 会话一存好应用就切到首页，这个 ViewModel 随之清除：存的过程不能取消，存好马上告诉手机
                 withContext(NonCancellable) {
-                    gate.signIn(session)
-                    onSaved(success)
-                    _uiState.update { it.copy(savedAccount = session.key) }
+                    when (val saved = gate.trySignIn(session)) {
+                        is ServerResult.Failure -> PhoneLoginResult.Failed(saved.error)
+                        is ServerResult.Success -> PhoneLoginResult.SignedIn(session.userName, server.name).also { success ->
+                            onSaved(success)
+                            _uiState.update { it.copy(savedAccount = session.key) }
+                        }
+                    }
                 }
-                success
             }
         }
     }

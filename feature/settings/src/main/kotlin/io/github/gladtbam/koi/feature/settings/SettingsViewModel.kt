@@ -8,9 +8,8 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
-import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.data.StoppedReports
+import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -21,7 +20,6 @@ import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
-import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -106,10 +104,8 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val gate: AccountGate,
-    private val authenticator: ServerAuthenticator,
     private val playbackSettings: PlaybackSettingsRepository,
-    private val searchHistory: SearchHistoryRepository,
-    private val stoppedReports: StoppedReports,
+    private val signOutAccount: SignOut,
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
@@ -307,22 +303,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { gate.setAskOnStart(enabled) }
     }
 
-    /**
-     * 退出当前账号：先让服务器作废令牌，再删掉本地会话。
-     * 还有别的账号时改用最近登录的那个（有 PIN 时先回到选账号），没有就回到登录流程。
-     */
+    /** 退出当前账号。 */
     fun signOut() {
         if (signingOut.value) return
         signingOut.value = true
         viewModelScope.launch {
-            val current = sessionRepository.activeSession.first() ?: return@launch
-            // 服务器连不上也照样退出，logout 自己有超时
-            authenticator.logout(current)
-            val next = sessionRepository.sessions.first().lastOrNull { it.key != current.key }
-            // 不留下搜过什么；进度和收藏在服务器上，其他按账号记的设置重新登录后还能用
-            searchHistory.clear(current.key)
-            stoppedReports.clear(current.key)
-            gate.leave(current.key, next = next?.key)
+            signOutAccount(sessionRepository.activeSession.first() ?: return@launch)
         }
     }
 }

@@ -54,6 +54,9 @@ internal object DataModule {
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate
 
     @Provides
+    internal fun signOut(signOut: DefaultSignOut): SignOut = signOut
+
+    @Provides
     internal fun otherAccounts(accounts: DefaultOtherAccounts): OtherAccounts = accounts
 
     @Provides

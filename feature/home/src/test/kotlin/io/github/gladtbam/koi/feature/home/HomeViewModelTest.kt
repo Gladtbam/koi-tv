@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +32,7 @@ class HomeViewModelTest {
 
     private val service = FakeMediaLibraryService()
     private val sessions = FakeSessionRepository()
-    private val authenticator = FakeServerAuthenticator()
+    private val signedOut = mutableListOf<Session>()
 
     private val playbackEvents = PlaybackEvents()
 
@@ -39,7 +40,7 @@ class HomeViewModelTest {
 
     private val homeLayouts = FakeHomeLayoutRepository()
 
-    private fun viewModel() = HomeViewModel(sessions, service, authenticator, playbackEvents, mediaLibraries, homeLayouts, HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)))
+    private fun viewModel() = HomeViewModel(sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts, HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)))
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows
@@ -235,11 +236,11 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `退出登录时通知服务器并删掉本地会话`() = runTest {
+    fun `退出登录只做一次`() = runTest {
         val viewModel = viewModel()
         viewModel.logout()
-        assertEquals(listOf(testSession), authenticator.loggedOut)
-        assertNull(sessions.activeSession.value)
+        viewModel.logout()
+        assertEquals(listOf(testSession), signedOut)
         assertTrue(viewModel.uiState.value.loggingOut)
     }
 
