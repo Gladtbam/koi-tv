@@ -91,7 +91,7 @@
     <string name="settings_pause_info">Show title and overview when paused</string>
     <string name="settings_pause_info_detail">Appears after 10 seconds. Press any key to close it</string>
     <string name="settings_night_mode">Night mode</string>
-    <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn’t affect Dolby or DTS audio sent straight to a receiver; use the receiver’s own night mode for those</string>
+    <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn\'t affect Dolby or DTS audio sent straight to a receiver; use the receiver\'s own night mode for those</string>
     <string name="settings_passthrough">Audio passthrough</string>
     <string name="settings_passthrough_description">Sends Dolby and DTS audio to the TV or receiver as is. If there is no sound or it crackles, turn it off and Koi decodes the audio</string>
     <string name="settings_passthrough_auto">Automatic</string>
@@ -105,13 +105,13 @@
     <string name="settings_passthrough_eac3">E-AC-3 (Dolby Digital Plus)</string>
     <string name="settings_dolby_digital_ac3_off">AC-3 passthrough is off, so this has no effect</string>
     <string name="settings_dolby_digital">Multichannel audio as Dolby Digital</string>
-    <string name="settings_dolby_digital_detail">For receivers and soundbars that only accept Dolby Digital (AC-3): converts 5.1 and 7.1 AAC, FLAC and other tracks. Has no effect if the device doesn’t support Dolby Digital</string>
+    <string name="settings_dolby_digital_detail">For receivers and soundbars that only accept Dolby Digital (AC-3): converts 5.1 and 7.1 AAC, FLAC and other tracks. Has no effect if the device doesn\'t support Dolby Digital</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
-    <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can’t convert it, the server does; without permission to transcode video, it plays as is</string>
+    <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can\'t convert it, the server does; without permission to transcode video, it plays as is</string>
     <string name="hdr_video_auto">Automatic</string>
-    <string name="hdr_video_auto_detail">On this device when the TV doesn’t support HDR</string>
-    <string name="hdr_video_original">Don’t convert</string>
+    <string name="hdr_video_auto_detail">On this device when the TV doesn\'t support HDR</string>
+    <string name="hdr_video_original">Don\'t convert</string>
     <string name="hdr_video_original_detail">For HDR TVs the system fails to detect</string>
     <string name="hdr_video_device">Convert to SDR on this device</string>
     <string name="hdr_video_device_detail">Done by the decoder; needs Android 12</string>
@@ -201,7 +201,7 @@
     <string name="licenses_note_libass_android">FreeType, HarfBuzz, GNU FriBidi, Fontconfig, Expat and libunibreak are all built into libass.so from libass-android. Their source code and build scripts are in the libass-android repository.</string>
     <string name="licenses_note_freetype" translatable="false">Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved.</string>
     <string name="licenses_note_ffmpeg">FFmpeg 9.1, unmodified source, built under the LGPL (no GPL parts enabled) and statically linked into libffmpegJNI.so. Source code is at ffmpeg.org; the build script is player/ffmpeg/build-ffmpeg.sh in the Koi repository. Includes unmodified code from libjpeg: this software is based in part on the work of the Independent JPEG Group.</string>
-    <string name="licenses_note_lgpl3">LGPL-3.0 adds permissions on top of GPL-3.0. The full GPL-3.0 text is under “Koi”.</string>
+    <string name="licenses_note_lgpl3">LGPL-3.0 adds permissions on top of GPL-3.0. The full GPL-3.0 text is under \"Koi\".</string>
     <string name="licenses_note_public_suffix">The Public Suffix List shipped with OkHttp.</string>
 
     <string name="fonts_title">Subtitle fonts</string>
@@ -239,7 +239,7 @@
     <string name="fonts_server_none">%1$s has no fallback fonts.</string>
     <string name="fonts_server_count">Fallback fonts synced from %1$s: %2$d, %3$s in total.</string>
     <string name="fonts_server_last_sync">Last synced: %1$s</string>
-    <string name="fonts_server_how_to">An admin can turn on “Enable fallback fonts” under Playback → Transcoding in the Jellyfin dashboard and choose a folder of fonts.</string>
+    <string name="fonts_server_how_to">An admin can turn on \"Enable fallback fonts\" under Playback → Transcoding in the Jellyfin dashboard and choose a folder of fonts.</string>
     <string name="fonts_server_skipped">Over the %2$s limit, not synced (%1$d): %3$s</string>
     <string name="fonts_server_unsupported">Web font format, can\'t be used for subtitles (%1$d): %2$s</string>
     <string name="fonts_server_failed_downloads">Didn\'t download (%1$d). Will try again on the next sync.</string>
@@ -304,7 +304,7 @@
     <string name="settings_remote_keys">Remote buttons</string>
     <string name="settings_remote_keys_detail">Choose what each button does during playback</string>
     <string name="remote_keys_title">Remote buttons</string>
-    <string name="remote_keys_intro">What each remote button does during playback. Each button can do one thing when pressed and another when held. The arrow buttons and OK follow these settings only while the controls are hidden. While the controls or a panel are open they move the focus, and while a prompt such as “Skip intro” is showing, OK skips. Back, Home and the volume buttons can\'t be changed.</string>
+    <string name="remote_keys_intro">What each remote button does during playback. Each button can do one thing when pressed and another when held. The arrow buttons and OK follow these settings only while the controls are hidden. While the controls or a panel are open they move the focus, and while a prompt such as \"Skip intro\" is showing, OK skips. Back, Home and the volume buttons can\'t be changed.</string>
     <string name="remote_keys_add">Add a button</string>
     <string name="remote_keys_add_detail">Press a button on the remote, then choose what it does</string>
     <string name="remote_keys_reset">Reset to default</string>
@@ -447,9 +447,9 @@
     <string name="update_error_signature">the package\'s signature doesn\'t match the installed Koi</string>
     <string name="update_error_install">the system couldn\'t install it</string>
     <string name="settings_home_layout">Home and sidebar</string>
-    <string name="settings_home_layout_detail">Reorder the home rows and hide rows or libraries you don’t use</string>
+    <string name="settings_home_layout_detail">Reorder the home rows and hide rows or libraries you don\'t use</string>
     <string name="home_layout_title">Home and sidebar</string>
-    <string name="home_layout_intro">Choose which rows the home page shows and in what order, and which libraries appear in the sidebar. To add a row, open a collection or a genre, tag or studio page and choose “Add to home”. These settings apply to the current account only.</string>
+    <string name="home_layout_intro">Choose which rows the home page shows and in what order, and which libraries appear in the sidebar. To add a row, open a collection or a genre, tag or studio page and choose \"Add to home\". These settings apply to the current account only.</string>
     <string name="home_layout_rows">Home rows</string>
     <string name="home_layout_sidebar">Sidebar libraries</string>
     <string name="home_layout_row_continue_watching">Continue watching</string>
@@ -469,7 +469,7 @@
     <string name="home_layout_reset">Reset to default</string>
     <string name="home_layout_reset_detail">Show every row and library in the default order</string>
     <string name="home_layout_loading">Loading libraries…</string>
-    <string name="home_layout_failed">Couldn’t load the libraries from the server</string>
+    <string name="home_layout_failed">Couldn\'t load the libraries from the server</string>
     <string name="home_layout_retry">Press OK to try again</string>
     <string name="settings_transfer">Export and import settings</string>
     <string name="settings_transfer_detail">Save your settings to a file, then import them on a new TV or after reinstalling</string>
@@ -484,9 +484,9 @@
     <string name="transfer_not_settings">The file isn\'t a Koi settings file, or it is damaged.</string>
     <string name="transfer_too_new">The settings file comes from a newer version of Koi. Update Koi first.</string>
     <string name="transfer_failed">Couldn\'t save the settings. Check the storage space on the TV and try again.</string>
-    <string name="settings_server_addresses_detail">LAN and internet addresses for “%1$s”, chosen automatically when Koi opens</string>
+    <string name="settings_server_addresses_detail">LAN and internet addresses for \"%1$s\", chosen automatically when Koi opens</string>
     <string name="server_addresses_title">Server addresses</string>
-    <string name="server_addresses_intro">When Koi opens, it tries the addresses of “%1$s” from top to bottom and uses the first one that connects. Put the LAN address at the top.</string>
+    <string name="server_addresses_intro">When Koi opens, it tries the addresses of \"%1$s\" from top to bottom and uses the first one that connects. Put the LAN address at the top.</string>
     <string name="server_addresses_current">In use</string>
     <string name="server_addresses_add_label">New address</string>
     <string name="server_addresses_add_placeholder">For example https://nas.example.com</string>
@@ -497,11 +497,11 @@
     <string name="server_addresses_added">Added.</string>
     <string name="server_addresses_duplicate">This address is already in the list.</string>
     <string name="server_addresses_other_server">This address belongs to a different server.</string>
-    <string name="server_addresses_error_invalid">This isn’t a valid address.</string>
-    <string name="server_addresses_error_not_a_server">There’s no Jellyfin or Emby server at this address.</string>
-    <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can’t be verified.</string>
-    <string name="server_addresses_error_unreachable">Can’t connect to this address.</string>
-    <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it’s correct, you can add it anyway.</string>
+    <string name="server_addresses_error_invalid">This isn\'t a valid address.</string>
+    <string name="server_addresses_error_not_a_server">There\'s no Jellyfin or Emby server at this address.</string>
+    <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can\'t be verified.</string>
+    <string name="server_addresses_error_unreachable">Can\'t connect to this address.</string>
+    <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it\'s correct, you can add it anyway.</string>
 
     <!-- 设备能力页 -->
     <string name="settings_device">Device capabilities</string>

@@ -207,6 +207,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 ## 界面文字
 
 - 界面上的文字都写在各模块的 `res/values/strings.xml`（英文，默认语言）、`res/values-zh/strings.xml`（简体中文）和 `res/values-b+zh+Hant/strings.xml`（繁体中文），不在代码里直接写。加、改、删一条文字时三个文件一起改，名字和占位符（`%1$s` 等）保持一致；有缺的或多的，Lint 会报 `MissingTranslation` 或 `ExtraTranslation` 错误。
+- 英文文字里的引号和撇号用直的（XML 里写 `\"`、`\'`）：界面用的 Noto Sans CJK 把弯引号画成全角，don’t 中间会空出一块。
 - 繁体中文用台湾的说法，不只是换字形：伺服器、影片、字型、檔案、螢幕、設定，引号用「」。
 - 带数量的英文用 `<plurals>`，中文只写 `other` 一项。
 - 英文里的引号用直引号 `\"`：界面字体是 Noto Sans CJK，弯引号会显示成全角。

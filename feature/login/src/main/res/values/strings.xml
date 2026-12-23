@@ -4,7 +4,7 @@
     <string name="login_choose_title">Who\'s watching?</string>
     <string name="login_choose_add">Add account</string>
     <string name="login_choose_locked">PIN required</string>
-    <string name="login_choose_forgot">Forgot a PIN? Choose “Add account” and sign in to that account again to remove it.</string>
+    <string name="login_choose_forgot">Forgot a PIN? Choose \"Add account\" and sign in to that account again to remove it.</string>
 
     <!-- Choose a server -->
     <string name="login_server_title">Connect to a server</string>
