@@ -4,7 +4,7 @@ import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -64,12 +64,5 @@ class SignOutTest {
         saved.value = listOf(xiaoming)
         signOut(xiaoming)
         assertEquals("leave ${xiaoming.key} next null", calls.last())
-    }
-
-    private companion object {
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-            error("测试里用不到：${method.name}")
-        } as T
     }
 }

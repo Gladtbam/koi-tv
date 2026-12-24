@@ -11,9 +11,9 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -42,7 +42,7 @@ class PlaybackPrefetchTest {
         communityRating = null, endYear = null, continuing = false, backdrop = null, versions = versions,
     )
 
-    private val settings = MutableStateFlow(PlaybackSettings())
+    private val settings = FakePlaybackSettingsRepository()
     private val downloads = mutableListOf<String>()
     private var clock = 0L
 
@@ -61,7 +61,7 @@ class PlaybackPrefetchTest {
         log = {},
     )
 
-    private fun prefetch(scope: CoroutineScope) = DefaultPlaybackPrefetch(estimator, settingsOf(settings), scope) { clock }
+    private fun prefetch(scope: CoroutineScope) = DefaultPlaybackPrefetch(estimator, settings, scope) { clock }
 
     private fun TestScope.measuredAfterShowing(session: Session, detail: ItemDetail): Boolean {
         prefetch(this).itemShown(session, detail)
@@ -93,13 +93,13 @@ class PlaybackPrefetchTest {
 
     @Test
     fun `设置关着时不量`() = runTest {
-        settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
+        settings.settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
         assertEquals(false, measuredAfterShowing(koi, movie))
     }
 
     @Test
     fun `默认画质不是原画时不量`() = runTest {
-        settings.value = PlaybackSettings(defaultQuality = StreamQuality.entries.first { it != StreamQuality.AUTO })
+        settings.settings.value = PlaybackSettings(defaultQuality = StreamQuality.entries.first { it != StreamQuality.AUTO })
         assertEquals(false, measuredAfterShowing(koi, movie))
     }
 
@@ -138,14 +138,5 @@ class PlaybackPrefetchTest {
             }
         } as PlaybackService
 
-        fun settingsOf(flow: MutableStateFlow<PlaybackSettings>): PlaybackSettingsRepository = Proxy.newProxyInstance(
-            PlaybackSettingsRepository::class.java.classLoader,
-            arrayOf(PlaybackSettingsRepository::class.java),
-        ) { _, method, _ ->
-            when (method.name) {
-                "getSettings" -> flow
-                else -> error("测试里用不到：${method.name}")
-            }
-        } as PlaybackSettingsRepository
     }
 }

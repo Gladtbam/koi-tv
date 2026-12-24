@@ -1,0 +1,91 @@
+package io.github.gladtbam.koi.core.testing
+
+import io.github.gladtbam.koi.core.data.AudioTrackTraits
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.StoppedReports
+import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
+import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.VersionTraits
+import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+
+/** 存在内存里的播放设置。 */
+class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSettings()) : PlaybackSettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    val current: PlaybackSettings get() = settings.value
+
+    override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) = settings.update(transform)
+}
+
+/** 存在内存里的播放记忆，键和真实实现一样按用户和剧集分开。 */
+class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
+    val tracks = mutableMapOf<String, TrackPreference>()
+
+    override suspend fun trackPreference(session: Session, group: String) = tracks["${session.key}/$group"]
+
+    override suspend fun rememberAudio(session: Session, group: String, audio: AudioTrackTraits) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withAudio(audio)
+    }
+
+    override suspend fun rememberSubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withSubtitle(subtitle)
+    }
+
+    override suspend fun rememberSecondarySubtitle(session: Session, group: String, subtitle: SubtitleTrackTraits?) {
+        val key = "${session.key}/$group"
+        tracks[key] = (tracks[key] ?: TrackPreference()).withSecondarySubtitle(subtitle)
+    }
+
+    val versions = mutableMapOf<String, VersionTraits>()
+
+    override suspend fun version(session: Session, group: String) = versions["${session.key}/$group"]
+
+    override suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?) {
+        val key = "${session.key}/$group"
+        if (version == null) versions -= key else versions[key] = version
+    }
+
+    override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
+
+    override suspend fun volumeBoostDb(session: Session, group: String): Int = 0
+    override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) = Unit
+    override suspend fun videoDecoding(session: Session, group: String): VideoDecoding = VideoDecoding.AUTO
+    override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) = Unit
+    override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
+    override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
+    override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
+}
+
+/** 存在内存里的首页布局。 */
+class FakeHomeLayoutRepository : HomeLayoutRepository {
+    val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
+
+    override fun layout(accountKey: String): Flow<HomeLayout> =
+        layouts.map { it[accountKey] ?: HomeLayout() }.distinctUntilChanged()
+
+    override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
+        layouts.update { it + (accountKey to transform(it[accountKey] ?: HomeLayout())) }
+    }
+}
+
+/** 只记下哪些条目不用再补报。 */
+class FakeStoppedReports : StoppedReports by unused() {
+    val forgotten = mutableListOf<String>()
+
+    override suspend fun forget(session: Session, itemId: String) {
+        forgotten += itemId
+    }
+}

@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.KeyBindings
-import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
@@ -15,19 +14,11 @@ import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
-import io.github.gladtbam.koi.core.model.AudioPassthrough
-import io.github.gladtbam.koi.core.model.DialogueBoost
-import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.PosterSize
-import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
-import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.core.model.SkipPreferences
-import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
-import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.feature.settings.update.UpdateSettingsState
 import io.github.gladtbam.koi.feature.settings.update.installedVersionText
@@ -60,37 +51,7 @@ data class SettingsUiState(
     val signingOut: Boolean = false,
     /** 有多个账号时，打开 Koi 先选谁在看。 */
     val askAccountOnStart: Boolean = true,
-    /** 开始播放前按片源帧率切换屏幕刷新率。 */
-    val autoFrameRate: Boolean = PlaybackSettings().autoFrameRate,
-    /** 开始播放前按视频的大小切换输出的分辨率。 */
-    val matchResolution: Boolean = PlaybackSettings().matchResolution,
-    /** 剧集播完后马上播下一集。 */
-    val autoPlayNext: Boolean = PlaybackSettings().autoPlayNext,
-    val autoPlayCollection: Boolean = PlaybackSettings().autoPlayCollection,
-    val pauseInfo: Boolean = PlaybackSettings().pauseInfo,
-    val subtitlesInBlackBar: Boolean = PlaybackSettings().subtitlesInBlackBar,
-    val skipPreferences: SkipPreferences = PlaybackSettings().skipPreferences,
-    val seekSeconds: SeekSeconds = PlaybackSettings().seekSeconds,
-    /** 播放时遥控器各个键的操作，按键说明里列出来。 */
-    val keyBindings: KeyBindings = RemoteKeyBindings.resolveAll(emptyMap(), emptyMap()),
-    /** 续播时往回退几秒，0 表示不退。 */
-    val resumeRewindSeconds: Int = PlaybackSettings().resumeRewindSeconds,
-    /** 夜间模式，播放页的音轨面板里也能开关。 */
-    val nightMode: Boolean = PlaybackSettings().nightMode,
-    val audioPassthrough: AudioPassthrough = PlaybackSettings().audioPassthrough,
-    val dolbyDigitalOutput: Boolean = PlaybackSettings().dolbyDigitalOutput,
-    val dialogueBoost: DialogueBoost = PlaybackSettings().dialogueBoost,
-    val languages: LanguagePreference = PlaybackSettings().languages,
-    /** 开始播放时用的画质。 */
-    val defaultQuality: StreamQuality = PlaybackSettings().defaultQuality,
-    val lowerQualityOnSlowNetwork: Boolean = PlaybackSettings().lowerQualityOnSlowNetwork,
-    /** 同时显示两条字幕时第二条放在哪。 */
-    val secondarySubtitlePosition: SecondarySubtitlePosition = PlaybackSettings().secondarySubtitlePosition,
-    /** SRT 等文字字幕的样式，在单独的页面里改。 */
-    val textSubtitleStyle: TextSubtitleStyle = PlaybackSettings().textSubtitleStyle,
-    /** 记下了几类本机软解跟不上的视频。 */
-    val slowDecodingRecords: Int = 0,
-    val hdrVideo: HdrVideoMode = PlaybackSettings().hdrVideo,
+    val playback: PlaybackSettings = PlaybackSettings(),
     /** 当前账号能不能让服务器转码视频；还没从服务器读到时当作能。 */
     val canTranscodeVideo: Boolean = true,
     /** 这个安装包能不能发错误报告；无遥测版为 false，不显示开关。 */
@@ -98,6 +59,10 @@ data class SettingsUiState(
     val errorReportsEnabled: Boolean = false,
 ) {
     val activeAccount: AccountItem? get() = accounts.firstOrNull { it.isActive }
+
+    /** 播放时遥控器各个键的操作，按键说明里列出来。 */
+    val keyBindings: KeyBindings
+        get() = RemoteKeyBindings.resolveAll(playback.remoteKeyBindings, playback.remoteLongPressBindings)
 }
 
 /**
@@ -150,27 +115,7 @@ class SettingsViewModel @Inject constructor(
             },
             signingOut = signingOut,
             askAccountOnStart = lock.askOnStart,
-            autoFrameRate = settings.autoFrameRate,
-            matchResolution = settings.matchResolution,
-            autoPlayNext = settings.autoPlayNext,
-            autoPlayCollection = settings.autoPlayCollection,
-            pauseInfo = settings.pauseInfo,
-            subtitlesInBlackBar = settings.subtitlesInBlackBar,
-            skipPreferences = settings.skipPreferences,
-            seekSeconds = settings.seekSeconds,
-            keyBindings = RemoteKeyBindings.resolveAll(settings.remoteKeyBindings, settings.remoteLongPressBindings),
-            resumeRewindSeconds = settings.resumeRewindSeconds,
-            nightMode = settings.nightMode,
-            audioPassthrough = settings.audioPassthrough,
-            dolbyDigitalOutput = settings.dolbyDigitalOutput,
-            dialogueBoost = settings.dialogueBoost,
-            languages = settings.languages,
-            defaultQuality = settings.defaultQuality,
-            lowerQualityOnSlowNetwork = settings.lowerQualityOnSlowNetwork,
-            secondarySubtitlePosition = settings.secondarySubtitlePosition,
-            textSubtitleStyle = settings.textSubtitleStyle,
-            slowDecodingRecords = settings.slowSoftwareDecoding.size,
-            hdrVideo = settings.hdrVideo,
+            playback = settings,
             canTranscodeVideo = active?.permissions?.videoTranscoding != false,
             errorReportsAvailable = telemetry.available,
             errorReportsEnabled = consent == TelemetryConsent.ENABLED,
@@ -213,84 +158,13 @@ class SettingsViewModel @Inject constructor(
 
     fun skipUpdate(update: AvailableUpdate) = updates.skip(update)
 
-    fun setAutoFrameRate(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setAutoFrameRate(enabled) }
-    }
-
-    fun setMatchResolution(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.update { it.copy(matchResolution = enabled) } }
-    }
-
-    fun setAutoPlayNext(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setAutoPlayNext(enabled) }
-    }
-
-    fun setAutoPlayCollection(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setAutoPlayCollection(enabled) }
-    }
-
-    fun setPauseInfo(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.update { it.copy(pauseInfo = enabled) } }
-    }
-
-    fun setSubtitlesInBlackBar(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.update { it.copy(subtitlesInBlackBar = enabled) } }
-    }
-
-    fun setLanguages(languages: LanguagePreference) {
-        viewModelScope.launch { playbackSettings.setLanguages(languages) }
-    }
-
-    fun updateSkipPreferences(transform: (SkipPreferences) -> SkipPreferences) {
-        viewModelScope.launch { playbackSettings.update { it.copy(skipPreferences = transform(it.skipPreferences)) } }
-    }
-
-    fun updateSeekSeconds(transform: (SeekSeconds) -> SeekSeconds) {
-        viewModelScope.launch { playbackSettings.update { it.copy(seekSeconds = transform(it.seekSeconds)) } }
-    }
-
-    fun setResumeRewind(seconds: Int) {
-        viewModelScope.launch { playbackSettings.update { it.copy(resumeRewindSeconds = seconds) } }
-    }
-
-    fun setDialogueBoost(level: DialogueBoost) {
-        viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
-    }
-
-    fun updateAudioPassthrough(transform: (AudioPassthrough) -> AudioPassthrough) {
-        viewModelScope.launch { playbackSettings.update { it.copy(audioPassthrough = transform(it.audioPassthrough)) } }
-    }
-
-    fun setDolbyDigitalOutput(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setDolbyDigitalOutput(enabled) }
-    }
-
-    fun setNightMode(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setNightMode(enabled) }
-    }
-
-    fun setLowerQualityOnSlowNetwork(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setLowerQualityOnSlowNetwork(enabled) }
-    }
-
-    fun setDefaultQuality(quality: StreamQuality) {
-        viewModelScope.launch { playbackSettings.setDefaultQuality(quality) }
-    }
-
-    fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
-        viewModelScope.launch { playbackSettings.setSecondarySubtitlePosition(position) }
-    }
-
-    fun setHdrVideo(mode: HdrVideoMode) {
-        viewModelScope.launch { playbackSettings.setHdrVideo(mode) }
+    /** 改播放设置里的一项或几项。 */
+    fun updatePlayback(transform: (PlaybackSettings) -> PlaybackSettings) {
+        viewModelScope.launch { playbackSettings.update(transform) }
     }
 
     fun setErrorReports(enabled: Boolean) {
         telemetry.setConsent(enabled)
-    }
-
-    fun clearDecodeRecords() {
-        viewModelScope.launch { playbackSettings.clearSlowSoftwareDecoding() }
     }
 
     fun switchTo(key: String) {

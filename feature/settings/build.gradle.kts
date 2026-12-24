@@ -84,6 +84,7 @@ dependencies {
     // 文字字幕样式的预览和播放器用同一个 SubtitleView
     implementation(libs.media3.ui)
 
+    testImplementation(projects.core.testing)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

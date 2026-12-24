@@ -8,8 +8,8 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.unused
 import java.io.IOException
-import java.lang.reflect.Proxy
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -259,10 +259,5 @@ class StoppedReportsTest {
 
     private companion object {
         const val STOPPED_AT = 1_800_000_000_000L
-
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-            error("测试里用不到：${method.name}")
-        } as T
     }
 }

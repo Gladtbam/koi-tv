@@ -1,60 +1,20 @@
 package io.github.gladtbam.koi.feature.home
 
-import io.github.gladtbam.koi.core.data.HomeLayout
-import io.github.gladtbam.koi.core.data.HomeLayoutRepository
-import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
-import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
-import io.github.gladtbam.koi.core.model.FilterOptions
-import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.PersonDetail
-import io.github.gladtbam.koi.core.model.SearchCategory
-import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
-import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
-import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.UpcomingEpisode
-import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.rules.TestWatcher
-import org.junit.runner.Description
-
-val testSession = Session(
-    server = ServerInfo(
-        id = "server-1",
-        name = "家里的 NAS",
-        version = "12.0.0",
-        type = ServerType.JELLYFIN,
-        baseUrl = "http://192.168.1.10:8096",
-    ),
-    userId = "user-1",
-    userName = "小明",
-    accessToken = "token-1",
-)
 
 val movies = MediaLibrary(id = "movies", name = "电影", type = LibraryType.MOVIES, image = null)
 val shows = MediaLibrary(id = "shows", name = "动画", type = LibraryType.TV_SHOWS, image = null)
@@ -62,7 +22,7 @@ val music = MediaLibrary(id = "music", name = "音乐", type = LibraryType.MUSIC
 
 fun item(id: String, type: MediaType = MediaType.MOVIE) = MediaItem(id = id, type = type, name = "条目 $id")
 
-class FakeMediaLibraryService : MediaLibraryService {
+class FakeMediaLibraryService : MediaLibraryService by unused() {
     var libraries: ServerResult<List<MediaLibrary>> = ServerResult.Success(listOf(movies, shows))
     var resume: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
     var nextUp: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
@@ -91,20 +51,9 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     var favoritesRequested = 0
 
-    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
-        error("首页用不到")
-
-    override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
-        error("首页用不到")
-
-    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = error("首页用不到")
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
         error("首页用不到")
 
-    override suspend fun removeFromResume(session: Session, itemId: String): ServerResult<Unit> = error("首页用不到")
-
-    override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> =
-        error("首页用不到")
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> {
         latestRequested += library.id
         return latest[library.id] ?: ServerResult.Success(emptyList())
@@ -127,95 +76,12 @@ class FakeMediaLibraryService : MediaLibraryService {
     val pages = mutableMapOf<String, ServerResult<ItemPage>>()
     val browsed = mutableListOf<Triple<String, BrowseSort, BrowseFilter>>()
 
-    override suspend fun browseNames(
-        session: Session,
-        parentId: String,
-        kind: BrowseKind,
-        sort: BrowseSort,
-        filter: BrowseFilter,
-    ): ServerResult<List<BrowseName>> = error("首页用不到")
-
-    override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
-        error("首页用不到")
-
-    override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> = error("首页用不到")
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("首页用不到")
-    override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
-        error("首页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         error("首页用不到")
 
-    override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
-        error("首页用不到")
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> = error("首页用不到")
-    override suspend fun search(
-        session: Session,
-        query: String,
-        category: SearchCategory,
-        limit: Int,
-    ): ServerResult<List<MediaItem>> = error("首页用不到")
-
-    override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = error("首页用不到")
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =
         ServerResult.Success(ids.map { item(it) })
-
-    override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> = error("首页用不到")
-
-    override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
-        error("首页用不到")
-
-    override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = error("首页用不到")
-
-    override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
-        error("首页用不到")
-
-    override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
-        error("首页用不到")
-
-    override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> = error("首页用不到")
-}
-
-/** 存在内存里的首页布局。 */
-class FakeHomeLayoutRepository : HomeLayoutRepository {
-    val layouts = MutableStateFlow<Map<String, HomeLayout>>(emptyMap())
-
-    override fun layout(accountKey: String): Flow<HomeLayout> =
-        layouts.map { it[accountKey] ?: HomeLayout() }.distinctUntilChanged()
-
-    override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
-        layouts.update { it + (accountKey to transform(it[accountKey] ?: HomeLayout())) }
-    }
-}
-
-class FakeSessionRepository(initial: Session? = testSession) : SessionRepository {
-    override val activeSession = MutableStateFlow(initial)
-    override val sessions = MutableStateFlow(emptyList<Session>())
-
-    override suspend fun setActive(session: Session) {
-        activeSession.value = session
-    }
-
-    override suspend fun expire(key: String) {
-        activeSession.value = null
-    }
-
-    override suspend fun switchTo(key: String) = error("测试里用不到")
-
-    override suspend fun update(key: String, transform: (Session) -> Session) = error("测试里用不到")
-
-    override suspend fun remove(key: String, next: String?) = error("测试里用不到")
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-class MainDispatcherRule(
-    private val dispatcher: TestDispatcher = UnconfinedTestDispatcher(),
-) : TestWatcher() {
-    override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
-    override fun finished(description: Description) = Dispatchers.resetMain()
-}
-
-/** 页面正显示着：有人在收集界面状态。盖在下面的页面要晚一些才刷新，见 PlaybackEvents.refreshOnChange。 */
-internal fun showing(state: StateFlow<*>) {
-    CoroutineScope(Dispatchers.Unconfined).launch { state.collect {} }
 }

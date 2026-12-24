@@ -1,0 +1,108 @@
+package io.github.gladtbam.koi.ui
+
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.navigation3.runtime.NavKey
+import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.browseKind
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
+import io.github.gladtbam.koi.navigation.ConnectionKey
+import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
+import io.github.gladtbam.koi.navigation.FontsKey
+import io.github.gladtbam.koi.navigation.HomeLayoutKey
+import io.github.gladtbam.koi.navigation.ItemDetailKey
+import io.github.gladtbam.koi.navigation.LegalDocumentKey
+import io.github.gladtbam.koi.navigation.LibraryKey
+import io.github.gladtbam.koi.navigation.LicensesKey
+import io.github.gladtbam.koi.navigation.PersonKey
+import io.github.gladtbam.koi.navigation.RemoteKeysKey
+import io.github.gladtbam.koi.navigation.ServerAddressesKey
+import io.github.gladtbam.koi.navigation.ServerSelectKey
+import io.github.gladtbam.koi.navigation.SettingsTransferKey
+import io.github.gladtbam.koi.navigation.StorageKey
+import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
+
+/**
+ * 打开条目详情、人物页或同类列表。这一页已经在返回栈里时退回到那一页，而不是再开一页：
+ * 比如剧集 → 单集 → 前往剧集，或者电影 → 演员 → 另一部电影 → 同一个演员，按返回键不会在几页之间来回绕。
+ * 同一个页面在返回栈里出现两次也会让页面状态互相覆盖。
+ */
+internal fun MutableList<NavKey>.openItem(itemId: String) = openOnce(ItemDetailKey(itemId))
+
+internal fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonKey(personId))
+
+internal fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
+    openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
+
+/** 首页上自己加的行：打开它的完整列表。 */
+internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) =
+    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet))
+
+/** 打开 [key]；已经打开过就退回到那一页。连按两次确认键时第二次不会又叠上一层。 */
+internal fun MutableList<NavKey>.openOnce(key: NavKey) {
+    val existing = indexOf(key)
+    if (existing < 0) {
+        add(key)
+    } else {
+        while (lastIndex > existing) removeAt(lastIndex)
+    }
+}
+
+/**
+ * 打开媒体库页。搜索、媒体库和设置都是首页上面一层：从哪里打开都先退回首页再打开，
+ * 按返回键回到首页，而不是在几个媒体库之间往回翻。
+ * Koi 浏览不了的媒体库不会列出来，这里再防一次。
+ */
+internal fun MutableList<NavKey>.openLibrary(library: MediaLibrary) {
+    val kind = library.type.browseKind ?: return
+    openTopLevel(LibraryKey(library.id, library.name, kind, library.type.prefersLandscapeCards, topLevel = true))
+}
+
+/** 退回到起点（首页），再打开 [key]；[key] 为 null 时就停在首页。 */
+internal fun MutableList<NavKey>.openTopLevel(key: NavKey?) {
+    Snapshot.withMutableSnapshot {
+        while (size > 1) removeAt(lastIndex)
+        if (key != null) add(key)
+    }
+}
+
+/** 首页或搜索结果里点了一项：合集和文件夹（比如收藏的合集）进媒体库页，其他的打开详情。 */
+internal fun MutableList<NavKey>.openMediaItem(item: MediaItem) {
+    if (item.type == MediaType.FOLDER) {
+        openOnce(LibraryKey(item.id, item.name, BrowseKind.FOLDER))
+    } else {
+        openItem(item.id)
+    }
+}
+
+/** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
+internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaItem) {
+    if (item.type == MediaType.FOLDER) {
+        openOnce(LibraryKey(item.id, item.name, BrowseKind.FOLDER, landscape = from.landscape))
+    } else {
+        openItem(item.id)
+    }
+}
+
+/** 设置里的一项打开哪一页；屏保预览是单独的界面，不在返回栈里，为 null。 */
+internal fun SettingsDestination.navKey(): NavKey? = when (this) {
+    SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
+    SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
+    SettingsDestination.CONNECTION -> ConnectionKey
+    SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
+    SettingsDestination.SCREENSAVER_PREVIEW -> null
+    SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleKey
+    SettingsDestination.FONTS -> FontsKey
+    SettingsDestination.REMOTE_KEYS -> RemoteKeysKey
+    SettingsDestination.DEVICE -> DeviceCapabilitiesKey
+    SettingsDestination.STORAGE -> StorageKey
+    SettingsDestination.TRANSFER -> SettingsTransferKey
+    SettingsDestination.PRIVACY_POLICY -> LegalDocumentKey(LegalDocument.PRIVACY)
+    SettingsDestination.TERMS -> LegalDocumentKey(LegalDocument.TERMS)
+    SettingsDestination.LICENSES -> LicensesKey
+}

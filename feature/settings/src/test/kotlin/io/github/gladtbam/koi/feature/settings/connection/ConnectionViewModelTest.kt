@@ -3,7 +3,7 @@ package io.github.gladtbam.koi.feature.settings.connection
 import io.github.gladtbam.koi.core.data.ConnectionResult
 import io.github.gladtbam.koi.core.data.ConnectionTest
 import io.github.gladtbam.koi.core.model.ServerInfo
-import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.feature.settings.xiaoming
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

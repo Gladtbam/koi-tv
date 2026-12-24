@@ -3,30 +3,22 @@ package io.github.gladtbam.koi.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.gladtbam.koi.core.data.ApplicationScope
-import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.canMarkPlayedUpTo
-import io.github.gladtbam.koi.core.data.markPlayedUpTo
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
-import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
-import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /**
  * 按住确认键打开的卡片菜单是给哪张卡片的。[inResumeRow] 表示它在“继续观看”里，可以移除。
@@ -84,13 +76,11 @@ fun CardMenuTarget.playRequest(fromStart: Boolean) = PlaybackRequest(
     startPositionMillis = item.resumePositionMillis.takeUnless { fromStart } ?: 0,
 )
 
-/** 执行卡片菜单里要存到服务器的操作。存下后通知各页面在后台刷新。 */
+/** 执行卡片菜单里要存到服务器的操作。 */
 @HiltViewModel
 class CardMenuViewModel @Inject constructor(
-    private val sessionRepository: SessionRepository,
-    private val libraryService: MediaLibraryService,
-    private val playbackEvents: PlaybackEvents,
-    @param:ApplicationScope private val applicationScope: CoroutineScope,
+    sessionRepository: SessionRepository,
+    private val userData: UserDataActions,
 ) : ViewModel() {
 
     /** 移出“继续观看”会不会清掉播放进度：Emby 只是不再列出，Jellyfin 只能清进度。 */
@@ -107,29 +97,17 @@ class CardMenuViewModel @Inject constructor(
     fun perform(target: CardMenuTarget, action: CardAction) {
         val id = target.item.id
         when (action) {
-            CardAction.MARK_PLAYED -> save(id) { libraryService.setPlayed(it, id, true) }
-            CardAction.MARK_UNPLAYED -> save(id) { libraryService.setPlayed(it, id, false) }
-            // 出错时前面的可能已经标记了，也要刷新
-            CardAction.MARK_PLAYED_UP_TO -> save(id, refreshOnFailure = true) { libraryService.markPlayedUpTo(it, target.item) }
-            CardAction.ADD_FAVORITE -> save(id) { libraryService.setFavorite(it, id, true) }
-            CardAction.REMOVE_FAVORITE -> save(id) { libraryService.setFavorite(it, id, false) }
-            CardAction.REMOVE_FROM_RESUME -> save(id) { libraryService.removeFromResume(it, id) }
+            CardAction.MARK_PLAYED -> userData.setPlayed(id, played = true, ::onFailed)
+            CardAction.MARK_UNPLAYED -> userData.setPlayed(id, played = false, ::onFailed)
+            CardAction.MARK_PLAYED_UP_TO -> userData.markPlayedUpTo(target.item, ::onFailed)
+            CardAction.ADD_FAVORITE -> userData.setFavorite(id, favorite = true, ::onFailed)
+            CardAction.REMOVE_FAVORITE -> userData.setFavorite(id, favorite = false, ::onFailed)
+            CardAction.REMOVE_FROM_RESUME -> userData.removeFromResume(id, ::onFailed)
             CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.OPEN_SERIES -> Unit
         }
     }
 
-    private fun save(itemId: String, refreshOnFailure: Boolean = false, block: suspend (Session) -> ServerResult<Unit>) {
-        applicationScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            when (val result = block(session)) {
-                is ServerResult.Success -> playbackEvents.onUserDataChanged(itemId)
-                is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
-                    sessionRepository.expire(session.key)
-                } else {
-                    _failed.tryEmit(Unit)
-                    if (refreshOnFailure) playbackEvents.onUserDataChanged(itemId)
-                }
-            }
-        }
+    private fun onFailed(error: ServerError) {
+        if (error != ServerError.SESSION_EXPIRED) _failed.tryEmit(Unit)
     }
 }

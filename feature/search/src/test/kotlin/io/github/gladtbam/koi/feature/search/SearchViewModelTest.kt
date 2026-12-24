@@ -7,6 +7,11 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
+import io.github.gladtbam.koi.core.testing.testSession
+import io.github.gladtbam.koi.core.testing.unused
 import io.github.gladtbam.koi.feature.search.SearchViewModel.Companion.DEBOUNCE_MILLIS
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,7 +19,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -309,7 +315,7 @@ class SearchViewModelTest {
         viewModel.submit("86")
         runCurrent()
 
-        assertFalse(sessions.isLoggedIn)
+        assertNull(sessions.active)
     }
 
     // ---- 其他服务器 ----
@@ -382,7 +388,7 @@ class SearchViewModelTest {
 
         assertEquals(mapOf(SearchCategory.SERIES to listOf("a")), viewModel.rows())
         assertEquals(emptyList<OtherServerResults>(), viewModel.uiState.value.others)
-        assertTrue(sessions.isLoggedIn)
+        assertNotNull(sessions.active)
     }
 
     @Test

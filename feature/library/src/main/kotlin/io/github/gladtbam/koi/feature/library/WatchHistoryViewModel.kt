@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PageLoad
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -14,7 +15,6 @@ import io.github.gladtbam.koi.core.model.WatchedItem
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,22 +55,21 @@ class WatchHistoryViewModel @Inject constructor(
 
     /** 已经向服务器要到第几项了。列出来的比这少，见 [WatchHistoryPage.of]。 */
     private var requested = 0
-    private var loadJob: Job? = null
+    private val pageLoad = PageLoad(viewModelScope)
 
     init {
         load()
-        viewModelScope.launch { playbackEvents.refreshOnChange(_uiState) { refresh() } }
+        viewModelScope.launch { playbackEvents.refreshOnChange(_uiState) { pageLoad.refresh { refresh() } } }
     }
 
     fun retry() = load()
 
     private fun load() {
-        loadJob?.cancel()
         items = emptyList()
         nextStart = 0
         requested = 0
         _uiState.value = WatchHistoryUiState.Loading
-        loadJob = viewModelScope.launch { readNext() }
+        pageLoad.load { readNext() }
     }
 
     /** 快翻到底了：接着读下一页。正在读、没有更多或者刚才没读到时什么也不做，没读到的由用户按重试。 */
@@ -80,9 +79,9 @@ class WatchHistoryViewModel @Inject constructor(
 
     /** 后面的没读到，用户按了重试。 */
     fun retryLoadMore() {
-        if (nextStart == null || loadJob?.isActive == true) return
+        if (nextStart == null || pageLoad.isActive) return
         show()
-        loadJob = viewModelScope.launch { readNext() }
+        pageLoad.load { readNext() }
     }
 
     private suspend fun readNext() {
@@ -120,16 +119,13 @@ class WatchHistoryViewModel @Inject constructor(
             }
         }
 
-    private fun refresh() {
+    private suspend fun refresh() {
         if (_uiState.value !is WatchHistoryUiState.Loaded) return
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            val page = read(session, start = 0, limit = requested) ?: return@launch
-            items = page.items
-            nextStart = page.nextStart
-            show()
-        }
+        val session = sessionRepository.activeSession.first() ?: return
+        val page = read(session, start = 0, limit = requested) ?: return
+        items = page.items
+        nextStart = page.nextStart
+        show()
     }
 
     private fun show(moreFailed: Boolean = false) {

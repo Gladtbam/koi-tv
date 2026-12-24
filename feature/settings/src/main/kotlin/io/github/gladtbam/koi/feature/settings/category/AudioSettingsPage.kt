@@ -23,17 +23,17 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 @Composable
 internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val passthrough = uiState.audioPassthrough
+    val passthrough = uiState.playback.audioPassthrough
     val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_audio), focusMemory, modifier) {
         item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_audio_language),
-                value = preferredLanguageText(uiState.languages.audio),
+                value = preferredLanguageText(uiState.playback.languages.audio),
                 options = listOf(null) + LanguagePreference.AUDIO_LANGUAGES,
-                isSelected = { it == uiState.languages.audio },
+                isSelected = { it == uiState.playback.languages.audio },
                 label = { preferredLanguageText(it) },
-                onSelect = { viewModel.setLanguages(uiState.languages.copy(audio = it)) },
+                onSelect = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(audio = value)) } },
                 panelDescription = stringResource(R.string.settings_audio_language_detail),
                 modifier = Modifier.settingRow(focusMemory, "audioLanguage", isDefault = true),
             )
@@ -44,7 +44,7 @@ internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier 
                 options = PassthroughMode.entries,
                 selected = passthrough.mode,
                 text = ::passthroughModeText,
-                onSelect = { mode -> viewModel.updateAudioPassthrough { it.copy(mode = mode) } },
+                onSelect = { mode -> viewModel.updatePlayback { it.copy(audioPassthrough = it.audioPassthrough.copy(mode = mode)) } },
                 panelDescription = stringResource(R.string.settings_passthrough_description),
                 modifier = Modifier.settingRow(focusMemory, "passthrough"),
             )
@@ -55,7 +55,7 @@ internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier 
                 SwitchSettingRow(
                     title = stringResource(R.string.settings_passthrough_format, passthroughFormatText(format)),
                     checked = passthrough.isSelected(format),
-                    onChange = { selected -> viewModel.updateAudioPassthrough { it.withSelected(format, selected) } },
+                    onChange = { selected -> viewModel.updatePlayback { it.copy(audioPassthrough = it.audioPassthrough.withSelected(format, selected)) } },
                     modifier = Modifier.settingRow(focusMemory, "passthrough/$format"),
                 )
             }
@@ -65,19 +65,19 @@ internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier 
             SwitchSettingRow(
                 title = stringResource(R.string.settings_dolby_digital),
                 detail = stringResource(if (ac3Allowed) R.string.settings_dolby_digital_detail else R.string.settings_dolby_digital_ac3_off),
-                checked = uiState.dolbyDigitalOutput,
-                onChange = viewModel::setDolbyDigitalOutput,
+                checked = uiState.playback.dolbyDigitalOutput,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(dolbyDigitalOutput = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "dolbyDigitalOutput"),
             )
         }
         item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_dialogue_boost),
-                value = dialogueBoostText(uiState.dialogueBoost),
+                value = dialogueBoostText(uiState.playback.dialogueBoost),
                 options = DialogueBoost.entries,
-                isSelected = { it == uiState.dialogueBoost },
+                isSelected = { it == uiState.playback.dialogueBoost },
                 label = { dialogueBoostText(it) },
-                onSelect = viewModel::setDialogueBoost,
+                onSelect = { level -> viewModel.updatePlayback { it.copy(dialogueBoost = level) } },
                 panelDescription = stringResource(R.string.settings_dialogue_boost_detail),
                 modifier = Modifier.settingRow(focusMemory, "dialogueBoost"),
             )
@@ -86,8 +86,8 @@ internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier 
             SwitchSettingRow(
                 title = stringResource(R.string.settings_night_mode),
                 detail = stringResource(R.string.settings_night_mode_detail),
-                checked = uiState.nightMode,
-                onChange = viewModel::setNightMode,
+                checked = uiState.playback.nightMode,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(nightMode = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "nightMode"),
             )
         }

@@ -36,15 +36,15 @@ class RemoteKeysViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, SeekSeconds())
 
     fun setAction(keys: Collection<Int>, action: RemoteAction) {
-        viewModelScope.launch { playbackSettings.setRemoteKeyAction(keys, action) }
+        viewModelScope.launch { playbackSettings.update { it.withRemoteKeyAction(keys, action) } }
     }
 
     fun setLongPressAction(keys: Collection<Int>, action: RemoteAction) {
-        viewModelScope.launch { playbackSettings.setRemoteLongPressAction(keys, action) }
+        viewModelScope.launch { playbackSettings.update { it.withRemoteLongPressAction(keys, action) } }
     }
 
     fun reset() {
-        viewModelScope.launch { playbackSettings.resetRemoteKeys() }
+        viewModelScope.launch { playbackSettings.update { it.withDefaultRemoteKeys() } }
     }
 }
 

@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.server.common.urlEncode
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
@@ -36,14 +37,14 @@ internal class EmbyLibraryService @Inject constructor(
 ) : MediaLibraryService {
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = call(session) {
-        val result = items(session, "/Users/${encode(session.userId)}/Views")
+        val result = items(session, "/Users/${urlEncode(session.userId)}/Views")
         ServerResult.Success(result.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
     }
 
     override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items/Resume",
+            "/Users/${urlEncode(session.userId)}/Items/Resume",
             CARD_QUERY + mapOf("Limit" to limit, "MediaTypes" to "Video", "Recursive" to true),
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
@@ -63,7 +64,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "Movie,Series,Episode,Video,MusicVideo,BoxSet",
@@ -80,7 +81,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Suggestions",
+            "/Users/${urlEncode(session.userId)}/Suggestions",
             // 不限类型时大多是单集
             CARD_QUERY + mapOf("IncludeItemTypes" to "Movie,Series", "Limit" to limit),
         )
@@ -90,7 +91,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "Movie,Series",
@@ -125,7 +126,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             http.post(
                 session.server.baseUrl,
-                "/Users/${encode(session.userId)}/Items/${encode(itemId)}/HideFromResume",
+                "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}/HideFromResume",
                 session.accessToken,
                 body = null,
                 query = mapOf("Hide" to true),
@@ -135,7 +136,7 @@ internal class EmbyLibraryService @Inject constructor(
 
     /** 收藏和看过的标记：POST 加上，DELETE 去掉。 */
     private suspend fun userItemState(session: Session, kind: String, itemId: String, add: Boolean) {
-        val path = "/Users/${encode(session.userId)}/$kind/${encode(itemId)}"
+        val path = "/Users/${urlEncode(session.userId)}/$kind/${urlEncode(itemId)}"
         if (add) {
             http.post(session.server.baseUrl, path, session.accessToken, body = null)
         } else {
@@ -154,7 +155,7 @@ internal class EmbyLibraryService @Inject constructor(
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf("StartIndex" to startIndex, "Limit" to limit),
         )
         ServerResult.Success(
@@ -171,7 +172,7 @@ internal class EmbyLibraryService @Inject constructor(
     ): ServerResult<List<BrowseName>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             browseQuery(parentId, kind, sort, filter) + mapOf(
                 "Fields" to "SortName",
                 "EnableImages" to false,
@@ -297,7 +298,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "Movie,Episode,Video,MusicVideo",
@@ -319,7 +320,7 @@ internal class EmbyLibraryService @Inject constructor(
     ): ServerResult<List<MediaItem>> = call(session) {
         val body = http.get(
             session.server.baseUrl,
-            "/Users/${encode(session.userId)}/Items/Latest",
+            "/Users/${urlEncode(session.userId)}/Items/Latest",
             session.accessToken,
             CARD_QUERY + mapOf("ParentId" to library.id, "Limit" to limit, "GroupItems" to true),
         )
@@ -331,7 +332,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
-            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toItemDetail(session.server.baseUrl))
         }
 
@@ -339,7 +340,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Shows/${encode(seriesId)}/Seasons",
+                "/Shows/${urlEncode(seriesId)}/Seasons",
                 CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount"),
             )
             ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.toMediaItems(session.server.baseUrl))
@@ -349,7 +350,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Shows/${encode(seriesId)}/Episodes",
+                "/Shows/${urlEncode(seriesId)}/Episodes",
                 CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "$CARD_FIELDS,Overview"),
             )
             ServerResult.Success(result.items.filterNot { it.isVirtual }.toMediaItems(session.server.baseUrl))
@@ -360,7 +361,7 @@ internal class EmbyLibraryService @Inject constructor(
             // 从这一集开始列出整部剧的单集，后面第一个有文件的就是下一集
             val result = items(
                 session,
-                "/Shows/${encode(seriesId)}/Episodes",
+                "/Shows/${urlEncode(seriesId)}/Episodes",
                 CARD_QUERY + mapOf("UserId" to session.userId, "StartItemId" to episodeId, "Limit" to NEXT_EPISODE_LOOKAHEAD),
             )
             val next = result.items.dropWhile { it.id != episodeId }.drop(1).firstOrNull { !it.isVirtual }
@@ -372,13 +373,13 @@ internal class EmbyLibraryService @Inject constructor(
             // 服务器只能从某一集往后列，往前找要列出整部剧的单集：不带图片和观看状态，再单独取前一集
             val all = items(
                 session,
-                "/Shows/${encode(seriesId)}/Episodes",
+                "/Shows/${urlEncode(seriesId)}/Episodes",
                 mapOf("UserId" to session.userId, "EnableImages" to false, "EnableUserData" to false),
             )
             val previousId = playableBefore(all.items, episodeId)?.id ?: return@call ServerResult.Success(null)
             val result = items(
                 session,
-                "/Users/${encode(session.userId)}/Items",
+                "/Users/${urlEncode(session.userId)}/Items",
                 CARD_QUERY + mapOf("Ids" to previousId, "EnableTotalRecordCount" to false),
             )
             ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
@@ -388,7 +389,7 @@ internal class EmbyLibraryService @Inject constructor(
         // “接下来”只按看完的集往后推，刚看了一半的那集不算。先看最近一次看的是哪一集，没看完就接着看它
         val lastPlayed = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "ParentId" to seriesId,
                 "Recursive" to true,
@@ -420,7 +421,7 @@ internal class EmbyLibraryService @Inject constructor(
         // 不指定排序：带搜索词时服务器按匹配程度排
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
@@ -429,7 +430,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             mapOf(
                 "IncludeItemTypes" to "Movie,Series,Video,MusicVideo,BoxSet",
                 "Recursive" to true,
@@ -451,7 +452,7 @@ internal class EmbyLibraryService @Inject constructor(
         return call(session) {
             val result = items(
                 session,
-                "/Users/${encode(session.userId)}/Items",
+                "/Users/${urlEncode(session.userId)}/Items",
                 CARD_QUERY + mapOf("Ids" to ids.joinToString(","), "EnableTotalRecordCount" to false),
             )
             val byId = result.items.associateBy { it.id }
@@ -461,7 +462,7 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun person(session: Session, personId: String): ServerResult<PersonDetail> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(personId)}", session.accessToken)
+            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(personId)}", session.accessToken)
             ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toPersonDetail(session.server.baseUrl))
         }
 
@@ -469,7 +470,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Users/${encode(session.userId)}/Items",
+                "/Users/${urlEncode(session.userId)}/Items",
                 CARD_QUERY + mapOf(
                     "PersonIds" to personId,
                     "Recursive" to true,
@@ -487,7 +488,7 @@ internal class EmbyLibraryService @Inject constructor(
     override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
-            "/Users/${encode(session.userId)}/Items",
+            "/Users/${urlEncode(session.userId)}/Items",
             CARD_QUERY + mapOf(
                 "Recursive" to true,
                 "IncludeItemTypes" to "BoxSet",
@@ -503,7 +504,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Users/${encode(session.userId)}/Items",
+                "/Users/${urlEncode(session.userId)}/Items",
                 mapOf(
                     "ParentId" to collectionId,
                     "SortBy" to "ProductionYear,PremiereDate,SortName",
@@ -520,7 +521,7 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val result = items(
                 session,
-                "/Items/${encode(itemId)}/Similar",
+                "/Items/${urlEncode(itemId)}/Similar",
                 CARD_QUERY + mapOf("UserId" to session.userId, "Limit" to limit),
             )
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
@@ -528,7 +529,7 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val base = "/Users/${encode(session.userId)}/Items/${encode(itemId)}"
+            val base = "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}"
             val (trailers, features) = coroutineScope {
                 val trailers = async { http.get(session.server.baseUrl, "$base/LocalTrailers", session.accessToken) }
                 val features = async { http.get(session.server.baseUrl, "$base/SpecialFeatures", session.accessToken) }

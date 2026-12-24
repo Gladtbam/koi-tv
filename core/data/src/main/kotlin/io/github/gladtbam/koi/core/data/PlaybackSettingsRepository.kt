@@ -80,6 +80,17 @@ data class PlaybackSettings(
     /** 从上次的位置接着播，或者暂停很久后继续时，往回退几秒；0 表示不退。 */
     val resumeRewindSeconds: Int = 0,
 ) {
+    /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
+    fun withRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) =
+        copy(remoteKeyBindings = RemoteKeyBindings.withAction(remoteKeyBindings, keys, action))
+
+    /** 把 [keys] 长按都设成 [action]，见 [RemoteKeyBindings.withLongPressAction]。 */
+    fun withRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction) =
+        copy(remoteLongPressBindings = RemoteKeyBindings.withLongPressAction(remoteLongPressBindings, keys, action))
+
+    /** 遥控器按键全部恢复默认。 */
+    fun withDefaultRemoteKeys() = copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap())
+
     companion object {
         /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
         const val MAX_AUDIO_DELAY_MILLIS = 1_000L
@@ -100,51 +111,7 @@ fun PlaybackSettings.measuresBandwidth(chosen: StreamQuality?, picked: Boolean, 
 interface PlaybackSettingsRepository {
     val settings: Flow<PlaybackSettings>
 
-    suspend fun setAutoFrameRate(enabled: Boolean)
-
-    suspend fun setDefaultQuality(quality: StreamQuality)
-
-    suspend fun setLowerQualityOnSlowNetwork(enabled: Boolean)
-
-    suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition)
-
-    /** 在保存着的样式上改：连着改几项时每次都基于上一次改完的，不会互相覆盖。 */
-    suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle)
-
-    /** 在保存着的值上改，按住左右键连着调时不会互相覆盖。 */
-    suspend fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
-
-    suspend fun setHdrVideo(mode: HdrVideoMode)
-
-    /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
-    suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction)
-
-    /** 把 [keys] 长按都设成 [action]，见 [RemoteKeyBindings.withLongPressAction]。 */
-    suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction)
-
-    suspend fun setAutoPlayNext(enabled: Boolean)
-
-    suspend fun setAutoPlayCollection(enabled: Boolean)
-
-    suspend fun setNightMode(enabled: Boolean)
-
-    suspend fun setDolbyDigitalOutput(enabled: Boolean)
-
-    suspend fun setDialogueBoost(level: DialogueBoost)
-
-    suspend fun setAudioDelay(millis: Long)
-
-    suspend fun setLanguages(languages: LanguagePreference)
-
-    /** 遥控器按键全部恢复默认。 */
-    suspend fun resetRemoteKeys()
-
-    /** 记下这台设备软解 [key] 这类视频跟不上，见 [PlaybackSettings.slowSoftwareDecoding]。 */
-    suspend fun recordSlowSoftwareDecoding(key: String)
-
-    suspend fun clearSlowSoftwareDecoding()
-
-    /** 一次改几项，导入设置时用。 */
+    /** 在保存着的设置上改：连着改几次（比如按住左右键调）时每次都基于上一次改完的，不会互相覆盖。 */
     suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings)
 }
 
@@ -154,84 +121,6 @@ internal class DataStorePlaybackSettingsRepository(
 ) : PlaybackSettingsRepository {
 
     override val settings: Flow<PlaybackSettings> = dataStore.data.distinctUntilChanged()
-
-    override suspend fun setAutoFrameRate(enabled: Boolean) {
-        dataStore.updateData { it.copy(autoFrameRate = enabled) }
-    }
-
-    override suspend fun setDefaultQuality(quality: StreamQuality) {
-        dataStore.updateData { it.copy(defaultQuality = quality) }
-    }
-
-    override suspend fun setLowerQualityOnSlowNetwork(enabled: Boolean) {
-        dataStore.updateData { it.copy(lowerQualityOnSlowNetwork = enabled) }
-    }
-
-    override suspend fun setSecondarySubtitlePosition(position: SecondarySubtitlePosition) {
-        dataStore.updateData { it.copy(secondarySubtitlePosition = position) }
-    }
-
-    override suspend fun updateTextSubtitleStyle(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
-        dataStore.updateData { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) }
-    }
-
-    override suspend fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
-        dataStore.updateData { it.copy(subtitleLook = transform(it.subtitleLook)) }
-    }
-
-    override suspend fun setHdrVideo(mode: HdrVideoMode) {
-        dataStore.updateData { it.copy(hdrVideo = mode) }
-    }
-
-    override suspend fun setRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) {
-        dataStore.updateData { it.copy(remoteKeyBindings = RemoteKeyBindings.withAction(it.remoteKeyBindings, keys, action)) }
-    }
-
-    override suspend fun setRemoteLongPressAction(keys: Collection<Int>, action: RemoteAction) {
-        dataStore.updateData {
-            it.copy(remoteLongPressBindings = RemoteKeyBindings.withLongPressAction(it.remoteLongPressBindings, keys, action))
-        }
-    }
-
-    override suspend fun setAutoPlayNext(enabled: Boolean) {
-        dataStore.updateData { it.copy(autoPlayNext = enabled) }
-    }
-
-    override suspend fun setAutoPlayCollection(enabled: Boolean) {
-        dataStore.updateData { it.copy(autoPlayCollection = enabled) }
-    }
-
-    override suspend fun setNightMode(enabled: Boolean) {
-        dataStore.updateData { it.copy(nightMode = enabled) }
-    }
-
-    override suspend fun setDolbyDigitalOutput(enabled: Boolean) {
-        dataStore.updateData { it.copy(dolbyDigitalOutput = enabled) }
-    }
-
-    override suspend fun setDialogueBoost(level: DialogueBoost) {
-        dataStore.updateData { it.copy(dialogueBoost = level) }
-    }
-
-    override suspend fun setAudioDelay(millis: Long) {
-        dataStore.updateData { it.copy(audioDelayMillis = millis) }
-    }
-
-    override suspend fun setLanguages(languages: LanguagePreference) {
-        dataStore.updateData { it.copy(languages = languages) }
-    }
-
-    override suspend fun resetRemoteKeys() {
-        dataStore.updateData { it.copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap()) }
-    }
-
-    override suspend fun recordSlowSoftwareDecoding(key: String) {
-        dataStore.updateData { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + key) }
-    }
-
-    override suspend fun clearSlowSoftwareDecoding() {
-        dataStore.updateData { it.copy(slowSoftwareDecoding = emptySet()) }
-    }
 
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
         dataStore.updateData { transform(it) }

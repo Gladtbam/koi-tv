@@ -6,6 +6,9 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -88,7 +91,7 @@ class PersonViewModelTest {
 
         viewModel()
 
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test

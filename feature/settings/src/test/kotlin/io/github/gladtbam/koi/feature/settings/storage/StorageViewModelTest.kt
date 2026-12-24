@@ -1,6 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.storage
 
-import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals

@@ -35,7 +35,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 @Composable
 internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val seekSeconds = uiState.seekSeconds
+    val seekSeconds = uiState.playback.seekSeconds
     val focusMemory = rememberFocusMemory()
     var helpOpen by remember { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_remote), focusMemory, modifier) {
@@ -59,7 +59,7 @@ internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsD
             SecondsSettingRow(
                 title = stringResource(R.string.settings_seek_back),
                 seconds = seekSeconds.back,
-                onSelect = { seconds -> viewModel.updateSeekSeconds { it.copy(back = seconds) } },
+                onSelect = { seconds -> viewModel.updatePlayback { it.copy(seekSeconds = it.seekSeconds.copy(back = seconds)) } },
                 description = stringResource(R.string.settings_seek_back_description),
                 modifier = Modifier.settingRow(focusMemory, "seekBack"),
             )
@@ -68,7 +68,7 @@ internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsD
             SecondsSettingRow(
                 title = stringResource(R.string.settings_seek_forward),
                 seconds = seekSeconds.forward,
-                onSelect = { seconds -> viewModel.updateSeekSeconds { it.copy(forward = seconds) } },
+                onSelect = { seconds -> viewModel.updatePlayback { it.copy(seekSeconds = it.seekSeconds.copy(forward = seconds)) } },
                 description = stringResource(R.string.settings_seek_forward_description),
                 modifier = Modifier.settingRow(focusMemory, "seekForward"),
             )
@@ -77,7 +77,7 @@ internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsD
             SecondsSettingRow(
                 title = stringResource(R.string.settings_seek_step),
                 seconds = seekSeconds.step,
-                onSelect = { seconds -> viewModel.updateSeekSeconds { it.copy(step = seconds) } },
+                onSelect = { seconds -> viewModel.updatePlayback { it.copy(seekSeconds = it.seekSeconds.copy(step = seconds)) } },
                 description = stringResource(R.string.settings_seek_step_description),
                 modifier = Modifier.settingRow(focusMemory, "seekStep"),
             )

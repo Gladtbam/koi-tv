@@ -897,17 +897,17 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 改字幕大小和亮度，记进设置，以后播放都按它。 */
     fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
-        viewModelScope.launch { playbackSettings.updateSubtitleLook(transform) }
+        viewModelScope.launch { playbackSettings.update { it.copy(subtitleLook = transform(it.subtitleLook)) } }
     }
 
     /** 改对白增强的档位，记进设置，以后播放都按它。 */
     fun setDialogueBoost(level: DialogueBoost) {
-        viewModelScope.launch { playbackSettings.setDialogueBoost(level) }
+        viewModelScope.launch { playbackSettings.update { it.copy(dialogueBoost = level) } }
     }
 
     /** 开关夜间模式，记进设置，以后播放都按它。 */
     fun setNightMode(enabled: Boolean) {
-        viewModelScope.launch { playbackSettings.setNightMode(enabled) }
+        viewModelScope.launch { playbackSettings.update { it.copy(nightMode = enabled) } }
     }
 
     /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
@@ -956,7 +956,7 @@ class PlayerViewModel @AssistedInject constructor(
         audioDelaySaveJob?.cancel()
         audioDelaySaveJob = applicationScope.launch {
             delay(DELAY_SAVE_DELAY_MS)
-            playbackSettings.setAudioDelay(value)
+            playbackSettings.update { it.copy(audioDelayMillis = value) }
         }
     }
 
@@ -2177,7 +2177,7 @@ class PlayerViewModel @AssistedInject constructor(
      * 请求不到或不能转码时接着在本机播，提示一次可能卡顿。
      */
     private fun onSoftwareDecodeTooSlow(key: String) {
-        applicationScope.launch { playbackSettings.recordSlowSoftwareDecoding(key) }
+        applicationScope.launch { playbackSettings.update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + key) } }
         reportIssue(PlaybackIssueKind.SOFTWARE_DECODE_TOO_SLOW)
         if (canTranscodeVideo == false || decodeFailure != null || serverRefused) {
             noticeSlowDecoding()

@@ -2,6 +2,11 @@ package io.github.gladtbam.koi.feature.login
 
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.testing.FakeAccountGate
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.testServer
+import io.github.gladtbam.koi.core.testing.testSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -24,7 +29,7 @@ class LoginViewModelTest {
     val mainDispatcher = MainDispatcherRule()
 
     private val authenticator = FakeServerAuthenticator()
-    private val sessions = FakeSessionRepository()
+    private val sessions = FakeSessionRepository(active = null)
 
     private val gate = FakeAccountGate(sessions)
 
@@ -61,12 +66,12 @@ class LoginViewModelTest {
         val viewModel = viewModel()
 
         assertEquals(QuickConnectUi.Code("482913"), viewModel.uiState.value.quickConnect)
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
 
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.signedIn)
-        assertEquals(testSession, sessions.activeSession.value)
+        assertEquals(testSession, sessions.active)
     }
 
     @Test
@@ -81,7 +86,7 @@ class LoginViewModelTest {
         viewModel.signIn(" 小明 ", "密码")
 
         assertTrue(viewModel.uiState.value.signedIn)
-        assertEquals(testSession, sessions.activeSession.value)
+        assertEquals(testSession, sessions.active)
         assertTrue(quickConnectStopped)
     }
 
@@ -96,7 +101,7 @@ class LoginViewModelTest {
         assertEquals(ServerError.INVALID_CREDENTIALS, state.error)
         assertFalse(state.signingIn)
         assertFalse(state.signedIn)
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test
@@ -116,6 +121,6 @@ class LoginViewModelTest {
         val viewModel = viewModel()
         viewModel.signIn("  ", "密码")
         assertFalse(viewModel.uiState.value.signingIn)
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 }

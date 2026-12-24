@@ -1,0 +1,68 @@
+package io.github.gladtbam.koi.ui
+
+import androidx.navigation3.runtime.NavKey
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.navigation.HomeKey
+import io.github.gladtbam.koi.navigation.ItemDetailKey
+import io.github.gladtbam.koi.navigation.LibraryKey
+import io.github.gladtbam.koi.navigation.PersonKey
+import io.github.gladtbam.koi.navigation.SearchKey
+import io.github.gladtbam.koi.navigation.SettingsKey
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class KoiBackStackTest {
+
+    private val home = HomeKey("koi")
+    private val stack = mutableListOf<NavKey>(home)
+
+    @Test
+    fun `打开已经在返回栈里的页面时退回到那一页`() {
+        stack.openItem("movie")
+        stack.openPerson("actor")
+        stack.openItem("other")
+        stack.openPerson("actor")
+        assertEquals(listOf(home, ItemDetailKey("movie"), PersonKey("actor")), stack)
+    }
+
+    @Test
+    fun `从哪里打开搜索、媒体库和设置都先退回首页`() {
+        stack.openItem("movie")
+        stack.openTopLevel(SearchKey)
+        assertEquals(listOf(home, SearchKey), stack)
+
+        stack.openLibrary(MediaLibrary("lib", "电影", LibraryType.MOVIES, image = null))
+        assertEquals(listOf(home, LibraryKey("lib", "电影", BrowseKind.MOVIES, topLevel = true)), stack)
+
+        // 浏览不了的媒体库不打开
+        stack.openLibrary(MediaLibrary("music", "音乐", LibraryType.MUSIC, image = null))
+        assertEquals("lib", (stack.last() as LibraryKey).parentId)
+
+        stack.openTopLevel(SettingsKey)
+        stack.openTopLevel(null)
+        assertEquals(listOf<NavKey>(home), stack)
+    }
+
+    @Test
+    fun `合集进下一层列表，卡片样式跟着上一层，其他的打开详情`() {
+        val folder = MediaItem(id = "c", type = MediaType.FOLDER, name = "合集")
+        val from = LibraryKey("lib", "家庭视频", BrowseKind.FOLDER, landscape = true)
+        stack.openLibraryItem(from, folder)
+        assertEquals(LibraryKey("c", "合集", BrowseKind.FOLDER, landscape = true), stack.last())
+        stack.openMediaItem(MediaItem(id = "m", type = MediaType.MOVIE, name = "电影"))
+        assertEquals(ItemDetailKey("m"), stack.last())
+    }
+
+    @Test
+    fun `设置里除了屏保预览，每一项都有自己的页面`() {
+        val without = SettingsDestination.entries.filter { it.navKey() == null }
+        assertEquals(listOf(SettingsDestination.SCREENSAVER_PREVIEW), without)
+        val keys = SettingsDestination.entries.mapNotNull { it.navKey() }
+        assertEquals(keys.size, keys.toSet().size)
+    }
+}

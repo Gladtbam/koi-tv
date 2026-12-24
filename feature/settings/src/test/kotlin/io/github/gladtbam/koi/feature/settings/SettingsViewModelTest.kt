@@ -7,6 +7,10 @@ import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.testing.FakeAccountGate
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,45 +33,45 @@ class SettingsViewModelTest {
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertTrue(viewModel.uiState.value.autoFrameRate)
-        viewModel.setAutoFrameRate(false)
+        assertTrue(viewModel.uiState.value.playback.autoFrameRate)
+        viewModel.updatePlayback { it.copy(autoFrameRate = false) }
         assertFalse(playbackSettings.current.autoFrameRate)
-        assertFalse(viewModel.uiState.value.autoFrameRate)
+        assertFalse(viewModel.uiState.value.playback.autoFrameRate)
     }
 
     @Test
     fun `夜间模式默认关着，打开后保存下来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertFalse(viewModel.uiState.value.nightMode)
-        viewModel.setNightMode(true)
+        assertFalse(viewModel.uiState.value.playback.nightMode)
+        viewModel.updatePlayback { it.copy(nightMode = true) }
         val languages = LanguagePreference(audio = "ja", subtitle = "zh-Hans", hideOtherSubtitles = true)
-        viewModel.setLanguages(languages)
-        assertEquals(languages, viewModel.uiState.value.languages)
+        viewModel.updatePlayback { it.copy(languages = languages) }
+        assertEquals(languages, viewModel.uiState.value.playback.languages)
         assertTrue(playbackSettings.current.nightMode)
-        assertTrue(viewModel.uiState.value.nightMode)
+        assertTrue(viewModel.uiState.value.playback.nightMode)
     }
 
     @Test
     fun `显示记下了几类软解跟不上的视频，可以清除`() = runTest {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertEquals(0, viewModel.uiState.value.slowDecodingRecords)
-        playbackSettings.recordSlowSoftwareDecoding("video/wvc1@1080")
-        playbackSettings.recordSlowSoftwareDecoding("video/avc@720")
-        assertEquals(2, viewModel.uiState.value.slowDecodingRecords)
-        viewModel.clearDecodeRecords()
-        assertEquals(0, viewModel.uiState.value.slowDecodingRecords)
+        assertEquals(0, viewModel.uiState.value.playback.slowSoftwareDecoding.size)
+        playbackSettings.update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + "video/wvc1@1080") }
+        playbackSettings.update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + "video/avc@720") }
+        assertEquals(2, viewModel.uiState.value.playback.slowSoftwareDecoding.size)
+        viewModel.updatePlayback { it.copy(slowSoftwareDecoding = emptySet()) }
+        assertEquals(0, viewModel.uiState.value.playback.slowSoftwareDecoding.size)
         assertTrue(playbackSettings.current.slowSoftwareDecoding.isEmpty())
     }
 
     @Test
     fun `HDR 视频默认自动，改了以后保存下来；账号不能转码视频时标出来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertEquals(HdrVideoMode.AUTO, viewModel.uiState.value.hdrVideo)
+        assertEquals(HdrVideoMode.AUTO, viewModel.uiState.value.playback.hdrVideo)
         // 还没读到权限时当作能
         assertTrue(viewModel.uiState.value.canTranscodeVideo)
-        viewModel.setHdrVideo(HdrVideoMode.SDR_ON_SERVER)
+        viewModel.updatePlayback { it.copy(hdrVideo = HdrVideoMode.SDR_ON_SERVER) }
         assertEquals(HdrVideoMode.SDR_ON_SERVER, playbackSettings.current.hdrVideo)
-        assertEquals(HdrVideoMode.SDR_ON_SERVER, viewModel.uiState.value.hdrVideo)
+        assertEquals(HdrVideoMode.SDR_ON_SERVER, viewModel.uiState.value.playback.hdrVideo)
 
         val remuxOnly = xiaoming.copy(permissions = PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true))
         assertFalse(viewModel(FakeSessionRepository(listOf(remuxOnly), active = remuxOnly)).uiState.value.canTranscodeVideo)
@@ -76,19 +80,19 @@ class SettingsViewModelTest {
     @Test
     fun `网速不够时自动降画质默认打开，关掉后保存下来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertTrue(viewModel.uiState.value.lowerQualityOnSlowNetwork)
-        viewModel.setLowerQualityOnSlowNetwork(false)
+        assertTrue(viewModel.uiState.value.playback.lowerQualityOnSlowNetwork)
+        viewModel.updatePlayback { it.copy(lowerQualityOnSlowNetwork = false) }
         assertFalse(playbackSettings.current.lowerQualityOnSlowNetwork)
-        assertFalse(viewModel.uiState.value.lowerQualityOnSlowNetwork)
+        assertFalse(viewModel.uiState.value.playback.lowerQualityOnSlowNetwork)
     }
 
     @Test
     fun `默认画质是原画，选了以后保存下来`() {
         val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
-        assertEquals(StreamQuality.AUTO, viewModel.uiState.value.defaultQuality)
-        viewModel.setDefaultQuality(StreamQuality.P1080_10M)
+        assertEquals(StreamQuality.AUTO, viewModel.uiState.value.playback.defaultQuality)
+        viewModel.updatePlayback { it.copy(defaultQuality = StreamQuality.P1080_10M) }
         assertEquals(StreamQuality.P1080_10M, playbackSettings.current.defaultQuality)
-        assertEquals(StreamQuality.P1080_10M, viewModel.uiState.value.defaultQuality)
+        assertEquals(StreamQuality.P1080_10M, viewModel.uiState.value.playback.defaultQuality)
     }
 
     @Test

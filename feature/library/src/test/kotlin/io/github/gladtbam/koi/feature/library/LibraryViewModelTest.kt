@@ -15,6 +15,9 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -216,7 +219,7 @@ class LibraryViewModelTest {
     fun `令牌失效时退出登录`() = runTest {
         service.failures += ServerError.SESSION_EXPIRED
         viewModel()
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test

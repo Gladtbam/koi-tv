@@ -12,7 +12,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VideoStream
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -127,12 +127,5 @@ class VersionChooserTest {
     fun `几个版本同名时按分辨率和 HDR 找`() {
         val versions = listOf(version("第 2 集", 1080), version("第 2 集", 2160), version("第 2 集", 2160, DynamicRange.HDR10))
         for (version in versions) assertEquals(version, version.versionTraits().findIn(versions))
-    }
-
-    private companion object {
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        inline fun <reified T : Any> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
-            error("测试里用不到：${method.name}")
-        } as T
     }
 }

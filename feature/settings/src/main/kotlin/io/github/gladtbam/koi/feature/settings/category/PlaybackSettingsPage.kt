@@ -26,8 +26,8 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_auto_frame_rate),
                 detail = stringResource(R.string.settings_auto_frame_rate_detail),
-                checked = uiState.autoFrameRate,
-                onChange = viewModel::setAutoFrameRate,
+                checked = uiState.playback.autoFrameRate,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoFrameRate = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "autoFrameRate", isDefault = true),
             )
         }
@@ -35,8 +35,8 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_match_resolution),
                 detail = stringResource(R.string.settings_match_resolution_detail),
-                checked = uiState.matchResolution,
-                onChange = viewModel::setMatchResolution,
+                checked = uiState.playback.matchResolution,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(matchResolution = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "matchResolution"),
             )
         }
@@ -44,8 +44,8 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_auto_play_next),
                 detail = stringResource(R.string.settings_auto_play_next_detail),
-                checked = uiState.autoPlayNext,
-                onChange = viewModel::setAutoPlayNext,
+                checked = uiState.playback.autoPlayNext,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoPlayNext = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "autoPlayNext"),
             )
         }
@@ -53,8 +53,8 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_auto_play_collection),
                 detail = stringResource(R.string.settings_auto_play_collection_detail),
-                checked = uiState.autoPlayCollection,
-                onChange = viewModel::setAutoPlayCollection,
+                checked = uiState.playback.autoPlayCollection,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(autoPlayCollection = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "autoPlayCollection"),
             )
         }
@@ -62,9 +62,9 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_intro),
                 options = SkipMode.entries,
-                selected = uiState.skipPreferences.intro,
+                selected = uiState.playback.skipPreferences.intro,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(intro = mode) } },
+                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(intro = mode)) } },
                 modifier = Modifier.settingRow(focusMemory, "skipIntro"),
             )
         }
@@ -72,9 +72,9 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_outro),
                 options = SkipMode.entries,
-                selected = uiState.skipPreferences.outro,
+                selected = uiState.playback.skipPreferences.outro,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(outro = mode) } },
+                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(outro = mode)) } },
                 modifier = Modifier.settingRow(focusMemory, "skipOutro"),
                 panelDescription = stringResource(R.string.settings_skip_outro_detail),
             )
@@ -83,17 +83,17 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_preview),
                 options = SkipMode.entries,
-                selected = uiState.skipPreferences.preview,
+                selected = uiState.playback.skipPreferences.preview,
                 text = ::skipModeText,
-                onSelect = { mode -> viewModel.updateSkipPreferences { it.copy(preview = mode) } },
+                onSelect = { mode -> viewModel.updatePlayback { it.copy(skipPreferences = it.skipPreferences.copy(preview = mode)) } },
                 modifier = Modifier.settingRow(focusMemory, "skipPreview"),
             )
         }
         item {
             SecondsSettingRow(
                 title = stringResource(R.string.settings_resume_rewind),
-                seconds = uiState.resumeRewindSeconds,
-                onSelect = viewModel::setResumeRewind,
+                seconds = uiState.playback.resumeRewindSeconds,
+                onSelect = { seconds -> viewModel.updatePlayback { it.copy(resumeRewindSeconds = seconds) } },
                 description = stringResource(R.string.settings_resume_rewind_description),
                 modifier = Modifier.settingRow(focusMemory, "resumeRewind"),
                 options = RESUME_REWIND_OPTIONS,
@@ -104,19 +104,19 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_pause_info),
                 detail = stringResource(R.string.settings_pause_info_detail),
-                checked = uiState.pauseInfo,
-                onChange = viewModel::setPauseInfo,
+                checked = uiState.playback.pauseInfo,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(pauseInfo = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "pauseInfo"),
             )
         }
         item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_default_quality),
-                value = streamQualityText(uiState.defaultQuality),
+                value = streamQualityText(uiState.playback.defaultQuality),
                 options = StreamQuality.entries,
-                isSelected = { it == uiState.defaultQuality },
+                isSelected = { it == uiState.playback.defaultQuality },
                 label = { streamQualityText(it) },
-                onSelect = viewModel::setDefaultQuality,
+                onSelect = { quality -> viewModel.updatePlayback { it.copy(defaultQuality = quality) } },
                 panelDescription = stringResource(R.string.settings_default_quality_detail),
                 modifier = Modifier.settingRow(focusMemory, "defaultQuality"),
             )
@@ -125,8 +125,8 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             SwitchSettingRow(
                 title = stringResource(R.string.settings_lower_quality_on_slow_network),
                 detail = stringResource(R.string.settings_lower_quality_on_slow_network_detail),
-                checked = uiState.lowerQualityOnSlowNetwork,
-                onChange = viewModel::setLowerQualityOnSlowNetwork,
+                checked = uiState.playback.lowerQualityOnSlowNetwork,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(lowerQualityOnSlowNetwork = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "lowerQualityOnSlowNetwork"),
             )
         }
@@ -136,15 +136,15 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
             OptionSettingRow(
                 title = stringResource(R.string.settings_hdr_video),
                 options = modes,
-                selected = uiState.hdrVideo.takeIf { it in modes } ?: HdrVideoMode.AUTO,
+                selected = uiState.playback.hdrVideo.takeIf { it in modes } ?: HdrVideoMode.AUTO,
                 text = ::hdrVideoText,
-                onSelect = viewModel::setHdrVideo,
+                onSelect = { mode -> viewModel.updatePlayback { it.copy(hdrVideo = mode) } },
                 panelDescription = stringResource(R.string.settings_hdr_video_detail),
                 modifier = Modifier.settingRow(focusMemory, "hdrVideo"),
             )
         }
         item {
-            val records = uiState.slowDecodingRecords
+            val records = uiState.playback.slowSoftwareDecoding.size
             LinkSettingRow(
                 title = stringResource(R.string.settings_decode_records),
                 detail = when {
@@ -155,7 +155,7 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
                     else -> stringResource(R.string.settings_decode_records_empty_local)
                 },
                 // 没有记录时没什么可清除的。不禁用：清除后这一行还有焦点，禁用了焦点会跳走
-                onClick = { if (records > 0) viewModel.clearDecodeRecords() },
+                onClick = { if (records > 0) viewModel.updatePlayback { it.copy(slowSoftwareDecoding = emptySet()) } },
                 modifier = Modifier.settingRow(focusMemory, "decodeRecords"),
             )
         }

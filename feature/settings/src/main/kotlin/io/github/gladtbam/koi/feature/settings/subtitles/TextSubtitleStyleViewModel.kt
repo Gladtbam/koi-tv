@@ -23,10 +23,8 @@ class TextSubtitleStyleViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, TextSubtitleStyle())
 
     fun update(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
-        viewModelScope.launch { playbackSettings.updateTextSubtitleStyle(transform) }
+        viewModelScope.launch { playbackSettings.update { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) } }
     }
 
-    fun reset() {
-        viewModelScope.launch { playbackSettings.updateTextSubtitleStyle { TextSubtitleStyle() } }
-    }
+    fun reset() = update { TextSubtitleStyle() }
 }

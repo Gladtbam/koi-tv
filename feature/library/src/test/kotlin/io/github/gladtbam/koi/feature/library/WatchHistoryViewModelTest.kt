@@ -7,6 +7,9 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
 import io.github.gladtbam.koi.feature.library.WatchHistoryViewModel.Companion.PAGE_SIZE
 import java.time.Instant
 import java.time.LocalDateTime

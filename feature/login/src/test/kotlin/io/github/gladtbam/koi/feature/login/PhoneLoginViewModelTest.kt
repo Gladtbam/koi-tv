@@ -6,6 +6,14 @@ import io.github.gladtbam.koi.core.data.login.PhoneLoginResult
 import io.github.gladtbam.koi.core.data.login.PhoneLoginServer
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.testing.FakeAccountGate
+import io.github.gladtbam.koi.core.testing.FakeCertificates
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.testCertificate
+import io.github.gladtbam.koi.core.testing.testServer
+import io.github.gladtbam.koi.core.testing.testSession
+import io.github.gladtbam.koi.core.testing.unused
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,7 +30,7 @@ class PhoneLoginViewModelTest {
 
     private val authenticator = FakeServerAuthenticator()
     private val certificates = FakeCertificates()
-    private val sessions = FakeSessionRepository()
+    private val sessions = FakeSessionRepository(active = null)
     private val server = PhoneLoginServer(File("unused"))
     private val gate = FakeAccountGate(sessions)
     private val viewModel = PhoneLoginViewModel("http://192.168.1.10:8096", server, authenticator, certificates, gate)
@@ -35,7 +43,7 @@ class PhoneLoginViewModelTest {
         val result = server.signIn?.invoke(form)
         assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), result)
         assertEquals(listOf("192.168.1.10"), authenticator.connectedAddresses)
-        assertEquals(testSession, sessions.activeSession.value)
+        assertEquals(testSession, sessions.active)
         assertEquals(testSession.key, viewModel.uiState.value.savedAccount)
     }
 
@@ -49,7 +57,7 @@ class PhoneLoginViewModelTest {
         authenticator.signInResult = failure(ServerError.INVALID_CREDENTIALS)
         assertEquals(PhoneLoginResult.Failed(ServerError.INVALID_CREDENTIALS), viewModel.signIn(form))
         assertEquals(PhoneLoginUiState(error = ServerError.INVALID_CREDENTIALS), viewModel.uiState.value)
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test
@@ -86,6 +94,6 @@ class PhoneLoginViewModelTest {
         ViewModelStore().apply { put("phone", viewModel) }.clear()
         assertEquals(PhoneLoginResult.Closed, viewModel.signIn(form))
         assertTrue(authenticator.connectedAddresses.isEmpty())
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 }

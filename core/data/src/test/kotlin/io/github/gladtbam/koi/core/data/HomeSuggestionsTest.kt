@@ -8,7 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -65,13 +65,5 @@ class HomeSuggestionsTest {
         assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), suggestions.get(koi))
         service.failing = false
         assertEquals(listOf("a1", "a2"), ids(suggestions.get(koi)))
-    }
-
-    private companion object {
-        /** 没有覆盖的方法不该被调用。 */
-        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
-            MediaLibraryService::class.java.classLoader,
-            arrayOf(MediaLibraryService::class.java),
-        ) { _, method, _ -> error("没用到 ${method.name}") } as MediaLibraryService
     }
 }

@@ -22,10 +22,15 @@ val MediaItem.canMarkPlayedUpTo: Boolean
 /**
  * 把 [episode] 和它之前的单集都标记为看过：前面的各季整季标记，这一季标记到这一集。
  * 已经看过的不动；特别篇（第 0 季）不算在“之前”里，除非 [episode] 自己就是特别篇。
+ * [markPlayed] 标记一集或一季，参数是它的 ID。
  *
  * 出错时返回第一个错误，前面的可能已经标记了。
  */
-suspend fun MediaLibraryService.markPlayedUpTo(session: Session, episode: MediaItem): ServerResult<Unit> {
+internal suspend fun MediaLibraryService.markPlayedUpTo(
+    session: Session,
+    episode: MediaItem,
+    markPlayed: suspend (itemId: String) -> ServerResult<Unit>,
+): ServerResult<Unit> {
     val seriesId = episode.seriesId
     val seasonId = episode.seasonId
     if (seriesId == null || seasonId == null) return ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
@@ -51,7 +56,7 @@ suspend fun MediaLibraryService.markPlayedUpTo(session: Session, episode: MediaI
     val permits = Semaphore(CONCURRENCY)
     val results = coroutineScope {
         (earlierSeasons + upTo).map { item ->
-            async { permits.withPermit { setPlayed(session, item.id, played = true) } }
+            async { permits.withPermit { markPlayed(item.id) } }
         }.awaitAll()
     }
     return results.firstOrNull { it is ServerResult.Failure } ?: ServerResult.Success(Unit)

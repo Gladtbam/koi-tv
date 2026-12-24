@@ -3,10 +3,10 @@ package io.github.gladtbam.koi.feature.settings.server
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.feature.settings.FakeCertificates
-import io.github.gladtbam.koi.feature.settings.FakeSessionRepository
-import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
-import io.github.gladtbam.koi.feature.settings.testCertificate
+import io.github.gladtbam.koi.core.testing.FakeCertificates
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.testCertificate
 import io.github.gladtbam.koi.feature.settings.xiaoming
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableStateFlow

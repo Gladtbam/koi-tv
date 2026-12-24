@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.TrackPreference
+import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
@@ -17,6 +18,13 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.FakeStoppedReports
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
+import io.github.gladtbam.koi.core.testing.testSession
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CompletableDeferred
@@ -60,9 +68,12 @@ class DetailViewModelTest {
         { null },
     )
 
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val userData = UserDataActions(sessions, service, FakeStoppedReports(), playbackEvents, scope)
+
     private fun viewModel(itemId: String) = DetailViewModel(
-        itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-        CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles, versionChooser,
+        itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
+        CollectionIndex(service, scope), localSubtitles, versionChooser,
     ).also { showing(it.uiState) }
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -386,8 +397,8 @@ class DetailViewModelTest {
 
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
-            "movie", sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
-            CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles, versionChooser,
+            "movie", sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
+            CollectionIndex(service, scope), localSubtitles, versionChooser,
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())
@@ -550,7 +561,7 @@ class DetailViewModelTest {
     fun `令牌失效时删掉本地会话`() = runTest {
         service.details["movie"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         viewModel("movie")
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test
@@ -559,6 +570,6 @@ class DetailViewModelTest {
         service.seasons = ServerResult.Success(listOf(season("s1", 1)))
         service.episodes["s1"] = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         viewModel("series")
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 }

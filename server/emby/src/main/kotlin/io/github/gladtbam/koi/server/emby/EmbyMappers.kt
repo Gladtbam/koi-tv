@@ -26,18 +26,18 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
+import io.github.gladtbam.koi.server.common.CardImage
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.backdropOf
+import io.github.gladtbam.koi.server.common.imageUrl
+import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
-import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
-
-/** 服务器重新编码图片时的 JPEG 质量。 */
-private const val IMAGE_QUALITY = 90
 
 private const val TYPE_EPISODE = "Episode"
 private const val TYPE_MOVIE = "Movie"
@@ -67,36 +67,34 @@ internal fun playableBefore(episodes: List<BaseItemDto>, episodeId: String): Bas
  */
 internal fun List<BaseItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
 
-internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
-    val position = userData?.playbackPositionTicks ?: 0L
-    return MediaItem(
-        id = id,
-        type = type.toMediaType(),
-        name = name.orEmpty(),
-        seriesId = seriesId,
-        seriesName = seriesName,
-        seasonId = seasonId.takeIf { type == TYPE_EPISODE },
-        seasonNumber = when (type) {
-            TYPE_EPISODE -> parentIndexNumber
-            TYPE_SEASON -> indexNumber
-            else -> null
-        },
-        episodeNumber = indexNumber.takeIf { type == TYPE_EPISODE },
-        productionYear = productionYear,
-        runTimeMillis = runTimeTicks?.div(TICKS_PER_MILLISECOND),
-        overview = overview?.takeIf { it.isNotBlank() },
-        progress = userData?.playedPercentage
-            ?.takeIf { position > 0 }
-            ?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
-        resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
-        played = userData?.played == true,
-        favorite = userData?.isFavorite == true,
-        unplayedCount = userData?.unplayedItemCount?.takeIf { type == TYPE_SERIES || type == TYPE_SEASON },
-        poster = posterImage(baseUrl),
-        thumb = thumbImage(baseUrl),
-        backdrop = backdropImage(baseUrl),
-        logo = image(baseUrl, id, IMAGE_LOGO, imageTags?.get(IMAGE_LOGO)).takeIf { type == TYPE_MOVIE || type == TYPE_SERIES },
-    )
+internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
+    id = id,
+    type = type.toMediaType(),
+    name = name,
+    seriesId = seriesId,
+    seriesName = seriesName,
+    seasonId = seasonId,
+    indexNumber = indexNumber,
+    parentIndexNumber = parentIndexNumber,
+    productionYear = productionYear,
+    runTimeTicks = runTimeTicks,
+    overview = overview,
+    playbackPositionTicks = userData?.playbackPositionTicks,
+    playedPercentage = userData?.playedPercentage,
+    played = userData?.played,
+    favorite = userData?.isFavorite,
+    unplayedItemCount = userData?.unplayedItemCount,
+    screenshotPrimary = type == TYPE_EPISODE || type == TYPE_VIDEO,
+) { cardImage(baseUrl, it) }
+
+private fun BaseItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage? = when (image) {
+    CardImage.PRIMARY -> image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY))
+    CardImage.THUMB -> image(baseUrl, id, IMAGE_THUMB, imageTags?.get(IMAGE_THUMB))
+    CardImage.BACKDROP -> image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
+    CardImage.LOGO -> image(baseUrl, id, IMAGE_LOGO, imageTags?.get(IMAGE_LOGO))
+    CardImage.SERIES_PRIMARY -> image(baseUrl, seriesId, IMAGE_PRIMARY, seriesPrimaryImageTag)
+    CardImage.PARENT_THUMB -> image(baseUrl, parentThumbItemId, IMAGE_THUMB, parentThumbImageTag)
+    CardImage.PARENT_BACKDROP -> image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 }
 
 /** 没有首播日期的排不进日历，返回 null。 */
@@ -117,7 +115,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     premiereDate = calendarDate(premiereDate),
     endYear = calendarDate(endDate)?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
-    backdrop = backdropImage(baseUrl),
+    backdrop = backdropOf { cardImage(baseUrl, it) },
     versions = mediaSources.orEmpty().map { it.toMediaVersion() },
     chapters = markerChapters.toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
@@ -399,49 +397,8 @@ private const val IMAGE_BACKDROP = "Backdrop"
 private const val IMAGE_LOGO = "Logo"
 private const val IMAGE_CHAPTER = "Chapter"
 
-/** 竖版海报：单集用所属剧集的海报，季没有海报时也用剧集的。 */
-private fun BaseItemDto.posterImage(baseUrl: String): ItemImage? {
-    val own = image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY))
-    val series = image(baseUrl, seriesId, IMAGE_PRIMARY, seriesPrimaryImageTag)
-    return when (type) {
-        // 单集自己的主图是 16:9 的截图，放进海报框会被裁得很厉害
-        TYPE_EPISODE -> series
-        TYPE_SEASON -> own ?: series
-        else -> own
-    }
-}
-
-/**
- * 横版缩略图，按顺序找第一张有的：
- * 自己的缩略图 → 单集的截图 → 自己的背景图 → 上级（剧集）的缩略图 → 上级的背景图。
- */
-private fun BaseItemDto.thumbImage(baseUrl: String): ItemImage? =
-    image(baseUrl, id, IMAGE_THUMB, imageTags?.get(IMAGE_THUMB))
-        ?: image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY))
-            .takeIf { type == TYPE_EPISODE || type == TYPE_VIDEO }
-        ?: image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentThumbItemId, IMAGE_THUMB, parentThumbImageTag)
-        ?: image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
-
-/** 背景图：自己的，没有时用上级（剧集）的。 */
-private fun BaseItemDto.backdropImage(baseUrl: String): ItemImage? =
-    image(baseUrl, id, IMAGE_BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentBackdropItemId, IMAGE_BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
-
 /** Emby 不提供模糊预览。 */
 private fun image(baseUrl: String, itemId: String?, type: String, tag: String?, index: Int? = null): ItemImage? {
     if (itemId.isNullOrEmpty() || tag.isNullOrEmpty()) return null
     return ItemImage(url = imageUrl(baseUrl, itemId, type, tag, index), blurHash = null)
 }
-
-/** 图片地址，不带尺寸；图片加载层会按显示尺寸补上 maxWidth。 */
-internal fun imageUrl(baseUrl: String, itemId: String, type: String, tag: String, index: Int? = null): String {
-    val path = buildString {
-        append(baseUrl.trimEnd('/'))
-        append("/Items/").append(encode(itemId)).append("/Images/").append(type)
-        if (index != null) append('/').append(index)
-    }
-    return "$path?tag=${encode(tag)}&quality=$IMAGE_QUALITY"
-}
-
-internal fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")

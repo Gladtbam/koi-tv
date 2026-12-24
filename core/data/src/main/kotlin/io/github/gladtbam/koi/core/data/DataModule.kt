@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.core.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import dagger.Module
@@ -29,14 +31,7 @@ internal object DataModule {
     @Provides
     @Singleton
     internal fun dataStoreSessionRepository(@ApplicationContext context: Context): DataStoreSessionRepository =
-        DataStoreSessionRepository(
-            DataStoreFactory.create(
-                serializer = StoredSessionsSerializer,
-                // 文件损坏时当作没有登录，不让应用启动崩溃
-                corruptionHandler = ReplaceFileCorruptionHandler { StoredSessions() },
-                produceFile = { context.dataStoreFile("sessions.json") },
-            ),
-        )
+        DataStoreSessionRepository(context.jsonStore("sessions.json", StoredSessionsSerializer))
 
     @Provides
     internal fun sessionRepository(repository: DataStoreSessionRepository): SessionRepository = repository
@@ -80,16 +75,7 @@ internal object DataModule {
     @Provides
     @Singleton
     fun playbackSettingsRepository(@ApplicationContext context: Context): PlaybackSettingsRepository =
-        DataStorePlaybackSettingsRepository(
-            MemoryFallbackDataStore(
-                DataStoreFactory.create(
-                    serializer = PlaybackSettingsSerializer,
-                    // 文件损坏时恢复默认设置
-                    corruptionHandler = ReplaceFileCorruptionHandler { PlaybackSettings() },
-                    produceFile = { context.dataStoreFile("playback_settings.json") },
-                ),
-            ),
-        )
+        DataStorePlaybackSettingsRepository(MemoryFallbackDataStore(context.jsonStore("playback_settings.json", PlaybackSettingsSerializer)))
 
     @Provides
     internal fun uiScaleSetting(setting: PreferencesUiScaleSetting): UiScaleSetting = setting
@@ -103,43 +89,17 @@ internal object DataModule {
     @Provides
     @Singleton
     fun fontRulesRepository(@ApplicationContext context: Context): FontRulesRepository =
-        DataStoreFontRulesRepository(
-            MemoryFallbackDataStore(
-                DataStoreFactory.create(
-                    serializer = StoredFontRulesSerializer,
-                    // 文件损坏时当作没改过规则，不影响播放
-                    corruptionHandler = ReplaceFileCorruptionHandler { StoredFontRules() },
-                    produceFile = { context.dataStoreFile("font_rules.json") },
-                ),
-            ),
-        )
+        DataStoreFontRulesRepository(MemoryFallbackDataStore(context.jsonStore("font_rules.json", StoredFontRulesSerializer)))
 
     @Provides
     @Singleton
     fun homeLayoutRepository(@ApplicationContext context: Context): HomeLayoutRepository =
-        DataStoreHomeLayoutRepository(
-            MemoryFallbackDataStore(
-                DataStoreFactory.create(
-                    serializer = StoredHomeLayoutsSerializer,
-                    // 文件损坏时当作没改过，首页和导航用默认布局
-                    corruptionHandler = ReplaceFileCorruptionHandler { StoredHomeLayouts() },
-                    produceFile = { context.dataStoreFile("home_layout.json") },
-                ),
-            ),
-        )
+        DataStoreHomeLayoutRepository(MemoryFallbackDataStore(context.jsonStore("home_layout.json", StoredHomeLayoutsSerializer)))
 
     @Provides
     @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
-        DataStoreSearchHistoryRepository(
-            MemoryFallbackDataStore(
-                DataStoreFactory.create(
-                    serializer = StoredSearchHistorySerializer,
-                    corruptionHandler = ReplaceFileCorruptionHandler { StoredSearchHistory() },
-                    produceFile = { context.dataStoreFile("search_history.json") },
-                ),
-            ),
-        )
+        DataStoreSearchHistoryRepository(MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)))
 
     @Provides
     @Singleton
@@ -151,14 +111,7 @@ internal object DataModule {
         playbackService: PlaybackService,
         playbackEvents: PlaybackEvents,
     ): StoppedReports = DefaultStoppedReports(
-        MemoryFallbackDataStore(
-            DataStoreFactory.create(
-                serializer = StoredStopsSerializer,
-                // 文件损坏时当作都报告过了
-                corruptionHandler = ReplaceFileCorruptionHandler { StoredStops() },
-                produceFile = { context.dataStoreFile("stopped_reports.json") },
-            ),
-        ),
+        MemoryFallbackDataStore(context.jsonStore("stopped_reports.json", StoredStopsSerializer)),
         sessions,
         readySession,
         addresses,
@@ -176,14 +129,15 @@ internal object DataModule {
     @Provides
     @Singleton
     fun playbackMemoryRepository(@ApplicationContext context: Context): PlaybackMemoryRepository =
-        DataStorePlaybackMemoryRepository(
-            MemoryFallbackDataStore(
-                DataStoreFactory.create(
-                    serializer = PlaybackMemorySerializer,
-                    // 文件损坏时当作什么都没记，不影响播放
-                    corruptionHandler = ReplaceFileCorruptionHandler { PlaybackMemory() },
-                    produceFile = { context.dataStoreFile("playback_memory.json") },
-                ),
-            ),
-        )
+        DataStorePlaybackMemoryRepository(MemoryFallbackDataStore(context.jsonStore("playback_memory.json", PlaybackMemorySerializer)))
 }
+
+/**
+ * 存在应用私有目录里的 JSON 文件 [name]，以后不能改名，改了就读不到以前存的。
+ * 文件损坏时当作还没存过，不让应用启动崩溃，也不影响播放。
+ */
+private fun <T> Context.jsonStore(name: String, serializer: Serializer<T>): DataStore<T> = DataStoreFactory.create(
+    serializer = serializer,
+    corruptionHandler = ReplaceFileCorruptionHandler { serializer.defaultValue },
+    produceFile = { dataStoreFile(name) },
+)

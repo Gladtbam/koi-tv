@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.urlEncode
 import io.github.gladtbam.koi.server.common.withoutToken
 import java.time.Instant
 import javax.inject.Inject
@@ -47,10 +48,10 @@ internal class EmbyPlaybackService @Inject constructor(
 
     override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource {
         val base = session.server.baseUrl.trimEnd('/')
-        val sourceId = encode(version.id)
+        val sourceId = urlEncode(version.id)
         return PlaybackSource(
             // Static=true 让服务器原样返回文件，不转码也不转封装
-            url = "$base/Videos/${encode(itemId)}/stream?Static=true&MediaSourceId=$sourceId",
+            url = "$base/Videos/${urlEncode(itemId)}/stream?Static=true&MediaSourceId=$sourceId",
             // 令牌放在请求头里，不放进地址，免得出现在服务器和代理的访问日志里
             headers = http.playbackHeaders(session),
             externalSubtitles = subtitleFiles(base, itemId, sourceId, version, includeEmbedded = false),
@@ -69,7 +70,7 @@ internal class EmbyPlaybackService @Inject constructor(
         )
         val response = http.post(
             session.server.baseUrl,
-            "/Items/${encode(itemId)}/PlaybackInfo",
+            "/Items/${urlEncode(itemId)}/PlaybackInfo",
             session.accessToken,
             body,
             query = mapOf("UserId" to session.userId),
@@ -115,7 +116,7 @@ internal class EmbyPlaybackService @Inject constructor(
 
     override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
             ServerResult.Success(instant(EmbyJson.decodeFromString(BaseItemDto.serializer(), body).userData?.lastPlayedDate))
         }
 
@@ -137,7 +138,7 @@ internal class EmbyPlaybackService @Inject constructor(
         forbiddenAsNotAllowed {
             val body = http.get(
                 session.server.baseUrl,
-                "/Items/${encode(itemId)}/RemoteSearch/Subtitles/${encode(language)}",
+                "/Items/${urlEncode(itemId)}/RemoteSearch/Subtitles/${urlEncode(language)}",
                 session.accessToken,
                 query = mapOf("MediaSourceId" to version.id),
             )
@@ -155,7 +156,7 @@ internal class EmbyPlaybackService @Inject constructor(
         forbiddenAsNotAllowed {
             val body = http.post(
                 session.server.baseUrl,
-                "/Items/${encode(itemId)}/RemoteSearch/Subtitles/${encode(subtitleId)}",
+                "/Items/${urlEncode(itemId)}/RemoteSearch/Subtitles/${urlEncode(subtitleId)}",
                 session.accessToken,
                 body = null,
                 query = mapOf("MediaSourceId" to version.id),
@@ -175,12 +176,12 @@ internal class EmbyPlaybackService @Inject constructor(
     }
 
     override suspend fun account(session: Session): ServerResult<AccountInfo> = callEmby(TAG) {
-        val path = "/Users/${encode(session.userId)}"
+        val path = "/Users/${urlEncode(session.userId)}"
         val user = EmbyJson.decodeFromString<UserDto>(http.get(session.server.baseUrl, path, session.accessToken))
         ServerResult.Success(
             AccountInfo(
                 permissions = user.policy.toPlaybackPermissions(),
-                avatarPath = user.primaryImageTag?.let { "$path/Images/Primary?tag=${encode(it)}" },
+                avatarPath = user.primaryImageTag?.let { "$path/Images/Primary?tag=${urlEncode(it)}" },
                 syncPlay = SyncPlayAccess.NONE,
             ),
         )
@@ -201,7 +202,7 @@ internal class EmbyPlaybackService @Inject constructor(
     /** Emby 把片头片尾标在章节里；没有 Emby Premiere 的服务器不会检测片头，这时是空列表。 */
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
             val item = EmbyJson.decodeFromString<BaseItemDto>(body)
             ServerResult.Success(markerSegments(item.markerChapters, item.runTimeTicks))
         }
@@ -210,7 +211,7 @@ internal class EmbyPlaybackService @Inject constructor(
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
             val body = http.get(
                 session.server.baseUrl,
-                "/Items/${encode(itemId)}/ThumbnailSet",
+                "/Items/${urlEncode(itemId)}/ThumbnailSet",
                 session.accessToken,
                 mapOf("Width" to THUMBNAIL_WIDTH),
             )
@@ -236,7 +237,7 @@ internal class EmbyPlaybackService @Inject constructor(
             } else {
                 val bytes = http.bytes(
                     session.server.baseUrl,
-                    "/Videos/${encode(itemId)}/index.bif",
+                    "/Videos/${urlEncode(itemId)}/index.bif",
                     session.accessToken,
                     mapOf("Width" to width, "MediaSourceId" to mediaSourceId),
                 )
@@ -290,7 +291,7 @@ internal fun subtitleFiles(
         val requested = if (format == FORMAT_SUP) "pgssub" else format
         ExternalSubtitle(
             index = track.index,
-            url = "$base/Videos/${encode(itemId)}/$sourceId/Subtitles/${track.index}/Stream.$requested",
+            url = "$base/Videos/${urlEncode(itemId)}/$sourceId/Subtitles/${track.index}/Stream.$requested",
             format = format,
             language = track.language,
             title = track.title,
@@ -375,7 +376,7 @@ internal fun transcodeSource(
     val source = response.mediaSources.firstOrNull { it.id == version.id } ?: response.mediaSources.firstOrNull()
     val path = source?.transcodingUrl?.takeIf { it.isNotBlank() } ?: return ServerResult.Failure(ServerError.TRANSCODE_UNAVAILABLE)
     val base = baseUrl.trimEnd('/')
-    val sourceId = encode(version.id)
+    val sourceId = urlEncode(version.id)
     val hasAss = version.subtitleTracks.any { externalSubtitleFormat(it.codec) in ASS_FORMATS }
     return ServerResult.Success(
         PlaybackSource(
@@ -392,7 +393,7 @@ internal fun transcodeSource(
             } else {
                 version.attachments.filter { it.isFont }.map {
                     FontAttachment(
-                        url = "$base/Videos/${encode(itemId)}/$sourceId/Attachments/${it.index}/Stream",
+                        url = "$base/Videos/${urlEncode(itemId)}/$sourceId/Attachments/${it.index}/Stream",
                         fileName = it.fileName,
                     )
                 }

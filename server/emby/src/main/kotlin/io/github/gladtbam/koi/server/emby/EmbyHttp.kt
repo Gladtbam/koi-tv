@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.httpStatusError
+import io.github.gladtbam.koi.server.common.urlEncode
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -75,10 +76,10 @@ internal class EmbyHttp(
      * 请求头只能是 ASCII，电视常叫“客厅电视”，引号和逗号还会打乱服务器的解析，所以值要编码，见 [encode]。
      */
     fun authorization(token: String?): String = buildString {
-        append("Emby Client=\"").append(encode(info.clientName))
-        append("\", Device=\"").append(encode(info.deviceName))
-        append("\", DeviceId=\"").append(encode(info.deviceId))
-        append("\", Version=\"").append(encode(info.clientVersion)).append('"')
+        append("Emby Client=\"").append(urlEncode(info.clientName))
+        append("\", Device=\"").append(urlEncode(info.deviceName))
+        append("\", DeviceId=\"").append(urlEncode(info.deviceId))
+        append("\", Version=\"").append(urlEncode(info.clientVersion)).append('"')
         if (token != null) append(", Token=\"").append(token).append('"')
     }
 
@@ -189,7 +190,7 @@ internal class EmbyHttp(
         }
 
         /** 百分号编码，服务器会还原。普通的 ASCII 字符和空格不变。 */
-        internal fun encode(value: String): String = buildString {
+        internal fun urlEncode(value: String): String = buildString {
             for (byte in value.encodeToByteArray()) {
                 val code = byte.toInt() and 0xFF
                 if (code in 0x20..0x7E && code.toChar() !in "%+\",") {

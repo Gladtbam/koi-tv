@@ -1,0 +1,81 @@
+package io.github.gladtbam.koi.server.common
+
+import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ServerItemsTest {
+
+    private fun item(
+        type: MediaType,
+        images: Set<CardImage> = emptySet(),
+        positionTicks: Long? = null,
+        playedPercentage: Double? = null,
+        screenshotPrimary: Boolean = type == MediaType.EPISODE,
+    ): MediaItem = mediaItem(
+        id = "id", type = type, name = null, seriesId = "series", seriesName = null, seasonId = "season",
+        indexNumber = 3, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, overview = " ",
+        playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
+        unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
+    ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
+
+    @Test
+    fun `季号和集号按类型取`() {
+        val episode = item(MediaType.EPISODE)
+        assertEquals(listOf(2, 3, "season", null), listOf(episode.seasonNumber, episode.episodeNumber, episode.seasonId, episode.unplayedCount))
+        val season = item(MediaType.SEASON)
+        assertEquals(listOf(3, null, null, 5), listOf(season.seasonNumber, season.episodeNumber, season.seasonId, season.unplayedCount))
+        val movie = item(MediaType.MOVIE)
+        assertEquals(listOf(null, null, null, null), listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount))
+        assertNull(movie.overview)
+    }
+
+    @Test
+    fun `有播放位置才有进度，不满一毫秒的不算`() {
+        assertNull(item(MediaType.MOVIE, positionTicks = 0, playedPercentage = 100.0).progress)
+        val half = item(MediaType.MOVIE, positionTicks = 50_000_000, playedPercentage = 50.0)
+        assertEquals(0.5f, half.progress)
+        assertEquals(5_000L, half.resumePositionMillis)
+        assertNull(item(MediaType.MOVIE, positionTicks = 1).resumePositionMillis)
+    }
+
+    @Test
+    fun `海报不用单集的截图，季没有海报时用剧集的`() {
+        val all = CardImage.entries.toSet()
+        assertEquals("SERIES_PRIMARY", item(MediaType.EPISODE, all).poster?.url)
+        assertNull(item(MediaType.EPISODE, setOf(CardImage.PRIMARY)).poster)
+        assertEquals("PRIMARY", item(MediaType.SEASON, all).poster?.url)
+        assertEquals("SERIES_PRIMARY", item(MediaType.SEASON, all - CardImage.PRIMARY).poster?.url)
+    }
+
+    @Test
+    fun `横版缩略图和背景图按顺序找第一张有的`() {
+        val left = CardImage.entries.toMutableSet()
+        val order = listOf(CardImage.THUMB, CardImage.PRIMARY, CardImage.BACKDROP, CardImage.PARENT_THUMB, CardImage.PARENT_BACKDROP)
+        for (image in order) {
+            assertEquals(image.name, item(MediaType.EPISODE, left).thumb?.url)
+            left -= image
+        }
+        assertNull(item(MediaType.EPISODE, left).thumb)
+        // 海报是竖的，不能当横版缩略图
+        assertNull(item(MediaType.MOVIE, setOf(CardImage.PRIMARY)).thumb)
+        assertEquals("PARENT_BACKDROP", item(MediaType.EPISODE, setOf(CardImage.PARENT_BACKDROP)).backdrop?.url)
+    }
+
+    @Test
+    fun `只有电影和剧集用标志图`() {
+        assertEquals("LOGO", item(MediaType.SERIES, setOf(CardImage.LOGO)).logo?.url)
+        assertNull(item(MediaType.EPISODE, setOf(CardImage.LOGO)).logo)
+    }
+
+    @Test
+    fun `图片地址里的编号和标签要转义`() {
+        assertEquals(
+            "http://nas/emby/Items/1%2F2/Images/Backdrop/0?tag=a%26b&quality=90",
+            imageUrl("http://nas/emby/", "1/2", "Backdrop", "a&b", index = 0),
+        )
+    }
+}

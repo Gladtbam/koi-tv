@@ -11,8 +11,8 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.feature.settings.FakeSessionRepository
-import io.github.gladtbam.koi.feature.settings.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.feature.settings.xiaohong
 import io.github.gladtbam.koi.feature.settings.xiaoming
 import java.lang.reflect.Proxy

@@ -9,7 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
@@ -159,14 +159,6 @@ class CollectionIndexTest {
         clock += 1
         assertEquals(ServerResult.Success(listOf(CollectionContents(heroes, listOf("m2", "m3")))), index.collectionsContaining(koi, "m3"))
         assertEquals(2, service.collectionCalls)
-    }
-
-    private companion object {
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
-            MediaLibraryService::class.java.classLoader,
-            arrayOf(MediaLibraryService::class.java),
-        ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
     }
 
     @Test

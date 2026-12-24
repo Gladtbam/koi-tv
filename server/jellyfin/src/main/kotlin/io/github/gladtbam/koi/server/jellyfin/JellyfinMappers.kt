@@ -26,7 +26,11 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoStream
 import io.github.gladtbam.koi.core.model.mergedByPerson
 import io.github.gladtbam.koi.core.model.toCalendarDate
+import io.github.gladtbam.koi.server.common.CardImage
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
+import io.github.gladtbam.koi.server.common.backdropOf
+import io.github.gladtbam.koi.server.common.imageUrl
+import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
@@ -49,47 +53,40 @@ import org.jellyfin.sdk.model.api.UserDto
 import org.jellyfin.sdk.model.api.UserPolicy
 import org.jellyfin.sdk.model.api.VideoRangeType
 
-/** 服务器重新编码图片时的 JPEG 质量。 */
-private const val IMAGE_QUALITY = 90
-
 /**
  * 服务器偶尔会把同一项列两次（同一个文件在两个媒体库里、插件自己拼的列表），列表页用 ID 区分各项，重复的会让页面崩溃。
  * 分页的列表要按服务器给的数量算下一页从哪里开始，不能在这里去重。
  */
 internal fun List<CardItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
 
-internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem {
-    val userData = userData
-    val position = userData?.playbackPositionTicks ?: 0L
-    return MediaItem(
-        id = id.toString(),
-        type = type.toMediaType(),
-        name = name.orEmpty(),
-        seriesId = seriesId?.toString(),
-        seriesName = seriesName,
-        seasonId = seasonId?.toString().takeIf { type == BaseItemKind.EPISODE },
-        seasonNumber = when (type) {
-            BaseItemKind.EPISODE -> parentIndexNumber
-            BaseItemKind.SEASON -> indexNumber
-            else -> null
-        },
-        episodeNumber = indexNumber.takeIf { type == BaseItemKind.EPISODE },
-        productionYear = productionYear,
-        runTimeMillis = runTimeTicks?.div(TICKS_PER_MILLISECOND),
-        overview = overview?.takeIf { it.isNotBlank() },
-        progress = userData?.playedPercentage
-            ?.takeIf { position > 0 }
-            ?.let { (it / 100).toFloat().coerceIn(0f, 1f) },
-        resumePositionMillis = (position / TICKS_PER_MILLISECOND).takeIf { it > 0 },
-        played = userData?.played == true,
-        favorite = userData?.isFavorite == true,
-        unplayedCount = userData?.unplayedItemCount?.takeIf { type == BaseItemKind.SERIES || type == BaseItemKind.SEASON },
-        poster = posterImage(baseUrl),
-        thumb = thumbImage(baseUrl),
-        backdrop = backdropImage(baseUrl),
-        logo = image(baseUrl, id, ImageType.LOGO, imageTags?.get(ImageType.LOGO))
-            .takeIf { type == BaseItemKind.MOVIE || type == BaseItemKind.SERIES },
-    )
+internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
+    id = id.toString(),
+    type = type.toMediaType(),
+    name = name,
+    seriesId = seriesId?.toString(),
+    seriesName = seriesName,
+    seasonId = seasonId?.toString(),
+    indexNumber = indexNumber,
+    parentIndexNumber = parentIndexNumber,
+    productionYear = productionYear,
+    runTimeTicks = runTimeTicks,
+    overview = overview,
+    playbackPositionTicks = userData?.playbackPositionTicks,
+    playedPercentage = userData?.playedPercentage,
+    played = userData?.played,
+    favorite = userData?.isFavorite,
+    unplayedItemCount = userData?.unplayedItemCount,
+    screenshotPrimary = type == BaseItemKind.EPISODE || type == BaseItemKind.VIDEO,
+) { cardImage(baseUrl, it) }
+
+private fun CardItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage? = when (image) {
+    CardImage.PRIMARY -> image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY))
+    CardImage.THUMB -> image(baseUrl, id, ImageType.THUMB, imageTags?.get(ImageType.THUMB))
+    CardImage.BACKDROP -> image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
+    CardImage.LOGO -> image(baseUrl, id, ImageType.LOGO, imageTags?.get(ImageType.LOGO))
+    CardImage.SERIES_PRIMARY -> image(baseUrl, seriesId, ImageType.PRIMARY, seriesPrimaryImageTag)
+    CardImage.PARENT_THUMB -> image(baseUrl, parentThumbItemId, ImageType.THUMB, parentThumbImageTag)
+    CardImage.PARENT_BACKDROP -> image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 }
 
 /** 没有首播日期的排不进日历，返回 null。 */
@@ -110,7 +107,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     premiereDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
-    backdrop = card.backdropImage(baseUrl),
+    backdrop = backdropOf { card.cardImage(baseUrl, it) },
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> card.image(baseUrl, id, ImageType.CHAPTER, tag, index) },
     people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
@@ -128,7 +125,7 @@ internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMemb
     character = role?.trim()?.ifEmpty { null }?.takeIf { type == PersonKind.ACTOR || type == PersonKind.GUEST_STAR },
     image = primaryImageTag?.let { tag ->
         ItemImage(
-            url = imageUrl(baseUrl, id, ImageType.PRIMARY, tag),
+            url = imageUrl(baseUrl, id.toString(), ImageType.PRIMARY.serialName, tag),
             blurHash = imageBlurHashes?.get(ImageType.PRIMARY)?.get(tag),
         )
     },
@@ -320,35 +317,6 @@ internal fun CollectionType?.toLibraryType(): LibraryType = when (this) {
     CollectionType.TRAILERS -> LibraryType.OTHER
 }
 
-/** 竖版海报：单集用所属剧集的海报，季没有海报时也用剧集的。 */
-private fun CardItemDto.posterImage(baseUrl: String): ItemImage? {
-    val own = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY))
-    val series = image(baseUrl, seriesId, ImageType.PRIMARY, seriesPrimaryImageTag)
-    return when (type) {
-        // 单集自己的主图是 16:9 的截图，放进海报框会被裁得很厉害
-        BaseItemKind.EPISODE -> series
-        BaseItemKind.SEASON -> own ?: series
-        else -> own
-    }
-}
-
-/**
- * 横版缩略图，按顺序找第一张有的：
- * 自己的缩略图 → 单集的截图 → 自己的背景图 → 上级（剧集）的缩略图 → 上级的背景图。
- */
-private fun CardItemDto.thumbImage(baseUrl: String): ItemImage? =
-    image(baseUrl, id, ImageType.THUMB, imageTags?.get(ImageType.THUMB))
-        ?: image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY))
-            .takeIf { type == BaseItemKind.EPISODE || type == BaseItemKind.VIDEO }
-        ?: image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentThumbItemId, ImageType.THUMB, parentThumbImageTag)
-        ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
-
-/** 背景图：自己的，没有时用上级（剧集）的。 */
-private fun CardItemDto.backdropImage(baseUrl: String): ItemImage? =
-    image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
-        ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
-
 /** 条目的模糊预览按图片类型和标签查找，上级的图片也在同一张表里。 */
 private fun CardItemDto.image(
     baseUrl: String,
@@ -359,19 +327,9 @@ private fun CardItemDto.image(
 ): ItemImage? {
     if (itemId == null || tag == null) return null
     return ItemImage(
-        url = imageUrl(baseUrl, itemId, type, tag, index),
+        url = imageUrl(baseUrl, itemId.toString(), type.serialName, tag, index),
         blurHash = imageBlurHashes?.get(type)?.get(tag),
     )
-}
-
-/** 图片地址，不带尺寸；图片加载层会按显示尺寸补上 maxWidth。 */
-internal fun imageUrl(baseUrl: String, itemId: UUID, type: ImageType, tag: String, index: Int? = null): String {
-    val path = buildString {
-        append(baseUrl.trimEnd('/'))
-        append("/Items/").append(itemId).append("/Images/").append(type.serialName)
-        if (index != null) append('/').append(index)
-    }
-    return "$path?tag=$tag&quality=$IMAGE_QUALITY"
 }
 
 /** 没有 Policy 的服务器（不该出现）当作都允许，真不允许时服务器会拒绝。 */

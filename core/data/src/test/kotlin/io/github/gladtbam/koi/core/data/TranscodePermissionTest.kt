@@ -10,8 +10,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
+import io.github.gladtbam.koi.core.testing.unused
 import java.io.File
-import java.lang.reflect.Proxy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -172,11 +172,5 @@ class TranscodePermissionTest {
             avatarPath,
             SyncPlayAccess.JOIN,
         )
-
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        fun unused(): PlaybackService = Proxy.newProxyInstance(
-            PlaybackService::class.java.classLoader,
-            arrayOf(PlaybackService::class.java),
-        ) { _, method, _ -> error("测试里用不到：${method.name}") } as PlaybackService
     }
 }

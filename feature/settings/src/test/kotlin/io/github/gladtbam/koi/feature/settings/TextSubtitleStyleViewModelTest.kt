@@ -4,6 +4,8 @@ import io.github.gladtbam.koi.core.model.TextSubtitleColor
 import io.github.gladtbam.koi.core.model.TextSubtitleEdge
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Rule

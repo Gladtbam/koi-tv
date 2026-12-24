@@ -12,7 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.take
@@ -35,26 +35,20 @@ class ScreensaverSlidesTest {
         accessToken = "t",
     )
 
-    private class Sessions(initial: Session?) : SessionRepository {
+    private class Sessions(initial: Session?) : SessionRepository by unused() {
         override val activeSession = MutableStateFlow(initial)
-        override val sessions = MutableStateFlow(emptyList<Session>())
-        override suspend fun setActive(session: Session) = error("用不到")
-        override suspend fun update(key: String, transform: (Session) -> Session) = error("用不到")
-        override suspend fun switchTo(key: String) = error("用不到")
-        override suspend fun expire(key: String) = error("用不到")
-        override suspend fun remove(key: String, next: String?) = error("用不到")
     }
 
-    private val addresses = object : ServerAddresses by unused<ServerAddresses>() {
+    private val addresses = object : ServerAddresses by unused() {
         override suspend fun prepare(key: String, recheck: Boolean) = Unit
     }
 
-    private class Gate(var open: Boolean = true) : AccountGate by unused<AccountGate>() {
+    private class Gate(var open: Boolean = true) : AccountGate by unused() {
         override suspend fun isOpen(key: String) = open
     }
 
     /** 每次取一批时按顺序给出 [batches] 里的下一项，给完后返回空列表。 */
-    private class Library(vararg batches: ServerResult<List<MediaItem>>) : MediaLibraryService by unused<MediaLibraryService>() {
+    private class Library(vararg batches: ServerResult<List<MediaItem>>) : MediaLibraryService by unused() {
         private val pending = ArrayDeque(batches.toList())
         var calls = 0
 
@@ -190,12 +184,5 @@ class ScreensaverSlidesTest {
 
         assertNull(first.single().item)
         assertEquals(ScreensaverSlides.MAX_ATTEMPTS, attempts)
-    }
-
-    private companion object {
-        inline fun <reified T> unused(): T = Proxy.newProxyInstance(
-            T::class.java.classLoader,
-            arrayOf(T::class.java),
-        ) { _, method, _ -> error("测试里用不到：${method.name}") } as T
     }
 }

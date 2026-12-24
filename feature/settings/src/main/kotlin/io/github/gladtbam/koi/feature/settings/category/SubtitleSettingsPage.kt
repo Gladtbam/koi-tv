@@ -19,7 +19,7 @@ import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummar
 @Composable
 internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val languages = uiState.languages
+    val languages = uiState.playback.languages
     val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_subtitles), focusMemory, modifier) {
         item {
@@ -29,7 +29,7 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
                 options = listOf(null, LanguagePreference.SUBTITLES_OFF) + LanguagePreference.SUBTITLE_LANGUAGES,
                 isSelected = { it == languages.subtitle },
                 label = { subtitleLanguageText(it) },
-                onSelect = { viewModel.setLanguages(languages.copy(subtitle = it)) },
+                onSelect = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(subtitle = value)) } },
                 panelDescription = stringResource(R.string.settings_subtitle_language_detail),
                 modifier = Modifier.settingRow(focusMemory, "subtitleLanguage", isDefault = true),
             )
@@ -41,7 +41,7 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
                     title = stringResource(R.string.settings_hide_other_subtitles),
                     detail = stringResource(R.string.settings_hide_other_subtitles_detail),
                     checked = languages.hideOtherSubtitles,
-                    onChange = { viewModel.setLanguages(languages.copy(hideOtherSubtitles = it)) },
+                    onChange = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) } },
                     modifier = Modifier.settingRow(focusMemory, "hideOtherSubtitles"),
                 )
             }
@@ -50,8 +50,8 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
             SwitchSettingRow(
                 title = stringResource(R.string.settings_subtitles_in_black_bar),
                 detail = stringResource(R.string.settings_subtitles_in_black_bar_detail),
-                checked = uiState.subtitlesInBlackBar,
-                onChange = viewModel::setSubtitlesInBlackBar,
+                checked = uiState.playback.subtitlesInBlackBar,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(subtitlesInBlackBar = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "subtitlesInBlackBar"),
             )
         }
@@ -59,9 +59,9 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
             OptionSettingRow(
                 title = stringResource(R.string.settings_secondary_subtitle_position),
                 options = SecondarySubtitlePosition.entries,
-                selected = uiState.secondarySubtitlePosition,
+                selected = uiState.playback.secondarySubtitlePosition,
                 text = ::secondaryPositionText,
-                onSelect = viewModel::setSecondarySubtitlePosition,
+                onSelect = { position -> viewModel.updatePlayback { it.copy(secondarySubtitlePosition = position) } },
                 panelDescription = stringResource(R.string.settings_secondary_subtitle_position_detail),
                 modifier = Modifier.settingRow(focusMemory, "secondarySubtitlePosition"),
             )
@@ -69,7 +69,7 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
         item {
             LinkSettingRow(
                 title = stringResource(R.string.settings_text_subtitle_style),
-                detail = textSubtitleStyleSummary(uiState.textSubtitleStyle),
+                detail = textSubtitleStyleSummary(uiState.playback.textSubtitleStyle),
                 onClick = { onOpen(SettingsDestination.TEXT_SUBTITLE_STYLE) },
                 modifier = Modifier.settingRow(focusMemory, "textSubtitleStyle"),
             )

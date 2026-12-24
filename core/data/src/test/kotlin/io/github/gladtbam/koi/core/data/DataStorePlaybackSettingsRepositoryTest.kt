@@ -40,12 +40,12 @@ class DataStorePlaybackSettingsRepositoryTest {
     fun remoteKeysAreSavedAndReset() = runTest {
         val first = Job()
         val repository = repository(CoroutineScope(coroutineContext + first))
-        repository.setRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL)
-        repository.setRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL)
-        repository.setAutoPlayNext(false)
-        repository.setNightMode(true)
-        repository.setLanguages(LanguagePreference(audio = "ja", subtitle = "zh-Hans"))
-        repository.setAudioDelay(-150)
+        repository.update { it.withRemoteKeyAction(listOf(android.view.KeyEvent.KEYCODE_MENU), RemoteAction.AUDIO_PANEL) }
+        repository.update { it.withRemoteLongPressAction(listOf(android.view.KeyEvent.KEYCODE_DPAD_UP), RemoteAction.QUALITY_PANEL) }
+        repository.update { it.copy(autoPlayNext = false) }
+        repository.update { it.copy(nightMode = true) }
+        repository.update { it.copy(languages = LanguagePreference(audio = "ja", subtitle = "zh-Hans")) }
+        repository.update { it.copy(audioDelayMillis = -150) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -58,7 +58,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         assertEquals(true, reopened.settings.first().nightMode)
         assertEquals(LanguagePreference(audio = "ja", subtitle = "zh-Hans"), reopened.settings.first().languages)
         assertEquals(-150L, reopened.settings.first().audioDelayMillis)
-        reopened.resetRemoteKeys()
+        reopened.update { it.withDefaultRemoteKeys() }
         assertTrue(reopened.settings.first().remoteKeyBindings.isEmpty())
         assertTrue(reopened.settings.first().remoteLongPressBindings.isEmpty())
         // 重置按键不动其他设置
@@ -72,10 +72,10 @@ class DataStorePlaybackSettingsRepositoryTest {
         val repository = repository(CoroutineScope(coroutineContext + first))
         assertEquals(SubtitleLook(100, 100), repository.settings.first().subtitleLook)
         // 按住方向键：到头就停
-        repeat(15) { repository.updateSubtitleLook { it.resized(1).brightened(1) } }
+        repeat(15) { repository.update { it.copy(subtitleLook = it.subtitleLook.resized(1).brightened(1)) } }
         assertEquals(SubtitleLook(200, 100), repository.settings.first().subtitleLook)
-        repeat(20) { repository.updateSubtitleLook { it.resized(-1).brightened(-1) } }
-        repository.updateSubtitleLook { it.brightened(2) }
+        repeat(20) { repository.update { it.copy(subtitleLook = it.subtitleLook.resized(-1).brightened(-1)) } }
+        repository.update { it.copy(subtitleLook = it.subtitleLook.brightened(2)) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -94,7 +94,7 @@ class DataStorePlaybackSettingsRepositoryTest {
     @Test
     fun savedSettingSurvivesReopening() = runTest {
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setAutoFrameRate(false)
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(autoFrameRate = false) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -107,7 +107,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
         assertEquals(SecondarySubtitlePosition.AVOID, older.secondarySubtitlePosition)
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setSecondarySubtitlePosition(SecondarySubtitlePosition.TOP)
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(secondarySubtitlePosition = SecondarySubtitlePosition.TOP) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -127,7 +127,7 @@ class DataStorePlaybackSettingsRepositoryTest {
             color = TextSubtitleColor.YELLOW,
         )
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).updateTextSubtitleStyle { style }
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(textSubtitleStyle = style) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -139,7 +139,7 @@ class DataStorePlaybackSettingsRepositoryTest {
     fun lowerQualityOnSlowNetworkIsOnByDefaultAndCanBeTurnedOff() = runTest {
         assertEquals(true, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).lowerQualityOnSlowNetwork)
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setLowerQualityOnSlowNetwork(false)
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(lowerQualityOnSlowNetwork = false) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -151,7 +151,7 @@ class DataStorePlaybackSettingsRepositoryTest {
     fun defaultQualityIsSavedAndOlderFilesReadAsAuto() = runTest {
         assertEquals(StreamQuality.AUTO, PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream()).defaultQuality)
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setDefaultQuality(StreamQuality.P720_3M)
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(defaultQuality = StreamQuality.P720_3M) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -164,7 +164,7 @@ class DataStorePlaybackSettingsRepositoryTest {
         val older = PlaybackSettingsSerializer.readFrom("""{"autoFrameRate":true}""".byteInputStream())
         assertEquals(HdrVideoMode.AUTO, older.hdrVideo)
         val first = Job()
-        repository(CoroutineScope(coroutineContext + first)).setHdrVideo(HdrVideoMode.SDR_ON_SERVER)
+        repository(CoroutineScope(coroutineContext + first)).update { it.copy(hdrVideo = HdrVideoMode.SDR_ON_SERVER) }
         first.cancelAndJoin()
 
         val second = Job()
@@ -178,16 +178,16 @@ class DataStorePlaybackSettingsRepositoryTest {
         assertEquals(emptySet<String>(), older.slowSoftwareDecoding)
         val first = Job()
         repository(CoroutineScope(coroutineContext + first)).apply {
-            recordSlowSoftwareDecoding("video/wvc1@1080")
-            recordSlowSoftwareDecoding("video/wvc1@1080")
-            recordSlowSoftwareDecoding("video/avc@720")
+            update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + "video/wvc1@1080") }
+            update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + "video/wvc1@1080") }
+            update { it.copy(slowSoftwareDecoding = it.slowSoftwareDecoding + "video/avc@720") }
         }
         first.cancelAndJoin()
 
         val second = Job()
         val reopened = repository(CoroutineScope(coroutineContext + second))
         assertEquals(setOf("video/wvc1@1080", "video/avc@720"), reopened.settings.first().slowSoftwareDecoding)
-        reopened.clearSlowSoftwareDecoding()
+        reopened.update { it.copy(slowSoftwareDecoding = emptySet()) }
         assertEquals(emptySet<String>(), reopened.settings.first().slowSoftwareDecoding)
         second.cancelAndJoin()
     }

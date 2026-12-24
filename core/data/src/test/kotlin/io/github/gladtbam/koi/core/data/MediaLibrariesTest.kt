@@ -8,7 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -97,13 +97,5 @@ class MediaLibrariesTest {
         service.gate?.complete(Unit)
         assertEquals(ServerResult.Success(listOf(movies)), libraries.get(koi))
         assertEquals(1, service.calls)
-    }
-
-    private companion object {
-        /** 其余方法在这些测试里都用不到，调到了就报错。 */
-        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
-            MediaLibraryService::class.java.classLoader,
-            arrayOf(MediaLibraryService::class.java),
-        ) { _, method, _ -> error("测试里用不到：${method.name}") } as MediaLibraryService
     }
 }

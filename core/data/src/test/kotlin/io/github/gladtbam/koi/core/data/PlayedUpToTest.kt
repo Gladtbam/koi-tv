@@ -8,7 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
-import java.lang.reflect.Proxy
+import io.github.gladtbam.koi.core.testing.unused
 import java.util.Collections
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -50,6 +50,8 @@ class PlayedUpToTest {
             marked += itemId
             return ServerResult.Success(Unit)
         }
+
+        suspend fun markUpTo(episode: MediaItem) = markPlayedUpTo(session, episode) { setPlayed(session, it, played = true) }
     }
 
     private val seasons = listOf(season(0), season(1, played = true), season(2), season(3), season(4))
@@ -61,7 +63,7 @@ class PlayedUpToTest {
             // 特别篇按播出时间插在第 3 季中间
             mapOf("s3" to listOf(episode(3, 1, played = true), episode(0, 5).copy(seasonId = "s0"), episode(3, 2), episode(3, 3), episode(3, 4))),
         )
-        assertEquals(ServerResult.Success(Unit), service.markPlayedUpTo(session, episode(3, 3)))
+        assertEquals(ServerResult.Success(Unit), service.markUpTo(episode(3, 3)))
         assertEquals(setOf("s2", "s3e2", "s3e3"), service.marked.toSet())
         assertEquals(3, service.marked.size)
     }
@@ -69,21 +71,21 @@ class PlayedUpToTest {
     @Test
     fun `特别篇只标记前面的特别篇`() = runTest {
         val service = Service(seasons, mapOf("s0" to listOf(episode(0, 1), episode(0, 2), episode(0, 3))))
-        service.markPlayedUpTo(session, episode(0, 2))
+        service.markUpTo(episode(0, 2))
         assertEquals(setOf("s0e1", "s0e2"), service.marked.toSet())
     }
 
     @Test
     fun `有一项没存上时返回错误`() = runTest {
         val service = Service(seasons, mapOf("s1" to listOf(episode(1, 1), episode(1, 2))), failing = setOf("s1e1"))
-        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markPlayedUpTo(session, episode(1, 2)))
+        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markUpTo(episode(1, 2)))
         assertEquals(listOf("s1e2"), service.marked.toList())
     }
 
     @Test
     fun `列表里没有这一集时一集都不标记`() = runTest {
         val service = Service(seasons, mapOf("s2" to listOf(episode(2, 1))))
-        assertEquals(ServerResult.Failure(ServerError.ITEM_NOT_FOUND), service.markPlayedUpTo(session, episode(2, 9)))
+        assertEquals(ServerResult.Failure(ServerError.ITEM_NOT_FOUND), service.markUpTo(episode(2, 9)))
         assertEquals(emptyList<String>(), service.marked.toList())
     }
 
@@ -96,10 +98,5 @@ class PlayedUpToTest {
 
     private companion object {
         val session = Session(ServerInfo("id", "server", "1", ServerType.JELLYFIN, "http://server"), "user", "name", "token")
-
-        fun unused(): MediaLibraryService = Proxy.newProxyInstance(
-            MediaLibraryService::class.java.classLoader,
-            arrayOf(MediaLibraryService::class.java),
-        ) { _, method, _ -> error("用不到 ${method.name}") } as MediaLibraryService
     }
 }

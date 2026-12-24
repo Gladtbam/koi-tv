@@ -14,6 +14,11 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
+import io.github.gladtbam.koi.core.testing.FakeSessionRepository
+import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
+import io.github.gladtbam.koi.core.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -235,7 +240,7 @@ class HomeViewModelTest {
     fun `令牌失效时删掉本地会话`() = runTest {
         service.nextUp = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         viewModel()
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test
@@ -244,7 +249,7 @@ class HomeViewModelTest {
         homeLayouts.update(testSession.key) { it.withCustomRow(CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)) }
 
         val content = viewModel().uiState.value.content
-        assertEquals(testSession, sessions.activeSession.value)
+        assertEquals(testSession, sessions.active)
         assertTrue(content !is HomeContent.Error)
     }
 
@@ -252,7 +257,7 @@ class HomeViewModelTest {
     fun `读取媒体库时发现令牌失效也删掉本地会话`() = runTest {
         service.libraries = ServerResult.Failure(ServerError.SESSION_EXPIRED)
         viewModel()
-        assertNull(sessions.activeSession.value)
+        assertNull(sessions.active)
     }
 
     @Test
