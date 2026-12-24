@@ -236,6 +236,11 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 - 直接用 `Dialog` 时，内容里先放一个 `HideSystemBarsInDialog()`；新的 Activity 在 `onCreate` 和窗口拿到焦点时调 `hideSystemBars()`。不然平板系统的状态栏会盖在画面上。`SidePanelDialog`、`PromptDialog`、`NumberDialog` 已经处理好。
 - 显示时间用 `core:ui` 的 `clockFormat`，不用 `DateFormat.getTimeFormat`：后者在旧系统上按系统语言写上午、下午，不管 Koi 选的界面语言。
 - `ByteBuffer.allocateDirect` 占的也是 Java 内存。视频帧这样的大块数据用原生内存（见 `FfmpegVideoOutputBuffer`），缓冲大小按 `ActivityManager.memoryClass` 算。
+- 列表里的卡片在内容没变时不该重组，盒子慢时移动焦点会卡：
+  - `core:model` 的类型在 `compose-stability.conf` 里标成了稳定，按 `equals` 比较，不要在里面放会变的属性。
+  - 每一项里不要直接读“现在焦点在哪一项”这样的状态，用 `derivedStateOf` 只看自己那一项（见媒体库网格）。
+  - 卡片的回调只引用用得到的值，不引用整行或整页的数据，不然别的卡片变了它也要重组。
+  - 要确认时，临时在卡片里加一个 `SideEffect` 打日志，数同一串按键前后的次数。
 - 改了播放、更新、局域网网页或弹窗，在 Android 8.0（API 26）和最新版本的模拟器上各走一遍。Google 的 `system-images;android-26;default` 镜像只给每个应用 48 MB，适合检查内存。
 
 ## 分支

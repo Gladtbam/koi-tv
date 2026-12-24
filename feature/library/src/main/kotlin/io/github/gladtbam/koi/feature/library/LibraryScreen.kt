@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -456,7 +457,8 @@ private fun ItemGrid(
     val currentContent by rememberUpdatedState(content)
     val currentActions by rememberUpdatedState(actions)
     // 网格状态按排序和筛选各一份，跟着它换：换了以后原来那张卡片不在这批内容里了
-    var focusedItemId by remember(gridState) { mutableStateOf<String?>(null) }
+    val focusedItem = remember(gridState) { mutableStateOf<String?>(null) }
+    var focusedItemId by focusedItem
     // 焦点所在卡片的位置：刷新后这张卡片不在了（比如“没看过”里刚看完的那部），焦点交给现在这个位置上的卡片
     var focusedIndex by remember(gridState) { mutableIntStateOf(0) }
     var gridHasFocus by remember { mutableStateOf(false) }
@@ -563,7 +565,9 @@ private fun ItemGrid(
                 )
             }
         }
-        itemsIndexed(content.items, key = { _, item -> item.id }) { index, item ->
+        itemsIndexed(content.items, key = { _, item -> item.id }, contentType = { _, _ -> CARD_TYPE }) { index, item ->
+            // 直接读 focusedItemId 的话，焦点每动一下，屏幕上的卡片就全部重组一遍
+            val wasFocused by remember(item.id, focusedItem) { derivedStateOf { focusedItem.value == item.id } }
             val cardModifier = Modifier
                 .restorableFocus(
                     memory = focusMemory,
@@ -572,7 +576,7 @@ private fun ItemGrid(
                     isDefault = !content.hasEarlier && item.id == content.items.first().id,
                 )
                 .then(if (item.id == jumpFocus?.itemId) Modifier.focusRequester(jumpRequester) else Modifier)
-                .then(if (item.id == focusedItemId) Modifier.focusRequester(lastFocusedRequester) else Modifier)
+                .then(if (wasFocused) Modifier.focusRequester(lastFocusedRequester) else Modifier)
                 .onFocusChanged {
                     if (it.isFocused) {
                         focusedItemId = item.id
@@ -650,6 +654,9 @@ internal const val LOAD_RETRY_KEY = "retry"
 private const val EARLIER_KEY = "earlier"
 private const val FOOTER_KEY = "footer"
 private const val ITEM_FOCUS_PREFIX = "item/"
+
+/** 网格里卡片的类型：滚动时卡片只拿卡片来复用，不拿首尾的状态行。 */
+private const val CARD_TYPE = "card"
 
 /** 网格最上面有没有“前面的内容”那一行。 */
 private val LibraryContent.Items.showsEarlierRow: Boolean get() = loadingEarlier || loadEarlierFailed

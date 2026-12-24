@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -61,6 +62,7 @@ sealed interface HomeContent {
 }
 
 /** 首页的一行。 */
+@Immutable
 sealed interface HomeRow {
     /** 在列表里的唯一标识，用来保持滚动和焦点位置。 */
     val key: String

@@ -88,11 +88,13 @@ private fun PersonContent(state: PersonUiState.Loaded, focusMemory: FocusMemory,
     val listState = rememberLazyListState()
     // 背景跟着焦点所在的作品换，和首页一样
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
-    val rows = listOf(
-        WorksRow("movies", R.string.person_movies, state.movies, landscape = false),
-        WorksRow("series", R.string.person_series, state.series, landscape = false),
-        WorksRow("episodes", R.string.person_episodes, state.episodes, landscape = true),
-    ).filter { it.items.isNotEmpty() }
+    val rows = remember(state) {
+        listOf(
+            WorksRow("movies", R.string.person_movies, state.movies, landscape = false),
+            WorksRow("series", R.string.person_series, state.series, landscape = false),
+            WorksRow("episodes", R.string.person_episodes, state.episodes, landscape = true),
+        ).filter { it.items.isNotEmpty() }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
         DetailList(listState) {

@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
@@ -39,6 +40,10 @@ class FocusMemory internal constructor(internal val saved: MutableState<String?>
 
     /** 焦点在页面的外层容器里；页面没有用 [focusMemoryContainer] 时一直是 false。 */
     internal var containerHasFocus = false
+        private set
+
+    /** 每次用同一个回调：每次新建的话修饰符就都不相等，用它的控件每次都要重组。 */
+    internal val onContainerFocusChanged: (FocusState) -> Unit = { containerHasFocus = it.hasFocus }
 
     /** 第一次恢复之前，焦点已经被移到了页面里的某个控件上（比如内容还在读时用户按了方向键）。 */
     internal var placedBeforeRestore = false
@@ -79,12 +84,10 @@ fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolea
     this
         .then(if (key == memory.restoreKey) Modifier.focusRequester(memory.restoreRequester) else Modifier)
         .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
-        .then(RowFocusItemElement(key))
-        .onFocusChanged { if (it.isFocused) memory.onFocused(key) }
+        .then(RowFocusItemElement(key, memory))
 
 /** 标出页面的外层容器，让 [RestoreFocusEffect] 知道焦点是否还在页面上。 */
-fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier =
-    onFocusChanged { memory.containerHasFocus = it.hasFocus }
+fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier = onFocusChanged(memory.onContainerFocusChanged)
 
 /**
  * 焦点从外面（比如左侧导航）进到这个滚动列表时，回到上次停留的控件。里面能获得焦点的控件都要加上 [restorableFocus]。

@@ -182,42 +182,48 @@ private fun HomeRows(
             item(key = HEADER_KEY) {
                 HomeHeader(userName = uiState.userName, serverName = uiState.serverName)
             }
-            itemsIndexed(rows, key = { _, row -> row.key }) { rowIndex, row ->
+            // 海报行和横版行的卡片不一样，滚动时各复用各的
+            itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> (row as? HomeRow.Items)?.style }) { rowIndex, row ->
                 when (row) {
-                    is HomeRow.Items -> CardRow(title = row.title.text()) {
-                        itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
-                            val cardModifier = Modifier
-                                .restorableFocus(
-                                    memory = focusMemory,
-                                    key = "${row.key}/${item.id}",
-                                    isDefault = rowIndex == 0 && itemIndex == 0,
-                                )
-                                .onFocusChanged {
-                                    if (it.isFocused) {
-                                        focusedBackdrop = item.backdrop
-                                        focusedCard = FocusedCard(row.key, rowIndex, item.id, itemIndex)
+                    is HomeRow.Items -> {
+                        // 卡片的回调只引用这两项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
+                        val rowKey = row.key
+                        val resuming = row.title == RowTitle.ContinueWatching
+                        CardRow(title = row.title.text()) {
+                            itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
+                                val cardModifier = Modifier
+                                    .restorableFocus(
+                                        memory = focusMemory,
+                                        key = "$rowKey/${item.id}",
+                                        isDefault = rowIndex == 0 && itemIndex == 0,
+                                    )
+                                    .onFocusChanged {
+                                        if (it.isFocused) {
+                                            focusedBackdrop = item.backdrop
+                                            focusedCard = FocusedCard(rowKey, rowIndex, item.id, itemIndex)
+                                        }
                                     }
+                                val openMenu = { onItemMenu(item, resuming) }
+                                when (row.style) {
+                                    CardStyle.POSTER ->
+                                        PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
+                                    CardStyle.THUMB ->
+                                        ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
                                 }
-                            val openMenu = { onItemMenu(item, row.title == RowTitle.ContinueWatching) }
-                            when (row.style) {
-                                CardStyle.POSTER ->
-                                    PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
-                                CardStyle.THUMB ->
-                                    ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
                             }
-                        }
-                        row.more?.let { more ->
-                            item(key = MORE_KEY) {
-                                MoreCard(
-                                    text = stringResource(R.string.home_row_more),
-                                    landscape = row.style == CardStyle.THUMB,
-                                    onClick = { onOpenRow(more) },
-                                    modifier = Modifier
-                                        .restorableFocus(memory = focusMemory, key = "${row.key}/$MORE_KEY")
-                                        .onFocusChanged {
-                                            if (it.isFocused) focusedCard = FocusedCard(row.key, rowIndex, MORE_KEY, row.items.size)
-                                        },
-                                )
+                            row.more?.let { more ->
+                                item(key = MORE_KEY) {
+                                    MoreCard(
+                                        text = stringResource(R.string.home_row_more),
+                                        landscape = row.style == CardStyle.THUMB,
+                                        onClick = { onOpenRow(more) },
+                                        modifier = Modifier
+                                            .restorableFocus(memory = focusMemory, key = "$rowKey/$MORE_KEY")
+                                            .onFocusChanged {
+                                                if (it.isFocused) focusedCard = FocusedCard(rowKey, rowIndex, MORE_KEY, row.items.size)
+                                            },
+                                    )
+                                }
                             }
                         }
                     }

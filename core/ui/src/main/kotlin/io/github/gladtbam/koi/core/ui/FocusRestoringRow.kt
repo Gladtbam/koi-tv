@@ -92,13 +92,22 @@ internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(
     }
 }
 
-/** 标出 [FocusRestoringRow] 或 [returnFocusOnEnter] 的列表里的一项，由 [restorableFocus] 加上；不在那样的一行或列表里时什么也不做。 */
-internal data class RowFocusItemElement(private val key: String) : ModifierNodeElement<RowFocusItemNode>() {
-    override fun create() = RowFocusItemNode(key)
+/**
+ * 标出可以获得焦点的一项，由 [restorableFocus] 加上：获得焦点时记进整页的 [memory]，
+ * 在 [FocusRestoringRow] 或 [returnFocusOnEnter] 的列表里时也记进那一行。
+ *
+ * 参数相同的两个相等，卡片的内容没变时就不用重组；不要在 [restorableFocus] 里用带回调的修饰符，那样每次都不相等。
+ */
+internal data class RowFocusItemElement(
+    private val key: String,
+    private val memory: FocusMemory,
+) : ModifierNodeElement<RowFocusItemNode>() {
+    override fun create() = RowFocusItemNode(key, memory)
 
     override fun update(node: RowFocusItemNode) {
         // 卡片被复用去显示另一项
         node.key = key
+        node.memory = memory
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -107,7 +116,7 @@ internal data class RowFocusItemElement(private val key: String) : ModifierNodeE
     }
 }
 
-internal class RowFocusItemNode(var key: String) :
+internal class RowFocusItemNode(var key: String, var memory: FocusMemory) :
     Modifier.Node(),
     TraversableNode,
     FocusEventModifierNode,
@@ -116,8 +125,13 @@ internal class RowFocusItemNode(var key: String) :
     override val traverseKey: Any get() = RowFocusItemNode::class
 
     private var settleJob: Job? = null
+    private var lastState: FocusState? = null
 
     override fun onFocusEvent(focusState: FocusState) {
+        // 焦点没变时也会收到事件（比如滚动时重新挂上），整页的记忆只在变了时记
+        val changed = focusState != lastState
+        lastState = focusState
+        if (changed && focusState.isFocused) memory.onFocused(key)
         settleJob?.cancel()
         if (!focusState.isFocused) return
         // 列表里的一行：行和整个列表都记下，从旁边回到列表时才能回到原来那一行
