@@ -22,7 +22,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -109,6 +111,10 @@ class SyncPlay internal constructor(
     @Volatile
     private var session: Session? = null
 
+    /** 正在运行的 [leaveStaleGroup]。 */
+    @Volatile
+    private var staleGroupJob: Job? = null
+
     /** 加入组的时间（服务器时间），比它早发出的指令是上一次加入时的，丢掉。 */
     @Volatile
     private var joinedAt: Instant? = null
@@ -150,14 +156,14 @@ class SyncPlay internal constructor(
     private suspend fun connect(current: Session) {
         session = current
         try {
-            // Koi 被关掉（崩溃、更新）时来不及离开组，服务器可能还把这台设备算在组里，组会一直等它：
-            // 这里自己不在组里，就先离开一次。本来就不在组里时服务器什么也不做
-            if (_state.value !is SyncPlayState.InGroup) service.leaveGroup(current)
             coroutineScope {
+                val staleGroup = launch { leaveStaleGroup(current) }
+                staleGroupJob = staleGroup
                 val clockJob = launch { keepClockInSync(current) }
                 service.events(current).collect(::onEvent)
-                // 事件流自己结束了（令牌失效、服务器断开）：量时钟的循环不会自己停，不停的话走不到下面离开组
+                // 事件流自己结束了（令牌失效、服务器断开）：这两个循环不会自己停，不停的话走不到下面离开组
                 clockJob.cancel()
+                staleGroup.cancel()
             }
         } finally {
             // 断开时还在组里：离开，免得组一直等这台设备
@@ -170,6 +176,24 @@ class SyncPlay internal constructor(
             if (session == current) session = null
         }
     }
+
+    /**
+     * Koi 被关掉（崩溃、更新）时来不及离开组，服务器可能还把这台设备算在组里，组会一直等它：
+     * 这里自己不在组里，就先离开一次。本来就不在组里时服务器回 403，不用管。
+     * 电视刚唤醒时网络可能还没好，没送到就过一会儿再试。
+     */
+    private suspend fun leaveStaleGroup(current: Session) {
+        var pause = LEAVE_RETRY_MIN_MS
+        while (_state.value !is SyncPlayState.InGroup) {
+            val result = service.leaveGroup(current)
+            if (result !is ServerResult.Failure || result.error != ServerError.UNREACHABLE) return
+            delay(pause)
+            pause = (pause * 2).coerceAtMost(LEAVE_RETRY_MAX_MS)
+        }
+    }
+
+    /** 自己要进组了：[leaveStaleGroup] 还在重试的话停下，不然会把刚进的组也退掉。 */
+    private suspend fun sessionToEnterGroup(): Session? = session?.also { staleGroupJob?.cancelAndJoin() }
 
     /** 在组里时量服务器时钟：刚加入时连量几次，之后每分钟一次；每次量完把延迟报给服务器。 */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -286,10 +310,10 @@ class SyncPlay internal constructor(
         session?.let { service.groups(it) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
     suspend fun create(name: String): ServerResult<Unit> =
-        session?.let { service.createGroup(it, name) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
+        sessionToEnterGroup()?.let { service.createGroup(it, name) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
     suspend fun join(groupId: String): ServerResult<Unit> =
-        session?.let { service.joinGroup(it, groupId) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
+        sessionToEnterGroup()?.let { service.joinGroup(it, groupId) } ?: ServerResult.Failure(ServerError.NOT_SUPPORTED)
 
     /** 离开组。服务器那边失败了也当作离开了：不再跟着组播放。 */
     suspend fun leave(): ServerResult<Unit> {
@@ -352,6 +376,8 @@ class SyncPlay internal constructor(
         const val GREEDY_SAMPLES = 4
         const val GREEDY_INTERVAL_MS = 1_000L
         const val STEADY_INTERVAL_MS = 60_000L
+        const val LEAVE_RETRY_MIN_MS = 5_000L
+        const val LEAVE_RETRY_MAX_MS = 5 * 60_000L
         private const val BUFFER = 16
     }
 }

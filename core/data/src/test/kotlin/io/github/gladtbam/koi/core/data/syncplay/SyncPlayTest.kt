@@ -63,13 +63,17 @@ class SyncPlayTest {
         var clockGate: CompletableDeferred<Unit>? = null
         var eventsSubscribed = false
 
+        /** 离开组的请求怎么失败；为 null 时成功。 */
+        var leaveError: ServerError? = null
+
         override suspend fun groups(session: Session) = ServerResult.Success(emptyList<SyncPlayGroup>())
 
         override suspend fun createGroup(session: Session, name: String) = done("create $name")
 
         override suspend fun joinGroup(session: Session, groupId: String) = done("join $groupId")
 
-        override suspend fun leaveGroup(session: Session) = done("leave")
+        override suspend fun leaveGroup(session: Session): ServerResult<Unit> =
+            done("leave").let { success -> leaveError?.let { ServerResult.Failure(it) } ?: success }
 
         override suspend fun play(session: Session, itemId: String, startPositionMillis: Long) =
             done("play $itemId $startPositionMillis")
@@ -140,6 +144,46 @@ class SyncPlayTest {
         assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
         assertEquals(listOf("leave"), service.requests)
         assertTrue(service.eventsSubscribed)
+    }
+
+    @Test
+    fun `离开上次的组没送到时过一会儿再试，送到后不再试`() = runTest {
+        service.leaveError = ServerError.UNREACHABLE
+        connected()
+        assertEquals(listOf("leave"), service.requests)
+        assertTrue(service.eventsSubscribed)
+
+        advanceTimeBy(SyncPlay.LEAVE_RETRY_MIN_MS + 1)
+        assertEquals(listOf("leave", "leave"), service.requests)
+
+        service.leaveError = null
+        advanceTimeBy(SyncPlay.LEAVE_RETRY_MIN_MS * 2 + 1)
+        assertEquals(listOf("leave", "leave", "leave"), service.requests)
+
+        advanceTimeBy(SyncPlay.LEAVE_RETRY_MAX_MS * 2)
+        assertEquals(3, service.requests.size)
+    }
+
+    @Test
+    fun `服务器说本来就不在组里时不重试离开`() = runTest {
+        // Jellyfin 这时回 403，归成 UNKNOWN
+        service.leaveError = ServerError.UNKNOWN
+        connected()
+
+        advanceTimeBy(SyncPlay.LEAVE_RETRY_MAX_MS * 2)
+        assertEquals(listOf("leave"), service.requests)
+    }
+
+    @Test
+    fun `自己加入组以后不再重试离开`() = runTest {
+        service.leaveError = ServerError.UNREACHABLE
+        val syncPlay = connected()
+        service.requests.clear()
+
+        syncPlay.join("g1")
+        advanceTimeBy(SyncPlay.LEAVE_RETRY_MAX_MS * 2)
+
+        assertEquals(listOf("join g1"), service.requests)
     }
 
     @Test
