@@ -26,7 +26,6 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.showApi
 import org.jellyfin.sdk.api.client.extensions.syncPlayApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
-import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BufferRequestDto
 import org.jellyfin.sdk.model.api.GroupInfoDto
@@ -74,10 +73,6 @@ internal class JellyfinSyncPlayService @Inject constructor(
     private val clients: JellyfinClients,
     private val socket: JellyfinSocket,
 ) : SyncPlayService {
-
-    override suspend fun access(session: Session): ServerResult<SyncPlayAccess> = clients.call(session, TAG) { api ->
-        ServerResult.Success(api.userApi.getCurrentUser().content.policy?.syncPlayAccess.toAccess())
-    }
 
     override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> = clients.call(session, TAG) { api ->
         ServerResult.Success(api.syncPlayApi.syncPlayGetGroups().content.map { it.toGroup() })

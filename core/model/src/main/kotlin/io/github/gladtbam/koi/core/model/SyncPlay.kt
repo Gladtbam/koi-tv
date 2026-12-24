@@ -81,14 +81,12 @@ sealed interface SyncPlayEvent {
 data class ServerClockReading(val requestReceived: Instant, val responseSent: Instant)
 
 /**
- * 一起看（Jellyfin 的 SyncPlay）。Emby 没有这个功能：[access] 返回 [SyncPlayAccess.NONE]，
- * 其他请求返回 [ServerError.NOT_SUPPORTED]，[events] 什么都不发。
+ * 一起看（Jellyfin 的 SyncPlay）。Emby 没有这个功能：账号的权限（[AccountInfo.syncPlay]）是 [SyncPlayAccess.NONE]，
+ * 请求返回 [ServerError.NOT_SUPPORTED]，[events] 什么都不发。
  *
  * 加入、播放、暂停这些请求的结果都从 [events] 回来，请求本身成功只表示服务器收到了。
  */
 interface SyncPlayService {
-    suspend fun access(session: Session): ServerResult<SyncPlayAccess>
-
     suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>>
 
     suspend fun createGroup(session: Session, name: String): ServerResult<Unit>

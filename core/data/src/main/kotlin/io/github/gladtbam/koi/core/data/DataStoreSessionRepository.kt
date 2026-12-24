@@ -41,6 +41,7 @@ internal class DataStoreSessionRepository(
             val saved = session.copy(
                 permissions = session.permissions ?: previous?.permissions,
                 avatarPath = session.avatarPath ?: previous?.avatarPath,
+                syncPlay = session.syncPlay ?: previous?.syncPlay,
                 server = session.server.withKnownAddresses(stored.sessions),
             )
             stored.copy(

@@ -4,7 +4,6 @@ import io.github.gladtbam.koi.core.model.ServerClockReading
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.SyncPlayEvent
 import io.github.gladtbam.koi.core.model.SyncPlayGroup
 import io.github.gladtbam.koi.core.model.SyncPlayService
@@ -18,8 +17,6 @@ import kotlinx.coroutines.flow.emptyFlow
 @Singleton
 internal class EmbySyncPlayService @Inject constructor() : SyncPlayService {
     private val unsupported: ServerResult<Unit> = ServerResult.Failure(ServerError.NOT_SUPPORTED)
-
-    override suspend fun access(session: Session): ServerResult<SyncPlayAccess> = ServerResult.Success(SyncPlayAccess.NONE)
 
     override suspend fun groups(session: Session): ServerResult<List<SyncPlayGroup>> = ServerResult.Failure(ServerError.NOT_SUPPORTED)
 

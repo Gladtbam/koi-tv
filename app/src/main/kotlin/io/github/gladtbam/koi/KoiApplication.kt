@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
@@ -28,74 +29,78 @@ import kotlinx.coroutines.launch
 @HiltAndroidApp
 class KoiApplication : Application(), SingletonImageLoader.Factory {
 
+    /**
+     * 只有它在 [onCreate] 一开始就创建。其余的都用 [Lazy]，等它开始收集以后才创建，
+     * 创建时出错才记得下来。
+     */
     @Inject
     lateinit var telemetry: Telemetry
 
     @Inject
-    lateinit var deviceTier: DeviceTier
+    lateinit var deviceTier: Lazy<DeviceTier>
 
     @Inject
-    lateinit var playerFactory: KoiPlayerFactory
+    lateinit var playerFactory: Lazy<KoiPlayerFactory>
 
     @Inject
-    lateinit var fallbackFonts: FallbackFonts
+    lateinit var fallbackFonts: Lazy<FallbackFonts>
 
     @Inject
-    lateinit var remoteControl: RemoteControl
+    lateinit var remoteControl: Lazy<RemoteControl>
 
     @Inject
-    lateinit var transcodePermission: TranscodePermission
+    lateinit var transcodePermission: Lazy<TranscodePermission>
 
     @Inject
-    lateinit var certificateSetup: CertificateSetup
+    lateinit var certificateSetup: Lazy<CertificateSetup>
 
     @Inject
-    lateinit var serverTls: ServerTls
+    lateinit var serverTls: Lazy<ServerTls>
 
     @Inject
-    lateinit var serverAddresses: ServerAddresses
+    lateinit var serverAddresses: Lazy<ServerAddresses>
 
     @Inject
-    lateinit var syncPlay: SyncPlay
+    lateinit var syncPlay: Lazy<SyncPlay>
 
     @Inject
-    lateinit var accountGate: AccountGate
+    lateinit var accountGate: Lazy<AccountGate>
 
     @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
     @Inject
-    lateinit var readySession: ReadySession
+    lateinit var readySession: Lazy<ReadySession>
 
     @Inject
-    lateinit var stoppedReports: StoppedReports
+    lateinit var stoppedReports: Lazy<StoppedReports>
 
     override fun onCreate() {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
         telemetry.start()
         // 用户确认过的自签名证书也能连，要在第一次联网之前装上
-        certificateSetup.start(applicationScope)
+        certificateSetup.get().start(applicationScope)
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
-        applicationScope.launch(Dispatchers.IO) { playerFactory.warmUp() }
+        applicationScope.launch(Dispatchers.IO) { playerFactory.get().warmUp() }
         // 服务器有几个地址时，打开 Koi 选一个连得上的
-        serverAddresses.start(applicationScope)
+        serverAddresses.get().start(applicationScope)
         // 打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次账号的转码权限，播放前就知道能不能请求转码
-        transcodePermission.start(applicationScope)
+        transcodePermission.get().start(applicationScope)
         // 上次退出播放时断网，没报给服务器的进度
-        stoppedReports.start(applicationScope)
+        stoppedReports.get().start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
-        fallbackFonts.start(applicationScope)
+        fallbackFonts.get().start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器
-        RemoteControlLauncher(this, remoteControl).start(applicationScope)
+        RemoteControlLauncher(this, remoteControl.get()).start(applicationScope)
         // 一起看：Koi 在前台时接收组的消息
-        SyncPlayLauncher(this, syncPlay).start(applicationScope)
-        registerActivityLifecycleCallbacks(AppForeground(countDream = false, accountGate::setForeground))
+        SyncPlayLauncher(this, syncPlay.get()).start(applicationScope)
+        registerActivityLifecycleCallbacks(AppForeground(countDream = false, accountGate.get()::setForeground))
         // 看到一半暂停、进了 Koi 的屏保时，手机遥控和一起看还要连着
-        registerActivityLifecycleCallbacks(AppForeground(countDream = true, readySession::setForeground))
+        registerActivityLifecycleCallbacks(AppForeground(countDream = true, readySession.get()::setForeground))
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
-    override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier, serverTls)
+    override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier.get(), serverTls.get())
 }

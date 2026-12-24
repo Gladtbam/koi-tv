@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.time.Instant
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -75,8 +76,12 @@ internal abstract class ServerRoutingModule {
     abstract fun syncPlayService(impl: RoutingSyncPlayService): SyncPlayService
 }
 
-private fun <T> Map<String, T>.of(type: ServerType): T =
-    get(type.name) ?: error("没有 ${type.name} 服务器的实现")
+/**
+ * [type] 服务器的实现。用到哪种才创建哪种（都是单例，只创建一次）：创建要连带准备好网络库，
+ * 不能在启动时、在主线程上把两种都做一遍，大多数人也只用一种。
+ */
+private fun <T> Map<String, Provider<T>>.of(type: ServerType): T =
+    get(type.name)?.get() ?: error("没有 ${type.name} 服务器的实现")
 
 /**
  * 连接时先按 Jellyfin 试，地址上不是 Jellyfin（或者版本对不上，Emby 的版本号会被当成太旧的 Jellyfin）
@@ -84,13 +89,12 @@ private fun <T> Map<String, T>.of(type: ServerType): T =
  */
 @Singleton
 internal class RoutingServerAuthenticator @Inject constructor(
-    private val servers: Map<String, @JvmSuppressWildcards ServerAuthenticator>,
+    private val servers: Map<String, @JvmSuppressWildcards Provider<ServerAuthenticator>>,
 ) : ServerAuthenticator {
-
     /** 同时在局域网里找 Jellyfin 和 Emby；同一台服务器可能两种广播都回应，只列一次。 */
     override fun discoverLocalServers(): Flow<DiscoveredServer> = flow {
         val seen = mutableSetOf<String>()
-        merge(*ServerType.entries.mapNotNull { servers[it.name]?.discoverLocalServers() }.toTypedArray())
+        merge(*ServerType.entries.map { servers.of(it).discoverLocalServers() }.toTypedArray())
             .collect { if (seen.add(it.id)) emit(it) }
     }
 
@@ -130,10 +134,9 @@ internal class RoutingServerAuthenticator @Inject constructor(
 
 @Singleton
 internal class RoutingMediaLibraryService @Inject constructor(
-    private val services: Map<String, @JvmSuppressWildcards MediaLibraryService>,
+    private val services: Map<String, @JvmSuppressWildcards Provider<MediaLibraryService>>,
     private val stoppedReports: StoppedReports,
 ) : MediaLibraryService {
-
     private fun of(session: Session) = services.of(session.server.type)
 
     override suspend fun libraries(session: Session): ServerResult<List<MediaLibrary>> = of(session).libraries(session)
@@ -241,9 +244,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
 @Singleton
 internal class RoutingPlaybackService @Inject constructor(
-    private val services: Map<String, @JvmSuppressWildcards PlaybackService>,
+    private val services: Map<String, @JvmSuppressWildcards Provider<PlaybackService>>,
 ) : PlaybackService {
-
     private fun of(session: Session) = services.of(session.server.type)
 
     override fun directPlaySource(session: Session, itemId: String, version: MediaVersion): PlaybackSource =
@@ -313,18 +315,16 @@ internal class RoutingPlaybackService @Inject constructor(
 
 @Singleton
 internal class RoutingRemoteControlService @Inject constructor(
-    private val servers: Map<String, @JvmSuppressWildcards RemoteControlService>,
+    private val servers: Map<String, @JvmSuppressWildcards Provider<RemoteControlService>>,
 ) : RemoteControlService {
     override fun commands(session: Session): Flow<RemoteCommand> = servers.of(session.server.type).commands(session)
 }
 
 @Singleton
 internal class RoutingSyncPlayService @Inject constructor(
-    private val servers: Map<String, @JvmSuppressWildcards SyncPlayService>,
+    private val servers: Map<String, @JvmSuppressWildcards Provider<SyncPlayService>>,
 ) : SyncPlayService {
     private fun of(session: Session) = servers.of(session.server.type)
-
-    override suspend fun access(session: Session) = of(session).access(session)
 
     override suspend fun groups(session: Session) = of(session).groups(session)
 

@@ -378,6 +378,7 @@ internal fun imageUrl(baseUrl: String, itemId: UUID, type: ImageType, tag: Strin
 internal fun UserDto.toAccountInfo(): AccountInfo = AccountInfo(
     permissions = policy.toPlaybackPermissions(),
     avatarPath = primaryImageTag?.let { "/UserImage?userId=$id&tag=$it" },
+    syncPlay = policy?.syncPlayAccess.toAccess(),
 )
 
 internal fun UserPolicy?.toPlaybackPermissions(): PlaybackPermissions = this?.let {

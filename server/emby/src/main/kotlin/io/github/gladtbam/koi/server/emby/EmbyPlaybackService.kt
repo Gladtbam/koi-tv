@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
@@ -180,6 +181,7 @@ internal class EmbyPlaybackService @Inject constructor(
             AccountInfo(
                 permissions = user.policy.toPlaybackPermissions(),
                 avatarPath = user.primaryImageTag?.let { "$path/Images/Primary?tag=${encode(it)}" },
+                syncPlay = SyncPlayAccess.NONE,
             ),
         )
     }

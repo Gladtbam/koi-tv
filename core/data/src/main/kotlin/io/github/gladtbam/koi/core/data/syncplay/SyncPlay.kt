@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.syncplay
 import android.util.Log
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -82,6 +83,7 @@ sealed interface GroupPlayerEvent {
 @Singleton
 class SyncPlay internal constructor(
     private val readySession: ReadySession,
+    private val activeSession: Flow<Session?>,
     private val service: SyncPlayService,
     private val scope: CoroutineScope,
     val clock: ServerClock,
@@ -91,9 +93,10 @@ class SyncPlay internal constructor(
     @Inject
     constructor(
         readySession: ReadySession,
+        sessions: SessionRepository,
         service: SyncPlayService,
         @ApplicationScope scope: CoroutineScope,
-    ) : this(readySession, service, scope, ServerClock(), { Log.w(TAG, it) })
+    ) : this(readySession, sessions.activeSession, service, scope, ServerClock(), { Log.w(TAG, it) })
 
     private val attachedPlayers = MutableStateFlow(0)
     private val _access = MutableStateFlow(SyncPlayAccess.NONE)
@@ -132,20 +135,21 @@ class SyncPlay internal constructor(
     fun start() {
         scope.launch {
             readySession.whileVisible.collectLatest { current ->
-                if (current == null) {
-                    _access.value = SyncPlayAccess.NONE
-                } else {
-                    connect(current)
-                }
+                if (current == null) _access.value = SyncPlayAccess.NONE else follow(current)
             }
         }
+    }
+
+    /** 权限存在会话里，打开 Koi 时和转码权限一起读，变了会跟着变。没有权限了就断开。 */
+    private suspend fun follow(current: Session) = coroutineScope {
+        val access = activeSession.map { it?.takeIf { session -> session.key == current.key }?.syncPlay ?: SyncPlayAccess.NONE }
+        launch { access.collect { _access.value = it } }
+        access.map { it != SyncPlayAccess.NONE }.distinctUntilChanged().collectLatest { allowed -> if (allowed) connect(current) }
     }
 
     private suspend fun connect(current: Session) {
         session = current
         try {
-            _access.value = accessOf(current)
-            if (_access.value == SyncPlayAccess.NONE) return
             // Koi 被关掉（崩溃、更新）时来不及离开组，服务器可能还把这台设备算在组里，组会一直等它：
             // 这里自己不在组里，就先离开一次。本来就不在组里时服务器什么也不做
             if (_state.value !is SyncPlayState.InGroup) service.leaveGroup(current)
@@ -164,20 +168,6 @@ class SyncPlay internal constructor(
                 }
             }
             if (session == current) session = null
-        }
-    }
-
-    /** 问服务器当前账号能不能用。只是这次没问到时等一会儿再问，不然要到下次打开 Koi 入口才会出现。 */
-    private suspend fun accessOf(current: Session): SyncPlayAccess {
-        var retryDelay = ACCESS_RETRY_MIN_MS
-        while (true) {
-            when (val result = service.access(current)) {
-                is ServerResult.Success -> return result.value
-                is ServerResult.Failure -> if (!result.error.isTemporary) return SyncPlayAccess.NONE
-            }
-            _access.value = SyncPlayAccess.NONE
-            delay(retryDelay)
-            retryDelay = (retryDelay * 2).coerceAtMost(ACCESS_RETRY_MAX_MS)
         }
     }
 
@@ -362,8 +352,6 @@ class SyncPlay internal constructor(
         const val GREEDY_SAMPLES = 4
         const val GREEDY_INTERVAL_MS = 1_000L
         const val STEADY_INTERVAL_MS = 60_000L
-        const val ACCESS_RETRY_MIN_MS = 5_000L
-        const val ACCESS_RETRY_MAX_MS = 5 * 60_000L
         private const val BUFFER = 16
     }
 }

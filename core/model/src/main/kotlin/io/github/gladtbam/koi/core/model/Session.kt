@@ -16,6 +16,8 @@ data class Session(
     val permissions: PlaybackPermissions? = null,
     /** 账号在服务器上设的头像，从服务器地址后面写起；没设或者还没读到时为 null。和 [permissions] 一起读。 */
     val avatarPath: String? = null,
+    /** 账号能不能用一起看，和 [permissions] 一起读；还没读到时为 null，当作不能，入口先不显示。 */
+    val syncPlay: SyncPlayAccess? = null,
 ) {
     /** 同一台服务器上的同一个用户只保留一个会话。 */
     val key: String get() = "${server.id}/$userId"

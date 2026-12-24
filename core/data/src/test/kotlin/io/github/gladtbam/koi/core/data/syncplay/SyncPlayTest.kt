@@ -23,7 +23,9 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -56,17 +58,10 @@ class SyncPlayTest {
 
     /** 记下发给服务器的请求；[events] 由测试发出。 */
     private class Service : SyncPlayService {
-        var access: SyncPlayAccess = SyncPlayAccess.CREATE_AND_JOIN
         val requests = mutableListOf<String>()
         val events = MutableSharedFlow<SyncPlayEvent>()
         var clockGate: CompletableDeferred<Unit>? = null
         var eventsSubscribed = false
-
-        /** 问权限时先按顺序返回这些错误。 */
-        val accessFailures = ArrayDeque<ServerError>()
-
-        override suspend fun access(session: Session): ServerResult<SyncPlayAccess> =
-            accessFailures.removeFirstOrNull()?.let { ServerResult.Failure(it) } ?: ServerResult.Success(access)
 
         override suspend fun groups(session: Session) = ServerResult.Success(emptyList<SyncPlayGroup>())
 
@@ -120,10 +115,14 @@ class SyncPlayTest {
     private val logs = mutableListOf<String>()
     private lateinit var ready: ReadySession
 
+    /** 保存着的当前会话，里面有一起看的权限。 */
+    private val stored = MutableStateFlow<Session?>(null)
+
     /** 连上服务器（前台、有账号）的 [SyncPlay]。 */
-    private fun TestScope.connected(session: Session? = koi): SyncPlay {
+    private fun TestScope.connected(session: Session? = koi, access: SyncPlayAccess? = SyncPlayAccess.CREATE_AND_JOIN): SyncPlay {
+        stored.value = session?.copy(syncPlay = access)
         val ready = readySession(flowOf(session)).also { ready = it }
-        val syncPlay = SyncPlay(ready, service, backgroundScope, ServerClock(), logs::add)
+        val syncPlay = SyncPlay(ready, stored, service, backgroundScope, ServerClock(), logs::add)
         syncPlay.start()
         ready.setForeground(true)
         runCurrent()
@@ -144,20 +143,35 @@ class SyncPlayTest {
     }
 
     @Test
-    fun `问权限时断了网，过一会儿再问，不把入口一直藏着`() = runTest {
-        service.accessFailures += listOf(ServerError.UNREACHABLE, ServerError.UNREACHABLE)
-        val syncPlay = connected()
+    fun `权限读到以后才连，被管理员去掉后离开组并断开`() = runTest {
+        val syncPlay = connected(access = null)
         assertEquals(SyncPlayAccess.NONE, syncPlay.access.value)
+        assertFalse(service.eventsSubscribed)
 
-        advanceTimeBy(SyncPlay.ACCESS_RETRY_MIN_MS * 3 + 1)
-        assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
+        stored.update { it?.copy(syncPlay = SyncPlayAccess.JOIN) }
+        runCurrent()
+        assertEquals(SyncPlayAccess.JOIN, syncPlay.access.value)
         assertTrue(service.eventsSubscribed)
+        join()
+        runCurrent()
+
+        // 只是可以做的事多了，不用重新连
+        stored.update { it?.copy(syncPlay = SyncPlayAccess.CREATE_AND_JOIN) }
+        runCurrent()
+        assertEquals(SyncPlayAccess.CREATE_AND_JOIN, syncPlay.access.value)
+        assertTrue(syncPlay.state.value is SyncPlayState.InGroup)
+
+        service.requests.clear()
+        stored.update { it?.copy(syncPlay = SyncPlayAccess.NONE) }
+        runCurrent()
+        assertEquals(SyncPlayAccess.NONE, syncPlay.access.value)
+        assertEquals(listOf("leave"), service.requests)
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
     }
 
     @Test
     fun `账号不能用一起看时不离开也不接收消息`() = runTest {
-        service.access = SyncPlayAccess.NONE
-        val syncPlay = connected()
+        val syncPlay = connected(access = SyncPlayAccess.NONE)
 
         assertEquals(SyncPlayAccess.NONE, syncPlay.access.value)
         assertEquals(emptyList<String>(), service.requests)

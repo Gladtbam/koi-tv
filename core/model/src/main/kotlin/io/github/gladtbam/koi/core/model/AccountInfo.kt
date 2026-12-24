@@ -9,4 +9,6 @@ data class AccountInfo(
     val permissions: PlaybackPermissions,
     /** 见 [Session.avatarPath]。 */
     val avatarPath: String?,
+    /** 能不能用一起看。 */
+    val syncPlay: SyncPlayAccess,
 )

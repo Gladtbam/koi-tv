@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import java.io.File
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.delay
@@ -134,6 +135,28 @@ class TranscodePermissionTest {
     }
 
     @Test
+    fun `一时连不上时过一会儿再读，登录失效就不再试`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming)
+        val answers = ArrayDeque<ServerResult<AccountInfo>>(
+            listOf(ServerResult.Failure(ServerError.UNREACHABLE), ServerResult.Failure(ServerError.UNREACHABLE), ServerResult.Success(video(true))),
+        )
+        val service = Service { answers.removeFirst() }
+        val ready = readySession(sessions.activeSession)
+        TranscodePermission(sessions, ready, service) { logged += it }.start(backgroundScope)
+        ready.setForeground(true)
+
+        assertEquals(SyncPlayAccess.JOIN, sessions.activeSession.first { it?.syncPlay != null }?.syncPlay)
+        assertEquals(3, service.asked.value.size)
+
+        answers += ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        sessions.setActive(xiaoming.copy(accessToken = "token-2"))
+        service.asked.first { it.size == 4 }
+        delay(TranscodePermission.RETRY_MAX_MS)
+        assertEquals(4, service.asked.value.size)
+    }
+
+    @Test
     fun `服务器连流都不肯给时记下`() = runTest {
         val sessions = repository()
         sessions.setActive(xiaoming.copy(permissions = PlaybackPermissions.ALL))
@@ -147,6 +170,7 @@ class TranscodePermissionTest {
         fun video(allowed: Boolean, avatarPath: String? = null) = AccountInfo(
             PlaybackPermissions(remux = true, videoTranscoding = allowed, audioTranscoding = true),
             avatarPath,
+            SyncPlayAccess.JOIN,
         )
 
         /** 其余方法在这些测试里都用不到，调到了就报错。 */

@@ -72,12 +72,19 @@ class SentryTelemetry @Inject constructor(
     override fun start() {
         if (!available) return
         installCrashRecorder()
-        setPending(if (_consent.value == TelemetryConsent.ENABLED) null else readPending())
         if (_consent.value == TelemetryConsent.ENABLED) {
             startCollecting()
-        } else {
-            // 开着的时候发生、还没发出的报告留在 Sentry 的缓存目录里；关掉以后不再发
-            deleteSentryCache()
+            return
+        }
+        // 读写文件不占启动的时间
+        scope.launch {
+            sendLock.withLock {
+                // 开着的时候发生、还没发出的报告留在 Sentry 的缓存目录里；关掉以后不再发
+                synchronized(sentryLock) { if (!collecting) deleteSentryCache() }
+                // 读的时候用户正好同意了：之前记下的那一份也一起发，见 setConsent
+                setPending(readPending())
+            }
+            if (_consent.value == TelemetryConsent.ENABLED) sendPendingCrash()
         }
     }
 
