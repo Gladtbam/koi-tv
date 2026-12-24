@@ -125,6 +125,9 @@ sealed interface PlayerUiState {
         /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
         val remoteSubtitles: RemoteSubtitleSearch? = null,
     ) : PlayerUiState {
+        /** 有别的画质可选，显示画质按钮。 */
+        val canPickQuality: Boolean get() = qualityOptions.size > 1
+
         /** 账号能让服务器转码视频。不能时没有画质可选。 */
         val serverDecodes: Boolean get() = qualityOptions.isNotEmpty() && transcodeAllowed
 

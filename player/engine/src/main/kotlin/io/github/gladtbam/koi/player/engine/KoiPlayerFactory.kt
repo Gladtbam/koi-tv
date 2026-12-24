@@ -43,23 +43,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 
-/** 判断能不能直接播放时要考虑的选择。 */
-data class DecodeOptions(
-    /** 这台设备以前软解跟不上的视频不再软解。 */
-    val avoidSlowSoftware: Boolean = true,
-    /** HDR 视频交给服务器转为 SDR。 */
-    val hdrToSdr: Boolean = false,
-    /** 视频由谁解码，要先用 [KoiPlayerFactory.videoDecoding] 算出实际按哪种来。 */
-    val decoding: VideoDecoding = VideoDecoding.AUTO,
-)
-
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
 class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
     /** 这台设备 FFmpeg 软解跟不上的视频（见 [SoftwareDecodeKey]），判断能不能直接播放时不再软解它们。 */
     slowSoftwareDecoding: () -> Set<String> = { emptySet() },
-) {
+) : PlaybackDevice {
     /** 调试版把字幕层每帧的耗时定期写进日志。 */
     private val isDebuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
@@ -73,11 +63,8 @@ class KoiPlayerFactory(
     private val toneMapping = ToneMappingSupport()
     private val displayHdr = DisplayHdr(context)
 
-    /**
-     * 这个视频是 HDR 时怎么输出，不是 HDR 时是 [HdrOutput.ORIGINAL]。[serverAllowed] 是账号能不能让服务器转码视频。
-     * 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒，不要在主线程调用。
-     */
-    fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
+    /** 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒。 */
+    override fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
         val video = version.video?.takeIf { it.dynamicRange.isHdr } ?: return HdrOutput.ORIGINAL
         // 原样播放时也问：播放信息里要写明解码器能不能转，画面发灰时好知道该怎么设置
         val converts = decoderSupport.deviceDecoder(video, displayHdr.supportsDolbyVision())?.let { (decoder, mimeType) ->
@@ -104,30 +91,21 @@ class KoiPlayerFactory(
         return if (options.hdrToSdr) SdrOnlyDecoderSupport(base) else base
     }
 
-    /** Koi 能不能软解这个视频，软解跟不上的也列出来。 */
-    fun softwareDecoding(version: MediaVersion): DecodingAbility =
+    override fun softwareDecoding(version: MediaVersion): DecodingAbility =
         version.video?.let(decoderSupport::softwareDecoding) ?: DecodingAbility.UNSUPPORTED
 
-    /**
-     * 选了 [chosen] 的解码方式时，这个视频实际按哪种来：这一集软解不了、或者账号不能让服务器转码视频
-     * （[serverAllowed] 为 false）时按自动。
-     */
-    fun videoDecoding(version: MediaVersion, chosen: VideoDecoding, serverAllowed: Boolean): VideoDecoding = when (chosen) {
+    override fun videoDecoding(version: MediaVersion, chosen: VideoDecoding, serverAllowed: Boolean): VideoDecoding = when (chosen) {
         VideoDecoding.AUTO -> VideoDecoding.AUTO
         VideoDecoding.SOFTWARE ->
             if (softwareDecoding(version) == DecodingAbility.UNSUPPORTED) VideoDecoding.AUTO else VideoDecoding.SOFTWARE
         VideoDecoding.SERVER -> if (serverAllowed) VideoDecoding.SERVER else VideoDecoding.AUTO
     }
 
-    /**
-     * 原文件为什么不能直接播放；能直接播放时为 null。[audioIndex] 是要听的音轨。
-     * 要查询设备的解码器，第一次几十到上百毫秒，不要在主线程调用。
-     */
-    fun directPlayReason(
+    override fun directPlayReason(
         version: MediaVersion,
         audioIndex: Int?,
-        quality: StreamQuality = StreamQuality.AUTO,
-        options: DecodeOptions = DecodeOptions(),
+        quality: StreamQuality,
+        options: DecodeOptions,
     ): TranscodeReason? = DirectPlayCheck.reason(version, audioIndex, support(options), quality)
 
     /**
@@ -157,22 +135,20 @@ class KoiPlayerFactory(
         )
     }
 
-    /** 请服务器时视频要不要重新编码，见 [DirectPlayCheck.reencodesVideo]。 */
-    fun reencodesVideo(
+    override fun reencodesVideo(
         version: MediaVersion,
-        failedVideo: Boolean = false,
-        quality: StreamQuality = StreamQuality.AUTO,
-        options: DecodeOptions = DecodeOptions(),
+        failedVideo: Boolean,
+        quality: StreamQuality,
+        options: DecodeOptions,
     ): Boolean = DirectPlayCheck.reencodesVideo(version, support(options), failedVideo, quality)
 
-    /** 请服务器转码时说明设备能播什么。[failedVideo]、[failedAudio]、[quality] 见 [DirectPlayCheck.transcodeRequest]。 */
-    fun transcodeRequest(
+    override fun transcodeRequest(
         version: MediaVersion,
         audioIndex: Int?,
-        failedVideo: Boolean = false,
-        failedAudio: Boolean = false,
-        quality: StreamQuality = StreamQuality.AUTO,
-        options: DecodeOptions = DecodeOptions(),
+        failedVideo: Boolean,
+        failedAudio: Boolean,
+        quality: StreamQuality,
+        options: DecodeOptions,
     ): TranscodeRequest = DirectPlayCheck.transcodeRequest(
         version,
         audioIndex,

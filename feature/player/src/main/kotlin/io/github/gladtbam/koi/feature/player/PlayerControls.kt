@@ -158,13 +158,7 @@ internal fun PlayerControls(
     onSeekBy: (forward: Boolean, stepMillis: Long) -> Unit,
     onPreviousEpisode: () -> Unit,
     onNextEpisode: () -> Unit,
-    onOpenSubtitles: () -> Unit,
-    onOpenAudio: () -> Unit,
-    onOpenQuality: () -> Unit,
-    onOpenSpeed: () -> Unit,
-    onOpenPicture: () -> Unit,
-    onOpenSleepTimer: () -> Unit,
-    onOpenJumpToTime: () -> Unit,
+    onOpenPanel: (SidePanel) -> Unit,
     onOpenInfo: () -> Unit,
     row: OsdRow?,
     onRowChange: (OsdRow?) -> Unit,
@@ -367,17 +361,17 @@ internal fun PlayerControls(
                                 OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
                             }
                             Spacer(modifier = Modifier.weight(1f))
-                            OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), onOpenSubtitles)
-                            OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), onOpenAudio)
+                            OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), { onOpenPanel(SidePanel.Subtitles) })
+                            OsdButton(KoiIcons.VolumeUp, stringResource(R.string.player_audio), { onOpenPanel(SidePanel.Audio) })
                             if (state.qualityOptions.size > 1) {
-                                OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), onOpenQuality)
+                                OsdButton(KoiIcons.HighQuality, stringResource(R.string.player_quality), { onOpenPanel(SidePanel.Quality) })
                             }
-                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture), onOpenPicture)
-                            OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), onOpenSpeed)
-                            OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), onOpenSleepTimer)
+                            OsdButton(KoiIcons.AspectRatio, stringResource(R.string.player_picture), { onOpenPanel(SidePanel.Picture) })
+                            OsdButton(KoiIcons.Speed, stringResource(R.string.player_speed), { onOpenPanel(SidePanel.Speed) })
+                            OsdButton(KoiIcons.Bedtime, stringResource(R.string.player_sleep_timer), { onOpenPanel(SidePanel.SleepTimer) })
                             OsdButton(
                                 label = stringResource(R.string.player_jump_to_time),
-                                onClick = onOpenJumpToTime,
+                                onClick = { onOpenPanel(SidePanel.JumpToTime) },
                                 // 数字比图标更看得出是输入时间
                                 content = { iconSize, _ -> IconNumber(JUMP_ICON_TEXT, fontSize = iconSize * JUMP_TEXT_SCALE) },
                             )

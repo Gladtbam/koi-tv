@@ -1,0 +1,132 @@
+package io.github.gladtbam.koi.feature.player
+
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.player.engine.AudioDecoding
+import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
+import kotlinx.coroutines.delay
+
+/** 播放信息和右侧的面板，见 [PlayerOverlays.info] 和 [PlayerOverlays.panel]。 */
+@Composable
+internal fun BoxScope.PlayerPanels(
+    state: PlayerUiState.Ready,
+    player: Player,
+    diagnostics: PlaybackDiagnostics,
+    actions: PlayerActions,
+    overlays: PlayerOverlays,
+    scrubber: Scrubber,
+    subtitlePage: LanPageState,
+    /** 跳到指定时间面板里的“跳转”按钮。 */
+    jumpFocus: FocusRequester,
+) = OnVideoPanelTheme {
+    if (overlays.info) {
+        PlaybackInfoPanel(
+            state = state,
+            diagnostics = diagnostics,
+            onUpload = actions::uploadDiagnostics,
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
+    }
+    // 在线搜索字幕时默认按界面语言搜
+    val defaultLanguage = SubtitleSearchLanguages.default(LocalConfiguration.current.locales[0])
+    val end = Modifier.align(Alignment.CenterEnd)
+    when (overlays.panel) {
+        SidePanel.Subtitles -> SubtitlePanel(
+            state = state,
+            onSelectSubtitle = actions::selectSubtitle,
+            onSelectSecondarySubtitle = actions::selectSecondarySubtitle,
+            onSubtitleDelayChange = actions::updateSubtitleDelay,
+            onSubtitleLookChange = actions::updateSubtitleLook,
+            onAddFromPhone = { overlays.panel = SidePanel.LocalSubtitles },
+            onSearchOnline = {
+                // 搜过的话保留上次的结果
+                if (state.remoteSubtitles == null) actions.searchRemoteSubtitles(defaultLanguage)
+                overlays.panel = SidePanel.SubtitleSearch
+            },
+            modifier = end,
+        )
+        SidePanel.LocalSubtitles -> LocalSubtitlePanel(
+            page = subtitlePage,
+            subtitles = state.localSubtitles,
+            onOpen = actions::openSubtitlePage,
+            onClose = actions::closeSubtitlePage,
+            onDelete = actions::deleteLocalSubtitle,
+            modifier = end,
+        )
+        SidePanel.SubtitleSearch -> SubtitleSearchPanel(
+            search = state.remoteSubtitles,
+            onPickLanguage = { overlays.panel = SidePanel.SubtitleLanguages },
+            onRetry = { actions.searchRemoteSubtitles(state.remoteSubtitles?.language ?: defaultLanguage) },
+            onDownload = actions::downloadRemoteSubtitle,
+            modifier = end,
+        )
+        SidePanel.SubtitleLanguages -> SubtitleLanguagePanel(
+            selected = state.remoteSubtitles?.language,
+            onSelect = {
+                actions.searchRemoteSubtitles(it)
+                overlays.panel = SidePanel.SubtitleSearch
+            },
+            modifier = end,
+        )
+        SidePanel.Audio -> AudioPanel(
+            state = state,
+            onSelect = actions::selectAudio,
+            onNightModeChange = actions::setNightMode,
+            onDialogueBoostChange = actions::setDialogueBoost,
+            onStepVolumeBoost = actions::stepVolumeBoost,
+            onResetVolumeBoost = { actions.setVolumeBoost(0) },
+            onAudioDelayChange = actions::updateAudioDelay,
+            passthrough = rememberPassthrough(diagnostics),
+            modifier = end,
+        )
+        SidePanel.JumpToTime -> JumpToTimePanel(
+            typed = overlays.typedTime,
+            onTypedChange = { overlays.typedTime = it },
+            durationMillis = player.duration.takeIf { it != C.TIME_UNSET && it > 0 },
+            confirmFocus = jumpFocus,
+            onJump = {
+                scrubber.seekTo(it)
+                overlays.openControls()
+            },
+            modifier = end,
+        )
+        SidePanel.Quality -> QualityPanel(state = state, onSelect = actions::selectQuality, modifier = end)
+        SidePanel.Picture -> PicturePanel(
+            state = state,
+            onSelectSize = actions::setPictureSize,
+            onSelectDecoding = actions::selectVideoDecoding,
+            modifier = end,
+        )
+        SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions::setPlaybackSpeed, modifier = end)
+        SidePanel.SleepTimer -> SleepTimerPanel(timer = state.sleepTimer, onSelect = actions::setSleepTimer, modifier = end)
+        null -> Unit
+    }
+}
+
+/** 当前音轨是不是直通给功放的。换音轨、插拔功放后过一会儿才变，面板开着时隔一会儿看一眼。 */
+@Composable
+private fun rememberPassthrough(diagnostics: PlaybackDiagnostics): Boolean {
+    fun check() = diagnostics.snapshot().audio?.decoding is AudioDecoding.Passthrough
+    val passthrough by produceState(remember(diagnostics) { check() }, diagnostics) {
+        while (true) {
+            delay(PASSTHROUGH_CHECK_MS)
+            value = check()
+        }
+    }
+    return passthrough
+}
+
+private const val PASSTHROUGH_CHECK_MS = 1_000L

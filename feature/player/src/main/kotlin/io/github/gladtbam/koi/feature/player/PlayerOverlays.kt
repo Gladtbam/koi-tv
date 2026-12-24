@@ -1,0 +1,148 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import io.github.gladtbam.koi.core.model.MediaSegment
+
+/** 播放页右侧的面板。[parent] 是按返回键回到的面板，null 表示收起。 */
+internal enum class SidePanel {
+    Subtitles,
+    Audio,
+    Quality,
+    Speed,
+    Picture,
+    SleepTimer,
+
+    /** 输入时间跳过去。 */
+    JumpToTime,
+
+    /** 从手机添加字幕，从字幕面板进入。 */
+    LocalSubtitles,
+
+    /** 在线字幕，从字幕面板进入。 */
+    SubtitleSearch,
+
+    /** 在线字幕的搜索语言。 */
+    SubtitleLanguages,
+    ;
+
+    val parent: SidePanel?
+        get() = when (this) {
+            LocalSubtitles, SubtitleSearch -> Subtitles
+            SubtitleLanguages -> SubtitleSearch
+            else -> null
+        }
+}
+
+/** 画面上现在盖着什么。按键怎么改它们见 [PlayerKeys]，自动收起由播放页计时。 */
+@Stable
+internal class PlayerOverlays {
+    var controls by mutableStateOf(false)
+
+    /** 控制栏下方焦点所在的那一排（章节、本季剧集）；焦点在进度条或按钮上时为 null。 */
+    var row by mutableStateOf<OsdRow?>(null)
+
+    /** 右侧面板，同时只开一个。 */
+    var panel by mutableStateOf<SidePanel?>(null)
+
+    /** 播放信息。 */
+    var info by mutableStateOf(false)
+
+    /** 暂停一会儿没按键时，压暗画面显示片名和简介。 */
+    var pauseInfo by mutableStateOf(false)
+
+    /** 第一次播放时的按键说明。 */
+    var keyHelp by mutableStateOf(false)
+
+    /** 正在播的可跳过片段；没有时为 null。 */
+    var segment by mutableStateOf<MediaSegment?>(null)
+
+    /** 右下角正提示着可以跳过的片段：进入片段时提示一会儿。 */
+    var skipPrompt by mutableStateOf<MediaSegment?>(null)
+
+    /** 按过一次返回键，再按一次就退出。 */
+    var exitArmed by mutableStateOf(false)
+
+    /** 跳到指定时间的面板里已经输入的数字，见 [TimeEntry]。 */
+    var typedTime by mutableStateOf("")
+
+    /** 方向键和确认键在用来移动焦点，不按绑定执行。 */
+    val takesFocus: Boolean get() = controls || panel != null || info
+
+    /** 有东西盖着画面，跳过提示先收起。 */
+    val covered: Boolean get() = takesFocus || pauseInfo || keyHelp
+
+    /** 收起面板和播放信息，打开控制栏。 */
+    fun openControls() {
+        panel = null
+        info = false
+        controls = true
+    }
+
+    fun openPanel(target: SidePanel) {
+        controls = false
+        info = false
+        typedTime = ""
+        panel = target
+    }
+
+    fun openInfo() {
+        controls = false
+        panel = null
+        info = true
+    }
+
+    /** 打开控制栏，焦点直接到 [target] 那一排。 */
+    fun openRow(target: OsdRow) {
+        openControls()
+        row = target
+    }
+
+    fun clearSegment() {
+        skipPrompt = null
+        segment = null
+    }
+}
+
+/** 跳转。连按快进快退时先只移动进度条上的位置，停下来再真正跳，连按几下只跳一次。 */
+@Stable
+internal class Scrubber(private val player: Player, private val actions: PlayerActions) {
+    /** 拖动到了哪里，还没真正跳过去；没在拖动时为 null。 */
+    var target by mutableStateOf<Long?>(null)
+        private set
+
+    private val duration: Long? get() = player.duration.takeIf { it != C.TIME_UNSET }
+
+    /** 快进或快退一步。[repeatCount] 是按住时的第几次重复，按住越久每步越大；这次重复不走时返回 false。 */
+    fun step(forward: Boolean, repeatCount: Int, stepMillis: Long): Boolean {
+        val step = SeekSteps.stepMillis(repeatCount, stepMillis) ?: return false
+        target = SeekSteps.target(target ?: player.currentPosition, step, forward, duration)
+        return true
+    }
+
+    /** 跳到拖动的位置。 */
+    fun commit() {
+        target?.let(actions::seekTo)
+        target = null
+    }
+
+    fun cancel() {
+        target = null
+    }
+
+    /** 马上跳到 [positionMillis]。还没跳过去的拖动作废，不然过一会儿又跳回拖动的位置。 */
+    fun seekTo(positionMillis: Long) {
+        target = null
+        actions.seekTo(positionMillis)
+    }
+
+    /** 从正在播的位置后退或前进 [stepMillis]，马上跳。 */
+    fun seekBy(forward: Boolean, stepMillis: Long) = seekTo(SeekSteps.target(player.currentPosition, stepMillis, forward, duration))
+
+    /** 后退或前进一大步，见 [SeekSteps.bigStepMillis]。 */
+    fun bigStep(forward: Boolean) = seekBy(forward, SeekSteps.bigStepMillis(duration))
+}

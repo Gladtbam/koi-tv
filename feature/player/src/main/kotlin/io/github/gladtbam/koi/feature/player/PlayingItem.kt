@@ -1,0 +1,80 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
+import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
+import io.github.gladtbam.koi.core.data.trackPreferenceGroup
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.player.engine.DecodeFailure
+import kotlinx.coroutines.Job
+
+/**
+ * 正在播的条目，和只属于它的状态：用哪个版本、加了哪些字幕、试过哪些播放方式。
+ * 换一集时整个换掉，上一集的就不会带过来；这次观看内一直有效的（播放速度、睡眠定时、选的画质）不在这里。
+ */
+internal class PlayingItem(
+    val session: Session,
+    val item: MediaItem,
+    /** 正在播的版本，里面已经加上了 [localSubtitles]。 */
+    var version: MediaVersion,
+    /** 从手机传来的、这一集能用的字幕。 */
+    localSubtitles: ItemSubtitles = ItemSubtitles.EMPTY,
+    /** 没有为这一集单独选过时会用的字幕：删掉正在用的那条传来的字幕后换成它。 */
+    val automaticSubtitle: Int? = null,
+    /** 画面比例，按剧记住。 */
+    var pictureSize: PictureSize = PictureSize.ORIGINAL,
+    /** 视频由谁解码，按剧记住。 */
+    var videoDecoding: VideoDecoding = VideoDecoding.AUTO,
+    /** 音量增强的分贝数，按剧记住。 */
+    var volumeBoostDb: Int = 0,
+    /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */
+    var subtitleDelayMillis: Long = 0,
+) {
+    val id: String get() = item.id
+
+    /** 记音轨、字幕等偏好用的分组，见 [trackPreferenceGroup]。 */
+    val group: String = item.trackPreferenceGroup
+
+    var localSubtitles: ItemSubtitles = localSubtitles
+        private set
+
+    /** 停下来一会儿后把调好的字幕延迟存下。 */
+    var subtitleDelaySaveJob: Job? = null
+
+    /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
+    var decodeFailure: DecodeFailure? = null
+
+    /** 硬解出过错，服务器又帮不上忙：这一集改用 FFmpeg 软解。 */
+    var softwareFallback = false
+
+    /** 已经提示过本机解码吃力。 */
+    var slowDecodingNoticed = false
+
+    /** 上一次请服务器转码失败的原因，直接播放出错时一起提示。 */
+    var transcodeError: ServerError? = null
+
+    /** 服务器明确不给转这个片子，不再请求。网络断了、超时这类一时的问题不算，下次照样请求。 */
+    val serverRefused: Boolean get() = transcodeError?.isTemporary == false
+
+    /** 网速不够播放原文件时按网速选的画质，代替原画；网速够或者没量时为 null。 */
+    var autoQuality: StreamQuality? = null
+
+    /** 换画质还没换好之前的画质：没换成，或者没换好又去换别的时，退回到它。 */
+    var qualityBeforeSwitch: QualityChoice? = null
+
+    /** 传来的字幕多了或少了，[version] 里的跟着变。 */
+    fun useLocalSubtitles(subtitles: ItemSubtitles) {
+        localSubtitles = subtitles
+        version = version.withLocalSubtitles(subtitles.files)
+    }
+}
+
+/** 用户选的画质 [quality] 和按网速选的画质 [auto]。 */
+internal class QualityChoice(val quality: StreamQuality?, val auto: StreamQuality?) {
+    val current: StreamQuality get() = auto ?: quality ?: StreamQuality.AUTO
+}

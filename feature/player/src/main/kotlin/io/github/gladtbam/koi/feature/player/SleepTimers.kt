@@ -1,5 +1,10 @@
 package io.github.gladtbam.koi.feature.player
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
 /** 睡眠定时：到时间后停止播放、退出播放页。这次观看内有效，换集也不变。 */
 sealed interface SleepTimer {
     /** 定的 [minutes] 分钟到 [endsAtMillis]（System.currentTimeMillis 的时间）时停止。 */
@@ -44,4 +49,56 @@ internal object SleepTimers {
         durationMillis > 0 && positionMillis >= durationMillis * 9 / 10
 
     const val MINUTE_MS = 60_000L
+}
+
+/**
+ * 睡眠定时的倒计时：到时间前 [SleepTimers.PROMPT_SECONDS] 秒开始提示，没人按键就停止播放。
+ * 用的是实际经过的时间，暂停时也在走。“本集结束”由播放页在播完时看 [timer]。
+ */
+internal class SleepCountdown(
+    private val scope: CoroutineScope,
+    /** 定时变了，或者提示的秒数变了；不在提示时秒数为 null。 */
+    private val onChange: (timer: SleepTimer?, promptSeconds: Int?) -> Unit,
+    /** 到时间了，没人取消。 */
+    private val onTimeUp: () -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    var timer: SleepTimer? = null
+        private set
+    private var job: Job? = null
+    private var prompting = false
+
+    fun set(option: SleepTimerOption) {
+        job?.cancel()
+        job = null
+        prompting = false
+        val minutes = option.minutes
+        timer = when {
+            option == SleepTimerOption.END_OF_EPISODE -> SleepTimer.EndOfEpisode
+            minutes != null -> SleepTimer.At(minutes, now() + minutes * SleepTimers.MINUTE_MS)
+            else -> null
+        }
+        onChange(timer, null)
+        if (minutes == null) return
+        job = scope.launch {
+            delay(minutes * SleepTimers.MINUTE_MS - SleepTimers.PROMPT_SECONDS * 1_000L)
+            prompting = true
+            for (seconds in SleepTimers.PROMPT_SECONDS downTo 1) {
+                onChange(timer, seconds)
+                delay(1_000)
+            }
+            prompting = false
+            timer = null
+            job = null
+            onTimeUp()
+        }
+    }
+
+    /** 正在提示时用户按了键：还有人在看，取消定时。没在提示时什么都不做。 */
+    fun dismissPrompt() {
+        if (prompting) set(SleepTimerOption.OFF)
+    }
+
+    /** 选了“本集结束”。 */
+    val endsWithEpisode: Boolean get() = timer == SleepTimer.EndOfEpisode
 }

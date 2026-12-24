@@ -22,17 +22,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** 播放页的播放、暂停、跳转。跟着一起看的组时由组让大家一起执行，不直接操作播放器。 */
-internal interface PlayerTransport {
-    fun play()
-
-    fun pause()
-
-    fun togglePlay()
-
-    fun seekTo(positionMillis: Long)
-}
-
 /** 跟着组播放时，怎么执行组的指令。纯计算，方便测试。 */
 internal object GroupSync {
     /** 本地位置和组差这么多以内不跳：跳一次要重新缓冲，比这点差距更打扰。 */

@@ -1,0 +1,311 @@
+package io.github.gladtbam.koi.feature.player
+
+import android.view.KeyEvent
+import androidx.media3.common.Player
+import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.model.Chapter
+import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.RemoteAction
+import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.testing.unused
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayerKeysTest {
+    private class Actions : PlayerActions by unused() {
+        val log = mutableListOf<String>()
+
+        override fun play() { log += "play" }
+        override fun pause() { log += "pause" }
+        override fun togglePlay() { log += "toggle" }
+        override fun seekTo(positionMillis: Long) { log += "seek $positionMillis" }
+        override fun skip(segment: MediaSegment) { log += "skip" }
+        override fun undoAutoSkip() { log += "undo" }
+        override fun dismissSleepPrompt() { log += "awake" }
+        override fun closeKeyHelp() { log += "helpRead" }
+        override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
+        override fun updateSubtitleDelay(transform: (Long) -> Long) { log += "delay ${transform(0)}" }
+    }
+
+    private class FixedPlayer : Player by unused() {
+        var position = 600_000L
+
+        override fun getCurrentPosition() = position
+
+        override fun getDuration() = 1_800_000L
+    }
+
+    private var state = PlayerUiState.Ready(item = episode("e1"))
+    private var bindings = RemoteKeyBindings.resolveAll(emptyMap(), emptyMap())
+    private val actions = Actions()
+    private val player = FixedPlayer()
+    private val overlays = PlayerOverlays()
+    private val scrubber = Scrubber(player, actions)
+    private var exits = 0
+    private val feedback = mutableListOf<KeyFeedback>()
+    private var timeTyped = 0
+    private val keys = PlayerKeys(
+        state = { state },
+        bindings = { bindings },
+        seekSeconds = { SeekSeconds() },
+        player = player,
+        actions = actions,
+        overlays = overlays,
+        scrubber = scrubber,
+        onExit = { exits++ },
+        onFeedback = { feedback += it(1) },
+        onTimeTyped = { timeTyped++ },
+    )
+
+    /** 和播放页上一样：先经过预处理，没处理的再当作画面上的按键；返回有没有处理。 */
+    private fun send(key: KeyInput): Boolean = keys.onPreviewKey(key) || keys.onKey(key)
+
+    private fun down(keyCode: Int, repeat: Int = 0) = send(KeyInput(keyCode, down = true, repeatCount = repeat))
+
+    private fun up(keyCode: Int) = send(KeyInput(keyCode, down = false))
+
+    private fun press(keyCode: Int): Boolean = down(keyCode).also { up(keyCode) }
+
+    /** 按住约半秒，松开；返回松开的那一下有没有处理。 */
+    private fun hold(keyCode: Int): Boolean {
+        down(keyCode)
+        down(keyCode, repeat = 1)
+        down(keyCode, repeat = 2)
+        return up(keyCode)
+    }
+
+    private fun back() = press(KeyEvent.KEYCODE_BACK)
+
+    private fun bind(keyCode: Int, action: RemoteAction) {
+        bindings = bindings.copy(press = bindings.press + (keyCode to action), longPress = bindings.longPress - keyCode)
+    }
+
+    // ---- 确认键和方向键 ----
+
+    @Test
+    fun `短按确认播放或暂停，长按打开控制栏`() {
+        press(OK)
+        assertEquals(listOf("toggle"), actions.log)
+        assertTrue(overlays.controls)
+
+        overlays.controls = false
+        // 长按后松开的那一下收掉，不算按了控制栏上的按钮；再按就正常
+        assertTrue(hold(OK))
+        assertEquals(listOf("toggle"), actions.log)
+        assertTrue(overlays.controls)
+        assertFalse(down(OK) || up(OK))
+    }
+
+    @Test
+    fun `控制栏、面板打开时方向键和确认键用来移动焦点`() {
+        overlays.controls = true
+        assertFalse(press(OK))
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_LEFT))
+        overlays.openPanel(SidePanel.Audio)
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_DOWN))
+        assertTrue(actions.log.isEmpty())
+        // 其他键照样按绑定执行
+        assertTrue(press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+        assertEquals(listOf("toggle"), actions.log)
+    }
+
+    @Test
+    fun `连按快进先移动位置，停下来再跳`() {
+        bind(KeyEvent.KEYCODE_DPAD_RIGHT, RemoteAction.SCRUB_FORWARD)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        overlays.controls = false
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue(overlays.controls)
+        assertEquals(620_000L, scrubber.target)
+        assertTrue(actions.log.isEmpty())
+        scrubber.commit()
+        assertEquals(listOf("seek 620000"), actions.log)
+        assertNull(scrubber.target)
+    }
+
+    @Test
+    fun `直接跳转时还没跳过去的拖动作废`() {
+        bind(KeyEvent.KEYCODE_DPAD_RIGHT, RemoteAction.SEEK_FORWARD)
+        scrubber.step(forward = false, repeatCount = 0, stepMillis = 10_000)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertNull(scrubber.target)
+        assertEquals(listOf("seek 630000"), actions.log)
+    }
+
+    @Test
+    fun `上下键有章节时跳章节，没有时走一大步`() {
+        bind(KeyEvent.KEYCODE_DPAD_UP, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        overlays.controls = false
+        state = state.copy(chapters = listOf(Chapter(0, "一"), Chapter(900_000, "二")))
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        assertEquals(listOf("seek 780000", "seek 900000"), actions.log)
+    }
+
+    @Test
+    fun `现在做不了的操作交给系统，没用上的媒体键不交`() {
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.NEXT_CHAPTER)
+        assertFalse(press(KeyEvent.KEYCODE_PROG_RED))
+        bindings = bindings.copy(press = emptyMap(), longPress = emptyMap())
+        assertTrue(press(KeyEvent.KEYCODE_MEDIA_NEXT))
+        assertTrue(actions.log.isEmpty())
+    }
+
+    // ---- 跳过提示 ----
+
+    @Test
+    fun `显示跳过提示时确认键跳过，不当作播放或暂停`() {
+        val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        overlays.segment = opening
+        overlays.skipPrompt = opening
+        press(OK)
+        assertEquals(listOf("skip"), actions.log)
+        assertNull(overlays.skipPrompt)
+        assertNull(overlays.segment)
+        press(OK)
+        assertEquals(listOf("skip", "toggle"), actions.log)
+    }
+
+    // ---- 任意键都收起的提示 ----
+
+    @Test
+    fun `睡眠定时快到时任意键取消，这个键不再做别的`() {
+        state = state.copy(sleepPromptSeconds = 20)
+        overlays.controls = true
+        assertTrue(down(OK))
+        state = state.copy(sleepPromptSeconds = null)
+        // 一直按着、松开都收掉
+        assertTrue(down(OK, repeat = 1))
+        assertTrue(up(OK))
+        assertEquals(listOf("awake"), actions.log)
+        assertFalse(down(OK) || down(OK, repeat = 1) || up(OK))
+    }
+
+    @Test
+    fun `按键说明任意键收起，音量键照样交给系统`() {
+        overlays.keyHelp = true
+        assertFalse(press(KeyEvent.KEYCODE_VOLUME_UP))
+        assertTrue(overlays.keyHelp)
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_DOWN))
+        assertFalse(overlays.keyHelp)
+        assertEquals(listOf("helpRead"), actions.log)
+    }
+
+    @Test
+    fun `暂停时的片名和简介：播放键接着播，返回键只收起，其他打开控制栏`() {
+        overlays.pauseInfo = true
+        press(OK)
+        assertEquals(listOf("play"), actions.log)
+        assertTrue(overlays.controls)
+
+        overlays.controls = false
+        overlays.pauseInfo = true
+        back()
+        assertFalse(overlays.pauseInfo || overlays.controls || overlays.exitArmed)
+
+        overlays.pauseInfo = true
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        assertTrue(overlays.controls)
+        assertEquals(listOf("play"), actions.log)
+    }
+
+    // ---- 返回键 ----
+
+    @Test
+    fun `返回键从最上面的开始一层层收起，最后按两次退出`() {
+        state = state.copy(autoSkipped = AutoSkipped(SegmentType.INTRO, "e1", 0))
+        overlays.openPanel(SidePanel.SubtitleLanguages)
+        back()
+        assertEquals(SidePanel.SubtitleSearch, overlays.panel)
+        back()
+        assertEquals(SidePanel.Subtitles, overlays.panel)
+        back()
+        assertNull(overlays.panel)
+
+        overlays.openRow(OsdRow.CHAPTERS)
+        scrubber.step(forward = true, repeatCount = 0, stepMillis = 10_000)
+        back()
+        assertNull(scrubber.target)
+        back()
+        assertNull(overlays.row)
+        assertTrue(overlays.controls)
+        back()
+        assertFalse(overlays.controls)
+
+        back()
+        assertEquals(listOf("undo"), actions.log)
+        state = state.copy(autoSkipped = null)
+        overlays.skipPrompt = MediaSegment(SegmentType.OUTRO, 0, 1)
+        back()
+        assertNull(overlays.skipPrompt)
+        back()
+        assertEquals(0, exits)
+        back()
+        assertEquals(1, exits)
+    }
+
+    @Test
+    fun `系统取消的返回键不算，出错时按一下就退出`() {
+        keys.onPreviewKey(KeyInput(KeyEvent.KEYCODE_BACK, down = true))
+        assertTrue(keys.onPreviewKey(KeyInput(KeyEvent.KEYCODE_BACK, down = false, canceled = true)))
+        assertFalse(overlays.exitArmed)
+
+        state = state.copy(error = PlayerError.NoMedia)
+        back()
+        assertEquals(1, exits)
+        // 出错的画面上确认键给“重试”按钮用
+        assertFalse(press(OK))
+    }
+
+    // ---- 其他按键 ----
+
+    @Test
+    fun `跳到指定时间的面板里，数字键用来输入`() {
+        bind(KeyEvent.KEYCODE_5, RemoteAction.JUMP_TO_TIME)
+        press(KeyEvent.KEYCODE_5)
+        assertEquals(SidePanel.JumpToTime, overlays.panel)
+        assertEquals("5", overlays.typedTime)
+        press(KeyEvent.KEYCODE_NUMPAD_7)
+        assertEquals("57", overlays.typedTime)
+        press(KeyEvent.KEYCODE_DEL)
+        assertEquals("5", overlays.typedTime)
+        assertEquals(2, timeTyped)
+        // 重新打开时从头输入
+        overlays.openPanel(SidePanel.JumpToTime)
+        assertEquals("", overlays.typedTime)
+    }
+
+    @Test
+    fun `按住时字幕时间连续调，其他操作只算一次`() {
+        state = state.copy(selectedSubtitle = 3)
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.SUBTITLE_LATER)
+        bind(KeyEvent.KEYCODE_PROG_GREEN, RemoteAction.PLAY_PAUSE)
+        for (repeat in 0..2) {
+            down(KeyEvent.KEYCODE_PROG_RED, repeat)
+            down(KeyEvent.KEYCODE_PROG_GREEN, repeat)
+        }
+        assertEquals(3, actions.log.count { it.startsWith("delay") })
+        assertEquals(3, feedback.size)
+        assertEquals(1, actions.log.count { it == "toggle" })
+    }
+
+    @Test
+    fun `按键换字幕时提示换成了哪条`() {
+        state = state.copy(
+            subtitleOptions = listOf(SubtitleOption(subtitleTrack(3, "chi"), available = true)),
+            selectedSubtitle = null,
+        )
+        bind(KeyEvent.KEYCODE_CAPTIONS, RemoteAction.NEXT_SUBTITLE)
+        press(KeyEvent.KEYCODE_CAPTIONS)
+        assertEquals(listOf("subtitle 3"), actions.log)
+        assertEquals(listOf<KeyFeedback>(KeyFeedback.Subtitle(3, 1)), feedback)
+    }
+
+    private companion object {
+        const val OK = KeyEvent.KEYCODE_DPAD_CENTER
+    }
+}
