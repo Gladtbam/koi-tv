@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.server.emby
 
-import android.util.Log
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -20,18 +19,12 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
-import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.SerializationException
 
 /**
  * Emby 的媒体库接口和 Jellyfin 同源，大部分只是参数写法不同。差别：没有“缺失的集”这个过滤参数，
@@ -337,45 +330,10 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            coroutineScope {
-                // 缩略图信息和条目一起取；只有视频有，取不到不影响详情
-                val thumbnails = async { thumbnails(session, itemId) }
-                // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
-                val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
-                val item = EmbyJson.decodeFromString<BaseItemDto>(body)
-                val trickplay = if (item.mediaSources.isNullOrEmpty()) {
-                    thumbnails.cancel()
-                    null
-                } else {
-                    thumbnails.await()
-                }
-                ServerResult.Success(item.toItemDetail(session.server.baseUrl, trickplay))
-            }
+            // 单个条目的接口返回全部字段，包括版本、音轨、字幕和章节
+            val body = http.get(session.server.baseUrl, "/Users/${encode(session.userId)}/Items/${encode(itemId)}", session.accessToken)
+            ServerResult.Success(EmbyJson.decodeFromString<BaseItemDto>(body).toItemDetail(session.server.baseUrl))
         }
-
-    /**
-     * 服务器有没有给这个视频生成拖动预览缩略图。没有的服务器返回空列表，不算出错；
-     * 这个请求只是锦上添花，出任何错都当作没有，最多等几秒。
-     */
-    private suspend fun thumbnails(session: Session, itemId: String): TrickplayInfo? = try {
-        withTimeoutOrNull(THUMBNAIL_TIMEOUT) {
-            val body = http.get(
-                session.server.baseUrl,
-                "/Items/${encode(itemId)}/ThumbnailSet",
-                session.accessToken,
-                mapOf("Width" to THUMBNAIL_WIDTH),
-            )
-            EmbyJson.decodeFromString<ThumbnailSetDto>(body).toTrickplayInfo(THUMBNAIL_WIDTH)
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IOException) {
-        Log.d(TAG, "取不到缩略图信息：${e.message}")
-        null
-    } catch (e: SerializationException) {
-        Log.d(TAG, "缩略图信息无法解析", e)
-        null
-    }
 
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
@@ -592,8 +550,6 @@ internal class EmbyLibraryService @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyLibraryService"
-        const val THUMBNAIL_WIDTH = 320
-        val THUMBNAIL_TIMEOUT = 5.seconds
 
         /** 找下一集时往后看几集，跳过中间缺文件的集。 */
         const val NEXT_EPISODE_LOOKAHEAD = 6

@@ -150,7 +150,7 @@ class DetailViewModel @AssistedInject constructor(
     init {
         load()
         viewModelScope.launch {
-            playbackEvents.userDataChanged.collect { refreshQuietly() }
+            playbackEvents.refreshOnChange(_uiState) { refreshQuietly() }
         }
     }
 
@@ -390,6 +390,8 @@ class DetailViewModel @AssistedInject constructor(
     /**
      * 读所属合集和相似条目，不挡详情页；只有电影、剧集和视频有。读不到的部分保留原来的
      * （第一次读就是空的，页面上不显示）。
+     *
+     * 合集放在最后：第一次要把账号的全部合集读一遍（见 [CollectionIndex]），不能挡着前面的，也不和它们抢着请求。
      */
     private fun loadRelated(session: Session, item: MediaItem) {
         if (item.type !in RELATED_TYPES) return
@@ -397,16 +399,16 @@ class DetailViewModel @AssistedInject constructor(
         relatedJob = viewModelScope.launch {
             val similar = async { libraryService.similarItems(session, item.id, SIMILAR_LIMIT) }
             val extras = async { libraryService.extras(session, item.id) }
-            val collections = collectionRows(session, item.id)
             val similarItems = (similar.await() as? ServerResult.Success)?.value
             val extraItems = (extras.await() as? ServerResult.Success)?.value
             _related.update { current ->
-                RelatedItems(
+                current.copy(
                     extras = extraItems ?: current.extras,
-                    collections = collections ?: current.collections,
                     similar = similarItems?.filter { it.type in OPENABLE_TYPES } ?: current.similar,
                 )
             }
+            val collections = collectionRows(session, item.id) ?: return@launch
+            _related.update { it.copy(collections = collections) }
         }
     }
 

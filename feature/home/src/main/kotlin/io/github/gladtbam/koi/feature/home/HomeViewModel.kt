@@ -130,7 +130,7 @@ class HomeViewModel @Inject constructor(
                 .collect { refresh(quiet = true) }
         }
         viewModelScope.launch {
-            playbackEvents.userDataChanged.collect { refresh(quiet = true) }
+            playbackEvents.refreshOnChange(_uiState) { refresh(quiet = true) }
         }
     }
 

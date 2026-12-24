@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
 import java.io.File
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,7 +63,7 @@ class DetailViewModelTest {
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, CoroutineScope(Dispatchers.Unconfined), playbackEvents, prefetch,
         CollectionIndex(service, CoroutineScope(Dispatchers.Unconfined)), localSubtitles, versionChooser,
-    )
+    ).also { showing(it.uiState) }
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -390,6 +391,24 @@ class DetailViewModelTest {
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())
+    }
+
+    @Test
+    fun `合集还没读完时先显示更多类似`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        service.similar["movie"] = ServerResult.Success(listOf(MediaItem(id = "m2", type = MediaType.MOVIE, name = "另一部")))
+        service.collections = ServerResult.Success(listOf(MediaItem(id = "c1", type = MediaType.FOLDER, name = "系列")))
+        service.collectionContents["c1"] = ServerResult.Success(listOf("movie", "m3"))
+        service.itemsById["m3"] = MediaItem(id = "m3", type = MediaType.MOVIE, name = "第三部")
+        val gate = CompletableDeferred<Unit>().also { service.collectionsGate = it }
+
+        val viewModel = viewModel("movie")
+        assertEquals(listOf("m2"), viewModel.related.value.similar.map { it.id })
+        assertTrue(viewModel.related.value.collections.isEmpty())
+
+        gate.complete(Unit)
+        assertEquals(listOf("m3"), viewModel.related.value.collections.single().items.map { it.id })
+        assertEquals(listOf("m2"), viewModel.related.value.similar.map { it.id })
     }
 
     @Test

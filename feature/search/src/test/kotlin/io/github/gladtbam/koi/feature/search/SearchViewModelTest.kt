@@ -34,6 +34,7 @@ class SearchViewModelTest {
 
     private fun viewModel() =
         SearchViewModel(sessions, service, DirectIndexBuilder(), history, others, SearchInputServer(File("unused")), playbackEvents)
+            .also { showing(it.uiState) }
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)

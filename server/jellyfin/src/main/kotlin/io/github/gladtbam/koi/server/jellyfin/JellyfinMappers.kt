@@ -56,9 +56,9 @@ private const val IMAGE_QUALITY = 90
  * 服务器偶尔会把同一项列两次（同一个文件在两个媒体库里、插件自己拼的列表），列表页用 ID 区分各项，重复的会让页面崩溃。
  * 分页的列表要按服务器给的数量算下一页从哪里开始，不能在这里去重。
  */
-internal fun List<BaseItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
+internal fun List<CardItemDto>.toMediaItems(baseUrl: String): List<MediaItem> = map { it.toMediaItem(baseUrl) }.distinctBy { it.id }
 
-internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
+internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem {
     val userData = userData
     val position = userData?.playbackPositionTicks ?: 0L
     return MediaItem(
@@ -93,13 +93,13 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem {
 }
 
 /** 没有首播日期的排不进日历，返回 null。 */
-internal fun BaseItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
+internal fun CardItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
     val airDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate() ?: return null
     return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = locationType != LocationType.VIRTUAL)
 }
 
-internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
-    item = toMediaItem(baseUrl),
+internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCard()): ItemDetail = ItemDetail(
+    item = card.toMediaItem(baseUrl),
     originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != name },
     overview = overview?.takeIf { it.isNotBlank() },
     genres = genres.orEmpty(),
@@ -110,9 +110,9 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     premiereDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
-    backdrop = backdropImage(baseUrl),
+    backdrop = card.backdropImage(baseUrl),
     versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
-    chapters = chapters.orEmpty().toChapters { index, tag -> image(baseUrl, id, ImageType.CHAPTER, tag, index) },
+    chapters = chapters.orEmpty().toChapters { index, tag -> card.image(baseUrl, id, ImageType.CHAPTER, tag, index) },
     people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
     facets = TitleFacet.of(
         genres = genreItems.orEmpty().map { Genre(it.id.toString(), it.name.orEmpty()) },
@@ -153,7 +153,7 @@ internal fun BaseItemDto.toPersonDetail(baseUrl: String): PersonDetail = PersonD
     birthDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     deathDate = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate(),
     birthPlace = productionLocations?.firstOrNull { it.isNotBlank() }?.trim(),
-    image = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
+    image = toCard().image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
 
 /**
@@ -274,7 +274,7 @@ internal fun BaseItemDto.toMediaLibrary(baseUrl: String): MediaLibrary = MediaLi
     id = id.toString(),
     name = name.orEmpty(),
     type = collectionType.toLibraryType(),
-    image = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
+    image = toCard().image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY)),
 )
 
 /** [ids] 里 [current] 前面的一个；[current] 是第一个或者不在里面时为 null。 */
@@ -321,7 +321,7 @@ internal fun CollectionType?.toLibraryType(): LibraryType = when (this) {
 }
 
 /** 竖版海报：单集用所属剧集的海报，季没有海报时也用剧集的。 */
-private fun BaseItemDto.posterImage(baseUrl: String): ItemImage? {
+private fun CardItemDto.posterImage(baseUrl: String): ItemImage? {
     val own = image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY))
     val series = image(baseUrl, seriesId, ImageType.PRIMARY, seriesPrimaryImageTag)
     return when (type) {
@@ -336,7 +336,7 @@ private fun BaseItemDto.posterImage(baseUrl: String): ItemImage? {
  * 横版缩略图，按顺序找第一张有的：
  * 自己的缩略图 → 单集的截图 → 自己的背景图 → 上级（剧集）的缩略图 → 上级的背景图。
  */
-private fun BaseItemDto.thumbImage(baseUrl: String): ItemImage? =
+private fun CardItemDto.thumbImage(baseUrl: String): ItemImage? =
     image(baseUrl, id, ImageType.THUMB, imageTags?.get(ImageType.THUMB))
         ?: image(baseUrl, id, ImageType.PRIMARY, imageTags?.get(ImageType.PRIMARY))
             .takeIf { type == BaseItemKind.EPISODE || type == BaseItemKind.VIDEO }
@@ -345,12 +345,12 @@ private fun BaseItemDto.thumbImage(baseUrl: String): ItemImage? =
         ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 
 /** 背景图：自己的，没有时用上级（剧集）的。 */
-private fun BaseItemDto.backdropImage(baseUrl: String): ItemImage? =
+private fun CardItemDto.backdropImage(baseUrl: String): ItemImage? =
     image(baseUrl, id, ImageType.BACKDROP, backdropImageTags?.firstOrNull(), index = 0)
         ?: image(baseUrl, parentBackdropItemId, ImageType.BACKDROP, parentBackdropImageTags?.firstOrNull(), index = 0)
 
 /** 条目的模糊预览按图片类型和标签查找，上级的图片也在同一张表里。 */
-private fun BaseItemDto.image(
+private fun CardItemDto.image(
     baseUrl: String,
     itemId: UUID?,
     type: ImageType,

@@ -85,6 +85,7 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.core.model.allowsServerStream
@@ -440,6 +441,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 这一集的拖动预览缩略图；服务器没生成时为 null。 */
     private var thumbnails: TrickplayThumbnails? = null
+    private var thumbnailsJob: Job? = null
     private var segmentsJob: Job? = null
 
     private val isServerStream: Boolean get() = source?.method?.let { it != PlayMethod.DIRECT_PLAY } == true
@@ -1538,11 +1540,7 @@ class PlayerViewModel @AssistedInject constructor(
         useSource(choice)
         val chapters = detail.chapters
         val runTime = detail.item.runTimeMillis
-        thumbnails = TrickplayGrid.choose(version.trickplay)?.let { info ->
-            TrickplayThumbnails(info, viewModelScope) { index ->
-                (playbackService.trickplayTile(session, detail.item.id, version.id, info.width, index) as? ServerResult.Success)?.value
-            }
-        }
+        loadThumbnails(session, detail.item.id, version)
         val displayTarget = displayTarget(version, settings)
         // 上一个片子换过显示模式时，这一个不用换也要换回播放前的
         val switchDisplay = displayTarget != null || this.displayTarget != null
@@ -1912,6 +1910,24 @@ class PlayerViewModel @AssistedInject constructor(
             seekTo(skipped.positionMillis)
         } else {
             playRequest(PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis, exactPosition = true))
+        }
+    }
+
+    /** 准备拖动预览的缩略图。详情里没带着时另外问服务器，问到了再显示，不耽误开始播放。 */
+    private fun loadThumbnails(session: Session, itemId: String, version: MediaVersion) {
+        fun use(options: List<TrickplayInfo>) {
+            thumbnails = TrickplayGrid.choose(options)?.let { info ->
+                TrickplayThumbnails(info, viewModelScope) { index ->
+                    (playbackService.trickplayTile(session, itemId, version.id, info.width, index) as? ServerResult.Success)?.value
+                }
+            }
+        }
+        thumbnailsJob?.cancel()
+        use(version.trickplay.orEmpty())
+        if (version.trickplay != null) return
+        thumbnailsJob = viewModelScope.launch {
+            use((playbackService.trickplay(session, itemId) as? ServerResult.Success)?.value.orEmpty())
+            updateReady { if (it.item.id == itemId) it.copy(trickplay = thumbnails?.info) else it }
         }
     }
 

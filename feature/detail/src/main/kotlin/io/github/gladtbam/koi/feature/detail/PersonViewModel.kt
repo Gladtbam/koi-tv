@@ -66,7 +66,7 @@ class PersonViewModel @AssistedInject constructor(
         load()
         // 看完或标记了某部作品，卡片上的进度和已看标记跟着更新
         viewModelScope.launch {
-            playbackEvents.userDataChanged.collect { refreshItemsQuietly() }
+            playbackEvents.refreshOnChange(_uiState) { refreshItemsQuietly() }
         }
     }
 

@@ -23,7 +23,7 @@ class PersonViewModelTest {
     private val sessions = FakeSessionRepository()
     private val playbackEvents = PlaybackEvents()
 
-    private fun viewModel(personId: String = "p1") = PersonViewModel(personId, sessions, service, playbackEvents)
+    private fun viewModel(personId: String = "p1") = PersonViewModel(personId, sessions, service, playbackEvents).also { showing(it.uiState) }
 
     private val person = PersonDetail(
         id = "p1",

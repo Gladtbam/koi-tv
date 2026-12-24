@@ -41,6 +41,7 @@ class HomeViewModelTest {
     private val homeLayouts = FakeHomeLayoutRepository()
 
     private fun viewModel() = HomeViewModel(sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts, HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)))
+        .also { showing(it.uiState) }
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows

@@ -82,6 +82,8 @@ class EmbyMappersTest {
         assertEquals(LocalDate.of(2025, 10, 6), detail.premiereDate)
         assertEquals(92f, detail.criticRating)
         val version = detail.versions.single()
+        // 条目里不带拖动预览缩略图的信息，播放时要另外问
+        assertNull(version.trickplay)
         assertEquals("mediasource_417", version.id)
         assertEquals("mkv", version.container)
         assertEquals(10, version.video?.bitDepth)

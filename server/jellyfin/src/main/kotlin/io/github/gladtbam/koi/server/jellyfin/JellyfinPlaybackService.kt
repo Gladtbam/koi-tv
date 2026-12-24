@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_NOT_FOUND
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
@@ -175,6 +176,10 @@ internal class JellyfinPlaybackService @Inject constructor(
     } catch (e: InvalidStatusException) {
         if (e.status == HTTP_FORBIDDEN) ServerResult.Failure(ServerError.NOT_ALLOWED) else throw e
     }
+
+    /** 缩略图信息都在条目详情里（见 [trickplayFor]），用不着另外问。 */
+    override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
+        ServerResult.Success(emptyList())
 
     override suspend fun trickplayTile(
         session: Session,

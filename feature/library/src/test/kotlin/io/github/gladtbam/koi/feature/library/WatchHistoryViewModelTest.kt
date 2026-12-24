@@ -25,7 +25,7 @@ class WatchHistoryViewModelTest {
     private val service = FakeMediaLibraryService()
     private val events = PlaybackEvents()
 
-    private fun viewModel() = WatchHistoryViewModel(FakeSessionRepository(), service, events)
+    private fun viewModel() = WatchHistoryViewModel(FakeSessionRepository(), service, events).also { showing(it.uiState) }
 
     private fun item(id: String, played: Boolean = true, resume: Long? = null) =
         MediaItem(id, MediaType.EPISODE, id, played = played, resumePositionMillis = resume)

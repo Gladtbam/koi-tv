@@ -64,11 +64,20 @@ internal object KoiImageLoader {
         }
 }
 
-/** 按图片实际显示的宽度向服务器要图，服务器缩小后再传，省流量也省解码内存。 */
+/**
+ * 按图片实际显示的宽度向服务器要图，服务器缩小后再传，省流量也省解码内存。
+ *
+ * 宽度往上凑成 [WIDTH_STEP_PX] 的倍数：同一张海报在首页、媒体库和合集里只差几个像素，网格里连左右几列都会差一个像素，
+ * 照原样要的话每种宽度都要服务器缩一遍、下载一遍、各存一份。
+ */
 internal class ItemImageMapper : Mapper<ItemImage, String> {
     override fun map(data: ItemImage, options: Options): String =
-        sizedImageUrl(data.url, options.size.width.pxOrElse { FALLBACK_WIDTH_PX })
+        sizedImageUrl(data.url, steppedWidth(options.size.width.pxOrElse { FALLBACK_WIDTH_PX }))
 }
+
+private const val WIDTH_STEP_PX = 32
+
+internal fun steppedWidth(widthPx: Int): Int = (widthPx + WIDTH_STEP_PX - 1) / WIDTH_STEP_PX * WIDTH_STEP_PX
 
 internal fun sizedImageUrl(url: String, maxWidthPx: Int): String {
     val separator = if ('?' in url) '&' else '?'

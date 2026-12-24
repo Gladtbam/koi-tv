@@ -56,6 +56,12 @@ interface PlaybackService {
      */
     suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>>
 
+    /**
+     * 条目的拖动预览缩略图，每种宽度一份；服务器没生成时是空列表。
+     * 只有详情里没带着（[MediaVersion.trickplay] 为 null，比如 Emby）时才要问，开始播放后再问，不耽误打开详情和播放。
+     */
+    suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>>
+
     /** 拖动预览缩略图的第 [index] 张大图（JPEG），见 [TrickplayInfo]。 */
     suspend fun trickplayTile(
         session: Session,

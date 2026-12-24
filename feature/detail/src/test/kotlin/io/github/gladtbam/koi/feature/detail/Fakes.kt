@@ -36,10 +36,14 @@ import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -112,6 +116,9 @@ class FakeMediaLibraryService : MediaLibraryService {
 
     /** 合集和它们的内容、相似条目、按 ID 取的条目。默认都是空的，详情页下面就不显示那几行。 */
     var collections: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
+
+    /** 不为空时等它完成才给出合集，模拟合集很多、还在读。 */
+    var collectionsGate: CompletableDeferred<Unit>? = null
     val collectionContents = mutableMapOf<String, ServerResult<List<String>>>()
     val similar = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     val itemsById = mutableMapOf<String, MediaItem>()
@@ -199,7 +206,10 @@ class FakeMediaLibraryService : MediaLibraryService {
         return personWorks[personId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }
 
-    override suspend fun collections(session: Session) = collections
+    override suspend fun collections(session: Session): ServerResult<List<MediaItem>> {
+        collectionsGate?.await()
+        return collections
+    }
 
     override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
         collectionContents[collectionId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
@@ -305,4 +315,9 @@ class FakePlaybackPrefetch : PlaybackPrefetch {
     }
 
     override fun recentDetail(session: Session, itemId: String): ItemDetail? = null
+}
+
+/** 页面正显示着：有人在收集界面状态。盖在下面的页面要晚一些才刷新，见 PlaybackEvents.refreshOnChange。 */
+internal fun showing(state: StateFlow<*>) {
+    CoroutineScope(Dispatchers.Unconfined).launch { state.collect {} }
 }

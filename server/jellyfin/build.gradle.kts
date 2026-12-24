@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.koi.android.library)
     alias(libs.plugins.koi.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -20,7 +21,8 @@ dependencies {
     // 自己的 WebSocket 连接（见 JellyfinSocket），SDK 也用它
     implementation(libs.okhttp)
 
+    // 列表的回应只解析用到的字段，见 JellyfinDtos
+    implementation(libs.kotlinx.serialization.json)
+
     testImplementation(libs.junit)
-    // 测试里从 JSON 读出 SDK 的模型，SDK 的模型参数太多，不便直接构造
-    testImplementation(libs.kotlinx.serialization.json)
 }

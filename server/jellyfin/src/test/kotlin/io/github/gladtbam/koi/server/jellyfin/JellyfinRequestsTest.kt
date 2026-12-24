@@ -1,0 +1,90 @@
+package io.github.gladtbam.koi.server.jellyfin
+
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** 每个列表向服务器请求什么，和 `jellyfin-requests.txt` 逐字比对。参数拼错时服务器不报错，只会给出不对的列表。 */
+class JellyfinRequestsTest {
+
+    private fun id(number: Int) = "00000000-0000-0000-0000-%012d".format(number)
+
+    private val session = Session(
+        server = ServerInfo(id = "server", name = "NAS", version = "10.11.0", baseUrl = "http://nas", type = ServerType.JELLYFIN),
+        userId = id(99), userName = "koi", accessToken = "token",
+    )
+    private val library = MediaLibrary(id = id(1), name = "电影", type = LibraryType.MOVIES, image = null)
+    private val everything = BrowseFilter(
+        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreId = id(2), year = 2019, tag = "百合", studioId = id(3), only4k = true,
+    )
+
+    private val calls: List<Pair<String, suspend JellyfinLibraryService.() -> Any?>> = buildList {
+        add("resumeItems" to { resumeItems(session, 12) })
+        add("nextUp" to { nextUp(session, 12) })
+        add("favorites" to { favorites(session, 24) })
+        add("suggestions" to { suggestions(session, 20) })
+        add("randomBackdrops" to { randomBackdrops(session, 20) })
+        BrowseSort.entries.forEach { sort ->
+            add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
+        }
+        add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
+        add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
+        add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
+        add("browseNames 所有作品" to { browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter()) })
+        add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
+        add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
+        add("watchHistory" to { watchHistory(session, 50, 50) })
+        add("latestItems" to { latestItems(session, library, 16) })
+        add("seasons" to { seasons(session, id(4)) })
+        add("episodes" to { episodes(session, id(4), id(5)) })
+        add("nextEpisode" to { nextEpisode(session, id(4), id(6)) })
+        add("previousEpisode" to { previousEpisode(session, id(4), id(8)) })
+        add("seriesNextUp" to { seriesNextUp(session, id(4)) })
+        SearchCategory.entries.forEach { category -> add("search $category" to { search(session, "小书痴 & 1", category, 20) }) }
+        add("searchNames" to { searchNames(session) })
+        add("itemsByIds" to { itemsByIds(session, listOf(id(6), id(7))) })
+        add("personItems" to { personItems(session, id(9), 100) })
+        add("collections" to { collections(session) })
+        add("collectionItemIds" to { collectionItemIds(session, id(10)) })
+        add("similarItems" to { similarItems(session, id(6), 16) })
+        add("extras" to { extras(session, id(6)) })
+    }
+
+    @Test
+    fun `请求的地址和参数`() {
+        val api = FakeJellyfinApi { path ->
+            if (ARRAYS.any(path::endsWith)) {
+                "[]"
+            } else {
+                """{"Items":[{"Id":"${id(7)}","Type":"Episode"},{"Id":"${id(8)}","Type":"Episode"}],"TotalRecordCount":2,"StartIndex":0}"""
+            }
+        }
+        val service = JellyfinLibraryService(api.clients)
+        val actual = calls.joinToString("\n\n") { (name, call) ->
+            api.requests.clear()
+            runBlocking { service.call() }
+            // 同时发的几个先后不定
+            (listOf(name) + if (name in PARALLEL) api.requests.sorted() else api.requests.toList()).joinToString("\n")
+        }
+
+        val expected = checkNotNull(javaClass.getResource("/jellyfin-requests.txt")).readText().trim()
+        assertEquals(expected, actual)
+    }
+
+    private companion object {
+        /** 直接返回数组的接口。 */
+        val ARRAYS = listOf("/Latest", "/LocalTrailers", "/SpecialFeatures")
+        val PARALLEL = setOf("filterOptions", "extras")
+    }
+}

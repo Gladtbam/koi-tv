@@ -29,11 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.filterApi
-import org.jellyfin.sdk.api.client.extensions.genreApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.showApi
-import org.jellyfin.sdk.api.client.extensions.studioApi
-import org.jellyfin.sdk.api.client.extensions.suggestionApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
@@ -56,77 +52,79 @@ internal class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(views.items.map { it.toMediaLibrary(session.server.baseUrl) }.distinctBy { it.id })
     }
 
-    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> =
-        call(session) { api ->
-            val result = api.libraryApi.getResumeItems(
-                userId = session.userUuid,
-                limit = limit,
-                mediaTypes = listOf(JellyfinMediaType.VIDEO),
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-            ).content
-            ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
-        }
+    override suspend fun resumeItems(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
+        val result = api.cards(
+            session,
+            "/UserItems/Resume",
+            ITEMS_CARD_QUERY + mapOf(
+                "limit" to limit,
+                "mediaTypes" to listOf(JellyfinMediaType.VIDEO),
+                "excludeActiveSessions" to false,
+                "enableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+    }
 
     override suspend fun nextUp(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.showApi.getNextUp(
-            userId = session.userUuid,
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            enableTotalRecordCount = false,
-            // 看了一半的集已经在“继续观看”里，这里不重复
-            enableResumable = false,
-            enableRewatching = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Shows/NextUp",
+            CARD_QUERY + mapOf(
+                "limit" to limit,
+                "enableTotalRecordCount" to false,
+                // 看了一半的集已经在“继续观看”里，这里不重复
+                "enableResumable" to false,
+                "enableRewatching" to false,
+            ),
+        )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            recursive = true,
-            includeItemTypes = FAVORITE_TYPES,
-            filters = listOf(ItemFilter.IS_FAVORITE),
-            sortBy = listOf(ItemSortBy.SORT_NAME),
-            sortOrder = listOf(SortOrder.ASCENDING),
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            ITEMS_CARD_QUERY + mapOf(
+                "recursive" to true,
+                "includeItemTypes" to FAVORITE_TYPES,
+                "filters" to listOf(ItemFilter.IS_FAVORITE),
+                "sortBy" to listOf(ItemSortBy.SORT_NAME),
+                "sortOrder" to listOf(SortOrder.ASCENDING),
+                "limit" to limit,
+                "enableTotalRecordCount" to false,
+            ),
+        )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.suggestionApi.getSuggestions(
-            userId = session.userUuid,
-            type = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-            limit = limit,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items/Suggestions",
+            mapOf("type" to listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES), "limit" to limit, "enableTotalRecordCount" to false),
+        )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            recursive = true,
-            includeItemTypes = BACKDROP_TYPES,
-            imageTypes = listOf(ImageType.BACKDROP),
-            sortBy = listOf(ItemSortBy.RANDOM),
-            limit = limit,
-            enableUserData = false,
-            enableImageTypes = listOf(ImageType.BACKDROP, ImageType.LOGO),
-            imageTypeLimit = 1,
-            enableTotalRecordCount = false,
-        ).content
-        ServerResult.Success(
-            result.items.toMediaItems(session.server.baseUrl).filter { it.backdrop != null },
+        val result = api.cards(
+            session,
+            "/Items",
+            mapOf(
+                "recursive" to true,
+                "includeItemTypes" to BACKDROP_TYPES,
+                "imageTypes" to listOf(ImageType.BACKDROP),
+                "sortBy" to listOf(ItemSortBy.RANDOM),
+                "limit" to limit,
+                "enableUserData" to false,
+                "enableImages" to true,
+                "enableImageTypes" to listOf(ImageType.BACKDROP, ImageType.LOGO),
+                "imageTypeLimit" to 1,
+                "enableTotalRecordCount" to false,
+            ),
         )
+        ServerResult.Success(result.items.toMediaItems(session.server.baseUrl).filter { it.backdrop != null })
     }
 
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> =
@@ -171,27 +169,12 @@ internal class JellyfinLibraryService @Inject constructor(
         startIndex: Int,
         limit: Int,
     ): ServerResult<ItemPage> = callInFolder(session) { api ->
-        val query = browseQuery(kind, sort, filter)
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            parentId = parentId.takeIf { kind != BrowseKind.ALL_TITLES }?.let(UUID::fromString),
-            recursive = query.recursive,
-            includeItemTypes = query.itemTypes,
-            filters = query.filters,
-            genreIds = query.genreIds,
-            years = query.years,
-            tags = query.tags,
-            studioIds = query.studioIds,
-            is4k = query.is4k,
-            sortBy = query.sortBy,
-            sortOrder = query.sortOrder,
-            startIndex = startIndex,
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            enableTotalRecordCount = true,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            ITEMS_CARD_QUERY + browseQuery(parentId, kind, sort, filter) +
+                mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to true),
+        )
         ServerResult.Success(
             ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
         )
@@ -204,25 +187,11 @@ internal class JellyfinLibraryService @Inject constructor(
         sort: BrowseSort,
         filter: BrowseFilter,
     ): ServerResult<List<BrowseName>> = callInFolder(session) { api ->
-        val query = browseQuery(kind, sort, filter)
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            parentId = parentId.takeIf { kind != BrowseKind.ALL_TITLES }?.let(UUID::fromString),
-            recursive = query.recursive,
-            includeItemTypes = query.itemTypes,
-            filters = query.filters,
-            genreIds = query.genreIds,
-            years = query.years,
-            tags = query.tags,
-            studioIds = query.studioIds,
-            is4k = query.is4k,
-            sortBy = query.sortBy,
-            sortOrder = query.sortOrder,
-            fields = listOf(ItemFields.SORT_NAME),
-            enableImages = false,
-            enableUserData = false,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            NAMES_QUERY + browseQuery(parentId, kind, sort, filter) + ("fields" to listOf(ItemFields.SORT_NAME)),
+        )
         ServerResult.Success(
             result.items.map { BrowseName(it.id.toString(), it.type.toMediaType(), it.name.orEmpty(), it.sortName) },
         )
@@ -250,15 +219,18 @@ internal class JellyfinLibraryService @Inject constructor(
 
     private suspend fun genres(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Genre>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.genreApi.getGenres(
-                userId = session.userUuid,
-                parentId = UUID.fromString(parentId),
-                includeItemTypes = kind.itemTypes(),
-                sortBy = listOf(ItemSortBy.SORT_NAME),
-                sortOrder = listOf(SortOrder.ASCENDING),
-                enableImages = false,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(
+                session,
+                "/Genres",
+                mapOf(
+                    "parentId" to parentId,
+                    "includeItemTypes" to kind.itemTypes(),
+                    "sortBy" to listOf(ItemSortBy.SORT_NAME),
+                    "sortOrder" to listOf(SortOrder.ASCENDING),
+                    "enableImages" to false,
+                    "enableTotalRecordCount" to false,
+                ),
+            )
             ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id.toString(), it) } })
         }
 
@@ -275,39 +247,20 @@ internal class JellyfinLibraryService @Inject constructor(
 
     private suspend fun studios(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Studio>> =
         call(session) { api ->
-            val result = api.studioApi.getStudios(
-                userId = session.userUuid,
-                parentId = UUID.fromString(parentId),
-                includeItemTypes = kind.itemTypes(),
-                enableUserData = false,
-                enableImages = false,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(session, "/Studios", NAMES_QUERY + mapOf("parentId" to parentId, "includeItemTypes" to kind.itemTypes()))
             ServerResult.Success(result.items.mapNotNull { studio -> studio.name?.let { Studio(studio.id.toString(), it) } })
         }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
-    private class BrowseQuery(
-        val itemTypes: List<BaseItemKind>?,
-        val recursive: Boolean,
-        val filters: List<ItemFilter>?,
-        val genreIds: List<UUID>?,
-        val years: List<Int>?,
-        val tags: List<String>?,
-        val studioIds: List<UUID>?,
-        val is4k: Boolean?,
-        val sortBy: List<ItemSortBy>,
-        val sortOrder: List<SortOrder>,
-    )
-
-    private fun browseQuery(kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): BrowseQuery {
+    private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {
         // 电影、剧集和合集库不管文件夹怎么放，列出库里所有这类条目；按文件夹浏览时只列这一层
         val itemTypes = kind.itemTypes()
         val (sortBy, sortOrder) = sortFields(kind, sort)
-        return BrowseQuery(
-            itemTypes = itemTypes,
-            recursive = itemTypes != null,
-            filters = listOfNotNull(
+        return mapOf(
+            "parentId" to parentId.takeIf { kind != BrowseKind.ALL_TITLES },
+            "includeItemTypes" to itemTypes,
+            "recursive" to (itemTypes != null),
+            "filters" to listOfNotNull(
                 when (filter.played) {
                     PlayedFilter.ALL -> null
                     PlayedFilter.UNPLAYED -> ItemFilter.IS_UNPLAYED
@@ -315,13 +268,13 @@ internal class JellyfinLibraryService @Inject constructor(
                 },
                 ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly },
             ).ifEmpty { null },
-            genreIds = filter.genreId?.let { listOf(UUID.fromString(it)) },
-            years = filter.year?.let(::listOf),
-            tags = filter.tag?.let(::listOf),
-            studioIds = filter.studioId?.let { listOf(UUID.fromString(it)) },
-            is4k = true.takeIf { filter.only4k },
-            sortBy = sortBy,
-            sortOrder = sortOrder,
+            "genreIds" to filter.genreId?.let(::listOf),
+            "years" to filter.year?.let(::listOf),
+            "tags" to filter.tag?.let(::listOf),
+            "studioIds" to filter.studioId?.let(::listOf),
+            "is4K" to true.takeIf { filter.only4k },
+            "sortBy" to sortBy,
+            "sortOrder" to sortOrder,
         )
     }
 
@@ -357,33 +310,26 @@ internal class JellyfinLibraryService @Inject constructor(
         libraryId: String,
         limit: Int,
     ): ServerResult<List<UpcomingEpisode>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-        val result = api.showApi.getUpcomingEpisodes(
-            userId = session.userUuid,
-            parentId = UUID.fromString(libraryId),
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-        ).content
+        val result = api.cards(session, "/Shows/Upcoming", CARD_QUERY + mapOf("parentId" to libraryId, "limit" to limit))
         ServerResult.Success(result.items.mapNotNull { it.toUpcomingEpisode(session.server.baseUrl) }.sortedBy { it.airDate })
     }
 
     override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> = call(session) { api ->
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            recursive = true,
-            includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO),
-            sortBy = listOf(ItemSortBy.DATE_PLAYED),
-            sortOrder = listOf(SortOrder.DESCENDING),
-            startIndex = startIndex,
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            // 服务器设了把电影合并成合集显示时，也要列出电影本身
-            collapseBoxSetItems = false,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            ITEMS_CARD_QUERY + mapOf(
+                "recursive" to true,
+                "includeItemTypes" to listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO),
+                "sortBy" to listOf(ItemSortBy.DATE_PLAYED),
+                "sortOrder" to listOf(SortOrder.DESCENDING),
+                "startIndex" to startIndex,
+                "limit" to limit,
+                // 服务器设了把电影合并成合集显示时，也要列出电影本身
+                "collapseBoxSetItems" to false,
+                "enableTotalRecordCount" to false,
+            ),
+        )
         val items = result.items.map { item ->
             item.toMediaItem(session.server.baseUrl) to item.userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
         }
@@ -395,15 +341,11 @@ internal class JellyfinLibraryService @Inject constructor(
         library: MediaLibrary,
         limit: Int,
     ): ServerResult<List<MediaItem>> = call(session) { api ->
-        val items = api.libraryApi.getLatestMedia(
-            userId = session.userUuid,
-            parentId = UUID.fromString(library.id),
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            groupItems = true,
-        ).content
+        val items = api.cardList(
+            session,
+            "/Items/Latest",
+            CARD_QUERY + mapOf("parentId" to library.id, "limit" to limit, "groupItems" to true),
+        )
         ServerResult.Success(items.toMediaItems(session.server.baseUrl))
     }
 
@@ -416,71 +358,44 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.showApi.getSeasons(
-                seriesId = UUID.fromString(seriesId),
-                userId = session.userUuid,
-                isMissing = false,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-            ).content
+            val result = api.cards(session, "/Shows/$seriesId/Seasons", CARD_QUERY + ("isMissing" to false))
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.showApi.getEpisodes(
-                seriesId = UUID.fromString(seriesId),
-                userId = session.userUuid,
-                seasonId = UUID.fromString(seasonId),
-                fields = listOf(ItemFields.OVERVIEW),
-                isMissing = false,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-            ).content
+            val result = api.cards(
+                session,
+                "/Shows/$seriesId/Episodes",
+                CARD_QUERY + mapOf("seasonId" to seasonId, "fields" to listOf(ItemFields.OVERVIEW), "isMissing" to false),
+            )
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val current = UUID.fromString(episodeId)
             // 从这一集开始列出整部剧的单集，第二项就是下一集
-            val result = api.showApi.getEpisodes(
-                seriesId = UUID.fromString(seriesId),
-                userId = session.userUuid,
-                startItemId = current,
-                isMissing = false,
-                limit = 2,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-            ).content
+            val result = api.cards(
+                session,
+                "/Shows/$seriesId/Episodes",
+                CARD_QUERY + mapOf("startItemId" to episodeId, "isMissing" to false, "limit" to 2),
+            )
+            val current = UUID.fromString(episodeId)
             val next = result.items.dropWhile { it.id != current }.getOrNull(1)
             ServerResult.Success(next?.toMediaItem(session.server.baseUrl))
         }
 
     override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val current = UUID.fromString(episodeId)
             // 服务器只能从某一集往后列，往前找要列出整部剧的单集：只要 id，不带图片和观看状态，再单独取前一集
-            val all = api.showApi.getEpisodes(
-                seriesId = UUID.fromString(seriesId),
-                userId = session.userUuid,
-                isMissing = false,
-                enableImages = false,
-                enableUserData = false,
-            ).content
-            val previousId = itemBefore(all.items.map { it.id }, current)
+            val all = api.cards(
+                session,
+                "/Shows/$seriesId/Episodes",
+                mapOf("isMissing" to false, "enableImages" to false, "enableUserData" to false),
+            )
+            val previousId = itemBefore(all.items.map { it.id }, UUID.fromString(episodeId))
                 ?: return@call ServerResult.Success(null)
-            val result = api.libraryApi.getItems(
-                userId = session.userUuid,
-                ids = listOf(previousId),
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(session, "/Items", ITEMS_CARD_QUERY + mapOf("ids" to listOf(previousId), "enableTotalRecordCount" to false))
             ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
         }
 
@@ -488,32 +403,32 @@ internal class JellyfinLibraryService @Inject constructor(
         call(session) { api ->
             // Jellyfin 的“接下来”只按看完的集往后推：一集都没看完时总是第一集，
             // 哪怕刚看了一半第 2 季第 11 集。所以先看最近一次看的是哪一集，没看完就接着看它
-            val lastPlayed = api.libraryApi.getItems(
-                userId = session.userUuid,
-                parentId = UUID.fromString(seriesId),
-                recursive = true,
-                includeItemTypes = listOf(BaseItemKind.EPISODE),
-                sortBy = listOf(ItemSortBy.DATE_PLAYED),
-                sortOrder = listOf(SortOrder.DESCENDING),
-                limit = 1,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-            ).content.items.firstOrNull()?.toMediaItem(session.server.baseUrl)
+            val lastPlayed = api.cards(
+                session,
+                "/Items",
+                ITEMS_CARD_QUERY + mapOf(
+                    "parentId" to seriesId,
+                    "recursive" to true,
+                    "includeItemTypes" to listOf(BaseItemKind.EPISODE),
+                    "sortBy" to listOf(ItemSortBy.DATE_PLAYED),
+                    "sortOrder" to listOf(SortOrder.DESCENDING),
+                    "limit" to 1,
+                    "enableTotalRecordCount" to false,
+                ),
+            ).items.firstOrNull()?.toMediaItem(session.server.baseUrl)
             if (lastPlayed?.resumePositionMillis != null) return@call ServerResult.Success(lastPlayed)
 
-            val result = api.showApi.getNextUp(
-                userId = session.userUuid,
-                seriesId = UUID.fromString(seriesId),
-                limit = 1,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-                enableResumable = true,
-                enableRewatching = false,
-            ).content
+            val result = api.cards(
+                session,
+                "/Shows/NextUp",
+                CARD_QUERY + mapOf(
+                    "seriesId" to seriesId,
+                    "limit" to 1,
+                    "enableTotalRecordCount" to false,
+                    "enableResumable" to true,
+                    "enableRewatching" to false,
+                ),
+            )
             ServerResult.Success(result.items.firstOrNull()?.toMediaItem(session.server.baseUrl))
         }
 
@@ -531,30 +446,26 @@ internal class JellyfinLibraryService @Inject constructor(
             SearchCategory.COLLECTIONS -> listOf(BaseItemKind.BOX_SET)
         }
         // 不指定排序：带搜索词时服务器按匹配程度排，完全匹配的在前
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            searchTerm = query,
-            includeItemTypes = itemTypes,
-            recursive = true,
-            limit = limit,
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            ITEMS_CARD_QUERY + mapOf(
+                "searchTerm" to query,
+                "includeItemTypes" to itemTypes,
+                "recursive" to true,
+                "limit" to limit,
+                "enableTotalRecordCount" to false,
+            ),
+        )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) { api ->
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            includeItemTypes = SEARCH_NAME_TYPES,
-            recursive = true,
-            sortBy = listOf(ItemSortBy.SORT_NAME),
-            enableImages = false,
-            enableUserData = false,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            NAMES_QUERY + mapOf("includeItemTypes" to SEARCH_NAME_TYPES, "recursive" to true, "sortBy" to listOf(ItemSortBy.SORT_NAME)),
+        )
         ServerResult.Success(
             result.items.mapNotNull { item ->
                 item.type.toSearchCategory()?.let { SearchName(item.id.toString(), item.name.orEmpty(), it) }
@@ -565,14 +476,7 @@ internal class JellyfinLibraryService @Inject constructor(
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         if (ids.isEmpty()) return ServerResult.Success(emptyList())
         return call(session) { api ->
-            val result = api.libraryApi.getItems(
-                userId = session.userUuid,
-                ids = ids.map(UUID::fromString),
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(session, "/Items", ITEMS_CARD_QUERY + mapOf("ids" to ids, "enableTotalRecordCount" to false))
             val byId = result.items.associateBy { it.id.toString() }
             ServerResult.Success(ids.distinct().mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
         }
@@ -586,68 +490,63 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun personItems(session: Session, personId: String, limit: Int): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.libraryApi.getItems(
-                userId = session.userUuid,
-                personIds = listOf(UUID.fromString(personId)),
-                recursive = true,
-                includeItemTypes = PERSON_ITEM_TYPES,
-                // 年份相同时按首播日期从新到旧，再按名称
-                sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
-                sortOrder = listOf(SortOrder.DESCENDING, SortOrder.DESCENDING, SortOrder.ASCENDING),
-                limit = limit,
-                enableUserData = true,
-                enableImageTypes = CARD_IMAGE_TYPES,
-                imageTypeLimit = 1,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(
+                session,
+                "/Items",
+                ITEMS_CARD_QUERY + mapOf(
+                    "personIds" to listOf(personId),
+                    "recursive" to true,
+                    "includeItemTypes" to PERSON_ITEM_TYPES,
+                    // 年份相同时按首播日期从新到旧，再按名称
+                    "sortBy" to listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+                    "sortOrder" to listOf(SortOrder.DESCENDING, SortOrder.DESCENDING, SortOrder.ASCENDING),
+                    "limit" to limit,
+                    "enableTotalRecordCount" to false,
+                ),
+            )
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun collections(session: Session): ServerResult<List<MediaItem>> = call(session) { api ->
-        val result = api.libraryApi.getItems(
-            userId = session.userUuid,
-            recursive = true,
-            includeItemTypes = listOf(BaseItemKind.BOX_SET),
-            sortBy = listOf(ItemSortBy.SORT_NAME),
-            sortOrder = listOf(SortOrder.ASCENDING),
-            enableUserData = true,
-            enableImageTypes = CARD_IMAGE_TYPES,
-            imageTypeLimit = 1,
-            enableTotalRecordCount = false,
-        ).content
+        val result = api.cards(
+            session,
+            "/Items",
+            ITEMS_CARD_QUERY + mapOf(
+                "recursive" to true,
+                "includeItemTypes" to listOf(BaseItemKind.BOX_SET),
+                "sortBy" to listOf(ItemSortBy.SORT_NAME),
+                "sortOrder" to listOf(SortOrder.ASCENDING),
+                "enableTotalRecordCount" to false,
+            ),
+        )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
     override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.libraryApi.getItems(
-                userId = session.userUuid,
-                parentId = UUID.fromString(collectionId),
-                sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
-                sortOrder = listOf(SortOrder.ASCENDING, SortOrder.ASCENDING, SortOrder.ASCENDING),
-                enableImages = false,
-                enableUserData = false,
-                enableTotalRecordCount = false,
-            ).content
+            val result = api.cards(
+                session,
+                "/Items",
+                NAMES_QUERY + mapOf(
+                    "parentId" to collectionId,
+                    "sortBy" to listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.PREMIERE_DATE, ItemSortBy.SORT_NAME),
+                    "sortOrder" to listOf(SortOrder.ASCENDING, SortOrder.ASCENDING, SortOrder.ASCENDING),
+                ),
+            )
             ServerResult.Success(result.items.map { it.id.toString() })
         }
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.libraryApi.getSimilarItems(
-                itemId = UUID.fromString(itemId),
-                userId = session.userUuid,
-                limit = limit,
-            ).content
+            val result = api.cards(session, "/Items/$itemId/Similar", mapOf("limit" to limit))
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val id = UUID.fromString(itemId)
             val (trailers, features) = coroutineScope {
-                val trailers = async { api.libraryApi.getLocalTrailers(itemId = id, userId = session.userUuid).content }
-                val features = async { api.libraryApi.getSpecialFeatures(itemId = id, userId = session.userUuid).content }
+                val trailers = async { api.cardList(session, "/Items/$itemId/LocalTrailers") }
+                val features = async { api.cardList(session, "/Items/$itemId/SpecialFeatures") }
                 trailers.await() to features.await()
             }
             ServerResult.Success((trailers + features).toMediaItems(session.server.baseUrl))
@@ -675,8 +574,18 @@ internal class JellyfinLibraryService @Inject constructor(
     private companion object {
         const val TAG = "JellyfinLibraryService"
 
-        /** 卡片用得到的图片类型，其他类型的图片标签不用下载。 */
-        val CARD_IMAGE_TYPES = listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP)
+        /** 卡片的列表都带上：要观看记录，图片只要卡片用得到的几种，各一张。 */
+        val CARD_QUERY = mapOf(
+            "enableUserData" to true,
+            "enableImageTypes" to listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP),
+            "imageTypeLimit" to 1,
+        )
+
+        /** 同上，给 /Items 这几个接口用。 */
+        val ITEMS_CARD_QUERY = CARD_QUERY + ("enableImages" to true)
+
+        /** 只要名称或者 ID，不要图片和观看记录。 */
+        val NAMES_QUERY = mapOf("enableImages" to false, "enableUserData" to false, "enableTotalRecordCount" to false)
 
         /** 屏保轮流显示的类型。 */
         val BACKDROP_TYPES = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)

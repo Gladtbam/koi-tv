@@ -139,9 +139,9 @@ class SearchViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            playbackEvents.userDataChanged.collect {
+            playbackEvents.refreshOnChange(_uiState) {
                 refreshJob?.cancel()
-                refreshJob = launch { refresh() }
+                refreshJob = viewModelScope.launch { refresh() }
             }
         }
     }

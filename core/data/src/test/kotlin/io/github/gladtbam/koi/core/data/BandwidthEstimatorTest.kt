@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import java.io.IOException
 import java.time.Instant
 import kotlin.math.abs
@@ -84,6 +85,7 @@ class BandwidthEstimatorTest {
         override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> = error("没用到")
         override suspend fun uploadDiagnostics(session: Session, report: String): ServerResult<String> = error("没用到")
         override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> = error("没用到")
+        override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> = error("没用到")
         override suspend fun trickplayTile(session: Session, itemId: String, mediaSourceId: String, width: Int, index: Int) =
             error("没用到")
         override suspend fun searchRemoteSubtitles(

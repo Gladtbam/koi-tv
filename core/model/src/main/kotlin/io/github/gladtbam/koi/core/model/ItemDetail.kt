@@ -73,8 +73,8 @@ data class MediaVersion(
     val defaultSubtitleIndex: Int?,
     /** 文件里的附件，MKV 常带着 ASS 字幕要用的字体。 */
     val attachments: List<MediaAttachment> = emptyList(),
-    /** 这个版本的拖动预览缩略图，每种宽度一份；服务器没生成时为空。 */
-    val trickplay: List<TrickplayInfo> = emptyList(),
+    /** 这个版本的拖动预览缩略图，每种宽度一份；服务器没生成时为空。null 表示要另外问 [PlaybackService.trickplay]。 */
+    val trickplay: List<TrickplayInfo>? = emptyList(),
 )
 
 /** 文件里的附件。[index] 是附件自己的序号，取附件时用。 */

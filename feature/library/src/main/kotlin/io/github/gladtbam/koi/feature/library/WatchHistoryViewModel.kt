@@ -59,7 +59,7 @@ class WatchHistoryViewModel @Inject constructor(
 
     init {
         load()
-        viewModelScope.launch { playbackEvents.userDataChanged.collect { refresh() } }
+        viewModelScope.launch { playbackEvents.refreshOnChange(_uiState) { refresh() } }
     }
 
     fun retry() = load()

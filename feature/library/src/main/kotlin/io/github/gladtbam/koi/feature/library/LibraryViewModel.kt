@@ -154,7 +154,7 @@ class LibraryViewModel @AssistedInject constructor(
         load()
         loadFilterOptions()
         viewModelScope.launch {
-            playbackEvents.userDataChanged.collect { refreshQuietly() }
+            playbackEvents.refreshOnChange(_uiState) { refreshQuietly() }
         }
     }
 
@@ -242,8 +242,9 @@ class LibraryViewModel @AssistedInject constructor(
     /** 从头读第一页；按名称排序时顺带读一遍全部名称，给字母跳转栏用。 */
     private fun load() {
         _uiState.update { it.copy(content = LibraryContent.Loading, jumpIndex = null, jumpFocus = null) }
-        loadNames()
         fetchWindow(0, PAGE_SIZE, focusItemId = null)
+        // 大的媒体库名称有几千个，先让第一屏出来
+        loadNames(after = loadJob)
     }
 
     /** 读服务器列表里从 [start] 开始的 [limit] 项，替换掉现在显示的内容。 */
@@ -376,12 +377,13 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     /** 按名称排序时读全部名称，建字母跳转栏；读不到就不显示跳转栏，不影响浏览。 */
-    private fun loadNames() {
+    private fun loadNames(after: Job? = null) {
         namesJob?.cancel()
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
         if (sort != BrowseSort.NAME) return
         namesJob = viewModelScope.launch {
+            after?.join()
             val session = sessionRepository.activeSession.first() ?: return@launch
             val result = libraryService.browseNames(session, parentId, kind, sort, filter.withFacet())
             if (result !is ServerResult.Success) return@launch

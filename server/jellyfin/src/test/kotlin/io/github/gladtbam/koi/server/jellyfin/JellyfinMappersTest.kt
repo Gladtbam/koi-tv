@@ -57,7 +57,7 @@ class JellyfinMappersTest {
 
     @Test
     fun `单集用自己的截图作横版图，用剧集海报作竖版图`() {
-        val item = episode().toMediaItem(baseUrl)
+        val item = episode().toCard().toMediaItem(baseUrl)
 
         assertEquals(MediaType.EPISODE, item.type)
         assertEquals(1, item.seasonNumber)
@@ -76,7 +76,7 @@ class JellyfinMappersTest {
 
     @Test
     fun `单集没有截图时用剧集的缩略图`() {
-        val item = episode(imageTags = null).toMediaItem(baseUrl)
+        val item = episode(imageTags = null).toCard().toMediaItem(baseUrl)
         assertEquals("http://192.168.1.10:8096/Items/$seriesId/Images/Thumb?tag=series-thumb&quality=90", item.thumb?.url)
         assertNull(item.thumb?.blurHash)
     }
@@ -89,7 +89,7 @@ class JellyfinMappersTest {
             name = "某部电影",
             productionYear = 2024,
             backdropImageTags = listOf("bd0", "bd1"),
-        ).toMediaItem(baseUrl)
+        ).toCard().toMediaItem(baseUrl)
 
         assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Backdrop/0?tag=bd0&quality=90", movie.thumb?.url)
         assertNull(movie.poster)
@@ -99,7 +99,7 @@ class JellyfinMappersTest {
     @Test
     fun `电影和剧集带标志图，单集不带`() {
         fun item(type: BaseItemKind) =
-            BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toMediaItem(baseUrl)
+            BaseItemDto(id = episodeId, type = type, name = "某部作品", imageTags = mapOf(ImageType.LOGO to "l")).toCard().toMediaItem(baseUrl)
 
         assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.MOVIE).logo?.url)
         assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Logo?tag=l&quality=90", item(BaseItemKind.SERIES).logo?.url)
@@ -108,10 +108,10 @@ class JellyfinMappersTest {
 
     @Test
     fun `看了一半时给出进度，没开始看时进度为空`() {
-        val watching = episode(userData = userData(percentage = 42.5, position = 1_000)).toMediaItem(baseUrl)
+        val watching = episode(userData = userData(percentage = 42.5, position = 1_000)).toCard().toMediaItem(baseUrl)
         assertEquals(0.425f, watching.progress!!, 0.0001f)
 
-        val notStarted = episode(userData = userData(percentage = 0.0, position = 0)).toMediaItem(baseUrl)
+        val notStarted = episode(userData = userData(percentage = 0.0, position = 0)).toCard().toMediaItem(baseUrl)
         assertNull(notStarted.progress)
         assertFalse(notStarted.played)
     }
@@ -122,10 +122,10 @@ class JellyfinMappersTest {
             id = seriesId,
             type = BaseItemKind.SERIES,
             userData = userData(unplayed = 5),
-        ).toMediaItem(baseUrl)
+        ).toCard().toMediaItem(baseUrl)
         assertEquals(5, series.unplayedCount)
 
-        val ep = episode(userData = userData(unplayed = 5, played = true)).toMediaItem(baseUrl)
+        val ep = episode(userData = userData(unplayed = 5, played = true)).toCard().toMediaItem(baseUrl)
         assertNull(ep.unplayedCount)
         assertTrue(ep.played)
     }

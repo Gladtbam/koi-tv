@@ -34,6 +34,7 @@ class CollectionIndexTest {
         var collections: ServerResult<List<MediaItem>> = ServerResult.Success(emptyList())
         val contents = mutableMapOf<String, ServerResult<List<String>>>()
         var gate: CompletableDeferred<Unit>? = null
+        var contentGate: CompletableDeferred<Unit>? = null
         val items = mutableMapOf<String, MediaItem>()
 
         override suspend fun collections(session: Session): ServerResult<List<MediaItem>> {
@@ -44,6 +45,7 @@ class CollectionIndexTest {
 
         override suspend fun collectionItemIds(session: Session, collectionId: String): ServerResult<List<String>> {
             contentCalls += collectionId
+            contentGate?.await()
             return contents[collectionId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
         }
 
@@ -90,6 +92,20 @@ class CollectionIndexTest {
         // 只在大合集里
         assertEquals(ServerResult.Success(service.items["m2"]), index.nextMovie(koi, "m4"))
         assertEquals(ServerResult.Success(null), index.nextMovie(koi, "m9"))
+    }
+
+    @Test
+    fun `建索引时不占满对服务器的请求`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        service.collections = ServerResult.Success(List(10) { MediaItem(id = "c$it", type = MediaType.FOLDER, name = "合集 $it") })
+        service.contentGate = CompletableDeferred()
+        val result = async { index.collectionsContaining(koi, "m1") }
+        runCurrent()
+
+        assertEquals(CollectionIndex.CONCURRENCY, service.contentCalls.size)
+        service.contentGate?.complete(Unit)
+        result.await()
+        assertEquals(10, service.contentCalls.size)
     }
 
     @Test

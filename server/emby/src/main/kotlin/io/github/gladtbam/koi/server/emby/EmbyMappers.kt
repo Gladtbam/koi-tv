@@ -105,8 +105,7 @@ internal fun BaseItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
     return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = !isVirtual)
 }
 
-/** [thumbnails] 是服务器生成的拖动预览缩略图，没有时为 null。 */
-internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo? = null): ItemDetail = ItemDetail(
+internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     item = toMediaItem(baseUrl),
     originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != name },
     overview = overview?.takeIf { it.isNotBlank() },
@@ -119,7 +118,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, thumbnails: TrickplayInfo
     endYear = calendarDate(endDate)?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropImage(baseUrl),
-    versions = mediaSources.orEmpty().map { it.toMediaVersion(listOfNotNull(thumbnails)) },
+    versions = mediaSources.orEmpty().map { it.toMediaVersion() },
     chapters = markerChapters.toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
     // 片头片尾也标在这些章节里，播放时不用为了它们再读一次条目
@@ -267,7 +266,7 @@ internal fun ThumbnailSetDto.toTrickplayInfo(width: Int): TrickplayInfo? {
 
 private const val DEFAULT_ASPECT_RATIO = 16.0 / 9
 
-internal fun MediaSourceDto.toMediaVersion(trickplay: List<TrickplayInfo> = emptyList()): MediaVersion {
+internal fun MediaSourceDto.toMediaVersion(): MediaVersion {
     val streams = mediaStreams.orEmpty()
     val subtitles = streams.filter { it.type == STREAM_SUBTITLE }
     return MediaVersion(
@@ -290,7 +289,8 @@ internal fun MediaSourceDto.toMediaVersion(trickplay: List<TrickplayInfo> = empt
         attachments = streams.filter { it.type == STREAM_ATTACHMENT }.map {
             MediaAttachment(index = it.index, fileName = it.path ?: it.title, mimeType = it.mimeType)
         },
-        trickplay = trickplay,
+        // 条目里不带拖动预览缩略图的信息，播放时再问
+        trickplay = null,
     )
 }
 

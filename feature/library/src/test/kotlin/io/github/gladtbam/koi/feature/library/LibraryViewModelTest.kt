@@ -51,6 +51,7 @@ class LibraryViewModelTest {
 
     private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
         LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, posterSize)
+            .also { showing(it.uiState) }
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
 

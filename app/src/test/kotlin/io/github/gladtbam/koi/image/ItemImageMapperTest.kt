@@ -17,4 +17,9 @@ class ItemImageMapperTest {
     fun `没有查询参数时新开查询串`() {
         assertEquals("http://nas:8096/a.jpg?maxWidth=320", sizedImageUrl("http://nas:8096/a.jpg", 320))
     }
+
+    @Test
+    fun `差几个像素的宽度要同一张图，不会比显示的窄`() {
+        assertEquals(listOf(256, 256, 288, 288), listOf(240, 256, 261, 262).map(::steppedWidth))
+    }
 }

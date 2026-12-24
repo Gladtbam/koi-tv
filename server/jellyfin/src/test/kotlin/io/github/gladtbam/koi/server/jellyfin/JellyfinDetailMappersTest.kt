@@ -171,7 +171,7 @@ class JellyfinDetailMappersTest {
     @Test
     fun `季的季号来自它自己的序号`() {
         val season = BaseItemDto(id = seasonId, type = BaseItemKind.SEASON, name = "第 2 季", indexNumber = 2)
-            .toMediaItem(baseUrl)
+            .toCard().toMediaItem(baseUrl)
         assertEquals(2, season.seasonNumber)
         assertNull(season.episodeNumber)
     }

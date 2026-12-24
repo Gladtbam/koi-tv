@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerTranscodeReasons
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
@@ -203,6 +204,17 @@ internal class EmbyPlaybackService @Inject constructor(
             ServerResult.Success(markerSegments(item.markerChapters, item.runTimeTicks))
         }
 
+    override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
+        callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
+            val body = http.get(
+                session.server.baseUrl,
+                "/Items/${encode(itemId)}/ThumbnailSet",
+                session.accessToken,
+                mapOf("Width" to THUMBNAIL_WIDTH),
+            )
+            ServerResult.Success(listOfNotNull(EmbyJson.decodeFromString<ThumbnailSetDto>(body).toTrickplayInfo(THUMBNAIL_WIDTH)))
+        }
+
     /**
      * 缩略图在一个 BIF 文件里，第一次要时整个下载下来，之后都从里面取。
      * 每张“拼图”只有一张缩略图（见 [toTrickplayInfo]），所以 [index] 就是缩略图的序号。
@@ -235,6 +247,9 @@ internal class EmbyPlaybackService @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyPlaybackService"
+
+        /** 拖动预览用的缩略图宽度，像素。 */
+        const val THUMBNAIL_WIDTH = 320
     }
 }
 

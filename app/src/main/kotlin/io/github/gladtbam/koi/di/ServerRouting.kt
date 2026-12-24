@@ -40,6 +40,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SyncPlayService
 import io.github.gladtbam.koi.core.model.TranscodeRequest
+import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.time.Instant
@@ -283,6 +284,9 @@ internal class RoutingPlaybackService @Inject constructor(
 
     override suspend fun mediaSegments(session: Session, itemId: String): ServerResult<List<MediaSegment>> =
         of(session).mediaSegments(session, itemId)
+
+    override suspend fun trickplay(session: Session, itemId: String): ServerResult<List<TrickplayInfo>> =
+        of(session).trickplay(session, itemId)
 
     override suspend fun trickplayTile(
         session: Session,

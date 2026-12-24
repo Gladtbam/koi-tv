@@ -105,7 +105,9 @@ class CollectionIndex internal constructor(
     internal companion object {
         const val CACHE_MS = 30 * 60 * 1000L
         const val PARTIAL_CACHE_MS = 2 * 60 * 1000L
-        const val CONCURRENCY = 6
+
+        /** 网络库对同一台服务器同时最多发 5 个请求，留两个给正在用的页面，不然按下播放也要排在后面。 */
+        const val CONCURRENCY = 3
 
         /** 合集里也可能放着剧集，往后看这么多个来找下一部电影。 */
         const val MAX_LOOKAHEAD = 20
