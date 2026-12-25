@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.CollectionContents
+import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -43,7 +46,22 @@ class CollectionIndex internal constructor(
     private var missedBefore = emptySet<String>()
 
     /** [complete] 为 false 时有的合集这次没读到。 */
-    private class Index(val byItem: Map<String, List<CollectionContents>>, val complete: Boolean)
+    private class Index(val collectionIds: Set<String>, val byItem: Map<String, List<CollectionContents>>, val complete: Boolean)
+
+    /**
+     * 媒体库里的内容变了：动到合集时丢掉索引，下次要用时重建。重建要把合集各读一遍，扫描时又隔一阵就变一次，
+     * 所以别的变化（剧多了一集）不丢。合集里的条目变了时，服务器说这个合集也变了。
+     *
+     * 新加的里面有没有合集，只能从变化在哪个媒体库里看；[libraries] 是现在知道的媒体库，看不出来时当作有。
+     */
+    suspend fun onLibraryChanged(session: Session, change: ServerChange.LibraryChanged, libraries: List<MediaLibrary>) {
+        val typeOf = libraries.associate { it.id to it.type }
+        val elsewhere = change.libraryIds.isNotEmpty() &&
+            change.libraryIds.all { id -> typeOf[id].let { it != null && it != LibraryType.COLLECTIONS } }
+        builds.drop(session) { index ->
+            (change.added && !elsewhere) || index?.collectionIds.orEmpty().any { it in change.changedIds }
+        }
+    }
 
     /** 包含 [itemId] 的合集，按合集名称排序；不在任何合集里时为空。 */
     suspend fun collectionsContaining(session: Session, itemId: String): ServerResult<List<CollectionContents>> =
@@ -99,7 +117,7 @@ class CollectionIndex internal constructor(
         }
         val complete = missedBefore.containsAll(missed)
         missedBefore = missed
-        return ServerResult.Success(Index(byItem, complete))
+        return ServerResult.Success(Index(collections.mapTo(HashSet()) { it.id }, byItem, complete))
     }
 
     internal companion object {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -40,9 +42,11 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import java.time.LocalDate
 
 /**
@@ -116,9 +120,22 @@ private fun DayList(
     // 滚动位置跟着页面保存，从详情页返回时上次那一行还在屏幕上，焦点能直接放回去
     val listState = rememberLazyListState()
     RestoreFocusEffect(focusMemory, state.today)
+    val keys = remember(state.days) { state.days.flatMap { it.episodes }.map { it.key } }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    var focusedKey by remember { mutableStateOf<String?>(null) }
+    KeepFocusedInPlace(listState, keys = remember(state.days) { state.days.flatMap { day -> listOf(dayKey(day.date)) + day.episodes.map { it.key } } }) {
+        focusedKey
+    }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            // 在后台刷新后焦点所在的那一集不在了（改了播出日期，或者有了文件换了 ID）：放到顶上它位置的那一集
+            .refocusWhenGone(
+                memory = focusMemory,
+                replacement = { gone -> if (gone in keys) null else keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex)) },
+            )
+            .returnFocusOnEnter(focusMemory),
         contentPadding = PaddingValues(
             start = KoiDimens.SafeAreaHorizontal - RowInset,
             end = KoiDimens.SafeAreaHorizontal - RowInset,
@@ -126,14 +143,20 @@ private fun DayList(
         ),
     ) {
         state.days.forEachIndexed { dayIndex, day ->
-            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today)) }
+            item(key = dayKey(day.date)) { DateHeader(dayText(day.date, state.today)) }
             itemsIndexed(day.episodes, key = { _, episode -> episode.key }) { index, episode ->
                 EpisodeRow(
                     episode = episode,
                     onClick = { episode.targetId?.let(onOpenItem) },
                     modifier = Modifier
                         .restorableFocus(focusMemory, episode.key, isDefault = dayIndex == 0 && index == 0)
-                        .onFocusChanged { if (it.isFocused) onBackdrop(episode.item.backdrop) },
+                        .onFocusChanged {
+                            if (it.isFocused) {
+                                focusedKey = episode.key
+                                focusedIndex = keys.indexOf(episode.key)
+                                onBackdrop(episode.item.backdrop)
+                            }
+                        },
                 )
             }
         }

@@ -54,11 +54,13 @@ class UserDataActions @Inject constructor(
     ) {
         scope.launch {
             val session = sessions.activeSession.first() ?: return@launch
-            val error = (block(session) as? ServerResult.Failure)?.error
-            if (error != null) onFailed(error)
-            when {
-                error == ServerError.SESSION_EXPIRED -> sessions.expire(session.key)
-                error == null || changedOnFailure -> events.onUserDataChanged(itemId)
+            events.whileChanging {
+                val error = (block(session) as? ServerResult.Failure)?.error
+                if (error != null) onFailed(error)
+                when {
+                    error == ServerError.SESSION_EXPIRED -> sessions.expire(session.key)
+                    error == null || changedOnFailure -> events.onUserDataChanged(itemId)
+                }
             }
         }
     }

@@ -33,9 +33,10 @@ internal class SharedServerRequests<T>(
     private val mutex = Mutex()
     private val requests = LinkedHashMap<String, Request<T>>()
 
-    suspend fun get(session: Session, load: suspend () -> ServerResult<T>): ServerResult<T> {
+    /** [anyAge] 为 true 时，以前读到的过期了也接着用。 */
+    suspend fun get(session: Session, anyAge: Boolean = false, load: suspend () -> ServerResult<T>): ServerResult<T> {
         val request = mutex.withLock {
-            requests[session.key]?.takeIf { it.token == session.accessToken && it.usable() }
+            requests[session.key]?.takeIf { it.token == session.accessToken && it.usable(anyAge) }
                 ?: start(session.accessToken, load).also {
                     requests.remove(session.key)
                     requests[session.key] = it
@@ -45,13 +46,26 @@ internal class SharedServerRequests<T>(
         return request.result.await()
     }
 
-    /** 还在请求，或者成功了还没过期。被取消、失败的都不用。 */
+    /**
+     * 丢掉 [session] 的结果，下次要时重新请求；正在等的那几方照样拿到现在这次的。
+     * [unwanted] 按读到的内容决定丢不丢，还在读时参数是 null。返回读到过的内容，不管有没有丢掉。
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun Request<T>.usable(): Boolean = when {
+    suspend fun drop(session: Session, unwanted: (T?) -> Boolean = { true }): T? = mutex.withLock {
+        val request = requests[session.key] ?: return null
+        val loaded = request.result.takeIf { it.isCompleted && !it.isCancelled }?.getCompleted()
+        val value = (loaded as? ServerResult.Success)?.value
+        if (unwanted(value)) requests.remove(session.key)
+        value
+    }
+
+    /** 还在请求，或者成功了还没过期（[anyAge] 时不管过没过期）。被取消、失败的都不用。 */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun Request<T>.usable(anyAge: Boolean): Boolean = when {
         result.isActive -> true
         result.isCancelled -> false
         else -> when (val loaded = result.getCompleted()) {
-            is ServerResult.Success -> now() - finishedAtMillis < cacheMs(loaded.value)
+            is ServerResult.Success -> anyAge || now() - finishedAtMillis < cacheMs(loaded.value)
             is ServerResult.Failure -> false
         }
     }

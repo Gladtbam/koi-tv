@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +49,9 @@ class NavigationViewModelTest {
     /** 账号选好了没有、服务器的地址核对过没有。 */
     private val gateState = MutableStateFlow<AccountGateState>(AccountGateState.Entered(koi.key))
 
+    private val playbackEvents = PlaybackEvents()
+    private val mediaLibraries by lazy { MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)) }
+
     private fun viewModel(): NavigationViewModel {
         val sessions = object : SessionRepository by unused() {
             override val activeSession = active
@@ -60,9 +65,10 @@ class NavigationViewModelTest {
         }
         return NavigationViewModel(
             sessions,
-            MediaLibraries(serviceWithGate(), CoroutineScope(Dispatchers.Unconfined)),
+            mediaLibraries,
             homeLayouts,
             ReadySession(sessions, gate, addresses),
+            playbackEvents,
         )
     }
 
@@ -115,6 +121,22 @@ class NavigationViewModelTest {
         viewModel.reloadIfFailed()
         assertEquals(listOf(movies), viewModel.libraries.value)
         assertEquals(2, calls)
+    }
+
+    @Test
+    fun `服务器上多了媒体库时跟着更新，没读到就留着原来的`() = runTest {
+        val viewModel = viewModel()
+        answer = ServerResult.Failure(ServerError.UNREACHABLE)
+        mediaLibraries.drop(koi)
+        playbackEvents.onServerChanged()
+        assertEquals(listOf(movies), viewModel.libraries.value)
+
+        answer = ServerResult.Success(listOf(movies, shows))
+        playbackEvents.onServerChanged()
+        assertEquals(listOf(movies, shows), viewModel.libraries.value)
+        // 自己看完了什么时用缓存
+        playbackEvents.onUserDataChanged("e1")
+        assertEquals(3, calls)
     }
 
     @Test

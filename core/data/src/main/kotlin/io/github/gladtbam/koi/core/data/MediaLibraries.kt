@@ -30,6 +30,9 @@ class MediaLibraries internal constructor(
     suspend fun get(session: Session): ServerResult<List<MediaLibrary>> =
         requests.get(session) { libraryService.libraries(session) }
 
+    /** 服务器上的内容变了，可能多了、少了媒体库或者改了名：下次重新读。返回原来读到的，没有时为 null。 */
+    suspend fun drop(session: Session): List<MediaLibrary>? = requests.drop(session)
+
     internal companion object {
         const val CACHE_MS = 5 * 60 * 1000L
     }

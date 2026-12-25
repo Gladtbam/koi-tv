@@ -73,6 +73,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -519,6 +520,11 @@ private fun ItemGrid(
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.maxSpan }.collect { if (it > 0) currentActions.onColumns(it) }
     }
+
+    val keys = remember(content.items, content.showsEarlierRow) {
+        listOfNotNull(EARLIER_KEY.takeIf { content.showsEarlierRow }) + content.items.map { it.id }
+    }
+    KeepFocusedInPlace(gridState, keys) { focusedItemId }
 
     LazyVerticalGrid(
         // 按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白

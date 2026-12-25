@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.library
 
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
@@ -7,6 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.showing
 import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -20,6 +22,7 @@ class UpcomingViewModelTest {
     val mainDispatcher = MainDispatcherRule()
 
     private val today = LocalDate.of(2026, 12, 22)
+    private val events = PlaybackEvents()
 
     private fun episode(id: String, date: LocalDate, series: String = "某部剧", number: Int = 1) = UpcomingEpisode(
         item = MediaItem(id, MediaType.EPISODE, "TBA", seriesName = series, seasonNumber = 1, episodeNumber = number),
@@ -72,11 +75,28 @@ class UpcomingViewModelTest {
     fun `读取失败后可以重试`() = runTest {
         val service = FakeMediaLibraryService()
         service.upcoming = ServerResult.Failure(ServerError.UNREACHABLE)
-        val viewModel = UpcomingViewModel("lib-1", FakeSessionRepository(), service)
+        val viewModel = UpcomingViewModel("lib-1", FakeSessionRepository(), service, events)
         assertEquals(UpcomingUiState.Error(ServerError.UNREACHABLE), viewModel.uiState.value)
 
         service.upcoming = ServerResult.Success(listOf(episode("a", LocalDate.now())))
         viewModel.retry()
         assertTrue((viewModel.uiState.value as UpcomingUiState.Loaded).days.isNotEmpty())
+    }
+
+    @Test
+    fun `媒体库里有变化时在后台重新读，没读到就留着原来的`() = runTest {
+        val service = FakeMediaLibraryService()
+        service.upcoming = ServerResult.Success(listOf(episode("a", LocalDate.now())))
+        val viewModel = UpcomingViewModel("lib-1", FakeSessionRepository(), service, events)
+        showing(viewModel.uiState)
+        fun ids() = (viewModel.uiState.value as UpcomingUiState.Loaded).days.flatMap { it.episodes }.map { it.item.id }
+
+        service.upcoming = ServerResult.Failure(ServerError.UNREACHABLE)
+        events.onServerChanged()
+        assertEquals(listOf("a"), ids())
+
+        service.upcoming = ServerResult.Success(listOf(episode("b", LocalDate.now())))
+        events.onServerChanged()
+        assertEquals(listOf("b"), ids())
     }
 }

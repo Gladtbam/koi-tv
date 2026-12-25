@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -15,10 +16,11 @@ class PlaybackEventsTest {
 
     private val events = PlaybackEvents()
     private val state = MutableStateFlow(0)
-    private var refreshed = 0
+    private val causes = mutableListOf<RefreshCause>()
+    private val refreshed get() = causes.size
 
     private fun TestScope.page() {
-        backgroundScope.launch { events.refreshOnChange(state) { refreshed++ } }
+        backgroundScope.launch { events.refreshOnChange(state) { causes += it } }
         runCurrent()
     }
 
@@ -56,5 +58,46 @@ class PlaybackEventsTest {
         backgroundScope.launch { state.collect {} }
         runCurrent()
         assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun `服务器上的内容变了时，盖在下面的页面一直等到显示出来，变了几次也只刷新一次`() = runTest {
+        page()
+        events.onServerChanged()
+        advanceTimeBy(PlaybackEvents.HIDDEN_DELAY_MS * 10)
+        events.onServerChanged()
+        advanceTimeBy(PlaybackEvents.HIDDEN_DELAY_MS * 10)
+        assertEquals(0, refreshed)
+
+        backgroundScope.launch { state.collect {} }
+        runCurrent()
+        assertEquals(listOf(RefreshCause.SERVER_CHANGE), causes)
+    }
+
+    @Test
+    fun `自己改的条目和服务器上的变化分开通知`() = runTest {
+        val items = mutableListOf<String>()
+        backgroundScope.launch { events.userDataChanged.collect { items += it } }
+        runCurrent()
+        events.onServerChanged()
+        events.onUserDataChanged("e1")
+        runCurrent()
+        assertEquals(listOf("e1"), items)
+    }
+
+    @Test
+    fun `自己的改动没存完时算正在改，出错了也会结束`() = runTest {
+        val changing = mutableListOf<Boolean>()
+        backgroundScope.launch { events.changing.collect { changing += it } }
+        runCurrent()
+        val saved = CompletableDeferred<Unit>()
+        val save = launch { runCatching { events.whileChanging { saved.await() } } }
+        runCurrent()
+        assertEquals(listOf(false, true), changing)
+
+        saved.completeExceptionally(IllegalStateException())
+        save.join()
+        runCurrent()
+        assertEquals(listOf(false, true, false), changing)
     }
 }

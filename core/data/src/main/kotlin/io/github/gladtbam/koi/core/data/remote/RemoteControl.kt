@@ -4,6 +4,8 @@ import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
@@ -25,6 +29,8 @@ import kotlinx.coroutines.launch
  *
  * 有播放页时，所有指令都交给它（[playerCommands]）。没有播放页时，播放指令由应用打开播放页（[playRequests]），
  * 消息由应用弹出提示（[idleMessages]），暂停、跳转这些没有东西可控制，忽略。
+ *
+ * 同一条连接上还有服务器上的内容变了的通知（[serverChanges]），由 [ServerChanges] 处理。
  */
 @Singleton
 class RemoteControl @Inject constructor(
@@ -35,12 +41,19 @@ class RemoteControl @Inject constructor(
     private val toPlayer = MutableSharedFlow<RemoteCommand>(extraBufferCapacity = BUFFER)
     private val _playRequests = MutableSharedFlow<PlaybackRequest>(extraBufferCapacity = BUFFER)
     private val _idleMessages = MutableSharedFlow<RemoteCommand.DisplayMessage>(extraBufferCapacity = BUFFER)
+    private val _serverChanges = MutableSharedFlow<ServerChange>(extraBufferCapacity = BUFFER)
 
     /** 没有播放页时收到的播放指令，应用据此打开播放页。 */
     val playRequests: SharedFlow<PlaybackRequest> = _playRequests.asSharedFlow()
 
     /** 没有播放页时收到的消息，应用弹出提示。 */
     val idleMessages: SharedFlow<RemoteCommand.DisplayMessage> = _idleMessages.asSharedFlow()
+
+    /** 服务器上的内容变了的通知，原样转发。 */
+    val serverChanges: SharedFlow<ServerChange> = _serverChanges.asSharedFlow()
+
+    /** 有没有播放页。 */
+    val hasPlayer: Flow<Boolean> = attachedPlayers.map { it > 0 }.distinctUntilChanged()
 
     /** 播放页收集它来接收指令；收集期间算作有播放页。 */
     fun playerCommands(): Flow<RemoteCommand> = toPlayer
@@ -50,7 +63,14 @@ class RemoteControl @Inject constructor(
     /** 应用启动时调用。 */
     fun start(scope: CoroutineScope) {
         scope.launch {
-            readySession.whileVisible.collectLatest { session -> session?.let { service.commands(it).collect(::dispatch) } }
+            readySession.whileVisible.collectLatest { session -> session?.let { service.messages(it).collect(::receive) } }
+        }
+    }
+
+    private fun receive(message: ServerMessage) {
+        when (message) {
+            is RemoteCommand -> dispatch(message)
+            is ServerChange -> _serverChanges.tryEmit(message)
         }
     }
 

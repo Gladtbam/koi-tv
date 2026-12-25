@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -22,6 +24,7 @@ fun CardRow(
     title: String,
     modifier: Modifier = Modifier,
     startPadding: Dp = KoiDimens.SafeAreaHorizontal,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -32,6 +35,7 @@ fun CardRow(
         )
         FocusRestoringRow(
             contentPadding = PaddingValues(start = startPadding, end = KoiDimens.SafeAreaHorizontal, top = 8.dp, bottom = 8.dp),
+            state = state,
             content = content,
         )
     }

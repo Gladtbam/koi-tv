@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.ui.Backdrop
+import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
@@ -139,6 +140,10 @@ private fun HistoryList(
     RestoreFocusEffect(focusMemory, Unit, onNotRestored = { listFocus.tryRequestFocus() })
     val ids = remember(state.days) { state.days.flatMap { day -> day.items.map { it.item.id } } }
     var focusedIndex by remember { mutableIntStateOf(0) }
+    var focusedId by remember { mutableStateOf<String?>(null) }
+    KeepFocusedInPlace(listState, keys = remember(state.days) { state.days.flatMap { day -> listOf(dayKey(day.date)) + day.items.map { it.item.id } } }) {
+        focusedId
+    }
     LazyColumn(
         state = listState,
         // 从左侧导航回来时回到原来那一行
@@ -167,7 +172,7 @@ private fun HistoryList(
         ),
     ) {
         state.days.forEach { day ->
-            item(key = "day/${day.date}") { DateHeader(dayText(day.date, state.today), inset = 0.dp) }
+            item(key = dayKey(day.date)) { DateHeader(dayText(day.date, state.today), inset = 0.dp) }
             items(day.items, key = { it.item.id }) { watched ->
                 val id = watched.item.id
                 HistoryRow(
@@ -180,6 +185,7 @@ private fun HistoryList(
                             if (it.isFocused) {
                                 val index = ids.indexOf(id)
                                 focusedIndex = index
+                                focusedId = id
                                 onBackdrop(watched.item.backdrop)
                                 if (index >= ids.size - LOAD_MORE_WITHIN) onLoadMore()
                             }

@@ -3,13 +3,14 @@ package io.github.gladtbam.koi.server.emby
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
+import io.github.gladtbam.koi.core.model.ServerChange
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EmbyRemoteControlTest {
 
-    private fun command(text: String) = (parseEmbySocketMessage(text) as EmbySocketMessage.Command).command
+    private fun command(text: String) = (parseEmbySocketMessage(text) as EmbySocketMessage.Received).message
 
     @Test
     fun `播放指令`() {
@@ -55,7 +56,27 @@ class EmbyRemoteControlTest {
             command("""{"MessageType":"GeneralCommand","Data":{"Name":"DisplayMessage","Arguments":{"Text":"开饭了"}}}"""),
         )
         assertEquals(EmbySocketMessage.ForceKeepAlive(60), parseEmbySocketMessage("""{"MessageType":"ForceKeepAlive","Data":60}"""))
-        assertNull(parseEmbySocketMessage("""{"MessageType":"UserDataChanged","Data":{}}"""))
+        assertNull(parseEmbySocketMessage("""{"MessageType":"SessionEnded","Data":{}}"""))
         assertNull(parseEmbySocketMessage("不是 JSON"))
+    }
+
+    @Test
+    fun `内容变了的通知`() {
+        assertEquals(
+            ServerChange.UserDataChanged,
+            command("""{"MessageType":"UserDataChanged","Data":{"UserId":"1","UserDataList":[{"ItemId":"101","Played":true}]}}"""),
+        )
+        assertEquals(
+            ServerChange.LibraryChanged(added = true, changedIds = setOf("102", "103"), libraryIds = setOf("4")),
+            command(
+                """{"MessageType":"LibraryChanged","Data":{"FoldersAddedTo":["9"],"ItemsAdded":["101"],"ItemsUpdated":["102"],""" +
+                    """"ItemsRemoved":["103"],"CollectionFolders":["4"],"IsEmpty":false}}""",
+            ),
+        )
+        // 有的版本不写在哪个媒体库里
+        assertEquals(
+            ServerChange.LibraryChanged(added = false, changedIds = setOf("102"), libraryIds = emptySet()),
+            command("""{"MessageType":"LibraryChanged","Data":{"ItemsUpdated":["102"]}}"""),
+        )
     }
 }

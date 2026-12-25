@@ -27,6 +27,9 @@ internal val RowInset = 16.dp
 private val ThumbWidth = 96.dp
 private val ThumbHeight = 54.dp
 
+/** [DateHeader] 在列表里的 key，不会和条目的重复。 */
+internal fun dayKey(date: LocalDate) = "day/$date"
+
 /** 一天的日期。[inset] 是离列表左边的距离，默认和行里的内容对齐。 */
 @Composable
 internal fun DateHeader(text: String, inset: Dp = RowInset) {

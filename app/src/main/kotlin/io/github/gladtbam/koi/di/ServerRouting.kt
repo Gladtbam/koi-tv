@@ -25,7 +25,6 @@ import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.QuickConnectState
-import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
@@ -35,6 +34,7 @@ import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -324,7 +324,7 @@ internal class RoutingPlaybackService @Inject constructor(
 internal class RoutingRemoteControlService @Inject constructor(
     private val servers: Map<String, @JvmSuppressWildcards Provider<RemoteControlService>>,
 ) : RemoteControlService {
-    override fun commands(session: Session): Flow<RemoteCommand> = servers.of(session.server.type).commands(session)
+    override fun messages(session: Session): Flow<ServerMessage> = servers.of(session.server.type).messages(session)
 }
 
 @Singleton

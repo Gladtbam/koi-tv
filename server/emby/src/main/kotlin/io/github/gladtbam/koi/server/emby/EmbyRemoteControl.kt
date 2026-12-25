@@ -5,7 +5,9 @@ import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
@@ -40,34 +42,33 @@ internal val EMBY_SUPPORTED_COMMANDS = listOf("DisplayMessage", "SetAudioStreamI
 
 /** WebSocket 上收到的一条消息里 Koi 关心的部分。 */
 internal sealed interface EmbySocketMessage {
-    data class Command(val command: RemoteCommand) : EmbySocketMessage
+    /** 遥控指令，或者内容变了的通知。 */
+    data class Received(val message: ServerMessage) : EmbySocketMessage
 
     /** 服务器要求客户端每隔一段时间发一次 KeepAlive，否则会断开。 */
     data class ForceKeepAlive(val seconds: Long) : EmbySocketMessage
 }
 
 /**
- * Emby 的遥控：先声明能力（`POST /Sessions/Capabilities/Full`），再连 `/embywebsocket`（令牌要放在地址里）。
- * 服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久。
+ * Emby 的遥控和内容变了的通知：先声明能力（`POST /Sessions/Capabilities/Full`），再连 `/embywebsocket`（令牌要放在地址里）。
+ * 服务器不让声明时照样连着收通知。服务器发来 ForceKeepAlive 后按它给的间隔的一半发 KeepAlive；连接断了等一会儿重连，一直连不上时越等越久。
  */
 @Singleton
 internal class EmbyRemoteControl @Inject constructor(
     private val http: EmbyHttp,
 ) : RemoteControlService {
 
-    override fun commands(session: Session): Flow<RemoteCommand> = channelFlow {
+    override fun messages(session: Session): Flow<ServerMessage> = channelFlow {
         var retryDelay = RETRY_MIN_MS
         while (isActive) {
-            val declared = callEmby(TAG) {
-                http.post(session.server.baseUrl, "/Sessions/Capabilities/Full", session.accessToken, capabilitiesJson())
-                ServerResult.Success(Unit)
-            }
-            if (declared is ServerResult.Failure) {
-                if (declared.error == ServerError.SESSION_EXPIRED) return@channelFlow
+            val refused = declare(session)
+            if (refused == ServerError.SESSION_EXPIRED) return@channelFlow
+            if (refused in NOT_CONNECTED) {
                 delay(retryDelay)
                 retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
                 continue
             }
+            val declaring = if (refused == null) null else launch { declareLater(session) }
             val closed = CompletableDeferred<Int?>()
             var keepAlive: Job? = null
             val startedAt = System.nanoTime()
@@ -81,12 +82,13 @@ internal class EmbyRemoteControl @Inject constructor(
                 PING_INTERVAL_SECONDS,
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                        Log.i(TAG, "已连上服务器，开始接收遥控指令")
+                        Log.i(TAG, "已连上服务器，开始接收消息")
+                        trySend(ServerChange.Connected)
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         when (val message = parseEmbySocketMessage(text)) {
-                            is EmbySocketMessage.Command -> trySend(message.command)
+                            is EmbySocketMessage.Received -> trySend(message.message)
                             is EmbySocketMessage.ForceKeepAlive -> {
                                 keepAlive?.cancel()
                                 val interval = (message.seconds * 1000 / 2).coerceAtLeast(KEEP_ALIVE_MIN_MS)
@@ -121,6 +123,7 @@ internal class EmbyRemoteControl @Inject constructor(
                 val status = closed.await()
                 if (status == HTTP_UNAUTHORIZED) return@channelFlow
             } finally {
+                declaring?.cancel()
                 keepAlive?.cancel()
                 socket.cancel()
             }
@@ -131,6 +134,23 @@ internal class EmbyRemoteControl @Inject constructor(
         }
     }
 
+    /** 告诉服务器 Koi 能被遥控；没成时返回原因。 */
+    private suspend fun declare(session: Session): ServerError? = (
+        callEmby(TAG) {
+            http.post(session.server.baseUrl, "/Sessions/Capabilities/Full", session.accessToken, capabilitiesJson())
+            ServerResult.Success(Unit)
+        } as? ServerResult.Failure
+        )?.error
+
+    /** 服务器这次没让声明（比如正在启动）：连着的时候隔一会儿再声明，手机上才能遥控。 */
+    private suspend fun declareLater(session: Session) {
+        var retryDelay = RETRY_MIN_MS
+        do {
+            delay(retryDelay)
+            retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
+        } while (declare(session) !in setOf(null, ServerError.SESSION_EXPIRED))
+    }
+
     private fun capabilitiesJson(): String = buildJsonObject {
         putJsonArray("PlayableMediaTypes") { add(JsonPrimitive("Video")) }
         putJsonArray("SupportedCommands") { EMBY_SUPPORTED_COMMANDS.forEach { add(JsonPrimitive(it)) } }
@@ -139,6 +159,9 @@ internal class EmbyRemoteControl @Inject constructor(
     }.toString()
 
     private companion object {
+        /** 根本没连上服务器，长连接也不用试。 */
+        val NOT_CONNECTED = setOf(ServerError.UNREACHABLE, ServerError.SECURE_CONNECTION_FAILED)
+
         const val RETRY_MIN_MS = 5_000L
         const val RETRY_MAX_MS = 60_000L
         const val STABLE_NANOS = 60_000_000_000L
@@ -157,15 +180,23 @@ internal fun parseEmbySocketMessage(text: String): EmbySocketMessage? {
     val data = root["Data"]
     return when (root.string("MessageType")) {
         "ForceKeepAlive" -> (data as? JsonPrimitive)?.longOrNull?.let { EmbySocketMessage.ForceKeepAlive(it) }
-        "Play" -> (data as? JsonObject)?.toPlayCommand()?.let(EmbySocketMessage::Command)
-        "Playstate" -> (data as? JsonObject)?.toPlaystateCommand()?.let(EmbySocketMessage::Command)
-        "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand()?.let(EmbySocketMessage::Command)
+        "Play" -> (data as? JsonObject)?.toPlayCommand()?.let(EmbySocketMessage::Received)
+        "Playstate" -> (data as? JsonObject)?.toPlaystateCommand()?.let(EmbySocketMessage::Received)
+        "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand()?.let(EmbySocketMessage::Received)
+        "UserDataChanged" -> EmbySocketMessage.Received(ServerChange.UserDataChanged)
+        "LibraryChanged" -> (data as? JsonObject)?.toLibraryChanged()?.let(EmbySocketMessage::Received)
         else -> null
     }
 }
 
+private fun JsonObject.toLibraryChanged() = ServerChange.LibraryChanged(
+    added = (this["ItemsAdded"] as? JsonArray)?.isNotEmpty() == true,
+    changedIds = (strings("ItemsUpdated") + strings("ItemsRemoved")).toSet(),
+    libraryIds = strings("CollectionFolders").toSet(),
+)
+
 private fun JsonObject.toPlayCommand(): RemoteCommand? {
-    val ids = (this["ItemIds"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+    val ids = strings("ItemIds")
     if (ids.isEmpty()) return null
     return RemoteCommand.Play(
         itemIds = ids,
@@ -210,6 +241,9 @@ private fun JsonObject.toGeneralCommand(): RemoteCommand? {
         else -> null
     }
 }
+
+private fun JsonObject.strings(name: String): List<String> =
+    (this[name] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
 
 private fun JsonObject.string(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 

@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaLibrariesTest {
@@ -84,6 +85,24 @@ class MediaLibrariesTest {
         libraries.get(koi)
         libraries.get(koi.copy(accessToken = "token-2"))
         assertEquals(2, service.calls)
+    }
+
+    @Test
+    fun `服务器上的内容变了时丢掉，下次重读，正在等的照样拿到结果`() = runTest {
+        val libraries = MediaLibraries(service, backgroundScope) { clock }
+        assertNull(libraries.drop(koi))
+        service.gate = CompletableDeferred()
+        val waiting = async { libraries.get(koi) }
+        runCurrent()
+        assertNull(libraries.drop(koi))
+        service.gate?.complete(Unit)
+        assertEquals(ServerResult.Success(listOf(movies)), waiting.await())
+
+        libraries.get(koi)
+        assertEquals(2, service.calls)
+        assertEquals(listOf(movies), libraries.drop(koi))
+        libraries.get(koi)
+        assertEquals(3, service.calls)
     }
 
     @Test

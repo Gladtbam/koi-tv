@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
@@ -146,7 +147,7 @@ class DetailViewModel @AssistedInject constructor(
     init {
         load()
         viewModelScope.launch {
-            playbackEvents.refreshOnChange(_uiState) { pageLoad.refresh { refreshQuietly() } }
+            playbackEvents.refreshOnChange(_uiState) { cause -> pageLoad.refresh { refreshQuietly(cause) } }
         }
     }
 
@@ -370,12 +371,18 @@ class DetailViewModel @AssistedInject constructor(
      * （第一次读就是空的，页面上不显示）。
      *
      * 合集放在最后：第一次要把账号的全部合集读一遍（见 [CollectionIndex]），不能挡着前面的，也不和它们抢着请求。
+     *
+     * [keepSimilar] 为 true 时相似的还是现在这几部，只重新读观看状态：服务器把一样像的随机排，每次请求都不一样，
+     * 用户可能正看着这一行。
      */
-    private fun loadRelated(session: Session, item: MediaItem) {
+    private fun loadRelated(session: Session, item: MediaItem, keepSimilar: Boolean = false) {
         if (item.type !in RELATED_TYPES) return
         relatedJob?.cancel()
         relatedJob = viewModelScope.launch {
-            val similar = async { libraryService.similarItems(session, item.id, SIMILAR_LIMIT) }
+            val shown = _related.value.similar.takeIf { keepSimilar && it.isNotEmpty() }
+            val similar = async {
+                if (shown == null) libraryService.similarItems(session, item.id, SIMILAR_LIMIT) else libraryService.itemsByIds(session, shown.map { it.id })
+            }
             val extras = async { libraryService.extras(session, item.id) }
             val similarItems = (similar.await() as? ServerResult.Success)?.value
             val extraItems = (extras.await() as? ServerResult.Success)?.value
@@ -409,14 +416,14 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     /**
-     * 播放结束后在后台刷新进度：不显示加载中，保留当前选的版本、音轨、字幕和季；
+     * 播放结束后、服务器上有变化时在后台刷新：不显示加载中，保留当前选的版本、音轨、字幕和季；
      * 读取失败就保留现在的内容。
      */
-    private suspend fun refreshQuietly() {
+    private suspend fun refreshQuietly(cause: RefreshCause) {
         val current = _uiState.value
         val session = sessionRepository.activeSession.first() ?: return
         // 下面几行卡片上的进度和看过标记也可能变了
-        currentItem()?.let { loadRelated(session, it) }
+        currentItem()?.let { loadRelated(session, it, keepSimilar = cause == RefreshCause.SERVER_CHANGE) }
         when (current) {
             is DetailUiState.Playable -> {
                 val result = libraryService.itemDetail(session, current.detail.item.id)

@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
  * 手机上的 Jellyfin、Emby 应用（或网页）遥控 Koi 时发来的指令。
  * 音轨、字幕的序号都是服务器上的流序号，和 [PlaybackRequest] 里的一样。
  */
-sealed interface RemoteCommand {
+sealed interface RemoteCommand : ServerMessage {
 
     /** 播放 [itemIds] 里第 [startIndex] 个。[startPositionMillis] 为 null 时从头播放。 */
     data class Play(
@@ -59,14 +59,14 @@ enum class PlaystateAction {
     PREVIOUS_TRACK,
 }
 
-/** 让 Koi 可以被手机遥控。 */
+/** 让 Koi 可以被手机遥控，同时接收服务器上内容变了的通知：两件事走同一条连接。 */
 interface RemoteControlService {
 
     /**
-     * 告诉服务器 Koi 能被遥控，并保持和服务器的连接，不断给出遥控指令。开始收集时连接，停止收集时断开。
-     * 连接断了会自己重连；令牌失效时结束。
+     * 告诉服务器 Koi 能被遥控，并保持和服务器的连接，不断给出收到的消息。开始收集时连接，停止收集时断开。
+     * 连接断了会自己重连；令牌失效时不再连。服务器不让这个账号遥控时照样连着，内容变了的通知不需要权限。
      */
-    fun commands(session: Session): Flow<RemoteCommand>
+    fun messages(session: Session): Flow<ServerMessage>
 }
 
 /** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。 */

@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.CollectionContents
+import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -15,6 +18,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CollectionIndexTest {
@@ -130,6 +135,36 @@ class CollectionIndexTest {
         clock += CollectionIndex.CACHE_MS
         index.collectionsContaining(other, "m1")
         assertEquals(3, service.collectionCalls)
+    }
+
+    private val movies = MediaLibrary("movies", "电影", LibraryType.MOVIES, image = null)
+    private val boxSets = MediaLibrary("sets", "合集", LibraryType.COLLECTIONS, image = null)
+
+    private fun changed(vararg ids: String, added: Boolean = false, libraries: Set<String> = emptySet()) =
+        ServerChange.LibraryChanged(added, ids.toSet(), libraries)
+
+    @Test
+    fun `媒体库里动到合集时重建，别的变化不重建`() = runTest {
+        val index = CollectionIndex(service, backgroundScope) { clock }
+        val libraries = listOf(movies, boxSets)
+        suspend fun rebuiltAfter(change: ServerChange.LibraryChanged): Boolean {
+            index.collectionsContaining(koi, "m1")
+            val before = service.collectionCalls
+            index.onLibraryChanged(koi, change, libraries)
+            index.collectionsContaining(koi, "m1")
+            return service.collectionCalls > before
+        }
+
+        // 合集里加了一部、删掉了一个合集
+        assertTrue(rebuiltAfter(changed("c1", "m9")))
+        assertTrue(rebuiltAfter(changed("c3")))
+        // 可能多了一个合集：在合集库里，不知道在哪个库里，或者在不认识的库里
+        assertTrue(rebuiltAfter(changed(added = true, libraries = setOf("movies", "sets"))))
+        assertTrue(rebuiltAfter(changed(added = true)))
+        assertTrue(rebuiltAfter(changed(added = true, libraries = setOf("new"))))
+        // 电影库里多了、改了几部
+        assertFalse(rebuiltAfter(changed("m1", added = true, libraries = setOf("movies"))))
+        assertFalse(rebuiltAfter(changed("m2", libraries = setOf("sets"))))
     }
 
     @Test

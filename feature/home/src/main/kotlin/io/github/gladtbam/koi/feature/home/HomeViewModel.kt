@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -101,7 +102,8 @@ enum class CardStyle {
  *
  * 媒体库列表读取失败时整页显示错误；其他行失败只是不显示那一行，后台刷新时保留那一行原来的内容。
  * 任何一个请求发现令牌失效，就删掉本地会话，应用随之回到登录流程。
- * 播放结束、收藏或标记看过以后在后台刷新，让“继续观看”、进度条和收藏跟上。
+ * 播放结束、收藏或标记看过以后在后台刷新，让“继续观看”、进度条和收藏跟上；在别的设备上看了什么、
+ * 媒体库里多了什么时也刷新。
  */
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -133,14 +135,22 @@ class HomeViewModel @Inject constructor(
                 .collect { refresh(quiet = true) }
         }
         viewModelScope.launch {
-            playbackEvents.refreshOnChange(_uiState) { refresh(quiet = true) }
+            playbackEvents.refreshOnChange(_uiState) { cause ->
+                val fromServer = cause == RefreshCause.SERVER_CHANGE
+                // 第一次还没读完时不用打断，这时读到的就是新的
+                if (fromServer && _uiState.value.content == HomeContent.Loading && loadJob?.isActive == true) return@refreshOnChange
+                refresh(quiet = true, keepSuggestions = fromServer)
+            }
         }
     }
 
     fun refresh() = refresh(quiet = false)
 
-    /** [quiet] 为 true 时是后台刷新：已经有内容的话，读取失败也保留原来的内容，不显示错误。 */
-    private fun refresh(quiet: Boolean) {
+    /**
+     * [quiet] 为 true 时是后台刷新：页面照原样留着，读取失败也不变，不显示加载中和错误。
+     * [keepSuggestions] 为 true 时“推荐”还是原来那一批。
+     */
+    private fun refresh(quiet: Boolean, keepSuggestions: Boolean = false) {
         if (_uiState.value.loggingOut) return
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
@@ -150,12 +160,12 @@ class HomeViewModel @Inject constructor(
                     userName = session.userName,
                     serverName = session.server.name,
                     // 已经有内容时刷新不清空，避免画面闪一下
-                    content = it.content as? HomeContent.Rows ?: HomeContent.Loading,
+                    content = if (quiet || it.content is HomeContent.Rows) it.content else HomeContent.Loading,
                 )
             }
-            load(session, keepFailedRows = quiet) { loaded ->
+            load(session, keepFailedRows = quiet, keepSuggestions) { loaded ->
                 _uiState.update {
-                    val keep = quiet && loaded is HomeContent.Error && it.content is HomeContent.Rows
+                    val keep = quiet && loaded is HomeContent.Error && it.content != HomeContent.Loading
                     if (keep) it else it.copy(content = loaded)
                 }
             }
@@ -177,7 +187,12 @@ class HomeViewModel @Inject constructor(
      * [keepFailedRows] 为 true 时，这次没读到的行继续显示原来的内容。
      * 推荐常常比其他行慢：不等它，先显示其他行，读到了再补上。首页上已经有这一行时才一起换，免得它消失一下又出来。
      */
-    private suspend fun load(session: Session, keepFailedRows: Boolean, show: (HomeContent) -> Unit) = coroutineScope {
+    private suspend fun load(
+        session: Session,
+        keepFailedRows: Boolean,
+        keepSuggestions: Boolean,
+        show: (HomeContent) -> Unit,
+    ) = coroutineScope {
         val shown = (_uiState.value.content as? HomeContent.Rows)?.rows.orEmpty().associateBy { it.key }
         val hasSuggestions = HomeRowKeys.SUGGESTIONS in shown
         val fallback = if (keepFailedRows) shown else emptyMap()
@@ -194,7 +209,7 @@ class HomeViewModel @Inject constructor(
         val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
         val historyCall = if (merged) fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) } else null
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
-        val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session) }
+        val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session, keepSuggestions) }
         val customCalls = layout.customRows.mapNotNull { row ->
             fetchIf(row.key) { libraryService.browse(session, row.parentId, row.kind, row.sort, row.filter, 0, CUSTOM_LIMIT) }
                 ?.let { row to it }

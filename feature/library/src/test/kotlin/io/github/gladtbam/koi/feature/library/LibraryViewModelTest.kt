@@ -272,6 +272,47 @@ class LibraryViewModelTest {
         assertEquals("new", viewModel.items().items.first().id)
     }
 
+    // ---- 别处引起的变化 ----
+
+    @Test
+    fun `媒体库里多了几部时后台重读，到底时最后几部不会被挤掉`() = runTest {
+        service.items = movies(70)
+        val viewModel = viewModel()
+        viewModel.loadMore()
+
+        service.items = movies(3, "new") + movies(70)
+        playbackEvents.onServerChanged()
+        assertEquals(73, viewModel.items().items.size)
+        // 名单也要跟着更新
+        assertEquals(2, service.nameRequests.size)
+    }
+
+    @Test
+    fun `打开着的空媒体库扫描到内容后显示出来，筛选后没有的不动`() = runTest {
+        val viewModel = viewModel()
+        val filtered = viewModel().apply { selectFilter(BrowseFilter(favoritesOnly = true)) }
+        service.items = movies(3)
+        service.filtered[BrowseFilter(favoritesOnly = true)] = movies(1)
+
+        playbackEvents.onServerChanged()
+        assertEquals(3, viewModel.items().items.size)
+        assertEquals(3, viewModel.items().totalCount)
+        assertEquals(LibraryContent.Empty, filtered.uiState.value.content)
+    }
+
+    @Test
+    fun `读了很多页以后只因为自己改的刷新`() = runTest {
+        service.items = movies(2_000)
+        val viewModel = viewModel()
+        while (viewModel.items().items.size <= 600) viewModel.loadMore()
+        service.requests.clear()
+
+        playbackEvents.onServerChanged()
+        assertEquals(emptyList<BrowseRequest>(), service.requests)
+        playbackEvents.onUserDataChanged("m1")
+        assertEquals(1, service.requests.size)
+    }
+
     // ---- 筛选 ----
 
     @Test

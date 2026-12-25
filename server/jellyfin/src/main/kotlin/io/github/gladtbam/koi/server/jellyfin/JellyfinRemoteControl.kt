@@ -5,7 +5,9 @@ import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
@@ -20,13 +22,18 @@ import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandMessage
 import org.jellyfin.sdk.model.api.GeneralCommandType
+import org.jellyfin.sdk.model.api.LibraryChangedMessage
+import org.jellyfin.sdk.model.api.LibraryUpdateInfo
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.OutboundWebSocketMessage
 import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayMessage
 import org.jellyfin.sdk.model.api.PlayRequest
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PlaystateMessage
 import org.jellyfin.sdk.model.api.PlaystateRequest
+import org.jellyfin.sdk.model.api.UserDataChangedMessage
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 private const val TAG = "JellyfinRemote"
 
@@ -38,9 +45,9 @@ internal val SUPPORTED_COMMANDS = listOf(
 )
 
 /**
- * 接收手机发来的遥控指令。先声明能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
- * 声明只记在服务器的内存里，服务器重启后就没了，所以每次重连上都再声明一次。
- * 指令从 [JellyfinSocket] 来：Koi 自己的 WebSocket 连接，有人收集时连接，断了自己重连。
+ * 接收手机发来的遥控指令和内容变了的通知。声明了能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
+ * 声明只记在服务器的内存里，服务器重启后就没了，所以每次连上都声明一次。声明没成也照样收通知。
+ * 消息从 [JellyfinSocket] 来：Koi 自己的 WebSocket 连接，有人收集时连接，断了自己重连。
  */
 @Singleton
 internal class JellyfinRemoteControl @Inject constructor(
@@ -48,28 +55,22 @@ internal class JellyfinRemoteControl @Inject constructor(
     private val socket: JellyfinSocket,
 ) : RemoteControlService {
 
-    override fun commands(session: Session): Flow<RemoteCommand> = channelFlow {
-        if (!declare(session)) return@channelFlow
-        Log.i(TAG, "已声明可以被遥控，开始接收指令")
+    override fun messages(session: Session): Flow<ServerMessage> = channelFlow {
         var declaring: Job? = null
         socket.events(session).collect { event ->
             when (event) {
                 JellyfinSocketEvent.Connected -> {
                     declaring?.cancel()
                     declaring = launch { declare(session) }
+                    send(ServerChange.Connected)
                 }
-                is JellyfinSocketEvent.Message -> when (val message = event.message) {
-                    is PlayMessage -> message.data?.toRemoteCommand()
-                    is PlaystateMessage -> message.data?.toRemoteCommand()
-                    is GeneralCommandMessage -> message.data?.toRemoteCommand()
-                    else -> null
-                }?.let { send(it) }
+                is JellyfinSocketEvent.Message -> event.message.toServerMessage()?.let { send(it) }
             }
         }
     }
 
-    /** 声明能力，连不上时等一会儿再试；令牌失效时返回 false。 */
-    private suspend fun declare(session: Session): Boolean {
+    /** 声明能力，连不上时等一会儿再试；令牌失效时不再试。 */
+    private suspend fun declare(session: Session) {
         var retryDelay = RETRY_MIN_MS
         while (true) {
             val declared = clients.call(session, TAG) { api ->
@@ -81,8 +82,8 @@ internal class JellyfinRemoteControl @Inject constructor(
                 )
                 ServerResult.Success(Unit)
             }
-            if (declared is ServerResult.Success) return true
-            if ((declared as ServerResult.Failure).error == ServerError.SESSION_EXPIRED) return false
+            if (declared is ServerResult.Success) Log.i(TAG, "已声明可以被遥控")
+            if (declared !is ServerResult.Failure || declared.error == ServerError.SESSION_EXPIRED) return
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
@@ -93,6 +94,25 @@ internal class JellyfinRemoteControl @Inject constructor(
         const val RETRY_MAX_MS = 60_000L
     }
 }
+
+/** 一起看的消息等 Koi 不在这里处理的返回 null。 */
+internal fun OutboundWebSocketMessage.toServerMessage(): ServerMessage? = when (this) {
+    is PlayMessage -> data?.toRemoteCommand()
+    is PlaystateMessage -> data?.toRemoteCommand()
+    is GeneralCommandMessage -> data?.toRemoteCommand()
+    is UserDataChangedMessage -> ServerChange.UserDataChanged
+    is LibraryChangedMessage -> data?.toServerChange()
+    else -> null
+}
+
+/** 消息里的 ID 不带横线，换成和条目一样的写法。 */
+private fun LibraryUpdateInfo.toServerChange() = ServerChange.LibraryChanged(
+    added = itemsAdded.isNotEmpty(),
+    changedIds = (itemsUpdated + itemsRemoved).toItemIds(),
+    libraryIds = collectionFolders.toItemIds(),
+)
+
+private fun List<String>.toItemIds(): Set<String> = mapNotNullTo(HashSet()) { it.toUUIDOrNull()?.toString() }
 
 internal fun PlayRequest.toRemoteCommand(): RemoteCommand? {
     val ids = itemIds?.map { it.toString() }.orEmpty()

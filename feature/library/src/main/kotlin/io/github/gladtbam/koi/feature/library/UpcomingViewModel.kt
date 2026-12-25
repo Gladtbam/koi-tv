@@ -6,6 +6,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
@@ -31,12 +32,13 @@ sealed interface UpcomingUiState {
     data class Loaded(val today: LocalDate, val days: List<UpcomingDay>) : UpcomingUiState
 }
 
-/** 播出日历：剧集库里接下来 [UPCOMING_DAYS] 天播出的单集，按日期分组。 */
+/** 播出日历：剧集库里接下来 [UPCOMING_DAYS] 天播出的单集，按日期分组。媒体库里有了新的内容时在后台重新读。 */
 @HiltViewModel(assistedFactory = UpcomingViewModel.Factory::class)
 class UpcomingViewModel @AssistedInject constructor(
     @Assisted private val libraryId: String,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
+    playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -51,13 +53,17 @@ class UpcomingViewModel @AssistedInject constructor(
 
     init {
         load()
+        viewModelScope.launch {
+            playbackEvents.refreshOnChange(_uiState) { if (loadJob?.isActive != true) load(quiet = true) }
+        }
     }
 
     fun retry() = load()
 
-    private fun load() {
+    /** [quiet] 为 true 时是后台刷新：读取失败就保留现在的内容。 */
+    private fun load(quiet: Boolean = false) {
         loadJob?.cancel()
-        _uiState.value = UpcomingUiState.Loading
+        if (!quiet) _uiState.value = UpcomingUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             when (val result = libraryService.upcomingEpisodes(session, libraryId, LIMIT)) {
@@ -67,7 +73,7 @@ class UpcomingViewModel @AssistedInject constructor(
                 }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
                     sessionRepository.expire(session.key)
-                } else {
+                } else if (!quiet) {
                     _uiState.value = UpcomingUiState.Error(result.error)
                 }
             }

@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.certificates.CertificateSetup
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.data.remote.ServerChanges
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Telemetry
@@ -47,6 +48,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var remoteControl: Lazy<RemoteControl>
+
+    @Inject
+    lateinit var serverChanges: Lazy<ServerChanges>
 
     @Inject
     lateinit var transcodePermission: Lazy<TranscodePermission>
@@ -92,6 +96,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         stoppedReports.get().start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.get().start(applicationScope)
+        // 在别的设备上看了什么、媒体库里多了什么时，页面自己刷新；在下面连服务器之前就开始听
+        serverChanges.get().start(applicationScope)
         // 手机遥控：Koi 在前台时连着服务器
         RemoteControlLauncher(this, remoteControl.get()).start(applicationScope)
         // 一起看：Koi 在前台时接收组的消息

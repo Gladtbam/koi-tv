@@ -6,7 +6,9 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,10 +36,10 @@ class RemoteControlTest {
     )
 
     private class FakeService : RemoteControlService {
-        val commands = MutableSharedFlow<RemoteCommand>(extraBufferCapacity = 8)
+        val messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 8)
         val connected = mutableListOf<String>()
         var open = 0
-        override fun commands(session: Session): Flow<RemoteCommand> = commands
+        override fun messages(session: Session): Flow<ServerMessage> = messages
             .onStart { connected += session.key; open++ }
             .onCompletion { open-- }
     }
@@ -81,6 +83,26 @@ class RemoteControlTest {
         active.value = null
         runCurrent()
         assertEquals(0, service.open)
+    }
+
+    @Test
+    fun `内容变了的通知另外转发，不当作指令`() = runTest {
+        val service = FakeService()
+        val ready = readySession(flowOf(session))
+        val remote = RemoteControl(ready, service)
+        val changes = mutableListOf<ServerChange>()
+        val requests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { remote.serverChanges.collect { changes += it } }
+        backgroundScope.launch { remote.playRequests.collect { requests += it } }
+        remote.start(backgroundScope)
+        ready.setForeground(true)
+        runCurrent()
+
+        service.messages.tryEmit(ServerChange.UserDataChanged)
+        service.messages.tryEmit(RemoteCommand.Play(itemIds = listOf("a")))
+        runCurrent()
+        assertEquals(listOf(ServerChange.UserDataChanged), changes)
+        assertEquals(listOf(PlaybackRequest(itemId = "a")), requests)
     }
 
     @Test

@@ -59,6 +59,16 @@ class HomeSuggestionsTest {
     }
 
     @Test
+    fun `别处引起的刷新过了时间也不换一批`() = runTest {
+        val suggestions = HomeSuggestions(service, backgroundScope) { clock }
+        suggestions.get(koi)
+        clock += HomeSuggestions.CACHE_MS * 2
+        service.played += "a2"
+        assertEquals(listOf("a1"), ids(suggestions.get(koi, keepBatch = true)))
+        assertEquals(listOf("b1", "b2"), ids(suggestions.get(koi)))
+    }
+
+    @Test
     fun `读取失败不留，下次再要`() = runTest {
         val suggestions = HomeSuggestions(service, backgroundScope) { clock }
         service.failing = true

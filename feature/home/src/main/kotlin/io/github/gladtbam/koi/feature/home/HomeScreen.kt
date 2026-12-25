@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
+import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
@@ -159,6 +160,8 @@ private fun HomeRows(
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
 
     var focusedCard by remember { mutableStateOf<FocusedCard?>(null) }
+    // 内容在后台刷新时，正在看的那一行、那一张都不动
+    KeepFocusedInPlace(listState, keys = remember(rows) { listOf(HEADER_KEY) + rows.map { it.key } }) { focusedCard?.rowKey }
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
         LazyColumn(
@@ -189,7 +192,11 @@ private fun HomeRows(
                         // 卡片的回调只引用这两项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
                         val rowKey = row.key
                         val resuming = row.title == RowTitle.ContinueWatching
-                        CardRow(title = row.title.text()) {
+                        val rowState = rememberLazyListState()
+                        KeepFocusedInPlace(rowState, keys = remember(row) { row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY }) }) {
+                            focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
+                        }
+                        CardRow(title = row.title.text(), state = rowState) {
                             itemsIndexed(row.items, key = { _, item -> item.id }) { itemIndex, item ->
                                 val cardModifier = Modifier
                                     .restorableFocus(

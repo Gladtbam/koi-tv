@@ -25,6 +25,7 @@ import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -218,6 +219,41 @@ class HomeViewModelTest {
         service.libraries = ServerResult.Failure(ServerError.UNREACHABLE)
         playbackEvents.onUserDataChanged("r1")
         assertEquals("resume", viewModel.rows().first().key)
+    }
+
+    @Test
+    fun `别处引起的刷新不显示加载中和错误，推荐还是原来那一批`() = runTest {
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
+        val viewModel = viewModel()
+        service.suggestions = ServerResult.Success(listOf(item("g2")))
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        playbackEvents.onServerChanged()
+        assertEquals(listOf("resume", "suggestions"), viewModel.rows().map { it.key })
+        assertEquals("g1", (viewModel.rows().last() as HomeRow.Items).items.single().id)
+
+        // 还没有媒体库的账号，页面也不闪一下
+        service.libraries = ServerResult.Success(emptyList())
+        mediaLibraries.drop(testSession)
+        val empty = viewModel()
+        assertEquals(HomeContent.Empty, empty.uiState.value.content)
+        val seen = mutableListOf<HomeContent>()
+        backgroundScope.launch(Dispatchers.Unconfined) { empty.uiState.collect { seen += it.content } }
+        service.libraries = ServerResult.Failure(ServerError.UNREACHABLE)
+        mediaLibraries.drop(testSession)
+        playbackEvents.onServerChanged()
+        assertEquals(listOf(HomeContent.Empty), seen.distinct())
+    }
+
+    @Test
+    fun `第一次还没读完时，别处的变化不打断它`() = runTest {
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
+        service.suggestionsGate = CompletableDeferred()
+        val viewModel = viewModel()
+        playbackEvents.onServerChanged()
+        assertEquals(1, service.favoritesRequested)
+
+        service.suggestionsGate?.complete(Unit)
+        assertEquals(listOf("suggestions"), viewModel.rows().map { it.key })
     }
 
     @Test

@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
+import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -104,8 +105,8 @@ internal val BrowseKind.hasFilterOptions: Boolean get() = this == BrowseKind.MOV
 /**
  * 媒体库页：分页列出媒体库、合集或文件夹里的内容，可以换排序、按观看状态、类型和年份等筛选，按名称排序时可以按首字母跳转。
  *
- * 快滚到底时读下一页，跳到后面的字母后往回滚时读前一页。播放结束后在后台重新读一遍已经显示的内容，
- * 让进度和未看集数跟上；读取失败就保留原来的内容。令牌失效时删掉本地会话，应用随之回到登录流程。
+ * 快滚到底时读下一页，跳到后面的字母后往回滚时读前一页。播放结束后、媒体库里有变化时在后台重新读一遍已经显示的内容，
+ * 让进度、未看集数和新加的跟上；读取失败就保留原来的内容。令牌失效时删掉本地会话，应用随之回到登录流程。
  */
 @HiltViewModel(assistedFactory = LibraryViewModel.Factory::class)
 class LibraryViewModel @AssistedInject constructor(
@@ -147,7 +148,7 @@ class LibraryViewModel @AssistedInject constructor(
     private var refreshing = false
 
     /** 正在读的时候又有条目变了：这次读到的可能是变化之前的，读完再刷新一次。 */
-    private var refreshAgain = false
+    private var refreshAgain: RefreshCause? = null
 
     /** 后台刷新时滚到了头，要接着读的那一页；页面不会再说一次，刷新完由这里读。 */
     private var pageAfterRefresh: ((LibraryContent.Items) -> Unit)? = null
@@ -162,7 +163,7 @@ class LibraryViewModel @AssistedInject constructor(
         }
         loadFilterOptions()
         viewModelScope.launch {
-            playbackEvents.refreshOnChange(_uiState) { refreshQuietly() }
+            playbackEvents.refreshOnChange(_uiState, ::refreshQuietly)
         }
     }
 
@@ -278,7 +279,7 @@ class LibraryViewModel @AssistedInject constructor(
     /** 读服务器列表里从 [start] 开始的 [limit] 项，替换掉现在显示的内容。 */
     private fun fetchWindow(start: Int, limit: Int, focusItemId: String?) {
         loadJob?.cancel()
-        refreshAgain = false
+        refreshAgain = null
         pageAfterRefresh = null
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
@@ -355,12 +356,22 @@ class LibraryViewModel @AssistedInject constructor(
     }
 
     /** 重新读一遍已经显示的那一段，替换掉原来的；读取失败时什么都不改。 */
-    private fun refreshQuietly() {
+    private fun refreshQuietly(cause: RefreshCause) {
         if (loadJob?.isActive == true) {
-            refreshAgain = true
+            // 两种原因都有时按自己改的算，它总要刷新
+            if (refreshAgain != RefreshCause.OWN_CHANGE) refreshAgain = cause
             return
         }
-        val content = _uiState.value.content as? LibraryContent.Items ?: return
+        val fromServer = cause == RefreshCause.SERVER_CHANGE
+        val content = when (val shown = _uiState.value.content) {
+            is LibraryContent.Items -> shown
+            // 刚建好的媒体库还是空的，打开着等它扫描；筛选后没有的不管，用户多半在改筛选条件
+            LibraryContent.Empty if fromServer && !_uiState.value.filter.isActive -> LibraryContent.Items(emptyList(), totalCount = 0, nextIndex = 0)
+            else -> return
+        }
+        val shownCount = content.nextIndex - content.startIndex
+        // 滚过很多页以后重新读一遍要请求上千项，自己没改什么时不值得
+        if (fromServer && shownCount > MAX_REFRESH_ITEMS) return
         val sort = _uiState.value.sort
         val filter = _uiState.value.filter
         // 按看没看过、只看收藏筛选时，看完或取消收藏的可能不再符合条件，字母跳转的名单也要跟着更新
@@ -368,17 +379,18 @@ class LibraryViewModel @AssistedInject constructor(
         launchLoad(quiet = true) {
             val session = sessionRepository.activeSession.first() ?: return@launchLoad
             val start = content.startIndex
-            val limit = maxOf(content.nextIndex - start, PAGE_SIZE)
+            // 已经到底时多读一页：前面多了几部，最后几部（焦点可能就在上面）才不会被挤掉
+            val limit = maxOf(shownCount + if (fromServer && !content.hasMore) PAGE_SIZE else 0, PAGE_SIZE)
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
                 is ServerResult.Success -> {
                     _uiState.update { state ->
-                        if (state.sort == sort && state.filter == filter && state.content is LibraryContent.Items) {
+                        if (state.sort == sort && state.filter == filter && (state.content is LibraryContent.Items || state.content == LibraryContent.Empty)) {
                             state.copy(content = result.value.toContent(start))
                         } else {
                             state
                         }
                     }
-                    // 从服务器删掉了一部时，字母跳转的位置也变了
+                    // 从服务器删掉了一部、媒体库里多了几部时，字母跳转的位置也变了
                     if (result.value.totalCount != content.totalCount) loadNames()
                 }
                 is ServerResult.Failure -> onFailure(session, result.error) {}
@@ -398,10 +410,11 @@ class LibraryViewModel @AssistedInject constructor(
 
     /** 刚才读的时候没能做的现在补上：先刷新，再接着读滚到头要的那一页。 */
     private fun catchUp() {
-        if (refreshAgain) {
-            refreshAgain = false
-            refreshQuietly()
-            return
+        refreshAgain?.let {
+            refreshAgain = null
+            refreshQuietly(it)
+            // 没有要刷新的时候，滚到头要的那一页还是要读
+            if (loadJob?.isActive == true) return
         }
         val fetch = pageAfterRefresh ?: return
         pageAfterRefresh = null
@@ -497,6 +510,9 @@ class LibraryViewModel @AssistedInject constructor(
     private companion object {
         /** 一页大约 10 行海报。 */
         const val PAGE_SIZE = 60
+
+        /** 显示着的比这多时，别处引起的变化不刷新。 */
+        const val MAX_REFRESH_ITEMS = 600
 
         /** 少于这么多项时不显示跳转栏，大约 5 行海报，滚一滚就到了。 */
         const val MIN_JUMP_ITEMS = 30

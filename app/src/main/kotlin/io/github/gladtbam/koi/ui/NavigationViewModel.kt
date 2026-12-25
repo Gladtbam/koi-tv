@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -24,12 +25,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /**
  * 左侧导航里的媒体库。整个应用共用一份，换账号时重新读取。
  *
  * 读取失败时导航里只有首页和设置；下次打开导航时再试（[reloadIfFailed]）。
- * 令牌失效不在这里处理，首页会发现并退出登录。
+ * 令牌失效不在这里处理，首页会发现并退出登录。服务器上的内容变了时也重新读，可能多了、少了媒体库。
  *
  * 和首页共用 [MediaLibraries]：启动时两边同时要，只向服务器读一次。
  * 在设置里设成不显示的媒体库（[io.github.gladtbam.koi.core.data.HomeLayout.hiddenLibraries]）不列出。
@@ -40,6 +42,7 @@ class NavigationViewModel @Inject constructor(
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
     private val readySession: ReadySession,
+    playbackEvents: PlaybackEvents,
 ) : ViewModel() {
 
     private val reloads = MutableStateFlow(0)
@@ -75,6 +78,11 @@ class NavigationViewModel @Inject constructor(
     val libraries: StateFlow<List<MediaLibrary>> = combine(allLibraries, hiddenLibraries) { libraries, hidden ->
         libraries.filter { it.id !in hidden }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        // 播放时攒着的变化，放完后和自己引起的刷新一起做，所以两种原因都看。没有变化时用的是缓存，不会真的请求
+        viewModelScope.launch { playbackEvents.refreshes.collect { reloads.update { it + 1 } } }
+    }
 
     /** 打开导航时：上次没读到就再读一次。 */
     fun reloadIfFailed() {

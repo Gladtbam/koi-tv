@@ -3,13 +3,17 @@ package io.github.gladtbam.koi.server.jellyfin
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
+import io.github.gladtbam.koi.core.model.ServerChange
 import java.util.UUID
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandType
+import org.jellyfin.sdk.model.api.LibraryChangedMessage
+import org.jellyfin.sdk.model.api.LibraryUpdateInfo
 import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayRequest
 import org.jellyfin.sdk.model.api.PlaystateCommand
 import org.jellyfin.sdk.model.api.PlaystateRequest
+import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -61,6 +65,27 @@ class JellyfinRemoteControlTest {
         assertEquals(0, command.startIndex)
         assertNull(command.startPositionMillis)
         assertNull(request.copy(itemIds = emptyList()).toRemoteCommand())
+    }
+
+    @Test
+    fun `内容变了的通知，条目 ID 换成带横线的写法`() {
+        val plain = "7289ed1e788affa6b5ed5f4690d32ff4"
+        val update = LibraryUpdateInfo(
+            foldersAddedTo = emptyList(),
+            foldersRemovedFrom = emptyList(),
+            itemsAdded = listOf(plain),
+            itemsRemoved = listOf("125f553850d9afe70e30ec0ba924b74e"),
+            itemsUpdated = listOf(plain),
+            collectionFolders = listOf(plain),
+            isEmpty = false,
+        )
+
+        assertEquals(
+            ServerChange.LibraryChanged(added = true, changedIds = setOf(a.toString(), b.toString()), libraryIds = setOf(a.toString())),
+            LibraryChangedMessage(data = update, messageId = a).toServerMessage(),
+        )
+        assertEquals(ServerChange.UserDataChanged, UserDataChangedMessage(data = null, messageId = a).toServerMessage())
+        assertNull(LibraryChangedMessage(data = null, messageId = a).toServerMessage())
     }
 
     @Test

@@ -110,15 +110,17 @@ internal class DefaultStoppedReports(
         )
         reporting.update { it + stop }
         try {
-            change { it.with(stop) }
-            unfinished?.let {
-                withTimeoutOrNull(UNFINISHED_WAIT_MS) { it.join() }
-                it.cancel()
+            playbackEvents.whileChanging {
+                change { it.with(stop) }
+                unfinished?.let {
+                    withTimeoutOrNull(UNFINISHED_WAIT_MS) { it.join() }
+                    it.cancel()
+                }
+                val result = playbackService.reportStopped(session, report)
+                // 没报成时也通知：播放中报告过进度，页面上的可能已经旧了
+                playbackEvents.onUserDataChanged(stop.itemId)
+                settle(stop, result)
             }
-            val result = playbackService.reportStopped(session, report)
-            // 没报成时也通知：播放中报告过进度，页面上的可能已经旧了
-            playbackEvents.onUserDataChanged(stop.itemId)
-            settle(stop, result)
         } finally {
             reporting.update { it - stop }
         }

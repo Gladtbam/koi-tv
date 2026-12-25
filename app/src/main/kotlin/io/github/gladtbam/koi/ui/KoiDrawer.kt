@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -123,14 +124,17 @@ fun KoiDrawerScaffold(
                         modifier = Modifier.selectedFocus(selected == TopLevel.History),
                     )
                     libraries.forEach { library ->
-                        val isSelected = selected == TopLevel.Library(library.id)
-                        DrawerItem(
-                            icon = library.type.icon(),
-                            label = library.name,
-                            selected = isSelected,
-                            onClick = { select(TopLevel.Library(library.id)) },
-                            modifier = Modifier.selectedFocus(isSelected),
-                        )
+                        // 在后台刷新后多了、少了一个媒体库时，焦点还在原来那个上
+                        key(library.id) {
+                            val isSelected = selected == TopLevel.Library(library.id)
+                            DrawerItem(
+                                icon = library.type.icon(),
+                                label = library.name,
+                                selected = isSelected,
+                                onClick = { select(TopLevel.Library(library.id)) },
+                                modifier = Modifier.selectedFocus(isSelected),
+                            )
+                        }
                     }
                     if (syncPlayLabel != null) {
                         DrawerItem(

@@ -394,6 +394,22 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `别处引起的刷新只更新相似条目的状态，不换一批`() = runTest {
+        fun similar(id: String) = MediaItem(id = id, type = MediaType.MOVIE, name = id)
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        service.similar["movie"] = ServerResult.Success(listOf(similar("m1"), similar("m2")))
+        val viewModel = viewModel("movie")
+
+        service.similar["movie"] = ServerResult.Success(listOf(similar("m3")))
+        service.itemsById += mapOf("m1" to similar("m1").copy(played = true), "m2" to similar("m2"))
+        playbackEvents.onServerChanged()
+        assertEquals(listOf("m1" to true, "m2" to false), viewModel.related.value.similar.map { it.id to it.played })
+
+        playbackEvents.onUserDataChanged("movie")
+        assertEquals(listOf("m3"), viewModel.related.value.similar.map { it.id })
+    }
+
+    @Test
     fun `列出预告片和花絮，点了直接播放，看过一半的接着播`() = runTest {
         val trailer = MediaItem(id = "t1", type = MediaType.VIDEO, name = "预告片")
         val featurette = MediaItem(id = "f1", type = MediaType.VIDEO, name = "幕后花絮", resumePositionMillis = 90_000L)
