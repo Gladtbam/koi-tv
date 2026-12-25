@@ -27,6 +27,7 @@ internal class DlnaHttpServer(
     private val device: RendererDevice,
     private val control: RendererControl,
     private val subscriptions: EventSubscriptions,
+    private val preferredPort: Int = PREFERRED_PORT,
 ) {
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -42,7 +43,7 @@ internal class DlnaHttpServer(
         if (serverSocket != null) return
         // 端口尽量不变：有的手机应用记着上次的地址
         val socket = try {
-            ServerSocket(PREFERRED_PORT)
+            ServerSocket(preferredPort)
         } catch (_: IOException) {
             ServerSocket(0)
         }
@@ -235,7 +236,7 @@ internal class DlnaHttpServer(
         const val TAG = "DlnaHttpServer"
 
         /** UPnP 建议用 49152 以上的端口。 */
-        const val PREFERRED_PORT = 49_790
+        private const val PREFERRED_PORT = 49_790
         const val MAX_CONNECTIONS = 6
         const val IDLE_THREAD_SECONDS = 15L
         const val SOCKET_TIMEOUT_MS = 10_000

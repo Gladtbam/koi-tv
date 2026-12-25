@@ -26,6 +26,8 @@ class DlnaHttpServerTest {
     private val subscriptions = EventSubscriptions({ _, _, body -> events.add(String(body)) }, { now }, { "sub" })
     private val server = DlnaHttpServer(
         RendererDevice("11111111-2222-3333-4444-555555555555", "Koi (<客厅> & \"电视\")", "0.22.0", "12"), control, subscriptions,
+        // 不占固定的端口：跑测试的电脑上可能有别的程序在用
+        preferredPort = 0,
     )
     private val phone = InetAddress.getByName("192.168.1.20")
 
