@@ -69,11 +69,21 @@ interface RemoteControlService {
     fun messages(session: Session): Flow<ServerMessage>
 }
 
-/** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。 */
-fun RemoteCommand.Play.toPlaybackRequest(): PlaybackRequest = PlaybackRequest(
-    itemId = itemIds[startIndex.coerceIn(0, itemIds.lastIndex)],
-    mediaSourceId = mediaSourceId,
-    startPositionMillis = startPositionMillis ?: 0,
-    audioStreamIndex = audioStreamIndex,
-    subtitleStreamIndex = subtitleStreamIndex,
-)
+/** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。一次发来好几个时带上整个队列。 */
+fun RemoteCommand.Play.toPlaybackRequest(): PlaybackRequest {
+    val start = startIndex.coerceIn(0, itemIds.lastIndex)
+    // 太长时去掉离开始的那个远的：打开播放页要把整个队列传过去，系统限制了大小
+    val dropped = start.coerceAtMost((itemIds.size - MAX_QUEUE_SIZE).coerceAtLeast(0))
+    return PlaybackRequest(
+        itemId = itemIds[start],
+        mediaSourceId = mediaSourceId,
+        startPositionMillis = startPositionMillis ?: 0,
+        audioStreamIndex = audioStreamIndex,
+        subtitleStreamIndex = subtitleStreamIndex,
+        queue = if (itemIds.size > 1) itemIds.drop(dropped).take(MAX_QUEUE_SIZE) else emptyList(),
+        queueIndex = start - dropped,
+    )
+}
+
+/** 一次最多收这么多个，几百集的剧也够。 */
+const val MAX_QUEUE_SIZE = 1_000

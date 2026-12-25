@@ -312,7 +312,9 @@ internal fun PlayerControls(
                             )
                         }
                     }
-                    val buttonCount = OSD_FIXED_BUTTONS + (if (item.canGoPrevious) 1 else 0) + (if (item.canGoNext) 1 else 0) +
+                    val canGoPrevious = item.canGoPrevious || state.queuedPrevious
+                    val canGoNext = item.canGoNext || state.queuedNext
+                    val buttonCount = OSD_FIXED_BUTTONS + (if (canGoPrevious) 1 else 0) + (if (canGoNext) 1 else 0) +
                         (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
                     val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
                     // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
@@ -335,8 +337,12 @@ internal fun PlayerControls(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP * buttonScale),
                         ) {
-                            if (item.canGoPrevious) {
-                                val label = if ((item.part?.number ?: 1) > 1) R.string.player_previous_part else R.string.player_previous_episode
+                            if (canGoPrevious) {
+                                val label = when {
+                                    (item.part?.number ?: 1) > 1 -> R.string.player_previous_part
+                                    state.queuedPrevious -> R.string.player_previous_item
+                                    else -> R.string.player_previous_episode
+                                }
                                 OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
                             }
                             OsdButton(
@@ -359,8 +365,12 @@ internal fun PlayerControls(
                                 onClick = { onSeekBy(true, seekSeconds.forwardMillis) },
                                 number = seekSeconds.forward,
                             )
-                            if (item.canGoNext) {
-                                val label = if (item.part?.let { it.number < it.count } == true) R.string.player_next_part else R.string.player_next_episode
+                            if (canGoNext) {
+                                val label = when {
+                                    item.part?.let { it.number < it.count } == true -> R.string.player_next_part
+                                    state.queuedNext -> R.string.player_next_item
+                                    else -> R.string.player_next_episode
+                                }
                                 OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
                             }
                             Spacer(modifier = Modifier.weight(1f))

@@ -1,0 +1,76 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.QueuedItem
+
+/**
+ * 手机发来的播放队列，现在放到第 [index] 个。按手机给的顺序放，手机上随机排好的也一样。变了就换一个新的。
+ *
+ * 平时只有正在播的这一个，等于没有队列：接下来放什么由 [UpNext] 去找，上一集问服务器。有好几个时前后都在队列里走，
+ * 放完最后一个又和没有队列时一样。
+ */
+internal class PlayQueue private constructor(
+    val items: List<QueuedItem>,
+    private val index: Int,
+    /** 连着跳过了几个放不了的。 */
+    private val skipped: Int = 0,
+) {
+    val current: QueuedItem get() = items[index]
+    val hasPrevious: Boolean get() = index > 0
+    val hasNext: Boolean get() = index < items.lastIndex
+
+    /** 刚跳过了放不了的，开始播放时要说一声。 */
+    val hasSkipped: Boolean get() = skipped > 0
+
+    /** 播正在播的这一个，从上次看到的地方开始。 */
+    val request: PlaybackRequest get() = PlaybackRequest(itemId = current.itemId, resume = true)
+
+    fun next(): PlayQueue? = if (hasNext) PlayQueue(items, index + 1) else null
+
+    fun previous(): PlayQueue? = if (hasPrevious) PlayQueue(items, index - 1) else null
+
+    /** 正在播的这一个放不了，换成下一个。没有下一个，或者连着 [MAX_SKIPPED] 个都放不了时返回 null，不再试。 */
+    fun skip(): PlayQueue? = if (hasNext && skipped < MAX_SKIPPED) PlayQueue(items, index + 1, skipped + 1) else null
+
+    /** 正在播的这一个放得了。 */
+    fun started(): PlayQueue = if (skipped == 0) this else PlayQueue(items, index)
+
+    /** 接着正在播的放 [itemIds]。 */
+    fun addNext(itemIds: List<String>): PlayQueue = insert(index + 1, itemIds)
+
+    /** 队列放完以后再放 [itemIds]。 */
+    fun addLast(itemIds: List<String>): PlayQueue = insert(items.size, itemIds)
+
+    /**
+     * 在电视上另外选了 [itemId]：队列里有就挪到那里，没有就加在正在播的后面（[before] 时加在前面），放完它队列接着放。
+     * 平时没有队列，换了也还是没有。
+     */
+    fun visit(itemId: String, before: Boolean = false): PlayQueue {
+        if (items.size == 1) return single(itemId)
+        // 同一个可能加了好几次，挪到最近的
+        val nearest = items.indices.filter { items[it].itemId == itemId }.minByOrNull { kotlin.math.abs(it - index) }
+        if (nearest != null) return PlayQueue(items, nearest)
+        val position = if (before) index else index + 1
+        return PlayQueue(insert(position, listOf(itemId)).items, position)
+    }
+
+    private fun insert(position: Int, itemIds: List<String>): PlayQueue {
+        // 同一个条目可以加好几次，每次的编号都不同
+        val firstNumber = items.maxOf { it.number } + 1
+        val added = itemIds.mapIndexed { offset, itemId -> QueuedItem(firstNumber + offset, itemId) }
+        return PlayQueue(items.take(position) + added + items.drop(position), index, skipped)
+    }
+
+    companion object {
+        /** 整个队列都放不了时（比如手机发来的都是音乐），不一个个试到底。 */
+        const val MAX_SKIPPED = 10
+
+        fun single(itemId: String) = PlayQueue(listOf(QueuedItem(0, itemId)), 0)
+
+        /** [request] 带来的队列；没带时只有它自己。 */
+        fun of(request: PlaybackRequest): PlayQueue {
+            if (request.queue.getOrNull(request.queueIndex) != request.itemId) return single(request.itemId)
+            return PlayQueue(request.queue.mapIndexed(::QueuedItem), request.queueIndex)
+        }
+    }
+}

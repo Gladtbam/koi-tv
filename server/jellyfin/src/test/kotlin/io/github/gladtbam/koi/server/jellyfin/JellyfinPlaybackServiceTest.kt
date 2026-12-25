@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PlaybackReport
+import io.github.gladtbam.koi.core.model.QueuedItem
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class JellyfinPlaybackServiceTest {
@@ -39,6 +42,26 @@ class JellyfinPlaybackServiceTest {
         assertEquals(authorization, source.headers["Authorization"])
         // 日志里不能出现令牌
         assertFalse(source.toString().contains("secret-token"))
+    }
+
+    @Test
+    fun `报告进度时带上播放队列，没变时只说放到了哪一个`() {
+        val a = "7289ed1e-788a-ffa6-b5ed-5f4690d32ff4"
+        val b = "125f5538-50d9-afe7-0e30-ec0ba924b74e"
+        val queue = listOf(QueuedItem(0, a), QueuedItem(1, b))
+        val report = PlaybackReport(
+            itemId = b, mediaSourceId = "abc123", playSessionId = "p", positionMillis = 1_000, isPaused = false,
+            audioStreamIndex = null, subtitleStreamIndex = null, queuedItem = queue[1], queue = queue,
+        )
+        val started = report.toStartInfo()
+        assertEquals(listOf(a, b), started.nowPlayingQueue?.map { it.id.toString() })
+        assertEquals("playlistItem1", started.playlistItemId)
+        assertEquals(started.playlistItemId, started.nowPlayingQueue?.last()?.playlistItemId)
+        assertEquals(10_000_000L, started.positionTicks)
+
+        val progress = report.copy(queue = null).toProgressInfo()
+        assertNull(progress.nowPlayingQueue)
+        assertEquals("playlistItem1", progress.playlistItemId)
     }
 
     @Test

@@ -76,6 +76,9 @@ sealed interface PlayerUiState {
         val trickplay: TrickplayInfo? = null,
         /** 这一季的每一集，控制栏下方“本季剧集”那一排用；不是剧集或者还没读到时为空。 */
         val seasonEpisodes: List<MediaItem> = emptyList(),
+        /** 手机发来的播放队列里，前面、后面还有没有。 */
+        val queuedPrevious: Boolean = false,
+        val queuedNext: Boolean = false,
         /** SRT 等文字字幕的样式，开始播放时从设置读。 */
         val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
         /** 字幕相对视频的延迟，正数让字幕晚出现。 */
@@ -309,15 +312,24 @@ data class AutoSkipped(val type: SegmentType, val itemId: String, val positionMi
 
 /** 播放页顶部的提示。 */
 enum class PlayerNotice {
-    /** 按频道键：已经是最后一集。 */
+    /** 按频道键：已经是最后一集，或者播放队列的最后一个。 */
     NO_NEXT,
     NO_PREVIOUS,
 
     /** 找上一集、下一集时服务器出错。 */
     LOOKUP_FAILED,
 
-    /** 手机要把片子加到播放队列里，Koi 没有播放队列。 */
-    QUEUE_UNSUPPORTED,
+    /** 手机上点了“接下来播放”，加到了播放队列里。 */
+    QUEUED_NEXT,
+
+    /** 手机上点了“加到播放队列”，放在了最后。 */
+    QUEUED_LAST,
+
+    /** 跟着一起看的组时按组的播放列表放，不能加到自己的队列里。 */
+    QUEUE_LOCKED_IN_GROUP,
+
+    /** 播放队列里有放不了的，跳过了。 */
+    QUEUE_ITEM_SKIPPED,
 
     /** 网速不够播放原文件，按网速降了画质。 */
     BANDWIDTH_LOWERED,

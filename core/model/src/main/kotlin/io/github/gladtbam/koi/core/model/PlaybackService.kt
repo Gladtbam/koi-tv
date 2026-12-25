@@ -198,7 +198,14 @@ data class PlaybackReport(
     /** null 表示关闭了字幕。 */
     val subtitleStreamIndex: Int?,
     val playMethod: PlayMethod = PlayMethod.DIRECT_PLAY,
+    /** 正在播的是播放队列里的哪一个。 */
+    val queuedItem: QueuedItem? = null,
+    /** 整个播放队列，手机上看得到接下来放什么；只报告给 Jellyfin。服务器已经知道、没有变时为 null。 */
+    val queue: List<QueuedItem>? = null,
 )
+
+/** 播放队列里的一个。同一个条目可以加好几次，[number] 每次都不同。 */
+data class QueuedItem(val number: Int, val itemId: String)
 
 /** 服务器上的一个后备字体文件。[name] 是文件名，[modifiedMillis] 是服务器上的修改时间。 */
 data class RemoteFont(val name: String, val sizeBytes: Long, val modifiedMillis: Long?)

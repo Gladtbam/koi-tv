@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.PlayMethod as KoiPlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.QueuedItem
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
@@ -62,6 +63,7 @@ import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.ProfileCondition
 import org.jellyfin.sdk.model.api.ProfileConditionType
 import org.jellyfin.sdk.model.api.ProfileConditionValue
+import org.jellyfin.sdk.model.api.QueueItem
 import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.TranscodeSeekInfo
 import org.jellyfin.sdk.model.api.TranscodingProfile
@@ -212,43 +214,13 @@ internal class JellyfinPlaybackService @Inject constructor(
 
     override suspend fun reportStart(session: Session, report: PlaybackReport): ServerResult<Unit> =
         clients.call(session, TAG) { api ->
-            api.sessionApi.reportPlaybackStart(
-                PlaybackStartInfo(
-                    itemId = UUID.fromString(report.itemId),
-                    mediaSourceId = report.mediaSourceId,
-                    playSessionId = report.playSessionId,
-                    positionTicks = report.positionMillis * TICKS_PER_MILLISECOND,
-                    isPaused = report.isPaused,
-                    audioStreamIndex = report.audioStreamIndex,
-                    subtitleStreamIndex = report.subtitleStreamIndex ?: SUBTITLES_OFF,
-                    canSeek = true,
-                    isMuted = false,
-                    playMethod = report.playMethod.toJellyfin(),
-                    repeatMode = RepeatMode.REPEAT_NONE,
-                    playbackOrder = PlaybackOrder.DEFAULT,
-                ),
-            )
+            api.sessionApi.reportPlaybackStart(report.toStartInfo())
             ServerResult.Success(Unit)
         }
 
     override suspend fun reportProgress(session: Session, report: PlaybackReport): ServerResult<Unit> =
         clients.call(session, TAG) { api ->
-            api.sessionApi.reportPlaybackProgress(
-                PlaybackProgressInfo(
-                    itemId = UUID.fromString(report.itemId),
-                    mediaSourceId = report.mediaSourceId,
-                    playSessionId = report.playSessionId,
-                    positionTicks = report.positionMillis * TICKS_PER_MILLISECOND,
-                    isPaused = report.isPaused,
-                    audioStreamIndex = report.audioStreamIndex,
-                    subtitleStreamIndex = report.subtitleStreamIndex ?: SUBTITLES_OFF,
-                    canSeek = true,
-                    isMuted = false,
-                    playMethod = report.playMethod.toJellyfin(),
-                    repeatMode = RepeatMode.REPEAT_NONE,
-                    playbackOrder = PlaybackOrder.DEFAULT,
-                ),
-            )
+            api.sessionApi.reportPlaybackProgress(report.toProgressInfo())
             ServerResult.Success(Unit)
         }
 
@@ -278,6 +250,45 @@ internal class JellyfinPlaybackService @Inject constructor(
         const val TAG = "JellyfinPlaybackService"
     }
 }
+
+internal fun PlaybackReport.toStartInfo() = PlaybackStartInfo(
+    itemId = UUID.fromString(itemId),
+    mediaSourceId = mediaSourceId,
+    playSessionId = playSessionId,
+    positionTicks = positionMillis * TICKS_PER_MILLISECOND,
+    isPaused = isPaused,
+    audioStreamIndex = audioStreamIndex,
+    subtitleStreamIndex = subtitleStreamIndex ?: SUBTITLES_OFF,
+    canSeek = true,
+    isMuted = false,
+    playMethod = playMethod.toJellyfin(),
+    repeatMode = RepeatMode.REPEAT_NONE,
+    playbackOrder = PlaybackOrder.DEFAULT,
+    nowPlayingQueue = queue?.toJellyfin(),
+    playlistItemId = queuedItem?.playlistItemId,
+)
+
+internal fun PlaybackReport.toProgressInfo() = PlaybackProgressInfo(
+    itemId = UUID.fromString(itemId),
+    mediaSourceId = mediaSourceId,
+    playSessionId = playSessionId,
+    positionTicks = positionMillis * TICKS_PER_MILLISECOND,
+    isPaused = isPaused,
+    audioStreamIndex = audioStreamIndex,
+    subtitleStreamIndex = subtitleStreamIndex ?: SUBTITLES_OFF,
+    canSeek = true,
+    isMuted = false,
+    playMethod = playMethod.toJellyfin(),
+    repeatMode = RepeatMode.REPEAT_NONE,
+    playbackOrder = PlaybackOrder.DEFAULT,
+    nowPlayingQueue = queue?.toJellyfin(),
+    playlistItemId = queuedItem?.playlistItemId,
+)
+
+private fun List<QueuedItem>.toJellyfin(): List<QueueItem> =
+    map { QueueItem(id = UUID.fromString(it.itemId), playlistItemId = it.playlistItemId) }
+
+private val QueuedItem.playlistItemId: String get() = "playlistItem$number"
 
 private fun KoiPlayMethod.toJellyfin(): PlayMethod = when (this) {
     KoiPlayMethod.DIRECT_PLAY -> PlayMethod.DIRECT_PLAY

@@ -119,7 +119,10 @@ class RemoteControlTest {
         remote.dispatch(RemoteCommand.DisplayMessage(header = null, text = "开饭了", timeoutMillis = null))
         runCurrent()
 
-        assertEquals(listOf(PlaybackRequest(itemId = "b", startPositionMillis = 5_000, audioStreamIndex = 2)), requests)
+        val expected = PlaybackRequest(
+            itemId = "b", startPositionMillis = 5_000, audioStreamIndex = 2, queue = listOf("a", "b"), queueIndex = 1,
+        )
+        assertEquals(listOf(expected), requests)
         assertEquals(listOf("开饭了"), messages)
     }
 

@@ -15,6 +15,11 @@ data class PlaybackRequest(
     val subtitleStreamIndex: Int? = null,
     /** 要从 [startPositionMillis] 准确开始，不按设置里的“续播时后退”往回退：跟着一起看的组、撤销跳过时用。 */
     val exactPosition: Boolean = false,
+    /** 从上次看到的地方开始，不看 [startPositionMillis]：播放队列里只有条目的 id，看到了哪里要读到条目才知道。 */
+    val resume: Boolean = false,
+    /** 手机一次发来好几个时，按顺序放的全部条目，[itemId] 是其中的第 [queueIndex] 个；只放这一个时是空的。 */
+    val queue: List<String> = emptyList(),
+    val queueIndex: Int = 0,
 ) {
     companion object {
         /** 和 Jellyfin 的约定一致：-1 表示不显示字幕。 */

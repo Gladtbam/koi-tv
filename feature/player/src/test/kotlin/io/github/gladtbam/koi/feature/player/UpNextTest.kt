@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PartNumber
+import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
@@ -11,6 +12,7 @@ import io.github.gladtbam.koi.core.testing.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -49,6 +51,35 @@ class UpNextTest {
         // 最后一段之后照整部片找
         upNext.find(testSession, second)
         assertNull(upNext.awaitAutoPlay())
+    }
+
+    @Test
+    fun `播放队列的下一个总是接着放，不看自动播放的设置，也不找下一集`() = runTest {
+        settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = false, autoPlayCollection = false))
+        library.nextEpisode = { ServerResult.Success(episode("e2")) }
+        val upNext = upNext(this)
+        val queued = PlaybackRequest(itemId = "e9", resume = true)
+        upNext.find(testSession, episode("e1"), queued = queued)
+        assertEquals(NextItem(queued, NextKind.QUEUE), upNext.awaitAutoPlay())
+        // 分段影片先放完
+        upNext.find(testSession, movie("cd1"), nextPart = movie("cd2"), queued = queued)
+        assertEquals("cd2", upNext.awaitAutoPlay()?.id)
+        // 队列放完了，和没有时一样
+        upNext.find(testSession, episode("e9"))
+        assertNull(upNext.awaitAutoPlay())
+        assertEquals(NextKind.EPISODE, upNext.await()?.kind)
+    }
+
+    @Test
+    fun `等的时候往队列里加了片子，接着放加的`() = runTest {
+        library.nextEpisode = { CompletableDeferred<ServerResult<MediaItem?>>().await() }
+        val upNext = upNext(backgroundScope)
+        upNext.find(testSession, episode("e1"))
+        val waiting = async { upNext.awaitAutoPlay() }
+        runCurrent()
+        upNext.find(testSession, episode("e1"), queued = PlaybackRequest(itemId = "x"))
+        runCurrent()
+        assertEquals("x", waiting.await()?.id)
     }
 
     @Test

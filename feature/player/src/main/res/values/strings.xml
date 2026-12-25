@@ -8,6 +8,8 @@
     <string name="player_next_episode">Next episode</string>
     <string name="player_previous_part">Previous part</string>
     <string name="player_next_part">Next part</string>
+    <string name="player_previous_item">Previous in queue</string>
+    <string name="player_next_item">Next in queue</string>
     <string name="player_film_part">Part %1$d of %2$d</string>
     <string name="player_seek_back">Back %1$s seconds</string>
     <string name="player_seek_forward">Forward %1$s seconds</string>
@@ -150,8 +152,13 @@
     <string name="player_no_audio">This device can\'t decode this video\'s audio, so it\'s playing without sound.</string>
     <string name="player_no_next_episode">This is the last episode</string>
     <string name="player_no_previous_episode">This is the first episode</string>
+    <string name="player_no_next_item">This is the last item in the queue</string>
+    <string name="player_no_previous_item">This is the first item in the queue</string>
     <string name="player_episode_lookup_failed">Couldn\'t get that episode. Try again later</string>
-    <string name="player_queue_unsupported">Koi doesn\'t support play queues and can only play right away</string>
+    <string name="player_queued_next">Added to the queue to play next</string>
+    <string name="player_queued_last">Added to the end of the queue</string>
+    <string name="player_queue_locked">The queue can\'t be changed while watching together</string>
+    <string name="player_queue_item_skipped">Skipped an item in the queue that couldn\'t be loaded</string>
 
     <string name="player_chapters">Chapters</string>
     <string name="player_season_episodes">This season</string>

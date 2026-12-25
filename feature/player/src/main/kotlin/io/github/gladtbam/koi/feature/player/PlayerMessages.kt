@@ -31,6 +31,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
@@ -131,10 +132,15 @@ internal fun SkipPrompt(text: String, hint: String, modifier: Modifier = Modifie
 /** 播放页自己给的提示 [notice] 怎么说。 */
 @Composable
 internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): String = when (notice) {
-    PlayerNotice.NO_NEXT -> stringResource(R.string.player_no_next_episode)
-    PlayerNotice.NO_PREVIOUS -> stringResource(R.string.player_no_previous_episode)
+    PlayerNotice.NO_NEXT ->
+        stringResource(if (state.item.type == MediaType.EPISODE) R.string.player_no_next_episode else R.string.player_no_next_item)
+    PlayerNotice.NO_PREVIOUS ->
+        stringResource(if (state.item.type == MediaType.EPISODE) R.string.player_no_previous_episode else R.string.player_no_previous_item)
     PlayerNotice.LOOKUP_FAILED -> stringResource(R.string.player_episode_lookup_failed)
-    PlayerNotice.QUEUE_UNSUPPORTED -> stringResource(R.string.player_queue_unsupported)
+    PlayerNotice.QUEUED_NEXT -> stringResource(R.string.player_queued_next)
+    PlayerNotice.QUEUED_LAST -> stringResource(R.string.player_queued_last)
+    PlayerNotice.QUEUE_LOCKED_IN_GROUP -> stringResource(R.string.player_queue_locked)
+    PlayerNotice.QUEUE_ITEM_SKIPPED -> stringResource(R.string.player_queue_item_skipped)
     PlayerNotice.BANDWIDTH_LOWERED -> stringResource(
         R.string.player_bandwidth_lowered,
         state.bandwidth?.let { MediaNumbers.bitrate(it) }.orEmpty(),

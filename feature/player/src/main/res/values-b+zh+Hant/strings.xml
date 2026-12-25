@@ -8,6 +8,8 @@
     <string name="player_next_episode">下一集</string>
     <string name="player_previous_part">上一段</string>
     <string name="player_next_part">下一段</string>
+    <string name="player_previous_item">上一個</string>
+    <string name="player_next_item">下一個</string>
     <string name="player_film_part">第 %1$d 段，共 %2$d 段</string>
     <string name="player_seek_back">後退 %1$s 秒</string>
     <string name="player_seek_forward">前進 %1$s 秒</string>
@@ -146,8 +148,13 @@
     <string name="player_no_audio">此裝置無法解碼該影片的音軌，目前播放沒有聲音。</string>
     <string name="player_no_next_episode">已是最後一集</string>
     <string name="player_no_previous_episode">已是第一集</string>
+    <string name="player_no_next_item">已是播放佇列的最後一個</string>
+    <string name="player_no_previous_item">已是播放佇列的第一個</string>
     <string name="player_episode_lookup_failed">無法取得該集，請稍後重試</string>
-    <string name="player_queue_unsupported">Koi 不支援播放佇列，只能立即播放</string>
+    <string name="player_queued_next">已加入播放佇列，接下來播放</string>
+    <string name="player_queued_last">已加入播放佇列末端</string>
+    <string name="player_queue_locked">一起看時不能變更播放佇列</string>
+    <string name="player_queue_item_skipped">播放佇列中有內容無法載入，已略過</string>
 
     <string name="player_chapters">章節</string>
     <string name="player_season_episodes">本季單集</string>

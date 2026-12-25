@@ -54,8 +54,8 @@ internal class SystemMediaSession(context: Context, commands: SystemMediaCommand
             sessionPlayer.delegate = value
         }
 
-    /** 换成 [item]；[seekSeconds] 是系统的“快退”“快进”走几秒。 */
-    fun show(item: MediaItem, seekSeconds: SeekSeconds) = sessionPlayer.show(item, seekSeconds)
+    /** 换成 [item]；[seekSeconds] 是系统的“快退”“快进”走几秒，[queue] 决定系统上能不能换到上一个、下一个，投屏时没有。 */
+    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue? = null) = sessionPlayer.show(item, seekSeconds, queue)
 
     fun release() {
         player = null
@@ -69,6 +69,7 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
 
     private var item: MediaItem? = null
     private var seekSeconds = SeekSeconds()
+    private var queue: PlayQueue? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = invalidateState()
@@ -83,9 +84,10 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
             invalidateState()
         }
 
-    fun show(item: MediaItem, seekSeconds: SeekSeconds) {
+    fun show(item: MediaItem, seekSeconds: SeekSeconds, queue: PlayQueue?) {
         this.item = item
         this.seekSeconds = seekSeconds
+        this.queue = queue
         invalidateState()
     }
 
@@ -94,7 +96,7 @@ private class SessionPlayer(private val commands: SystemMediaCommands) : SimpleB
         val player = delegate
         val durationMs = player?.duration?.takeIf { it != C.TIME_UNSET } ?: item.runTimeMillis
         val state = State.Builder()
-            .setAvailableCommands(SystemMediaInfo.commands(item))
+            .setAvailableCommands(SystemMediaInfo.commands(item, queue))
             .setPlaylist(listOf(playlistItem(item, durationMs)))
             .setSeekBackIncrementMs(seekSeconds.backMillis)
             .setSeekForwardIncrementMs(seekSeconds.forwardMillis)
@@ -169,9 +171,9 @@ internal object SystemMediaInfo {
         return listOfNotNull(number, item.name).joinToString(" · ")
     }
 
-    /** 剧集才有上一集、下一集，分段影片才有上一段、下一段。 */
+    /** 剧集才有上一集、下一集，分段影片才有上一段、下一段；播放队列里前后还有时都有。 */
     @OptIn(UnstableApi::class)
-    fun commands(item: MediaItem): Player.Commands = Player.Commands.Builder()
+    fun commands(item: MediaItem, queue: PlayQueue?): Player.Commands = Player.Commands.Builder()
         .addAll(
             Player.COMMAND_PLAY_PAUSE,
             Player.COMMAND_STOP,
@@ -183,7 +185,7 @@ internal object SystemMediaInfo {
             Player.COMMAND_GET_TIMELINE,
             Player.COMMAND_GET_METADATA,
         )
-        .addIf(Player.COMMAND_SEEK_TO_NEXT, item.canGoNext)
-        .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, item.canGoPrevious)
+        .addIf(Player.COMMAND_SEEK_TO_NEXT, item.canGoNext || queue?.hasNext == true)
+        .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, item.canGoPrevious || queue?.hasPrevious == true)
         .build()
 }
