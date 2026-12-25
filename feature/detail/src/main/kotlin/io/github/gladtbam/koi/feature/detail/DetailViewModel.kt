@@ -149,8 +149,9 @@ class DetailViewModel @AssistedInject constructor(
     private var relatedJob: Job? = null
     private var actionFailedJob: Job? = null
 
-    /** 这部剧没有文件的单集，见 [readMissingEpisodes]。 */
+    /** 这部剧没有文件的单集，见 [loadMissingEpisodes]。 */
     private var missingEpisodes: List<MissingEpisode> = emptyList()
+    private var missingJob: Job? = null
 
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
     private var trackPreference: TrackPreference? = null
@@ -527,6 +528,7 @@ class DetailViewModel @AssistedInject constructor(
                     refreshed.shownSeasons.none { it.id == selected } -> refreshed.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
                     else -> loadEpisodes(seriesId, selected, quiet = true)
                 }
+                loadMissingEpisodes(session, seriesId)
             }
             else -> Unit
         }
@@ -576,28 +578,25 @@ class DetailViewModel @AssistedInject constructor(
         }
         val seasons = parts.seasons.orFail(session) ?: return
         val nextUp = (parts.nextUp as? ServerResult.Success)?.value
-        val missing = MissingEpisodes.of(missingEpisodes, seasons)
         val selected = preferredSeasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: parts.rewatch?.next?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: nextUp?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             // 没看过的剧从第一个正片季开始，特别篇（第 0 季）放到后面
             ?: seasons.firstOrNull { (it.seasonNumber ?: 0) > 0 }?.id
             ?: seasons.firstOrNull()?.id
-            // 一集文件都还没有的剧
-            ?: missing.seasons.firstOrNull()?.id
         _uiState.value = DetailUiState.Series(
             detail = detail,
             seasons = seasons,
             selectedSeasonId = selected,
             episodes = if (selected == null) EpisodeList.Loaded(emptyList()) else EpisodeList.Loading,
             playTarget = nextUp,
-            missing = missing,
             rewatch = parts.rewatch,
         )
         if (selected != null) loadEpisodes(seriesId, selected)
+        loadMissingEpisodes(session, seriesId)
     }
 
-    /** 剧集页一起读的几项，读到的缺失单集在 [missingEpisodes] 里。 */
+    /** 剧集页一起读的几项。 */
     private class SeriesParts(
         val seasons: ServerResult<List<MediaItem>>,
         val nextUp: ServerResult<MediaItem?>,
@@ -608,7 +607,6 @@ class DetailViewModel @AssistedInject constructor(
         val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
         val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
         val rewatch = async { readRewatch(session, seriesId) }
-        launch { readMissingEpisodes(session, seriesId) }
         SeriesParts(seasons.await(), nextUp.await(), rewatch.await())
     }
 
@@ -619,12 +617,19 @@ class DetailViewModel @AssistedInject constructor(
             is ServerResult.Failure -> RewatchState(next = null)
         }
 
-    /** 设置里打开了“显示缺失的单集”才读。读不到时用上次读到的，页面照常显示。 */
-    private suspend fun readMissingEpisodes(session: Session, seriesId: String) {
-        missingEpisodes = if (playbackSettings.settings.first().showMissingEpisodes) {
-            (libraryService.missingEpisodes(session, seriesId) as? ServerResult.Success)?.value ?: missingEpisodes
-        } else {
-            emptyList()
+    /** 设置里打开了“显示缺失的单集”才读。季多的剧要问好几次，页面先显示，读到了再补上；读不到时用上次读到的。 */
+    private fun loadMissingEpisodes(session: Session, seriesId: String) {
+        missingJob?.cancel()
+        missingJob = viewModelScope.launch {
+            missingEpisodes = if (playbackSettings.settings.first().showMissingEpisodes) {
+                (libraryService.missingEpisodes(session, seriesId) as? ServerResult.Success)?.value ?: return@launch
+            } else {
+                emptyList()
+            }
+            updateSeries { it.copy(missing = MissingEpisodes.of(missingEpisodes, it.seasons)) }
+            // 一集文件都没有的剧，或者选中的那一季刚才还缺、现在不列了
+            val state = _uiState.value as? DetailUiState.Series ?: return@launch
+            if (state.shownSeasons.none { it.id == state.selectedSeasonId }) state.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
         }
     }
 

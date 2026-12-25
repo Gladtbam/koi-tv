@@ -102,6 +102,6 @@ class JellyfinRequestsTest {
     private companion object {
         /** 直接返回数组的接口。 */
         val ARRAYS = listOf("/Latest", "/LocalTrailers", "/SpecialFeatures")
-        val PARALLEL = setOf("filterOptions", "extras")
+        val PARALLEL = setOf("filterOptions", "extras", "missingEpisodes")
     }
 }

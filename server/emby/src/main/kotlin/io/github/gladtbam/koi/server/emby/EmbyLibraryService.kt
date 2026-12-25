@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.server.common.urlEncode
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -375,13 +376,18 @@ internal class EmbyLibraryService @Inject constructor(
 
     override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val result = items(
-                session,
-                "/Shows/${urlEncode(seriesId)}/Episodes",
-                CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,Overview,PremiereDate"),
+            // /Shows/{id}/Episodes 只在这个用户自己打开了“显示缺失的单集”时才给。这两个接口不看那个开关，一个给播过的，一个给还没播的
+            val query = CARD_QUERY + mapOf(
+                "UserId" to session.userId,
+                "ParentId" to seriesId,
+                "Limit" to MISSING_LIMIT,
+                "Fields" to "$CARD_FIELDS,Overview,PremiereDate",
             )
+            val episodes = coroutineScope {
+                listOf("/Shows/Missing", "/Shows/Upcoming").map { path -> async { items(session, path, query).items } }.awaitAll().flatten()
+            }
             ServerResult.Success(
-                result.items.filter { it.isVirtual }.map { it.toMissingEpisode(session.server.baseUrl) }.distinctBy { it.item.id },
+                episodes.filter { it.isVirtual }.map { it.toMissingEpisode(session.server.baseUrl) }.distinctBy { it.item.id },
             )
         }
 
@@ -640,6 +646,9 @@ internal class EmbyLibraryService @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyLibraryService"
+
+        /** 一部剧最多列这么多缺失的集。 */
+        const val MISSING_LIMIT = 500
 
         /** 找下一集时往后看几集，跳过中间缺文件的集。 */
         const val NEXT_EPISODE_LOOKAHEAD = 6

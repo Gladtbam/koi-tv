@@ -56,7 +56,7 @@ class EmbyLibraryTest {
                         "OfficialRatings" -> """{"Items":[{"Name":"PG-13","Id":5},{"Name":"TV-14"},{"Name":""}]}"""
                         "Upcoming" -> UPCOMING
                         "Persons" -> PERSONS
-                        "Episodes" -> EPISODES
+                        "Episodes", "Missing" -> EPISODES
                         "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
                         else -> ITEMS
                     }
@@ -185,14 +185,15 @@ class EmbyLibraryTest {
     }
 
     @Test
-    fun `缺失的单集从整部剧里挑没有文件的，没有 ID 的也分得开`() = runBlocking {
+    fun `缺失的单集分播过的和还没播的两处问，没有 ID 的也分得开`() = runBlocking {
         val missing = (service.missingEpisodes(session, "s1") as ServerResult.Success).value
 
-        assertEquals("/emby/Shows/s1/Episodes", requests.single().encodedPath)
-        assertNull(requests.single().queryParameter("SeasonId"))
-        assertTrue("PremiereDate" in requests.single().queryParameter("Fields")!!.split(','))
-        assertEquals(listOf(2, 3), missing.map { it.item.episodeNumber })
-        assertEquals(2, missing.map { it.item.id }.toSet().size)
+        assertEquals(setOf("/emby/Shows/Missing", "/emby/Shows/Upcoming"), requests.map { it.encodedPath }.toSet())
+        assertTrue(requests.all { it.queryParameter("ParentId") == "s1" })
+        assertTrue(requests.all { "PremiereDate" in it.queryParameter("Fields")!!.split(',') })
+        // 有文件的（FileSystem）不要
+        assertEquals(listOf(2, 3), missing.take(2).map { it.item.episodeNumber })
+        assertEquals(4, missing.map { it.item.id }.toSet().size)
         assertTrue(missing.none { it.item.id.isEmpty() })
         assertEquals(LocalDate.of(2027, 1, 10), missing.first().airDate)
         assertEquals("第 1 季", missing.first().seasonName)

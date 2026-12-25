@@ -30,7 +30,10 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -391,21 +394,38 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            // /Shows/{id}/Episodes 只在这个用户自己打开了“显示缺失的单集”时才给，这里按没有文件的条目查
-            val result = api.cards(
-                session,
-                "/Items",
-                ITEMS_CARD_QUERY + mapOf(
-                    "parentId" to seriesId,
-                    "recursive" to true,
-                    "includeItemTypes" to listOf(BaseItemKind.EPISODE),
-                    "locationTypes" to listOf(LocationType.VIRTUAL),
-                    "fields" to listOf(ItemFields.OVERVIEW),
-                    "enableTotalRecordCount" to false,
-                ),
-            )
+            // /Shows/{id}/Episodes 只在这个用户自己打开了“显示缺失的单集”时才给。按 locationTypes 查没有文件的不看那个开关，
+            // 但只在问某一季时有用，问整部剧时服务器不理会它。整季都没有文件的季也要这样另外查
+            val virtual = mapOf("locationTypes" to listOf(LocationType.VIRTUAL), "enableTotalRecordCount" to false)
+            val bare = mapOf("enableUserData" to false, "enableImages" to false)
+            val seasonIds = coroutineScope {
+                val real = async { api.cards(session, "/Shows/$seriesId/Seasons", bare + ("isMissing" to false)) }
+                val missing = async {
+                    api.cards(session, "/Items", bare + virtual + mapOf("parentId" to seriesId, "includeItemTypes" to listOf(BaseItemKind.SEASON)))
+                }
+                (real.await().items + missing.await().items).map { it.id }.distinct()
+            }
+            val parallel = Semaphore(MISSING_PARALLEL)
+            val episodes = coroutineScope {
+                seasonIds.map { seasonId ->
+                    async {
+                        parallel.withPermit {
+                            api.cards(
+                                session,
+                                "/Items",
+                                ITEMS_CARD_QUERY + virtual + mapOf(
+                                    "parentId" to seasonId,
+                                    "recursive" to true,
+                                    "includeItemTypes" to listOf(BaseItemKind.EPISODE),
+                                    "fields" to listOf(ItemFields.OVERVIEW),
+                                ),
+                            )
+                        }
+                    }
+                }.awaitAll().flatMap { it.items }
+            }
             ServerResult.Success(
-                result.items
+                episodes
                     .filter { it.locationType == LocationType.VIRTUAL }
                     .map { it.toMissingEpisode(session.server.baseUrl) }
                     .distinctBy { it.item.id },
@@ -662,6 +682,9 @@ internal class JellyfinLibraryService @Inject constructor(
 
     private companion object {
         const val TAG = "JellyfinLibraryService"
+
+        /** 查缺失的集时同时问几季。 */
+        const val MISSING_PARALLEL = 4
 
         /** 卡片的列表都带上：要观看记录，图片只要卡片用得到的几种，各一张。 */
         val CARD_QUERY = mapOf(
