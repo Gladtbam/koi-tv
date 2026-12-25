@@ -134,6 +134,10 @@
     <string name="settings_subtitle_language_off">不顯示字幕</string>
     <string name="settings_hide_other_subtitles">沒有慣用語言的字幕時不顯示字幕</string>
     <string name="settings_hide_other_subtitles_detail">關閉時，沒有慣用語言的字幕就按伺服器的選擇顯示</string>
+    <string name="settings_understood_languages">聽得懂的語言</string>
+    <string name="settings_understood_languages_none">未選擇</string>
+    <string name="settings_understood_languages_detail">音軌是這些語言時，只顯示翻譯外語對白和招牌的強制字幕，沒有則不顯示字幕。為某部影集單獨選過的字幕優先</string>
+    <string name="settings_languages_separator">、</string>
     <string name="settings_subtitles_in_black_bar">對白放進下方黑邊</string>
     <string name="settings_subtitles_in_black_bar_detail">畫面上下有黑邊時生效，招牌和特效字不動</string>
     <string name="settings_secondary_subtitle_position">第二條字幕位置</string>

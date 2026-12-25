@@ -2,6 +2,8 @@ package io.github.gladtbam.koi.feature.settings.category
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -9,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.MultiChoicePanel
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
@@ -43,6 +46,18 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
                     checked = languages.hideOtherSubtitles,
                     onChange = { value -> viewModel.updatePlayback { it.copy(languages = it.languages.copy(hideOtherSubtitles = value)) } },
                     modifier = Modifier.settingRow(focusMemory, "hideOtherSubtitles"),
+                )
+            }
+        }
+        // 不显示字幕时，强制字幕也不显示
+        if (languages.subtitle != LanguagePreference.SUBTITLES_OFF) {
+            item {
+                UnderstoodLanguagesRow(
+                    languages = languages,
+                    onSelect = { language, selected ->
+                        viewModel.updatePlayback { it.copy(languages = it.languages.withUnderstood(language, selected)) }
+                    },
+                    modifier = Modifier.settingRow(focusMemory, "understoodLanguages"),
                 )
             }
         }
@@ -82,6 +97,36 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
                 modifier = Modifier.settingRow(focusMemory, "fonts"),
             )
         }
+    }
+}
+
+/** 听得懂的语言：一行写着选了哪些，按下从右侧选。名字可能很长，放在标题下面。 */
+@Composable
+private fun UnderstoodLanguagesRow(
+    languages: LanguagePreference,
+    onSelect: (language: String, selected: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.settings_understood_languages)
+    val selected = LanguagePreference.AUDIO_LANGUAGES.filter { it in languages.understood }.map { preferredLanguageText(it) }
+    LinkSettingRow(
+        title = title,
+        detail = selected.joinToString(stringResource(R.string.settings_languages_separator))
+            .ifEmpty { stringResource(R.string.settings_understood_languages_none) },
+        onClick = { open = true },
+        modifier = modifier,
+    )
+    if (open) {
+        MultiChoicePanel(
+            title = title,
+            options = LanguagePreference.AUDIO_LANGUAGES,
+            isSelected = { it in languages.understood },
+            label = { preferredLanguageText(it) },
+            onSelect = onSelect,
+            onDismiss = { open = false },
+            description = stringResource(R.string.settings_understood_languages_detail),
+        )
     }
 }
 

@@ -1279,7 +1279,9 @@ class PlayerViewModel @AssistedInject constructor(
         val remembered = playbackMemory.trackPreference(session, group)
         val settings = playbackSettings.settings.first()
         val automaticAudio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
-        val fileSubtitle = fileVersion.preferredSubtitle(listOfNotNull(remembered), settings.languages)
+        val audioIndex = target.audioStreamIndex ?: automaticAudio
+        // 字幕跟着这次要播的音轨选。播放中换音轨不再重新选，用户没动过的字幕不会自己开关
+        val fileSubtitle = fileVersion.preferredSubtitle(listOfNotNull(remembered), settings.languages, audioIndex)
         // 为这一集传过字幕、上次也用着它时接着用；只对这一集有效，不影响别的集
         val automaticSubtitle = uploaded.selected?.trackIndex ?: fileSubtitle
         // 同一部剧里换集时，按剧记的这几项照上一集的，不用重新读：刚选的可能还没存完
@@ -1296,7 +1298,7 @@ class PlayerViewModel @AssistedInject constructor(
             subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
         )
         this.playing = playing
-        wantedAudio = target.audioStreamIndex ?: automaticAudio
+        wantedAudio = audioIndex
         wantedSubtitle = when (val index = target.subtitleStreamIndex) {
             null -> automaticSubtitle
             PlaybackRequest.SUBTITLES_OFF -> null

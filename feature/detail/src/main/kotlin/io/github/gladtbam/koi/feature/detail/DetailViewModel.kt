@@ -169,7 +169,7 @@ class DetailViewModel @AssistedInject constructor(
     /** 选的音轨按剧记下，以后播放这部剧的其他集也照着选。 */
     fun selectAudio(index: Int) {
         val state = _uiState.value as? DetailUiState.Playable ?: return
-        updatePlayable { it.copy(audioIndex = index) }
+        updatePlayable { it.withAudio(index) }
         val track = state.version?.audioTracks?.firstOrNull { it.index == index } ?: return
         val traits = track.traits()
         trackPreference = (trackPreference ?: TrackPreference()).withAudio(traits)
@@ -341,11 +341,12 @@ class DetailViewModel @AssistedInject constructor(
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
                     languages = playbackSettings.settings.first().languages
+                    val audioIndex = version?.preferredAudio(preferences(), languages)
                     _uiState.value = DetailUiState.Playable(
                         detail = shown,
                         versionIndex = detail.versions.indexOf(version).coerceAtLeast(0),
-                        audioIndex = version?.preferredAudio(preferences(), languages),
-                        subtitleIndex = localIndex ?: version?.preferredSubtitle(preferences(), languages),
+                        audioIndex = audioIndex,
+                        subtitleIndex = automaticSubtitle(version, audioIndex),
                     )
                     chooseVersionAfter(playbackPrefetch.itemShown(session, detail), session, detail)
                 }
@@ -432,7 +433,7 @@ class DetailViewModel @AssistedInject constructor(
                 updatePlayable { state ->
                     val updated = state.withDetail(shown, chosen)
                     if (!changed) return@updatePlayable updated
-                    updated.copy(subtitleIndex = localIndex ?: updated.version?.preferredSubtitle(preferences(), languages))
+                    updated.copy(subtitleIndex = automaticSubtitle(updated.version, updated.audioIndex))
                 }
                 playbackPrefetch.itemShown(session, detail)
             }
@@ -493,12 +494,25 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     /** 换成 [detail] 里的 [version]，音轨和字幕也跟着重新选。 */
-    private fun DetailUiState.Playable.withVersion(detail: ItemDetail, version: MediaVersion?) = copy(
-        detail = detail,
-        versionIndex = detail.versions.indexOfFirst { it.id == version?.id }.coerceAtLeast(0),
-        audioIndex = version?.preferredAudio(preferences(), languages),
-        subtitleIndex = localSubtitleIndex ?: version?.preferredSubtitle(preferences(), languages),
-    )
+    private fun DetailUiState.Playable.withVersion(detail: ItemDetail, version: MediaVersion?): DetailUiState.Playable {
+        val audioIndex = version?.preferredAudio(preferences(), languages)
+        return copy(
+            detail = detail,
+            versionIndex = detail.versions.indexOfFirst { it.id == version?.id }.coerceAtLeast(0),
+            audioIndex = audioIndex,
+            subtitleIndex = automaticSubtitle(version, audioIndex),
+        )
+    }
+
+    /** 换成 [index] 这条音轨。字幕是自动选的就按新的音轨重新选，设置了听得懂的语言时可能要开关；自己选的不动。 */
+    private fun DetailUiState.Playable.withAudio(index: Int): DetailUiState.Playable {
+        val automatic = subtitleIndex == automaticSubtitle(version, audioIndex)
+        return copy(audioIndex = index, subtitleIndex = if (automatic) automaticSubtitle(version, index) else subtitleIndex)
+    }
+
+    /** 播 [audioIndex] 时自动选的字幕：从手机传来、上次用着的那条，没有时按偏好选。 */
+    private fun automaticSubtitle(version: MediaVersion?, audioIndex: Int?): Int? =
+        localSubtitleIndex ?: version?.preferredSubtitle(preferences(), languages, audioIndex)
 
     private suspend fun loadSeries(session: Session, detail: ItemDetail, preferredSeasonId: String?) {
         // 剧集页的主按钮会播放某一集：先量好网速

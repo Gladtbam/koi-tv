@@ -164,22 +164,8 @@ fun <T> ChoicePanel(
                 .fillMaxSize()
                 .padding(start = 16.dp, end = 16.dp, top = KoiDimens.SafeAreaVertical),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                // 面板可能在 Surface 外面打开（卡片菜单），那里的默认文字颜色是黑的
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-            )
             val note = listOfNotNull(description, stringResource(R.string.ui_choice_paging).takeIf { paged })
-            note.ifEmpty { null }?.joinToString("\n")?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                )
-            }
+            SidePanelHeader(title, note.ifEmpty { null }?.joinToString("\n"))
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -218,6 +204,26 @@ fun <T> ChoicePanel(
                 }
             }
         }
+    }
+}
+
+/** 选项上方的标题和说明。 */
+@Composable
+internal fun SidePanelHeader(title: String, description: String?) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        // 面板可能在 Surface 外面打开（卡片菜单），那里的默认文字颜色是黑的
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+    )
+    if (description != null) {
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        )
     }
 }
 

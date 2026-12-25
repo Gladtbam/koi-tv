@@ -94,6 +94,25 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `换音轨时自动选的字幕按听得懂的语言重新选，自己选的不动`() = runTest {
+        val dual = version("4k", audio = listOf(audio(1), audio(2).copy(language = "eng")), defaultAudio = 1, subtitles = listOf(subtitle(3), subtitle(4)))
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
+        settings.settings.value = PlaybackSettings(languages = LanguagePreference(understood = setOf("en")))
+        val viewModel = viewModel("movie")
+        val automatic = viewModel.playable().subtitleIndex
+        assertEquals(dual.initialSubtitle(), automatic)
+        viewModel.selectAudio(2)
+        assertNull(viewModel.playable().subtitleIndex)
+        assertEquals(PlaybackRequest.SUBTITLES_OFF, viewModel.playRequest(fromStart = true)?.subtitleStreamIndex)
+        viewModel.selectAudio(1)
+        assertEquals(automatic, viewModel.playable().subtitleIndex)
+
+        viewModel.selectSubtitle(3)
+        viewModel.selectAudio(2)
+        assertEquals(3, viewModel.playable().subtitleIndex)
+    }
+
+    @Test
     fun `音轨和字幕默认用服务器选的`() = runTest {
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
         val state = viewModel("movie").playable()

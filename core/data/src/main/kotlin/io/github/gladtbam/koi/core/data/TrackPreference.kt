@@ -90,9 +90,9 @@ sealed interface SubtitleChoice {
 fun MediaVersion.preferredAudio(preferences: List<TrackPreference>, languages: LanguagePreference): Int? =
     preferences.firstNotNullOfOrNull { it.audioIn(this) } ?: languages.audioIn(this) ?: initialAudio()
 
-/** 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]。 */
-fun MediaVersion.preferredSubtitle(preferences: List<TrackPreference>, languages: LanguagePreference): Int? {
-    val choices = preferences.asSequence().map { it.subtitleIn(this) } + sequenceOf(languages).map { it.subtitleIn(this) }
+/** 选字幕，null 表示不显示字幕。顺序同 [preferredAudio]；[audioIndex] 是这次要播的音轨，听得懂时可能不用字幕。 */
+fun MediaVersion.preferredSubtitle(preferences: List<TrackPreference>, languages: LanguagePreference, audioIndex: Int?): Int? {
+    val choices = preferences.asSequence().map { it.subtitleIn(this) } + sequenceOf(languages).map { it.subtitleIn(this, audioIndex) }
     return when (val choice = choices.firstOrNull { it != SubtitleChoice.Default }) {
         SubtitleChoice.Off -> null
         is SubtitleChoice.Track -> choice.index

@@ -18,7 +18,13 @@ data class LanguagePreference(
     val subtitle: String? = null,
     /** 片子里没有首选语言的字幕时不显示字幕；false 时听服务器的。 */
     val hideOtherSubtitles: Boolean = false,
+    /** 听得懂的语言，从 [AUDIO_LANGUAGES] 里选：音轨是这些语言时只显示强制字幕。空的时候不看音轨。 */
+    val understood: Set<String> = emptySet(),
 ) {
+    /** 选上或去掉一种听得懂的语言。 */
+    fun withUnderstood(language: String, selected: Boolean): LanguagePreference =
+        copy(understood = if (selected) understood + language else understood - language)
+
     companion object {
         const val SUBTITLES_OFF = "off"
 
@@ -47,10 +53,12 @@ data class LanguagePreference(
             ?.index
     }
 
-    /** [version] 里该用的字幕；返回 [SubtitleChoice.Default] 时听服务器的。 */
-    fun subtitleIn(version: MediaVersion): SubtitleChoice {
+    /** [version] 播 [audioIndex] 这条音轨时该用的字幕；返回 [SubtitleChoice.Default] 时听服务器的。 */
+    fun subtitleIn(version: MediaVersion, audioIndex: Int?): SubtitleChoice {
+        if (subtitle == SUBTITLES_OFF) return SubtitleChoice.Off
+        val audio = version.audioTracks.firstOrNull { it.index == audioIndex }
+        if (audio != null && understood.any { audio.isIn(it) }) return forcedSubtitleIn(version, audio)
         val wanted = subtitle ?: return SubtitleChoice.Default
-        if (wanted == SUBTITLES_OFF) return SubtitleChoice.Off
         val match = version.subtitleTracks
             .filter { it.isIn(wanted) }
             .maxByOrNull {
@@ -63,6 +71,21 @@ data class LanguagePreference(
             else -> SubtitleChoice.Default
         }
     }
+
+    /**
+     * 听得懂 [audio] 时用的字幕：只翻译外语对白和招牌的强制字幕，没有就不显示。
+     * 语言按首选的字幕语言，没设时和音轨一样，这种强制字幕是给听得懂音轨的人看的。
+     */
+    private fun forcedSubtitleIn(version: MediaVersion, audio: AudioTrack): SubtitleChoice {
+        val match = version.subtitleTracks
+            .filter { it.isForced && (if (subtitle != null) it.isIn(subtitle) else it.isSameLanguageAs(audio)) }
+            .maxByOrNull { it.scriptScore(subtitle) + score(!it.isHearingImpaired, 2) + score(it.isDefault, 1) }
+        return match?.let { SubtitleChoice.Track(it.index) } ?: SubtitleChoice.Off
+    }
+
+    /** 粤语音轨配的也是中文字幕。 */
+    private fun SubtitleTrack.isSameLanguageAs(audio: AudioTrack): Boolean =
+        if (audio.isIn(CHINESE) || audio.isIn(CANTONESE)) isChinese() else sameLanguage(language, audio.language)
 
     /** 港片的国语、粤语音轨常常都标成中文，靠标题分。 */
     private fun AudioTrack.isIn(wanted: String): Boolean {
@@ -82,7 +105,7 @@ data class LanguagePreference(
         else -> sameLanguage(language, wanted)
     }
 
-    private fun SubtitleTrack.scriptScore(wanted: String): Int {
+    private fun SubtitleTrack.scriptScore(wanted: String?): Int {
         val variant = cjkVariant()
         return when (wanted) {
             SIMPLIFIED -> if (variant == CjkVariant.SC) 16 else score(variant == null, 8)
