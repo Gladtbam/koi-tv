@@ -56,7 +56,7 @@ data class DeviceCapabilities(
                 hdr = DisplayHdr(context).types().map(DisplayHdr::label),
                 videos = VideoFormat.entries.map { it.capability(support::decodeBy) },
                 passthrough = PASSTHROUGH.filter(audio::supportsEncoding).map(MediaLabels::audioEncoding),
-                maxPcmChannels = audio.maxChannelCount,
+                maxPcmChannels = maxPcmChannels(context),
             )
         }
 

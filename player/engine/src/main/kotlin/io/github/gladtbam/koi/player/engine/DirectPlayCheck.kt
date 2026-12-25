@@ -208,6 +208,8 @@ object DirectPlayCheck {
 
     /** 限了画质时可以原样转发的音频：码率最多几百 kbps。 */
     private val LOSSY_AUDIO_CODECS = setOf("aac", "ac3", "eac3", "mp3", "mp2", "opus", "vorbis")
+
+    /** 设置里限制了 PCM 的声道数时也要 5.1：由 Koi 自己混，对白增强才有单独的中置声道可以抬高。 */
     private const val MAX_AUDIO_CHANNELS = 6
 
     /** Jellyfin 按总码率上限给音频定上限，20 Mbps 以内音频最多 3.5 Mbps，5.1 声道的无损音轨会超，超了就重新编码。 */

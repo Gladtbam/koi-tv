@@ -235,7 +235,7 @@ class KoiPlayerFactory(
         val secondary = SecondarySubtitles(assHandler, assParserFactory)
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
-        val audioEffects = AudioEffects()
+        val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels)
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = dolbyDigital)
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)

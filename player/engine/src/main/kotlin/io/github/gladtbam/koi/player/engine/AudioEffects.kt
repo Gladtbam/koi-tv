@@ -8,9 +8,12 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
  *
  * 处理到一半的声音留在处理器里，两个地方不能共用一组：[pcm] 给直接输出 PCM 的那一路，
  * [dolbyDigital] 给编成 AC-3 的那一路，见 [DolbyDigitalAudioSink]。设置同时改两组，在主线程上改，马上生效。
+ *
+ * 限制了 PCM 的声道数（[maxPcmChannels]）时，直接输出 PCM 的那一路把多出来的声道混掉；
+ * 编成 AC-3 的那一路固定是 5.1，由功放分给各个喇叭，不受限制。
  */
-internal class AudioEffects {
-    val pcm = Chain()
+internal class AudioEffects(maxPcmChannels: Int? = null) {
+    val pcm = Chain(maxPcmChannels)
     val dolbyDigital = Chain()
     private val chains = listOf(pcm, dolbyDigital)
 
@@ -32,10 +35,13 @@ internal class AudioEffects {
             chains.forEach { it.volumeBoost.boostDb = value }
         }
 
-    class Chain {
+    class Chain(maxChannels: Int? = null) {
         internal val dialogueBoost = DialogueBoostAudioProcessor()
         internal val nightMode = NightModeAudioProcessor()
         internal val volumeBoost = VolumeBoostAudioProcessor()
-        val processors: List<AudioProcessor> = listOf(dialogueBoost, nightMode, volumeBoost)
+
+        // 对白增强和夜间模式要抬高中置声道，在混之前做；音量增强看混完的峰值，在最后
+        val processors: List<AudioProcessor> =
+            listOfNotNull(dialogueBoost, nightMode, maxChannels?.let(::DownmixAudioProcessor), volumeBoost)
     }
 }

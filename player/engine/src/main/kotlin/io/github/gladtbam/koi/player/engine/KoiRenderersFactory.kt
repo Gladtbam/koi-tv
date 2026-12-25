@@ -33,7 +33,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  *
  * [passthroughAllowed] 返回 false 的压缩音频不直通，改用 FFmpeg 解码：在设置里关掉了，或者在变速播放（见 [KoiPlayback.playbackSpeed]）。
  *
- * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、音量增强）。
+ * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、按设置混掉多出来的声道、音量增强）。
  * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。

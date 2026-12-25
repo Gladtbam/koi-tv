@@ -104,6 +104,12 @@
     <string name="settings_dolby_digital_ac3_off">AC-3 直通已关闭，不起作用</string>
     <string name="settings_dolby_digital">多声道转为杜比数字</string>
     <string name="settings_dolby_digital_detail">功放或回音壁只支持杜比数字（AC-3）时打开，5.1、7.1 的 AAC、FLAC 等音轨会转换后输出。设备不支持杜比数字时不起作用</string>
+    <string name="settings_pcm_channels">PCM 输出声道</string>
+    <string name="settings_pcm_channels_detail">解码后最多输出几个声道。设备报告的声道比实际能输出的多，听不到对白或环绕声时，可以选少一些</string>
+    <string name="settings_pcm_channels_auto">自动</string>
+    <string name="settings_pcm_channels_reported">设备报告的声道数：%1$d</string>
+    <string name="settings_pcm_channels_stereo">立体声</string>
+    <string name="settings_pcm_channels_stereo_detail">不影响直通和转为杜比数字的音频</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_hdr_video">HDR 视频</string>
     <string name="settings_hdr_video_detail">由系统把 HDR 转为 SDR 时，部分设备画面发灰，可以改为在本机或服务器上转换。解码器无法转换时交给服务器，账号没有视频转码权限则原样播放</string>

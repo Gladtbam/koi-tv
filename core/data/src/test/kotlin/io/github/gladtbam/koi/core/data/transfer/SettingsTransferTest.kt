@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
@@ -117,6 +118,7 @@ class SettingsTransferTest {
                 slowSoftwareDecoding = setOf("vc1-1080"),
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
+                pcmChannels = PcmChannels.STEREO,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
@@ -170,6 +172,7 @@ class SettingsTransferTest {
                     slowSoftwareDecoding = setOf("hevc-2160"),
                     subtitleResolution = SubtitleResolution.P720,
                     bufferSize = BufferSize.LARGE,
+                    pcmChannels = PcmChannels.SURROUND_5_1,
                 )
             }
         }
@@ -183,6 +186,7 @@ class SettingsTransferTest {
         assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)
         assertEquals(SubtitleResolution.P720, settings.subtitleResolution)
         assertEquals(BufferSize.LARGE, settings.bufferSize)
+        assertEquals(PcmChannels.SURROUND_5_1, settings.pcmChannels)
     }
 
     @Test

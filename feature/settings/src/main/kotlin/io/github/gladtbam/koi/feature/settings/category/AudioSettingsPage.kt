@@ -7,22 +7,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.PassthroughFormat
 import io.github.gladtbam.koi.core.model.PassthroughMode
+import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.languageDisplayName
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import io.github.gladtbam.koi.player.engine.pcmChannelChoices
 
 /** “音频”：音轨语言、直通和声音处理。 */
 @Composable
-internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+internal fun AudioSettingsPage(
+    viewModel: SettingsViewModel,
+    modifier: Modifier = Modifier,
+    device: DeviceOptionsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reportedChannels by device.maxPcmChannels.collectAsStateWithLifecycle()
     val passthrough = uiState.playback.audioPassthrough
     val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_audio), focusMemory, modifier) {
@@ -71,6 +79,25 @@ internal fun AudioSettingsPage(viewModel: SettingsViewModel, modifier: Modifier 
             )
         }
         item {
+            // 设备报告几个声道还没问到时先都列出来，不然已经选了 5.1 的会闪一下“自动”
+            val options = pcmChannelChoices(reportedChannels ?: Int.MAX_VALUE)
+            val selected = uiState.playback.pcmChannels.takeIf { it in options } ?: PcmChannels.AUTO
+            ChoiceSettingRow(
+                title = stringResource(R.string.settings_pcm_channels),
+                value = pcmChannelsText(selected),
+                options = options,
+                isSelected = { it == selected },
+                label = { pcmChannelsText(it) },
+                optionDetail = { option ->
+                    reportedChannels?.takeIf { option == PcmChannels.AUTO }?.let { stringResource(R.string.settings_pcm_channels_reported, it) }
+                },
+                onSelect = { channels -> viewModel.updatePlayback { it.copy(pcmChannels = channels) } },
+                detail = if (selected == PcmChannels.STEREO) stringResource(R.string.settings_pcm_channels_stereo_detail) else null,
+                panelDescription = stringResource(R.string.settings_pcm_channels_detail),
+                modifier = Modifier.settingRow(focusMemory, "pcmChannels"),
+            )
+        }
+        item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_dialogue_boost),
                 value = dialogueBoostText(uiState.playback.dialogueBoost),
@@ -98,6 +125,13 @@ private fun passthroughModeText(mode: PassthroughMode): Pair<Int, Int> = when (m
     PassthroughMode.AUTO -> R.string.settings_passthrough_auto to R.string.settings_passthrough_auto_detail
     PassthroughMode.OFF -> R.string.settings_passthrough_off to R.string.settings_passthrough_off_detail
     PassthroughMode.CUSTOM -> R.string.settings_passthrough_custom to R.string.settings_passthrough_custom_detail
+}
+
+@Composable
+private fun pcmChannelsText(channels: PcmChannels): String = when (channels) {
+    PcmChannels.AUTO -> stringResource(R.string.settings_pcm_channels_auto)
+    PcmChannels.STEREO -> stringResource(R.string.settings_pcm_channels_stereo)
+    PcmChannels.SURROUND_5_1 -> "5.1"
 }
 
 /** DTS 和 TrueHD 是技术名词，不翻译。 */

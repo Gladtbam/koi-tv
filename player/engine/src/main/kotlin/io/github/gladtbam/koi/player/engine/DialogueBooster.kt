@@ -1,10 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import io.github.gladtbam.koi.core.model.DialogueBoost
-import kotlin.math.abs
 import kotlin.math.pow
-import kotlin.math.sign
-import kotlin.math.tanh
 
 /**
  * 对白增强：抬高中置声道，档位高时再压低其他声道，系统把多声道混成立体声后对白就更突出；功放接收多声道 PCM 时也有效。
@@ -55,23 +52,11 @@ internal class DialogueBooster {
         else -> value
     }
 
-    private fun softClip(value: Float): Short {
-        val level = abs(value) / FULL_SCALE
-        if (level <= KNEE) return value.toInt().toShort()
-        val limited = KNEE + (1 - KNEE) * tanh((level - KNEE) / (1 - KNEE))
-        return (sign(value) * limited * MAX_SAMPLE).toInt().toShort()
-    }
-
     companion object {
         /** Android 的声道顺序里中置总是第三个（左前、右前、中置……）；四声道是左右前、左右后，没有中置。 */
         fun hasCenter(channelCount: Int): Boolean = channelCount == 3 || channelCount >= 5
 
         private const val CENTER = 2
-        private const val FULL_SCALE = 32768f
-        private const val MAX_SAMPLE = 32767f
-
-        /** 峰值超过满幅的这个比例后开始压。 */
-        private const val KNEE = 0.8f
 
         /** 增益变化 1 倍用的时间。 */
         private const val RAMP_SECONDS = 0.05f

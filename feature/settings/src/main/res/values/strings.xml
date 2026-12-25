@@ -108,6 +108,12 @@
     <string name="settings_dolby_digital_ac3_off">AC-3 passthrough is off, so this has no effect</string>
     <string name="settings_dolby_digital">Multichannel audio as Dolby Digital</string>
     <string name="settings_dolby_digital_detail">For receivers and soundbars that only accept Dolby Digital (AC-3): converts 5.1 and 7.1 AAC, FLAC and other tracks. Has no effect if the device doesn\'t support Dolby Digital</string>
+    <string name="settings_pcm_channels">PCM output channels</string>
+    <string name="settings_pcm_channels_detail">The most channels to output after decoding. Choose fewer if dialogue or surround sound is missing because the device reports more channels than it can output</string>
+    <string name="settings_pcm_channels_auto">Automatic</string>
+    <string name="settings_pcm_channels_reported">Channels reported by the device: %1$d</string>
+    <string name="settings_pcm_channels_stereo">Stereo</string>
+    <string name="settings_pcm_channels_stereo_detail">Doesn\'t affect passthrough or Dolby Digital output</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can\'t convert it, the server does; without permission to transcode video, it plays as is</string>

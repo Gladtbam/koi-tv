@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -72,6 +73,8 @@ data class PlaybackSettings(
     val audioPassthrough: AudioPassthrough = AudioPassthrough(),
     /** 不能直通的多声道音轨编成 AC-3 输出，给只支持杜比数字的功放、回音壁用。设备不支持 AC-3、或者 [audioPassthrough] 关掉了 AC-3 时不起作用。 */
     val dolbyDigitalOutput: Boolean = false,
+    /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。看设备能输出几个，换到别的型号时不导入。 */
+    val pcmChannels: PcmChannels = PcmChannels.AUTO,
     /**
      * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，
      * 所以不按片子记，对所有视频都用同一个值。
