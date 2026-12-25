@@ -167,11 +167,9 @@ class CastViewModel @Inject constructor(
     private fun follow(target: CastTarget, seeked: Boolean) {
         val position = target.seek?.positionMillis
         val player = _playback.value?.player
-        if (player == null) {
-            // 还在准备，创建播放器时照新的来
-            if (seeked) startPosition = position
-            return
-        }
+        // 播放器还在准备，或者没打开要换一种方式重来时，照新的位置开始
+        if (seeked) startPosition = position
+        if (player == null) return
         if (seeked && position != null) player.seekTo(position)
         player.playWhenReady = target.playing
         // 没有变化时播放器不会通知，也要让手机知道已经处理到这一次了

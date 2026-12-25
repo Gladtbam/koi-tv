@@ -125,7 +125,7 @@ internal class FrameCapture(
             wholeScreen = views.subtitlesOnWholeScreen || (libassBounds != null && libassBounds.bottom > minOf(videoBounds.bottom, screen.height) + 1),
             maxPixels = maxPixels,
         ) ?: return null
-        val result = createBitmap(layout.size)
+        val result = drawing { createBitmap(layout.size) }
         var done = false
         try {
             val canvas = Canvas(result)
@@ -133,11 +133,13 @@ internal class FrameCapture(
             if (target == IntRect(IntOffset.Zero, layout.size)) {
                 if (!video.copyVideoInto(result)) return null
             } else {
-                canvas.drawColor(android.graphics.Color.BLACK)
-                val picture = createBitmap(target.size)
+                val picture = drawing { createBitmap(target.size) }
                 try {
                     if (!video.copyVideoInto(picture)) return null
-                    canvas.drawBitmap(picture, null, target.toAndroid(), SMOOTH)
+                    drawing {
+                        canvas.drawColor(android.graphics.Color.BLACK)
+                        canvas.drawBitmap(picture, null, target.toAndroid(), SMOOTH)
+                    }
                 } finally {
                     picture.recycle()
                 }
@@ -156,13 +158,17 @@ internal class FrameCapture(
         // 字幕层的缓冲区按档位可能比画面小，照它自己的大小复制，不多占内存
         val frame = view.holder.surfaceFrame
         if (frame.width() <= 0 || frame.height() <= 0) return
-        val subtitles = createBitmap(IntSize(frame.width(), frame.height()))
+        val size = IntSize(frame.width(), frame.height())
+        val subtitles = drawing { createBitmap(size) }
         try {
-            if (view.copyInto(subtitles)) canvas.drawBitmap(subtitles, null, target.toAndroid(), SMOOTH)
+            if (view.copyInto(subtitles)) drawing { canvas.drawBitmap(subtitles, null, target.toAndroid(), SMOOTH) }
         } finally {
             subtitles.recycle()
         }
     }
+
+    /** 1080p、4K 的图缩放一次要几十毫秒，不在主线程上做，免得控制栏卡一下。只有 View 必须在主线程上画。 */
+    private suspend fun <T> drawing(block: () -> T): T = withContext(Dispatchers.Default) { block() }
 
     private fun drawCues(canvas: Canvas, layout: CaptureLayout) {
         // View 的调暗是由父 View 画的，单独画它时要自己加上

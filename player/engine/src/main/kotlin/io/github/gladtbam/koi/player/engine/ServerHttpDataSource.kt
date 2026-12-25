@@ -19,6 +19,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
@@ -37,6 +38,8 @@ internal class ServerHttpDataSource(
     private val userAgent: String,
     private val connectTimeoutMs: Int,
     private val readTimeoutMs: Int,
+    /** 播别的设备给的地址时为 true：不连电视自己，只给本机用的服务不该能从别的设备上碰到。 */
+    private val refusesThisDevice: Boolean = false,
 ) : BaseDataSource(/* isNetwork = */ true), HttpDataSource {
 
     private var dataSpec: DataSpec? = null
@@ -112,6 +115,8 @@ internal class ServerHttpDataSource(
     private fun connect(dataSpec: DataSpec): ServerConnection {
         val url = URL(dataSpec.uri.toString())
         return openServerConnection(url, credentials, serverHeaders, server ?: url) { connection ->
+            // 每次连接前都看，重定向和 HLS 列表里的地址也一样
+            if (refusesThisDevice && pointsToThisDevice(connection.url.host)) throw IOException("地址指向这台设备自己")
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             extraHeaders.forEach(connection::setRequestProperty)
@@ -257,13 +262,14 @@ internal class ServerHttpDataSource(
         private val connectTimeoutMs: Int,
         private val readTimeoutMs: Int,
         private val listener: TransferListener? = null,
+        private val refusesThisDevice: Boolean = false,
     ) : HttpDataSource.Factory {
 
         private val server = serverUrl?.let(::URL)
         private var extraHeaders: Map<String, String> = emptyMap()
 
         override fun createDataSource(): HttpDataSource =
-            ServerHttpDataSource(server, credentials, serverHeaders, userAgent, connectTimeoutMs, readTimeoutMs).also { source ->
+            ServerHttpDataSource(server, credentials, serverHeaders, userAgent, connectTimeoutMs, readTimeoutMs, refusesThisDevice).also { source ->
                 extraHeaders.forEach(source::setRequestProperty)
                 listener?.let(source::addTransferListener)
             }
@@ -283,3 +289,7 @@ internal class ServerHttpDataSource(
         const val MAX_ERROR_BODY_BYTES = 64 * 1024
     }
 }
+
+/** [host] 是不是这台设备自己。域名也可能指向本机，所以要解析出来再看；写法再怪的 IP 也一样。 */
+internal fun pointsToThisDevice(host: String): Boolean =
+    InetAddress.getAllByName(host.removeSurrounding("[", "]")).any { it.isLoopbackAddress || it.isAnyLocalAddress }

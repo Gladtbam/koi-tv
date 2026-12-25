@@ -58,9 +58,9 @@ class UpNextTest {
         settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = false, autoPlayCollection = false))
         library.nextEpisode = { ServerResult.Success(episode("e2")) }
         val upNext = upNext(this)
-        val queued = PlaybackRequest(itemId = "e9", resume = true)
+        val queued = listOf("e9", "e10")
         upNext.find(testSession, episode("e1"), queued = queued)
-        assertEquals(NextItem(queued, NextKind.QUEUE), upNext.awaitAutoPlay())
+        assertEquals(NextItem(PlaybackRequest(itemId = "e9", resume = true), NextKind.QUEUE), upNext.awaitAutoPlay())
         // 分段影片先放完
         upNext.find(testSession, movie("cd1"), nextPart = movie("cd2"), queued = queued)
         assertEquals("cd2", upNext.awaitAutoPlay()?.id)
@@ -71,13 +71,32 @@ class UpNextTest {
     }
 
     @Test
+    fun `手机只投一集、服务器把后面的全加上时，关了自动播放就放完一集停下`() = runTest {
+        settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = false))
+        val after = mapOf("e1" to "e2", "e2" to "e3", "e3" to null)
+        library.nextEpisode = { id -> ServerResult.Success(after[id]?.let(::episode)) }
+        val upNext = upNext(this)
+        upNext.find(testSession, episode("e1"), queued = listOf("e2", "e3"))
+        assertNull(upNext.awaitAutoPlay())
+        // 按“下一集”照样有
+        assertEquals("e2", upNext.await()?.id)
+        // 特意只投到这一季的倒数第二集
+        upNext.find(testSession, episode("e1"), queued = listOf("e2"))
+        assertEquals("e2", upNext.awaitAutoPlay()?.id)
+        // 问不到时当作特意投的
+        library.nextEpisode = { ServerResult.Failure(ServerError.UNREACHABLE) }
+        upNext.find(testSession, episode("e1"), queued = listOf("e2", "e3"))
+        assertEquals("e2", upNext.awaitAutoPlay()?.id)
+    }
+
+    @Test
     fun `等的时候往队列里加了片子，接着放加的`() = runTest {
         library.nextEpisode = { CompletableDeferred<ServerResult<MediaItem?>>().await() }
         val upNext = upNext(backgroundScope)
         upNext.find(testSession, episode("e1"))
         val waiting = async { upNext.awaitAutoPlay() }
         runCurrent()
-        upNext.find(testSession, episode("e1"), queued = PlaybackRequest(itemId = "x"))
+        upNext.find(testSession, episode("e1"), queued = listOf("x"))
         runCurrent()
         assertEquals("x", waiting.await()?.id)
     }

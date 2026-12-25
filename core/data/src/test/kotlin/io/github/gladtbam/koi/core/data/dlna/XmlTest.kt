@@ -24,6 +24,8 @@ class XmlTest {
     fun `地址里没转义的 & 当作普通文字`() {
         val url = XmlReader.parse("<u>http://a/v.mp4?x=1&y=2&amp;z=3&copy;&;</u>")?.text
         assertEquals("http://a/v.mp4?x=1&y=2&z=3&copy;&;", url)
+        // 太长的不是转义；正好 8 个字的还是
+        assertEquals("&abcdefghi;中", XmlReader.parse("<u>&abcdefghi;&#x04E2D;</u>")?.text)
     }
 
     @Test

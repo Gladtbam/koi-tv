@@ -14,10 +14,15 @@ internal class PlayQueue private constructor(
     private val index: Int,
     /** 连着跳过了几个放不了的。 */
     private val skipped: Int = 0,
+    /** 是往前换过来的，放不了时也接着往前。 */
+    private val backwards: Boolean = false,
 ) {
     val current: QueuedItem get() = items[index]
     val hasPrevious: Boolean get() = index > 0
     val hasNext: Boolean get() = index < items.lastIndex
+
+    /** 后面还有哪些。 */
+    val upcoming: List<String> get() = items.drop(index + 1).map { it.itemId }
 
     /** 刚跳过了放不了的，开始播放时要说一声。 */
     val hasSkipped: Boolean get() = skipped > 0
@@ -27,13 +32,21 @@ internal class PlayQueue private constructor(
 
     fun next(): PlayQueue? = if (hasNext) PlayQueue(items, index + 1) else null
 
-    fun previous(): PlayQueue? = if (hasPrevious) PlayQueue(items, index - 1) else null
+    fun previous(): PlayQueue? = if (hasPrevious) PlayQueue(items, index - 1, backwards = true) else null
 
-    /** 正在播的这一个放不了，换成下一个。没有下一个，或者连着 [MAX_SKIPPED] 个都放不了时返回 null，不再试。 */
-    fun skip(): PlayQueue? = if (hasNext && skipped < MAX_SKIPPED) PlayQueue(items, index + 1, skipped + 1) else null
+    /**
+     * 正在播的这一个放不了，换成下一个；是按“上一个”换过来的就再往前，前面没有了再往后。
+     * 没有可换的，或者连着 [MAX_SKIPPED] 个都放不了时返回 null，不再试。
+     */
+    fun skip(): PlayQueue? = when {
+        skipped >= MAX_SKIPPED -> null
+        backwards && hasPrevious -> PlayQueue(items, index - 1, skipped + 1, backwards = true)
+        hasNext -> PlayQueue(items, index + 1, skipped + 1)
+        else -> null
+    }
 
     /** 正在播的这一个放得了。 */
-    fun started(): PlayQueue = if (skipped == 0) this else PlayQueue(items, index)
+    fun started(): PlayQueue = if (skipped == 0 && !backwards) this else PlayQueue(items, index)
 
     /** 接着正在播的放 [itemIds]。 */
     fun addNext(itemIds: List<String>): PlayQueue = insert(index + 1, itemIds)
@@ -58,7 +71,7 @@ internal class PlayQueue private constructor(
         // 同一个条目可以加好几次，每次的编号都不同
         val firstNumber = items.maxOf { it.number } + 1
         val added = itemIds.mapIndexed { offset, itemId -> QueuedItem(firstNumber + offset, itemId) }
-        return PlayQueue(items.take(position) + added + items.drop(position), index, skipped)
+        return PlayQueue(items.take(position) + added + items.drop(position), index, skipped, backwards)
     }
 
     companion object {

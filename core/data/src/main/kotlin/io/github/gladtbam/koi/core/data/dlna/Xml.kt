@@ -161,14 +161,15 @@ internal object XmlReader {
                 val ampersand = xml.indexOf('&', from)
                 if (ampersand !in 0..<end) break
                 output.append(xml, from, ampersand)
-                val semicolon = xml.indexOf(';', ampersand)
-                val decoded = if (semicolon in 0..<end && semicolon - ampersand <= MAX_ENTITY_LENGTH + 1) {
+                // 只往后看几个字：谁都能发来满是 & 的内容，每个都找到末尾要很久
+                val semicolon = (ampersand + 1..<minOf(end, ampersand + MAX_ENTITY_LENGTH + 2)).firstOrNull { xml[it] == ';' }
+                val decoded = if (semicolon != null) {
                     decode(xml.substring(ampersand + 1, semicolon))
                 } else {
                     null
                 }
                 output.append(decoded ?: "&")
-                from = if (decoded == null) ampersand + 1 else semicolon + 1
+                from = if (semicolon == null || decoded == null) ampersand + 1 else semicolon + 1
             }
             output.append(xml, from, end)
         }

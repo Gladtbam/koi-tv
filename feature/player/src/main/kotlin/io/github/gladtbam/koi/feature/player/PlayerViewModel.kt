@@ -754,7 +754,10 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val itemIds = command.itemIds.take(MAX_QUEUE_SIZE)
         val next = command.mode == PlayMode.NEXT
-        queue = if (next) queue.addNext(itemIds) else queue.addLast(itemIds)
+        fun PlayQueue.added() = if (next) addNext(itemIds) else addLast(itemIds)
+        queue = queue.added()
+        // 撤销自动跳过时换回原来的队列，刚加的也要在里面
+        queueBeforeSkip = queueBeforeSkip?.added()
         showNotice(if (next) PlayerNotice.QUEUED_NEXT else PlayerNotice.QUEUED_LAST)
         // 正在加载时，加载好了自然按新的队列来
         val ready = _uiState.value as? PlayerUiState.Ready ?: return
@@ -767,7 +770,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 找好 [item] 放完以后放什么，快放完时提前读。 */
     private fun findNext(session: Session, item: MediaItem) {
-        upNext.find(session, item, filmParts?.next(item.id), queue.next()?.request)
+        upNext.find(session, item, filmParts?.next(item.id), queue.upcoming)
         nextItemPreparer.watch(session)
     }
 

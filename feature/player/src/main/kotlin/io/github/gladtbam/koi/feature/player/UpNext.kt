@@ -55,15 +55,20 @@ internal class UpNext(
         private set
     private var job: Job? = null
 
+    /** 播放队列里后面的是不是服务器自己加上的，见 [isRestOfSeries]。 */
+    private var addedByServer: suspend () -> Boolean = { false }
+
     /**
-     * 找 [current] 的下一项；[nextPart] 是分段影片的下一段，[queued] 是播放队列的下一个，有的话就是它，不用找。
+     * 找 [current] 的下一项；[nextPart] 是分段影片的下一段，[queued] 是播放队列里后面的，有的话就是第一个，不用找。
      * 找不到（出错、令牌失效）时当作没有，播完就退出；令牌失效由播放请求去发现。
      */
-    fun find(session: Session, current: MediaItem, nextPart: MediaItem? = null, queued: PlaybackRequest? = null) {
+    fun find(session: Session, current: MediaItem, nextPart: MediaItem? = null, queued: List<String> = emptyList()) {
         job?.cancel()
         job = null
-        item = nextPart?.let { NextItem(it, NextKind.PART) } ?: queued?.let { NextItem(it, NextKind.QUEUE) }
+        item = nextPart?.let { NextItem(it, NextKind.PART) }
+            ?: queued.firstOrNull()?.let { NextItem(PlaybackRequest(itemId = it, resume = true), NextKind.QUEUE) }
         failed = false
+        addedByServer = { isRestOfSeries(session, current, queued) }
         if (item != null) return
         val seriesId = current.seriesId
         val currentId = current.part?.filmId ?: current.id
@@ -93,8 +98,24 @@ internal class UpNext(
      * 这一项放完后不用按键就接着放的；没有，或者设置里关了自动播放时为 null。电影只有打开了合集连播才会找到，
      * 分段影片的下一段总是接着放，特意发来的队列也是。
      */
-    suspend fun awaitAutoPlay(): NextItem? =
-        await()?.takeIf { it.kind != NextKind.EPISODE || settings.settings.first().autoPlayNext }
+    suspend fun awaitAutoPlay(): NextItem? {
+        val next = await() ?: return null
+        if (settings.settings.first().autoPlayNext) return next
+        val stops = next.kind == NextKind.EPISODE || (next.kind == NextKind.QUEUE && addedByServer())
+        return next.takeUnless { stops }
+    }
+
+    /**
+     * [queued] 是不是 [current] 之后的全部单集。手机上只投了一集时，Jellyfin 按账号的设置自己把后面的都加上，
+     * 看起来和特意投一整部剧一样；关了自动播放下一集的，这时放完一集就停。问不到时当作特意投的。
+     */
+    private suspend fun isRestOfSeries(session: Session, current: MediaItem, queued: List<String>): Boolean {
+        val seriesId = current.seriesId ?: return false
+        val next = library.nextEpisode(session, seriesId, current.part?.filmId ?: current.id) as? ServerResult.Success
+        if (next?.value?.id != queued.firstOrNull()) return false
+        val last = library.nextEpisode(session, seriesId, queued.last()) as? ServerResult.Success ?: return false
+        return last.value == null
+    }
 }
 
 /** 提前读好的下一项。[video] 是视频的开头，不能直接播放、内存不够时没有。 */

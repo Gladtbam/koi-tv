@@ -91,4 +91,21 @@ class PlayQueueTest {
         val started = generateSequence(long) { it.skip() }.last().started()
         assertNotNull(started.skip())
     }
+
+    @Test
+    fun `按“上一个”换到放不了的，接着往前，前面没有了再往后`() {
+        val start = queue("a", "b", "c", "d", index = 3)
+        val back = start.previous()?.skip()
+        assertEquals("b", back?.current?.itemId)
+        assertEquals("a", back?.skip()?.current?.itemId)
+        assertEquals("b", back?.skip()?.skip()?.current?.itemId)
+        // 放成了以后再遇到放不了的，照常往后
+        assertEquals("c", back?.started()?.skip()?.current?.itemId)
+    }
+
+    @Test
+    fun `后面还有哪些`() {
+        assertEquals(listOf("b", "c"), queue("a", "b", "c").upcoming)
+        assertEquals(emptyList<String>(), queue("a", "b", "c", index = 2).upcoming)
+    }
 }
