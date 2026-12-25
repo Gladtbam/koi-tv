@@ -81,6 +81,17 @@
     <string name="detail_facets">Genres, studios &amp; tags</string>
     <string name="detail_similar">More like this</string>
     <string name="detail_extras">Trailers &amp; extras</string>
+    <string name="detail_refresh">Refresh metadata</string>
+    <string name="detail_refresh_fill">Add missing metadata</string>
+    <string name="detail_refresh_fill_detail">Existing metadata and images stay as they are</string>
+    <string name="detail_refresh_replace">Replace all metadata</string>
+    <string name="detail_refresh_replace_detail">Downloads the title, overview and so on again. Existing images stay as they are</string>
+    <string name="detail_refresh_confirm_title">Replace all metadata of \"%1$s\"?</string>
+    <string name="detail_refresh_confirm_body">The server gets the title, overview, cast and so on again. Changes made by hand are overwritten and can\'t be restored.</string>
+    <string name="detail_refresh_confirm_series_body">The server gets the title, overview, cast and so on again, for the show and every season and episode. Changes made by hand are overwritten and can\'t be restored.</string>
+    <string name="detail_refresh_confirm">Replace all</string>
+    <string name="detail_refresh_accepted">The server is refreshing the metadata. This page updates in a moment.</string>
+    <string name="detail_refresh_failed">Couldn\'t refresh the metadata. The server didn\'t respond, or this account isn\'t allowed to.</string>
     <string name="detail_delete">Delete</string>
     <string name="detail_delete_title">Delete “%1$s” from the server?</string>
     <string name="detail_delete_paths">These files or folders will be deleted from the server, and nobody will be able to watch them anymore:</string>

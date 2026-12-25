@@ -164,4 +164,14 @@ interface MediaLibraryService {
 
     /** 删除 [itemId] 时会删掉的文件和文件夹；这种服务器不提供时（Jellyfin）为空。 */
     suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>>
+
+    /** 让服务器扫描所有媒体库里新加、改动和删掉的文件，开始扫描就返回。只有管理员能用，见 [Session.administrator]。 */
+    suspend fun refreshLibraries(session: Session): ServerResult<Unit>
+
+    /**
+     * 让服务器重新读取 [item] 的资料，排上队就返回；剧集连同各季和各集。只有管理员能用。
+     *
+     * 缺少的资料和图片都会补上。[replaceAll] 为 true 时已有的资料也换成重新读到的，手动改过的会丢掉；已有的图片不换。
+     */
+    suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit>
 }

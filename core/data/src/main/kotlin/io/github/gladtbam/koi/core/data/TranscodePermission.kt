@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
  * 账号让服务器转封装、转码视频、转码音频的权限（服务器用户设置里的那几项“允许…”）。
  *
  * 每次打开 Koi（启动或者从后台切回来）、登录、切换账号时读一次，存进会话（[Session.permissions]），
- * 播放页开始播放前就知道能不能请服务器转，不用边播边问。账号的头像、能不能用一起看也在同一个回答里，一起存。
+ * 播放页开始播放前就知道能不能请服务器转，不用边播边问。账号的头像、能不能用一起看、是不是管理员也在同一个回答里，一起存。
  */
 @Singleton
 class TranscodePermission internal constructor(
@@ -50,7 +50,12 @@ class TranscodePermission internal constructor(
     suspend fun refresh(session: Session): ServerError? = when (val result = playbackService.account(session)) {
         is ServerResult.Success -> {
             sessionRepository.update(session.key) {
-                it.copy(permissions = result.value.permissions, avatarPath = result.value.avatarPath, syncPlay = result.value.syncPlay)
+                it.copy(
+                    permissions = result.value.permissions,
+                    avatarPath = result.value.avatarPath,
+                    syncPlay = result.value.syncPlay,
+                    administrator = result.value.administrator,
+                )
             }
             null
         }

@@ -56,6 +56,7 @@ internal class DataStoreSessionRepository(
                 permissions = session.permissions ?: previous?.permissions,
                 avatarPath = session.avatarPath ?: previous?.avatarPath,
                 syncPlay = session.syncPlay ?: previous?.syncPlay,
+                administrator = session.administrator || previous?.administrator == true,
                 server = session.server.withKnownSettings(stored.sessions),
             )
             val sessions = stored.sessions.filterNot { it.key == session.key } + saved

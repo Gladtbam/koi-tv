@@ -64,7 +64,7 @@ private fun DeleteDialog(
 ) {
     val name = fullName(detail.item)
     when (step) {
-        is DeleteStep.Asking -> DeletePrompt(
+        is DeleteStep.Asking -> ConfirmPrompt(
             title = stringResource(R.string.detail_delete_title, name),
             body = whatIsDeleted(detail, step.paths),
             onDismiss = onDismiss,
@@ -72,19 +72,19 @@ private fun DeleteDialog(
         )
         // 换一个新的对话框，焦点重新放到“取消”上
         DeleteStep.Confirming -> key(step) {
-            DeletePrompt(
+            ConfirmPrompt(
                 title = stringResource(R.string.detail_delete_confirm_title),
                 body = stringResource(R.string.detail_delete_confirm_body, name),
                 onDismiss = onDismiss,
                 confirm = R.string.detail_delete_confirm to onConfirmTwice,
             )
         }
-        DeleteStep.Deleting -> DeletePrompt(
+        DeleteStep.Deleting -> ConfirmPrompt(
             title = stringResource(R.string.detail_deleting),
             body = stringResource(R.string.detail_deleting_body),
             onDismiss = onDismiss,
         )
-        DeleteStep.Failed -> DeletePrompt(
+        DeleteStep.Failed -> ConfirmPrompt(
             title = stringResource(R.string.detail_delete_failed),
             body = stringResource(R.string.detail_delete_failed_body),
             onDismiss = onDismiss,
@@ -96,7 +96,7 @@ private fun DeleteDialog(
 
 /** 一步确认：[confirm] 是确认按钮的文字和动作，没有时只有关闭按钮；[dismissText] 为 null 时没有关闭按钮。 */
 @Composable
-private fun DeletePrompt(
+internal fun ConfirmPrompt(
     title: String,
     body: String,
     onDismiss: () -> Unit,
@@ -117,7 +117,7 @@ private fun DeletePrompt(
 
 /** 单集写上剧名和集号，免得删错。 */
 @Composable
-private fun fullName(item: MediaItem): String =
+internal fun fullName(item: MediaItem): String =
     if (item.type == MediaType.EPISODE) joinWithDot(listOfNotNull(item.seriesName, episodeCode(item), item.name)) else item.name
 
 /**

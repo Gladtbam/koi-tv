@@ -11,4 +11,6 @@ data class AccountInfo(
     val avatarPath: String?,
     /** 能不能用一起看。 */
     val syncPlay: SyncPlayAccess,
+    /** 是服务器的管理员。 */
+    val administrator: Boolean = false,
 )

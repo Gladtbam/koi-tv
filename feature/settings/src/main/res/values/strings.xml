@@ -496,6 +496,15 @@
     <string name="server_wake_invalid">This isn\'t a valid MAC address. It has 12 digits from 0–9 and A–F.</string>
     <string name="settings_headers_detail">For a reverse proxy that requires certain headers</string>
     <string name="settings_headers_intro">Add these if the reverse proxy in front of \"%1$s\" requires certain request headers, such as a Cloudflare Access service token. Koi sends them only to this server. If it has an HTTPS address, they\'re never sent over HTTP. Saved values aren\'t shown again.</string>
+    <string name="settings_scan">Scan libraries</string>
+    <string name="settings_scan_detail">Have \"%1$s\" look for new, changed and removed files</string>
+    <string name="settings_scan_confirm_title">Scan all libraries on \"%1$s\"?</string>
+    <string name="settings_scan_confirm_body">The server scans in the background. Large libraries can take a while.</string>
+    <string name="settings_scan_confirm">Start scan</string>
+    <string name="settings_scan_cancel">Cancel</string>
+    <string name="settings_scan_requesting">Contacting the server…</string>
+    <string name="settings_scan_started">Scan started</string>
+    <string name="settings_scan_failed">Couldn\'t start the scan. The server didn\'t respond, or this account isn\'t allowed to.</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">Connection and speed test</string>

@@ -258,6 +258,11 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> =
         of(session).deletePaths(session, itemId)
+
+    override suspend fun refreshLibraries(session: Session): ServerResult<Unit> = of(session).refreshLibraries(session)
+
+    override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> =
+        of(session).refreshMetadata(session, item, replaceAll)
 }
 
 @Singleton

@@ -42,9 +42,10 @@ import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalDialogs
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
+import io.github.gladtbam.koi.feature.settings.server.LibraryScanRow
 import kotlinx.coroutines.delay
 
-/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，批准别的设备的快速连接。 */
+/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，批准别的设备的快速连接，管理员还能扫描媒体库。 */
 @Composable
 internal fun AccountSettingsPage(
     viewModel: SettingsViewModel,
@@ -148,7 +149,7 @@ internal fun AccountSettingsPage(
                     modifier = Modifier.settingRow(focusMemory, "connection"),
                 )
             }
-            // 要问过服务器才知道有没有，放在最后，出现时上面的行不动
+            // 下面两行要问过服务器才知道有没有，放在最后，出现时上面的行不动
             if (quickConnectAvailable) {
                 item {
                     LinkSettingRow(
@@ -156,6 +157,15 @@ internal fun AccountSettingsPage(
                         detail = stringResource(R.string.settings_quick_connect_detail, account.userName),
                         onClick = quickConnect::start,
                         modifier = Modifier.settingRow(focusMemory, "quickConnect"),
+                    )
+                }
+            }
+            if (account.administrator) {
+                item {
+                    LibraryScanRow(
+                        accountKey = account.key,
+                        serverName = account.serverName,
+                        modifier = Modifier.settingRow(focusMemory, "libraryScan"),
                     )
                 }
             }

@@ -486,6 +486,15 @@
     <string name="server_wake_invalid">MAC 位址不正確，應為 12 位數字和字母 A–F。</string>
     <string name="settings_headers_detail">伺服器前面的反向代理要求特定請求標頭時使用</string>
     <string name="settings_headers_intro">「%1$s」前面的反向代理要求特定請求標頭時新增，例如 Cloudflare Access 的服務權杖。只傳送給這台伺服器；伺服器有 HTTPS 位址時，不會透過 HTTP 傳送。儲存後不再顯示值。</string>
+    <string name="settings_scan">掃描媒體庫</string>
+    <string name="settings_scan_detail">讓「%1$s」尋找新增、變更和刪除的檔案</string>
+    <string name="settings_scan_confirm_title">掃描「%1$s」的所有媒體庫？</string>
+    <string name="settings_scan_confirm_body">掃描會在伺服器上進行，內容較多時需要較長時間。</string>
+    <string name="settings_scan_confirm">開始掃描</string>
+    <string name="settings_scan_cancel">取消</string>
+    <string name="settings_scan_requesting">正在向伺服器提出要求…</string>
+    <string name="settings_scan_started">已開始掃描</string>
+    <string name="settings_scan_failed">無法開始掃描。伺服器沒有回應，或不允許這個帳號掃描。</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">連線和測速</string>

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.emby
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -37,6 +38,7 @@ class EmbyLibraryTest {
 
     /** 记下请求的地址，回一个只有一部电影的列表；[failingPaths] 里的接口回 500。 */
     private val requests = CopyOnWriteArrayList<HttpUrl>()
+    private val methods = CopyOnWriteArrayList<String>()
 
     private val failingPaths = mutableSetOf<String>()
 
@@ -46,6 +48,7 @@ class EmbyLibraryTest {
                 .addInterceptor { chain ->
                     val url = chain.request().url
                     requests += url
+                    methods += chain.request().method
                     val body = when (url.encodedPath.substringAfterLast('/')) {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
@@ -197,6 +200,29 @@ class EmbyLibraryTest {
         // 平常的单集列表不含它们
         val episodes = (service.episodes(session, "s1", "season1") as ServerResult.Success).value
         assertEquals(listOf("e1"), episodes.map { it.id })
+    }
+
+    @Test
+    fun `扫描媒体库、刷新资料，剧集连同各季和各集，图片不替换`() = runBlocking {
+        assertEquals(ServerResult.Success(Unit), service.refreshLibraries(session))
+        service.refreshMetadata(session, MediaItem(id = "s1", type = MediaType.SERIES, name = "某部剧"), replaceAll = true)
+        service.refreshMetadata(session, MediaItem(id = "m1", type = MediaType.MOVIE, name = "某部电影"), replaceAll = false)
+
+        assertEquals(listOf("POST", "POST", "POST"), methods)
+        assertEquals(listOf("/emby/Library/Refresh", "/emby/Items/s1/Refresh", "/emby/Items/m1/Refresh"), requests.map { it.encodedPath })
+        fun parameters(url: HttpUrl) = url.queryParameterNames.associateWith { url.queryParameter(it) }
+        assertEquals(
+            mapOf(
+                "MetadataRefreshMode" to "FullRefresh",
+                "ImageRefreshMode" to "FullRefresh",
+                "ReplaceAllMetadata" to "true",
+                "ReplaceAllImages" to "false",
+                "Recursive" to "true",
+            ),
+            parameters(requests[1]),
+        )
+        assertEquals("false", requests[2].queryParameter("ReplaceAllMetadata"))
+        assertEquals("false", requests[2].queryParameter("Recursive"))
     }
 
     private companion object {

@@ -363,6 +363,7 @@ internal fun UserDto.toAccountInfo(): AccountInfo = AccountInfo(
     permissions = policy.toPlaybackPermissions(),
     avatarPath = primaryImageTag?.let { "/UserImage?userId=$id&tag=$it" },
     syncPlay = policy?.syncPlayAccess.toAccess(),
+    administrator = policy?.isAdministrator == true,
 )
 
 internal fun UserPolicy?.toPlaybackPermissions(): PlaybackPermissions = this?.let {

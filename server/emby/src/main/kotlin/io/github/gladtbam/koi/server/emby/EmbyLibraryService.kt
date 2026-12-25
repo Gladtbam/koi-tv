@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
@@ -602,6 +603,30 @@ internal class EmbyLibraryService @Inject constructor(
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
             val body = http.get(session.server.baseUrl, "/Items/${urlEncode(itemId)}/DeleteInfo", session.accessToken)
             ServerResult.Success(EmbyJson.decodeFromString<DeleteInfoDto>(body).paths.orEmpty())
+        }
+
+    override suspend fun refreshLibraries(session: Session): ServerResult<Unit> = call(session) {
+        http.post(session.server.baseUrl, "/Library/Refresh", session.accessToken, body = null)
+        ServerResult.Success(Unit)
+    }
+
+    override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            http.post(
+                session.server.baseUrl,
+                "/Items/${urlEncode(item.id)}/Refresh",
+                session.accessToken,
+                body = null,
+                query = mapOf(
+                    "MetadataRefreshMode" to "FullRefresh",
+                    "ImageRefreshMode" to "FullRefresh",
+                    "ReplaceAllMetadata" to replaceAll,
+                    "ReplaceAllImages" to false,
+                    // 不写时只刷新剧集自己，不包括各季和各集
+                    "Recursive" to (item.type == MediaType.SERIES),
+                ),
+            )
+            ServerResult.Success(Unit)
         }
 
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =

@@ -283,6 +283,7 @@ private fun PlayableContent(
                         isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
                     )
                     PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
+                    RefreshMetadataButton(item, Modifier.restorableFocus(focusMemory, "refresh"))
                     DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
                 }
             }
@@ -575,6 +576,7 @@ private fun SeriesContent(
                         onSetPlayed = onSetPlayed,
                         focusMemory = focusMemory,
                     )
+                    RefreshMetadataButton(detail.item, Modifier.restorableFocus(focusMemory, "refresh"))
                 }
             }
             // 只有一季时不用选季

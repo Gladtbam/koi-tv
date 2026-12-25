@@ -157,6 +157,24 @@ class TranscodePermissionTest {
     }
 
     @Test
+    fun `是不是管理员一起存，不再是时改回来，重新登录时先留着`() = runTest {
+        val sessions = repository()
+        sessions.setActive(xiaoming)
+        var administrator = true
+        val service = Service { ServerResult.Success(video(true).copy(administrator = administrator)) }
+        val permission = TranscodePermission(sessions, readySession(sessions.activeSession), service) { logged += it }
+        permission.refresh(xiaoming)
+        assertEquals(true, sessions.activeSession.first()?.administrator)
+
+        sessions.setActive(xiaoming.copy(accessToken = "token-3"))
+        assertEquals(true, sessions.activeSession.first()?.administrator)
+
+        administrator = false
+        permission.refresh(xiaoming)
+        assertEquals(false, sessions.activeSession.first()?.administrator)
+    }
+
+    @Test
     fun `服务器连流都不肯给时记下`() = runTest {
         val sessions = repository()
         sessions.setActive(xiaoming.copy(permissions = PlaybackPermissions.ALL))

@@ -45,6 +45,8 @@ data class AccountItem(
     val isActive: Boolean,
     /** 设了 PIN，换过去要输入。 */
     val locked: Boolean = false,
+    /** 是服务器的管理员，可以扫描媒体库。 */
+    val administrator: Boolean = false,
 )
 
 data class SettingsUiState(
@@ -114,6 +116,7 @@ class SettingsViewModel @Inject constructor(
                     avatar = session.avatar,
                     isActive = session.key == active?.key,
                     locked = session.key in lock.locked,
+                    administrator = session.administrator,
                 )
             },
             signingOut = signingOut,

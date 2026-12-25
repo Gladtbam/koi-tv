@@ -4,7 +4,9 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.LibraryType
+import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
@@ -70,6 +72,10 @@ class JellyfinRequestsTest {
         add("extras" to { extras(session, id(6)) })
         add("additionalParts" to { additionalParts(session, id(6)) })
         add("deleteItem" to { deleteItem(session, id(6)) })
+        add("refreshLibraries" to { refreshLibraries(session) })
+        val series = MediaItem(id = id(6), type = MediaType.SERIES, name = "某部剧")
+        add("refreshMetadata 补全" to { refreshMetadata(session, series, replaceAll = false) })
+        add("refreshMetadata 全部替换" to { refreshMetadata(session, series, replaceAll = true) })
     }
 
     @Test

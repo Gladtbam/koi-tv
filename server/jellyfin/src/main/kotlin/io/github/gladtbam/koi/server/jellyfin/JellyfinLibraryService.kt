@@ -44,6 +44,7 @@ import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
+import org.jellyfin.sdk.model.api.MetadataRefreshMode
 import org.jellyfin.sdk.model.api.QueryFiltersLegacy
 import org.jellyfin.sdk.model.api.SeriesStatus as JellyfinSeriesStatus
 import org.jellyfin.sdk.model.api.SortOrder
@@ -621,6 +622,24 @@ internal class JellyfinLibraryService @Inject constructor(
 
     // Jellyfin 没有接口能问会删掉哪些文件
     override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> = ServerResult.Success(emptyList())
+
+    override suspend fun refreshLibraries(session: Session): ServerResult<Unit> = call(session) { api ->
+        api.libraryApi.refreshLibrary()
+        ServerResult.Success(Unit)
+    }
+
+    // 文件夹一类的条目（剧集、季）服务器总是连里面的一起刷新
+    override suspend fun refreshMetadata(session: Session, item: MediaItem, replaceAll: Boolean): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            api.libraryApi.refreshItem(
+                itemId = UUID.fromString(item.id),
+                metadataRefreshMode = MetadataRefreshMode.FULL_REFRESH,
+                imageRefreshMode = MetadataRefreshMode.FULL_REFRESH,
+                replaceAllMetadata = replaceAll,
+                replaceAllImages = false,
+            )
+            ServerResult.Success(Unit)
+        }
 
     private suspend fun <T> call(
         session: Session,

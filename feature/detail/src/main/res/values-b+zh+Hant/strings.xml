@@ -80,6 +80,17 @@
     <string name="detail_facets">類型、公司和標籤</string>
     <string name="detail_similar">更多類似內容</string>
     <string name="detail_extras">預告片和花絮</string>
+    <string name="detail_refresh">重新整理資料</string>
+    <string name="detail_refresh_fill">補全缺少的資料</string>
+    <string name="detail_refresh_fill_detail">已有的資料和圖片不變</string>
+    <string name="detail_refresh_replace">取代全部資料</string>
+    <string name="detail_refresh_replace_detail">重新取得片名、簡介等，已有的圖片不變</string>
+    <string name="detail_refresh_confirm_title">取代「%1$s」的全部資料？</string>
+    <string name="detail_refresh_confirm_body">伺服器會重新取得片名、簡介、演職人員等資料，手動改過的內容會被覆寫，無法復原。</string>
+    <string name="detail_refresh_confirm_series_body">伺服器會重新取得整部影集以及每一季、每一集的片名、簡介、演職人員等資料，手動改過的內容會被覆寫，無法復原。</string>
+    <string name="detail_refresh_confirm">全部取代</string>
+    <string name="detail_refresh_accepted">伺服器正在重新整理資料，這一頁稍後會更新</string>
+    <string name="detail_refresh_failed">無法重新整理資料。伺服器沒有回應，或不允許這個帳號重新整理。</string>
     <string name="detail_delete">刪除</string>
     <string name="detail_delete_title">從伺服器刪除「%1$s」？</string>
     <string name="detail_delete_paths">將從伺服器上刪除以下檔案或資料夾，所有人都無法再觀看：</string>

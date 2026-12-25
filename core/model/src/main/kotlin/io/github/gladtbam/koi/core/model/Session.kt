@@ -18,6 +18,8 @@ data class Session(
     val avatarPath: String? = null,
     /** 账号能不能用一起看，和 [permissions] 一起读；还没读到时为 null，当作不能，入口先不显示。 */
     val syncPlay: SyncPlayAccess? = null,
+    /** 是服务器的管理员，和 [permissions] 一起读；还没读到时当作不是，管理员的操作先不显示。 */
+    val administrator: Boolean = false,
 ) {
     /** 同一台服务器上的同一个用户只保留一个会话。 */
     val key: String get() = "${server.id}/$userId"

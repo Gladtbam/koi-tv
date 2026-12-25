@@ -80,6 +80,17 @@
     <string name="detail_facets">类型、公司和标签</string>
     <string name="detail_similar">更多类似</string>
     <string name="detail_extras">预告片和花絮</string>
+    <string name="detail_refresh">刷新资料</string>
+    <string name="detail_refresh_fill">补全缺少的资料</string>
+    <string name="detail_refresh_fill_detail">已有的资料和图片不变</string>
+    <string name="detail_refresh_replace">替换全部资料</string>
+    <string name="detail_refresh_replace_detail">重新获取片名、简介等，已有的图片不变</string>
+    <string name="detail_refresh_confirm_title">替换“%1$s”的全部资料？</string>
+    <string name="detail_refresh_confirm_body">服务器会重新获取片名、简介、演职人员等资料，手动改过的内容会被覆盖，无法恢复。</string>
+    <string name="detail_refresh_confirm_series_body">服务器会重新获取整部剧以及每一季、每一集的片名、简介、演职人员等资料，手动改过的内容会被覆盖，无法恢复。</string>
+    <string name="detail_refresh_confirm">全部替换</string>
+    <string name="detail_refresh_accepted">服务器正在刷新资料，这一页稍后会更新</string>
+    <string name="detail_refresh_failed">没能刷新资料。服务器没有响应，或者不允许这个账号刷新。</string>
     <string name="detail_delete">删除</string>
     <string name="detail_delete_title">从服务器删除“%1$s”？</string>
     <string name="detail_delete_paths">将从服务器上删除以下文件或文件夹，所有人都无法再观看：</string>

@@ -186,6 +186,7 @@ internal class EmbyPlaybackService @Inject constructor(
                 permissions = user.policy.toPlaybackPermissions(),
                 avatarPath = user.primaryImageTag?.let { "$path/Images/Primary?tag=${urlEncode(it)}" },
                 syncPlay = SyncPlayAccess.NONE,
+                administrator = user.policy?.isAdministrator == true,
             ),
         )
     }

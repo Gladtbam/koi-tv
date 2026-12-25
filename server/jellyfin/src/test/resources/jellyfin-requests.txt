@@ -125,3 +125,12 @@ GET /Videos/00000000-0000-0000-0000-000000000006/AdditionalParts userId=00000000
 
 deleteItem
 DELETE /Items/00000000-0000-0000-0000-000000000006
+
+refreshLibraries
+POST /Library/Refresh
+
+refreshMetadata 补全
+POST /Items/00000000-0000-0000-0000-000000000006/Refresh imageRefreshMode=FullRefresh&metadataRefreshMode=FullRefresh&regenerateTrickplay=false&replaceAllImages=false&replaceAllMetadata=false
+
+refreshMetadata 全部替换
+POST /Items/00000000-0000-0000-0000-000000000006/Refresh imageRefreshMode=FullRefresh&metadataRefreshMode=FullRefresh&regenerateTrickplay=false&replaceAllImages=false&replaceAllMetadata=true
