@@ -1317,7 +1317,7 @@ class PlayerViewModel @AssistedInject constructor(
         secondaryPosition = settings.secondarySubtitlePosition
         passthrough = settings.audioPassthrough
         dolbyDigital = settings.dolbyDigitalOutput
-        tuning = PlaybackTuning(subtitleResolution = settings.subtitleResolution)
+        tuning = PlaybackTuning(settings.subtitleResolution, settings.bufferSize)
         val plan = plan(playing, wantedAudio)
         val choice = when (val result = sources.choose(session, playing.id, plan)) {
             is SourceChoice.Ready -> result

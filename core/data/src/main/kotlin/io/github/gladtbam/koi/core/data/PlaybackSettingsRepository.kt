@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.AudioPassthrough
+import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.RemoteAction
@@ -31,13 +32,15 @@ data class PlaybackSettings(
      * 播放中手动选了画质就不再自动调整。
      */
     val lowerQualityOnSlowNetwork: Boolean = true,
+    /** 播放时提前下载多少。每台设备能给的内存不同，换到别的型号时不导入。 */
+    val bufferSize: BufferSize = BufferSize.AUTO,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */
     val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
     /** 字幕的大小和亮度，播放时在字幕面板里调。 */
     val subtitleLook: SubtitleLook = SubtitleLook(),
-    /** ASS 字幕渲染的分辨率。跟着设备走，和下面几项一样，换到别的型号时不导入。 */
+    /** ASS 字幕渲染的分辨率。看设备画不画得过来，换到别的型号时不导入。 */
     val subtitleResolution: SubtitleResolution = SubtitleResolution.AUTO,
     /**
      * 这台设备 FFmpeg 软解跟不上的视频，按“编码 + 分辨率档位”记（格式见 player:engine 的 SoftwareDecodeKey）。

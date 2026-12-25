@@ -126,6 +126,12 @@
         <item quantity="other">%1$d 類影片本機軟體解碼跟不上。目前帳號沒有影片轉碼權限，仍在本機播放。清除後重新判斷</item>
     </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">畫質為原始畫質時，開始播放前測量到伺服器的網速；原檔案位元率超出網速時，由伺服器轉碼為較低畫質。播放中手動選擇畫質後不再自動調整</string>
+    <string name="settings_buffer_size">緩衝大小</string>
+    <string name="settings_buffer_size_detail">播放時預先下載到記憶體裡的影片。網速不穩時，緩衝大一些較不容易卡頓</string>
+    <string name="settings_buffer_value">%1$s，%2$d MB</string>
+    <string name="settings_buffer_auto">自動</string>
+    <string name="settings_buffer_large">較大</string>
+    <string name="settings_buffer_max">最大</string>
     <string name="settings_audio_language">慣用音軌語言</string>
     <string name="settings_audio_language_detail">影片裡有這種語言的音軌時預設使用，沒有時按伺服器的選擇。為某部影集單獨選過的音軌優先</string>
     <string name="settings_subtitle_language">慣用字幕語言</string>

@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.player.engine
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -21,6 +20,7 @@ import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.AudioPassthrough
+import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
@@ -292,7 +292,7 @@ class KoiPlayerFactory(
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl())
+            .setLoadControl(loadControl(tuning.bufferSize))
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -409,13 +409,32 @@ class KoiPlayerFactory(
         return AssHandlerConfig(cacheSize = cacheMegabytes, maxRenderPixels = maxPixels)
     }
 
-    /** 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。 */
-    private fun loadControl(): DefaultLoadControl {
-        val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
-        return DefaultLoadControl.Builder()
-            .setTargetBufferBytes(deviceTier.bufferMegabytes(memoryClass) * MIB)
+    /**
+     * 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。
+     *
+     * Media3 还限制最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽，
+     * 上限和下限照 Media3 的默认设成一样：缓冲一直补满，不会先放空一截再一口气下载。
+     */
+    private fun loadControl(chosen: BufferSize): DefaultLoadControl {
+        val sizes = deviceTier.bufferSizes(context)
+        val size = chosen.takeIf { it in sizes } ?: BufferSize.AUTO
+        val builder = DefaultLoadControl.Builder()
+            .setTargetBufferBytes(sizes.getValue(size) * MIB)
             .setPrioritizeTimeOverSizeThresholds(false)
-            .build()
+        val durationMs = when (size) {
+            BufferSize.AUTO -> null
+            BufferSize.LARGE -> LARGE_BUFFER_MS
+            BufferSize.MAX -> MAX_BUFFER_MS
+        }
+        if (durationMs != null) {
+            builder.setBufferDurationsMs(
+                durationMs,
+                durationMs,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            )
+        }
+        return builder.build()
     }
 
     private companion object {
@@ -431,6 +450,8 @@ class KoiPlayerFactory(
         const val READ_TIMEOUT_MS = 30_000
         const val SUBTITLE_READ_TIMEOUT_MS = 120_000
         const val SEEK_INCREMENT_MS = 10_000L
+        const val LARGE_BUFFER_MS = 120_000
+        const val MAX_BUFFER_MS = 300_000
         const val DEBUG_SUBTITLE_LOAD_FILE = "debug/subtitle-extra-ms"
         const val DEBUG_VIDEO_DECODE_FILE = "debug/video-decode-extra-ms"
     }

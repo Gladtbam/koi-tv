@@ -56,7 +56,8 @@ sealed interface SettingsImport {
  * 文件可能会发给别人，所以不放账号、服务器地址、令牌、PIN，也不放片名（缺字体的记录里有）。
  * 首页布局按账号分，文件里只写账号标识的哈希，导入时和这台电视上登录的账号对上。
  *
- * 音画同步、软解跟不上的记录和字幕渲染的分辨率是跟着设备的，只有型号相同的电视才导入，其他电视保持自己的。
+ * 音画同步、软解跟不上的记录、字幕渲染的分辨率和缓冲大小是跟着设备的，只有型号相同的电视才导入，
+ * 其他电视保持自己的。
  */
 class SettingsTransfer internal constructor(
     private val sessions: SessionRepository,
@@ -128,6 +129,7 @@ class SettingsTransfer internal constructor(
                     audioDelayMillis = current.audioDelayMillis,
                     slowSoftwareDecoding = current.slowSoftwareDecoding,
                     subtitleResolution = current.subtitleResolution,
+                    bufferSize = current.bufferSize,
                 )
             }
         }

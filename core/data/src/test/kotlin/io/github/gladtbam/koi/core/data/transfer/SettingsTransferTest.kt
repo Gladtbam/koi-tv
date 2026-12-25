@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
@@ -115,6 +116,7 @@ class SettingsTransferTest {
                 audioDelayMillis = 150,
                 slowSoftwareDecoding = setOf("vc1-1080"),
                 subtitleResolution = SubtitleResolution.P2160,
+                bufferSize = BufferSize.MAX,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
@@ -163,7 +165,12 @@ class SettingsTransferTest {
         val old = Tv("old").apply { customize() }
         val new = Tv("new", model = "BRAVIA").apply {
             playback.update {
-                it.copy(audioDelayMillis = -50, slowSoftwareDecoding = setOf("hevc-2160"), subtitleResolution = SubtitleResolution.P720)
+                it.copy(
+                    audioDelayMillis = -50,
+                    slowSoftwareDecoding = setOf("hevc-2160"),
+                    subtitleResolution = SubtitleResolution.P720,
+                    bufferSize = BufferSize.LARGE,
+                )
             }
         }
 
@@ -175,6 +182,7 @@ class SettingsTransferTest {
         assertEquals(-50L, settings.audioDelayMillis)
         assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)
         assertEquals(SubtitleResolution.P720, settings.subtitleResolution)
+        assertEquals(BufferSize.LARGE, settings.bufferSize)
     }
 
     @Test

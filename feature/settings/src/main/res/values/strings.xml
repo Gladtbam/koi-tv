@@ -132,6 +132,12 @@
         <item quantity="other">%1$d kinds of video are too slow to software-decode on this device. This account can\'t transcode video, so they still play on this device. Clear to check again</item>
     </plurals>
     <string name="settings_lower_quality_on_slow_network_detail">When quality is Original, measures the network speed to the server before playback starts. If the original file\'s bitrate is too high, the server transcodes to a lower quality. Choosing a quality during playback turns this off for that video</string>
+    <string name="settings_buffer_size">Buffer size</string>
+    <string name="settings_buffer_size_detail">How much video is downloaded ahead into memory during playback. A larger buffer helps when the network speed varies</string>
+    <string name="settings_buffer_value">%1$s, %2$d MB</string>
+    <string name="settings_buffer_auto">Automatic</string>
+    <string name="settings_buffer_large">Larger</string>
+    <string name="settings_buffer_max">Maximum</string>
     <string name="settings_audio_language">Preferred audio language</string>
     <string name="settings_audio_language_detail">Used by default when a video has audio in this language; otherwise the server decides. Audio you picked for a series takes priority</string>
     <string name="settings_subtitle_language">Preferred subtitle language</string>

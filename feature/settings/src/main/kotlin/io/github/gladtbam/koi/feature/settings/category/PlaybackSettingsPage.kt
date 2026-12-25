@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -18,7 +20,11 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 
 /** “播放”：显示模式、连续播放、跳过片段、画质和解码。 */
 @Composable
-internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+internal fun PlaybackSettingsPage(
+    viewModel: SettingsViewModel,
+    modifier: Modifier = Modifier,
+    device: DeviceOptionsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_playback), focusMemory, modifier) {
@@ -130,6 +136,23 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
                 modifier = Modifier.settingRow(focusMemory, "lowerQualityOnSlowNetwork"),
             )
         }
+        // 内存小的设备只有自动，不用列出来
+        if (device.bufferSizes.size > 1) {
+            item {
+                val selected = uiState.playback.bufferSize.takeIf { it in device.bufferSizes } ?: BufferSize.AUTO
+                ChoiceSettingRow(
+                    title = stringResource(R.string.settings_buffer_size),
+                    value = stringResource(R.string.settings_buffer_value, bufferSizeText(selected), device.bufferSizes.getValue(selected)),
+                    options = device.bufferSizes.keys.toList(),
+                    isSelected = { it == selected },
+                    label = { bufferSizeText(it) },
+                    optionDetail = { "${device.bufferSizes.getValue(it)} MB" },
+                    onSelect = { size -> viewModel.updatePlayback { it.copy(bufferSize = size) } },
+                    panelDescription = stringResource(R.string.settings_buffer_size_detail),
+                    modifier = Modifier.settingRow(focusMemory, "bufferSize"),
+                )
+            }
+        }
         item {
             // 账号不能转码视频时交给服务器这一项不起作用，当作自动
             val modes = HdrVideoMode.entries.filter { uiState.canTranscodeVideo || it != HdrVideoMode.SDR_ON_SERVER }
@@ -164,6 +187,15 @@ internal fun PlaybackSettingsPage(viewModel: SettingsViewModel, modifier: Modifi
 
 /** “续播时后退”可以选的秒数，0 是不退。 */
 private val RESUME_REWIND_OPTIONS = listOf(0, 5, 10, 30)
+
+@Composable
+private fun bufferSizeText(size: BufferSize): String = stringResource(
+    when (size) {
+        BufferSize.AUTO -> R.string.settings_buffer_auto
+        BufferSize.LARGE -> R.string.settings_buffer_large
+        BufferSize.MAX -> R.string.settings_buffer_max
+    },
+)
 
 private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
     SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
