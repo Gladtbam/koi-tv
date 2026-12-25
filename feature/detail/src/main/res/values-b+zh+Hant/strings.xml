@@ -26,6 +26,10 @@
     <string name="detail_action_failed">沒能儲存到伺服器，請稍後重試。</string>
     <string name="detail_play_episode">播放 %1$s</string>
     <string name="detail_resume_episode">繼續 %1$s</string>
+    <string name="detail_rewatch">重看</string>
+    <string name="detail_rewatch_continue">重看 %1$s</string>
+    <string name="detail_rewatch_stop">停止重看</string>
+    <string name="detail_rewatch_failed">無法讀取第一集，請稍後重試</string>
 
     <!-- 基本資訊 -->
     <string name="detail_rating">評分 %1$.1f</string>

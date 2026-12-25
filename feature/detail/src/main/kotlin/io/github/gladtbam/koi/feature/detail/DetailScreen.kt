@@ -173,12 +173,20 @@ fun DetailScreen(
                 // 所以单集列表读完后才定默认焦点给谁（见 SeriesContent），那时再恢复一次。焦点已经在页面上时不动
                 RestoreFocusEffect(
                     memory = focusMemory,
-                    key = Triple(state.detail.item.id, state.playTarget != null, state.episodes is EpisodeList.Loading),
+                    key = listOf(
+                        state.detail.item.id,
+                        state.mainEpisode != null,
+                        state.episodes is EpisodeList.Loading,
+                        // “重看”“停止重看”可能在播放回来后没了
+                        state.rewatch != null || state.canRewatch,
+                    ),
                 )
                 SeriesContent(
                     state = state,
                     focusMemory = focusMemory,
                     onPlay = { viewModel.seriesPlayRequest()?.let(onPlay) },
+                    onStartRewatch = { viewModel.startRewatch()?.also(onPlay) != null },
+                    onStopRewatch = viewModel::stopRewatch,
                     onOpenItem = onOpenItem,
                     onOpenPerson = onOpenPerson,
                     onOpenFacet = onOpenFacet,
@@ -492,6 +500,9 @@ private fun SeriesContent(
     state: DetailUiState.Series,
     focusMemory: FocusMemory,
     onPlay: () -> Unit,
+    /** 返回有没有开始播放第一集。 */
+    onStartRewatch: suspend () -> Boolean,
+    onStopRewatch: () -> Unit,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
     onOpenFacet: (TitleFacet) -> Unit,
@@ -505,7 +516,7 @@ private fun SeriesContent(
     onPlayExtra: (MediaItem) -> Unit,
 ) {
     val detail = state.detail
-    val target = state.playTarget
+    val target = state.mainEpisode
     val listState = rememberLazyListState()
     val playFocus = remember { FocusRequester() }
     // 焦点在某一集上时，上面的简介换成这一集的；离开单集那一排时换回剧集的
@@ -530,10 +541,10 @@ private fun SeriesContent(
                 ) {
                     if (target != null) {
                         val code = episodeCode(target) ?: target.name
-                        val label = if (target.resumePositionMillis != null) {
-                            stringResource(R.string.detail_resume_episode, code)
-                        } else {
-                            stringResource(R.string.detail_play_episode, code)
+                        val label = when {
+                            state.rewatch?.next != null -> stringResource(R.string.detail_rewatch_continue, code)
+                            target.resumePositionMillis != null -> stringResource(R.string.detail_resume_episode, code)
+                            else -> stringResource(R.string.detail_play_episode, code)
                         }
                         Button(
                             onClick = onPlay,
@@ -542,6 +553,14 @@ private fun SeriesContent(
                                 .restorableFocus(focusMemory, "play", isDefault = true),
                         ) { Text(label) }
                     }
+                    RewatchButton(
+                        rewatching = state.rewatch != null,
+                        canRewatch = state.canRewatch,
+                        playFocus = playFocus,
+                        onStart = onStartRewatch,
+                        onStop = onStopRewatch,
+                        modifier = Modifier.restorableFocus(focusMemory, "rewatch"),
+                    )
                     // 没有播放按钮、没有季可选、读出来也没有单集时，焦点默认放在收藏上
                     FavoriteButton(
                         favorite = detail.item.favorite,

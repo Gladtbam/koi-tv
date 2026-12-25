@@ -6,6 +6,8 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.Rewatch
+import io.github.gladtbam.koi.core.data.RewatchRepository
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -79,6 +81,18 @@ class FakeHomeLayoutRepository : HomeLayoutRepository {
     override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) {
         layouts.update { it + (accountKey to transform(it[accountKey] ?: HomeLayout())) }
     }
+}
+
+/** 存在内存里的“在重看哪些剧”，按账号。 */
+class FakeRewatchRepository : RewatchRepository {
+    val accounts = MutableStateFlow<Map<String, List<Rewatch>>>(emptyMap())
+
+    override fun rewatches(accountKey: String): Flow<List<Rewatch>> = accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
+
+    override suspend fun update(accountKey: String, transform: (List<Rewatch>) -> List<Rewatch>) =
+        accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
+
+    override suspend fun clear(accountKey: String) = accounts.update { it - accountKey }
 }
 
 /** 只记下哪些条目不用再补报。 */

@@ -4,6 +4,8 @@ import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.Rewatch
+import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
@@ -21,6 +23,7 @@ import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.FakeStoppedReports
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -72,9 +75,12 @@ class DetailViewModelTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val userData = UserDataActions(sessions, service, FakeStoppedReports(), playbackEvents, scope)
 
+    private val rewatchStore = FakeRewatchRepository()
+    private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, scope)
+
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-        CollectionIndex(service, scope), localSubtitles, versionChooser,
+        CollectionIndex(service, scope), localSubtitles, versionChooser, rewatches,
     ).also { showing(it.uiState) }
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -434,7 +440,7 @@ class DetailViewModelTest {
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-            CollectionIndex(service, scope), localSubtitles, versionChooser,
+            CollectionIndex(service, scope), localSubtitles, versionChooser, rewatches,
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())
@@ -579,6 +585,72 @@ class DetailViewModelTest {
         viewModel.retryEpisodes()
 
         assertEquals(EpisodeList.Loaded(listOf(episode("e1", "s1"))), viewModel.series().episodes)
+    }
+
+    // ---- 重看 ----
+
+    private fun watched(id: String, seasonId: String, number: Int) = episode(id, seasonId).copy(episodeNumber = number, played = true)
+
+    private fun watchedSeries() {
+        service.details["series"] = ServerResult.Success(detail(series.copy(played = true)))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1).copy(played = true)))
+        service.episodes["s1"] = ServerResult.Success(listOf(watched("e1", "s1", 1), watched("e2", "s1", 2)))
+        listOf(watched("e1", "s1", 1), watched("e2", "s1", 2)).forEach { service.itemsById[it.id] = it }
+    }
+
+    @Test
+    fun `看过的剧可以重看，从第一集开始，主按钮接着重看`() = runTest {
+        watchedSeries()
+        val viewModel = viewModel("series")
+        assertTrue(viewModel.series().canRewatch)
+        assertNull(viewModel.series().rewatch)
+
+        assertEquals(PlaybackRequest(itemId = "e1"), viewModel.startRewatch())
+        assertEquals("e1", viewModel.series().rewatch?.next?.id)
+
+        // 第一集看完了
+        service.nextEpisodes["e1"] = ServerResult.Success(watched("e2", "s1", 2))
+        rewatches.played(testSession, watched("e1", "s1", 1), finished = true)
+        playbackEvents.onUserDataChanged("e1")
+        assertEquals("e2", viewModel.series().mainEpisode?.id)
+        assertEquals(PlaybackRequest(itemId = "e2"), viewModel.seriesPlayRequest())
+        // 标记没有动过
+        assertTrue(service.playedRequests.isEmpty())
+    }
+
+    @Test
+    fun `打开正在重看的剧时选中重看到的那一季`() = runTest {
+        watchedSeries()
+        service.seasons = ServerResult.Success(listOf(season("s1", 1), season("s2", 2)))
+        service.itemsById["e9"] = watched("e9", "s2", 9)
+        rewatchStore.accounts.value = mapOf(testSession.key to listOf(Rewatch("series", "e9", 2, 9, finished = false, watchedAtMillis = 0)))
+
+        val state = viewModel("series").series()
+
+        assertEquals("s2", state.selectedSeasonId)
+        assertEquals("e9", state.mainEpisode?.id)
+    }
+
+    @Test
+    fun `停止重看后主按钮恢复原来的`() = runTest {
+        watchedSeries()
+        val viewModel = viewModel("series")
+        viewModel.startRewatch()
+
+        viewModel.stopRewatch()
+
+        assertNull(viewModel.series().rewatch)
+        assertTrue(rewatchStore.accounts.value.getValue(testSession.key).isEmpty())
+    }
+
+    @Test
+    fun `第一集读不到时不开始重看`() = runTest {
+        watchedSeries()
+        val viewModel = viewModel("series")
+        service.episodes["s1"] = ServerResult.Failure(ServerError.UNREACHABLE)
+
+        assertNull(viewModel.startRewatch())
+        assertNull(viewModel.series().rewatch)
     }
 
     // ---- 缺失的单集 ----

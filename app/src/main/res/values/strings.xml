@@ -51,6 +51,7 @@
     <string name="card_menu_add_favorite">Add to favorites</string>
     <string name="card_menu_remove_favorite">Remove from favorites</string>
     <string name="card_menu_open_series">Go to show</string>
+    <string name="card_menu_stop_rewatching">Stop rewatching</string>
     <string name="card_menu_remove_from_resume">Remove from Continue Watching</string>
     <string name="card_menu_remove_clears_progress">Its watch progress will be cleared</string>
     <string name="card_menu_mark_whole_series">Every episode of the show</string>

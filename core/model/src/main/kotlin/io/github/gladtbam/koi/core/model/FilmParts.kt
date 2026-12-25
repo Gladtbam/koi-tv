@@ -2,6 +2,13 @@ package io.github.gladtbam.koi.core.model
 
 import java.time.Instant
 
+/** Jellyfin 和 Emby 默认都把看过 90% 当作看完。 */
+private const val WATCHED_PERCENT = 90
+
+/** 放到第 [positionMillis] 时退出，服务器会不会当作看完了。不知道片长时算没看完。 */
+fun isWatchedThrough(positionMillis: Long, durationMillis: Long?): Boolean =
+    durationMillis != null && durationMillis > 0 && positionMillis >= durationMillis * WATCHED_PERCENT / 100
+
 /** 分段影片里这是第几段。 */
 data class PartNumber(
     /** 整部片的 id，也就是第一段的。 */
@@ -70,7 +77,7 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
     fun completion(report: PlaybackReport, durationMillis: Long?): PlaybackReport? {
         if (report.itemId != items.last().id) return null
         val duration = durationOf(report.itemId, durationMillis) ?: return null
-        if (report.positionMillis < duration * WATCHED_PERCENT / 100) return null
+        if (!isWatchedThrough(report.positionMillis, duration)) return null
         return report.copy(
             itemId = film.item.id,
             mediaSourceId = film.versions.firstOrNull()?.id ?: return null,
@@ -84,8 +91,6 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
         (items.firstOrNull { it.id == itemId }?.runTimeMillis ?: durationMillis)?.takeIf { it > 0 }
 
     private companion object {
-        /** Jellyfin 和 Emby 默认都把看过 90% 当作看完。 */
-        const val WATCHED_PERCENT = 90
         const val HOLD_PERCENT = 89
     }
 }

@@ -36,6 +36,14 @@ class FilmPartsTest {
     }
 
     @Test
+    fun `放过九成算看完，不知道片长时不算`() {
+        assertTrue(isWatchedThrough(90_000, 100_000))
+        assertFalse(isWatchedThrough(89_999, 100_000))
+        assertFalse(isWatchedThrough(90_000, null))
+        assertFalse(isWatchedThrough(0, 0))
+    }
+
+    @Test
     fun `详情换上片名和第几段，时长还是这一段自己的`() {
         val shown = three.present(detail(MediaItem(id = "cd2", type = MediaType.VIDEO, name = "大决战-cd2", runTimeMillis = 201_000)))
         assertEquals("大决战", shown.item.name)

@@ -50,13 +50,28 @@ class SignOutTest {
                 calls += "clear fonts $account"
             }
         },
+        rewatches = object : RewatchRepository by unused() {
+            override suspend fun clear(accountKey: String) {
+                calls += "clear rewatches $accountKey"
+            }
+        },
     )
 
     @Test
-    fun `退出后不留下搜索记录、没报成的进度和缺字体的记录，改用最近登录的另一个账号`() = runTest {
+    fun `退出后不留下搜索记录、没报成的进度、缺字体的记录和在重看的剧，改用最近登录的另一个账号`() = runTest {
         signOut(xiaohong)
         val key = xiaohong.key
-        assertEquals(listOf("logout token-2", "clear searches $key", "clear stops $key", "clear fonts $key", "leave $key next ${xiaogang.key}"), calls)
+        assertEquals(
+            listOf(
+                "logout token-2",
+                "clear searches $key",
+                "clear stops $key",
+                "clear fonts $key",
+                "clear rewatches $key",
+                "leave $key next ${xiaogang.key}",
+            ),
+            calls,
+        )
     }
 
     @Test

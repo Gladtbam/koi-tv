@@ -51,4 +51,19 @@ class MergeNextUpTest {
         assertEquals(listOf("a3", "film", "b5"), merge(listOf(half, film), listOf(episode("b5", "b"))))
         assertEquals(listOf("b5"), merge(emptyList(), listOf(episode("b5", "b"))))
     }
+
+    @Test
+    fun `正在重看的剧不是最近看的时，不把别的往后推`() {
+        val half = episode("a3", "a")
+        val stale = episode("r2", "r")
+        assertEquals(
+            listOf("b5", "a3", "r2"),
+            merge(listOf(half), listOf(stale, episode("b5", "b")), episode("b4", "b").at(9), half.at(8), episode("r1", "r").at(1)),
+        )
+        // 刚重看过的排在前面
+        assertEquals(
+            listOf("r2", "b5", "a3"),
+            merge(listOf(half), listOf(stale, episode("b5", "b")), episode("r1", "r").at(10), episode("b4", "b").at(9), half.at(8)),
+        )
+    }
 }

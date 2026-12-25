@@ -2,9 +2,12 @@ package io.github.gladtbam.koi.feature.home
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
+import io.github.gladtbam.koi.core.data.Rewatch
+import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -17,6 +20,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
+import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
@@ -49,8 +53,13 @@ class HomeViewModelTest {
 
     private val homeLayouts = FakeHomeLayoutRepository()
 
-    private fun viewModel() = HomeViewModel(sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts, HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)))
-        .also { showing(it.uiState) }
+    private val rewatchStore = FakeRewatchRepository()
+    private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
+
+    private fun viewModel() = HomeViewModel(
+        sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), rewatches,
+    ).also { showing(it.uiState) }
 
     private fun HomeViewModel.rows(): List<HomeRow> =
         (uiState.value.content as HomeContent.Rows).rows
@@ -72,6 +81,18 @@ class HomeViewModelTest {
         )
         assertEquals("小明", viewModel.uiState.value.userName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
+    }
+
+    @Test
+    fun `正在重看的剧接下来的一集在“接下来”里`() = runTest {
+        service.nextUp = ServerResult.Success(listOf(item("n1", MediaType.EPISODE)))
+        rewatchStore.accounts.value = mapOf(
+            testSession.key to listOf(Rewatch("series", "e5", 1, 5, finished = false, watchedAtMillis = System.currentTimeMillis())),
+        )
+
+        val nextUp = viewModel().rows().single { it.key == HomeRowKeys.NEXT_UP } as HomeRow.Items
+
+        assertEquals(listOf("e5", "n1"), nextUp.items.map { it.id })
     }
 
     @Test

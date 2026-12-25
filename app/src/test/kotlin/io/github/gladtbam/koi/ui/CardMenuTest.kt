@@ -46,6 +46,13 @@ class CardMenuTest {
     }
 
     @Test
+    fun `正在重看的剧接下来的一集可以停止重看`() {
+        val next = item(MediaType.EPISODE).copy(seriesId = "series", played = true)
+        assertEquals(CardAction.STOP_REWATCHING, CardMenuTarget(next, rewatching = true).actions().last())
+        assertEquals(0, CardMenuTarget(next).actions().count { it == CardAction.STOP_REWATCHING })
+    }
+
+    @Test
     fun `没开始看的电影、看过又收藏了的剧`() {
         assertEquals(
             listOf(CardAction.PLAY, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),

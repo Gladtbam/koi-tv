@@ -27,6 +27,10 @@
     <string name="detail_action_failed">Couldn\'t save to the server. Try again later.</string>
     <string name="detail_play_episode">Play %1$s</string>
     <string name="detail_resume_episode">Resume %1$s</string>
+    <string name="detail_rewatch">Rewatch</string>
+    <string name="detail_rewatch_continue">Rewatch %1$s</string>
+    <string name="detail_rewatch_stop">Stop rewatching</string>
+    <string name="detail_rewatch_failed">Couldn\'t load the first episode. Try again later.</string>
 
     <!-- Basic info -->
     <string name="detail_rating">Rating %1$.1f</string>

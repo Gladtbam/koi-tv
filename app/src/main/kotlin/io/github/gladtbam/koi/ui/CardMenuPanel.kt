@@ -50,6 +50,7 @@ internal fun CardMenuPanel(
                 CardAction.ADD_FAVORITE -> stringResource(R.string.card_menu_add_favorite)
                 CardAction.REMOVE_FAVORITE -> stringResource(R.string.card_menu_remove_favorite)
                 CardAction.OPEN_SERIES -> stringResource(R.string.card_menu_open_series)
+                CardAction.STOP_REWATCHING -> stringResource(R.string.card_menu_stop_rewatching)
                 CardAction.REMOVE_FROM_RESUME -> stringResource(R.string.card_menu_remove_from_resume)
             }
         },

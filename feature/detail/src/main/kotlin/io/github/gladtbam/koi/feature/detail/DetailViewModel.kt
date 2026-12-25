@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RefreshCause
+import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
@@ -72,13 +73,21 @@ sealed interface DetailUiState {
         val seasons: List<MediaItem>,
         val selectedSeasonId: String?,
         val episodes: EpisodeList,
-        /** 主按钮播放的那一集：接下来该看的一集，没有时是第一集。 */
+        /** 接下来该看的一集，没有时是第一集。 */
         val playTarget: MediaItem?,
         /** 没有文件的单集，设置里没打开时是空的。 */
         val missing: MissingEpisodes = MissingEpisodes(),
+        /** 没在重看时为 null。 */
+        val rewatch: RewatchState? = null,
     ) : DetailUiState {
         /** 可以选的季：[seasons]，加上只有缺失单集的季。 */
         val shownSeasons: List<MediaItem> = missing.seasonsWith(seasons)
+
+        /** 主按钮播放的那一集：在重看时是重看的下一集。 */
+        val mainEpisode: MediaItem? = rewatch?.next ?: playTarget
+
+        /** 没在重看时能不能开始重看。 */
+        val canRewatch: Boolean = isWatchedOnce(seasons, episodes)
     }
 }
 
@@ -114,6 +123,7 @@ class DetailViewModel @AssistedInject constructor(
     private val collectionIndex: CollectionIndex,
     private val localSubtitles: LocalSubtitles,
     private val versionChooser: VersionChooser,
+    private val rewatches: Rewatches,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -323,8 +333,22 @@ class DetailViewModel @AssistedInject constructor(
 
     /** 剧集主按钮：播放接下来该看的一集，看过一半的从上次的位置继续。音轨和字幕用服务器的默认选择。 */
     fun seriesPlayRequest(): PlaybackRequest? {
-        val target = (_uiState.value as? DetailUiState.Series)?.playTarget ?: return null
+        val target = (_uiState.value as? DetailUiState.Series)?.mainEpisode ?: return null
         return PlaybackRequest(itemId = target.id, startPositionMillis = target.resumePositionMillis ?: 0)
+    }
+
+    /** 开始重看这部剧，返回播放第一集的请求；没读到第一集时为 null。 */
+    suspend fun startRewatch(): PlaybackRequest? {
+        val seriesId = (_uiState.value as? DetailUiState.Series)?.detail?.item?.id ?: return null
+        val first = (rewatches.start(seriesId) as? ServerResult.Success)?.value ?: return null
+        updateSeries { it.copy(rewatch = RewatchState(first)) }
+        return PlaybackRequest(itemId = first.id)
+    }
+
+    fun stopRewatch() {
+        val seriesId = (_uiState.value as? DetailUiState.Series)?.detail?.item?.id ?: return
+        updateSeries { it.copy(rewatch = null) }
+        rewatches.stop(seriesId)
     }
 
     // ---- 加载 ----
@@ -459,13 +483,13 @@ class DetailViewModel @AssistedInject constructor(
             is DetailUiState.Series -> {
                 val seriesId = current.detail.item.id
                 // 剧集和各季的看过、收藏状态也可能变了（标记了整部剧或一季），一起读
-                val (detailResult, seasonsResult, nextUp) = coroutineScope {
+                val (detailResult, parts) = coroutineScope {
                     val detail = async { libraryService.itemDetail(session, seriesId) }
-                    val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
-                    val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
-                    launch { readMissingEpisodes(session, seriesId) }
-                    Triple(detail.await(), seasons.await(), nextUp.await())
+                    val parts = async { readSeries(session, seriesId) }
+                    detail.await() to parts.await()
                 }
+                val seasonsResult = parts.seasons
+                val nextUp = parts.nextUp
                 if (listOf(detailResult, seasonsResult, nextUp).any { it.isSessionExpired() }) {
                     sessionRepository.expire(session.key)
                     return
@@ -475,12 +499,15 @@ class DetailViewModel @AssistedInject constructor(
                 // 标记成没看过以后可能没有接下来该看的一集，这时主按钮播放第一集，由下面读单集列表时补上
                 val target = (nextUp as? ServerResult.Success)?.value
                 val nextUpFailed = nextUp is ServerResult.Failure
+                val rewatch = parts.rewatch
                 _uiState.update { state ->
                     if (state !is DetailUiState.Series) return@update state
                     state.copy(
                         detail = detail ?: state.detail,
                         seasons = seasons ?: state.seasons,
                         missing = MissingEpisodes.of(missingEpisodes, seasons ?: state.seasons),
+                        // 还在重看，只是这次没读到下一集：留着原来的
+                        rewatch = if (rewatch != null && rewatch.next == null) state.rewatch ?: rewatch else rewatch,
                         // 没有接下来该看的一集时先用这一季的第一集，免得主按钮消失一下（焦点会跟着跑掉）
                         playTarget = when {
                             nextUpFailed -> state.playTarget
@@ -542,20 +569,16 @@ class DetailViewModel @AssistedInject constructor(
         // 剧集页的主按钮会播放某一集：先量好网速
         playbackPrefetch.itemShown(session, detail)
         val seriesId = detail.item.id
-        val (seasonsResult, nextUpResult) = coroutineScope {
-            val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
-            val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
-            launch { readMissingEpisodes(session, seriesId) }
-            seasons.await() to nextUp.await()
-        }
-        if (nextUpResult.isSessionExpired()) {
+        val parts = readSeries(session, seriesId)
+        if (parts.nextUp.isSessionExpired()) {
             sessionRepository.expire(session.key)
             return
         }
-        val seasons = seasonsResult.orFail(session) ?: return
-        val nextUp = (nextUpResult as? ServerResult.Success)?.value
+        val seasons = parts.seasons.orFail(session) ?: return
+        val nextUp = (parts.nextUp as? ServerResult.Success)?.value
         val missing = MissingEpisodes.of(missingEpisodes, seasons)
         val selected = preferredSeasonId?.takeIf { id -> seasons.any { it.id == id } }
+            ?: parts.rewatch?.next?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: nextUp?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             // 没看过的剧从第一个正片季开始，特别篇（第 0 季）放到后面
             ?: seasons.firstOrNull { (it.seasonNumber ?: 0) > 0 }?.id
@@ -569,9 +592,32 @@ class DetailViewModel @AssistedInject constructor(
             episodes = if (selected == null) EpisodeList.Loaded(emptyList()) else EpisodeList.Loading,
             playTarget = nextUp,
             missing = missing,
+            rewatch = parts.rewatch,
         )
         if (selected != null) loadEpisodes(seriesId, selected)
     }
+
+    /** 剧集页一起读的几项，读到的缺失单集在 [missingEpisodes] 里。 */
+    private class SeriesParts(
+        val seasons: ServerResult<List<MediaItem>>,
+        val nextUp: ServerResult<MediaItem?>,
+        val rewatch: RewatchState?,
+    )
+
+    private suspend fun readSeries(session: Session, seriesId: String): SeriesParts = coroutineScope {
+        val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
+        val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
+        val rewatch = async { readRewatch(session, seriesId) }
+        launch { readMissingEpisodes(session, seriesId) }
+        SeriesParts(seasons.await(), nextUp.await(), rewatch.await())
+    }
+
+    /** 没在重看时为 null。 */
+    private suspend fun readRewatch(session: Session, seriesId: String): RewatchState? =
+        when (val result = rewatches.next(session, seriesId)) {
+            is ServerResult.Success -> result.value?.let(::RewatchState)
+            is ServerResult.Failure -> RewatchState(next = null)
+        }
 
     /** 设置里打开了“显示缺失的单集”才读。读不到时用上次读到的，页面照常显示。 */
     private suspend fun readMissingEpisodes(session: Session, seriesId: String) {
@@ -627,6 +673,10 @@ class DetailViewModel @AssistedInject constructor(
 
     private fun ServerResult<*>.isSessionExpired() =
         this is ServerResult.Failure && error == ServerError.SESSION_EXPIRED
+
+    private inline fun updateSeries(transform: (DetailUiState.Series) -> DetailUiState.Series) {
+        _uiState.update { if (it is DetailUiState.Series) transform(it) else it }
+    }
 
     private inline fun updatePlayable(transform: (DetailUiState.Playable) -> DetailUiState.Playable) {
         _uiState.update { if (it is DetailUiState.Playable) transform(it) else it }

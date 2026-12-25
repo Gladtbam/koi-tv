@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PlayerKeyHelp
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
@@ -90,6 +91,7 @@ import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.initialAudio
 import io.github.gladtbam.koi.core.model.initialSubtitle
+import io.github.gladtbam.koi.core.model.isWatchedThrough
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -144,6 +146,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val libraryService: MediaLibraryService,
     private val playbackService: PlaybackService,
     private val stoppedReports: StoppedReports,
+    private val rewatches: Rewatches,
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
@@ -2056,9 +2059,13 @@ class PlayerViewModel @AssistedInject constructor(
         } else {
             player.currentPosition
         }
+        val duration = player.duration.takeIf { it != C.TIME_UNSET }
         val report = currentReport(position, isPaused = true)
-        val parentIds = readyForCurrentItem()?.item?.let { setOfNotNull(it.seasonId, it.seriesId, it.part?.filmId) }.orEmpty()
-        val filmCompleted = report?.let { filmParts?.completion(it, player.duration.takeIf { duration -> duration != C.TIME_UNSET }) }
+        val item = readyForCurrentItem()?.item
+        val parentIds = item?.let { setOfNotNull(it.seasonId, it.seriesId, it.part?.filmId) }.orEmpty()
+        val filmCompleted = report?.let { filmParts?.completion(it, duration) }
+        // 分成几段的单集，看完最后一段才算看完
+        val watchedThrough = (finished || isWatchedThrough(position, item?.runTimeMillis ?: duration)) && filmParts?.next(playing?.id.orEmpty()) == null
         dispose(playback)
         _playback.value = null
         val movedAt = movedAtMillis ?: System.currentTimeMillis()
@@ -2071,6 +2078,8 @@ class PlayerViewModel @AssistedInject constructor(
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码
             applicationScope.launch {
+                // 报告完各页面就会刷新，重看到哪一集要先记下
+                item?.let { rewatches.played(session, it, watchedThrough) }
                 stoppedReports.report(session, report, movedAt, parentIds, unfinished)
                 filmCompleted?.let { stoppedReports.report(session, it, movedAt) }
             }

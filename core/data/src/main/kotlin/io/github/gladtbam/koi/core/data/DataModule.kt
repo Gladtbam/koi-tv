@@ -113,6 +113,11 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun rewatchRepository(@ApplicationContext context: Context): RewatchRepository =
+        DataStoreRewatchRepository(MemoryFallbackDataStore(context.jsonStore("rewatches.json", StoredRewatchesSerializer)))
+
+    @Provides
+    @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
         DataStoreSearchHistoryRepository(MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)))
 

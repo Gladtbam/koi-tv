@@ -129,7 +129,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
     fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false, inHistory: Boolean = false) {
-        cardMenu = CardMenuTarget(item, inResumeRow, inHistory).takeIf { it.actions().isNotEmpty() }
+        val rewatching = item.id in cardMenuViewModel.rewatchedEpisodes.value
+        cardMenu = CardMenuTarget(item, inResumeRow, inHistory, rewatching).takeIf { it.actions().isNotEmpty() }
     }
     // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
     fun play(request: PlaybackRequest) {

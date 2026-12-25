@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.RefreshCause
+import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -115,6 +116,7 @@ class HomeViewModel @Inject constructor(
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
     private val suggestions: HomeSuggestions,
+    private val rewatches: Rewatches,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -206,7 +208,7 @@ class HomeViewModel @Inject constructor(
         val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
         val merged = layout.mergeNextUp
-        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
+        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { rewatches.nextUp(session, NEXT_UP_LIMIT) }
         val historyCall = if (merged) fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) } else null
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
         val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session, keepSuggestions) }

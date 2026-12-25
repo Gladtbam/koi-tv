@@ -108,6 +108,12 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return episodes[seasonId] ?: ServerResult.Success(emptyList())
     }
 
+    /** 每一集的下一集；没写的当作最后一集。 */
+    val nextEpisodes = mutableMapOf<String, ServerResult<MediaItem?>>()
+
+    override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =
+        nextEpisodes[episodeId] ?: ServerResult.Success(null)
+
     override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> {
         missingRequests++
         return missing
