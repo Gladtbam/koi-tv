@@ -207,6 +207,8 @@ internal data class UserDataDto(
 @Serializable
 internal data class MediaSourceDto(
     val id: String? = null,
+    /** Default、Grouping，没有文件的是 Placeholder。 */
+    val type: String? = null,
     val name: String? = null,
     val container: String? = null,
     val size: Long? = null,

@@ -102,6 +102,12 @@ class EmbyMappersTest {
     }
 
     @Test
+    fun `没有文件的单集，服务器给的空壳不算版本`() {
+        val missing = """{"Id":"9","Name":"第 9 集","Type":"Episode","LocationType":"Virtual","MediaSources":[{"Id":"m9","Type":"Placeholder"}]}"""
+        assertTrue(EmbyJson.decodeFromString<BaseItemDto>(missing).toItemDetail(base).versions.isEmpty())
+    }
+
+    @Test
     fun `只有服务器说能删的才能删`() {
         fun detail(extra: String) = EmbyJson.decodeFromString<BaseItemDto>("{\"Id\":\"1\",\"Name\":\"片\",\"Type\":\"Movie\"$extra}").toItemDetail(base)
         assertTrue(detail(",\"CanDelete\":true").canDelete)

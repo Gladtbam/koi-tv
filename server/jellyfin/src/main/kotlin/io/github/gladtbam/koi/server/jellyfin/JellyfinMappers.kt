@@ -49,6 +49,7 @@ import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaSourceType
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PersonKind
@@ -118,7 +119,8 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
     endYear = endDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropOf { card.cardImage(baseUrl, it) },
-    versions = mediaSources.orEmpty().map { it.toMediaVersion(trickplay) },
+    // 没有文件的单集也给一个空壳版本，放不了
+    versions = mediaSources.orEmpty().filter { it.type != MediaSourceType.PLACEHOLDER }.map { it.toMediaVersion(trickplay) },
     chapters = chapters.orEmpty().toChapters { index, tag -> card.image(baseUrl, id, ImageType.CHAPTER, tag, index) },
     people = people.orEmpty().map { it.toCastMember(baseUrl) }.mergedByPerson(),
     facets = TitleFacet.of(

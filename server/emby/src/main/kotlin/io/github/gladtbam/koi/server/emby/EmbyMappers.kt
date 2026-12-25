@@ -130,7 +130,8 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
     endYear = calendarDate(endDate)?.year,
     continuing = status.equals("Continuing", ignoreCase = true),
     backdrop = backdropOf { cardImage(baseUrl, it) },
-    versions = mediaSources.orEmpty().map { it.toMediaVersion() },
+    // 没有文件的单集也给一个空壳版本，放不了
+    versions = mediaSources.orEmpty().filterNot { it.type.equals("Placeholder", ignoreCase = true) }.map { it.toMediaVersion() },
     chapters = markerChapters.toChapters { index, tag -> image(baseUrl, id, IMAGE_CHAPTER, tag, index) },
     people = people.orEmpty().mapNotNull { it.toCastMember(baseUrl) }.mergedByPerson(),
     // 片头片尾也标在这些章节里，播放时不用为了它们再读一次条目

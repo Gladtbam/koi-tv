@@ -124,6 +124,17 @@ class JellyfinDetailMappersTest {
     }
 
     @Test
+    fun `没有文件的单集，服务器给的空壳不算版本`() {
+        val missing = BaseItemDto(
+            id = movieId,
+            type = BaseItemKind.EPISODE,
+            name = "ROUND 18",
+            mediaSources = listOf(source(defaultSubtitle = null).copy(type = MediaSourceType.PLACEHOLDER, mediaStreams = emptyList())),
+        )
+        assertTrue(missing.toItemDetail(baseUrl).versions.isEmpty())
+    }
+
+    @Test
     fun `详情带上简介、类型和版本，背景图找不到自己的就用上级的`() {
         val detail = BaseItemDto(
             id = movieId,
