@@ -29,6 +29,7 @@ class PlayerKeysTest {
         override fun dismissSleepPrompt() { log += "awake" }
         override fun closeKeyHelp() { log += "helpRead" }
         override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
+        override fun lockForChild() { log += "lock" }
         override fun openFrameStep(): Boolean { log += "openFrames"; return !inGroup }
         override fun stepFrame(forward: Boolean) { log += if (forward) "frame+" else "frame-" }
         override fun updateSubtitleDelay(transform: (Long) -> Long) { log += "delay ${transform(0)}" }
@@ -146,6 +147,21 @@ class PlayerKeysTest {
         press(KeyEvent.KEYCODE_PROG_RED)
         assertEquals(1, screenshots)
         assertTrue(overlays.frameStep)
+    }
+
+    @Test
+    fun `绑定了童锁的键上锁，锁着时面板和提示都收起`() {
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.CHILD_LOCK)
+        press(KeyEvent.KEYCODE_PROG_RED)
+        assertEquals(listOf("lock"), actions.log)
+
+        overlays.openPanel(SidePanel.More)
+        overlays.showLock(true)
+        assertNull(overlays.panel)
+        assertTrue(overlays.covered)
+        assertFalse(overlays.takesFocus)
+        overlays.showLock(false)
+        assertFalse(overlays.covered)
     }
 
     // ---- 确认键和方向键 ----

@@ -36,6 +36,7 @@ internal fun MorePanel(
     fromScreenshots: Boolean,
     onFrameStep: () -> Unit,
     onScreenshot: () -> Unit,
+    onChildLock: () -> Unit,
     onOpenScreenshots: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -49,6 +50,7 @@ internal fun MorePanel(
         actionItem("frame-step", R.string.player_frame_step, onFrameStep, first) { stringResource(R.string.player_frame_step_detail) }
         actionItem("screenshot", R.string.player_screenshot, onScreenshot) { stringResource(R.string.player_screenshot_detail) }
         actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, screenshots) { screenshotCountText(screenshotCount) }
+        actionItem("child-lock", R.string.player_child_lock, onChildLock) { stringResource(R.string.player_child_lock_detail) }
     }
 }
 
@@ -103,6 +105,18 @@ internal fun ScreenshotsPanel(page: LanPageState, count: Int, onOpen: () -> Unit
     }
 }
 
+/** 童锁开着时按了键，提示一会儿怎么解锁，读屏也会念。[hints] 每次要提示时都变，重新计时。 */
+@Composable
+internal fun ChildLockHint(hints: Int, modifier: Modifier = Modifier) {
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(hints) {
+        visible = true
+        delay(CHILD_LOCK_HINT_MS)
+        visible = false
+    }
+    if (visible) PlayerHint(stringResource(R.string.player_child_lock_hint), modifier)
+}
+
 /**
  * 逐帧看时画面顶上的小提示：一直显示这一帧的时间，按键说明过一会儿收起，免得挡住要看的画面。
  * 读屏只在开始时念一次按键。
@@ -128,3 +142,6 @@ internal fun frameTimeText(positionMillis: Long): String =
     positionText(positionMillis) + String.format(Locale.ROOT, ".%03d", positionMillis % 1000)
 
 private const val FRAME_STEP_KEYS_MS = 5_000L
+
+/** 看得完，也来得及照着按。 */
+private const val CHILD_LOCK_HINT_MS = 5_000L

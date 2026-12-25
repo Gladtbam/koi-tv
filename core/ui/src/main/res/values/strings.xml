@@ -146,6 +146,8 @@
     <string name="ui_remote_action_sleep_timer_panel">Sleep timer panel</string>
     <string name="ui_remote_action_toggle_night_mode">Toggle night mode</string>
     <string name="ui_remote_action_screenshot">Take a screenshot</string>
+    <string name="ui_remote_action_child_lock">Turn on child lock</string>
+    <string name="ui_remote_action_child_lock_detail">The remote stops working until you press Up, Up, Down, Down, OK</string>
     <string name="ui_remote_action_chapter_panel">Show chapters</string>
     <string name="ui_remote_action_playback_info">Playback info</string>
     <string name="ui_remote_action_next_subtitle">Next subtitle</string>

@@ -43,6 +43,9 @@ interface PlayerActions {
 
     fun closeScreenshotPage()
 
+    /** 开童锁，见 [ChildLock]。暂停着的接着播。 */
+    fun lockForChild()
+
     fun playNextEpisode()
 
     fun playPreviousEpisode()

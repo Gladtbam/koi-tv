@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -113,6 +114,8 @@ fun PlayerScreen(
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
     val screenshotCount by viewModel.screenshotCount.collectAsStateWithLifecycle()
     val screenshotPage by viewModel.screenshotPageState.collectAsStateWithLifecycle()
+    val locked by viewModel.childLock.active.collectAsStateWithLifecycle()
+    val lockHints by viewModel.childLock.hints.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
     // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
@@ -154,7 +157,7 @@ fun PlayerScreen(
             }
             when (val current = state) {
                 PlayerUiState.Loading -> {
-                    BackHandler(onBack = onExit)
+                    BackHandler { if (!viewModel.childLock.onBack()) onExit() }
                     Spinner(Modifier.align(Alignment.Center))
                 }
                 is PlayerUiState.Failed -> ErrorOverlay(current.error, onRetry = viewModel::retry, onExit = onExit)
@@ -177,6 +180,8 @@ fun PlayerScreen(
                             videoViews = videoViews,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
+                            childLock = viewModel.childLock,
+                            locked = locked,
                             groupWaiting = groupWaiting,
                             reconnecting = reconnecting,
                         )
@@ -184,6 +189,8 @@ fun PlayerScreen(
                 }
                 PlayerUiState.Finished -> Unit
             }
+            // 放在这一层：加载下一集时按键也要有回应。让开画面中间的转圈
+            if (locked) ChildLockHint(lockHints, Modifier.align(BiasAlignment(horizontalBias = 0f, verticalBias = 0.45f)))
             remoteMessage?.let { message ->
                 RemoteMessageCard(
                     message,
@@ -209,6 +216,8 @@ private fun PlaybackContent(
     videoViews: VideoViews,
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
+    childLock: ChildLock,
+    locked: Boolean,
     groupWaiting: Boolean,
     reconnecting: Boolean,
 ) {
@@ -251,6 +260,10 @@ private fun PlaybackContent(
         )
     }
 
+    LaunchedEffect(locked) {
+        if (locked) scrubber.cancel()
+        overlays.showLock(locked)
+    }
     KeepScreenOn(state.isPlaying)
     TrackSkipSegments(state, player, actions, overlays, scrubber)
     HideOverlays(state, overlays, scrubber, interactions, groupWaiting)
@@ -267,7 +280,7 @@ private fun PlaybackContent(
             overlays.panel == null && !overlays.info -> rootFocus.tryRequestFocus()
         }
     }
-    BackHandler(onBack = keys::onBack)
+    BackHandler { if (!childLock.onBack()) keys.onBack() }
 
     val item = state.item
     val spokenTitle = spokenList(item.seriesName.takeIf { item.type == MediaType.EPISODE }, episodeCode(item), item.name)
@@ -365,9 +378,9 @@ private fun PlaybackContent(
                 if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state))
             }
         }
-        // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间
+        // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停
         state.sleepPromptSeconds?.let { seconds ->
-            if (state.error == null) {
+            if (state.error == null && !overlays.locked) {
                 PlayerHint(
                     text = pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds),
                     modifier = Modifier.align(Alignment.Center),
@@ -465,7 +478,7 @@ private fun HideOverlays(
     }
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
-        !overlays.info && !overlays.keyHelp && !overlays.frameStep && overlays.row == null && scrubber.target == null
+        !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null && scrubber.target == null
     LaunchedEffect(idlePaused, interactions) {
         overlays.pauseInfo = false
         if (idlePaused) {

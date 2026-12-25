@@ -121,6 +121,10 @@
     </plurals>
     <string name="player_screenshots_note">Screenshots stay on the TV and are deleted after 7 days</string>
     <string name="player_screenshots_page_failed">Couldn\'t open the page</string>
+    <string name="player_child_lock">Child lock</string>
+    <string name="player_child_lock_detail">Playback goes on, the remote stops working</string>
+    <string name="player_child_lock_hint">Child lock is on. Press Up, Up, Down, Down, OK to unlock</string>
+    <string name="player_child_lock_off">Child lock is off</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_off">Off</string>
     <string name="player_sleep_end_of_episode">End of this episode</string>

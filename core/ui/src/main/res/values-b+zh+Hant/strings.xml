@@ -145,6 +145,8 @@
     <string name="ui_remote_action_sleep_timer_panel">睡眠定時面板</string>
     <string name="ui_remote_action_toggle_night_mode">開關夜間模式</string>
     <string name="ui_remote_action_screenshot">擷取畫面</string>
+    <string name="ui_remote_action_child_lock">開啟兒童鎖</string>
+    <string name="ui_remote_action_child_lock_detail">遙控器不再起作用，依序按上、上、下、下、確定解鎖</string>
     <string name="ui_remote_action_chapter_panel">顯示章節</string>
     <string name="ui_remote_action_playback_info">播放資訊</string>
     <string name="ui_remote_action_next_subtitle">切換字幕</string>

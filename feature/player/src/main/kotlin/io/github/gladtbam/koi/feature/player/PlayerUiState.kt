@@ -340,6 +340,9 @@ enum class PlayerNotice {
     /** 跟着一起看的组时不能改播放速度。 */
     SPEED_LOCKED_IN_GROUP,
 
+    /** 童锁解开了。 */
+    CHILD_LOCK_OFF,
+
     /** 跟着一起看的组时不能逐帧看。 */
     FRAME_STEP_IN_GROUP,
     SCREENSHOT_SAVED,

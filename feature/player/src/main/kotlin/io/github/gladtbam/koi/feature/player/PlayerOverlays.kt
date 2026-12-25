@@ -29,7 +29,7 @@ internal enum class SidePanel {
     /** 在线字幕的搜索语言。 */
     SubtitleLanguages,
 
-    /** 不常用的几项：逐帧、截图。 */
+    /** 不常用的几项：逐帧、截图、童锁。 */
     More,
 
     /** 在手机上查看截图，从“更多”进入。 */
@@ -65,6 +65,10 @@ internal class PlayerOverlays {
     /** 暂停着一帧一帧地看：左右键走一帧。画面上只有一小行提示。 */
     var frameStep by mutableStateOf(false)
 
+    /** 童锁开着：什么都不显示，按键也到不了这里，见 [ChildLock]。 */
+    var locked by mutableStateOf(false)
+        private set
+
     /** 第一次播放时的按键说明。 */
     var keyHelp by mutableStateOf(false)
 
@@ -83,8 +87,8 @@ internal class PlayerOverlays {
     /** 方向键和确认键在用来移动焦点，不按绑定执行。 */
     val takesFocus: Boolean get() = controls || panel != null || info
 
-    /** 有东西盖着画面，或者在逐帧看，跳过提示先收起。 */
-    val covered: Boolean get() = takesFocus || pauseInfo || keyHelp || frameStep
+    /** 有东西盖着画面，在逐帧看或者锁着，跳过提示先收起。 */
+    val covered: Boolean get() = takesFocus || pauseInfo || keyHelp || frameStep || locked
 
     /** 收起面板和播放信息，打开控制栏。 */
     fun openControls() {
@@ -118,6 +122,18 @@ internal class PlayerOverlays {
         panel = null
         info = false
         frameStep = true
+    }
+
+    /** 开了童锁（[locked]）就全部收起；解锁后和平时一样。 */
+    fun showLock(locked: Boolean) {
+        this.locked = locked
+        if (!locked) return
+        controls = false
+        panel = null
+        info = false
+        pauseInfo = false
+        frameStep = false
+        exitArmed = false
     }
 
     fun clearSegment() {

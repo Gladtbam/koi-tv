@@ -1,10 +1,13 @@
 package io.github.gladtbam.koi.feature.player
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.SingletonImageLoader
@@ -30,6 +33,9 @@ class PlayerActivity : ComponentActivity() {
     lateinit var deviceTier: DeviceTier
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
+
+    /** 播放页显示出来后才有。 */
+    private var childLock: ChildLock? = null
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -59,9 +65,21 @@ class PlayerActivity : ComponentActivity() {
                         request.complete(displayModeSwitcher.switchFor(request.target))
                     }
                 }
+                DisposableEffect(viewModel) {
+                    childLock = viewModel.childLock
+                    onDispose { childLock = null }
+                }
                 PlayerScreen(viewModel = viewModel, onExit = ::finish)
             }
         }
+    }
+
+    /** 童锁在这里拦：播放页的控件只有获得焦点时才收得到按键，加载时一个都没有。 */
+    // Activity 的公开方法，lint 误报：ComponentActivity 的父类给它的实现标了“只给 androidx 用”
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = KeyInput(event.keyCode, down = event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled)
+        return childLock?.onKey(key) == true || super.dispatchKeyEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

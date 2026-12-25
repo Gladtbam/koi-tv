@@ -122,6 +122,7 @@ internal fun BoxScope.PlayerPanels(
             fromScreenshots = openedScreenshots,
             onFrameStep = { if (actions.openFrameStep()) overlays.openFrameStep() },
             onScreenshot = onScreenshot,
+            onChildLock = actions::lockForChild,
             onOpenScreenshots = {
                 openedScreenshots = true
                 overlays.panel = SidePanel.Screenshots

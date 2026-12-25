@@ -120,6 +120,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -240,6 +241,9 @@ class PlayerViewModel @AssistedInject constructor(
         step = { forward -> _playback.value?.frames?.step(forward) },
         sync = { _playback.value?.frames?.sync() },
     )
+
+    /** 童锁，这次观看内有效，换集也不变。 */
+    internal val childLock = ChildLock()
 
     /** 这次播放让本机的解码器把 HDR 转成 SDR，见 [HdrOutput.SDR_ON_DEVICE]。 */
     private var convertHdr = false
@@ -522,12 +526,19 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun previousEpisode() = attended { playPreviousEpisode() }
 
-            override fun stop() = finishPlayback()
+            override fun stop() = attended { finishPlayback() }
         },
     )
 
-    /** 耳机上的键、语音、手机遥控也说明还有人在看：睡眠定时正在提示的话取消掉，再照常执行。 */
+    /**
+     * 耳机上的键、语音也说明还有人在看：睡眠定时正在提示的话取消掉，再照常执行。童锁开着时不执行：
+     * 遥控器上的媒体键、语音键也可能从这里来。手机遥控走 [onRemoteCommand]，拿着手机的是大人，照常能用。
+     */
     private inline fun attended(action: () -> Unit) {
+        if (childLock.active.value) {
+            childLock.hint()
+            return
+        }
         dismissSleepPrompt()
         action()
     }
@@ -544,9 +555,9 @@ class PlayerViewModel @AssistedInject constructor(
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
 
-    /** 第一次播放时先暂停、显示按键说明，返回 true。一起看时不停下来，留到下次播放。 */
+    /** 第一次播放时先暂停、显示按键说明，返回 true。一起看、开着童锁时不停下来，留到下次播放。 */
     override fun openKeyHelp(): Boolean {
-        if (keyHelp.seen || group.following) return false
+        if (keyHelp.seen || group.following || childLock.active.value) return false
         pause()
         return true
     }
@@ -583,6 +594,19 @@ class PlayerViewModel @AssistedInject constructor(
                 subtitleLook = look
                 _playback.value?.subtitleLook = look
                 updateReady { it.copy(subtitleLook = look) }
+            }
+        }
+        viewModelScope.launch {
+            // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
+            _uiState.collect { state ->
+                val stopped = state is PlayerUiState.Failed || state == PlayerUiState.Finished || (state as? PlayerUiState.Ready)?.error != null
+                if (stopped) childLock.unlock()
+            }
+        }
+        viewModelScope.launch {
+            // 出错时不提示：错误页自己会说
+            childLock.active.drop(1).collect { locked ->
+                if (!locked && (_uiState.value as? PlayerUiState.Ready)?.error == null) showNotice(PlayerNotice.CHILD_LOCK_OFF)
             }
         }
         group.attach()
@@ -651,6 +675,13 @@ class PlayerViewModel @AssistedInject constructor(
     override fun openScreenshotPage() = screenshots.openPage()
 
     override fun closeScreenshotPage() = screenshots.closePage()
+
+    override fun lockForChild() {
+        if ((_uiState.value as? PlayerUiState.Ready)?.error != null) return
+        childLock.lock()
+        // 暂停着锁上的话，解锁之前谁也播不了。一起看时不带着整个组播放
+        if (!group.following && !wantsToPlay()) play()
+    }
 
     /** 缓冲、断网重连时画面虽然停着，按一下也是暂停：不然缓冲好了会自己播起来。 */
     override fun togglePlay() {

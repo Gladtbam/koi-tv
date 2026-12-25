@@ -308,6 +308,7 @@ internal class PlayerKeys(
                 actions.seekToSubtitleLine(next = action == RemoteAction.NEXT_SUBTITLE_LINE)
             }
             RemoteAction.SCREENSHOT -> onScreenshot()
+            RemoteAction.CHILD_LOCK -> actions.lockForChild()
             RemoteAction.EXIT -> onExit()
             // 按住会连续执行的，在 perform 里处理
             RemoteAction.SCRUB_BACK, RemoteAction.SCRUB_FORWARD,

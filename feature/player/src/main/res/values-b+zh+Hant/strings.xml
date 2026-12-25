@@ -120,6 +120,10 @@
     </plurals>
     <string name="player_screenshots_note">截圖只儲存在電視上，7 天後自動刪除</string>
     <string name="player_screenshots_page_failed">無法開啟網頁</string>
+    <string name="player_child_lock">兒童鎖</string>
+    <string name="player_child_lock_detail">繼續播放，遙控器不再起作用</string>
+    <string name="player_child_lock_hint">兒童鎖已開啟，依序按上、上、下、下、確定解鎖</string>
+    <string name="player_child_lock_off">兒童鎖已關閉</string>
     <string name="player_sleep_timer">睡眠定時</string>
     <string name="player_sleep_off">關閉</string>
     <string name="player_sleep_end_of_episode">本集結束</string>
