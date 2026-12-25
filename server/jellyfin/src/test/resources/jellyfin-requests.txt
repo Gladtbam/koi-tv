@@ -89,6 +89,9 @@ GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Back
 search COLLECTIONS
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&imageTypeLimit=1&includeItemTypes=BoxSet&limit=20&recursive=true&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
 
+searchPeople
+GET /Persons enableImageTypes=Primary&enableImages=true&enableUserData=false&imageTypeLimit=1&limit=20&searchTerm=%E5%B0%8F%E4%B9%A6%E7%97%B4%20%26%201&userId=00000000-0000-0000-0000-000000000099
+
 searchNames
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Movie&includeItemTypes=Series&includeItemTypes=Video&includeItemTypes=MusicVideo&includeItemTypes=BoxSet&recursive=true&sortBy=SortName&userId=00000000-0000-0000-0000-000000000099
 

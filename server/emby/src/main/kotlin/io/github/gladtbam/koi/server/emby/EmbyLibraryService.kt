@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -426,6 +427,23 @@ internal class EmbyLibraryService @Inject constructor(
             CARD_QUERY + mapOf("SearchTerm" to query, "IncludeItemTypes" to itemTypes, "Recursive" to true, "Limit" to limit),
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+    }
+
+    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> = call(session) {
+        // 有结果时这里的 TotalRecordCount 也是 0，不能用来判断找没找到
+        val result = items(
+            session,
+            "/Persons",
+            mapOf(
+                "SearchTerm" to query,
+                "UserId" to session.userId,
+                "Limit" to limit,
+                "EnableUserData" to false,
+                "EnableImageTypes" to "Primary",
+                "ImageTypeLimit" to 1,
+            ),
+        )
+        ServerResult.Success(result.items.mapNotNull { it.toPerson(session.server.baseUrl) })
     }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) {

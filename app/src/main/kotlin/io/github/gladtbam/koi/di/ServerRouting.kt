@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -217,6 +218,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
         category: SearchCategory,
         limit: Int,
     ): ServerResult<List<MediaItem>> = of(session).search(session, query, category, limit)
+
+    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> =
+        of(session).searchPeople(session, query, limit)
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = of(session).searchNames(session)
 

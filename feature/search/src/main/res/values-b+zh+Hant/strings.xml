@@ -18,4 +18,5 @@
     <string name="search_row_episodes">單集</string>
     <string name="search_row_videos">影片</string>
     <string name="search_row_collections">合集</string>
+    <string name="search_row_people">人物</string>
 </resources>

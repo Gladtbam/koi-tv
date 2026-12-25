@@ -107,6 +107,17 @@ class JellyfinMappersTest {
     }
 
     @Test
+    fun `搜索到的人带头像，没有名字的不要`() {
+        fun person(name: String?) =
+            CardItemDto(id = episodeId, type = BaseItemKind.PERSON, name = name, imageTags = mapOf(ImageType.PRIMARY to "p")).toPerson(baseUrl)
+
+        assertEquals("某演员", person("某演员")?.name)
+        assertEquals("http://192.168.1.10:8096/Items/$episodeId/Images/Primary?tag=p&quality=90", person("某演员")?.image?.url)
+        assertNull(person(" "))
+        assertNull(person(null))
+    }
+
+    @Test
     fun `看了一半时给出进度，没开始看时进度为空`() {
         val watching = episode(userData = userData(percentage = 42.5, position = 1_000)).toCard().toMediaItem(baseUrl)
         assertEquals(0.425f, watching.progress!!, 0.0001f)

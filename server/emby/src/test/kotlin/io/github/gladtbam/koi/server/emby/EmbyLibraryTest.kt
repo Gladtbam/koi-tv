@@ -49,6 +49,7 @@ class EmbyLibraryTest {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
                         "Upcoming" -> UPCOMING
+                        "Persons" -> PERSONS
                         "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
                         else -> ITEMS
                     }
@@ -149,6 +150,18 @@ class EmbyLibraryTest {
     }
 
     @Test
+    fun `按名字搜演职人员，总数是 0 也照样列出，没有名字的不要`() = runBlocking {
+        val people = (service.searchPeople(session, "某", limit = 24) as ServerResult.Success).value
+
+        val request = requests.single()
+        assertEquals("/emby/Persons", request.encodedPath)
+        assertEquals(listOf("某", "u1", "24"), listOf("SearchTerm", "UserId", "Limit").map(request::queryParameter))
+        assertEquals(listOf("p1" to "某演员", "p2" to "某导演"), people.map { it.id to it.name })
+        assertTrue(people[0].image!!.url.startsWith("https://nas/emby/Items/p1/Images/Primary"))
+        assertNull(people[1].image)
+    }
+
+    @Test
     fun `观看历史请求最后播放的时间，没放过的不列`() = runBlocking {
         val page = (service.watchHistory(session, startIndex = 0, limit = 60) as ServerResult.Success).value
 
@@ -163,6 +176,9 @@ class EmbyLibraryTest {
         const val HISTORY = """{"Items":[{"Id":"h1","Name":"某一集","Type":"Episode",""" +
             """"UserData":{"PlaybackPositionTicks":0,"Played":true,"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
             """{"Id":"h2","Name":"没放过","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":false}}]}"""
+
+        const val PERSONS = """{"Items":[{"Id":"p1","Name":"某演员","Type":"Person","ImageTags":{"Primary":"t1"}},""" +
+            """{"Id":"p2","Name":"某导演","Type":"Person"},{"Id":"p3","Type":"Person"}],"TotalRecordCount":0}"""
 
         const val UPCOMING = """{"Items":[""" +
             """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +

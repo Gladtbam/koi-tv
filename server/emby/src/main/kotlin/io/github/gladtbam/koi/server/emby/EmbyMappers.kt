@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -166,6 +167,12 @@ private fun personKind(type: String?): PersonKind = when (type) {
     "Composer" -> PersonKind.COMPOSER
     "Creator" -> PersonKind.CREATOR
     else -> PersonKind.OTHER
+}
+
+/** 搜索到的人；没有名字的返回 null，卡片上没有可显示的。 */
+internal fun BaseItemDto.toPerson(baseUrl: String): Person? {
+    val name = name?.trim()?.ifEmpty { null } ?: return null
+    return Person(id = id, name = name, image = image(baseUrl, id, IMAGE_PRIMARY, imageTags?.get(IMAGE_PRIMARY)))
 }
 
 /** 人物的资料。 */

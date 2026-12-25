@@ -61,6 +61,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
@@ -68,6 +69,7 @@ import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.LanUrls
+import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -105,6 +107,7 @@ fun SearchScreen(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
+    onOpenPerson: (personId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
@@ -154,6 +157,10 @@ fun SearchScreen(
             onOtherItemClick(account, item)
             viewModel.switchTo(account)
         },
+        onOpenPerson = {
+            viewModel.onResultOpened()
+            onOpenPerson(it)
+        },
         history = history,
         onHistoryClick = { query ->
             textState.setTextAndPlaceCursorAtEnd(query)
@@ -187,6 +194,7 @@ internal fun SearchContent(
     onItemMenu: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit = { _, _ -> },
+    onOpenPerson: (personId: String) -> Unit = {},
     history: List<String> = emptyList(),
     onHistoryClick: (String) -> Unit = {},
     onClearHistory: () -> Unit = {},
@@ -198,7 +206,10 @@ internal fun SearchContent(
     RestoreFocusEffect(focusMemory, Unit)
     val inputArea = remember { FocusRequester() }
     var inResults by remember { mutableStateOf(false) }
-    val found = (uiState.content as? SearchContent.Results)?.rows?.map { it.category.title() }
+    val found = (uiState.content as? SearchContent.Results)?.let { results ->
+        val people = stringResource(R.string.search_row_people).takeIf { results.people.isNotEmpty() }
+        results.rows.map { it.category.title() } + listOfNotNull(people)
+    }
 
     /** 焦点所在的控件会因为 [action] 消失，先把焦点交给左边，免得丢掉。 */
     fun fromInputArea(action: () -> Unit) {
@@ -290,6 +301,7 @@ internal fun SearchContent(
                 onItemClick = onItemClick,
                 onItemMenu = onItemMenu,
                 onOtherItemClick = onOtherItemClick,
+                onOpenPerson = onOpenPerson,
                 onHistoryClick = { fromInputArea { onHistoryClick(it) } },
                 onClearHistory = { fromInputArea(onClearHistory) },
             )
@@ -301,7 +313,10 @@ internal fun SearchContent(
 private fun SearchUiState.focusKeys(history: List<String>): Set<String> = buildSet {
     fun addRows(prefix: String, rows: List<SearchRow>) = rows.forEach { row -> row.items.forEach { add(resultKey(prefix, row, it)) } }
     when (val content = content) {
-        is SearchContent.Results -> addRows("", content.rows)
+        is SearchContent.Results -> {
+            addRows("", content.rows)
+            content.people.forEach { add(personKey(it)) }
+        }
         is SearchContent.Error -> add(RETRY_KEY)
         SearchContent.Idle -> if (history.isNotEmpty()) {
             history.forEach { add("$HISTORY_KEY/$it") }
@@ -313,6 +328,8 @@ private fun SearchUiState.focusKeys(history: List<String>): Set<String> = buildS
 }
 
 private fun resultKey(prefix: String, row: SearchRow, item: MediaItem) = "$prefix${row.category}/${item.id}"
+
+private fun personKey(person: Person) = "$PEOPLE_KEY/${person.id}"
 
 /** 焦点在键盘上，读屏不念输入框里的字：每按一个键念一遍输入的内容。单独一个函数，打字时不用重组整个页面。 */
 @Composable
@@ -330,6 +347,7 @@ private fun LazyListScope.results(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onOtherItemClick: (account: String, item: MediaItem) -> Unit,
+    onOpenPerson: (personId: String) -> Unit,
     onHistoryClick: (String) -> Unit,
     onClearHistory: () -> Unit,
 ) {
@@ -352,8 +370,11 @@ private fun LazyListScope.results(
             StatusText(text, Modifier.padding(ResultsPadding).spokenNow(text))
         }
         is SearchContent.Error -> item(key = STATUS_KEY) { ErrorMessage(content.error, focusMemory, onRetry) }
-        is SearchContent.Results -> items(content.rows, key = { it.category.name }) { row ->
-            ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
+        is SearchContent.Results -> {
+            items(content.rows, key = { it.category.name }) { row ->
+                ResultRow(row, row.category.title(), focusMemory, focusKeyPrefix = "", onItemClick, onItemMenu)
+            }
+            if (content.people.isNotEmpty()) item(key = PEOPLE_KEY) { PeopleRow(content.people, focusMemory, onOpenPerson) }
         }
     }
     // 当前账号的还没搜完时先不列，免得后面插进来的行把焦点挤走
@@ -392,6 +413,22 @@ private fun ResultRow(
             } else {
                 PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = onLongClick)
             }
+        }
+    }
+}
+
+/** 名字匹配的演职人员，卡片和详情页的“演职人员”一样。 */
+@Composable
+private fun PeopleRow(people: List<Person>, focusMemory: FocusMemory, onOpenPerson: (personId: String) -> Unit) {
+    CardRow(title = stringResource(R.string.search_row_people), startPadding = ResultsStartPadding) {
+        items(people, key = { it.id }) { person ->
+            PersonCard(
+                name = person.name,
+                subtitle = null,
+                image = person.image,
+                onClick = { onOpenPerson(person.id) },
+                modifier = Modifier.restorableFocus(focusMemory, key = personKey(person)),
+            )
         }
     }
 }
@@ -502,6 +539,7 @@ private const val VOICE_KEY = "voice"
 private const val RETRY_KEY = "retry"
 private const val STATUS_KEY = "status"
 private const val HISTORY_KEY = "history"
+private const val PEOPLE_KEY = "people"
 
 /** 结果离左边键盘的距离，卡片获得焦点放大时不会碰到键盘。 */
 private val ResultsStartPadding = 32.dp
@@ -534,7 +572,7 @@ private fun SearchResultsPreview() {
     )
     KoiTheme {
         SearchContent(
-            uiState = SearchUiState(query = "冰海", content = SearchContent.Results(rows)),
+            uiState = SearchUiState(query = "冰海", content = SearchContent.Results(rows, listOf(Person("3", "冰海 某", image = null)))),
             textState = rememberTextFieldState("冰海"),
             onSubmit = {},
             onRetry = {},

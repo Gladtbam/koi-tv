@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
@@ -152,6 +153,12 @@ internal fun PersonKind.toPersonKind(): io.github.gladtbam.koi.core.model.Person
     PersonKind.COMPOSER -> io.github.gladtbam.koi.core.model.PersonKind.COMPOSER
     PersonKind.CREATOR -> io.github.gladtbam.koi.core.model.PersonKind.CREATOR
     else -> io.github.gladtbam.koi.core.model.PersonKind.OTHER
+}
+
+/** 搜索到的人；没有名字的返回 null，卡片上没有可显示的。 */
+internal fun CardItemDto.toPerson(baseUrl: String): Person? {
+    val name = name?.trim()?.ifEmpty { null } ?: return null
+    return Person(id = id.toString(), name = name, image = cardImage(baseUrl, CardImage.PRIMARY))
 }
 
 /** 人物的资料。SDK 把时刻换算成了设备时区的本地时间，先换回时刻再还原日期。 */

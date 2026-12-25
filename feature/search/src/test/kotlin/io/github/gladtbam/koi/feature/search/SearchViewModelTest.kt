@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.search
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.search.SearchInputServer
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
@@ -316,6 +317,63 @@ class SearchViewModelTest {
         runCurrent()
 
         assertNull(sessions.active)
+    }
+
+    // ---- 演职人员 ----
+
+    private val actor = Person("p1", "某演员", image = null)
+
+    @Test
+    fun `名字匹配的演职人员和其他结果一起列出，只有人物时也算搜到了`() = runTest {
+        service.people["某"] = listOf(actor)
+        val viewModel = viewModel()
+
+        viewModel.submit("某")
+        runCurrent()
+        assertEquals(SearchContent.Results(emptyList(), listOf(actor)), viewModel.uiState.value.content)
+        assertEquals(listOf("某"), viewModel.history.value)
+
+        service.results["某" to SearchCategory.SERIES] = listOf(item("a"))
+        viewModel.retry()
+        runCurrent()
+        assertEquals(
+            SearchContent.Results(listOf(SearchRow(SearchCategory.SERIES, listOf(item("a")))), listOf(actor)),
+            viewModel.uiState.value.content,
+        )
+    }
+
+    @Test
+    fun `搜人物出错时只是没有这一行，也不退出登录`() = runTest {
+        service.results["某" to SearchCategory.SERIES] = listOf(item("a"))
+        service.peopleFailure = ServerError.SESSION_EXPIRED
+        val viewModel = viewModel()
+
+        viewModel.submit("某")
+        runCurrent()
+
+        assertEquals(mapOf(SearchCategory.SERIES to listOf("a")), viewModel.rows())
+        assertNotNull(sessions.active)
+    }
+
+    @Test
+    fun `人物只在当前账号上搜，标记了某一项后保留原来的，不重新搜`() = runTest {
+        others.sessions = listOf(emby)
+        service.people["某"] = listOf(actor)
+        service.results["某" to SearchCategory.SERIES] = listOf(item("a"))
+        service.resultsBySession[emby.key] = mapOf(("某" to SearchCategory.MOVIES) to listOf(item("b")))
+        val viewModel = viewModel()
+        viewModel.submit("某")
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.others.size)
+
+        service.results["某" to SearchCategory.SERIES] = listOf(item("a").copy(name = "新的名字"))
+        playbackEvents.onUserDataChanged("a")
+        runCurrent()
+
+        val content = viewModel.uiState.value.content as SearchContent.Results
+        assertEquals("新的名字", content.rows.single().items.single().name)
+        assertEquals(listOf(actor), content.people)
+        assertEquals(listOf(testSession.key to "某"), service.peopleRequests)
     }
 
     // ---- 其他服务器 ----

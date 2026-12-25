@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
@@ -460,6 +461,23 @@ internal class JellyfinLibraryService @Inject constructor(
         )
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
+
+    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> =
+        call(session) { api ->
+            val result = api.cards(
+                session,
+                "/Persons",
+                mapOf(
+                    "searchTerm" to query,
+                    "limit" to limit,
+                    "enableUserData" to false,
+                    "enableImages" to true,
+                    "enableImageTypes" to listOf(ImageType.PRIMARY),
+                    "imageTypeLimit" to 1,
+                ),
+            )
+            ServerResult.Success(result.items.mapNotNull { it.toPerson(session.server.baseUrl) })
+        }
 
     override suspend fun searchNames(session: Session): ServerResult<List<SearchName>> = call(session) { api ->
         val result = api.cards(

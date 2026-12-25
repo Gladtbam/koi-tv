@@ -18,4 +18,5 @@
     <string name="search_row_episodes">Episodes</string>
     <string name="search_row_videos">Videos</string>
     <string name="search_row_collections">Collections</string>
+    <string name="search_row_people">People</string>
 </resources>

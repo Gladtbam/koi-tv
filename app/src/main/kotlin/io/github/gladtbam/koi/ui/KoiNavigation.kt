@@ -240,6 +240,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                         onItemClick = { backStack.openMediaItem(it) },
                         onItemMenu = { openCardMenu(it) },
                         onOtherItemClick = { account, item -> pendingItem = account to item },
+                        onOpenPerson = { backStack.openPerson(it) },
                     )
                 }
             }

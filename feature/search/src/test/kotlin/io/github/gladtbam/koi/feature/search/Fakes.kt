@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
@@ -40,6 +41,8 @@ class FakeOtherAccounts : OtherAccounts by unused() {
  * 按搜索词和分类返回 [results] 里的结果，没有的返回空列表；[failures] 里有的分类返回失败。
  * 每次请求记在 [requests] 里。
  *
+ * 演职人员按搜索词从 [people] 里取，[peopleFailure] 不为空时失败；搜过的账号和词记在 [peopleRequests] 里。
+ *
  * 名称表是 [names]，[namesFailure] 不为空时读名称表失败；按 id 取条目时从 [itemsById] 里取。
  */
 class FakeMediaLibraryService : MediaLibraryService by unused() {
@@ -50,6 +53,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     val resultsBySession = mutableMapOf<String, Map<Pair<String, SearchCategory>, List<MediaItem>>>()
     val failuresBySession = mutableMapOf<String, ServerError>()
     val requests = mutableListOf<Pair<String, SearchCategory>>()
+
+    val people = mutableMapOf<String, List<Person>>()
+    var peopleFailure: ServerError? = null
+    val peopleRequests = mutableListOf<Pair<String, String>>()
 
     var names: List<SearchName> = emptyList()
     var namesFailure: ServerError? = null
@@ -66,6 +73,12 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         idRequests += ids
         return ServerResult.Success(ids.mapNotNull(itemsById::get))
+    }
+
+    override suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>> {
+        peopleRequests += session.key to query
+        peopleFailure?.let { return ServerResult.Failure(it) }
+        return ServerResult.Success(people[query].orEmpty())
     }
 
     override suspend fun search(

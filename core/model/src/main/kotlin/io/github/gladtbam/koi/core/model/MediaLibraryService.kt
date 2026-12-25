@@ -111,6 +111,9 @@ interface MediaLibraryService {
         limit: Int,
     ): ServerResult<List<MediaItem>>
 
+    /** 名字和 [query] 匹配的演职人员（演员、配音、导演等），最多 [limit] 位，按服务器给的顺序。 */
+    suspend fun searchPeople(session: Session, query: String, limit: Int): ServerResult<List<Person>>
+
     /**
      * 所有媒体库里电影、剧集、视频和合集的名称（见 [SearchName]），给拼音首字母搜索用：
      * 服务器不支持按拼音首字母搜，由 Koi 自己匹配。只有名称，不带图片和观看状态，按服务器的名称排序。

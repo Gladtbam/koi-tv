@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.search.PhoneQuery
 import io.github.gladtbam.koi.core.data.search.SearchInputServer
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -63,8 +64,8 @@ sealed interface SearchContent {
 
     data class Error(val error: ServerError) : SearchContent
 
-    /** 有结果的分类，按 [SearchCategory] 的顺序，没有结果的分类不列。 */
-    data class Results(val rows: List<SearchRow>) : SearchContent
+    /** 有结果的分类，按 [SearchCategory] 的顺序，没有结果的分类不列。[people] 是名字匹配的演职人员，排在最后一行。 */
+    data class Results(val rows: List<SearchRow>, val people: List<Person> = emptyList()) : SearchContent
 }
 
 data class SearchRow(val category: SearchCategory, val items: List<MediaItem>)
@@ -188,17 +189,17 @@ class SearchViewModel @Inject constructor(
 
     /**
      * 在后台重新搜一次现在的词，结果卡片上的进度和看过标记跟着更新；搜不到或出错时保留现在的结果。
-     * 和 [search] 分开：别的服务器还没搜完时不能打断它。变的是当前账号的观看记录，别的服务器上的不用重新搜。
+     * 和 [search] 分开：别的服务器还没搜完时不能打断它。变的是当前账号的观看记录，别的服务器上的和人物不用重新搜。
      */
     private suspend fun refresh() {
         val before = _uiState.value
-        if (before.content !is SearchContent.Results) return
+        val shown = before.content as? SearchContent.Results ?: return
         val session = sessionRepository.activeSession.first() ?: return
         val found = search(session, before.query)
         if (found.failure == ServerError.SESSION_EXPIRED) {
             sessionRepository.expire(session.key)
         } else if (found.rows.isNotEmpty()) {
-            _uiState.update { if (it.query == before.query) it.copy(content = SearchContent.Results(found.rows)) else it }
+            _uiState.update { if (it.query == before.query) it.copy(content = shown.copy(rows = found.rows)) else it }
         }
     }
 
@@ -211,20 +212,30 @@ class SearchViewModel @Inject constructor(
         val session = sessionRepository.activeSession.first() ?: return
         coroutineScope {
             launch { searchOthers(session, query) }
+            val matchingPeople = async { searchPeople(session, query) }
             val found = search(session, query)
             if (found.failure == ServerError.SESSION_EXPIRED) {
                 sessionRepository.expire(session.key)
                 coroutineContext.cancelChildren()
                 return@coroutineScope
             }
+            val people = matchingPeople.await()
             val content = when {
-                found.rows.isNotEmpty() -> SearchContent.Results(found.rows)
+                found.rows.isNotEmpty() || people.isNotEmpty() -> SearchContent.Results(found.rows, people)
                 found.failure != null -> SearchContent.Error(found.failure)
                 else -> SearchContent.NoResults
             }
             _uiState.update { it.copy(query = query, content = content) }
         }
     }
+
+    /**
+     * 名字匹配的演职人员。只是多出来的一行，搜不到、出错时都当作没有；令牌真的失效时，同时搜的各个分类也会报。
+     *
+     * 只搜当前账号：每台服务器都要多一个请求，而同一位演员哪台上都有，多半只是重复。
+     */
+    private suspend fun searchPeople(session: Session, query: String): List<Person> =
+        (libraryService.searchPeople(session, query, LIMIT) as? ServerResult.Success)?.value.orEmpty().distinctBy { it.id }
 
     /** 同时搜其他服务器，搜完一台显示一台。 */
     private suspend fun searchOthers(session: Session, query: String) = coroutineScope {

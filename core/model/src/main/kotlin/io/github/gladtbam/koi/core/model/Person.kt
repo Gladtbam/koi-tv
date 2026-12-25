@@ -43,6 +43,14 @@ fun List<CastMember>.mergedByPerson(): List<CastMember> =
         )
     }
 
+/** 搜索结果里的一个人。 */
+data class Person(
+    val id: String,
+    val name: String,
+    /** 竖版头像，2:3。 */
+    val image: ItemImage?,
+)
+
 /** 人物页需要的资料。生卒日期用 [toCalendarDate] 从服务器记的时刻还原。 */
 data class PersonDetail(
     val id: String,
