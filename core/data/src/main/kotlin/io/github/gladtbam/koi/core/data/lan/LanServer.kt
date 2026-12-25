@@ -91,10 +91,15 @@ abstract class LanServer internal constructor(
         while (!server.isClosed) {
             val socket = try {
                 server.accept()
-            } catch (_: SocketException) {
-                return
             } catch (e: IOException) {
+                if (server.isClosed) return
+                // 比如一时打开的文件太多。歇一下再接，免得一直出错时空转
                 Log.w(TAG, "接收连接出错", e)
+                try {
+                    Thread.sleep(ACCEPT_RETRY_MS)
+                } catch (_: InterruptedException) {
+                    return
+                }
                 continue
             }
             // 端口开在所有网络接口上，宽带给电视分了公网 IPv6 地址时外网也连得上：只理局域网里的
@@ -352,6 +357,7 @@ abstract class LanServer internal constructor(
         const val PREFERRED_PORT = 8790
         const val MAX_CONNECTIONS = 4
         const val SOCKET_TIMEOUT_MS = 30_000
+        const val ACCEPT_RETRY_MS = 200L
         const val MAX_REQUEST_HEADER_BYTES = 16 * 1024
         const val REQUEST_HEADER_NANOS = 15_000_000_000L
         const val DISCARD_NANOS = 20_000_000_000L

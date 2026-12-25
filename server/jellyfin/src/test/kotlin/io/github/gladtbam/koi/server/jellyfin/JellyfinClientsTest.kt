@@ -20,15 +20,18 @@ class JellyfinClientsTest {
         accessToken = "token",
     )
 
-    /** 请求回了 401，再读公开信息时发生 [publicInfo]。返回最后的结果。 */
-    private fun unauthorized(publicInfo: () -> String): ServerResult<Unit> = runBlocking {
-        val clients = FakeJellyfinApi { publicInfo() }.clients
+    /** 请求回了 401，再读公开信息时发生 [publicInfo]、问当前用户时发生 [currentUser]。返回最后的结果。 */
+    private fun unauthorized(
+        currentUser: () -> String = { throw InvalidStatusException(401) },
+        publicInfo: () -> String = { "{}" },
+    ): ServerResult<Unit> = runBlocking {
+        val clients = FakeJellyfinApi { path -> if (path == "/Users/Me") currentUser() else publicInfo() }.clients
         clients.call(session, "Test") { throw InvalidStatusException(401) }
     }
 
     @Test
     fun `服务器自己回 401 是令牌失效，前面的代理回的不是`() {
-        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized { "{}" })
+        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized())
         assertEquals(ServerResult.Failure(ServerError.UNKNOWN), unauthorized { throw InvalidStatusException(401) })
         assertEquals(ServerResult.Failure(ServerError.UNKNOWN), unauthorized { throw InvalidStatusException(403) })
     }
@@ -37,5 +40,12 @@ class JellyfinClientsTest {
     fun `公开信息读不到但不是被拒绝时，照样当成令牌失效`() {
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized { throw InvalidStatusException(502) })
         assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized { throw TimeoutException() })
+    }
+
+    @Test
+    fun `令牌还能用时，401 是这个账号不能看，不是令牌失效`() {
+        val user = """{"Id":"0f8fad5bd9cb469fa16570867728950e","HasPassword":true,"HasConfiguredPassword":true,"HasConfiguredEasyPassword":false}"""
+        assertEquals(ServerResult.Failure(ServerError.NOT_ALLOWED), unauthorized(currentUser = { user }))
+        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), unauthorized(currentUser = { throw TimeoutException() }))
     }
 }

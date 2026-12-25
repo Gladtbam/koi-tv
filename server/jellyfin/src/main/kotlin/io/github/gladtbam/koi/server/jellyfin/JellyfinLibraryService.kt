@@ -668,14 +668,12 @@ internal class JellyfinLibraryService @Inject constructor(
     ): ServerResult<T> = clients.call(session, TAG, notFound, block)
 
     /**
-     * 列一个文件夹、合集里的内容。它不让这个账号看时，Jellyfin 回的也是 401，和令牌失效分不出来：
-     * 再问一次当前用户，问得到就不是令牌的问题，当作内容不在了。
+     * 列一个文件夹、合集里的内容。它不让这个账号看时（[ServerError.NOT_ALLOWED]）当作内容不在了。
      */
     private suspend fun <T> callInFolder(session: Session, block: suspend (ApiClient) -> ServerResult<T>): ServerResult<T> {
         val result = call(session, notFound = ServerError.ITEM_NOT_FOUND, block)
-        if ((result as? ServerResult.Failure)?.error != ServerError.SESSION_EXPIRED) return result
-        val signedIn = call(session) { api -> ServerResult.Success(api.userApi.getCurrentUser().content) } is ServerResult.Success
-        return if (signedIn) ServerResult.Failure(ServerError.ITEM_NOT_FOUND) else result
+        val hidden = (result as? ServerResult.Failure)?.error == ServerError.NOT_ALLOWED
+        return if (hidden) ServerResult.Failure(ServerError.ITEM_NOT_FOUND) else result
     }
 
     private val Session.userUuid: UUID get() = UUID.fromString(userId)

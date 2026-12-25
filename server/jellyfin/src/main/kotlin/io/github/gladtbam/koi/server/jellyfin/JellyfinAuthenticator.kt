@@ -33,6 +33,7 @@ import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
 import org.jellyfin.sdk.api.client.extensions.authenticationApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
+import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.AuthenticationResult
 
@@ -57,10 +58,8 @@ internal class JellyfinAuthenticator @Inject constructor(
             val candidates = jellyfin.discovery.getRecommendedServers(address.trim())
             // 无法解析的地址不会抛异常，只是得不到任何候选地址
             if (candidates.isEmpty()) return@callJellyfin ServerResult.Failure(ServerError.INVALID_ADDRESS)
-            // SDK 会把地址补全成多个候选（http/https、默认端口），选评分最高、响应最快的
-            val best = candidates
-                .filter { it.score != RecommendedServerInfoScore.BAD }
-                .minWithOrNull(compareBy({ it.score.ordinal }, { it.responseTime }))
+            // SDK 会把地址补全成多个候选（http/https、默认端口）
+            val best = candidates.best()
                 ?: return@callJellyfin ServerResult.Failure(
                     candidates.flatMap { it.issues.toList().withoutImpliedIssues() }.toServerError(),
                 )
@@ -177,6 +176,14 @@ internal class JellyfinAuthenticator @Inject constructor(
         val LOGOUT_TIMEOUT = 5.seconds
     }
 }
+
+/**
+ * 能用的候选里先选 https 的，再选评分最高、响应最快的；都不能用时为 null。
+ * SDK 的评分不分 http 和 https，只按快慢选的话往往选中 http，之后密码和令牌都不加密。
+ */
+internal fun Collection<RecommendedServerInfo>.best(): RecommendedServerInfo? = this
+    .filter { it.score != RecommendedServerInfoScore.BAD }
+    .minWithOrNull(compareBy({ !it.address.startsWith("https://", ignoreCase = true) }, { it.score.ordinal }, { it.responseTime }))
 
 internal fun AuthenticationResult.toSession(server: ServerInfo): Session {
     val user = checkNotNull(user) { "登录结果里没有用户信息" }

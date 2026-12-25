@@ -29,7 +29,7 @@ class ItemDeletion @Inject constructor(
      * 返回有没有删掉。在应用级作用域里做，中途离开页面也会做完，再让各页面刷新。
      *
      * 出错时再查一次条目还在不在：文件多或者磁盘慢时，请求超时了服务器也可能已经删完。
-     * 没有权限时 Jellyfin 回的是 401，和令牌失效分不开，所以这里不因为它退出登录；真失效了，下一个请求会发现。
+     * 令牌失效时这里不退出登录，下一个请求会发现。
      */
     suspend fun delete(itemId: String): Boolean = scope.async {
         val session = sessions.activeSession.first() ?: return@async false

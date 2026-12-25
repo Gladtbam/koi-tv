@@ -13,6 +13,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.systemApi
+import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
 
 /** 登录后各个服务共用的 API 客户端和请求方式。 */
@@ -47,7 +48,9 @@ internal class JellyfinClients @Inject constructor(
 
     /**
      * 已登录后的请求，在 IO 线程上执行：401 表示令牌失效，404 按 [notFound] 处理。
-     * 服务器前面的代理也会回 401，那时不是令牌失效，不能让账号退出登录，见 [refusedBeforeServer]。
+     *
+     * 回 401 的不都是令牌失效，弄错了账号就会退出登录，所以先弄清：服务器前面的代理拒绝时也回 401，
+     * 见 [refusedBeforeServer]；这个账号不能看、不能删的条目，Jellyfin 回的也是 401，这时失败为 [ServerError.NOT_ALLOWED]。
      */
     suspend fun <T> call(
         session: Session,
@@ -58,8 +61,20 @@ internal class JellyfinClients @Inject constructor(
         val result = callJellyfin(tag, unauthorized = ServerError.SESSION_EXPIRED, notFound = notFound) {
             block(client(session))
         }
-        val expired = (result as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED
-        if (expired && refusedBeforeServer(session)) ServerResult.Failure(ServerError.UNKNOWN) else result
+        when {
+            (result as? ServerResult.Failure)?.error != ServerError.SESSION_EXPIRED -> result
+            refusedBeforeServer(session) -> ServerResult.Failure(ServerError.UNKNOWN)
+            isSignedIn(session) -> ServerResult.Failure(ServerError.NOT_ALLOWED)
+            else -> result
+        }
+    }
+
+    /** 令牌还能用。连不上时不知道，当作不能用。 */
+    private suspend fun isSignedIn(session: Session): Boolean = try {
+        client(session).userApi.getCurrentUser()
+        true
+    } catch (_: ApiClientException) {
+        false
     }
 
     /** 不带令牌读服务器的公开信息，看是不是连这个也不让，见 [isRefusedBeforeServer]。连不上时不知道，当作不是。 */

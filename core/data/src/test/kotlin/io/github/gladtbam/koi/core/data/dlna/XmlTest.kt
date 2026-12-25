@@ -38,12 +38,14 @@ class XmlTest {
     }
 
     @Test
-    fun `写坏的、层数太多的、元素太多的都不要`() {
+    fun `写坏的、层数太多的、元素和属性太多的都不要`() {
         listOf("", "文字", "<a>", "<a></b>", "<a", "<a b></a>", "<a b=c></a>", "<a b='1></a>", "</a>", "<a><![CDATA[x</a>", "<a><!-- </a>")
             .forEach { assertNull(it, XmlReader.parse(it)) }
         assertNotNull(XmlReader.parse("<a>".repeat(20) + "</a>".repeat(20)))
         assertNull(XmlReader.parse("<a>".repeat(5_000) + "</a>".repeat(5_000)))
         assertNull(XmlReader.parse("<r>" + "<a/>".repeat(5_000) + "</r>"))
+        assertNotNull(XmlReader.parse("<a" + " b=\"\"".repeat(60) + "/>"))
+        assertNull(XmlReader.parse("<a" + " b=\"\"".repeat(100) + "/>"))
     }
 
     @Test

@@ -167,7 +167,12 @@ internal class SsdpServer(private val ssdp: Ssdp, private val httpPort: Int, pri
         // 规范要求随机等一会儿再回应，免得设备多时一起回；家里没几台，手机上早点看到更好
         matches.forEach { match ->
             val data = ssdp.response(match, location)
-            socket.send(DatagramPacket(data, data.size, packet.socketAddress))
+            try {
+                socket.send(DatagramPacket(data, data.size, packet.socketAddress))
+            } catch (_: IOException) {
+                // 对方写的地址、端口发不过去（谁都能发来这样的查找），不能因此停下来不理别人
+                return
+            }
         }
     }
 

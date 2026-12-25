@@ -30,6 +30,7 @@ internal class XmlElement(
 internal object XmlReader {
     private const val MAX_DEPTH = 24
     private const val MAX_ELEMENTS = 2_000
+    private const val MAX_ATTRIBUTES = 64
 
     private val ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
     private const val MAX_ENTITY_LENGTH = 8
@@ -111,6 +112,7 @@ internal object XmlReader {
 
         private fun attributes(): Map<String, String> {
             val found = mutableMapOf<String, String>()
+            var count = 0
             while (true) {
                 skipWhitespace()
                 val next = peek()
@@ -126,6 +128,7 @@ internal object XmlReader {
                 if (end < 0) fail()
                 val value = StringBuilder().also { unescapeTo(it, position + 1, end) }.toString()
                 position = end + 1
+                if (++count > MAX_ATTRIBUTES) fail()
                 // 命名空间声明用不着；不去掉的话 xmlns:title 会被当成 title
                 if (!name.startsWith("xmlns")) found[localName(name)] = value
             }
@@ -158,8 +161,10 @@ internal object XmlReader {
         private fun unescapeTo(output: StringBuilder, start: Int, end: Int) {
             var from = start
             while (true) {
-                val ampersand = xml.indexOf('&', from)
-                if (ampersand !in 0..<end) break
+                // 只找到 [end]：属性里没有 & 时，一直找到末尾会让很多属性的内容读得很慢
+                var ampersand = from
+                while (ampersand < end && xml[ampersand] != '&') ampersand++
+                if (ampersand == end) break
                 output.append(xml, from, ampersand)
                 // 只往后看几个字：谁都能发来满是 & 的内容，每个都找到末尾要很久
                 val semicolon = (ampersand + 1..<minOf(end, ampersand + MAX_ENTITY_LENGTH + 2)).firstOrNull { xml[it] == ';' }

@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.core.data.dlna
 
+import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** 事件发到哪里：订阅的那台设备自己的 [address]。 */
 internal data class EventCallback(val address: InetAddress, val port: Int, val path: String) {
@@ -170,32 +175,76 @@ internal class EventSubscriptions(
     }
 }
 
-/** 用 HTTP 把事件发给手机。只连 [EventCallback] 里的地址，不跟着重定向走。 */
-internal object HttpEventSender : EventSender {
-    private const val TIMEOUT_MS = 3_000
+/**
+ * 用 HTTP 把事件发给手机。只连 [EventCallback] 里的地址，不跟着重定向走。
+ *
+ * 写数据没有超时可设：对方接了连接却一直不收，写就一直等着。所以每个事件从头到尾限时 [deadlineMillis]，
+ * 到时间、或者 [close] 时直接断开。
+ */
+internal class HttpEventSender(private val deadlineMillis: Long = 5_000) : EventSender, Closeable {
+    private val sockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
 
-    override fun send(callback: EventCallback, headers: Map<String, String>, body: ByteArray): Boolean = try {
-        Socket().use { socket ->
-            socket.connect(InetSocketAddress(callback.address, callback.port), TIMEOUT_MS)
-            socket.soTimeout = TIMEOUT_MS
-            val output = socket.getOutputStream()
-            output.write(request(callback, headers, body))
-            output.flush()
-            // 只看有没有回应，内容不管。等到回应再断开，不然有的手机收不全
-            socket.getInputStream().read() >= 0
-        }
-    } catch (_: IOException) {
-        // 手机离开了、应用关了都会这样，很常见
-        false
+    @Volatile
+    private var closed = false
+
+    private val watchdog = ScheduledThreadPoolExecutor(1) { Thread(it, "Koi:Dlna-event").apply { isDaemon = true } }.apply {
+        removeOnCancelPolicy = true
     }
 
-    internal fun request(callback: EventCallback, headers: Map<String, String>, body: ByteArray): ByteArray {
-        val head = buildString {
-            append("NOTIFY ").append(callback.path).append(" HTTP/1.1\r\n")
-            append("HOST: ").append(callback.address.hostAddress).append(':').append(callback.port).append("\r\n")
-            headers.forEach { (name, value) -> append(name).append(": ").append(value).append("\r\n") }
-            append("CONTENT-LENGTH: ").append(body.size).append("\r\nCONNECTION: close\r\n\r\n")
+    override fun send(callback: EventCallback, headers: Map<String, String>, body: ByteArray): Boolean {
+        val socket = Socket()
+        sockets += socket
+        return try {
+            val timeout = watchdog.schedule({ closeQuietly(socket) }, deadlineMillis, TimeUnit.MILLISECONDS)
+            try {
+                // close 时可能刚好还没放进 sockets
+                if (closed) return false
+                socket.connect(InetSocketAddress(callback.address, callback.port), READ_TIMEOUT_MS)
+                socket.soTimeout = READ_TIMEOUT_MS
+                val output = socket.getOutputStream()
+                output.write(request(callback, headers, body))
+                output.flush()
+                // 只看有没有回应，内容不管。等到回应再断开，不然有的手机收不全
+                socket.getInputStream().read() >= 0
+            } finally {
+                timeout.cancel(false)
+            }
+        } catch (_: IOException) {
+            // 手机离开了、应用关了都会这样，很常见
+            false
+        } catch (_: RejectedExecutionException) {
+            // 已经关掉了
+            false
+        } finally {
+            closeQuietly(socket)
+            sockets -= socket
         }
-        return head.toByteArray(Charsets.ISO_8859_1) + body
+    }
+
+    override fun close() {
+        closed = true
+        watchdog.shutdownNow()
+        sockets.forEach(::closeQuietly)
+    }
+
+    private fun closeQuietly(socket: Socket) {
+        try {
+            socket.close()
+        } catch (_: IOException) {
+        }
+    }
+
+    internal companion object {
+        private const val READ_TIMEOUT_MS = 3_000
+
+        fun request(callback: EventCallback, headers: Map<String, String>, body: ByteArray): ByteArray {
+            val head = buildString {
+                append("NOTIFY ").append(callback.path).append(" HTTP/1.1\r\n")
+                append("HOST: ").append(callback.address.hostAddress).append(':').append(callback.port).append("\r\n")
+                headers.forEach { (name, value) -> append(name).append(": ").append(value).append("\r\n") }
+                append("CONTENT-LENGTH: ").append(body.size).append("\r\nCONNECTION: close\r\n\r\n")
+            }
+            return head.toByteArray(Charsets.ISO_8859_1) + body
+        }
     }
 }

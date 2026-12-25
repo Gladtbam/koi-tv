@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.core.data.dlna
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 
 /** 播放状态，名字就是 UPnP 里的写法。 */
 internal enum class TransportState {
@@ -171,6 +173,22 @@ internal class CastRenderer(private val elapsedMillis: () -> Long) {
         _status.value = CastStatus()
     }
 
+    /**
+     * 停下 [FORGET_AFTER_MS] 以后忘掉视频。局域网里谁都能来问放过什么，地址里又常带着那边服务器的令牌，不能一直留着。
+     * 一直运行到取消。
+     */
+    suspend fun forgetWhenIdle(): Nothing = status.collectLatest { status ->
+        if (status.state != TransportState.STOPPED) return@collectLatest
+        delay(FORGET_AFTER_MS)
+        forget()
+    }
+
+    @Synchronized
+    private fun forget() {
+        // 刚好又开始播了
+        if (_status.value.state == TransportState.STOPPED) clear()
+    }
+
     // ---- 播放页的报告 ----
 
     /**
@@ -264,5 +282,10 @@ internal class CastRenderer(private val elapsedMillis: () -> Long) {
     private fun movePosition(positionMillis: Long) {
         position = positionMillis
         positionAt = elapsedMillis()
+    }
+
+    internal companion object {
+        /** 停下后手机上还能接着播的时间。 */
+        const val FORGET_AFTER_MS = 5 * 60_000L
     }
 }

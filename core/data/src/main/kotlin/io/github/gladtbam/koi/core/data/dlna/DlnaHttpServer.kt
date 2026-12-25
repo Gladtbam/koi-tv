@@ -10,7 +10,6 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.SocketException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.SynchronousQueue
@@ -69,10 +68,15 @@ internal class DlnaHttpServer(
         while (!server.isClosed) {
             val socket = try {
                 server.accept()
-            } catch (_: SocketException) {
-                return
             } catch (e: IOException) {
+                if (server.isClosed) return
+                // 比如一时打开的文件太多。歇一下再接，免得一直出错时空转
                 Log.w(TAG, "接收连接出错", e)
+                try {
+                    Thread.sleep(ACCEPT_RETRY_MS)
+                } catch (_: InterruptedException) {
+                    return
+                }
                 continue
             }
             if (!LanAddress.isPrivate(socket.inetAddress)) {
@@ -240,6 +244,7 @@ internal class DlnaHttpServer(
         const val MAX_CONNECTIONS = 6
         const val IDLE_THREAD_SECONDS = 15L
         const val SOCKET_TIMEOUT_MS = 10_000
+        const val ACCEPT_RETRY_MS = 200L
         const val BODY_NANOS = 15_000_000_000L
 
         /** 地址和 DIDL-Lite 一般几 KB，转义后会变长。 */

@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.data.dlna
 
 import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -120,5 +122,31 @@ class EventSubscriptionsTest {
     fun `发出去的请求`() {
         val request = String(HttpEventSender.request(callback(), mapOf("SEQ" to "0"), "正文".toByteArray()))
         assertEquals("NOTIFY /e HTTP/1.1\r\nHOST: 192.168.1.20:5000\r\nSEQ: 0\r\nCONTENT-LENGTH: 6\r\nCONNECTION: close\r\n\r\n正文", request)
+    }
+
+    /** 接了连接、却不收也不回的设备。 */
+    private fun withStuckDevice(test: (EventCallback) -> Unit) = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+        test(EventCallback(server.inetAddress, server.localPort, "/e"))
+    }
+
+    /** 收发的缓冲都装不下。 */
+    private val huge = ByteArray(32 * 1024 * 1024)
+
+    @Test(timeout = 20_000)
+    fun `对方一直不收时到时间就断开`() = withStuckDevice { callback ->
+        HttpEventSender(deadlineMillis = 300).use { assertFalse(it.send(callback, emptyMap(), huge)) }
+    }
+
+    @Test(timeout = 20_000)
+    fun `关掉时正在发的马上断开，之后不再发`() = withStuckDevice { callback ->
+        val sender = HttpEventSender(deadlineMillis = 60_000)
+        var result: Boolean? = null
+        val thread = thread { result = sender.send(callback, emptyMap(), huge) }
+        Thread.sleep(300)
+        assertTrue(thread.isAlive)
+        sender.close()
+        thread.join()
+        assertEquals(false, result)
+        assertFalse(sender.send(callback, emptyMap(), ByteArray(1)))
     }
 }

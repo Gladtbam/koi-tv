@@ -34,7 +34,8 @@ internal class DlnaService(private val context: Context, private val renderer: C
     @Throws(IOException::class)
     suspend fun run(): Unit = coroutineScope {
         val control = RendererControl(renderer, TvVolume(context.getSystemService(AudioManager::class.java)))
-        val subscriptions = EventSubscriptions(HttpEventSender, SystemClock::elapsedRealtime)
+        val sender = HttpEventSender()
+        val subscriptions = EventSubscriptions(sender, SystemClock::elapsedRealtime)
         val device = device()
         val http = DlnaHttpServer(device, control, subscriptions)
         var discovery: SsdpServer? = null
@@ -57,6 +58,7 @@ internal class DlnaService(private val context: Context, private val renderer: C
                     delay(EVENT_GAP_MS)
                 }
             }
+            launch { renderer.forgetWhenIdle() }
             networks().collect { addresses ->
                 discovery?.stop()
                 discovery = null
@@ -67,6 +69,8 @@ internal class DlnaService(private val context: Context, private val renderer: C
             discovery?.stop()
             http.stop()
             subscriptions.clear()
+            // 正在发的事件也断开：对方一直不收的话，上面的协程停不下来，投屏就再也打不开
+            sender.close()
             multicast?.release()
         }
     }
@@ -126,12 +130,21 @@ internal class DlnaService(private val context: Context, private val renderer: C
     /** 放在不参与备份的目录里，免得恢复到另一台电视上后两台共用一个。 */
     private fun deviceId(): String {
         val file = File(context.noBackupFilesDir, DEVICE_ID_FILE)
-        val saved = file.takeIf { it.exists() }?.readText()?.trim()
-        return saved?.takeIf(DEVICE_ID::matches) ?: UUID.randomUUID().toString().also { file.writeText(it) }
+        return try {
+            val saved = file.takeIf { it.exists() }?.readText()?.trim()
+            saved?.takeIf(DEVICE_ID::matches) ?: newDeviceId.also(file::writeText)
+        } catch (e: IOException) {
+            // 多半是存储空间满了：这次先用着，手机上重新找一次就有
+            Log.w(TAG, "投屏的设备 ID 没存下", e)
+            newDeviceId
+        }
     }
 
     private companion object {
         const val TAG = "DlnaService"
+
+        /** 没存过时用的，存不下时在关掉 Koi 之前也不变。 */
+        val newDeviceId: String by lazy { UUID.randomUUID().toString() }
         const val DEVICE_ID_FILE = "dlna-device-id"
         val DEVICE_ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 

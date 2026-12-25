@@ -1,8 +1,13 @@
 package io.github.gladtbam.koi.core.data.dlna
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -224,5 +229,23 @@ class CastRendererTest {
         renderer.clear()
         assertEquals(TransportState.NO_MEDIA_PRESENT, state)
         assertEquals(0, renderer.positionMillis())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `停下一阵子后忘掉放过什么，又开始播时不忘`() = runTest {
+        backgroundScope.launch { renderer.forgetWhenIdle() }
+        playing()
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS * 2)
+        assertEquals(TransportState.PLAYING, state)
+        renderer.stop()
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS - 1)
+        renderer.play()
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS * 2)
+        assertNotNull(target)
+        renderer.stop()
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS + 1)
+        assertNull(renderer.status.value.media)
+        assertEquals(TransportState.NO_MEDIA_PRESENT, state)
     }
 }
