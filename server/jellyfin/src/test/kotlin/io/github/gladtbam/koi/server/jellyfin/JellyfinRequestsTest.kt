@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
+import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -26,6 +27,7 @@ class JellyfinRequestsTest {
     private val library = MediaLibrary(id = id(1), name = "电影", type = LibraryType.MOVIES, image = null)
     private val everything = BrowseFilter(
         played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreId = id(2), year = 2019, tag = "百合", studioId = id(3), only4k = true,
+        officialRating = "PG-13", hasSubtitles = false,
     )
 
     private val calls: List<Pair<String, suspend JellyfinLibraryService.() -> Any?>> = buildList {
@@ -38,6 +40,11 @@ class JellyfinRequestsTest {
             add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
         }
         add("browse 电影 全部筛选" to { browse(session, id(1), BrowseKind.MOVIES, BrowseSort.DATE_ADDED, everything, 0, 60) })
+        add(
+            "browse 剧集 连载中" to {
+                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true), 0, 60)
+            },
+        )
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })

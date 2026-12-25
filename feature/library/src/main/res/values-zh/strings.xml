@@ -26,10 +26,17 @@
     <string name="library_filter_finished">已看完</string>
     <string name="library_filter_favorites">收藏</string>
     <string name="library_filter_favorites_only">只看收藏</string>
+    <string name="library_filter_status">连载状态</string>
+    <string name="library_filter_continuing">连载中</string>
+    <string name="library_filter_ended">已完结</string>
     <string name="library_filter_genre">类型</string>
     <string name="library_filter_year">年份</string>
     <string name="library_filter_tag">标签</string>
     <string name="library_filter_studio">制作公司</string>
+    <string name="library_filter_rating">分级</string>
+    <string name="library_filter_subtitles">字幕</string>
+    <string name="library_filter_with_subtitles">有字幕</string>
+    <string name="library_filter_without_subtitles">无字幕</string>
     <string name="library_filter_resolution">分辨率</string>
     <string name="library_filter_4k">4K</string>
     <string name="library_filter_4k_only">仅 4K</string>

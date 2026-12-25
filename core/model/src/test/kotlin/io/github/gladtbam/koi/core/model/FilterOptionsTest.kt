@@ -1,0 +1,56 @@
+package io.github.gladtbam.koi.core.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FilterOptionsTest {
+
+    private val options = FilterOptions(
+        genres = listOf(Genre("g1", "喜剧")),
+        years = listOf(2023),
+        tags = listOf("治愈"),
+        studios = listOf(Studio("s1", "某公司")),
+        officialRatings = listOf("PG-13"),
+        supports4k = true,
+        supportsSubtitles = true,
+    )
+
+    private val filter = BrowseFilter(
+        played = PlayedFilter.UNPLAYED,
+        genreId = "g1",
+        favoritesOnly = true,
+        year = 2023,
+        tag = "治愈",
+        studioId = "s1",
+        only4k = true,
+        status = SeriesStatus.CONTINUING,
+        officialRating = "PG-13",
+        hasSubtitles = false,
+    )
+
+    @Test
+    fun `媒体库里还有的条件都留着`() {
+        assertEquals(filter, options.withoutMissing(filter, BrowseKind.TV_SHOWS))
+        // 只有大小写不同的算同一个
+        val sameButCase = filter.copy(officialRating = "pg-13")
+        assertEquals(sameButCase, options.withoutMissing(sameButCase, BrowseKind.TV_SHOWS))
+    }
+
+    @Test
+    fun `已经没有的、这类媒体库不能用的去掉`() {
+        val others = FilterOptions(
+            genres = listOf(Genre("g2", "悬疑")),
+            years = listOf(2024),
+            tags = listOf("冒险"),
+            studios = listOf(Studio("s2", "另一家")),
+            officialRatings = listOf("R"),
+        )
+        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, favoritesOnly = true), others.withoutMissing(filter, BrowseKind.MOVIES))
+    }
+
+    @Test
+    fun `没读到的条件先留着，类型一定读到了，没有就去掉`() {
+        val unread = FilterOptions(supports4k = true, supportsSubtitles = true)
+        assertEquals(filter.copy(genreId = null), unread.withoutMissing(filter, BrowseKind.TV_SHOWS))
+    }
+}

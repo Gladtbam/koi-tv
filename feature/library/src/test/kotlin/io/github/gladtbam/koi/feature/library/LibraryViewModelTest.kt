@@ -376,6 +376,36 @@ class LibraryViewModelTest {
         assertEquals(2, service.optionRequests)
     }
 
+    @Test
+    fun `上次选的分级已经没有了就去掉，重新列出来，也不再记着`() = runTest {
+        service.items = movies(3)
+        service.options = FilterOptions(genres = listOf(Genre("g1", "喜剧")), officialRatings = listOf("PG", "R"))
+        val stale = BrowseFilter(played = PlayedFilter.UNPLAYED, officialRating = "PG-13")
+        service.filtered[stale] = emptyList()
+        viewModel().selectFilter(stale)
+        val key = views.keys.single()
+        assertEquals(stale, views.getValue(key).filter)
+
+        val again = viewModel()
+        val cleaned = BrowseFilter(played = PlayedFilter.UNPLAYED)
+        assertEquals(cleaned, again.uiState.value.filter)
+        assertEquals(3, again.items().items.size)
+        assertEquals(cleaned, views.getValue(key).filter)
+        assertEquals(service.options, again.uiState.value.filterOptions)
+    }
+
+    @Test
+    fun `上次选的条件还在，读到可选的条件以后不重新读内容`() = runTest {
+        service.items = movies(3)
+        service.options = FilterOptions(officialRatings = listOf("PG-13"), supportsSubtitles = true)
+        val filter = BrowseFilter(officialRating = "PG-13", hasSubtitles = true)
+        viewModel().selectFilter(filter)
+        service.requests.clear()
+
+        assertEquals(filter, viewModel().uiState.value.filter)
+        assertEquals(1, service.requests.size)
+    }
+
     // ---- 字母跳转 ----
 
     /** 50 个 A 开头、50 个 B 开头、50 个 C 开头的条目，已经按名称排好。 */

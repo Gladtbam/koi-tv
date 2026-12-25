@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -48,6 +49,8 @@ class EmbyLibraryTest {
                     val body = when (url.encodedPath.substringAfterLast('/')) {
                         "Years" -> """{"Items":[{"Id":"2019","Name":"2019"},{"Id":"2023","Name":"2023"}]}"""
                         "Studios" -> """{"Items":[{"Id":"7","Name":"某制作公司"}]}"""
+                        // 分级没有自己的页面，ID 不一定有，也可能不是字符串
+                        "OfficialRatings" -> """{"Items":[{"Name":"PG-13","Id":5},{"Name":"TV-14"},{"Name":""}]}"""
                         "Upcoming" -> UPCOMING
                         "Persons" -> PERSONS
                         "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
@@ -93,18 +96,20 @@ class EmbyLibraryTest {
 
     @Test
     fun `筛选条件和排序写进请求`() = runBlocking {
-        val filter = BrowseFilter(year = 2023, tag = "治愈", studioId = "7", only4k = true)
+        val filter = BrowseFilter(
+            year = 2023, tag = "治愈", studioId = "7", only4k = true, status = SeriesStatus.ENDED, officialRating = "TV-14", hasSubtitles = false,
+        )
         service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
         service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
 
         val (filtered, plain) = requests
         assertEquals(
-            listOf("2023", "治愈", "7", "true"),
-            listOf("Years", "Tags", "StudioIds", "Is4K").map(filtered::queryParameter),
+            listOf("2023", "治愈", "7", "true", "Ended", "TV-14", "false"),
+            listOf("Years", "Tags", "StudioIds", "Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles").map(filtered::queryParameter),
         )
         assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
         assertEquals("CommunityRating,SortName", plain.queryParameter("SortBy"))
-        assertNull(plain.queryParameter("Is4K"))
+        for (name in listOf("Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")) assertNull(plain.queryParameter(name))
     }
 
     @Test
@@ -120,17 +125,20 @@ class EmbyLibraryTest {
     }
 
     @Test
-    fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K`() = runBlocking {
+    fun `年份从新到旧，标签读不到时当作没有，剧集库不列 4K 和字幕`() = runBlocking {
         failingPaths += "Tags"
         val series = (service.filterOptions(session, "lib", BrowseKind.TV_SHOWS) as ServerResult.Success).value
 
         assertEquals(listOf(2023, 2019), series.years)
         assertEquals(listOf(Studio("7", "某制作公司")), series.studios)
         assertEquals(emptyList<String>(), series.tags)
+        assertEquals(listOf("PG-13", "TV-14"), series.officialRatings)
         assertFalse(series.supports4k)
+        assertFalse(series.supportsSubtitles)
 
         val movies = (service.filterOptions(session, "lib", BrowseKind.MOVIES) as ServerResult.Success).value
         assertTrue(movies.supports4k)
+        assertTrue(movies.supportsSubtitles)
     }
 
     @Test

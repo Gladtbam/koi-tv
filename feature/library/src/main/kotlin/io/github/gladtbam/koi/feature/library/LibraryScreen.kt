@@ -447,6 +447,7 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: Filte
     val parts = buildList {
         if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
         if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
+        filter.status?.let { add(stringResource(it.label)) }
         filter.genreId?.let { id ->
             add(options?.genreName(id) ?: stringResource(R.string.library_filter_genre))
         }
@@ -455,6 +456,8 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: Filte
         filter.studioId?.let { id ->
             add(options?.studioName(id) ?: stringResource(R.string.library_filter_studio))
         }
+        filter.officialRating?.let(::add)
+        filter.hasSubtitles?.let { add(stringResource(subtitlesLabel(it))) }
         if (filter.only4k) add(stringResource(R.string.library_filter_4k))
     }
     return if (parts.size > MAX_SUMMARY_PARTS) stringResource(R.string.library_filter_count, parts.size) else joinWithDot(parts)

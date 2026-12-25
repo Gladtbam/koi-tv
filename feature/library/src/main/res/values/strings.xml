@@ -27,10 +27,17 @@
     <string name="library_filter_finished">Finished</string>
     <string name="library_filter_favorites">Favorites</string>
     <string name="library_filter_favorites_only">Favorites only</string>
+    <string name="library_filter_status">Show status</string>
+    <string name="library_filter_continuing">Ongoing</string>
+    <string name="library_filter_ended">Ended</string>
     <string name="library_filter_genre">Genre</string>
     <string name="library_filter_year">Year</string>
     <string name="library_filter_tag">Tag</string>
     <string name="library_filter_studio">Studio</string>
+    <string name="library_filter_rating">Parental rating</string>
+    <string name="library_filter_subtitles">Subtitles</string>
+    <string name="library_filter_with_subtitles">With subtitles</string>
+    <string name="library_filter_without_subtitles">No subtitles</string>
     <string name="library_filter_resolution">Resolution</string>
     <string name="library_filter_4k">4K</string>
     <string name="library_filter_4k_only">4K only</string>

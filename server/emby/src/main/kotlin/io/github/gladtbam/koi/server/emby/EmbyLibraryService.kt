@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
+import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -191,6 +192,7 @@ internal class EmbyLibraryService @Inject constructor(
             val years = optional("/Years")
             val tags = optional("/Tags")
             val studios = optional("/Studios")
+            val ratings = optional("/OfficialRatings")
             when (val genres = filterValues(session, "/Genres", parentId, kind)) {
                 is ServerResult.Failure -> genres
                 is ServerResult.Success -> ServerResult.Success(
@@ -199,23 +201,26 @@ internal class EmbyLibraryService @Inject constructor(
                         years = years.await().mapNotNull { (_, name) -> name.toIntOrNull() }.sortedDescending(),
                         tags = tags.await().map { (_, name) -> name },
                         studios = studios.await().map { (id, name) -> Studio(id, name) },
-                        // 分辨率记在单集上，剧集本身没有，按 4K 筛剧集什么也列不出来
+                        officialRatings = ratings.await().map { (_, name) -> name },
+                        // 分辨率和字幕记在单集上，剧集本身没有，按它们筛剧集什么也列不出来
                         supports4k = kind == BrowseKind.MOVIES,
+                        supportsSubtitles = kind == BrowseKind.MOVIES,
                     ),
                 )
             }
         }
 
-    /** 类型、年份、标签和制作公司的接口都一样，返回 ID 和名称，按名称排序。 */
+    /** 类型、年份、标签、制作公司和分级的接口都一样，返回 ID 和名称，按名称排序。 */
     private suspend fun filterValues(
         session: Session,
         path: String,
         parentId: String,
         kind: BrowseKind,
     ): ServerResult<List<Pair<String, String>>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-        val result = items(
-            session,
+        val body = http.get(
+            session.server.baseUrl,
             path,
+            session.accessToken,
             mapOf(
                 "UserId" to session.userId,
                 "ParentId" to parentId,
@@ -227,7 +232,8 @@ internal class EmbyLibraryService @Inject constructor(
                 "EnableTotalRecordCount" to false,
             ),
         )
-        ServerResult.Success(result.items.mapNotNull { value -> value.name?.let { value.id to it } })
+        val values = EmbyJson.decodeFromString<NamedValuesDto>(body).items
+        ServerResult.Success(values.mapNotNull { value -> value.name?.ifBlank { null }?.let { value.id?.content.orEmpty() to it } })
     }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
@@ -252,6 +258,13 @@ internal class EmbyLibraryService @Inject constructor(
             "Tags" to filter.tag,
             "StudioIds" to filter.studioId,
             "Is4K" to true.takeIf { filter.only4k },
+            "SeriesStatus" to when (filter.status) {
+                null -> null
+                SeriesStatus.CONTINUING -> "Continuing"
+                SeriesStatus.ENDED -> "Ended"
+            },
+            "OfficialRatings" to filter.officialRating,
+            "HasSubtitles" to filter.hasSubtitles,
             "SortBy" to sortBy,
             "SortOrder" to sortOrder,
         )

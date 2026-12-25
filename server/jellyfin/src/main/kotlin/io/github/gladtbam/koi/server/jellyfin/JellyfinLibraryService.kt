@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
+import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
@@ -41,6 +42,8 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
+import org.jellyfin.sdk.model.api.QueryFiltersLegacy
+import org.jellyfin.sdk.model.api.SeriesStatus as JellyfinSeriesStatus
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
@@ -201,17 +204,19 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
         coroutineScope {
-            val filters = async { yearsAndTags(session, parentId, kind).orNull() }
+            val values = async { filterValues(session, parentId, kind).orNull() }
             val studios = async { studios(session, parentId, kind).orNull() }
             when (val genres = genres(session, parentId, kind)) {
                 is ServerResult.Failure -> genres
                 is ServerResult.Success -> ServerResult.Success(
                     FilterOptions(
                         genres = genres.value,
-                        years = filters.await()?.first.orEmpty().sortedDescending(),
-                        tags = filters.await()?.second.orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
+                        years = values.await()?.years.orEmpty().sortedDescending(),
+                        tags = values.await()?.tags.orEmpty().sortedWith(String.CASE_INSENSITIVE_ORDER),
                         studios = studios.await().orEmpty(),
+                        officialRatings = values.await()?.officialRatings.orEmpty().filter { it.isNotBlank() }.sortedWith(String.CASE_INSENSITIVE_ORDER),
                         supports4k = true,
+                        supportsSubtitles = true,
                     ),
                 )
             }
@@ -236,15 +241,15 @@ internal class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(result.items.mapNotNull { genre -> genre.name?.let { Genre(genre.id.toString(), it) } })
         }
 
-    /** 旧的筛选接口：新的那个要读完整个库的轨道信息，慢得多，又不给年份。 */
-    private suspend fun yearsAndTags(session: Session, parentId: String, kind: BrowseKind): ServerResult<Pair<List<Int>, List<String>>> =
+    /** 库里出现过的年份、标签和分级。用旧的筛选接口：新的那个要读完整个库的轨道信息，慢得多，又不给年份和分级。 */
+    private suspend fun filterValues(session: Session, parentId: String, kind: BrowseKind): ServerResult<QueryFiltersLegacy> =
         call(session) { api ->
-            val filters = api.filterApi.getQueryFiltersLegacy(
+            val values = api.filterApi.getQueryFiltersLegacy(
                 userId = session.userUuid,
                 parentId = UUID.fromString(parentId),
                 includeItemTypes = kind.itemTypes(),
             ).content
-            ServerResult.Success(filters.years.orEmpty() to filters.tags.orEmpty())
+            ServerResult.Success(values)
         }
 
     private suspend fun studios(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<Studio>> =
@@ -275,6 +280,13 @@ internal class JellyfinLibraryService @Inject constructor(
             "tags" to filter.tag?.let(::listOf),
             "studioIds" to filter.studioId?.let(::listOf),
             "is4K" to true.takeIf { filter.only4k },
+            "seriesStatus" to when (filter.status) {
+                null -> null
+                SeriesStatus.CONTINUING -> listOf(JellyfinSeriesStatus.CONTINUING)
+                SeriesStatus.ENDED -> listOf(JellyfinSeriesStatus.ENDED)
+            },
+            "officialRatings" to filter.officialRating?.let(::listOf),
+            "hasSubtitles" to filter.hasSubtitles,
             "sortBy" to sortBy,
             "sortOrder" to sortOrder,
         )

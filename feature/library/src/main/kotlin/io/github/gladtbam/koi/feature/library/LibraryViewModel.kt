@@ -156,8 +156,11 @@ class LibraryViewModel @AssistedInject constructor(
     private var optionsJob: Job? = null
     private var jumpSerial = 0
 
+    /** 读出上次选的排序和筛选，开始读内容。 */
+    private val restoring: Job
+
     init {
-        viewModelScope.launch {
+        restoring = viewModelScope.launch {
             restoreView()
             load()
         }
@@ -442,15 +445,22 @@ class LibraryViewModel @AssistedInject constructor(
 
     private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
 
-    /** 读类型、年份这些筛选条件，读过了就不再读。打开筛选面板时，上次没读到的再读一次。 */
+    /**
+     * 读类型、年份这些筛选条件，读过了就不再读。打开筛选面板时，上次没读到的再读一次。
+     * 上次选的、现在媒体库里已经没有的条件去掉，重新列出内容。
+     */
     fun loadFilterOptions() {
         if (!kind.hasFilterOptions || _uiState.value.filterOptions != null || optionsJob?.isActive == true) return
         _uiState.update { it.copy(filterOptionsFailed = false) }
         optionsJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            val result = libraryService.filterOptions(session, parentId, kind)
-            _uiState.update {
-                if (result is ServerResult.Success) it.copy(filterOptions = result.value) else it.copy(filterOptionsFailed = true)
+            when (val result = libraryService.filterOptions(session, parentId, kind)) {
+                is ServerResult.Failure -> _uiState.update { it.copy(filterOptionsFailed = true) }
+                is ServerResult.Success -> {
+                    restoring.join()
+                    _uiState.update { it.copy(filterOptions = result.value) }
+                    selectFilter(result.value.withoutMissing(_uiState.value.filter, kind))
+                }
             }
         }
     }

@@ -48,6 +48,13 @@ enum class PlayedFilter {
     PLAYED,
 }
 
+/** 剧集还在不在更新。 */
+@Serializable
+enum class SeriesStatus {
+    CONTINUING,
+    ENDED,
+}
+
 /** 媒体库页的筛选条件，几项同时满足的才列出来；为 null 的不按它筛选。 */
 @Serializable
 data class BrowseFilter(
@@ -58,6 +65,11 @@ data class BrowseFilter(
     val tag: String? = null,
     val studioId: String? = null,
     val only4k: Boolean = false,
+    /** 只用在剧集库。 */
+    val status: SeriesStatus? = null,
+    /** 分级，比如 PG-13，和服务器上写的一样。 */
+    val officialRating: String? = null,
+    val hasSubtitles: Boolean? = null,
 ) {
     val isActive: Boolean get() = this != BrowseFilter()
 }
@@ -103,9 +115,32 @@ data class FilterOptions(
     val years: List<Int> = emptyList(),
     val tags: List<String> = emptyList(),
     val studios: List<Studio> = emptyList(),
+    val officialRatings: List<String> = emptyList(),
     /** 服务器能不能只列 4K 的。 */
     val supports4k: Boolean = false,
-)
+    /** 服务器能不能按有没有字幕筛选。 */
+    val supportsSubtitles: Boolean = false,
+) {
+    /**
+     * 去掉 [filter] 里这个媒体库已经没有的条件。筛选会记到下次，记住的类型、标签可能已经从服务器上没了，
+     * 留着只会什么都列不出来，筛选面板里也找不到它。
+     *
+     * 类型以外的条件读不到时也是空的，分不清是没有还是没读到，这时先留着。
+     */
+    fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.copy(
+        genreId = filter.genreId?.takeIf { id -> genres.any { it.id == id } },
+        year = filter.year?.takeIf { years.isEmpty() || it in years },
+        // 只有大小写不同的，服务器只列其中一个，每次不一定是同一个
+        tag = filter.tag?.takeIf { tag -> tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) } },
+        studioId = filter.studioId?.takeIf { id -> studios.isEmpty() || studios.any { it.id == id } },
+        only4k = filter.only4k && supports4k,
+        status = filter.status?.takeIf { kind == BrowseKind.TV_SHOWS },
+        officialRating = filter.officialRating?.takeIf { rating ->
+            officialRatings.isEmpty() || officialRatings.any { it.equals(rating, ignoreCase = true) }
+        },
+        hasSubtitles = filter.hasSubtitles?.takeIf { supportsSubtitles },
+    )
+}
 
 /**
  * 媒体库页里一项的名称，按和 [MediaLibraryService.browse] 一样的排序和筛选列出全部，用来做字母跳转。

@@ -178,6 +178,10 @@ internal data class BaseItemDto(
 @Serializable
 internal data class NamedIdDto(val name: String? = null, val id: JsonPrimitive? = null)
 
+/** 媒体库里出现过的类型、年份、分级等，一种一个接口。分级这种没有自己页面的，[NamedIdDto.id] 不一定有。 */
+@Serializable
+internal data class NamedValuesDto(val items: List<NamedIdDto> = emptyList())
+
 /** 条目里的一位演职人员。[type] 是 Actor、Director、Writer、Producer、GuestStar、Composer 等。 */
 @Serializable
 internal data class PersonDto(

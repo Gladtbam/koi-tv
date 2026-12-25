@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -105,6 +106,17 @@ internal fun FilterPanel(
                 onSelect = { onSelect(filter.copy(favoritesOnly = it)) },
             )
         }
+        if (kind == BrowseKind.TV_SHOWS) {
+            item(key = "status") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_status),
+                    options = listOf(null) + SeriesStatus.entries,
+                    selected = filter.status,
+                    label = { status -> status?.let { stringResource(it.label) } ?: all },
+                    onSelect = { onSelect(filter.copy(status = it)) },
+                )
+            }
+        }
         if (options == null) {
             if (failed) {
                 item(key = "retry") {
@@ -174,6 +186,28 @@ internal fun FilterPanel(
                 )
             }
         }
+        if (options.officialRatings.isNotEmpty()) {
+            item(key = "rating") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_rating),
+                    options = listOf(null) + options.officialRatings,
+                    selected = filter.officialRating,
+                    label = { it ?: all },
+                    onSelect = { onSelect(filter.copy(officialRating = it)) },
+                )
+            }
+        }
+        if (options.supportsSubtitles) {
+            item(key = "subtitles") {
+                FilterRow(
+                    title = stringResource(R.string.library_filter_subtitles),
+                    options = listOf(null, true, false),
+                    selected = filter.hasSubtitles,
+                    label = { subtitles -> subtitles?.let { stringResource(subtitlesLabel(it)) } ?: all },
+                    onSelect = { onSelect(filter.copy(hasSubtitles = it)) },
+                )
+            }
+        }
         if (options.supports4k) {
             item(key = "4k") {
                 FilterRow(
@@ -211,6 +245,17 @@ private fun <T> FilterRow(
 internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
 
 internal fun FilterOptions.studioName(id: String): String? = studios.firstOrNull { it.id == id }?.name
+
+@get:StringRes
+internal val SeriesStatus.label: Int
+    get() = when (this) {
+        SeriesStatus.CONTINUING -> R.string.library_filter_continuing
+        SeriesStatus.ENDED -> R.string.library_filter_ended
+    }
+
+@StringRes
+internal fun subtitlesLabel(hasSubtitles: Boolean): Int =
+    if (hasSubtitles) R.string.library_filter_with_subtitles else R.string.library_filter_without_subtitles
 
 /** 看没看过的选项名。剧集看完所有集才算看过，所以剧集库里说“看完”。 */
 @StringRes

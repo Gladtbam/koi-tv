@@ -29,7 +29,10 @@ browse 剧集 LAST_PLAYED
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SeriesDatePlayed&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 
 browse 电影 全部筛选
-GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&imageTypeLimit=1&includeItemTypes=Movie&is4K=true&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&hasSubtitles=false&imageTypeLimit=1&includeItemTypes=Movie&is4K=true&limit=60&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=DateCreated&sortBy=SortName&sortOrder=Descending&sortOrder=Ascending&startIndex=0&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
+
+browse 剧集 连载中
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&hasSubtitles=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&seriesStatus=Continuing&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browse 所有作品
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
@@ -38,7 +41,7 @@ browse 文件夹
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&imageTypeLimit=1&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=false&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 browseNames 电影 全部筛选
-GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&includeItemTypes=Movie&is4K=true&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&filters=IsUnplayed&filters=IsFavorite&genreIds=00000000-0000-0000-0000-000000000002&hasSubtitles=false&includeItemTypes=Movie&is4K=true&officialRatings=PG-13&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&studioIds=00000000-0000-0000-0000-000000000003&tags=%E7%99%BE%E5%90%88&userId=00000000-0000-0000-0000-000000000099&years=2019
 
 browseNames 所有作品
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=SortName&includeItemTypes=Movie&includeItemTypes=Series&recursive=true&sortBy=SortName&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
