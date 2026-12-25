@@ -11,8 +11,10 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.data.UiScaleSetting
+import io.github.gladtbam.koi.core.data.importing
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -63,8 +65,7 @@ sealed interface SettingsImport {
  * 文件可能会发给别人，所以不放账号、服务器地址、令牌、PIN，也不放片名（缺字体的记录里有）。
  * 首页布局按账号分，文件里只写账号标识的哈希，导入时和这台电视上登录的账号对上。
  *
- * 音画同步、软解跟不上的记录、字幕渲染的分辨率、缓冲大小和 PCM 声道数是跟着设备的，
- * 只有型号相同的电视才导入，其他电视保持自己的。
+ * 画质、HDR、音频直通这些看设备的，只有型号相同的电视才导入，其他电视保持自己的，见 [SettingScope]。
  */
 class SettingsTransfer internal constructor(
     private val sessions: SessionRepository,
@@ -125,23 +126,12 @@ class SettingsTransfer internal constructor(
         if (!hasSpace()) return SettingsImport.Failed
 
         playbackSettings.update { current ->
-            val imported = file.playback.copy(subtitleLook = file.playback.subtitleLook.coerced())
-            if (file.device == device) {
-                imported.copy(
-                    audioDelayMillis = imported.audioDelayMillis
-                        .coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS),
-                )
-            } else {
-                imported.copy(
-                    audioDelayMillis = current.audioDelayMillis,
-                    slowSoftwareDecoding = current.slowSoftwareDecoding,
-                    subtitleResolution = current.subtitleResolution,
-                    bufferSize = current.bufferSize,
-                    pcmChannels = current.pcmChannels,
-                    // 会让局域网里的设备连到这台电视，要在每台上自己打开
-                    castReceiver = current.castReceiver,
-                )
-            }
+            val settings = current.importing(file.playback, sameModel = file.device == device)
+            settings.copy(
+                subtitleLook = settings.subtitleLook.coerced(),
+                audioDelayMillis = settings.audioDelayMillis
+                    .coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS),
+            )
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
         for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }

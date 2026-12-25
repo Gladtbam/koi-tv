@@ -447,7 +447,7 @@
     <string name="settings_transfer_detail">把設定儲存成檔案，換電視或重新安裝後匯入</string>
     <string name="transfer_title">匯出和匯入設定</string>
     <string name="transfer_intro">包含播放設定、文字字幕樣式、遙控器按鍵、首頁和側邊欄版面配置、字型替代規則、主題、海報和介面大小。不含帳號、伺服器位址、PIN 和匯入的字型檔案。</string>
-    <string name="transfer_hint">在網頁上下載設定檔案，或選擇之前下載的檔案匯入；匯入會替換電視上的這些設定。離開此頁面後停止。</string>
+    <string name="transfer_hint">在網頁上下載設定檔案，或選擇之前下載的檔案匯入；匯入會替換電視上的這些設定。畫質、HDR、聲音輸出等與裝置有關的設定，僅在型號相同的電視之間匯入。離開此頁面後停止。</string>
     <string name="transfer_done">設定已匯入。</string>
     <plurals name="transfer_done_skipped">
         <item quantity="other">設定已匯入。有 %d 個帳號未在這台電視上登入，它們的首頁版面配置沒有匯入；登入後再匯入一次即可。</item>

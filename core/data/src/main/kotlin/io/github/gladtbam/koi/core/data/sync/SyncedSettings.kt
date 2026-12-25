@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data.sync
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
@@ -15,7 +16,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** 一个账号现在用着的设置。[playback] 里只有 [SyncedSettingsCodec.PLAYBACK_SECTIONS] 列出的几项会同步。 */
+/** 一个账号现在用着的设置。[playback] 里哪几项会同步见 [SettingScope]。 */
 internal data class SyncedSettings(
     val playback: PlaybackSettings = PlaybackSettings(),
     val home: HomeLayout = HomeLayout(),
@@ -127,26 +128,7 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
         (this as? JsonObject)?.mapNotNull { (key, value) -> value.text()?.let { key to it } }?.toMap()
 
     companion object {
-        /**
-         * [PlaybackSettings] 里会同步的字段，按组分。没列出的不同步，换一台电视就不一定合适：
-         * 画质（看那台电视的网速）、刷新率和分辨率切换、HDR、缓冲、ASS 渲染分辨率、软解记录，
-         * 声音输出（直通、AC-3、声道数、音画同步、夜间模式、对白增强，看接的是什么音响、在哪个房间），
-         * 以及接收投屏（打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开）。
-         */
-        val PLAYBACK_SECTIONS: Map<String, Set<String>> = mapOf(
-            "playback" to setOf(
-                "autoPlayNext",
-                "autoPlayCollection",
-                "pauseInfo",
-                "languages",
-                "skipPreferences",
-                "seekSeconds",
-                "resumeRewindSeconds",
-                "showMissingEpisodes",
-            ),
-            "subtitles" to setOf("secondarySubtitlePosition", "textSubtitleStyle", "subtitleLook", "subtitlesInBlackBar"),
-            "remote" to setOf("remoteKeyBindings", "remoteLongPressBindings"),
-        )
+        private val PLAYBACK_SECTIONS = SettingScope.SYNCED_PLAYBACK_SETTINGS
 
         /** 首页布局。只有它本来就按账号分，其他几组是整台电视共用的。 */
         const val HOME = "home"

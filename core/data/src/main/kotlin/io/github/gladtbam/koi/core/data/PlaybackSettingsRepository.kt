@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.Serializable
 
-/** 播放相关的设置。新加的项要给默认值，旧版本存下的文件才读得出来。 */
+/** 播放相关的设置。新加的项要给默认值，旧版本存下的文件才读得出来；还要在 [SettingScope] 里定好同步和导入时换不换。 */
 @Serializable
 data class PlaybackSettings(
     /** 开始播放前按片源的帧率切换屏幕刷新率，24p 的片子在 60 Hz 屏幕上不会一顿一顿的。 */
@@ -33,7 +33,7 @@ data class PlaybackSettings(
      * 播放中手动选了画质就不再自动调整。
      */
     val lowerQualityOnSlowNetwork: Boolean = true,
-    /** 播放时提前下载多少。每台设备能给的内存不同，换到别的型号时不导入。 */
+    /** 播放时提前下载多少。 */
     val bufferSize: BufferSize = BufferSize.AUTO,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
@@ -41,7 +41,7 @@ data class PlaybackSettings(
     val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
     /** 字幕的大小和亮度，播放时在字幕面板里调。 */
     val subtitleLook: SubtitleLook = SubtitleLook(),
-    /** ASS 字幕渲染的分辨率。看设备画不画得过来，换到别的型号时不导入。 */
+    /** ASS 字幕渲染的分辨率。 */
     val subtitleResolution: SubtitleResolution = SubtitleResolution.AUTO,
     /**
      * 这台设备 FFmpeg 软解跟不上的视频，按“编码 + 分辨率档位”记（格式见 player:engine 的 SoftwareDecodeKey）。
@@ -77,7 +77,7 @@ data class PlaybackSettings(
     val audioPassthrough: AudioPassthrough = AudioPassthrough(),
     /** 不能直通的多声道音轨编成 AC-3 输出，给只支持杜比数字的功放、回音壁用。设备不支持 AC-3、或者 [audioPassthrough] 关掉了 AC-3 时不起作用。 */
     val dolbyDigitalOutput: Boolean = false,
-    /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。看设备能输出几个，换到别的型号时不导入。 */
+    /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
     val pcmChannels: PcmChannels = PcmChannels.AUTO,
     /**
      * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，

@@ -447,7 +447,7 @@
     <string name="settings_transfer_detail">把设置保存成文件，换电视或重装后导入</string>
     <string name="transfer_title">导出和导入设置</string>
     <string name="transfer_intro">包含播放设置、文字字幕样式、遥控器按键、首页和侧栏布局、字体替代规则、主题、海报和界面大小。不含账号、服务器地址、PIN 和导入的字体文件。</string>
-    <string name="transfer_hint">在网页上下载设置文件，或选择之前下载的文件导入；导入会替换电视上的这些设置。离开此页面后停止。</string>
+    <string name="transfer_hint">在网页上下载设置文件，或选择之前下载的文件导入；导入会替换电视上的这些设置。画质、HDR、声音输出等与设备有关的设置，仅在型号相同的电视之间导入。离开此页面后停止。</string>
     <string name="transfer_done">设置已导入。</string>
     <plurals name="transfer_done_skipped">
         <item quantity="other">设置已导入。有 %d 个账号未在这台电视上登录，它们的首页布局没有导入；登录后再导入一次即可。</item>

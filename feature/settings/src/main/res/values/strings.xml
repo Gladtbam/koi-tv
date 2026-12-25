@@ -456,7 +456,7 @@
     <string name="settings_transfer_detail">Save your settings to a file, then import them on a new TV or after reinstalling</string>
     <string name="transfer_title">Export and import settings</string>
     <string name="transfer_intro">Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules, theme, poster size and interface size. Accounts, server addresses, PINs and imported font files are not included.</string>
-    <string name="transfer_hint">Download a settings file from the page, or pick one you downloaded earlier to import. Importing replaces these settings on the TV. The page closes when you leave here.</string>
+    <string name="transfer_hint">Download a settings file from the page, or pick one you downloaded earlier to import. Importing replaces these settings on the TV. Settings that depend on the device, such as quality, HDR and audio output, are only imported between TVs of the same model. The page closes when you leave here.</string>
     <string name="transfer_done">Settings imported.</string>
     <plurals name="transfer_done_skipped">
         <item quantity="one">Settings imported. The home layout of %d account was skipped because it isn\'t signed in on this TV. Sign in and import again to restore it.</item>

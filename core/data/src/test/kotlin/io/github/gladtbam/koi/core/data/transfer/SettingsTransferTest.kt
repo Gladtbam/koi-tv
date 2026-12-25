@@ -125,7 +125,7 @@ class SettingsTransferTest {
     }
 
     @Test
-    fun `换到同型号的电视，全部设置照原样恢复`() = runTest {
+    fun `换到同型号的电视，除了接收投屏都照原样恢复`() = runTest {
         val old = Tv("old").apply { customize() }
         val new = Tv("new").apply {
             sessions.setActive(xiaoming)
@@ -135,7 +135,8 @@ class SettingsTransferTest {
 
         assertEquals(SettingsImport.Done(skippedHomeLayouts = 0), new.transfer.import(old.transfer.export()))
 
-        assertEquals(old.playback.settings.first(), new.playback.settings.first())
+        // 接收投屏要在每台电视上自己打开
+        assertEquals(old.playback.settings.first().copy(castReceiver = false), new.playback.settings.first())
         assertEquals(HomeLayout(hiddenRows = setOf("next-up")), new.layouts.layout(xiaoming.key).first())
         // 旧电视上没改过的，新电视上也改回默认
         assertEquals(HomeLayout(), new.layouts.layout(xiaohong.key).first())
@@ -166,7 +167,8 @@ class SettingsTransferTest {
         // 小明的首页布局改过，这台电视上没登录；小红的没改过，不算
         assertEquals(SettingsImport.Done(skippedHomeLayouts = 1), new.transfer.import(old.transfer.export()))
         val settings = new.playback.settings.first()
-        assertFalse(settings.autoFrameRate)
+        assertTrue(settings.autoFrameRate)
+        assertEquals(StreamQuality.AUTO, settings.defaultQuality)
         assertEquals(mapOf(183 to "STOP"), settings.remoteKeyBindings)
         assertEquals(-50L, settings.audioDelayMillis)
         assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)

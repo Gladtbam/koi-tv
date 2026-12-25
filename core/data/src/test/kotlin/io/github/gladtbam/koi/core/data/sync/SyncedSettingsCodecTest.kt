@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -18,7 +19,6 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TitleFacet
-import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -92,22 +92,10 @@ class SyncedSettingsCodecTest {
             PlaybackSettings(autoFrameRate = false, bufferSize = BufferSize.MAX, nightMode = true, defaultQuality = StreamQuality.entries.last()),
         )
         val sent = codec.encode(local).toString()
-        for (name in DEVICE_FIELDS) assertFalse(name, "\"$name\"" in sent)
+        val unsynced = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it.section == null }.keys
+        for (name in unsynced) assertFalse(name, "\"$name\"" in sent)
         val updated = codec.decode(codec.encode(customized), local)
         assertEquals(customized.playback.copy(autoFrameRate = false, bufferSize = BufferSize.MAX, nightMode = true, defaultQuality = local.playback.defaultQuality), updated.playback)
-    }
-
-    /**
-     * [PlaybackSettings] 加了新的设置时这里会失败：想好它在别的电视上合不合适，
-     * 合适就写进 [SyncedSettingsCodec.PLAYBACK_SECTIONS]，不合适就写进下面的 [DEVICE_FIELDS]。
-     */
-    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-    @Test
-    fun `每一项播放设置都定了同不同步`() {
-        val synced = SyncedSettingsCodec.PLAYBACK_SECTIONS.values.flatten()
-        assertEquals(PlaybackSettings.serializer().descriptor.elementNames.toSet(), (synced + DEVICE_FIELDS).toSet())
-        assertEquals(emptySet<String>(), synced.toSet().intersect(DEVICE_FIELDS))
-        assertEquals(synced.size, synced.toSet().size)
     }
 
     @Test
@@ -144,30 +132,5 @@ class SyncedSettingsCodecTest {
     fun `没有的组不动`() {
         assertEquals(customized, codec.decode(JsonObject(emptyMap()), customized))
         assertEquals(customized, codec.decode(JsonObject(mapOf("home" to JsonPrimitive("?"))), customized))
-    }
-
-    private companion object {
-        /** 跟着这台电视走，不同步。 */
-        val DEVICE_FIELDS = setOf(
-            // 看这台电视的网速
-            "defaultQuality",
-            "lowerQualityOnSlowNetwork",
-            "bufferSize",
-            // 看屏幕和解码器
-            "autoFrameRate",
-            "matchResolution",
-            "hdrVideo",
-            "subtitleResolution",
-            "slowSoftwareDecoding",
-            // 看接的音响和所在的房间
-            "nightMode",
-            "dialogueBoost",
-            "audioPassthrough",
-            "dolbyDigitalOutput",
-            "pcmChannels",
-            "audioDelayMillis",
-            // 打开后局域网里的设备都能投，要在每台电视上自己打开
-            "castReceiver",
-        )
     }
 }

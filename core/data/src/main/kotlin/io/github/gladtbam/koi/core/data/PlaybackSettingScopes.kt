@@ -1,0 +1,79 @@
+package io.github.gladtbam.koi.core.data
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+
+/**
+ * 一项播放设置跟着谁：决定几台电视同步设置（sync 包）和导入设置文件（transfer 包）时换不换。
+ * [section] 是同步时存在哪一组，存在服务器上，不能改名；不同步的为 null。
+ */
+internal enum class SettingScope(val section: String?) {
+    /** 跟着人的习惯：同步，导入时也换上。 */
+    PLAYBACK("playback"),
+    SUBTITLES("subtitles"),
+    REMOTE("remote"),
+
+    /** 看这台电视的性能、网速、接的音响和在哪个房间：不同步，只有导入同型号电视的设置时才换。 */
+    DEVICE(null),
+
+    /** 每台电视自己决定：不同步，导入时也不换。 */
+    THIS_TV(null),
+    ;
+
+    companion object {
+        /** [PlaybackSettings] 的每一项都要在这里，漏了测试会失败。拿不准时归到 [DEVICE]。 */
+        val OF_PLAYBACK_SETTINGS: Map<String, SettingScope> = mapOf(
+            "autoPlayNext" to PLAYBACK,
+            "autoPlayCollection" to PLAYBACK,
+            "pauseInfo" to PLAYBACK,
+            "languages" to PLAYBACK,
+            "skipPreferences" to PLAYBACK,
+            "seekSeconds" to PLAYBACK,
+            "resumeRewindSeconds" to PLAYBACK,
+            "showMissingEpisodes" to PLAYBACK,
+            "secondarySubtitlePosition" to SUBTITLES,
+            "textSubtitleStyle" to SUBTITLES,
+            "subtitleLook" to SUBTITLES,
+            "subtitlesInBlackBar" to SUBTITLES,
+            "remoteKeyBindings" to REMOTE,
+            "remoteLongPressBindings" to REMOTE,
+            // 网速
+            "defaultQuality" to DEVICE,
+            "lowerQualityOnSlowNetwork" to DEVICE,
+            // 屏幕
+            "autoFrameRate" to DEVICE,
+            "matchResolution" to DEVICE,
+            "hdrVideo" to DEVICE,
+            // 性能
+            "bufferSize" to DEVICE,
+            "subtitleResolution" to DEVICE,
+            "slowSoftwareDecoding" to DEVICE,
+            // 音响和房间
+            "audioPassthrough" to DEVICE,
+            "dolbyDigitalOutput" to DEVICE,
+            "pcmChannels" to DEVICE,
+            "audioDelayMillis" to DEVICE,
+            "nightMode" to DEVICE,
+            "dialogueBoost" to DEVICE,
+            // 打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开
+            "castReceiver" to THIS_TV,
+        )
+
+        /** 同步的几组和里面的字段。 */
+        val SYNCED_PLAYBACK_SETTINGS: Map<String, Set<String>> = OF_PLAYBACK_SETTINGS.entries
+            .mapNotNull { (field, scope) -> scope.section?.let { it to field } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.toSet() }
+    }
+}
+
+/** 从别的电视导入的设置 [imported] 换到这台上：不该换的几项留着这台自己的，[sameModel] 是型号相同。 */
+internal fun PlaybackSettings.importing(imported: PlaybackSettings, sameModel: Boolean): PlaybackSettings {
+    val kept = SettingScope.OF_PLAYBACK_SETTINGS.filterValues { it == SettingScope.THIS_TV || (it == SettingScope.DEVICE && !sameModel) }.keys
+    val fields = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), imported).jsonObject
+    val own = AllFields.encodeToJsonElement(PlaybackSettings.serializer(), this).jsonObject.filterKeys { it in kept }
+    return AllFields.decodeFromJsonElement(PlaybackSettings.serializer(), JsonObject(fields + own))
+}
+
+private val AllFields = Json(StoredJson) { encodeDefaults = true }
