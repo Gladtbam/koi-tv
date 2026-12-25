@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import javax.inject.Inject
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.FlowPreview
@@ -125,7 +126,7 @@ class HomeViewModel @Inject constructor(
             // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏时不用重新读，连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch
             homeLayouts.layout(session.key)
-                .map { Triple(it.rowOrder, it.hiddenRows, it.customRows) }
+                .map { it.copy(hiddenLibraries = emptySet()) }
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(LAYOUT_SETTLE_MS)
@@ -189,7 +190,9 @@ class HomeViewModel @Inject constructor(
         // 和左侧导航共用一次读取
         val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
-        val nextUpCall = fetchIf(HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
+        val merged = layout.mergeNextUp
+        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { libraryService.nextUp(session, NEXT_UP_LIMIT) }
+        val historyCall = if (merged) fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) } else null
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
         val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session) }
         val customCalls = layout.customRows.mapNotNull { row ->
@@ -200,7 +203,7 @@ class HomeViewModel @Inject constructor(
         val libraries = when (val result = librariesCall.await()) {
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
-                (listOfNotNull(resumeCall, nextUpCall, favoritesCall, suggestionsCall) + customCalls.map { it.second }).forEach { it.cancel() }
+                (listOfNotNull(resumeCall, nextUpCall, historyCall, favoritesCall, suggestionsCall) + customCalls.map { it.second }).forEach { it.cancel() }
                 if (result.error == ServerError.SESSION_EXPIRED) {
                     sessionRepository.expire(session.key)
                 } else {
@@ -226,10 +229,15 @@ class HomeViewModel @Inject constructor(
             sessionRepository.expire(session.key)
             return@coroutineScope
         }
-        val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
+        val defaultKeys = layout.defaultKeys(libraries)
+        val continued = if (merged) {
+            mergedRow(resume, nextUp, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
+        } else {
+            resume
+        }
         val built = buildMap {
-            putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, resume, fallback)
-            putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp, fallback)
+            putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, continued, fallback)
+            if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp, fallback)
             putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
             for ((library, result) in latest) {
                 putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result, fallback)
@@ -255,6 +263,27 @@ class HomeViewModel @Inject constructor(
                     ?.let { HomeContent.Error(it) }
                     ?: HomeContent.NothingToShow
             },
+        )
+    }
+
+    /**
+     * “继续观看”和“接下来”合成的一行。有一边没读到时，原来有这一行（[hasOld]）就留着原来的，
+     * 没有就先显示读到的那一边。
+     */
+    private fun mergedRow(
+        resume: ServerResult<List<MediaItem>>?,
+        nextUp: ServerResult<List<MediaItem>>?,
+        history: ServerResult<WatchHistoryPage>?,
+        hasOld: Boolean,
+    ): ServerResult<List<MediaItem>>? {
+        val failed = listOf(resume, nextUp).firstOrNull { it.failedForNow }
+        if (resume == null || (failed != null && hasOld)) return failed
+        return ServerResult.Success(
+            mergeNextUp(
+                resume = (resume as? ServerResult.Success)?.value.orEmpty(),
+                nextUp = (nextUp as? ServerResult.Success)?.value.orEmpty(),
+                history = (history as? ServerResult.Success)?.value?.items.orEmpty(),
+            ),
         )
     }
 
@@ -297,6 +326,9 @@ class HomeViewModel @Inject constructor(
         const val LAYOUT_SETTLE_MS = 500L
         const val RESUME_LIMIT = 12
         const val NEXT_UP_LIMIT = 12
+
+        /** 合成一行时用来排先后的观看历史，够找到首页上那几部剧最近看过的一集就行。 */
+        const val HISTORY_LIMIT = 100
         const val FAVORITES_LIMIT = 24
         const val LATEST_LIMIT = 16
         const val CUSTOM_LIMIT = 20

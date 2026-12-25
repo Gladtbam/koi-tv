@@ -26,6 +26,21 @@ class HomeLayoutTest {
     private val defaults = listOf("resume", "next-up", "favorites", "suggestions", "latest-a", "latest-b")
 
     @Test
+    fun `合成一行时没有接下来这一行，移动其他行后再分开，它还跟在继续观看后面`() {
+        val merged = HomeLayout().withRowShown(HomeRowKeys.CONTINUE_WATCHING, false).withNextUpMerged(true)
+        assertTrue(merged.isRowShown(HomeRowKeys.CONTINUE_WATCHING))
+        val keys = merged.defaultKeys(emptyList())
+        assertFalse(HomeRowKeys.NEXT_UP in keys)
+        val moved = merged.withRowMoved(HomeRowKeys.CONTINUE_WATCHING, keys, Int.MAX_VALUE)
+        assertEquals(HomeRowKeys.CONTINUE_WATCHING, moved.order(keys).last())
+        val split = moved.withNextUpMerged(false)
+        assertEquals(
+            listOf(HomeRowKeys.CONTINUE_WATCHING, HomeRowKeys.NEXT_UP),
+            split.order(split.defaultKeys(emptyList())).takeLast(2),
+        )
+    }
+
+    @Test
     fun `默认行按服务器顺序列出视频库，音乐库没有最近添加`() {
         val libraries = listOf(
             MediaLibrary("a", "动画", LibraryType.TV_SHOWS, image = null),

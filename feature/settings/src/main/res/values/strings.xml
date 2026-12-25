@@ -391,6 +391,8 @@
     <string name="home_layout_row_favorites">Favorites</string>
     <string name="home_layout_row_suggestions">Suggestions</string>
     <string name="home_layout_row_latest">Recently added · %1$s</string>
+    <string name="home_layout_merge_next_up">Combine “Continue watching” and “Next up”</string>
+    <string name="home_layout_merge_next_up_detail">Show both in one row, most recently watched first</string>
     <string name="home_layout_shown">Shown</string>
     <string name="home_layout_hidden">Hidden</string>
     <string name="home_layout_position">Row %1$d of %2$d</string>

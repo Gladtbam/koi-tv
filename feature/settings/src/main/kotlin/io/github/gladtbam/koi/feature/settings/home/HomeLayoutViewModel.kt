@@ -59,6 +59,8 @@ internal sealed interface HomeLayoutUiState {
         val accountKey: String,
         /** 默认顺序的行，移动时要用。 */
         val defaultKeys: List<String>,
+        /** “继续观看”和“接下来”合成了一行，[rows] 里没有“接下来”。 */
+        val nextUpMerged: Boolean = false,
     ) : HomeLayoutUiState
 }
 
@@ -109,6 +111,11 @@ class HomeLayoutViewModel @Inject constructor(
         }
     }
 
+    internal fun setNextUpMerged(merged: Boolean) {
+        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        update(ready.accountKey) { it.withNextUpMerged(merged) }
+    }
+
     internal fun setLibraryShown(id: String, shown: Boolean) {
         val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
         update(ready.accountKey) { it.withLibraryShown(id, shown) }
@@ -127,7 +134,7 @@ class HomeLayoutViewModel @Inject constructor(
     }
 
     private fun ready(accountKey: String, libraries: List<MediaLibrary>, layout: HomeLayout): HomeLayoutUiState.Ready {
-        val defaultKeys = HomeRowKeys.defaults(libraries, layout.customRows)
+        val defaultKeys = layout.defaultKeys(libraries)
         val latest = libraries.associate { HomeRowKeys.latest(it.id) to it.name }
         val custom = layout.customRows.associate { it.key to it.name }
         val rows = layout.order(defaultKeys).map { key ->
@@ -144,6 +151,6 @@ class HomeLayoutViewModel @Inject constructor(
         val sidebar = libraries.filter { it.type.browseKind != null }.map {
             SidebarLibraryItem(it.id, it.name, layout.isLibraryShown(it.id))
         }
-        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys)
+        return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys, layout.mergeNextUp)
     }
 }

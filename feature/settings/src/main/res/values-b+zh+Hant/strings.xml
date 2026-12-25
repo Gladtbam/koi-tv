@@ -382,6 +382,8 @@
     <string name="home_layout_row_favorites">收藏</string>
     <string name="home_layout_row_suggestions">推薦</string>
     <string name="home_layout_row_latest">最近新增·%1$s</string>
+    <string name="home_layout_merge_next_up">合併「繼續觀看」和「接下來」</string>
+    <string name="home_layout_merge_next_up_detail">合成一列，最近看的排在前面</string>
     <string name="home_layout_shown">顯示</string>
     <string name="home_layout_hidden">不顯示</string>
     <string name="home_layout_position">第 %1$d 列，共 %2$d 列</string>

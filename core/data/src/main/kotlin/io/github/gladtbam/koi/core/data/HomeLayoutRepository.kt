@@ -38,7 +38,13 @@ data class HomeLayout(
     val hiddenLibraries: Set<String> = emptySet(),
     /** 自己加到首页的行，按加入的先后。 */
     val customRows: List<CustomHomeRow> = emptyList(),
+    /** “接下来”合到“继续观看”那一行里，不单独成行。 */
+    val mergeNextUp: Boolean = false,
 ) {
+
+    /** 首页上有哪些行，按默认顺序。 */
+    fun defaultKeys(libraries: List<MediaLibrary>): List<String> =
+        HomeRowKeys.defaults(libraries, customRows).filterNot { mergeNextUp && it == HomeRowKeys.NEXT_UP }
 
     /** 把默认顺序的 [defaultKeys] 按这个布局排好，不显示的行也在里面。 */
     fun order(defaultKeys: List<String>): List<String> {
@@ -60,8 +66,14 @@ data class HomeLayout(
         val current = order(defaultKeys).toMutableList()
         if (!current.remove(key)) return this
         current.add(target.coerceIn(0, current.size), key)
+        // 合成一行时顺序里没有“接下来”，给它留好位置：以后分开时还跟在“继续观看”后面
+        if (mergeNextUp) current.add(current.indexOf(HomeRowKeys.CONTINUE_WATCHING) + 1, HomeRowKeys.NEXT_UP)
         return copy(rowOrder = current)
     }
+
+    /** 合成的一行就是“继续观看”那一行，原来没显示的话一起显示出来。 */
+    fun withNextUpMerged(merged: Boolean): HomeLayout =
+        copy(mergeNextUp = merged).let { if (merged) it.withRowShown(HomeRowKeys.CONTINUE_WATCHING, true) else it }
 
     /** 首页上有没有 [key] 这个自己加的行；加了又设成不显示的不算。 */
     fun hasCustomRow(key: String): Boolean = customRows.any { it.key == key } && isRowShown(key)

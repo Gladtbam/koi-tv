@@ -46,6 +46,7 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
     HomeLayoutContent(
         state = state,
         onRowAction = viewModel::onRowAction,
+        onNextUpMergedChange = viewModel::setNextUpMerged,
         onLibraryShownChange = viewModel::setLibraryShown,
         onReset = viewModel::reset,
         onRetry = viewModel::retry,
@@ -57,6 +58,7 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
 internal fun HomeLayoutContent(
     state: HomeLayoutUiState,
     onRowAction: (String, HomeRowAction) -> Unit,
+    onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
     onReset: () -> Unit,
     onRetry: () -> Unit,
@@ -118,6 +120,7 @@ internal fun HomeLayoutContent(
                 state = state,
                 focusMemory = focusMemory,
                 onEdit = { editing = it },
+                onNextUpMergedChange = onNextUpMergedChange,
                 onLibraryShownChange = onLibraryShownChange,
                 onReset = onReset,
                 rowModifier = { if (it == focusAfterRemoval) Modifier.focusRequester(removalFocus) else Modifier },
@@ -158,6 +161,7 @@ private fun LazyListScope.readyItems(
     state: HomeLayoutUiState.Ready,
     focusMemory: FocusMemory,
     onEdit: (String) -> Unit,
+    onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
     onReset: () -> Unit,
     rowModifier: (key: String) -> Modifier,
@@ -172,6 +176,15 @@ private fun LazyListScope.readyItems(
             trailingContent = {
                 Text(stringResource(if (row.shown) R.string.home_layout_shown else R.string.home_layout_hidden))
             },
+        )
+    }
+    item(key = "merge-next-up") {
+        SwitchListItem(
+            checked = state.nextUpMerged,
+            onClick = { onNextUpMergedChange(!state.nextUpMerged) },
+            modifier = Modifier.restorableFocus(focusMemory, key = "merge-next-up"),
+            headlineContent = { Text(stringResource(R.string.home_layout_merge_next_up)) },
+            supportingContent = { Text(stringResource(R.string.home_layout_merge_next_up_detail)) },
         )
     }
     if (state.libraries.isNotEmpty()) {
@@ -241,6 +254,7 @@ private fun HomeLayoutPreview() {
                 defaultKeys = emptyList(),
             ),
             onRowAction = { _, _ -> },
+            onNextUpMergedChange = {},
             onLibraryShownChange = { _, _ -> },
             onReset = {},
             onRetry = {},

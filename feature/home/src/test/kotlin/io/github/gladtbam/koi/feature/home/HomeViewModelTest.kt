@@ -14,11 +14,14 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
 import io.github.gladtbam.koi.core.testing.testSession
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +127,30 @@ class HomeViewModelTest {
         homeLayouts.update(testSession.key) { it.withRowShown("resume", false) }
         advanceUntilIdle()
         assertEquals(listOf("latest-movies"), viewModel.rows().map { it.key })
+    }
+
+    @Test
+    fun `继续观看和接下来合成一行，后台刷新有一边没读到时留着原来的`() = runTest {
+        homeLayouts.update(testSession.key) { it.withRowShown("resume", false).withNextUpMerged(true) }
+        val half = item("a3", MediaType.EPISODE).copy(seriesId = "a", resumePositionMillis = 1)
+        val watched = item("b4", MediaType.EPISODE).copy(seriesId = "b", played = true)
+        service.resume = ServerResult.Success(listOf(half))
+        service.nextUp = ServerResult.Success(listOf(item("b5", MediaType.EPISODE).copy(seriesId = "b")))
+        service.history = ServerResult.Success(
+            WatchHistoryPage(listOf(WatchedItem(watched, Instant.ofEpochSecond(20)), WatchedItem(half, Instant.ofEpochSecond(10))), null),
+        )
+        val viewModel = viewModel()
+        fun shown() = viewModel.rows().associate { row -> row.key to (row as HomeRow.Items).items.map { it.id } }
+        assertEquals(mapOf("resume" to listOf("b5", "a3")), shown())
+
+        service.nextUp = ServerResult.Failure(ServerError.UNREACHABLE)
+        playbackEvents.onUserDataChanged("a3")
+        advanceUntilIdle()
+        assertEquals(mapOf("resume" to listOf("b5", "a3")), shown())
+        // 用户自己点刷新、又没读到“接下来”时，先显示读到的
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(mapOf("resume" to listOf("a3")), shown())
     }
 
     @Test

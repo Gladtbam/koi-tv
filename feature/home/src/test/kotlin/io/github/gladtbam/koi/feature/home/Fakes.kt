@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.map
@@ -44,6 +45,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun libraries(session: Session) = libraries
     override suspend fun resumeItems(session: Session, limit: Int) = resume
     override suspend fun nextUp(session: Session, limit: Int) = nextUp
+
+    var history: ServerResult<WatchHistoryPage> = ServerResult.Success(WatchHistoryPage(emptyList(), null))
+    override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int) = history
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> {
         favoritesRequested++
         return favorites

@@ -203,7 +203,8 @@ private fun HomeRows(
                                             focusedCard = FocusedCard(rowKey, rowIndex, item.id, itemIndex)
                                         }
                                     }
-                                val openMenu = { onItemMenu(item, resuming) }
+                                // 合成一行时里面也有“接下来”的，没有进度，不能移出“继续观看”
+                                val openMenu = { onItemMenu(item, resuming && item.resumePositionMillis != null) }
                                 when (row.style) {
                                     CardStyle.POSTER ->
                                         PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
