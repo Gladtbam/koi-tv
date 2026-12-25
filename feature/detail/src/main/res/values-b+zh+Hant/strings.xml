@@ -5,6 +5,10 @@
     <!-- 按鈕 -->
     <string name="detail_play">播放</string>
     <string name="detail_resume_from">從 %1$s 繼續</string>
+    <string name="detail_resume">繼續播放</string>
+    <plurals name="detail_parts">
+        <item quantity="other">共 %1$d 段</item>
+    </plurals>
     <string name="detail_restart">從頭播放</string>
     <string name="detail_go_to_series">前往影集</string>
     <string name="detail_favorite">收藏</string>

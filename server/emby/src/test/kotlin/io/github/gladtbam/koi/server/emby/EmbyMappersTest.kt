@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaAttachment
 import io.github.gladtbam.koi.core.model.MediaSegment
@@ -10,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -96,6 +98,18 @@ class EmbyMappersTest {
         assertEquals(listOf(MediaAttachment(4, "0R1PFAIO.RQUC3IMT.ttf", "font/ttf")), version.attachments)
         assertTrue(version.attachments.single().isFont)
         assertEquals("https://nas/emby/Items/400/Images/Backdrop/0?tag=b-tag&quality=90", detail.backdrop?.url)
+    }
+
+    @Test
+    fun `分段影片有几段，每段的进度和上次播放的时刻`() {
+        val json = """{"Id":"cd2","Name":"大决战-cd2","Type":"Video","RunTimeTicks":36000000000,
+            "UserData":{"PlaybackPositionTicks":6000000000,"LastPlayedDate":"2026-12-25T01:45:28.0000000Z"}}"""
+        val part = EmbyJson.decodeFromString<BaseItemDto>(json).toFilmPart(base)
+        assertEquals(FilmPart("cd2", 3_600_000, 600_000, Instant.parse("2026-12-25T01:45:28Z")), part)
+        val film = EmbyJson.decodeFromString<BaseItemDto>(json.replace("\"Id\"", "\"PartCount\":3,\"Id\"")).toItemDetail(base)
+        assertEquals(3, film.partCount)
+        assertEquals(part.lastPlayed, film.lastPlayed)
+        assertEquals(1, EmbyJson.decodeFromString<BaseItemDto>(json).toItemDetail(base).partCount)
     }
 
     @Test

@@ -5,6 +5,11 @@
     <!-- Buttons -->
     <string name="detail_play">Play</string>
     <string name="detail_resume_from">Resume from %1$s</string>
+    <string name="detail_resume">Resume</string>
+    <plurals name="detail_parts">
+        <item quantity="one">%1$d part</item>
+        <item quantity="other">%1$d parts</item>
+    </plurals>
     <string name="detail_restart">Play from start</string>
     <string name="detail_go_to_series">Go to show</string>
     <string name="detail_favorite">Favorite</string>

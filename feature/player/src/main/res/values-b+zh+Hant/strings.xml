@@ -5,6 +5,9 @@
     <string name="player_stop">停止</string>
     <string name="player_previous_episode">上一集</string>
     <string name="player_next_episode">下一集</string>
+    <string name="player_previous_part">上一段</string>
+    <string name="player_next_part">下一段</string>
+    <string name="player_film_part">第 %1$d 段，共 %2$d 段</string>
     <string name="player_seek_back">後退 %1$s 秒</string>
     <string name="player_seek_forward">前進 %1$s 秒</string>
     <string name="player_remaining">-%1$s</string>

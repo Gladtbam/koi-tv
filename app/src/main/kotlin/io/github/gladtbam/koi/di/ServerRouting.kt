@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.DiscoveredServer
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -238,6 +239,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>> =
         of(session).extras(session, itemId)
+
+    override suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>> =
+        of(session).additionalParts(session, itemId)
 }
 
 @Singleton

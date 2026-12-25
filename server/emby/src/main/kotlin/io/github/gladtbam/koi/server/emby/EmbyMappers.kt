@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -126,7 +127,14 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
         studios = studios.named { id, name -> Studio(id, name) },
         tags = tagItems.orEmpty().mapNotNull { it.name },
     ),
+    partCount = partCount ?: 1,
+    lastPlayed = instant(userData?.lastPlayedDate),
 )
+
+internal fun BaseItemDto.toFilmPart(baseUrl: String): FilmPart {
+    val item = toMediaItem(baseUrl)
+    return FilmPart(item.id, item.runTimeMillis, item.resumePositionMillis, instant(userData?.lastPlayedDate))
+}
 
 private fun <T> List<NamedIdDto>?.named(create: (id: String, name: String) -> T): List<T> =
     orEmpty().mapNotNull { create(it.id?.content ?: return@mapNotNull null, it.name ?: return@mapNotNull null) }

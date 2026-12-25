@@ -5,6 +5,9 @@
     <string name="player_stop">Stop</string>
     <string name="player_previous_episode">Previous episode</string>
     <string name="player_next_episode">Next episode</string>
+    <string name="player_previous_part">Previous part</string>
+    <string name="player_next_part">Next part</string>
+    <string name="player_film_part">Part %1$d of %2$d</string>
     <string name="player_seek_back">Back %1$s seconds</string>
     <string name="player_seek_forward">Forward %1$s seconds</string>
     <string name="player_remaining">-%1$s</string>

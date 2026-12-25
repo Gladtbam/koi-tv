@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PartNumber
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
@@ -36,6 +37,19 @@ class UpNextTest {
     }
 
     // ---- 找下一项 ----
+
+    @Test
+    fun `分段影片接着放下一段，不看自动播放的设置，也不用找`() = runTest {
+        settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = false, autoPlayCollection = false))
+        val upNext = upNext(backgroundScope)
+        val second = movie("cd2").copy(part = PartNumber("cd1", 2, 2))
+        upNext.find(testSession, movie("cd1").copy(part = PartNumber("cd1", 1, 2)), nextPart = second)
+        assertEquals("cd2", upNext.awaitAutoPlay()?.id)
+        assertEquals(0, movieLookups)
+        // 最后一段之后照整部片找
+        upNext.find(testSession, second)
+        assertNull(upNext.awaitAutoPlay())
+    }
 
     @Test
     fun `剧集接着放下一集，设置里关了自动播放时只有按键才放`() = runTest {

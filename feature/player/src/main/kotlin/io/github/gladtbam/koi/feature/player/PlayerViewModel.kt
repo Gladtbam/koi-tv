@@ -54,6 +54,7 @@ import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
@@ -259,6 +260,12 @@ class PlayerViewModel @AssistedInject constructor(
     /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
     private var playSessionId = UUID.randomUUID().toString()
 
+    /** 正在播分段影片（CD1、CD2……）时，它的每一段。 */
+    private var filmParts: FilmParts? = null
+
+    /** 睡眠定时选了“本集结束”，而且正在播的放完就算结束：分段影片要到最后一段。 */
+    private val endsHere: Boolean get() = sleep.endsWithEpisode && filmParts?.next(playing?.id.orEmpty()) == null
+
     private val upNext = UpNext(viewModelScope, libraryService, playbackSettings, collectionIndex::nextMovie)
     private val nextItemPreparer = NextItemPreparer(
         viewModelScope,
@@ -267,7 +274,7 @@ class PlayerViewModel @AssistedInject constructor(
         isTime = {
             // 睡眠定时选了“本集结束”就不会播下一集
             val player = exoPlayer
-            player != null && !sleep.endsWithEpisode &&
+            player != null && !endsHere &&
                 NextEpisodePreload.isTime(player.currentPosition, player.bufferedPosition, player.duration)
         },
         preloadVideo = ::preloadVideo,
@@ -1055,8 +1062,13 @@ class PlayerViewModel @AssistedInject constructor(
     /** 遥控器的频道 +：播放下一集。还在找下一集时等它找完；没有下一集时提示。不是剧集时什么都不做。 */
     override fun playNextEpisode() {
         if (groupNext()) return
+        val playing = playing ?: return
+        val part = filmParts?.next(playing.id)
+        if (part != null) {
+            startItem(part)
+            return
+        }
         if (currentEpisode() == null || episodeSwitchJob?.isActive == true) return
-        val playing = playing
         episodeSwitchJob = viewModelScope.launch {
             val next = upNext.await()
             // 等的时候已经换成别的了（比如一起看的组换了一项），这次按键作废
@@ -1075,11 +1087,16 @@ class PlayerViewModel @AssistedInject constructor(
             if (!moved) showNotice(PlayerNotice.NO_PREVIOUS)
             return
         }
-        val (episode, seriesId) = currentEpisode() ?: return
         val playing = playing ?: return
+        val part = filmParts?.previous(playing.id)
+        if (part != null) {
+            startItem(part)
+            return
+        }
+        val (episode, seriesId) = currentEpisode() ?: return
         if (episodeSwitchJob?.isActive == true) return
         episodeSwitchJob = viewModelScope.launch {
-            val result = libraryService.previousEpisode(playing.session, seriesId, episode.id)
+            val result = libraryService.previousEpisode(playing.session, seriesId, episode.part?.filmId ?: episode.id)
             if (this@PlayerViewModel.playing !== playing) return@launch
             when (result) {
                 is ServerResult.Success -> result.value?.let(::startItem) ?: showNotice(PlayerNotice.NO_PREVIOUS)
@@ -1158,7 +1175,16 @@ class PlayerViewModel @AssistedInject constructor(
             preloadedVideo = prepared?.video
             val recent = prepared?.detail ?: playbackPrefetch.recentDetail(session, target.itemId)
             when (val result = recent?.let { ServerResult.Success(it) } ?: libraryService.itemDetail(session, target.itemId)) {
-                is ServerResult.Success -> start(session, result.value, target, measuring.await())
+                is ServerResult.Success -> {
+                    val resumed = findParts(session, result.value, target)
+                    if (resumed != target) {
+                        measuring.cancel()
+                        // 这次的加载到此为止，换成加载那一段
+                        load(resumed)
+                        return@launch
+                    }
+                    start(session, filmParts?.present(result.value) ?: result.value, target, measuring.await())
+                }
                 is ServerResult.Failure -> {
                     measuring.cancel()
                     if (result.error == ServerError.SESSION_EXPIRED) {
@@ -1169,6 +1195,25 @@ class PlayerViewModel @AssistedInject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * 要播的 [detail] 是分段影片时读好它的每一段。返回实际该播的：接着上次看时，上次可能看到了后面的某一段。
+     * 读不到时只放第一段。一起看时照组的播放列表放，不管分段。
+     */
+    private suspend fun findParts(session: Session, detail: ItemDetail, target: PlaybackRequest): PlaybackRequest {
+        if (group.following) {
+            filmParts = null
+            return target
+        }
+        if (filmParts?.contains(detail.item.id) == true) return target
+        filmParts = null
+        if (detail.partCount <= 1) return target
+        val others = (libraryService.additionalParts(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
+        if (others.isEmpty()) return target
+        val parts = FilmParts(detail, others)
+        filmParts = parts
+        return parts.resume(target)
     }
 
     /** 下一项 [detail] 能直接播放时，提前读它的视频开头。 */
@@ -1350,7 +1395,7 @@ class PlayerViewModel @AssistedInject constructor(
         noticeWhenStarted = PlayerNotice.BANDWIDTH_LOWERED.takeIf { lowered != null && lowered != noticedAutoQuality }
         noticedAutoQuality = lowered
         loadSegments(session, detail, chapters, runTime)
-        upNext.find(session, detail.item)
+        upNext.find(session, detail.item, filmParts?.next(detail.item.id))
         nextItemPreparer.watch(session)
         loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
@@ -1535,7 +1580,7 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         // 睡眠定时选了“本集结束”：跳过片尾就是这一集看完了。组里的其他人照常接着看
-        if (sleep.endsWithEpisode) {
+        if (endsHere) {
             skippedToEnd = true
             stopForSleep()
             return
@@ -1661,7 +1706,7 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         // 睡眠定时选了“本集结束”：不播下一集，组里的其他人照常接着看
-        if (sleep.endsWithEpisode) {
+        if (endsHere) {
             stopForSleep()
             return
         }
@@ -1909,11 +1954,12 @@ class PlayerViewModel @AssistedInject constructor(
     private fun currentReport(positionMillis: Long, isPaused: Boolean): PlaybackReport? {
         val playing = playing ?: return null
         val ready = readyForCurrentItem()
+        val durationMillis = exoPlayer?.duration?.takeIf { it != C.TIME_UNSET }
         return PlaybackReport(
             itemId = playing.id,
             mediaSourceId = playing.version.id,
             playSessionId = playSessionId,
-            positionMillis = positionMillis,
+            positionMillis = filmParts?.reportedPosition(playing.id, positionMillis, durationMillis) ?: positionMillis,
             isPaused = isPaused,
             audioStreamIndex = ready?.selectedAudio.forServer(),
             subtitleStreamIndex = ready?.selectedSubtitle.forServer(),
@@ -1996,7 +2042,8 @@ class PlayerViewModel @AssistedInject constructor(
             player.currentPosition
         }
         val report = currentReport(position, isPaused = true)
-        val parentIds = readyForCurrentItem()?.item?.let { setOfNotNull(it.seasonId, it.seriesId) }.orEmpty()
+        val parentIds = readyForCurrentItem()?.item?.let { setOfNotNull(it.seasonId, it.seriesId, it.part?.filmId) }.orEmpty()
+        val filmCompleted = report?.let { filmParts?.completion(it, player.duration.takeIf { duration -> duration != C.TIME_UNSET }) }
         dispose(playback)
         _playback.value = null
         val movedAt = movedAtMillis ?: System.currentTimeMillis()
@@ -2008,7 +2055,10 @@ class PlayerViewModel @AssistedInject constructor(
         val unfinished = progressReports.finish()
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch { stoppedReports.report(session, report, movedAt, parentIds, unfinished) }
+            applicationScope.launch {
+                stoppedReports.report(session, report, movedAt, parentIds, unfinished)
+                filmCompleted?.let { stoppedReports.report(session, it, movedAt) }
+            }
         } else if (session != null && isServerStream) {
             // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
             val playSessionId = playSessionId

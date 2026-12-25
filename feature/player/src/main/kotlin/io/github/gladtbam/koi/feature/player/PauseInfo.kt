@@ -55,7 +55,8 @@ internal fun PauseInfoOverlay(state: PlayerUiState.Ready, modifier: Modifier = M
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = TextMaxWidth).padding(top = 8.dp),
         )
-        val subtitle = if (isEpisode) joinWithDot(listOfNotNull(episodeCode(item), item.name)) else item.productionYear?.toString().orEmpty()
+        val about = if (isEpisode) listOfNotNull(episodeCode(item), item.name) else listOfNotNull(item.productionYear?.toString())
+        val subtitle = joinWithDot(about + listOfNotNull(filmPartText(item)))
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,

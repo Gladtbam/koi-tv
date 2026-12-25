@@ -146,4 +146,7 @@ interface MediaLibraryService {
      * 网上的预告片（比如 YouTube 链接）不在里面。
      */
     suspend fun extras(session: Session, itemId: String): ServerResult<List<MediaItem>>
+
+    /** 分段影片 [itemId]（[ItemDetail.partCount] 大于 1）第一段以外的几段，按顺序。 */
+    suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>>
 }

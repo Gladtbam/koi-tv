@@ -83,6 +83,8 @@ data class MediaItem(
     val backdrop: ItemImage? = null,
     /** 片名的标志图，背景透明，长宽比不定；只有电影和剧集有，列表请求不带。 */
     val logo: ItemImage? = null,
+    /** 正在播的是分段影片时，这是第几段；浏览时没有。 */
+    val part: PartNumber? = null,
 )
 
 /** 用户可以访问的一个媒体库。 */

@@ -60,7 +60,7 @@ fun SubtitleTrack.traits(): SubtitleTrackTraits =
     SubtitleTrackTraits(language, title, codec, isForced, isExternal, isHearingImpaired)
 
 /** 选音轨、字幕的偏好按什么记：一部剧的所有集共用，电影、单独的视频各记各的。 */
-val MediaItem.trackPreferenceGroup: String get() = seriesId ?: id
+val MediaItem.trackPreferenceGroup: String get() = seriesId ?: part?.filmId ?: id
 
 /** [version] 里该用的音轨；找不到语言相同的就返回 null，交给服务器的默认选择。 */
 fun TrackPreference.audioIn(version: MediaVersion): Int? = audio?.closestIn(version.audioTracks)?.index

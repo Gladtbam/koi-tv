@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -550,6 +551,11 @@ internal class JellyfinLibraryService @Inject constructor(
                 trailers.await() to features.await()
             }
             ServerResult.Success((trailers + features).toMediaItems(session.server.baseUrl))
+        }
+
+    override suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            ServerResult.Success(api.cards(session, "/Videos/$itemId/AdditionalParts", emptyMap()).items.map { it.toFilmPart(session.server.baseUrl) })
         }
 
     private suspend fun <T> call(

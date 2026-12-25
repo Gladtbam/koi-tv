@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
@@ -538,6 +539,13 @@ internal class EmbyLibraryService @Inject constructor(
             val items = EmbyJson.decodeFromString<List<BaseItemDto>>(trailers) +
                 EmbyJson.decodeFromString<List<BaseItemDto>>(features)
             ServerResult.Success(items.toMediaItems(session.server.baseUrl))
+        }
+
+    override suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val query = mapOf("UserId" to session.userId, "Fields" to "UserDataLastPlayedDate")
+            val result = items(session, "/Videos/${urlEncode(itemId)}/AdditionalParts", query)
+            ServerResult.Success(result.items.map { it.toFilmPart(session.server.baseUrl) })
         }
 
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =

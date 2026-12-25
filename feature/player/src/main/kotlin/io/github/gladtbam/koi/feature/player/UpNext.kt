@@ -32,17 +32,26 @@ internal class UpNext(
         private set
     private var job: Job? = null
 
-    /** 找 [current] 的下一项。找不到（出错、令牌失效）时当作没有，播完就退出；令牌失效由播放请求去发现。 */
-    fun find(session: Session, current: MediaItem) {
+    /** [item] 是同一部分段影片的下一段。 */
+    private var isNextPart = false
+
+    /**
+     * 找 [current] 的下一项；[nextPart] 是分段影片的下一段，有的话就是它，不用找。
+     * 找不到（出错、令牌失效）时当作没有，播完就退出；令牌失效由播放请求去发现。
+     */
+    fun find(session: Session, current: MediaItem, nextPart: MediaItem? = null) {
         job?.cancel()
-        item = null
+        item = nextPart
+        isNextPart = nextPart != null
         failed = false
+        if (nextPart != null) return
         val seriesId = current.seriesId
+        val currentId = current.part?.filmId ?: current.id
         if (current.type != MediaType.MOVIE && (current.type != MediaType.EPISODE || seriesId == null)) return
         job = scope.launch {
             val result = when {
-                seriesId != null -> library.nextEpisode(session, seriesId, current.id)
-                settings.settings.first().autoPlayCollection -> nextMovie(session, current.id)
+                seriesId != null -> library.nextEpisode(session, seriesId, currentId)
+                settings.settings.first().autoPlayCollection -> nextMovie(session, currentId)
                 else -> return@launch
             }
             item = (result as? ServerResult.Success)?.value
@@ -56,9 +65,12 @@ internal class UpNext(
         return item
     }
 
-    /** 这一项放完后不用按键就接着放的；没有，或者设置里关了自动播放时为 null。电影只有打开了合集连播才会找到。 */
+    /**
+     * 这一项放完后不用按键就接着放的；没有，或者设置里关了自动播放时为 null。电影只有打开了合集连播才会找到，
+     * 分段影片的下一段总是接着放。
+     */
     suspend fun awaitAutoPlay(): MediaItem? =
-        await()?.takeIf { it.type == MediaType.MOVIE || settings.settings.first().autoPlayNext }
+        await()?.takeIf { isNextPart || it.type == MediaType.MOVIE || settings.settings.first().autoPlayNext }
 }
 
 /** 提前读好的下一项。[video] 是视频的开头，不能直接播放、内存不够时没有。 */

@@ -172,7 +172,6 @@ internal fun PlayerControls(
     val shownPosition = scrubTarget ?: progress.currentPositionMs
     val item = state.item
     val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
-    val canSwitchEpisode = item.type == MediaType.EPISODE && item.seriesId != null
     val scrim = KoiTheme.colors.playerScrim
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
@@ -232,9 +231,11 @@ internal fun PlayerControls(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (isEpisode) {
+                        val episodeText = if (isEpisode) listOfNotNull(episodeCode(item), item.name).joinToString("·") else null
+                        val subtitle = listOfNotNull(episodeText, filmPartText(item)).joinToString("·")
+                        if (subtitle.isNotEmpty()) {
                             Text(
-                                text = listOfNotNull(episodeCode(item), item.name).joinToString("·"),
+                                text = subtitle,
                                 style = osdStyle(MaterialTheme.typography.titleMedium),
                                 color = osdSecondaryColor(),
                                 maxLines = 1,
@@ -311,7 +312,7 @@ internal fun PlayerControls(
                             )
                         }
                     }
-                    val buttonCount = OSD_FIXED_BUTTONS + (if (canSwitchEpisode) 2 else 0) +
+                    val buttonCount = OSD_FIXED_BUTTONS + (if (item.canGoPrevious) 1 else 0) + (if (item.canGoNext) 1 else 0) +
                         (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
                     val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
                     // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
@@ -334,8 +335,9 @@ internal fun PlayerControls(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP * buttonScale),
                         ) {
-                            if (canSwitchEpisode) {
-                                OsdButton(KoiIcons.SkipPrevious, stringResource(R.string.player_previous_episode), onPreviousEpisode)
+                            if (item.canGoPrevious) {
+                                val label = if ((item.part?.number ?: 1) > 1) R.string.player_previous_part else R.string.player_previous_episode
+                                OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
                             }
                             OsdButton(
                                 icon = KoiIcons.SeekBack,
@@ -357,8 +359,9 @@ internal fun PlayerControls(
                                 onClick = { onSeekBy(true, seekSeconds.forwardMillis) },
                                 number = seekSeconds.forward,
                             )
-                            if (canSwitchEpisode) {
-                                OsdButton(KoiIcons.SkipNext, stringResource(R.string.player_next_episode), onNextEpisode)
+                            if (item.canGoNext) {
+                                val label = if (item.part?.let { it.number < it.count } == true) R.string.player_next_part else R.string.player_next_episode
+                                OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
                             }
                             Spacer(modifier = Modifier.weight(1f))
                             OsdButton(KoiIcons.Subtitles, stringResource(R.string.player_subtitles), { onOpenPanel(SidePanel.Subtitles) })

@@ -169,7 +169,7 @@ internal object SystemMediaInfo {
         return listOfNotNull(number, item.name).joinToString(" · ")
     }
 
-    /** 剧集才有上一集、下一集。 */
+    /** 剧集才有上一集、下一集，分段影片才有上一段、下一段。 */
     @OptIn(UnstableApi::class)
     fun commands(item: MediaItem): Player.Commands = Player.Commands.Builder()
         .addAll(
@@ -183,7 +183,7 @@ internal object SystemMediaInfo {
             Player.COMMAND_GET_TIMELINE,
             Player.COMMAND_GET_METADATA,
         )
-        .addIf(Player.COMMAND_SEEK_TO_NEXT, item.seriesId != null && item.type == MediaType.EPISODE)
-        .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, item.seriesId != null && item.type == MediaType.EPISODE)
+        .addIf(Player.COMMAND_SEEK_TO_NEXT, item.canGoNext)
+        .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, item.canGoPrevious)
         .build()
 }

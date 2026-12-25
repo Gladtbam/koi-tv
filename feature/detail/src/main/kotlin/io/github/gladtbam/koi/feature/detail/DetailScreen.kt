@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -239,10 +240,11 @@ private fun PlayableContent(
                                 .restorableFocus(focusMemory, "play", isDefault = true),
                         ) {
                             Text(
-                                if (resume != null) {
-                                    stringResource(R.string.detail_resume_from, positionText(resume))
-                                } else {
-                                    stringResource(R.string.detail_play)
+                                when {
+                                    resume == null -> stringResource(R.string.detail_play)
+                                    // 位置是第一段的，上次可能看到了后面的某一段，开始播放时才去找
+                                    detail.partCount > 1 -> stringResource(R.string.detail_resume)
+                                    else -> stringResource(R.string.detail_resume_from, positionText(resume))
                                 },
                             )
                         }
@@ -900,7 +902,12 @@ private fun metaLine(detail: ItemDetail): String? {
     }
     return listOfNotNull(
         years,
-        item.runTimeMillis?.takeIf { item.type != MediaType.SERIES }?.let { durationText(it) },
+        // 分段影片这里的时长只是第一段的，写段数
+        if (detail.partCount > 1) {
+            pluralStringResource(R.plurals.detail_parts, detail.partCount, detail.partCount)
+        } else {
+            item.runTimeMillis?.takeIf { item.type != MediaType.SERIES }?.let { durationText(it) }
+        },
         detail.officialRating,
         detail.communityRating?.let { stringResource(R.string.detail_rating, it) },
         detail.criticRating?.let { stringResource(R.string.detail_critic_rating, it.roundToInt()) },

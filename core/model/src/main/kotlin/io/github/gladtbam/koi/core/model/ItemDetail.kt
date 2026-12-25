@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 /** 详情页需要的完整信息。 */
@@ -36,6 +37,10 @@ data class ItemDetail(
     val segments: List<MediaSegment>? = null,
     /** 类型、制作公司和标签，点了列出同类。 */
     val facets: List<TitleFacet> = emptyList(),
+    /** 分成几个文件（CD1、CD2……），见 [FilmParts]；一般是 1。 */
+    val partCount: Int = 1,
+    /** 上次开始播放的时刻，按服务器的时钟；没播放过时为 null。 */
+    val lastPlayed: Instant? = null,
 )
 
 /** 一个章节。[name] 常常只是“Chapter 01”这样的编号。[image] 是服务器截的章节开头画面，没截时为 null。 */

@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.CastMember
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DynamicRange
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -34,6 +35,7 @@ import io.github.gladtbam.koi.server.common.mediaItem
 import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
+import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -116,7 +118,16 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
         studios = studios.orEmpty().map { Studio(it.id.toString(), it.name.orEmpty()) },
         tags = tags.orEmpty(),
     ),
+    partCount = partCount ?: 1,
+    lastPlayed = card.lastPlayed,
 )
+
+private val CardItemDto.lastPlayed: Instant? get() = userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
+
+internal fun CardItemDto.toFilmPart(baseUrl: String): FilmPart {
+    val item = toMediaItem(baseUrl)
+    return FilmPart(item.id, item.runTimeMillis, item.resumePositionMillis, lastPlayed)
+}
 
 internal fun BaseItemPerson.toCastMember(baseUrl: String): CastMember = CastMember(
     personId = id.toString(),
