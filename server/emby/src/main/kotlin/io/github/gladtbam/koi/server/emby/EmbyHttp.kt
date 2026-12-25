@@ -7,7 +7,10 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
+import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.httpStatusError
+import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -94,7 +97,7 @@ internal class EmbyHttp(
     /** 返回内容和服务器的时钟现在几点（Date 头）。 */
     suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> = withContext(Dispatchers.IO) {
         client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null)).await().use { response ->
-            if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
+            if (!response.isSuccessful) throw failure(response, baseUrl, "GET $path", token)
             response.body.string() to response.header("Date")
         }
     }
@@ -146,7 +149,7 @@ internal class EmbyHttp(
     suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
         withContext(Dispatchers.IO) {
             client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->
-                if (!response.isSuccessful) throw EmbyStatusException(response.code, "$path → ${response.code}")
+                if (!response.isSuccessful) throw failure(response, baseUrl, path, token)
                 response.body.bytes()
             }
         }
@@ -160,9 +163,26 @@ internal class EmbyHttp(
         body: String?,
     ): String = withContext(Dispatchers.IO) {
         client.newCall(request(baseUrl, method, path, token, query, body)).await().use { response ->
-            if (!response.isSuccessful) throw EmbyStatusException(response.code, "$method $path → ${response.code}")
+            if (!response.isSuccessful) throw failure(response, baseUrl, "$method $path", token)
             response.body.string()
         }
+    }
+
+    /** 带着令牌的请求回了 401 时，先弄清是不是前面的代理拒绝的，是的话当作 403：401 会让账号退出登录。 */
+    private suspend fun failure(response: Response, baseUrl: String, what: String, token: String?): EmbyStatusException {
+        val refused = token != null && response.code == HTTP_UNAUTHORIZED && refusedBeforeServer(baseUrl)
+        val status = if (refused) HTTP_FORBIDDEN else response.code
+        return EmbyStatusException(status, "$what → $status")
+    }
+
+    /** 不带令牌读服务器的公开信息，看是不是连这个也不让，见 [isRefusedBeforeServer]。连不上时不知道，当作不是。 */
+    suspend fun refusedBeforeServer(baseUrl: String): Boolean = try {
+        getFollowing(baseUrl, PUBLIC_INFO)
+        false
+    } catch (e: EmbyStatusException) {
+        isRefusedBeforeServer(e.status)
+    } catch (_: IOException) {
+        false
     }
 
     private fun request(
@@ -186,6 +206,9 @@ internal class EmbyHttp(
     companion object {
         const val AUTHORIZATION = "X-Emby-Authorization"
         const val TOKEN = "X-Emby-Token"
+
+        /** 谁都能读的服务器信息。 */
+        const val PUBLIC_INFO = "/System/Info/Public"
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
         /** 接口地址；值为 null 的参数不发送。 */

@@ -29,7 +29,9 @@ class EmbyClientSettingsTest {
             val body = exchange.requestBody.readBytes().decodeToString()
             if (exchange.requestMethod == "POST") stored = body
             val bytes = if (exchange.requestMethod == "POST") ByteArray(0) else stored.toByteArray()
-            exchange.sendResponseHeaders(status, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            // 公开信息不用令牌也能读
+            val code = if (exchange.requestURI.path.endsWith("/System/Info/Public")) 200 else status
+            exchange.sendResponseHeaders(code, if (bytes.isEmpty()) -1 else bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
         }
         start()

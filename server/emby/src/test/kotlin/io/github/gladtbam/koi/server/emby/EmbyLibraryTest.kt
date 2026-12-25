@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SeriesStatus
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
@@ -42,6 +43,9 @@ class EmbyLibraryTest {
 
     private val failingPaths = mutableSetOf<String>()
 
+    /** 对各个接口回的状态码；没有的回 200。 */
+    private val statuses = mutableMapOf<String, Int>()
+
     private val service = EmbyLibraryService(
         EmbyHttp(
             OkHttpClient.Builder()
@@ -63,7 +67,7 @@ class EmbyLibraryTest {
                     Response.Builder()
                         .request(chain.request())
                         .protocol(Protocol.HTTP_1_1)
-                        .code(if (url.encodedPath.substringAfterLast('/') in failingPaths) 500 else 200)
+                        .code(if (url.encodedPath.substringAfterLast('/') in failingPaths) 500 else statuses[url.encodedPath.substringAfterLast('/')] ?: 200)
                         .message("OK")
                         .body(body.toResponseBody("application/json".toMediaType()))
                         .build()
@@ -143,6 +147,15 @@ class EmbyLibraryTest {
         val movies = (service.filterOptions(session, "lib", BrowseKind.MOVIES) as ServerResult.Success).value
         assertTrue(movies.supports4k)
         assertTrue(movies.supportsSubtitles)
+    }
+
+    @Test
+    fun `前面的代理回 401 时不当成令牌失效`() = runBlocking {
+        statuses["Genres"] = 401
+        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), service.filterOptions(session, "lib", BrowseKind.MOVIES))
+        // 谁都能读的公开信息也不让，说明不是服务器回的
+        statuses["Public"] = 401
+        assertEquals(ServerResult.Failure(ServerError.UNKNOWN), service.filterOptions(session, "lib", BrowseKind.MOVIES))
     }
 
     @Test

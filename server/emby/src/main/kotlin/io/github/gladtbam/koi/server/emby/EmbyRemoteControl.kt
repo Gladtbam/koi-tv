@@ -121,7 +121,7 @@ internal class EmbyRemoteControl @Inject constructor(
             )
             try {
                 val status = closed.await()
-                if (status == HTTP_UNAUTHORIZED) return@channelFlow
+                if (status == HTTP_UNAUTHORIZED && !http.refusedBeforeServer(session.server.baseUrl)) return@channelFlow
             } finally {
                 declaring?.cancel()
                 keepAlive?.cancel()

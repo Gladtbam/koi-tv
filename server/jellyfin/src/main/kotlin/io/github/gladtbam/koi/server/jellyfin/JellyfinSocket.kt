@@ -141,7 +141,7 @@ internal class JellyfinSocket @Inject constructor(
                 },
             )
             try {
-                if (closed.await() == HTTP_UNAUTHORIZED) return@channelFlow
+                if (closed.await() == HTTP_UNAUTHORIZED && !clients.refusedBeforeServer(session)) return@channelFlow
             } finally {
                 keepAlive?.cancel()
                 socket.cancel()

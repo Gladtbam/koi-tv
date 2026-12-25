@@ -108,7 +108,7 @@ internal class EmbyAuthenticator @Inject constructor(
 
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
         val (finalUrl, body) = try {
-            http.getFollowing(baseUrl, INFO_PATH)
+            http.getFollowing(baseUrl, EmbyHttp.PUBLIC_INFO)
         } catch (e: EmbyStatusException) {
             if (!isRefusedBeforeServer(e.status)) throw e
             return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
@@ -120,7 +120,7 @@ internal class EmbyAuthenticator @Inject constructor(
             return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
         }
         // 从 http:// 转到 https:// 这类：以后直接用转过去的地址，不然密码和令牌每次都先用明文发一遍
-        checkServerInfo(info, redirectedBase(baseUrl, finalUrl, INFO_PATH))
+        checkServerInfo(info, redirectedBase(baseUrl, finalUrl, EmbyHttp.PUBLIC_INFO))
     }
 
     override suspend fun authenticateByName(
@@ -158,7 +158,6 @@ internal class EmbyAuthenticator @Inject constructor(
 
     private companion object {
         const val TAG = "EmbyAuthenticator"
-        const val INFO_PATH = "/System/Info/Public"
         const val DISCOVERY_MESSAGE = "who is EmbyServer?"
         const val DISCOVERY_PORT = 7359
         const val RECEIVE_TIMEOUT_MS = 500
