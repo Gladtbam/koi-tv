@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,6 +99,14 @@ class EmbyMappersTest {
         assertEquals(listOf(MediaAttachment(4, "0R1PFAIO.RQUC3IMT.ttf", "font/ttf")), version.attachments)
         assertTrue(version.attachments.single().isFont)
         assertEquals("https://nas/emby/Items/400/Images/Backdrop/0?tag=b-tag&quality=90", detail.backdrop?.url)
+    }
+
+    @Test
+    fun `只有服务器说能删的才能删`() {
+        fun detail(extra: String) = EmbyJson.decodeFromString<BaseItemDto>("{\"Id\":\"1\",\"Name\":\"片\",\"Type\":\"Movie\"$extra}").toItemDetail(base)
+        assertTrue(detail(",\"CanDelete\":true").canDelete)
+        assertFalse(detail(",\"CanDelete\":false").canDelete)
+        assertFalse(detail("").canDelete)
     }
 
     @Test

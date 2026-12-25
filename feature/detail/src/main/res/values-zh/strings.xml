@@ -74,4 +74,22 @@
     <string name="detail_facets">类型、公司和标签</string>
     <string name="detail_similar">更多类似</string>
     <string name="detail_extras">预告片和花絮</string>
+    <string name="detail_delete">删除</string>
+    <string name="detail_delete_title">从服务器删除“%1$s”？</string>
+    <string name="detail_delete_paths">将从服务器上删除以下文件或文件夹，所有人都无法再观看：</string>
+    <plurals name="detail_delete_more_paths">
+        <item quantity="other">以及另外 %1$d 项</item>
+    </plurals>
+    <string name="detail_delete_episode_body">将从服务器上删除这一集的文件，以及同名的字幕和图片，所有人都无法再观看。</string>
+    <string name="detail_delete_film_body">将从服务器上删除影片的文件，所有人都无法再观看。如果影片单独放在一个文件夹里，整个文件夹都会删除，包括其中的其他版本、字幕和花絮。</string>
+    <string name="detail_delete_continue">继续</string>
+    <string name="detail_delete_cancel">取消</string>
+    <string name="detail_delete_confirm_title">永久删除？</string>
+    <string name="detail_delete_confirm_body">文件删除后无法恢复：“%1$s”。</string>
+    <string name="detail_delete_confirm">永久删除</string>
+    <string name="detail_deleting">正在删除…</string>
+    <string name="detail_deleting_body">正在等待服务器处理完成。</string>
+    <string name="detail_delete_failed">未能删除</string>
+    <string name="detail_delete_failed_body">服务器没有删除成功。可能是服务器对文件没有写入权限，或者还没有处理完。</string>
+    <string name="detail_delete_close">关闭</string>
 </resources>

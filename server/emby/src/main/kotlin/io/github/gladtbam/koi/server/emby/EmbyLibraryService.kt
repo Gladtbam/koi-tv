@@ -548,6 +548,18 @@ internal class EmbyLibraryService @Inject constructor(
             ServerResult.Success(result.items.map { it.toFilmPart(session.server.baseUrl) })
         }
 
+    override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            http.delete(session.server.baseUrl, "/Items/${urlEncode(itemId)}", session.accessToken)
+            ServerResult.Success(Unit)
+        }
+
+    override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val body = http.get(session.server.baseUrl, "/Items/${urlEncode(itemId)}/DeleteInfo", session.accessToken)
+            ServerResult.Success(EmbyJson.decodeFromString<DeleteInfoDto>(body).paths.orEmpty())
+        }
+
     private suspend fun items(session: Session, path: String, query: Map<String, Any?> = emptyMap()): ItemsResultDto =
         EmbyJson.decodeFromString(http.get(session.server.baseUrl, path, session.accessToken, query))
 

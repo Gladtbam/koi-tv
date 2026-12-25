@@ -256,6 +256,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
                     onOpenPerson = { backStack.openPerson(it) },
                     onOpenFacet = { backStack.openFacet(it) },
                     onItemMenu = { openCardMenu(it) },
+                    onDeleted = { backStack.remove(key) },
                 )
             }
             entry<PersonKey> { key ->

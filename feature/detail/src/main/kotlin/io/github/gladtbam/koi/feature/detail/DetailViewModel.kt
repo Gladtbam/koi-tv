@@ -469,7 +469,12 @@ class DetailViewModel @AssistedInject constructor(
                 }
                 // 刷新期间换了季时，新选的那一季正在读，不打断它
                 val selected = (_uiState.value as? DetailUiState.Series)?.selectedSeasonId
-                if (selected != null && selected == current.selectedSeasonId) loadEpisodes(seriesId, selected, quiet = true)
+                when {
+                    selected == null || selected != current.selectedSeasonId -> Unit
+                    // 这一季的最后一集刚从服务器删掉，服务器不再列出这一季
+                    seasons != null && seasons.none { it.id == selected } -> seasons.firstOrNull()?.let { selectSeason(it.id) }
+                    else -> loadEpisodes(seriesId, selected, quiet = true)
+                }
             }
             else -> Unit
         }

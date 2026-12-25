@@ -117,6 +117,7 @@ private val TrackListWidth = 520.dp
  * @param onPlay 开始播放。
  * @param onOpenItem 打开另一个条目的详情，比如剧集里的一集、单集所属的剧集。
  * @param onItemMenu 在单集卡片上按住确认键，打开卡片菜单。
+ * @param onDeleted 从服务器删掉了这一项，关上这一页。
  */
 @Composable
 fun DetailScreen(
@@ -126,6 +127,7 @@ fun DetailScreen(
     onOpenPerson: (String) -> Unit,
     onOpenFacet: (TitleFacet) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
+    onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DetailViewModel = hiltViewModel<DetailViewModel, DetailViewModel.Factory>(
         creationCallback = { factory -> factory.create(itemId) },
@@ -159,6 +161,7 @@ fun DetailScreen(
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTogglePlayed = viewModel::togglePlayed,
                     onMarkPlayedUpTo = viewModel::markPlayedUpTo,
+                    onDeleted = onDeleted,
                     actionFailed = actionFailed,
                     related = related,
                     onPlayExtra = { onPlay(viewModel.extraPlayRequest(it)) },
@@ -210,6 +213,7 @@ private fun PlayableContent(
     onToggleFavorite: () -> Unit,
     onTogglePlayed: () -> Unit,
     onMarkPlayedUpTo: () -> Unit,
+    onDeleted: () -> Unit,
     actionFailed: Boolean,
     related: RelatedItems,
     onPlayExtra: (MediaItem) -> Unit,
@@ -270,6 +274,7 @@ private fun PlayableContent(
                         isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
                     )
                     PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
+                    DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
                 }
             }
             if (version != null) {

@@ -75,4 +75,23 @@
     <string name="detail_facets">Genres, studios &amp; tags</string>
     <string name="detail_similar">More like this</string>
     <string name="detail_extras">Trailers &amp; extras</string>
+    <string name="detail_delete">Delete</string>
+    <string name="detail_delete_title">Delete “%1$s” from the server?</string>
+    <string name="detail_delete_paths">These files or folders will be deleted from the server, and nobody will be able to watch them anymore:</string>
+    <plurals name="detail_delete_more_paths">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="detail_delete_episode_body">The file for this episode, along with subtitles and images of the same name, will be deleted from the server. Nobody will be able to watch it anymore.</string>
+    <string name="detail_delete_film_body">The files will be deleted from the server, and nobody will be able to watch them anymore. If this title has its own folder, the whole folder is deleted, including any other versions, subtitles and extras in it.</string>
+    <string name="detail_delete_continue">Continue</string>
+    <string name="detail_delete_cancel">Cancel</string>
+    <string name="detail_delete_confirm_title">Delete permanently?</string>
+    <string name="detail_delete_confirm_body">“%1$s” can\'t be recovered once its files are deleted.</string>
+    <string name="detail_delete_confirm">Delete permanently</string>
+    <string name="detail_deleting">Deleting…</string>
+    <string name="detail_deleting_body">Waiting for the server to finish.</string>
+    <string name="detail_delete_failed">Not deleted</string>
+    <string name="detail_delete_failed_body">The server didn\'t delete it. The server might not be allowed to write to these files, or it might still be working.</string>
+    <string name="detail_delete_close">Close</string>
 </resources>

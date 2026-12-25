@@ -119,6 +119,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCar
         tags = tags.orEmpty(),
     ),
     partCount = partCount ?: 1,
+    canDelete = canDelete == true,
     lastPlayed = card.lastPlayed,
 )
 

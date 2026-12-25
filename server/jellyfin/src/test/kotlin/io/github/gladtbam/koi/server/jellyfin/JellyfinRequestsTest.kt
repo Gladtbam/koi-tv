@@ -60,6 +60,7 @@ class JellyfinRequestsTest {
         add("similarItems" to { similarItems(session, id(6), 16) })
         add("extras" to { extras(session, id(6)) })
         add("additionalParts" to { additionalParts(session, id(6)) })
+        add("deleteItem" to { deleteItem(session, id(6)) })
     }
 
     @Test

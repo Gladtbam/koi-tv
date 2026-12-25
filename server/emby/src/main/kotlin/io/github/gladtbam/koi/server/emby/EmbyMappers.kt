@@ -128,6 +128,7 @@ internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(
         tags = tagItems.orEmpty().mapNotNull { it.name },
     ),
     partCount = partCount ?: 1,
+    canDelete = canDelete == true,
     lastPlayed = instant(userData?.lastPlayedDate),
 )
 

@@ -370,12 +370,16 @@ class LibraryViewModel @AssistedInject constructor(
             val start = content.startIndex
             val limit = maxOf(content.nextIndex - start, PAGE_SIZE)
             when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
-                is ServerResult.Success -> _uiState.update { state ->
-                    if (state.sort == sort && state.filter == filter && state.content is LibraryContent.Items) {
-                        state.copy(content = result.value.toContent(start))
-                    } else {
-                        state
+                is ServerResult.Success -> {
+                    _uiState.update { state ->
+                        if (state.sort == sort && state.filter == filter && state.content is LibraryContent.Items) {
+                            state.copy(content = result.value.toContent(start))
+                        } else {
+                            state
+                        }
                     }
+                    // 从服务器删掉了一部时，字母跳转的位置也变了
+                    if (result.value.totalCount != content.totalCount) loadNames()
                 }
                 is ServerResult.Failure -> onFailure(session, result.error) {}
             }

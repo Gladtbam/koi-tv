@@ -130,6 +130,7 @@ internal data class BaseItemDto(
     val originalTitle: String? = null,
     /** 分成几个文件的影片有几段；一般没有。 */
     val partCount: Int? = null,
+    val canDelete: Boolean? = null,
     /** 排序用的名称，请求里要带 Fields=SortName 才有。 */
     val sortName: String? = null,
     val type: String? = null,
@@ -349,4 +350,10 @@ internal data class PlaybackProgressDto(
     val playMethod: String? = null,
     val canSeek: Boolean? = null,
     val eventName: String? = null,
+)
+
+/** 删除一个条目时会删掉的文件和文件夹。 */
+@Serializable
+internal data class DeleteInfoDto(
+    val paths: List<String>? = null,
 )

@@ -41,6 +41,8 @@ data class ItemDetail(
     val partCount: Int = 1,
     /** 上次开始播放的时刻，按服务器的时钟；没播放过时为 null。 */
     val lastPlayed: Instant? = null,
+    /** 这个账号可以从服务器删除它，见 [MediaLibraryService.deleteItem]。 */
+    val canDelete: Boolean = false,
 )
 
 /** 一个章节。[name] 常常只是“Chapter 01”这样的编号。[image] 是服务器截的章节开头画面，没截时为 null。 */

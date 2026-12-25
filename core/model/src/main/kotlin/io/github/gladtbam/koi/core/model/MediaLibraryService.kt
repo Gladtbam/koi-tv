@@ -149,4 +149,10 @@ interface MediaLibraryService {
 
     /** 分段影片 [itemId]（[ItemDetail.partCount] 大于 1）第一段以外的几段，按顺序。 */
     suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>>
+
+    /** 从服务器删除 [itemId]，连同它的文件，不能恢复。只有 [ItemDetail.canDelete] 的能删。 */
+    suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit>
+
+    /** 删除 [itemId] 时会删掉的文件和文件夹；这种服务器不提供时（Jellyfin）为空。 */
+    suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>>
 }

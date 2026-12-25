@@ -39,6 +39,7 @@ import io.github.gladtbam.koi.core.ui.NumberDialog
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.digitOf
+import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -103,7 +104,21 @@ internal fun EpisodeRow(
             EpisodeRangeRow(ranges.ranges, selected, focusMemory, onSelect = { jump(it.firstIndex) }, onType = { typing = "" })
         }
         FocusRestoringRow(
-            modifier = Modifier.onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) },
+            modifier = Modifier
+                .onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) }
+                // 焦点所在的那一集刚从服务器删掉，放到顶上来的那一集
+                .refocusWhenGone(
+                    memory = focusMemory,
+                    replacement = { gone ->
+                        val removed = gone == lastFocused.value && episodes.none { focusKey(it) == gone }
+                        if (removed) focusKey(episodes[current.coerceAtMost(episodes.lastIndex)]) else null
+                    },
+                    scrollTo = { key ->
+                        lastFocused.value = key
+                        val index = episodes.indexOfFirst { focusKey(it) == key }
+                        if (rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) rowState.scrollToItem(index)
+                    },
+                ),
             state = rowState,
             lastFocused = lastFocused,
         ) {

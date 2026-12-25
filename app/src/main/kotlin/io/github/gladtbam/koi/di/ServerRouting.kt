@@ -242,6 +242,11 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun additionalParts(session: Session, itemId: String): ServerResult<List<FilmPart>> =
         of(session).additionalParts(session, itemId)
+
+    override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> = of(session).deleteItem(session, itemId)
+
+    override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> =
+        of(session).deletePaths(session, itemId)
 }
 
 @Singleton

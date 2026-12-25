@@ -558,6 +558,15 @@ internal class JellyfinLibraryService @Inject constructor(
             ServerResult.Success(api.cards(session, "/Videos/$itemId/AdditionalParts", emptyMap()).items.map { it.toFilmPart(session.server.baseUrl) })
         }
 
+    override suspend fun deleteItem(session: Session, itemId: String): ServerResult<Unit> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            api.libraryApi.deleteItem(itemId = UUID.fromString(itemId))
+            ServerResult.Success(Unit)
+        }
+
+    // Jellyfin 没有接口能问会删掉哪些文件
+    override suspend fun deletePaths(session: Session, itemId: String): ServerResult<List<String>> = ServerResult.Success(emptyList())
+
     private suspend fun <T> call(
         session: Session,
         notFound: ServerError = ServerError.UNKNOWN,
