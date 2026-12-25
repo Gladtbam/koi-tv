@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.VersionSupport
@@ -47,6 +48,7 @@ import kotlinx.coroutines.runInterruptible
 class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
+    private val serverHeaders: ServerHeaders,
     /** 这台设备 FFmpeg 软解跟不上的视频（见 [SoftwareDecodeKey]），判断能不能直接播放时不再软解它们。 */
     slowSoftwareDecoding: () -> Set<String> = { emptySet() },
 ) : PlaybackDevice {
@@ -389,6 +391,7 @@ class KoiPlayerFactory(
     ) = ServerHttpDataSource.Factory(
         serverUrl = serverUrl,
         credentials = headers,
+        serverHeaders = serverHeaders,
         userAgent = Util.getUserAgent(context, USER_AGENT_NAME),
         connectTimeoutMs = CONNECT_TIMEOUT_MS,
         readTimeoutMs = readTimeoutMs,

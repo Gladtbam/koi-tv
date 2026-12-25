@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.server.common.httpStatusError
+import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import java.time.DateTimeException
 import kotlin.coroutines.cancellation.CancellationException
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -80,6 +81,7 @@ internal fun List<RecommendedServerIssue>.toServerError(): ServerError {
             RecommendedServerIssue.MissingVersion,
             -> ServerError.NOT_A_SERVER
             is RecommendedServerIssue.MissingSystemInfo -> when (val cause = issue.throwable) {
+                is InvalidStatusException -> if (isRefusedBeforeServer(cause.status)) ServerError.NOT_A_SERVER else cause.toServerError()
                 is ApiClientException -> cause.toServerError()
                 else -> ServerError.UNREACHABLE
             }

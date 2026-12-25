@@ -18,6 +18,9 @@
     <string name="login_address_placeholder">例如 192.168.1.10:8096</string>
     <string name="login_connect">連線</string>
     <string name="login_connecting">正在連線…</string>
+    <string name="login_headers">自訂請求標頭</string>
+    <string name="login_headers_count">自訂請求標頭：%1$d</string>
+    <string name="login_headers_intro">伺服器前面的反向代理要求特定請求標頭時新增，例如 Cloudflare Access 的服務權杖。只傳送給手動輸入的位址；位址沒有寫明 http:// 時，只透過 HTTPS 連線。Authorization 僅適用於 Emby。</string>
 
     <!-- 登入 -->
     <string name="login_title">登入 %1$s</string>

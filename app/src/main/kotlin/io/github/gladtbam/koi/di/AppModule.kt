@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.VersionSupportCheck
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.WakeOnLan
 import io.github.gladtbam.koi.core.ui.ApkVariant
@@ -46,13 +47,14 @@ object AppModule {
         @ApplicationContext context: Context,
         deviceTier: DeviceTier,
         playbackSettings: PlaybackSettingsRepository,
+        headers: ServerHeaders,
         @ApplicationScope scope: CoroutineScope,
     ): KoiPlayerFactory {
         // 判断能不能直接播放时同步读，所以先读进内存
         val slowSoftwareDecoding = playbackSettings.settings
             .map { it.slowSoftwareDecoding }
             .stateIn(scope, SharingStarted.Eagerly, emptySet())
-        return KoiPlayerFactory(context, deviceTier) { slowSoftwareDecoding.value }
+        return KoiPlayerFactory(context, deviceTier, headers) { slowSoftwareDecoding.value }
     }
 
     /** 第一次要查询设备的解码器，几十到上百毫秒，放在后台线程。 */
@@ -73,8 +75,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun jellyfin(@ApplicationContext context: Context, tls: ServerTls): Jellyfin =
-        KoiJellyfin.create(context, BuildConfig.VERSION_NAME, tls)
+    fun jellyfin(@ApplicationContext context: Context, tls: ServerTls, headers: ServerHeaders): Jellyfin =
+        KoiJellyfin.create(context, BuildConfig.VERSION_NAME, tls, headers)
 
     @Provides
     @Singleton

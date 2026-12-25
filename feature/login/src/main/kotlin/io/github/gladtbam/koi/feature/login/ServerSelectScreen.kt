@@ -17,8 +17,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -32,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
@@ -51,10 +54,12 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 fun ServerSelectScreen(
     onServerConnected: (ServerInfo) -> Unit,
     onPhoneLogin: (address: String) -> Unit,
+    onEditHeaders: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSelectViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val headerNames by viewModel.headerNames.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.connectedServer) {
         val server = uiState.connectedServer ?: return@LaunchedEffect
@@ -64,9 +69,12 @@ fun ServerSelectScreen(
 
     ServerSelectContent(
         uiState = uiState,
+        headerCount = headerNames.size,
         onConnect = viewModel::connect,
+        onConnectDiscovered = viewModel::connect,
         onDiscoverAgain = viewModel::discover,
-        onPhoneLogin = onPhoneLogin,
+        onPhoneLogin = { address -> onPhoneLogin(viewModel.phoneLoginAddress(address)) },
+        onEditHeaders = onEditHeaders,
         modifier = modifier,
     )
     uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
@@ -75,15 +83,21 @@ fun ServerSelectScreen(
 @Composable
 internal fun ServerSelectContent(
     uiState: ServerSelectUiState,
+    headerCount: Int,
     onConnect: (String) -> Unit,
+    onConnectDiscovered: (DiscoveredServer) -> Unit,
     onDiscoverAgain: () -> Unit,
     onPhoneLogin: (address: String) -> Unit,
+    onEditHeaders: () -> Unit,
     modifier: Modifier = Modifier,
     address: TextFieldState = rememberTextFieldState(),
 ) {
     val addressFocus = remember { FocusRequester() }
     val firstServerFocus = remember { FocusRequester() }
+    val headersFocus = remember { FocusRequester() }
     var addressFocused by remember { mutableStateOf(false) }
+    // 从“自定义请求头”返回时焦点回到它的按钮，其他时候都从地址开始
+    var editingHeaders by rememberSaveable { mutableStateOf(false) }
 
     val submit: () -> Unit = {
         if (address.text.isBlank()) addressFocus.tryRequestFocus() else onConnect(address.text.toString())
@@ -91,7 +105,8 @@ internal fun ServerSelectContent(
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        addressFocus.tryRequestFocus()
+        (if (editingHeaders) headersFocus else addressFocus).tryRequestFocus()
+        editingHeaders = false
     }
     // 发现第一台服务器时，如果用户还没开始输入地址，就把焦点移过去，按确认键即可连接
     val hasDiscovered = uiState.discovered.isNotEmpty()
@@ -130,7 +145,7 @@ internal fun ServerSelectContent(
                     when {
                         uiState.discovered.isNotEmpty() -> DiscoveredServerList(
                             servers = uiState.discovered,
-                            onConnect = onConnect,
+                            onConnect = onConnectDiscovered,
                             firstItemFocus = firstServerFocus,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -150,7 +165,29 @@ internal fun ServerSelectContent(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(text = stringResource(R.string.login_manual_title), style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.login_manual_title),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        // 多数人用不到，不占输入框下面的位置
+                        OutlinedButton(
+                            onClick = {
+                                editingHeaders = true
+                                onEditHeaders()
+                            },
+                            modifier = Modifier.focusRequester(headersFocus),
+                        ) {
+                            Text(
+                                text = if (headerCount == 0) {
+                                    stringResource(R.string.login_headers)
+                                } else {
+                                    stringResource(R.string.login_headers_count, headerCount)
+                                },
+                            )
+                        }
+                    }
                     KoiTextField(
                         state = address,
                         label = stringResource(R.string.login_address_label),
@@ -173,9 +210,7 @@ internal fun ServerSelectContent(
                         }
                         PhoneLoginButton(
                             // 已经输入了地址，或者局域网里找到了服务器时，手机上先填好
-                            onClick = {
-                                onPhoneLogin(address.text.trim().toString().ifEmpty { uiState.discovered.firstOrNull()?.address.orEmpty() })
-                            },
+                            onClick = { onPhoneLogin(address.text.toString()) },
                         )
                     }
                     uiState.error?.let { ErrorText(it) }
@@ -188,14 +223,14 @@ internal fun ServerSelectContent(
 @Composable
 private fun DiscoveredServerList(
     servers: List<DiscoveredServer>,
-    onConnect: (String) -> Unit,
+    onConnect: (DiscoveredServer) -> Unit,
     firstItemFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(servers, key = { _, server -> server.id }) { index, server ->
             ActionListItem(
-                onClick = { onConnect(server.address) },
+                onClick = { onConnect(server) },
                 headlineContent = { Text(text = server.name) },
                 supportingContent = { Text(text = server.address) },
                 modifier = if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier,
@@ -244,9 +279,12 @@ private fun ServerSelectPreview() {
                 ),
                 error = ServerError.UNREACHABLE,
             ),
+            headerCount = 2,
             onConnect = {},
+            onConnectDiscovered = {},
             onDiscoverAgain = {},
             onPhoneLogin = {},
+            onEditHeaders = {},
         )
     }
 }

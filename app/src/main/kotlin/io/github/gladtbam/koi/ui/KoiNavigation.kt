@@ -42,6 +42,7 @@ import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
+import io.github.gladtbam.koi.feature.login.LoginHeadersScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
@@ -59,6 +60,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
+import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerWakeScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
@@ -67,6 +69,7 @@ import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
+import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
@@ -76,6 +79,7 @@ import io.github.gladtbam.koi.navigation.LegalDocumentKey
 import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.LicensesKey
+import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.LoginKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
@@ -108,7 +112,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     /** 登录成功。添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置。 */
     fun leaveLogin(account: String) {
         if (currentRoot == HomeKey(account)) {
-            backStack.removeAll { it is ServerSelectKey || it is LoginKey || it is PhoneLoginKey }
+            backStack.removeAll { it is ServerSelectKey || it is LoginHeadersKey || it is LoginKey || it is PhoneLoginKey }
         }
     }
     // 导航里的媒体库整个应用共用一份，不跟着页面走
@@ -304,8 +308,10 @@ private fun EntryProviderScope<NavKey>.loginEntries(backStack: MutableList<NavKe
         ServerSelectScreen(
             onServerConnected = { server -> backStack.openOnce(LoginKey(server)) },
             onPhoneLogin = { address -> backStack.openOnce(PhoneLoginKey(address)) },
+            onEditHeaders = { backStack.openOnce(LoginHeadersKey) },
         )
     }
+    entry<LoginHeadersKey> { LoginHeadersScreen() }
     entry<LoginKey> { key ->
         LoginScreen(
             server = key.server,
@@ -335,6 +341,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<HomeLayoutKey> { HomeLayoutScreen() }
     entry<ServerAddressesKey> { ServerAddressesScreen() }
     entry<ServerWakeKey> { ServerWakeScreen() }
+    entry<CustomHeadersKey> { CustomHeadersScreen() }
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }
     entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }

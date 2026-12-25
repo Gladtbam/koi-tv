@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ServerAt
 import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
+import io.github.gladtbam.koi.server.common.isRefusedBeforeServer
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -106,7 +107,12 @@ internal class EmbyAuthenticator @Inject constructor(
     }
 
     private suspend fun probe(baseUrl: String): ServerResult<ServerInfo> = callEmby(TAG, notFound = ServerError.NOT_A_SERVER) {
-        val (finalUrl, body) = http.getFollowing(baseUrl, INFO_PATH)
+        val (finalUrl, body) = try {
+            http.getFollowing(baseUrl, INFO_PATH)
+        } catch (e: EmbyStatusException) {
+            if (!isRefusedBeforeServer(e.status)) throw e
+            return@callEmby ServerResult.Failure(ServerError.NOT_A_SERVER)
+        }
         val info = try {
             EmbyJson.decodeFromString<PublicSystemInfoDto>(body)
         } catch (_: IllegalArgumentException) {

@@ -100,7 +100,7 @@ class ServerRedirectsTest {
 
     @Test
     fun `WebSocket 只跟着跳到同一台服务器`() {
-        val socketClient = OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects).build()
+        val socketClient = OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects { _, _ -> emptyList() }).build()
         val other = server()
         val koi = server(mapOf("/socket" to Redirect(301, "/emby/socket"), "/away" to Redirect(302, "$other/socket")))
 

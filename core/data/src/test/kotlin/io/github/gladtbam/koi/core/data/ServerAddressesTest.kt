@@ -6,11 +6,13 @@ import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import java.io.File
+import java.net.URI
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -70,12 +72,15 @@ class ServerAddressesTest {
     private val sent = mutableListOf<String>()
     private val certificates = FakeCertificates()
 
+    private val headers = RequestHeaders()
+
     private fun TestScope.repository() = DataStoreSessionRepository(
         DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
+        headers,
     )
 
     private fun TestScope.addresses(repository: DataStoreSessionRepository) =
-        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {})
+        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {}, headers)
 
     private suspend fun DataStoreSessionRepository.current() = activeSession.first()?.server?.baseUrl
 
@@ -407,6 +412,28 @@ class ServerAddressesTest {
         addresses.setForeground(true)
         runCurrent()
         assertEquals(listOf("00:11:32:AA:BB:CC"), sent)
+    }
+
+    @Test
+    fun `添加新地址时带上这台服务器的自定义请求头，存下后一直带`() = runTest {
+        val key = ServerHeader("X-Key", "secret")
+        val repository = repository().apply {
+            setActive(xiaoming.copy(server = server.copy(baseUrl = WAN)))
+            putHeader("server-1", key)
+        }
+        fun sent(url: String) = URI(url).toURL().let { headers.headersFor(it, it) }
+        val second = "https://second.example.com"
+        var during = emptyList<ServerHeader>()
+        network.onConnect = { during = sent(second) }
+        network.connectResult = ServerResult.Success(server.copy(id = "server-9", baseUrl = second))
+        addresses(repository).add(repository.activeSession.first()!!.server, second)
+        assertEquals(listOf(key), during)
+        // 是另一台服务器，没有加上，以后也不发给它
+        assertEquals(emptyList<ServerHeader>(), sent(second))
+
+        network.connectResult = ServerResult.Success(server.copy(baseUrl = second))
+        addresses(repository).add(repository.activeSession.first()!!.server, second)
+        assertEquals(listOf(key), sent(second))
     }
 
     @Test

@@ -2,35 +2,49 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.HeaderRoute
+import io.github.gladtbam.koi.core.model.HeaderRules
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.serverUrl
+import io.github.gladtbam.koi.core.model.with
+import io.github.gladtbam.koi.core.model.without
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.Serializable
 
 /**
  * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
  *
  * 令牌以明文保存，靠的是应用私有目录和关闭备份（见 app 的清单和数据提取规则）。
- * 账号的 PIN 也在这个文件里，删掉账号时跟着删掉。
+ * 账号的 PIN 和服务器的自定义请求头也在这个文件里，删掉账号时跟着删掉。
+ *
+ * 请求头每次有变化都告诉 [requestHeaders]，发请求的地方从它那里取。
  */
 internal class DataStoreSessionRepository(
     store: DataStore<StoredSessions>,
+    private val requestHeaders: RequestHeaders = RequestHeaders(),
 ) : SessionRepository,
     AccountStore,
-    ServerAddressStore {
+    ServerAddressStore,
+    CustomHeaders {
 
-    private val dataStore = MemoryFallbackDataStore(store)
+    private val dataStore = MemoryFallbackDataStore(store) { requestHeaders.store(it.headerRoutes()) }
 
-    override val activeSession: Flow<Session?> = dataStore.data
+    /** 拿到会话的人马上会用它发请求，所以先把请求头准备好。 */
+    private val contents: Flow<StoredSessions> = dataStore.data.onEach { requestHeaders.load(it.headerRoutes()) }
+
+    override val activeSession: Flow<Session?> = contents
         .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
         .distinctUntilChanged()
 
-    override val sessions: Flow<List<Session>> = dataStore.data
+    override val sessions: Flow<List<Session>> = contents
         .map { it.sessions }
         .distinctUntilChanged()
 
@@ -44,15 +58,30 @@ internal class DataStoreSessionRepository(
                 syncPlay = session.syncPlay ?: previous?.syncPlay,
                 server = session.server.withKnownSettings(stored.sessions),
             )
+            val sessions = stored.sessions.filterNot { it.key == session.key } + saved
             stored.copy(
-                sessions = stored.sessions.filterNot { it.key == session.key } + saved,
+                sessions = sessions,
                 activeKey = session.key,
                 pins = stored.pins - session.key,
+                requestHeaders = stored.requestHeaders.forServers(sessions) + headersAfterLogin(session.server, stored),
             ).withServer(saved.server.id) { server ->
                 // 这次登录用了新的地址时，这台服务器上的其他账号也有
                 if (saved.server.addresses.isEmpty()) server else server.copy(addresses = saved.server.addresses)
             }
         }
+        requestHeaders.clear()
+    }
+
+    /**
+     * 登录 [server] 后该存的请求头：这次填了新的就换掉原来的，没填就沿用这台服务器的。都没有时，如果登录时带着
+     * 这个地址上别的服务器的（重装后换了 ID，或者在同一个代理后面），也照着存，不然登录之后反而连不上。
+     */
+    private fun headersAfterLogin(server: ServerInfo, stored: StoredSessions): Map<String, StoredHeaders> {
+        val headers = requestHeaders.entered(server)
+            ?: stored.requestHeaders[server.id]?.headers
+            ?: requestHeaders.sentTo(server)
+        val allowed = headers.filter { HeaderRules.problem(it, server.type) == null }
+        return if (allowed.isEmpty()) emptyMap() else mapOf(server.id to StoredHeaders(allowed))
     }
 
     override suspend fun update(key: String, transform: (Session) -> Session) {
@@ -68,9 +97,12 @@ internal class DataStoreSessionRepository(
         }
     }
 
-    override suspend fun expire(key: String) = remove(key, next = null)
+    /** 令牌失效后多半会马上重新登录同一台服务器：它的请求头很长，留着不用再填一遍。 */
+    override suspend fun expire(key: String) = remove(key, next = null, keepHeaders = true)
 
-    override suspend fun remove(key: String, next: String?) {
+    override suspend fun remove(key: String, next: String?) = remove(key, next, keepHeaders = false)
+
+    private suspend fun remove(key: String, next: String?, keepHeaders: Boolean) {
         dataStore.updateData { stored ->
             val remaining = stored.sessions.filterNot { it.key == key }
             val activeKey = when {
@@ -78,11 +110,16 @@ internal class DataStoreSessionRepository(
                 remaining.any { it.key == next } -> next
                 else -> null
             }
-            stored.copy(sessions = remaining, activeKey = activeKey, pins = stored.pins - key)
+            stored.copy(
+                sessions = remaining,
+                activeKey = activeKey,
+                pins = stored.pins - key,
+                requestHeaders = if (keepHeaders) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
+            )
         }
     }
 
-    override val accounts: Flow<StoredAccounts> = dataStore.data
+    override val accounts: Flow<StoredAccounts> = contents
         .map { stored ->
             val keys = stored.sessions.map { it.key }
             StoredAccounts(
@@ -134,6 +171,23 @@ internal class DataStoreSessionRepository(
         dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(macAddress = macAddress) } }
     }
 
+    override fun headerNames(serverId: String): Flow<List<String>> = contents
+        .map { stored -> stored.requestHeaders[serverId]?.headers.orEmpty().map { it.name } }
+        .distinctUntilChanged()
+
+    override suspend fun putHeader(serverId: String, header: ServerHeader) = updateHeaders(serverId) { it.with(header) }
+
+    override suspend fun removeHeader(serverId: String, name: String) = updateHeaders(serverId) { it.without(name) }
+
+    private suspend fun updateHeaders(serverId: String, transform: (List<ServerHeader>) -> List<ServerHeader>) {
+        dataStore.updateData { stored ->
+            if (stored.sessions.none { it.server.id == serverId }) return@updateData stored
+            val headers = transform(stored.requestHeaders[serverId]?.headers.orEmpty())
+            val others = stored.requestHeaders - serverId
+            stored.copy(requestHeaders = if (headers.isEmpty()) others else others + (serverId to StoredHeaders(headers)))
+        }
+    }
+
     override suspend fun setAskOnStart(enabled: Boolean) {
         dataStore.updateData { it.copy(askOnStart = enabled) }
     }
@@ -159,7 +213,39 @@ internal data class StoredSessions(
     /** 会话的 key 对应它的 PIN。 */
     val pins: Map<String, StoredPin> = emptyMap(),
     val askOnStart: Boolean = true,
+    /**
+     * 服务器 ID 对应用户给它填的请求头。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
+     */
+    val requestHeaders: Map<String, StoredHeaders> = emptyMap(),
 )
+
+/** [addresses] 只在这台服务器上已经没有账号时才有：令牌失效后还没重新登录，要靠它认出是哪台服务器。 */
+@Serializable
+internal data class StoredHeaders(val headers: List<ServerHeader>, val addresses: List<String> = emptyList())
+
+private fun Map<String, StoredHeaders>.forServers(sessions: List<Session>): Map<String, StoredHeaders> =
+    filterKeys { serverId -> sessions.any { it.server.id == serverId } }
+
+/** 会话 [key] 就要删掉时，把它的服务器的地址和请求头记在一起。 */
+private fun StoredSessions.headersWithAddresses(key: String): Map<String, StoredHeaders> {
+    val server = sessions.firstOrNull { it.key == key }?.server ?: return requestHeaders
+    val headers = requestHeaders[server.id] ?: return requestHeaders
+    return requestHeaders + (server.id to headers.copy(addresses = server.knownAddresses()))
+}
+
+private fun ServerInfo.knownAddresses(): List<String> = (allAddresses + baseUrl).distinct()
+
+/** 保存着的服务器的地址和请求头。没填请求头的也要有，见 [HeaderRoute]。 */
+private fun StoredSessions.headerRoutes(): List<RequestHeaders.Known> {
+    fun route(serverId: String, addresses: List<String>): RequestHeaders.Known {
+        // 存之前检查过，这里再查一次：不合法的值会让网络库抛异常，异常信息里带着原文
+        val headers = requestHeaders[serverId]?.headers.orEmpty().filter { HeaderRules.problem(it, type = null) == null }
+        return RequestHeaders.Known(serverId, HeaderRoute(addresses.mapNotNull { serverUrl(it) }, headers))
+    }
+    val servers = sessions.groupBy({ it.server.id }, { it.server.knownAddresses() })
+    return servers.map { (id, addresses) -> route(id, addresses.flatten().distinct()) } +
+        (requestHeaders - servers.keys).map { (id, headers) -> route(id, headers.addresses) }
+}
 
 private fun StoredSessions.withServer(serverId: String, transform: (ServerInfo) -> ServerInfo): StoredSessions =
     copy(sessions = sessions.map { if (it.server.id == serverId) it.copy(server = transform(it.server)) else it })

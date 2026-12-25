@@ -12,6 +12,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.HttpUtil
 import androidx.media3.datasource.TransferListener
 import io.github.gladtbam.koi.core.model.ServerConnection
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.EOFException
 import java.io.IOException
@@ -23,7 +24,7 @@ import java.util.zip.GZIPInputStream
 
 /**
  * 从服务器读视频、字幕和字体。和 Media3 的 DefaultHttpDataSource 一样用系统的 HttpURLConnection，行为也照着它，
- * 只有一点不同：登录请求头 [credentials] 只发给 [server] 自己。DefaultHttpDataSource 跟随重定向时每跳一次都把
+ * 只有一点不同：登录请求头 [credentials] 和用户填的请求头 [serverHeaders] 只发给 [server] 自己。DefaultHttpDataSource 跟随重定向时每跳一次都把
  * 所有请求头重新带上，服务器前面有把视频转到网盘、CDN 的代理时，令牌就到了别人手里。
  *
  * 只支持 GET，Koi 播放时用不到别的。
@@ -32,6 +33,7 @@ import java.util.zip.GZIPInputStream
 internal class ServerHttpDataSource(
     private val server: URL?,
     private val credentials: Map<String, String>,
+    private val serverHeaders: ServerHeaders,
     private val userAgent: String,
     private val connectTimeoutMs: Int,
     private val readTimeoutMs: Int,
@@ -109,7 +111,7 @@ internal class ServerHttpDataSource(
 
     private fun connect(dataSpec: DataSpec): ServerConnection {
         val url = URL(dataSpec.uri.toString())
-        return openServerConnection(url, credentials, server ?: url) { connection ->
+        return openServerConnection(url, credentials, serverHeaders, server ?: url) { connection ->
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = readTimeoutMs
             extraHeaders.forEach(connection::setRequestProperty)
@@ -250,6 +252,7 @@ internal class ServerHttpDataSource(
     class Factory(
         serverUrl: String?,
         private val credentials: Map<String, String>,
+        private val serverHeaders: ServerHeaders,
         private val userAgent: String,
         private val connectTimeoutMs: Int,
         private val readTimeoutMs: Int,
@@ -260,7 +263,7 @@ internal class ServerHttpDataSource(
         private var extraHeaders: Map<String, String> = emptyMap()
 
         override fun createDataSource(): HttpDataSource =
-            ServerHttpDataSource(server, credentials, userAgent, connectTimeoutMs, readTimeoutMs).also { source ->
+            ServerHttpDataSource(server, credentials, serverHeaders, userAgent, connectTimeoutMs, readTimeoutMs).also { source ->
                 extraHeaders.forEach(source::setRequestProperty)
                 listener?.let(source::addTransferListener)
             }

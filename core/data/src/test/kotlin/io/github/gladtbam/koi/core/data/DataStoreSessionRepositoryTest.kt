@@ -3,10 +3,12 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import java.io.File
+import java.net.URI
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -35,8 +37,11 @@ class DataStoreSessionRepositoryTest {
 
     private fun file() = File(tmp.root, "sessions.json")
 
-    private fun repository(scope: CoroutineScope, file: File = file()) = DataStoreSessionRepository(
+    private val headers = RequestHeaders()
+
+    private fun repository(scope: CoroutineScope, file: File = file(), headers: RequestHeaders = this.headers) = DataStoreSessionRepository(
         DataStoreFactory.create(serializer = StoredSessionsSerializer, scope = scope, produceFile = { file }),
+        headers,
     )
 
     @Test
@@ -185,9 +190,139 @@ class DataStoreSessionRepositoryTest {
             """"type":"JELLYFIN","baseUrl":"http://192.168.1.10:8096"},"userId":"user-1","userName":"小明",""" +
             """"accessToken":"token-1"}],"activeKey":"server-1/user-1"}"""
         file().writeText(old)
-        val read = repository(backgroundScope).activeSession.first()
+        val repository = repository(backgroundScope)
+        val read = repository.activeSession.first()
         assertEquals(session, read)
         assertNull(read?.permissions)
+        assertEquals(emptyList<String>(), repository.headerNames("server-1").first())
+    }
+
+    private val key = ServerHeader("X-Key", "secret-value")
+    private val homeUrl = "http://192.168.1.10:8096"
+
+    private fun RequestHeaders.sent(url: String) = URI(url).toURL().let { headersFor(it, it) }
+
+    /** 在登录页填了 [entered] 再登录。 */
+    private suspend fun DataStoreSessionRepository.signIn(session: Session, vararg entered: ServerHeader) {
+        entered.forEach(headers::put)
+        headers.connectTo(session.server.baseUrl)
+        setActive(session)
+    }
+
+    @Test
+    fun `登录时填的请求头跟着服务器存下，重新打开后照样发`() = runTest {
+        val firstScope = CoroutineScope(coroutineContext + Job())
+        val repository = repository(firstScope)
+        repository.signIn(session, key)
+        assertEquals(listOf("X-Key"), repository.headerNames("server-1").first())
+        assertEquals(listOf(key), headers.sent(homeUrl))
+        // 登录页上填的已经用掉，不会带给下一台服务器
+        assertEquals(emptyList<String>(), headers.names.value)
+        firstScope.coroutineContext[Job]!!.cancelAndJoin()
+
+        val reopened = RequestHeaders()
+        assertEquals(session, repository(backgroundScope, headers = reopened).activeSession.first())
+        assertEquals(listOf(key), reopened.sent("$homeUrl/Items"))
+        assertEquals(emptyList<ServerHeader>(), reopened.sent("http://192.168.1.11:8096/Items"))
+    }
+
+    @Test
+    fun `再次登录同一台服务器时，没填就沿用，填了就换掉`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        repository.signIn(other)
+        assertEquals(listOf(key), headers.sent(homeUrl))
+
+        val renewed = ServerHeader("X-New", "new-value")
+        repository.signIn(session, renewed)
+        assertEquals(listOf(renewed), headers.sent(homeUrl))
+    }
+
+    @Test
+    fun `令牌失效后重新登录不用再填，退出登录时一起删掉`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        repository.expire(session.key)
+        // 登录页要先连上服务器
+        assertEquals(listOf(key), headers.sent(homeUrl))
+        repository.signIn(session)
+        assertEquals(listOf(key), headers.sent(homeUrl))
+
+        repository.remove(session.key)
+        assertEquals(emptyList<ServerHeader>(), headers.sent(homeUrl))
+        assertFalse("secret-value" in file().readText())
+    }
+
+    @Test
+    fun `服务器上还有别的账号时，退出一个不删请求头`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        repository.signIn(other)
+        repository.remove(session.key)
+        assertEquals(listOf(key), headers.sent(homeUrl))
+        repository.remove(other.key)
+        assertEquals(emptyList<ServerHeader>(), headers.sent(homeUrl))
+    }
+
+    @Test
+    fun `登录别的服务器时，删掉已经没有账号的服务器的请求头`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        repository.expire(session.key)
+        repository.signIn(session.copy(server = server.copy(id = "server-2", baseUrl = "http://friend:8096")))
+        assertEquals(emptyList<ServerHeader>(), headers.sent(homeUrl))
+        assertEquals(emptyList<ServerHeader>(), headers.sent("http://friend:8096"))
+        assertFalse("secret-value" in file().readText())
+    }
+
+    @Test
+    fun `在设置里添加、删除，马上生效，只影响这台服务器`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session)
+        repository.signIn(session.copy(server = server.copy(id = "server-2", baseUrl = "http://friend:8096")))
+        repository.putHeader("server-1", key)
+        repository.putHeader("server-1", key.copy(name = "x-key", value = "newer"))
+        assertEquals(listOf("x-key"), repository.headerNames("server-1").first())
+        assertEquals(listOf("newer"), headers.sent(homeUrl).map { it.value })
+        assertEquals(emptyList<ServerHeader>(), headers.sent("http://friend:8096"))
+
+        repository.removeHeader("server-1", "X-KEY")
+        assertEquals(emptyList<ServerHeader>(), headers.sent(homeUrl))
+        // 没有这台服务器时什么也不做
+        repository.putHeader("nobody", key)
+        assertFalse("secret-value" in file().readText())
+    }
+
+    @Test
+    fun `登录后才知道是 Jellyfin，填的 Authorization 不留`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key, ServerHeader("Authorization", "Basic abc"))
+        assertEquals(listOf(key), headers.sent(homeUrl))
+
+        val emby = session.copy(server = server.copy(id = "server-2", type = ServerType.EMBY, baseUrl = "http://emby:8096"))
+        repository.signIn(emby, ServerHeader("Authorization", "Basic abc"))
+        assertEquals(listOf("Authorization"), headers.sent("http://emby:8096").map { it.name })
+    }
+
+    @Test
+    fun `文件被改过时，不合法的请求头不发`() = runTest {
+        val stored = """{"sessions":[{"server":{"id":"server-1","name":"NAS","version":"12.0.0","type":"JELLYFIN",""" +
+            """"baseUrl":"$homeUrl"},"userId":"user-1","userName":"小明","accessToken":"token-1"}],""" +
+            """"activeKey":"server-1/user-1","requestHeaders":{"server-1":{"headers":[{"name":"X-Key","value":"a\r\nHost: b"},""" +
+            """{"name":"Host","value":"evil"},{"name":"X-Ok","value":"ok"}]}}}"""
+        file().writeText(stored)
+        assertEquals("server-1/user-1", repository(backgroundScope).activeSession.first()?.key)
+        assertEquals(listOf(ServerHeader("X-Ok", "ok")), headers.sent(homeUrl))
+    }
+
+    @Test
+    fun `会话和存着的内容的文字描述里都不含请求头的值`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        assertFalse("secret-value" in repository.activeSession.first().toString())
+        val stored = StoredSessionsSerializer.readFrom(file().inputStream())
+        assertFalse("secret-value" in stored.toString())
+        assertEquals(listOf(key), stored.requestHeaders.getValue("server-1").headers)
     }
 
     @Test(expected = CorruptionException::class)

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data.login
 
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerHeader
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -60,6 +61,36 @@ class PhoneLoginServerTest {
         assertTrue(page.contains("value=\"nas\""))
         assertTrue(page.contains("value=\"ming\""))
         assertFalse(page.contains("secret"))
+    }
+
+    @Test
+    fun `自定义请求头一行一个，和登录信息一起交出去`() {
+        answerWith(PhoneLoginResult.Failed(ServerError.UNREACHABLE))
+        val page = submit("address=nas&username=a&password=b&headers=X-Key%3A+k%3D1%0D%0A%0D%0ACookie%3A+c")
+        assertEquals(listOf(ServerHeader("X-Key", "k=1"), ServerHeader("Cookie", "c")), forms.single().headers)
+        assertFalse(page.contains("k=1"))
+        submit("address=nas&username=a&password=b")
+        assertEquals(emptyList<ServerHeader>(), forms.last().headers)
+    }
+
+    @Test
+    fun `自定义请求头填错时说明是第几行，不照抄，也不登录`() {
+        answerWith(PhoneLoginResult.Closed)
+        for (wrong in listOf("Host%3A+topsecret", "topsecret", "X-Key%3A+topsecret%E5%80%BC")) {
+            val page = submit("address=nas&username=ming&password=b&headers=X-A%3A+topsecret%0A$wrong")
+            assertTrue(page.contains("第 2 行的自定义请求头无法使用"))
+            assertTrue(page.contains("value=\"ming\""))
+            assertFalse(page.contains("topsecret"))
+        }
+        assertTrue(forms.isEmpty())
+    }
+
+    @Test
+    fun `已经填过的只写名称`() {
+        val get = "GET / HTTP/1.1\r\nHost: 192.168.1.20:8790\r\nAccept-Language: zh-CN\r\n\r\n"
+        assertFalse(request(get).contains("已填写"))
+        server.headerNames = { listOf("X-Key", "X&Y") }
+        assertTrue(request(get).contains("已填写：X-Key、X&amp;Y。"))
     }
 
     @Test

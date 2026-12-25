@@ -11,6 +11,7 @@ enum class SettingsDestination {
     ADD_ACCOUNT,
     SERVER_ADDRESSES,
     SERVER_WAKE,
+    CUSTOM_HEADERS,
     CONNECTION,
     HOME_LAYOUT,
     SCREENSAVER_PREVIEW,

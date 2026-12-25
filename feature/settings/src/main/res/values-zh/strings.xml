@@ -480,6 +480,8 @@
     <string name="server_wake_saved">已保存，下次打开 Koi 时会唤醒服务器。</string>
     <string name="server_wake_removed">已清除，不再唤醒服务器。</string>
     <string name="server_wake_invalid">MAC 地址不正确，应为 12 位数字和字母 A–F。</string>
+    <string name="settings_headers_detail">服务器前面的反向代理要求特定请求头时使用</string>
+    <string name="settings_headers_intro">“%1$s”前面的反向代理要求特定请求头时添加，例如 Cloudflare Access 的服务令牌。只发送给这台服务器；服务器有 HTTPS 地址时，不会通过 HTTP 发送。保存后不再显示值。</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">连接和测速</string>

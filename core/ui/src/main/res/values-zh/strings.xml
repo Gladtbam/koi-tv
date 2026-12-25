@@ -60,6 +60,23 @@
     <string name="ui_dialogue_boost_high">高</string>
     <string name="ui_choice_paging">按左右键可快速翻页</string>
 
+    <!-- 自定义请求头 -->
+    <string name="ui_headers_title">自定义请求头</string>
+    <string name="ui_headers_name">名称</string>
+    <string name="ui_headers_name_placeholder">例如 CF-Access-Client-Id</string>
+    <string name="ui_headers_value">值</string>
+    <string name="ui_headers_value_hidden">值已隐藏</string>
+    <string name="ui_headers_add">添加</string>
+    <string name="ui_headers_remove">删除</string>
+    <string name="ui_headers_added">已添加“%1$s”。</string>
+    <string name="ui_headers_removed">已删除“%1$s”。</string>
+    <string name="ui_headers_error_incomplete">请填写名称和值。</string>
+    <string name="ui_headers_error_name">名称只能包含英文字母、数字和 -、_ 等符号。</string>
+    <string name="ui_headers_error_reserved">此请求头由 Koi 自动设置，不能添加。</string>
+    <string name="ui_headers_error_authorization">Jellyfin 使用 Authorization 传递登录信息，不能添加。</string>
+    <string name="ui_headers_error_value">值只能包含英文字母、数字和常用符号，不能换行。</string>
+    <string name="ui_headers_error_too_many">已达到上限（%1$d 个），请先删除一个。</string>
+
     <!-- 局域网里给手机和电脑用的网页 -->
     <string name="ui_lan_starting">正在准备…</string>
     <string name="ui_lan_failed">无法打开局域网页面：端口无法使用。请退出此页面后重试。</string>

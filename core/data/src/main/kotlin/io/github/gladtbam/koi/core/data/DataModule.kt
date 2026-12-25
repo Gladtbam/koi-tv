@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerCertificates
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import javax.inject.Singleton
 import javax.net.ssl.HttpsURLConnection
@@ -30,8 +31,8 @@ internal object DataModule {
 
     @Provides
     @Singleton
-    internal fun dataStoreSessionRepository(@ApplicationContext context: Context): DataStoreSessionRepository =
-        DataStoreSessionRepository(context.jsonStore("sessions.json", StoredSessionsSerializer))
+    internal fun dataStoreSessionRepository(@ApplicationContext context: Context, headers: RequestHeaders): DataStoreSessionRepository =
+        DataStoreSessionRepository(context.jsonStore("sessions.json", StoredSessionsSerializer), headers)
 
     @Provides
     internal fun sessionRepository(repository: DataStoreSessionRepository): SessionRepository = repository
@@ -41,6 +42,15 @@ internal object DataModule {
 
     @Provides
     internal fun serverAddressStore(repository: DataStoreSessionRepository): ServerAddressStore = repository
+
+    @Provides
+    internal fun customHeaders(repository: DataStoreSessionRepository): CustomHeaders = repository
+
+    @Provides
+    internal fun serverHeaders(headers: RequestHeaders): ServerHeaders = headers
+
+    @Provides
+    internal fun loginHeaders(headers: RequestHeaders): LoginHeaders = headers
 
     @Provides
     internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses

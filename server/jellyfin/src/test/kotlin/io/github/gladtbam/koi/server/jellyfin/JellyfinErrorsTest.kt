@@ -78,6 +78,16 @@ class JellyfinErrorsTest {
     }
 
     @Test
+    fun `前面的代理不让访问公开信息时，算作不是服务器`() {
+        for (status in listOf(401, 403)) {
+            val refused = listOf(RecommendedServerIssue.MissingSystemInfo(InvalidStatusException(status)))
+            assertEquals(ServerError.NOT_A_SERVER, refused.toServerError())
+        }
+        val broken = listOf(RecommendedServerIssue.MissingSystemInfo(InvalidStatusException(502)))
+        assertEquals(InvalidStatusException(502).toServerError(), broken.toServerError())
+    }
+
+    @Test
     fun `没有任何候选地址时算作连不上`() {
         assertEquals(ServerError.UNREACHABLE, emptyList<RecommendedServerIssue>().toServerError())
     }

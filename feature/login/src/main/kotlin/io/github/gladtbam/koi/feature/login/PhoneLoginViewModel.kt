@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.LoginHeaders
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.login.PhoneLoginForm
@@ -17,6 +18,8 @@ import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.isSameServer
+import io.github.gladtbam.koi.core.model.serverUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +49,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
     private val gate: AccountGate,
+    private val headers: LoginHeaders,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -53,6 +57,10 @@ class PhoneLoginViewModel @AssistedInject constructor(
         /** [address] 是手机表单里先填好的服务器地址，不知道时为空。 */
         fun create(address: String): PhoneLoginViewModel
     }
+
+    /** 填好的请求头是给哪个地址填的；没有填，或者是给别的服务器填的时为空。 */
+    @Volatile
+    private var headersAddress = if (headers.isFor(address)) address else ""
 
     private val lanPage = LanPageController(server, viewModelScope)
     val page: StateFlow<LanPageState> = lanPage.state
@@ -63,6 +71,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
     init {
         server.address = address
         server.signIn = ::signIn
+        server.headerNames = { if (headersAddress.isEmpty()) emptyList() else headers.names.value }
     }
 
     fun start() = lanPage.start()
@@ -86,12 +95,13 @@ class PhoneLoginViewModel @AssistedInject constructor(
         val result = CompletableDeferred<PhoneLoginResult>()
         viewModelScope.launch {
             _uiState.value = PhoneLoginUiState(signingIn = form.username)
-            val outcome = login(form) { result.complete(it) }
+            val address = prepareHeaders(form)
+            val outcome = login(form, address) { result.complete(it) }
             _uiState.update {
                 it.copy(
                     signingIn = null,
                     error = (outcome as? PhoneLoginResult.Failed)?.error,
-                    untrusted = if (outcome == PhoneLoginResult.AskingCertificate) certificates.rejectedAt(form.address) else null,
+                    untrusted = if (outcome == PhoneLoginResult.AskingCertificate) certificates.rejectedAt(address) else null,
                 )
             }
             result.complete(outcome)
@@ -99,11 +109,28 @@ class PhoneLoginViewModel @AssistedInject constructor(
         return result.await()
     }
 
-    private suspend fun login(form: PhoneLoginForm, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult {
-        certificates.forgetRejected(form.address)
-        val server = when (val connected = authenticator.connect(form.address)) {
+    /**
+     * 手机上没填请求头时，沿用在电视上或者上次提交时填的，但只在地址没变时：局域网里谁都能打开这个网页，
+     * 不能让人提交一个别的地址，就把请求头发到那里去。返回实际要连的地址。
+     */
+    private fun prepareHeaders(form: PhoneLoginForm): String {
+        if (form.headers.isNotEmpty()) {
+            headers.replace(form.headers)
+            headersAddress = form.address
+        }
+        val from = serverUrl(headersAddress)
+        val to = serverUrl(form.address)
+        // 顺序不能反：给 https 填的不能发到 http 上去
+        if (from != null && to != null && isSameServer(from, to)) return headers.connectTo(form.address)
+        headers.connectWithout()
+        return form.address
+    }
+
+    private suspend fun login(form: PhoneLoginForm, address: String, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult {
+        certificates.forgetRejected(address)
+        val server = when (val connected = authenticator.connect(address)) {
             is ServerResult.Success -> connected.value
-            is ServerResult.Failure -> return if (certificates.rejectedAt(form.address) != null) {
+            is ServerResult.Failure -> return if (certificates.rejectedAt(address) != null) {
                 PhoneLoginResult.AskingCertificate
             } else {
                 PhoneLoginResult.Failed(connected.error)

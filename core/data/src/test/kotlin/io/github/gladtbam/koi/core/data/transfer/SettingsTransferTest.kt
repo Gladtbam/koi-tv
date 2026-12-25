@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -109,6 +110,7 @@ class SettingsTransferTest {
     private suspend fun Tv.customize() {
         sessions.setActive(xiaoming)
         sessions.setActive(xiaohong)
+        sessions.putHeader("server-id-1", ServerHeader("CF-Access-Client-Secret", "header-value"))
         playback.update {
             PlaybackSettings(
                 autoFrameRate = false,
@@ -192,7 +194,7 @@ class SettingsTransferTest {
     @Test
     fun `文件里没有账号、地址、令牌和片名`() = runTest {
         val text = Tv("old").apply { customize() }.transfer.export().decodeToString()
-        for (secret in listOf("xiaoming", "xiaohong", "server-id-1", "192.168", "家里", "secret", "芙莉莲", "华康少女")) {
+        for (secret in listOf("xiaoming", "xiaohong", "server-id-1", "192.168", "家里", "secret", "CF-Access", "header-value", "芙莉莲", "华康少女")) {
             assertFalse(secret, secret in text)
         }
     }

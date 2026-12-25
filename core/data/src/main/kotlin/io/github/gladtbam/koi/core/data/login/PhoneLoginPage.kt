@@ -4,10 +4,19 @@ import io.github.gladtbam.koi.core.data.lan.LanPage
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
 import io.github.gladtbam.koi.core.model.ServerError
 
-/** 手机浏览器里看到的登录表单。没登录成功时地址和用户名留在表单里，密码要重新输入。 */
+/**
+ * 手机浏览器里看到的登录表单。没登录成功时地址和用户名留在表单里，密码要重新输入；自定义请求头的值也不放回网页里，
+ * 但电视记着，`headerNames` 是记着的那些的名称。
+ */
 internal object PhoneLoginPage {
 
-    fun form(lang: PageLanguage, address: String, username: String = "", message: String? = null): String = LanPage.html(
+    fun form(
+        lang: PageLanguage,
+        address: String,
+        headerNames: List<String>,
+        username: String = "",
+        message: String? = null,
+    ): String = LanPage.html(
         lang,
         title(lang),
         """
@@ -28,6 +37,7 @@ internal object PhoneLoginPage {
               autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
           <label>${lang.pick("Password", "密码", "密碼")}
             <input type="password" name="password"></label>
+          ${headerFields(lang, headerNames)}
           <button type="submit">${lang.pick("Sign in", "登录", "登入")}</button>
         </form>
         <p><small>${
@@ -40,11 +50,57 @@ internal object PhoneLoginPage {
         """,
     )
 
-    fun incomplete(lang: PageLanguage, address: String, username: String): String = form(
+    /** 大多数人用不到，平时收起来。 */
+    private fun headerFields(lang: PageLanguage, names: List<String>): String = """
+          <details${if (names.isEmpty()) "" else " open"}>
+            <summary>${lang.pick("Custom request headers (optional)", "自定义请求头（可选）", "自訂請求標頭（選填）")}</summary>
+            <p><small>${
+        lang.pick(
+            "For a reverse proxy that requires certain headers, such as a Cloudflare Access service token. Enter one per line, " +
+                "as \"Name: value\". They're saved on the TV with the sign-in and sent only to this server, " +
+                "over HTTPS unless the address starts with http://.",
+            "服务器前面的反向代理要求特定请求头时填写，例如 Cloudflare Access 的服务令牌。每行一个，格式为“名称: 值”。" +
+                "请求头会和登录信息一起保存在电视上，只发送给这台服务器；地址没有写明 http:// 时，只通过 HTTPS 连接。",
+            "伺服器前面的反向代理要求特定請求標頭時填寫，例如 Cloudflare Access 的服務權杖。每行一個，格式為「名稱: 值」。" +
+                "請求標頭會和登入資訊一起儲存在電視上，只傳送給這台伺服器；位址沒有寫明 http:// 時，只透過 HTTPS 連線。",
+        )
+    }</small></p>
+            ${enteredHeaders(lang, names)}
+            <textarea name="headers" rows="4" placeholder="CF-Access-Client-Id: …"
+              aria-label="${lang.pick("Custom request headers", "自定义请求头", "自訂請求標頭")}"
+              autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
+          </details>"""
+
+    private fun enteredHeaders(lang: PageLanguage, names: List<String>): String {
+        if (names.isEmpty()) return ""
+        val list = names.joinToString(lang.pick(", ", "、", "、"))
+        val text = lang.pick(
+            "Already entered: $list. If the server address is the same, leave this empty to keep them.",
+            "已填写：$list。服务器地址不变时，留空则继续使用。",
+            "已填寫：$list。伺服器位址不變時，留空則繼續使用。",
+        )
+        return "<p><small>${LanPage.escape(text)}</small></p>"
+    }
+
+    fun incomplete(lang: PageLanguage, address: String, headerNames: List<String>, username: String): String = form(
         lang,
         address,
+        headerNames,
         username,
         lang.pick("Enter the server address and username.", "请填写服务器地址和用户名。", "請填寫伺服器位址和使用者名稱。"),
+    )
+
+    /** 第 [line] 行的请求头不能用。不照抄那一行：里面可能有值。 */
+    fun wrongHeader(lang: PageLanguage, address: String, headerNames: List<String>, username: String, line: Int): String = form(
+        lang,
+        address,
+        headerNames,
+        username,
+        lang.pick(
+            "Custom header $line can't be used. Enter each one as \"Name: value\". Koi sets headers such as Host and Range itself.",
+            "第 $line 行的自定义请求头无法使用。请按“名称: 值”的格式填写；Host、Range 等由 Koi 自动设置，不能填写。",
+            "第 $line 行的自訂請求標頭無法使用。請按「名稱: 值」的格式填寫；Host、Range 等由 Koi 自動設定，不能填寫。",
+        ),
     )
 
     fun badRequest(lang: PageLanguage): String = LanPage.message(
@@ -59,7 +115,13 @@ internal object PhoneLoginPage {
         lang.pick("The TV is already signing in. Check the TV.", "电视正在登录，请查看电视。", "電視正在登入，請查看電視。"),
     )
 
-    fun result(lang: PageLanguage, address: String, username: String, result: PhoneLoginResult): String = when (result) {
+    fun result(
+        lang: PageLanguage,
+        address: String,
+        headerNames: List<String>,
+        username: String,
+        result: PhoneLoginResult,
+    ): String = when (result) {
         is PhoneLoginResult.SignedIn -> LanPage.html(
             lang,
             title(lang),
@@ -71,10 +133,11 @@ internal object PhoneLoginPage {
                 ),
             ) + "</p>",
         )
-        is PhoneLoginResult.Failed -> form(lang, address, username, describe(lang, result.error))
+        is PhoneLoginResult.Failed -> form(lang, address, headerNames, username, describe(lang, result.error))
         PhoneLoginResult.AskingCertificate -> form(
             lang,
             address,
+            headerNames,
             username,
             lang.pick(
                 "The server's HTTPS certificate can't be verified. Choose on the TV whether to trust it, then submit again.",

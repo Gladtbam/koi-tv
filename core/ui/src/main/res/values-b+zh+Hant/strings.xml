@@ -60,6 +60,23 @@
     <string name="ui_dialogue_boost_high">高</string>
     <string name="ui_choice_paging">按左右鍵可快速翻頁</string>
 
+    <!-- 自訂請求標頭 -->
+    <string name="ui_headers_title">自訂請求標頭</string>
+    <string name="ui_headers_name">名稱</string>
+    <string name="ui_headers_name_placeholder">例如 CF-Access-Client-Id</string>
+    <string name="ui_headers_value">值</string>
+    <string name="ui_headers_value_hidden">值已隱藏</string>
+    <string name="ui_headers_add">新增</string>
+    <string name="ui_headers_remove">刪除</string>
+    <string name="ui_headers_added">已新增「%1$s」。</string>
+    <string name="ui_headers_removed">已刪除「%1$s」。</string>
+    <string name="ui_headers_error_incomplete">請填寫名稱和值。</string>
+    <string name="ui_headers_error_name">名稱只能包含英文字母、數字和 -、_ 等符號。</string>
+    <string name="ui_headers_error_reserved">此請求標頭由 Koi 自動設定，不能新增。</string>
+    <string name="ui_headers_error_authorization">Jellyfin 使用 Authorization 傳遞登入資訊，不能新增。</string>
+    <string name="ui_headers_error_value">值只能包含英文字母、數字和常用符號，不能換行。</string>
+    <string name="ui_headers_error_too_many">已達到上限（%1$d 個），請先刪除一個。</string>
+
     <!-- 區域網路裡給手機和電腦用的網頁 -->
     <string name="ui_lan_starting">正在準備…</string>
     <string name="ui_lan_failed">無法開啟區域網路頁面：連接埠無法使用。請離開此頁面後重試。</string>

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.LoginHeaders
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
@@ -35,6 +36,7 @@ data class ServerSelectUiState(
 class ServerSelectViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
+    private val headers: LoginHeaders,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ServerSelectUiState())
@@ -42,7 +44,10 @@ class ServerSelectViewModel @Inject constructor(
 
     private var discoveryJob: Job? = null
     private var connectJob: Job? = null
-    private var lastAddress = ""
+    private var retry: () -> Unit = {}
+
+    /** 给手动输入的地址填的请求头的名称。 */
+    val headerNames: StateFlow<List<String>> = headers.names
 
     init {
         discover()
@@ -68,19 +73,43 @@ class ServerSelectViewModel @Inject constructor(
         }
     }
 
+    /** 连接手动输入的 [address]，带上填的请求头。 */
     fun connect(address: String) {
         val trimmed = address.trim()
         if (trimmed.isEmpty() || connectJob?.isActive == true) return
-        lastAddress = trimmed
+        retry = { connect(trimmed) }
+        connectTo(headers.connectTo(trimmed))
+    }
+
+    /**
+     * 改用手机登录，返回手机表单里先填好的地址：手动输入的 [address]，填的请求头也给它用；没有输入时是局域网里找到的
+     * 第一台，同 [connect]，请求头不发给它；都没有时为空。
+     */
+    fun phoneLoginAddress(address: String): String {
+        val trimmed = address.trim()
+        if (trimmed.isNotEmpty()) return headers.connectTo(trimmed)
+        headers.connectWithout()
+        return _uiState.value.discovered.firstOrNull()?.address.orEmpty()
+    }
+
+    /** 连接在局域网里发现的服务器。请求头是给手动输入的地址填的，不发给它。 */
+    fun connect(server: DiscoveredServer) {
+        if (connectJob?.isActive == true) return
+        retry = { connect(server) }
+        headers.connectWithout()
+        connectTo(server.address)
+    }
+
+    private fun connectTo(address: String) {
         connectJob = viewModelScope.launch {
             _uiState.update { it.copy(connecting = true, error = null, untrusted = null) }
-            certificates.forgetRejected(trimmed)
-            when (val result = authenticator.connect(trimmed)) {
+            certificates.forgetRejected(address)
+            when (val result = authenticator.connect(address)) {
                 is ServerResult.Success ->
                     _uiState.update { it.copy(connecting = false, connectedServer = result.value) }
                 is ServerResult.Failure ->
                     _uiState.update {
-                        it.copy(connecting = false, error = result.error, untrusted = certificates.rejectedAt(trimmed))
+                        it.copy(connecting = false, error = result.error, untrusted = certificates.rejectedAt(address))
                     }
             }
         }
@@ -89,7 +118,7 @@ class ServerSelectViewModel @Inject constructor(
     /** 信任正在问的证书，再连一次。 */
     fun trustCertificate() {
         certificates.trust(_uiState.value.untrusted ?: return)
-        connect(lastAddress)
+        retry()
     }
 
     fun rejectCertificate() {
@@ -99,4 +128,7 @@ class ServerSelectViewModel @Inject constructor(
     fun onConnectedHandled() {
         _uiState.update { it.copy(connectedServer = null) }
     }
+
+    /** 其他登录页都从这一页打开，它关掉就是离开了登录流程。 */
+    override fun onCleared() = headers.clear()
 }

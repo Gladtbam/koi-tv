@@ -5,7 +5,9 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.lan.LanServer
 import io.github.gladtbam.koi.core.data.lan.PageLanguage
+import io.github.gladtbam.koi.core.model.HeaderRules
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerHeader
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -13,8 +15,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 
-/** 手机上填的登录信息。不用 data class：自动生成的 toString 会带上密码。 */
-class PhoneLoginForm(val address: String, val username: String, val password: String)
+/** 手机上填的登录信息。不用 data class：自动生成的 toString 会带上密码。[headers] 是自定义请求头，多数时候没有。 */
+class PhoneLoginForm(
+    val address: String,
+    val username: String,
+    val password: String,
+    val headers: List<ServerHeader> = emptyList(),
+)
 
 sealed interface PhoneLoginResult {
     data class SignedIn(val username: String, val serverName: String) : PhoneLoginResult
@@ -30,7 +37,7 @@ sealed interface PhoneLoginResult {
 
 /**
  * 在局域网里开一个登录表单，在手机上输入服务器地址、用户名和密码，由电视登录，不用拿遥控器打字。
- * “用手机登录”页显示时启动，离开时停止。密码只交给 [signIn]，不保存，也不写进日志和网页。
+ * “用手机登录”页显示时启动，离开时停止。密码和自定义请求头的值只交给 [signIn]，不写进日志和网页。
  */
 class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
 
@@ -45,11 +52,15 @@ class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
     @Volatile
     var signIn: (suspend (PhoneLoginForm) -> PhoneLoginResult)? = null
 
+    /** 已经填好的自定义请求头的名称，网页上说明不用再填。由电视上的页面提供。 */
+    @Volatile
+    var headerNames: () -> List<String> = { emptyList() }
+
     private val busy = AtomicBoolean(false)
 
     override fun answer(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream): Boolean {
         when {
-            request.path == "/" && request.method == "GET" -> respondHtml(output, 200, PhoneLoginPage.form(lang, address))
+            request.path == "/" && request.method == "GET" -> respondHtml(output, 200, PhoneLoginPage.form(lang, address, headerNames()))
             request.path == "/login" && request.method == "POST" -> login(request, lang, input, output)
             else -> return false
         }
@@ -58,13 +69,18 @@ class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
 
     private fun login(request: Request, lang: PageLanguage, input: InputStream, output: OutputStream) {
         val fields = receiveForm(request, input) ?: return respondHtml(output, 400, PhoneLoginPage.badRequest(lang))
+        val headers = HeaderRules.parse(fields["headers"].orEmpty())
         val form = PhoneLoginForm(
             address = fields["address"].orEmpty().trim(),
             username = fields["username"].orEmpty().trim(),
             password = fields["password"].orEmpty(),
+            headers = headers.headers,
         )
         if (form.address.isEmpty() || form.username.isEmpty()) {
-            return respondHtml(output, 200, PhoneLoginPage.incomplete(lang, form.address, form.username))
+            return respondHtml(output, 200, PhoneLoginPage.incomplete(lang, form.address, headerNames(), form.username))
+        }
+        if (headers.problem != null) {
+            return respondHtml(output, 200, PhoneLoginPage.wrongHeader(lang, form.address, headerNames(), form.username, headers.line))
         }
         // 一次只登录一个，连点两下提交时第二次不再登录
         if (!busy.compareAndSet(false, true)) return respondHtml(output, 200, PhoneLoginPage.busy(lang))
@@ -77,7 +93,7 @@ class PhoneLoginServer(tempDir: File) : LanServer("Koi:PhoneLogin", tempDir) {
         } finally {
             busy.set(false)
         }
-        respondHtml(output, 200, PhoneLoginPage.result(lang, form.address, form.username, result))
+        respondHtml(output, 200, PhoneLoginPage.result(lang, form.address, headerNames(), form.username, result))
     }
 
     private companion object {

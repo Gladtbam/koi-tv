@@ -18,7 +18,11 @@ import kotlinx.coroutines.withContext
  *
  * 要告诉用户没存上的（登录）用 [updateOrThrow]。
  */
-internal class MemoryFallbackDataStore<T>(private val store: DataStore<T>) : DataStore<T> {
+internal class MemoryFallbackDataStore<T>(
+    private val store: DataStore<T>,
+    /** 每次改动后按先后调用，参数是最新的内容。不能慢，也不能再改这份内容。 */
+    private val onUpdated: (T) -> Unit = {},
+) : DataStore<T> {
 
     private class Kept<T>(val value: T)
 
@@ -45,6 +49,7 @@ internal class MemoryFallbackDataStore<T>(private val store: DataStore<T>) : Dat
                 }
             }
             if (current != null) kept.value = Kept(saved)
+            onUpdated(saved)
             saved
         } catch (e: IOException) {
             // 没算出新内容的是读文件出错
@@ -52,6 +57,7 @@ internal class MemoryFallbackDataStore<T>(private val store: DataStore<T>) : Dat
             if (!keepUnsaved) throw e
             Log.w(TAG, "Not saved, kept in memory", e)
             kept.value = unsaved
+            onUpdated(unsaved.value)
             unsaved.value
         }
     }

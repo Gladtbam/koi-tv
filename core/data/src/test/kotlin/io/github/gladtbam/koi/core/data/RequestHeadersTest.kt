@@ -1,0 +1,104 @@
+package io.github.gladtbam.koi.core.data
+
+import io.github.gladtbam.koi.core.model.HeaderRoute
+import io.github.gladtbam.koi.core.model.ServerHeader
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerType
+import java.io.IOException
+import java.net.URI
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RequestHeadersTest {
+
+    private val key = ServerHeader("X-Key", "secret")
+    private val headers = RequestHeaders()
+
+    private fun sent(url: String) = URI(url).toURL().let { headers.headersFor(it, it) }
+
+    private fun server(address: String) = ServerInfo("server-1", "NAS", "1", ServerType.JELLYFIN, address)
+
+    private fun known(address: String, vararg values: ServerHeader) =
+        RequestHeaders.Known("server-1", HeaderRoute(listOf(URI(address).toURL()), values.toList()))
+
+    @Test
+    fun `填了以后只发给正在连接的地址，离开登录页就不再发`() {
+        headers.put(key)
+        assertEquals(emptyList<ServerHeader>(), sent("https://nas.example.com"))
+
+        headers.connectTo("https://nas.example.com")
+        assertEquals(listOf(key), sent("https://nas.example.com/System/Info/Public"))
+        assertEquals(emptyList<ServerHeader>(), sent("https://other.example.com"))
+        assertTrue(headers.isFor("nas.example.com"))
+        assertFalse(headers.isFor("other.example.com"))
+        // 改连别的，前一个就不再发
+        headers.connectTo("https://other.example.com")
+        assertEquals(emptyList<ServerHeader>(), sent("https://nas.example.com"))
+
+        headers.clear()
+        assertEquals(emptyList<ServerHeader>(), sent("https://other.example.com"))
+        assertEquals(emptyList<String>(), headers.names.value)
+    }
+
+    @Test
+    fun `没写协议时填了请求头就只用 https，没填时照原样`() {
+        assertEquals("nas:8096", headers.connectTo("nas:8096"))
+        headers.put(key)
+        assertEquals("https://nas:8096", headers.connectTo("nas:8096"))
+        assertEquals(emptyList<ServerHeader>(), sent("http://nas:8096"))
+        assertEquals("http://nas:8096", headers.connectTo("http://nas:8096"))
+        assertEquals(listOf(key), sent("http://nas:8096"))
+    }
+
+    @Test
+    fun `局域网里发现的服务器不带填的请求头，登录后也不存`() {
+        headers.put(key)
+        headers.connectTo("https://nas.example.com")
+        headers.connectWithout()
+        assertEquals(emptyList<ServerHeader>(), sent("https://nas.example.com"))
+        assertNull(headers.entered(server("https://nas.example.com")))
+        assertFalse(headers.isFor("https://nas.example.com"))
+        // 填的还在，回去手动输入地址时不用重填
+        assertEquals(listOf("X-Key"), headers.names.value)
+    }
+
+    @Test
+    fun `登录到了别的地址时不算是给它填的`() {
+        headers.put(key)
+        headers.connectTo("https://nas.example.com")
+        assertEquals(listOf(key), headers.entered(server("https://nas.example.com/emby")))
+        assertNull(headers.entered(server("https://elsewhere.example.com")))
+    }
+
+    @Test
+    fun `给服务器加地址时，只在试的时候发给新地址`() = runTest {
+        headers.store(listOf(known("https://nas.example.com", key)))
+        val during = headers.tryAddress("server-1", "https://new.example.com") { sent("https://new.example.com") }
+        assertEquals(listOf(key), during)
+        assertEquals(emptyList<ServerHeader>(), sent("https://new.example.com"))
+
+        runCatching { headers.tryAddress("server-1", "https://new.example.com") { throw IOException() } }
+        assertEquals(emptyList<ServerHeader>(), sent("https://new.example.com"))
+    }
+
+    @Test
+    fun `有 https 地址的服务器，试 http 的新地址时不带`() = runTest {
+        headers.store(listOf(known("https://nas.example.com", key)))
+        for (address in listOf("http://192.168.1.10:8096", "192.168.1.10:8096")) {
+            assertEquals(emptyList<ServerHeader>(), headers.tryAddress("server-1", address) { sent("http://192.168.1.10:8096") })
+        }
+        // 别的服务器、没填请求头的服务器
+        assertEquals(emptyList<ServerHeader>(), headers.tryAddress("server-2", "https://new.example.com") { sent("https://new.example.com") })
+    }
+
+    @Test
+    fun `刚写进文件的比从文件里读到的新`() {
+        headers.store(listOf(known("https://nas.example.com", key)))
+        headers.load(listOf(known("https://nas.example.com")))
+        assertEquals(listOf(key), sent("https://nas.example.com"))
+    }
+}

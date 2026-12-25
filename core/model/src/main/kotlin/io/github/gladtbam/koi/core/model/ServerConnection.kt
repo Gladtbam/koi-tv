@@ -26,7 +26,7 @@ class ServerConnection(val connection: HttpURLConnection, val onServer: Boolean)
 /**
  * 用 GET 请求服务器上的 [url]，收到响应头后返回。自己跟随重定向，http 和 https 之间也跟：
  * [credentials] 是登录请求头，只发给 [server] 这台服务器自己，见 [isSameServer]；系统的 HttpURLConnection
- * 跟随重定向时只会去掉 Authorization，Emby 的令牌请求头照样带过去。
+ * 跟随重定向时只会去掉 Authorization，Emby 的令牌请求头照样带过去。[headers] 给出用户给服务器填的请求头，每跳一次重新问。
  *
  * [url] 本身也可能不在服务器上：HLS 的播放列表被转到别的主机后，里面的分段地址就是那台主机的。
  * 每次连接前调 [setUp] 设超时和其他请求头。
@@ -34,6 +34,7 @@ class ServerConnection(val connection: HttpURLConnection, val onServer: Boolean)
 fun openServerConnection(
     url: URL,
     credentials: Map<String, String>,
+    headers: ServerHeaders,
     server: URL = url,
     setUp: (HttpURLConnection) -> Unit,
 ): ServerConnection {
@@ -44,6 +45,10 @@ fun openServerConnection(
         connection.instanceFollowRedirects = false
         val onServer = isSameServer(server, current)
         if (onServer) credentials.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        for (header in headers.headersFor(server, current)) {
+            // Koi 自己的登录请求头优先
+            if (credentials.keys.none { it.equals(header.name, ignoreCase = true) }) connection.setRequestProperty(header.name, header.value)
+        }
         try {
             if (connection.responseCode !in REDIRECT_CODES) return ServerConnection(connection, onServer)
             // 异常信息里不写地址：可能进日志和错误报告

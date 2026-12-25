@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -129,6 +130,14 @@ internal fun AccountSettingsPage(
                     ),
                     onClick = { onOpen(SettingsDestination.SERVER_WAKE) },
                     modifier = Modifier.settingRow(focusMemory, "serverWake"),
+                )
+            }
+            item {
+                LinkSettingRow(
+                    title = stringResource(UiR.string.ui_headers_title),
+                    detail = stringResource(R.string.settings_headers_detail),
+                    onClick = { onOpen(SettingsDestination.CUSTOM_HEADERS) },
+                    modifier = Modifier.settingRow(focusMemory, "customHeaders"),
                 )
             }
             item {

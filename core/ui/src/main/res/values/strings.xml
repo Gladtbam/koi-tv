@@ -61,6 +61,23 @@
     <string name="ui_dialogue_boost_high">High</string>
     <string name="ui_choice_paging">Press left or right to skip ahead</string>
 
+    <!-- Custom request headers -->
+    <string name="ui_headers_title">Custom request headers</string>
+    <string name="ui_headers_name">Name</string>
+    <string name="ui_headers_name_placeholder">For example, CF-Access-Client-Id</string>
+    <string name="ui_headers_value">Value</string>
+    <string name="ui_headers_value_hidden">Value hidden</string>
+    <string name="ui_headers_add">Add</string>
+    <string name="ui_headers_remove">Remove</string>
+    <string name="ui_headers_added">Added \"%1$s\".</string>
+    <string name="ui_headers_removed">Removed \"%1$s\".</string>
+    <string name="ui_headers_error_incomplete">Enter both a name and a value.</string>
+    <string name="ui_headers_error_name">A name can only contain letters A–Z, digits and symbols such as - and _.</string>
+    <string name="ui_headers_error_reserved">Koi sets this header itself, so it can\'t be added.</string>
+    <string name="ui_headers_error_authorization">Jellyfin uses Authorization for signing in, so it can\'t be added.</string>
+    <string name="ui_headers_error_value">A value can only contain letters A–Z, digits and common symbols, in one line.</string>
+    <string name="ui_headers_error_too_many">Limit reached (%1$d). Remove one first.</string>
+
     <!-- Pages for phones and computers on the local network -->
     <string name="ui_lan_starting">Getting ready…</string>
     <string name="ui_lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>

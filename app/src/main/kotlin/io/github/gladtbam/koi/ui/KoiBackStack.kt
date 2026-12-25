@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.navigation.ConnectionKey
+import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
@@ -95,6 +96,7 @@ internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
     SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
     SettingsDestination.SERVER_WAKE -> ServerWakeKey
+    SettingsDestination.CUSTOM_HEADERS -> CustomHeadersKey
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER_PREVIEW -> null

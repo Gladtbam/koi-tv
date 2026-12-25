@@ -18,6 +18,9 @@
     <string name="login_address_placeholder">192.168.1.10:8096</string>
     <string name="login_connect">Connect</string>
     <string name="login_connecting">Connecting…</string>
+    <string name="login_headers">Custom headers</string>
+    <string name="login_headers_count">Custom headers: %1$d</string>
+    <string name="login_headers_intro">Add these if the reverse proxy in front of the server requires certain request headers, such as a Cloudflare Access service token. Koi sends them only to the address you enter by hand, over HTTPS unless you type http://. Authorization only works with Emby.</string>
 
     <!-- Sign in -->
     <string name="login_title">Sign in to %1$s</string>

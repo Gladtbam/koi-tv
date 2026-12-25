@@ -11,8 +11,10 @@ import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.size.pxOrElse
 import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.player.engine.DeviceTier
+import io.github.gladtbam.koi.server.common.forServer
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
@@ -25,17 +27,12 @@ private const val FALLBACK_WIDTH_PX = 480
 /** 全应用共用的图片加载器，缓存大小和画质按设备档位调整。 */
 internal object KoiImageLoader {
 
-    fun create(context: Context, tier: DeviceTier, tls: ServerTls): ImageLoader = ImageLoader.Builder(context)
+    fun create(context: Context, tier: DeviceTier, tls: ServerTls, headers: ServerHeaders): ImageLoader = ImageLoader.Builder(context)
         .components {
             add(ItemImageMapper())
             add(
                 OkHttpNetworkFetcherFactory(
-                    callFactory = {
-                        OkHttpClient.Builder()
-                            .sslSocketFactory(tls.socketFactory, tls.trustManager)
-                            .hostnameVerifier(tls.hostnameVerifier)
-                            .build()
-                    },
+                    callFactory = { OkHttpClient.Builder().forServer(tls, headers).build() },
                 ),
             )
         }

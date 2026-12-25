@@ -5,9 +5,11 @@ import io.github.gladtbam.koi.core.data.login.PhoneLoginForm
 import io.github.gladtbam.koi.core.data.login.PhoneLoginResult
 import io.github.gladtbam.koi.core.data.login.PhoneLoginServer
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.testing.FakeAccountGate
 import io.github.gladtbam.koi.core.testing.FakeCertificates
+import io.github.gladtbam.koi.core.testing.FakeLoginHeaders
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.testCertificate
@@ -33,7 +35,10 @@ class PhoneLoginViewModelTest {
     private val sessions = FakeSessionRepository(active = null)
     private val server = PhoneLoginServer(File("unused"))
     private val gate = FakeAccountGate(sessions)
-    private val viewModel = PhoneLoginViewModel("http://192.168.1.10:8096", server, authenticator, certificates, gate)
+    private val headers = FakeLoginHeaders()
+    private val viewModel = viewModel("http://192.168.1.10:8096")
+
+    private fun viewModel(address: String) = PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers)
 
     private val form = PhoneLoginForm("192.168.1.10", "小明", "secret")
 
@@ -95,5 +100,48 @@ class PhoneLoginViewModelTest {
         assertEquals(PhoneLoginResult.Closed, viewModel.signIn(form))
         assertTrue(authenticator.connectedAddresses.isEmpty())
         assertNull(sessions.active)
+    }
+
+    private val key = ServerHeader("X-Key", "secret")
+
+    private fun form(address: String, vararg entered: ServerHeader) = PhoneLoginForm(address, "小明", "secret", entered.toList())
+
+    @Test
+    fun `手机上填的请求头带给填的地址，没写协议时用 https`() = runTest {
+        viewModel.signIn(form("nas.example.com", key))
+        assertEquals(listOf("nas.example.com" to listOf(key)), headers.sentTo.toList())
+        assertEquals(listOf("https://nas.example.com"), authenticator.connectedAddresses)
+    }
+
+    @Test
+    fun `手机上没填时沿用在电视上填的，改了地址就不带`() = runTest {
+        headers.put(key)
+        val viewModel = viewModel(headers.connectTo("https://nas.example.com"))
+        assertEquals(listOf("X-Key"), server.headerNames())
+        for (elsewhere in listOf("https://evil.example.com", "http://nas.example.com", "https://nas.example.com:8443", "不是地址 ")) {
+            viewModel.signIn(form(elsewhere))
+            assertEquals(elsewhere, null to emptyList<ServerHeader>(), headers.sentTo.last())
+        }
+        viewModel.signIn(form("nas.example.com"))
+        assertEquals("nas.example.com" to listOf(key), headers.sentTo.last())
+    }
+
+    @Test
+    fun `给别的服务器填的请求头不带给这一台，也不说已经填过`() = runTest {
+        headers.put(key)
+        headers.connectWithout()
+        val viewModel = viewModel("http://192.168.1.10:8096")
+        assertEquals(emptyList<String>(), server.headerNames())
+        viewModel.signIn(form("http://192.168.1.10:8096"))
+        assertEquals(null to emptyList<ServerHeader>(), headers.sentTo.last())
+    }
+
+    @Test
+    fun `密码填错后再提交，不用重新填请求头`() = runTest {
+        authenticator.signInResult = failure(ServerError.INVALID_CREDENTIALS)
+        viewModel.signIn(form("https://nas.example.com", key))
+        assertEquals(listOf("X-Key"), server.headerNames())
+        viewModel.signIn(form("https://nas.example.com"))
+        assertEquals(listOf(listOf(key), listOf(key)), headers.sentTo.map { it.second })
     }
 }

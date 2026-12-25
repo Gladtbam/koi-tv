@@ -17,8 +17,8 @@ internal object LanPage {
           body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
           form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
           button { font-size: 1rem; padding: .4rem 1.2rem; }
-          label { flex-basis: 100%; }
-          input[type=text], input[type=password] { display: block; width: 100%; box-sizing: border-box; font-size: 1rem; padding: .5rem; }
+          label, details { flex-basis: 100%; }
+          input[type=text], input[type=password], textarea { display: block; width: 100%; box-sizing: border-box; font-size: 1rem; padding: .5rem; }
           .error { color: #b3261e; }
           h2 { font-size: 1.1rem; margin-top: 1.5rem; }
         </style>

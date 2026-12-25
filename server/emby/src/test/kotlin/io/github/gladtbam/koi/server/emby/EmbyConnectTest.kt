@@ -1,9 +1,27 @@
 package io.github.gladtbam.koi.server.emby
 
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
+import io.github.gladtbam.koi.core.model.HeaderRoute
+import io.github.gladtbam.koi.core.model.HeaderRoutes
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerHeader
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.server.common.forServer
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URI
+import java.security.KeyStore
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -142,4 +160,64 @@ class EmbyConnectTest {
         assertFalse(sameHost("https://evil.example.org/emby", "http://nas.example.com/emby"))
     }
 
+    private val servers = mutableListOf<HttpServer>()
+
+    @After
+    fun tearDown() = servers.forEach { it.stop(0) }
+
+    private fun server(respond: (HttpExchange) -> Pair<Int, String>): String {
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { exchange ->
+            val (status, body) = respond(exchange)
+            exchange.sendResponseHeaders(status, body.length.toLong().takeIf { it > 0 } ?: -1)
+            exchange.responseBody.use { it.write(body.toByteArray()) }
+        }
+        server.start()
+        servers += server
+        return "http://127.0.0.1:${server.address.port}"
+    }
+
+    /** 要求带 `X-Key: secret` 的代理后面的 Emby。 */
+    private fun behindProxy(refuse: (HttpExchange) -> Pair<Int, String>) = server { exchange ->
+        if (exchange.requestHeaders.getFirst("X-Key") == "secret") {
+            200 to """{"ServerName":"NAS","Version":"4.10.3.0","Id":"bef2"}"""
+        } else {
+            refuse(exchange)
+        }
+    }
+
+    private fun authenticator(headers: ServerHeaders): EmbyAuthenticator {
+        val tls = object : ServerTls {
+            override val socketFactory = SSLContext.getInstance("TLS").apply { init(null, null, null) }.socketFactory
+            override val trustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+                .apply { init(null as KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
+            override val hostnameVerifier = HostnameVerifier { _, _ -> false }
+        }
+        val client = OkHttpClient.Builder().forServer(tls, headers).build()
+        return EmbyAuthenticator(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
+    }
+
+    @Test
+    fun `在代理后面的服务器，填了请求头才连得上`() = runBlocking {
+        val login = server { 200 to "<html>login</html>" }
+        val refusals = listOf<(HttpExchange) -> Pair<Int, String>>(
+            { 403 to "" },
+            {
+                it.responseHeaders.add("WWW-Authenticate", "Basic realm=nas")
+                401 to ""
+            },
+            {
+                it.responseHeaders.add("Location", "$login/login")
+                302 to ""
+            },
+        )
+        for (refuse in refusals) {
+            val nas = behindProxy(refuse)
+            assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), authenticator { _, _ -> emptyList() }.connect(nas))
+
+            val headers = HeaderRoutes(listOf(HeaderRoute(listOf(URI(nas).toURL()), listOf(ServerHeader("X-Key", "secret")))))
+            val connected = authenticator(headers).connect(nas)
+            assertEquals("bef2", (connected as ServerResult.Success).value.id)
+        }
+    }
 }

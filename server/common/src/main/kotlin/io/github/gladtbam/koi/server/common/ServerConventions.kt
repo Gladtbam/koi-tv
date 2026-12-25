@@ -19,6 +19,12 @@ fun httpStatusError(status: Int, unauthorized: ServerError, notFound: ServerErro
     else -> ServerError.UNKNOWN
 }
 
+/**
+ * 还没登录、只读服务器的公开信息时回了 [status]，说明这个地址上回应的不是服务器：公开信息谁都能读，
+ * 只有它前面的代理会说没登录、不允许。
+ */
+fun isRefusedBeforeServer(status: Int): Boolean = status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN
+
 const val HTTP_UNAUTHORIZED = 401
 const val HTTP_FORBIDDEN = 403
 const val HTTP_NOT_FOUND = 404

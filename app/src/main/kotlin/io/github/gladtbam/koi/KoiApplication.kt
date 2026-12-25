@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.remote.ServerChanges
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.image.KoiImageLoader
@@ -60,6 +61,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
 
     @Inject
     lateinit var serverTls: Lazy<ServerTls>
+
+    @Inject
+    lateinit var serverHeaders: Lazy<ServerHeaders>
 
     @Inject
     lateinit var serverAddresses: Lazy<ServerAddresses>
@@ -108,5 +112,6 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     }
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
-    override fun newImageLoader(context: Context): ImageLoader = KoiImageLoader.create(context, deviceTier.get(), serverTls.get())
+    override fun newImageLoader(context: Context): ImageLoader =
+        KoiImageLoader.create(context, deviceTier.get(), serverTls.get(), serverHeaders.get())
 }

@@ -19,6 +19,10 @@ data object AccountChooserKey : NavKey
 @Serializable
 data object ServerSelectKey : NavKey
 
+/** 添加服务器时填的自定义请求头，从选服务器的页面打开。 */
+@Serializable
+data object LoginHeadersKey : NavKey
+
 @Serializable
 data class LoginKey(val server: ServerInfo) : NavKey
 
@@ -62,6 +66,10 @@ data object ServerAddressesKey : NavKey
 /** 设置里的“唤醒服务器”：当前账号所在服务器的 MAC 地址。 */
 @Serializable
 data object ServerWakeKey : NavKey
+
+/** 设置里的“自定义请求头”：当前账号所在服务器的。 */
+@Serializable
+data object CustomHeadersKey : NavKey
 
 /** 连接和测速，从设置页打开。 */
 @Serializable

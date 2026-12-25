@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.HTTP_NOT_FOUND
@@ -30,9 +31,9 @@ internal class QuickConnectApproval(
     private val http: OkHttpClient,
 ) {
     @Inject
-    constructor(clients: JellyfinClients, tls: ServerTls) : this(
+    constructor(clients: JellyfinClients, tls: ServerTls, headers: ServerHeaders) : this(
         clients,
-        OkHttpClient.Builder().forServer(tls).callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build(),
+        OkHttpClient.Builder().forServer(tls, headers).callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build(),
     )
 
     suspend fun send(session: Session, code: String): ApprovalAnswer = withContext(Dispatchers.IO) {

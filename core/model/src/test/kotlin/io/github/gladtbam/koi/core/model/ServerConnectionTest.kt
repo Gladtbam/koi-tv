@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpServer
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URI
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
@@ -20,6 +21,9 @@ class ServerConnectionTest {
     /** 收到的每个请求：路径和令牌请求头。 */
     private val received = CopyOnWriteArrayList<Pair<String, String?>>()
 
+    /** 收到的每个请求里自定义请求头的值。 */
+    private val custom = CopyOnWriteArrayList<String?>()
+
     @After
     fun tearDown() = servers.forEach { it.stop(0) }
 
@@ -27,6 +31,7 @@ class ServerConnectionTest {
         val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.createContext("/") { exchange ->
             received += exchange.requestURI.path to exchange.requestHeaders.getFirst(TOKEN)
+            custom += exchange.requestHeaders.getFirst(CUSTOM)
             val location = redirects[exchange.requestURI.path]
             if (location != null) exchange.responseHeaders.add("Location", location)
             exchange.sendResponseHeaders(if (location != null) 302 else status, -1)
@@ -37,7 +42,11 @@ class ServerConnectionTest {
         return "http://127.0.0.1:${server.address.port}"
     }
 
-    private fun open(url: String) = openServerConnection(URL(url), mapOf(TOKEN to "secret")) { it.connectTimeout = 2_000 }
+    private fun open(url: String, headers: ServerHeaders = NoHeaders, credentials: Map<String, String> = mapOf(TOKEN to "secret")) =
+        openServerConnection(URL(url), credentials, headers) { it.connectTimeout = 2_000 }
+
+    private fun headersFor(address: String, name: String = CUSTOM) =
+        HeaderRoutes(listOf(HeaderRoute(listOf(URI(address).toURL()), listOf(ServerHeader(name, "custom")))))
 
     @Test
     fun `跳到别的地址时不带登录请求头`() {
@@ -74,10 +83,40 @@ class ServerConnectionTest {
     fun `地址本身就在别的主机上时不带登录请求头`() {
         val other = server()
 
-        val result = openServerConnection(URL("$other/segment.ts"), mapOf(TOKEN to "secret"), server = URL(server())) {}
+        val result = openServerConnection(URL("$other/segment.ts"), mapOf(TOKEN to "secret"), NoHeaders, server = URL(server())) {}
 
         assertEquals(listOf("/segment.ts" to null), received.toList())
         assertFalse(result.onServer)
+    }
+
+    @Test
+    fun `自定义请求头只发给服务器自己，每跳一次都重新看`() {
+        val other = server(redirects = mapOf("/cdn" to "/cdn2"))
+        val koi = server(redirects = mapOf("/video" to "/video2", "/video2" to "$other/cdn"))
+
+        open("$koi/video", headersFor(koi))
+
+        assertEquals(listOf("/video", "/video2", "/cdn", "/cdn2"), received.map { it.first })
+        assertEquals(listOf("custom", "custom", null, null), custom.toList())
+    }
+
+    @Test
+    fun `HLS 分段在别的主机上时不带自定义请求头`() {
+        val koi = server()
+        val other = server()
+
+        openServerConnection(URI("$other/segment.ts").toURL(), emptyMap(), headersFor(koi), server = URI(koi).toURL()) {}
+
+        assertEquals(listOf<String?>(null), custom.toList())
+    }
+
+    @Test
+    fun `自定义请求头不会换掉登录请求头`() {
+        val koi = server()
+
+        open("$koi/video", headersFor(koi, name = TOKEN.lowercase()))
+
+        assertEquals(listOf("/video" to "secret"), received.toList())
     }
 
     @Test
@@ -103,5 +142,7 @@ class ServerConnectionTest {
 
     private companion object {
         const val TOKEN = "X-Emby-Token"
+        const val CUSTOM = "CF-Access-Client-Secret"
+        val NoHeaders = ServerHeaders { _, _ -> emptyList() }
     }
 }

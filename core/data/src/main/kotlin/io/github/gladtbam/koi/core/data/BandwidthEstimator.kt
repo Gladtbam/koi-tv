@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.IOException
@@ -39,9 +40,9 @@ class BandwidthEstimator internal constructor(
 ) : RecentBandwidth {
 
     @Inject
-    constructor(playbackService: PlaybackService) : this(
+    constructor(playbackService: PlaybackService, headers: ServerHeaders) : this(
         playbackService,
-        HttpBandwidthProbe,
+        HttpBandwidthProbe(headers),
         SystemClock::elapsedRealtime,
         { Log.i(TAG, it) },
     )
@@ -140,9 +141,7 @@ internal interface BandwidthProbe {
     suspend fun roundTrips(file: RemoteFile, count: Int): List<Long>
 }
 
-private object HttpBandwidthProbe : BandwidthProbe {
-    private const val CONNECT_TIMEOUT_MS = 5_000
-    private const val BUFFER_BYTES = 64 * 1024
+private class HttpBandwidthProbe(private val headers: ServerHeaders) : BandwidthProbe {
 
     override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> = withContext(Dispatchers.IO) {
         val connection = open(file, readTimeoutMillis = deadlineMillis.toInt())
@@ -187,7 +186,7 @@ private object HttpBandwidthProbe : BandwidthProbe {
     }
 
     private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection =
-        openServerConnection(URL(file.url), file.headers) { connection ->
+        openServerConnection(URL(file.url), file.headers, headers) { connection ->
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = readTimeoutMillis
             connection.useCaches = false
@@ -195,4 +194,9 @@ private object HttpBandwidthProbe : BandwidthProbe {
             // 随机数据压缩不了，也不要让中间的代理去压缩
             connection.setRequestProperty("Accept-Encoding", "identity")
         }.connection
+
+    private companion object {
+        const val CONNECT_TIMEOUT_MS = 5_000
+        const val BUFFER_BYTES = 64 * 1024
+    }
 }

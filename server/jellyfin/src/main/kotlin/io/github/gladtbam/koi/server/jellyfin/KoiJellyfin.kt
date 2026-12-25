@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.content.Context
+import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.server.common.forServer
 import okhttp3.OkHttpClient
@@ -20,13 +21,13 @@ object KoiJellyfin {
      */
     private const val ANDROID_NATIVE_LOGGING = "kotlin-logging-to-android-native"
 
-    fun create(context: Context, appVersion: String, tls: ServerTls): Jellyfin {
+    fun create(context: Context, appVersion: String, tls: ServerTls, headers: ServerHeaders): Jellyfin {
         System.setProperty(ANDROID_NATIVE_LOGGING, "true")
         return createJellyfin {
             clientInfo = ClientInfo(name = CLIENT_NAME, version = appVersion)
             // 传入 Context 后，SDK 会自动生成设备名和设备 ID
             this.context = context.applicationContext
-            val http = OkHttpFactory(OkHttpClient.Builder().forServer(tls).build())
+            val http = OkHttpFactory(OkHttpClient.Builder().forServer(tls, headers).build())
             apiClientFactory = http
             socketConnectionFactory = http
         }
