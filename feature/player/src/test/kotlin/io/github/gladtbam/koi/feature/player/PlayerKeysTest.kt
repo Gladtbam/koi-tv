@@ -31,7 +31,7 @@ class PlayerKeysTest {
         override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
         override fun lockForChild() { log += "lock" }
         override fun openFrameStep(): Boolean { log += "openFrames"; return !inGroup }
-        override fun stepFrame(forward: Boolean) { log += if (forward) "frame+" else "frame-" }
+        override fun stepFrame(forward: Boolean, held: Boolean) { log += (if (forward) "frame+" else "frame-") + if (held) " held" else "" }
         override fun updateSubtitleDelay(transform: (Long) -> Long) { log += "delay ${transform(0)}" }
     }
 
@@ -101,7 +101,7 @@ class PlayerKeysTest {
         up(KeyEvent.KEYCODE_DPAD_LEFT)
         // 上下键绑定的是跳章节，这时按到不能跳走
         assertTrue(press(KeyEvent.KEYCODE_DPAD_UP))
-        assertEquals(listOf("frame+", "frame-", "frame-"), actions.log)
+        assertEquals(listOf("frame+", "frame-", "frame- held"), actions.log)
         assertNull(scrubber.target)
 
         assertTrue(press(OK))
@@ -127,7 +127,7 @@ class PlayerKeysTest {
         down(KeyEvent.KEYCODE_CHANNEL_UP, repeat = 1)
         assertTrue(overlays.frameStep)
         assertFalse(overlays.controls)
-        assertEquals(listOf("openFrames", "frame+", "frame+"), actions.log)
+        assertEquals(listOf("openFrames", "frame+", "frame+ held"), actions.log)
     }
 
     @Test

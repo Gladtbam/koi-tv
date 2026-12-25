@@ -674,8 +674,8 @@ class PlayerViewModel @AssistedInject constructor(
         return true
     }
 
-    override fun stepFrame(forward: Boolean) {
-        if (!group.following) frameSteps.step(forward)
+    override fun stepFrame(forward: Boolean, held: Boolean) {
+        if (!group.following) frameSteps.step(forward, held)
     }
 
     override fun closeFrameStep() {

@@ -30,7 +30,7 @@ interface PlayerActions {
     fun openFrameStep(): Boolean
 
     /** 前进或后退一帧。上一步还没走完时不理会。 */
-    fun stepFrame(forward: Boolean)
+    fun stepFrame(forward: Boolean, held: Boolean)
 
     /** 不逐帧看了，播放器跟到画面上这一帧。没在逐帧看时什么都不做。 */
     fun closeFrameStep()

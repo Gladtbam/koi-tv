@@ -157,8 +157,8 @@ internal class PlayerKeys(
     private fun onFrameStepKey(key: KeyInput): Boolean {
         if (!overlays.frameStep || !RemoteKeyBindings.isNavigation(key.keyCode)) return false
         when (RemoteKeyBindings.canonical(key.keyCode)) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.down) actions.stepFrame(forward = false)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.down) actions.stepFrame(forward = true)
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.down) actions.stepFrame(forward = false, held = !key.isFirstDown)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.down) actions.stepFrame(forward = true, held = !key.isFirstDown)
             RemoteKeyBindings.CONFIRM -> if (key.isFirstDown) {
                 swallowed = key.keyCode
                 overlays.frameStep = false
@@ -245,7 +245,7 @@ internal class PlayerKeys(
             RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
             RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> {
                 if (!overlays.frameStep && repeatCount == 0 && actions.openFrameStep()) overlays.openFrameStep()
-                if (overlays.frameStep) actions.stepFrame(forward = action == RemoteAction.FRAME_FORWARD)
+                if (overlays.frameStep) actions.stepFrame(forward = action == RemoteAction.FRAME_FORWARD, held = repeatCount > 0)
             }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
