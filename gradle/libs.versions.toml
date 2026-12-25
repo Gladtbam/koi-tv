@@ -29,6 +29,8 @@ guava = "33.7.2-android"
 
 # 服务器
 jellyfin-sdk = "1.9.4"
+# 和 jellyfin-sdk 用的同一个版本，一起升级
+kotlin-logging = "8.0.4"
 
 # 图片
 coil = "3.7.0"
@@ -75,6 +77,7 @@ ass-media = { module = "io.github.peerless2012:ass-media", version.ref = "ass-me
 ass-kt = { module = "io.github.peerless2012:ass-kt", version.ref = "ass-media" }
 
 jellyfin-sdk = { module = "org.jellyfin.sdk:jellyfin-core", version.ref = "jellyfin-sdk" }
+kotlin-logging = { module = "io.github.oshai:kotlin-logging", version.ref = "kotlin-logging" }
 
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
