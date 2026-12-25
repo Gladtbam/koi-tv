@@ -33,9 +33,11 @@ import io.github.peerless2012.ass.media.AssHandler
  * - 都不是：和 Media3 一样按字幕文本解析。
  *
  * 其余做法和 Media3 1.11.1 的 DefaultMediaSourceFactory 一样：外挂字幕选中后才下载，和视频合并成一个媒体源，
- * 视频在第一个，字幕按配置的顺序排在后面。字幕用 [subtitleDataSourceFactory] 下载，失败时按
- * [SubtitleLoadErrorHandlingPolicy] 多试几次；每条字幕开始读之前先调用 [beforeSubtitleLoad]，
- * 读完后调用 [onSubtitleLoaded]（都在读字幕的线程上）。
+ * 视频在第一个，字幕按配置的顺序排在后面。合并后字幕不能拖累视频：下载得慢时视频不等它
+ * （见 [SubtitleTolerantLoaders]），失败后重新下载时视频不跟着跳（见 [ExternalSubtitleSource]）。
+ *
+ * 字幕用 [subtitleDataSourceFactory] 下载，失败时按 [SubtitleLoadErrorHandlingPolicy] 多试几次；
+ * 每条字幕开始读之前先调用 [beforeSubtitleLoad]，读完后调用 [onSubtitleLoaded]（都在读字幕的线程上）。
  */
 internal class KoiMediaSourceFactory(
     videoDataSourceFactory: DataSource.Factory,
@@ -74,7 +76,7 @@ internal class KoiMediaSourceFactory(
         }
         val video = delegate.createMediaSource(mediaItem.buildUpon().setSubtitleConfigurations(emptyList()).build())
         val sources = subtitles.map { (subtitle, format) -> subtitleSource(subtitle, format) }
-        return MergingMediaSource(video, *sources.toTypedArray())
+        return MergingMediaSource(false, false, SubtitleTolerantLoaders(), video, *sources.toTypedArray())
     }
 
     private fun subtitleSource(subtitle: MediaItem.SubtitleConfiguration, format: Format): MediaSource {
@@ -99,7 +101,7 @@ internal class KoiMediaSourceFactory(
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
             .setContinueLoadingCheckIntervalBytes(CONTINUE_LOADING_CHECK_INTERVAL_BYTES)
             .setLoadErrorHandlingPolicy(subtitleLoadErrorHandlingPolicy)
-        return factory.createMediaSource(MediaItem.fromUri(subtitle.uri))
+        return ExternalSubtitleSource(factory.createMediaSource(MediaItem.fromUri(subtitle.uri)))
     }
 
     /**
