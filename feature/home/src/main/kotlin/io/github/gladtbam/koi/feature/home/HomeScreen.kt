@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +100,8 @@ internal fun HomeScreenContent(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.home_title))) {
+    val pageFocus = remember { PageFocus() }
+    Surface(modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.hasFocus = it.hasFocus }.announced(stringResource(R.string.home_title))) {
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(userName = uiState.userName, serverName = uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
@@ -119,9 +121,20 @@ internal fun HomeScreenContent(
                 onItemClick = onItemClick,
                 onItemMenu = onItemMenu,
                 onOpenRow = onOpenRow,
+                takesFocus = remember { !pageFocus.leftError },
             )
         }
+        SideEffect { pageFocus.showsError = uiState.content is HomeContent.Error }
     }
+}
+
+/** 首页上有没有焦点，刚才显示的是不是错误。不是界面状态，变了不用重组。 */
+private class PageFocus {
+    var hasFocus = false
+    var showsError = false
+
+    /** 显示着错误，用户已经移到左侧导航上了。这时服务器恢复，在后台换成各行内容，不能把焦点抢过来。 */
+    val leftError: Boolean get() = showsError && !hasFocus
 }
 
 @Composable
@@ -131,13 +144,15 @@ private fun HomeRows(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
+    /** 显示出来时要不要把焦点放到卡片上。 */
+    takesFocus: Boolean,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
     // 之后内容刷新时不再恢复：焦点可能已经移到左侧导航上了。焦点所在的卡片没了时见下面的 refocusWhenGone
-    RestoreFocusEffect(focusMemory, Unit) {
+    if (takesFocus) RestoreFocusEffect(focusMemory, Unit) {
         // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
         val remembered = focusMemory.restoreKey
         val gone = remembered != null && rows.none { row ->

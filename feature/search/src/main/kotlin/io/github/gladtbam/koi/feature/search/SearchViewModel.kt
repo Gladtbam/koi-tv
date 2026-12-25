@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class SearchUiState(
     /** [content] 对应的搜索词，已去掉首尾空白。 */
@@ -219,7 +220,9 @@ class SearchViewModel @Inject constructor(
                 coroutineContext.cancelChildren()
                 return@coroutineScope
             }
-            val people = matchingPeople.await()
+            // 只是多出来的一行，不为它一直等。之后再补上会把别的服务器的结果往下推
+            val people = withTimeoutOrNull(PEOPLE_WAIT_MS) { matchingPeople.await() }.orEmpty()
+            matchingPeople.cancel()
             val content = when {
                 found.rows.isNotEmpty() || people.isNotEmpty() -> SearchContent.Results(found.rows, people)
                 found.failure != null -> SearchContent.Error(found.failure)
@@ -303,5 +306,8 @@ class SearchViewModel @Inject constructor(
 
         /** 每一类最多显示的条数。 */
         const val LIMIT = 24
+
+        /** 别的都搜好了还没搜到演职人员时，再等这么久。平时一两百毫秒就有。 */
+        const val PEOPLE_WAIT_MS = 1_500L
     }
 }

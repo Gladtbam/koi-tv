@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.ServerError
 
 /** 一个按钮：文字和点击动作。 */
@@ -45,7 +46,8 @@ fun StatusMessage(
     val primaryFocus = remember { FocusRequester() }
     val secondaryFocus = remember { FocusRequester() }
     if (primaryAction != null || secondaryAction != null) {
-        LaunchedEffect(Unit) {
+        // 同步来的主题可能在这时换上，页面重新挂上去，焦点会丢
+        LaunchedEffect(savedKoiThemeStyle()) {
             // 等一帧，按钮排好版、挂上请求器再要焦点
             withFrameNanos { }
             if (!primaryFocus.tryRequestFocus()) secondaryFocus.tryRequestFocus()

@@ -37,6 +37,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FocusRestoringRow
+import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.MissingEpisodeCard
 import io.github.gladtbam.koi.core.ui.NumberDialog
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
@@ -76,15 +77,26 @@ internal fun EpisodeRow(
     val lastFocused = rememberSaveable { mutableStateOf(episodes.getOrNull(start)?.let(::focusKey)) }
     // 正在看的位置，决定哪个区间亮着
     var current by rememberSaveable { mutableIntStateOf(start.coerceAtLeast(0)) }
+    var currentId by rememberSaveable { mutableStateOf(episodes.getOrNull(start)?.id) }
+    // 焦点在单集那一排时是哪一集
+    var focusedId by remember { mutableStateOf<String?>(null) }
     var jumpTo by remember { mutableStateOf<String?>(null) }
     val jumpFocus = remember { FocusRequester() }
     var typing by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun jump(index: Int) {
         current = index
-        jumpTo = episodes[index].id
+        currentId = episodes[index].id
+        jumpTo = currentId
         // 焦点进到这一排时按它放，不改的话会回到上次停留的那一集
         lastFocused.value = focusKey(episodes[index])
+    }
+
+    // 缺失的集晚一点才读到，补在中间：正在看的那一集不挪地方。它被删掉了时留着原来的位置，见下面的 refocusWhenGone
+    KeepFocusedInPlace(rowState, keys = remember(episodes) { episodes.map { it.id } }) { focusedId }
+    LaunchedEffect(episodes) {
+        val index = episodes.indexOfFirst { it.id == currentId }
+        if (index >= 0) current = index
     }
 
     LaunchedEffect(jumpTo) {
@@ -115,7 +127,12 @@ internal fun EpisodeRow(
         }
         FocusRestoringRow(
             modifier = Modifier
-                .onFocusChanged { if (!it.hasFocus) onEpisodeFocused(null) }
+                .onFocusChanged {
+                    if (!it.hasFocus) {
+                        focusedId = null
+                        onEpisodeFocused(null)
+                    }
+                }
                 // 焦点所在的那一集刚从服务器删掉，放到顶上来的那一集
                 .refocusWhenGone(
                     memory = focusMemory,
@@ -143,6 +160,8 @@ internal fun EpisodeRow(
                     .onFocusChanged {
                         if (it.isFocused) {
                             current = index
+                            currentId = episode.id
+                            focusedId = episode.id
                             onEpisodeFocused(episode)
                         }
                     }

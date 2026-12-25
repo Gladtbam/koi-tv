@@ -165,7 +165,7 @@ internal fun AccountSettingsPage(
                 )
             }
             if (syncState.canClear) {
-                item {
+                item(key = "clearSyncedSettings") {
                     ClearSyncedSettingsRow(
                         uiState = syncState,
                         onClear = settingsSync::clearServer,
@@ -173,23 +173,23 @@ internal fun AccountSettingsPage(
                     )
                 }
             }
-            // 下面两行要问过服务器才知道有没有，放在最后，出现时上面的行不动
+            if (account.administrator) {
+                item(key = "libraryScan") {
+                    LibraryScanRow(
+                        accountKey = account.key,
+                        serverName = account.serverName,
+                        modifier = Modifier.settingRow(focusMemory, "libraryScan"),
+                    )
+                }
+            }
+            // 要问过服务器才知道有没有，放在最后，出现时上面的行不动
             if (quickConnectAvailable) {
-                item {
+                item(key = "quickConnect") {
                     LinkSettingRow(
                         title = stringResource(R.string.settings_quick_connect),
                         detail = stringResource(R.string.settings_quick_connect_detail, account.userName),
                         onClick = quickConnect::start,
                         modifier = Modifier.settingRow(focusMemory, "quickConnect"),
-                    )
-                }
-            }
-            if (account.administrator) {
-                item {
-                    LibraryScanRow(
-                        accountKey = account.key,
-                        serverName = account.serverName,
-                        modifier = Modifier.settingRow(focusMemory, "libraryScan"),
                     )
                 }
             }
