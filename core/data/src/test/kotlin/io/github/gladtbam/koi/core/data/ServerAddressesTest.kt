@@ -60,6 +60,7 @@ class ServerAddressesTest {
         override suspend fun authenticateByName(server: ServerInfo, username: String, password: String) = error("用不到")
         override suspend fun isQuickConnectEnabled(server: ServerInfo) = error("用不到")
         override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = error("用不到")
+        override suspend fun approveQuickConnect(session: Session, code: String) = error("用不到")
         override suspend fun logout(session: Session) = error("用不到")
     }
 

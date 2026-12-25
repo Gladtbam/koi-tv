@@ -42,8 +42,9 @@ import org.jellyfin.sdk.model.api.AuthenticationResult
  */
 
 @Singleton
-class JellyfinAuthenticator @Inject constructor(
+internal class JellyfinAuthenticator @Inject constructor(
     private val jellyfin: Jellyfin,
+    private val approval: QuickConnectApproval,
 ) : ServerAuthenticator {
 
     override fun discoverLocalServers(): Flow<DiscoveredServer> =
@@ -142,6 +143,18 @@ class JellyfinAuthenticator @Inject constructor(
         Log.w(TAG, "快速连接失败", e)
         emit(QuickConnectState.Failed(error))
     }.flowOn(Dispatchers.IO)
+
+    override suspend fun approveQuickConnect(session: Session, code: String): ServerResult<Boolean> =
+        when (val answer = approval.send(session, code)) {
+            ApprovalAnswer.APPROVED -> ServerResult.Success(true)
+            ApprovalAnswer.UNKNOWN_CODE -> ServerResult.Success(false)
+            // 关了快速连接和令牌失效都是 401，再问一次才分得清
+            ApprovalAnswer.UNAUTHORIZED -> ServerResult.Failure(
+                if (isQuickConnectEnabled(session.server)) ServerError.SESSION_EXPIRED else ServerError.QUICK_CONNECT_DISABLED,
+            )
+            ApprovalAnswer.UNREACHABLE -> ServerResult.Failure(ServerError.UNREACHABLE)
+            ApprovalAnswer.UNEXPECTED -> ServerResult.Failure(ServerError.UNKNOWN)
+        }
 
     override suspend fun logout(session: Session) {
         withContext(Dispatchers.IO) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
@@ -38,11 +39,18 @@ import io.github.gladtbam.koi.feature.settings.PinLockRow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalDialogs
+import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
 import kotlinx.coroutines.delay
 
-/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址。 */
+/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，批准别的设备的快速连接。 */
 @Composable
-internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+internal fun AccountSettingsPage(
+    viewModel: SettingsViewModel,
+    onOpen: (SettingsDestination) -> Unit,
+    modifier: Modifier = Modifier,
+    quickConnect: QuickConnectApprovalViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lockActions = remember(viewModel) {
         AccountLockActions(
@@ -52,6 +60,7 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
             onAskOnStartChange = viewModel::setAskAccountOnStart,
         )
     }
+    val quickConnectAvailable by quickConnect.available.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
     var unlocking by remember { mutableStateOf<AccountItem?>(null) }
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
@@ -130,6 +139,17 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
                     modifier = Modifier.settingRow(focusMemory, "connection"),
                 )
             }
+            // 要问过服务器才知道有没有，放在最后，出现时上面的行不动
+            if (quickConnectAvailable) {
+                item {
+                    LinkSettingRow(
+                        title = stringResource(R.string.settings_quick_connect),
+                        detail = stringResource(R.string.settings_quick_connect_detail, account.userName),
+                        onClick = quickConnect::start,
+                        modifier = Modifier.settingRow(focusMemory, "quickConnect"),
+                    )
+                }
+            }
         }
     }
     unlocking?.let { account ->
@@ -139,6 +159,7 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
             onDismiss = { unlocking = null },
         )
     }
+    QuickConnectApprovalDialogs(quickConnect)
 }
 
 @Composable

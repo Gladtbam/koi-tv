@@ -136,6 +136,9 @@ internal class EmbyAuthenticator @Inject constructor(
     override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> =
         flowOf(QuickConnectState.Failed(ServerError.QUICK_CONNECT_DISABLED))
 
+    override suspend fun approveQuickConnect(session: Session, code: String): ServerResult<Boolean> =
+        ServerResult.Failure(ServerError.NOT_SUPPORTED)
+
     override suspend fun logout(session: Session) {
         withTimeoutOrNull(LOGOUT_TIMEOUT) {
             val result = callEmby(TAG) {

@@ -120,6 +120,9 @@ internal class RoutingServerAuthenticator @Inject constructor(
 
     override fun quickConnect(server: ServerInfo): Flow<QuickConnectState> = servers.of(server.type).quickConnect(server)
 
+    override suspend fun approveQuickConnect(session: Session, code: String): ServerResult<Boolean> =
+        servers.of(session.server.type).approveQuickConnect(session, code)
+
     override suspend fun logout(session: Session) = servers.of(session.server.type).logout(session)
 
     private companion object {

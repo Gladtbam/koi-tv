@@ -25,20 +25,20 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
 
     val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
-    val clients = JellyfinClients(
-        Jellyfin(
-            JellyfinOptions(
-                context = ContextWrapper(null),
-                clientInfo = ClientInfo("Koi", "1.0.0"),
-                deviceInfo = DeviceInfo("device", "电视"),
-                apiClientFactory = { baseUrl, accessToken, clientInfo, deviceInfo, options, _ ->
-                    Client(baseUrl, accessToken, clientInfo, deviceInfo, options)
-                },
-                socketConnectionFactory = SocketConnectionFactory { _, _ -> error("测试里没有 WebSocket") },
-                minimumServerVersion = ServerVersion(10, 0, 0, 0),
-            ),
+    val jellyfin = Jellyfin(
+        JellyfinOptions(
+            context = ContextWrapper(null),
+            clientInfo = ClientInfo("Koi", "1.0.0"),
+            deviceInfo = DeviceInfo("device", "电视"),
+            apiClientFactory = { baseUrl, accessToken, clientInfo, deviceInfo, options, _ ->
+                Client(baseUrl, accessToken, clientInfo, deviceInfo, options)
+            },
+            socketConnectionFactory = SocketConnectionFactory { _, _ -> error("测试里没有 WebSocket") },
+            minimumServerVersion = ServerVersion(10, 0, 0, 0),
         ),
     )
+
+    val clients = JellyfinClients(jellyfin)
 
     private inner class Client(
         override val baseUrl: String?,

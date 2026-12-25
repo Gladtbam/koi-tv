@@ -38,6 +38,13 @@ interface ServerAuthenticator {
      */
     fun quickConnect(server: ServerInfo): Flow<QuickConnectState>
 
+    /**
+     * 批准别的设备发起的快速连接：显示着 [code] 的设备会登录 [session] 的账号。没有这个代码（输错了或者过期了）时返回 false。
+     *
+     * 服务器关了快速连接时回的也是 401，这时返回 [ServerError.QUICK_CONNECT_DISABLED]，不是令牌失效。
+     */
+    suspend fun approveQuickConnect(session: Session, code: String): ServerResult<Boolean>
+
     /** 通知服务器注销这个会话，让令牌失效。网络不通时直接放弃，不抛异常。 */
     suspend fun logout(session: Session)
 }
