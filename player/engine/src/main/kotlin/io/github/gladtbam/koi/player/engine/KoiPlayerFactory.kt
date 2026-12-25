@@ -200,6 +200,7 @@ class KoiPlayerFactory(
      * [softwareVideo] 为 true 时 FFmpeg 能解的视频都软解，不用设备的解码器。
      * [passthrough] 是设置里让哪些音频直通。
      * [dolbyDigital] 为 true 时把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。
+     * [tuning] 是设置里替设备档位做的决定。
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      */
     fun create(
@@ -214,6 +215,7 @@ class KoiPlayerFactory(
         softwareVideo: Boolean = false,
         passthrough: AudioPassthrough = AudioPassthrough(),
         dolbyDigital: Boolean = false,
+        tuning: PlaybackTuning = PlaybackTuning(),
         preloaded: PreloadedVideo? = null,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
@@ -222,8 +224,9 @@ class KoiPlayerFactory(
             serverId?.let { FontDirs.fallback(context, it) },
             substituteRules,
         )
+        val subtitleRenderConfig = SubtitleRenderConfig.of(deviceTier, tuning.subtitleResolution)
         // 叠加层渲染：视频照样直接交给硬件合成，HDR 不受影响；字幕由 Koi 自己的字幕层按视频帧来画
-        val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig())
+        val assHandler = AssHandler(AssRenderType.OVERLAY_OPEN_GL, assConfig(subtitleRenderConfig.maxPixels))
         // 换上 Koi 的 libass 消息回调，记下选字体的结果，播放信息里列出替代字体。要在渲染字幕之前装好，
         // 所以这里就创建 libass，不等读到 ASS 轨道；没有 ASS 字幕时多加载一个库，开销很小
         val fontLog = AssFontLog.install(assHandler.ass)
@@ -338,7 +341,7 @@ class KoiPlayerFactory(
             assHandler = assHandler,
             fontLoader = fontLoader,
             playbackFonts = playbackFonts,
-            subtitlePrerenderConfig = SubtitlePrerenderConfig.forTier(deviceTier),
+            subtitleRenderConfig = subtitleRenderConfig,
             logSubtitleStats = isDebuggable,
             // 调试版可以模拟慢设备：往这个文件里写一个毫秒数，字幕每帧额外花这么久
             subtitleDebugLoadFile = if (isDebuggable) File(context.filesDir, DEBUG_SUBTITLE_LOAD_FILE) else null,
@@ -394,12 +397,16 @@ class KoiPlayerFactory(
 
     /**
      * libass 的位图缓存默认 128 MB，对 1–2 GB 内存的盒子太大。
-     * 渲染分辨率也按档位封顶，画面再大由 GPU 放大，几乎不花时间。
+     * 缓存只看档位，不跟着渲染分辨率加：设备的内存没有变多。分辨率选高了，缓存里放得下的特效少一些，
+     * 重画多了跟不上时由 [SubtitleLevelController] 降级。
      */
-    private fun assConfig(): AssHandlerConfig = when (deviceTier) {
-        DeviceTier.HIGH -> AssHandlerConfig(cacheSize = 128, maxRenderPixels = PIXELS_1080P)
-        DeviceTier.MID -> AssHandlerConfig(cacheSize = 64, maxRenderPixels = PIXELS_1080P)
-        DeviceTier.LOW -> AssHandlerConfig(cacheSize = 32, maxRenderPixels = PIXELS_720P)
+    private fun assConfig(maxPixels: Int): AssHandlerConfig {
+        val cacheMegabytes = when (deviceTier) {
+            DeviceTier.HIGH -> 128
+            DeviceTier.MID -> 64
+            DeviceTier.LOW -> 32
+        }
+        return AssHandlerConfig(cacheSize = cacheMegabytes, maxRenderPixels = maxPixels)
     }
 
     /** 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。 */
@@ -424,8 +431,6 @@ class KoiPlayerFactory(
         const val READ_TIMEOUT_MS = 30_000
         const val SUBTITLE_READ_TIMEOUT_MS = 120_000
         const val SEEK_INCREMENT_MS = 10_000L
-        const val PIXELS_1080P = 1920 * 1080
-        const val PIXELS_720P = 1280 * 720
         const val DEBUG_SUBTITLE_LOAD_FILE = "debug/subtitle-extra-ms"
         const val DEBUG_VIDEO_DECODE_FILE = "debug/video-decode-extra-ms"
     }

@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal class AssOverlayRenderer(
     private val assHandler: AssHandler,
     private val surface: Surface,
-    private val config: SubtitlePrerenderConfig,
+    private val renderConfig: SubtitleRenderConfig,
     private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
@@ -181,7 +181,7 @@ internal class AssOverlayRenderer(
         prerenderer = AssPrerenderer(
             assHandler = assHandler,
             sharedContext = eglContext,
-            config = config,
+            renderConfig = renderConfig,
             bufferedPositionUs = { bufferedPositionUs },
             stats = stats,
             logLevels = logStats,

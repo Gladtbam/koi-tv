@@ -7,9 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.MultiChoicePanel
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
@@ -20,7 +22,12 @@ import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummar
 
 /** “字幕”：字幕语言、样式和字体。 */
 @Composable
-internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+internal fun SubtitleSettingsPage(
+    viewModel: SettingsViewModel,
+    onOpen: (SettingsDestination) -> Unit,
+    modifier: Modifier = Modifier,
+    device: DeviceOptionsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val languages = uiState.playback.languages
     val focusMemory = rememberFocusMemory()
@@ -82,6 +89,27 @@ internal fun SubtitleSettingsPage(viewModel: SettingsViewModel, onOpen: (Setting
             )
         }
         item {
+            val selected = uiState.playback.subtitleResolution.takeIf { it in device.subtitleResolutions } ?: SubtitleResolution.AUTO
+            ChoiceSettingRow(
+                title = stringResource(R.string.settings_subtitle_resolution),
+                value = subtitleResolutionText(selected),
+                options = device.subtitleResolutions,
+                isSelected = { it == selected },
+                label = { subtitleResolutionText(it) },
+                optionDetail = {
+                    when (it) {
+                        SubtitleResolution.AUTO ->
+                            stringResource(R.string.settings_subtitle_resolution_auto_detail, subtitleResolutionText(device.autoSubtitleResolution))
+                        SubtitleResolution.P2160 -> stringResource(R.string.settings_subtitle_resolution_4k_detail)
+                        else -> null
+                    }
+                },
+                onSelect = { value -> viewModel.updatePlayback { it.copy(subtitleResolution = value) } },
+                panelDescription = stringResource(R.string.settings_subtitle_resolution_detail),
+                modifier = Modifier.settingRow(focusMemory, "subtitleResolution"),
+            )
+        }
+        item {
             LinkSettingRow(
                 title = stringResource(R.string.settings_text_subtitle_style),
                 detail = textSubtitleStyleSummary(uiState.playback.textSubtitleStyle),
@@ -133,6 +161,14 @@ private fun UnderstoodLanguagesRow(
 @Composable
 private fun subtitleLanguageText(language: String?): String =
     if (language == LanguagePreference.SUBTITLES_OFF) stringResource(R.string.settings_subtitle_language_off) else preferredLanguageText(language)
+
+@Composable
+private fun subtitleResolutionText(resolution: SubtitleResolution): String = when (resolution) {
+    SubtitleResolution.AUTO -> stringResource(R.string.settings_subtitle_resolution_auto)
+    SubtitleResolution.P720 -> "720p"
+    SubtitleResolution.P1080 -> "1080p"
+    SubtitleResolution.P2160 -> "4K"
+}
 
 private fun secondaryPositionText(position: SecondarySubtitlePosition): Pair<Int, Int> = when (position) {
     SecondarySubtitlePosition.AVOID -> R.string.secondary_position_avoid to R.string.secondary_position_avoid_detail

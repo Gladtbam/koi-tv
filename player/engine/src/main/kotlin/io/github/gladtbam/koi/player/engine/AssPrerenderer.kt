@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
 internal class AssPrerenderer(
     private val assHandler: AssHandler,
     private val sharedContext: EGLContext,
-    private val config: SubtitlePrerenderConfig,
+    renderConfig: SubtitleRenderConfig,
     private val bufferedPositionUs: () -> Long,
     private val stats: OverlayFrameStats,
     private val logLevels: Boolean,
@@ -54,13 +54,14 @@ internal class AssPrerenderer(
         val intervalUs: Long,
     )
 
+    private val config = renderConfig.prerender
     private val lock = ReentrantLock()
     private val workAvailable = lock.newCondition()
 
     // 以下由 lock 保护
     private val queue = SubtitleFrameQueue<SubtitleFrame>()
     private val estimator = FrameIntervalEstimator()
-    private val levels = SubtitleLevelController()
+    private val levels = SubtitleLevelController(renderConfig.usualPixels)
 
     init {
         // 字幕层重建时从原样开始
@@ -132,6 +133,8 @@ internal class AssPrerenderer(
     fun setOutputSize(width: Int, height: Int) = lock.withLock {
         outputWidth = width
         outputHeight = height
+        levels.onOutputPixels(width.toLong() * height)
+        stats.level = levels.level
         clearQueueLocked()
     }
 
@@ -236,6 +239,7 @@ internal class AssPrerenderer(
         val startNs = System.nanoTime()
         val frameWidth = maxOf(1, (task.outputWidth * task.scale).roundToInt())
         val frameHeight = maxOf(1, (task.outputHeight * task.scale).roundToInt())
+        stats.setRenderSize(frameWidth, frameHeight)
         val frame = renderWithLibass(task.ptsUs, frameWidth, frameHeight)
         applyDebugLoad(task, frameWidth, frameHeight)
         val costNs = System.nanoTime() - startNs

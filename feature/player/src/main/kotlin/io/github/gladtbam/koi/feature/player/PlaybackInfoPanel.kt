@@ -336,6 +336,10 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             )
         }
         if (subtitle?.renderer == SubtitleRenderer.LIBASS) {
+            rows += InfoRow(
+                s(R.string.player_info_render_size),
+                subtitle.renderSize?.let { "${it.width}×${it.height}" } ?: s(R.string.player_info_preparing),
+            )
             rows += InfoRow(s(R.string.player_info_level), levelText(subtitle.level))
             rows += InfoRow(
                 s(R.string.player_info_frames),

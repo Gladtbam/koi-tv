@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -36,6 +37,8 @@ data class PlaybackSettings(
     val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
     /** 字幕的大小和亮度，播放时在字幕面板里调。 */
     val subtitleLook: SubtitleLook = SubtitleLook(),
+    /** ASS 字幕渲染的分辨率。跟着设备走，和下面几项一样，换到别的型号时不导入。 */
+    val subtitleResolution: SubtitleResolution = SubtitleResolution.AUTO,
     /**
      * 这台设备 FFmpeg 软解跟不上的视频，按“编码 + 分辨率档位”记（格式见 player:engine 的 SoftwareDecodeKey）。
      * 以后遇到同类的视频直接交给服务器转码。设置里可以清除。

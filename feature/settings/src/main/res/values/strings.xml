@@ -148,6 +148,11 @@
     <string name="settings_subtitles_in_black_bar_detail">Used when there are black bars above and below the picture. Signs and effects stay in place</string>
     <string name="settings_secondary_subtitle_position">Second subtitle position</string>
     <string name="settings_secondary_subtitle_position_detail">Used when you pick a second subtitle under Subtitles during playback. ASS subtitles keep their own style and only move up or down</string>
+    <string name="settings_subtitle_resolution">Subtitle render resolution</string>
+    <string name="settings_subtitle_resolution_detail">The resolution ASS subtitles are rendered at. Higher is sharper but takes more performance. It is still lowered automatically when the device can\'t keep up</string>
+    <string name="settings_subtitle_resolution_auto">Automatic</string>
+    <string name="settings_subtitle_resolution_auto_detail">%1$s on this device</string>
+    <string name="settings_subtitle_resolution_4k_detail">Only sharper when the TV output is 4K</string>
     <string name="secondary_position_avoid">Original position</string>
     <string name="secondary_position_avoid_detail">Shown where the subtitle puts it, moved above the first subtitle when they would overlap</string>
     <string name="secondary_position_above">Above the first</string>
@@ -505,7 +510,7 @@
     <string name="device_tier">Tier</string>
     <string name="device_tier_high">High</string>
     <string name="device_tier_mid">Medium</string>
-    <string name="device_tier_low">Low, subtitles rendered at 720p</string>
+    <string name="device_tier_low">Low, subtitles rendered at 720p by default</string>
     <string name="device_app_version">Koi version</string>
     <string name="device_resolution">Resolution</string>
     <string name="device_refresh_rate">Refresh rate</string>

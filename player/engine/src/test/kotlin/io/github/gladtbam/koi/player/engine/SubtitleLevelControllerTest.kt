@@ -8,7 +8,7 @@ import org.junit.Test
 class SubtitleLevelControllerTest {
 
     private val frameNs = 41_708_333L
-    private val controller = SubtitleLevelController()
+    private val controller = SubtitleLevelController(usualPixels = 1920 * 1080)
     private var nowNs = 0L
 
     /**
@@ -112,5 +112,48 @@ class SubtitleLevelControllerTest {
         play(10.0, fullCost = 3.0)
         assertEquals(SubtitleLevelController.MAX_LEVEL, controller.level)
         assertTrue(controller.halfRate)
+    }
+
+    @Test
+    fun `缓冲区不超过平时的大小时，档位不变`() {
+        controller.onOutputPixels(1920L * 800)
+        play(3.0, fullCost = 1.2)
+        assertEquals(2f / 3f, controller.scale)
+        // 播放中尺寸变了也留在这一档
+        controller.onOutputPixels(1920L * 1080)
+        assertEquals(1, controller.level)
+        play(5.0, fullCost = 3.0)
+        assertTrue(controller.halfRate)
+    }
+
+    @Test
+    fun `选了更高的分辨率时一步步降到和自动时一样低，再隔帧画`() {
+        controller.onOutputPixels(3840L * 2160)
+        val scales = mutableListOf(controller.scale)
+        while (!controller.halfRate) {
+            play(0.2, fullCost = 20.0)
+            if (controller.scale != scales.last()) {
+                scales += controller.scale
+                assertEquals(1, controller.level)
+            }
+        }
+        assertEquals(4, scales.size)
+        listOf(2160, 1440, 960, 720).zip(scales) { lines, scale -> assertEquals(lines.toFloat(), 2160 * scale, 1f) }
+        assertEquals(2, controller.level)
+        // 负载没了，一步步升回去
+        play(120.0, fullCost = 0.05)
+        assertEquals(1f, controller.scale)
+        assertEquals(0, controller.level)
+    }
+
+    @Test
+    fun `缓冲区变小后没有那么多步可降`() {
+        controller.onOutputPixels(3840L * 2160)
+        play(8.0, fullCost = 20.0)
+        assertTrue(controller.halfRate)
+        // 换成 1080p 输出：还是隔帧画，分辨率按新的比例
+        controller.onOutputPixels(1920L * 1080)
+        assertTrue(controller.halfRate)
+        assertEquals(2f / 3f, controller.scale)
     }
 }

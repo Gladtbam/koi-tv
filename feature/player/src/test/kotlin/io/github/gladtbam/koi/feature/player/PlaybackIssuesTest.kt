@@ -94,11 +94,11 @@ class PlaybackIssuesTest {
 
     @Test
     fun `ASS 字幕降档或漏帧多时才报告`() {
-        fun libass(level: Int, missed: Int) = snapshot(SubtitleDiagnostics("ass", SubtitleRenderer.LIBASS, level, 500, 0, missed))
+        fun libass(level: Int, missed: Int) = snapshot(SubtitleDiagnostics("ass", SubtitleRenderer.LIBASS, level, 500, 0, missed, renderSize = null))
         assertFalse(snapshot().subtitleStruggled())
         assertFalse(libass(level = 0, missed = 2).subtitleStruggled())
         assertTrue(libass(level = 1, missed = 0).subtitleStruggled())
         assertTrue(libass(level = 0, missed = 30).subtitleStruggled())
-        assertFalse(snapshot(SubtitleDiagnostics("pgs", SubtitleRenderer.MEDIA3, 0, 0, 0, 99)).subtitleStruggled())
+        assertFalse(snapshot(SubtitleDiagnostics("pgs", SubtitleRenderer.MEDIA3, 0, 0, 0, 99, renderSize = null)).subtitleStruggled())
     }
 }

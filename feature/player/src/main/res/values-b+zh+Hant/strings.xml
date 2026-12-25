@@ -181,6 +181,7 @@
     <string name="player_info_subtitle_off">未顯示字幕</string>
     <string name="player_info_renderer_libass">%1$s，Koi 字幕層（libass）</string>
     <string name="player_info_renderer_media3">%1$s，Media3</string>
+    <string name="player_info_render_size">算繪解析度</string>
     <string name="player_info_level">降級</string>
     <string name="player_info_level_0">未降級</string>
     <string name="player_info_level_1">已降低解析度</string>

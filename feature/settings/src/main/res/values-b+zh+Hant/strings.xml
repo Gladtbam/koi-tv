@@ -142,6 +142,11 @@
     <string name="settings_subtitles_in_black_bar_detail">畫面上下有黑邊時生效，招牌和特效字不動</string>
     <string name="settings_secondary_subtitle_position">第二條字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放時的「字幕」面板中選擇第二條字幕後生效。ASS 字幕保留原有樣式，只調整上下位置</string>
+    <string name="settings_subtitle_resolution">字幕算繪解析度</string>
+    <string name="settings_subtitle_resolution_detail">算繪 ASS 字幕用的解析度，越高越清晰，也越耗效能。來不及算繪時仍會自動降低</string>
+    <string name="settings_subtitle_resolution_auto">自動</string>
+    <string name="settings_subtitle_resolution_auto_detail">本裝置為 %1$s</string>
+    <string name="settings_subtitle_resolution_4k_detail">僅在電視以 4K 輸出時更清晰</string>
     <string name="secondary_position_avoid">原位置</string>
     <string name="secondary_position_avoid_detail">按字幕自身的位置顯示，與第一條重疊時移到其上方</string>
     <string name="secondary_position_above">第一條上方</string>
@@ -495,7 +500,7 @@
     <string name="device_tier">效能等級</string>
     <string name="device_tier_high">高</string>
     <string name="device_tier_mid">中</string>
-    <string name="device_tier_low">低，字幕以 720p 算繪</string>
+    <string name="device_tier_low">低，字幕預設以 720p 算繪</string>
     <string name="device_app_version">Koi 版本</string>
     <string name="device_resolution">解析度</string>
     <string name="device_refresh_rate">更新率</string>

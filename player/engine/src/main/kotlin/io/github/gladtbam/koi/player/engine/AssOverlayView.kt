@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.player.engine
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Point
+import android.hardware.display.DisplayManager
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.media3.common.Player
@@ -17,7 +19,7 @@ import java.io.File
  * libass 字幕层：盖在视频上的一个透明 SurfaceView，由系统的硬件合成器叠加，视频画面不经过 GPU。
  *
  * 渲染跟着视频帧走：[AssPrerenderer] 按预测的帧时间提前排版，每帧视频送显前，
- * [AssOverlayRenderer] 取出这一帧的字幕，指定同一个上屏时间提交。缓冲区按档位限制像素数，放大交给合成器。
+ * [AssOverlayRenderer] 取出这一帧的字幕，指定同一个上屏时间提交。缓冲区按 [SubtitleRenderConfig] 限制像素数，缩放交给合成器。
  *
  * 要放在和视频画面看得见的部分一样大的位置，libass 按这个尺寸排版；画面有一部分在屏幕外，
  * 或者字幕层往下伸进了黑边时，另外设置 [PictureCrop]。
@@ -27,7 +29,7 @@ internal class AssOverlayView(
     context: Context,
     private val player: ExoPlayer,
     private val assHandler: AssHandler,
-    private val prerenderConfig: SubtitlePrerenderConfig,
+    private val renderConfig: SubtitleRenderConfig,
     private val stats: OverlayFrameStats,
     private val logStats: Boolean,
     private val debugLoadFile: File?,
@@ -37,6 +39,8 @@ internal class AssOverlayView(
 
     @Volatile
     private var renderer: AssOverlayRenderer? = null
+
+    private val displayManager = context.getSystemService(DisplayManager::class.java)
 
     /** 在播放线程上调用，只转交给渲染线程。 */
     private val frameListener = VideoFrameMetadataListener { presentationTimeUs, releaseTimeNs, _, _ ->
@@ -55,6 +59,15 @@ internal class AssOverlayView(
 
     /** 换了第二条字幕、它的位置，或者界面画的字幕挪了地方：同样重画。 */
     private val secondaryListener: () -> Unit = { renderer?.requestRedraw() }
+
+    /** 换了显示模式（比如按片源切换分辨率），界面的尺寸不变，屏幕实际输出的像素变了。 */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == display?.displayId) updateBufferSize()
+        }
+    }
 
     /** 播放器的状态只能在主线程上读，定期把缓冲到的位置告诉渲染线程。 */
     private val bufferedPositionPoller = object : Runnable {
@@ -77,6 +90,7 @@ internal class AssOverlayView(
         player.addListener(playerListener)
         subtitleDelay.addListener(delayListener)
         secondary.addListener(secondaryListener)
+        if (renderConfig.fitsDisplay) displayManager?.registerDisplayListener(displayListener, null)
         post(bufferedPositionPoller)
     }
 
@@ -84,6 +98,7 @@ internal class AssOverlayView(
         removeCallbacks(bufferedPositionPoller)
         subtitleDelay.removeListener(delayListener)
         secondary.removeListener(secondaryListener)
+        if (renderConfig.fitsDisplay) displayManager?.unregisterDisplayListener(displayListener)
         player.clearVideoFrameMetadataListener(frameListener)
         player.removeListener(playerListener)
         super.onDetachedFromWindow()
@@ -91,17 +106,30 @@ internal class AssOverlayView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w <= 0 || h <= 0) return
-        val renderSize = assHandler.computeRenderSize(w, h)
-        if (renderSize.width < w || renderSize.height < h) {
-            holder.setFixedSize(renderSize.width, renderSize.height)
-        } else {
+        updateBufferSize()
+    }
+
+    private fun updateBufferSize() {
+        if (width <= 0 || height <= 0) return
+        val size = SubtitleSize.of(width, height, displayScale(), renderConfig.maxPixels)
+        if (size.width == width && size.height == height) {
             holder.setSizeFromLayout()
+        } else {
+            holder.setFixedSize(size.width, size.height)
         }
     }
 
+    /** 屏幕实际输出的像素是界面的几倍。输出 4K、界面还是 1080p 时是 2；界面更大时按 1 算。 */
+    private fun displayScale(): Float {
+        val display = display?.takeIf { renderConfig.fitsDisplay } ?: return 1f
+        // 界面的尺寸会随屏幕方向变，显示模式的不会，都取长边
+        val logical = Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }.let { maxOf(it.x, it.y) }
+        val physical = display.mode.let { maxOf(it.physicalWidth, it.physicalHeight) }
+        return if (logical > 0) (physical.toFloat() / logical).coerceAtLeast(1f) else 1f
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
-        renderer = AssOverlayRenderer(assHandler, holder.surface, prerenderConfig, stats, logStats, debugLoadFile, subtitleDelay, secondary)
+        renderer = AssOverlayRenderer(assHandler, holder.surface, renderConfig, stats, logStats, debugLoadFile, subtitleDelay, secondary)
             .also { it.start() }
         publishBufferedPosition()
     }

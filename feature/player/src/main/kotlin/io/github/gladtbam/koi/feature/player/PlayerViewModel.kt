@@ -97,6 +97,7 @@ import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.LoadedFont
+import io.github.gladtbam.koi.player.engine.PlaybackTuning
 import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
@@ -241,6 +242,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 哪些音频直通、多声道要不要转成杜比数字输出，开始播放时从设置读。 */
     private var passthrough = AudioPassthrough()
     private var dolbyDigital = false
+    private var tuning = PlaybackTuning()
 
     /** 对白增强，和夜间模式一样跟着设置走。 */
     private var dialogueBoost = DialogueBoost.OFF
@@ -1315,6 +1317,7 @@ class PlayerViewModel @AssistedInject constructor(
         secondaryPosition = settings.secondarySubtitlePosition
         passthrough = settings.audioPassthrough
         dolbyDigital = settings.dolbyDigitalOutput
+        tuning = PlaybackTuning(subtitleResolution = settings.subtitleResolution)
         val plan = plan(playing, wantedAudio)
         val choice = when (val result = sources.choose(session, playing.id, plan)) {
             is SourceChoice.Ready -> result
@@ -1750,6 +1753,7 @@ class PlayerViewModel @AssistedInject constructor(
             softwareVideo = softwareVideo,
             passthrough = passthrough,
             dolbyDigital = dolbyDigital,
+            tuning = tuning,
             preloaded = preloadedVideo,
         )
         preloadedVideo = null

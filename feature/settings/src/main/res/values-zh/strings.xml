@@ -142,6 +142,11 @@
     <string name="settings_subtitles_in_black_bar_detail">画面上下有黑边时生效，招牌和特效字不动</string>
     <string name="settings_secondary_subtitle_position">第二条字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放时的“字幕”面板中选择第二条字幕后生效。ASS 字幕保留原有样式，只调整上下位置</string>
+    <string name="settings_subtitle_resolution">字幕渲染分辨率</string>
+    <string name="settings_subtitle_resolution_detail">渲染 ASS 字幕用的分辨率，越高越清晰，也越占性能。来不及渲染时仍会自动降低</string>
+    <string name="settings_subtitle_resolution_auto">自动</string>
+    <string name="settings_subtitle_resolution_auto_detail">本设备为 %1$s</string>
+    <string name="settings_subtitle_resolution_4k_detail">仅在电视以 4K 输出时更清晰</string>
     <string name="secondary_position_avoid">原位置</string>
     <string name="secondary_position_avoid_detail">按字幕自身的位置显示，与第一条重叠时移到其上方</string>
     <string name="secondary_position_above">第一条上方</string>
@@ -495,7 +500,7 @@
     <string name="device_tier">性能档位</string>
     <string name="device_tier_high">高</string>
     <string name="device_tier_mid">中</string>
-    <string name="device_tier_low">低，字幕按 720p 渲染</string>
+    <string name="device_tier_low">低，字幕默认按 720p 渲染</string>
     <string name="device_app_version">Koi 版本</string>
     <string name="device_resolution">分辨率</string>
     <string name="device_refresh_rate">刷新率</string>

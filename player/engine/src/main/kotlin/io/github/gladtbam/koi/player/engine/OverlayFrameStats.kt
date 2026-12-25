@@ -51,6 +51,17 @@ internal class OverlayFrameStats {
     @Volatile
     var level: Int = 0
 
+    /** libass 现在按多大的画布排版，降级后比缓冲区小；还没画过时为 null。 */
+    @Volatile
+    var renderSize: SubtitleSize? = null
+        private set
+
+    /** 每帧都调用，没变时不新建对象。 */
+    fun setRenderSize(width: Int, height: Int) {
+        val last = renderSize
+        if (last?.width != width || last.height != height) renderSize = SubtitleSize(width, height)
+    }
+
     @Synchronized
     fun totals() = FrameTotals(presented = presented, late = late, missed = missed)
 

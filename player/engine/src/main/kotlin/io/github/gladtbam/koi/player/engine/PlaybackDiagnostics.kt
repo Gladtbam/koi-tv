@@ -100,6 +100,8 @@ data class SubtitleDiagnostics(
     val presentedFrames: Int,
     val lateFrames: Int,
     val missedFrames: Int,
+    /** libass 现在按多大的画布渲染；不是 libass 渲染的，或者还没开始渲染时为 null。 */
+    val renderSize: SubtitleSize?,
 )
 
 /**
@@ -235,13 +237,15 @@ class PlaybackDiagnostics internal constructor(
             ?.let { group -> (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat) }
             ?: return null
         val totals = overlayStats.totals()
+        val renderer = if (assHandler.track != null) SubtitleRenderer.LIBASS else SubtitleRenderer.MEDIA3
         return SubtitleDiagnostics(
             format = MediaLabels.codec(format.sampleMimeType, format.codecs),
-            renderer = if (assHandler.track != null) SubtitleRenderer.LIBASS else SubtitleRenderer.MEDIA3,
+            renderer = renderer,
             level = overlayStats.level,
             presentedFrames = totals.presented,
             lateFrames = totals.late,
             missedFrames = totals.missed,
+            renderSize = overlayStats.renderSize.takeIf { renderer == SubtitleRenderer.LIBASS },
         )
     }
 

@@ -184,6 +184,7 @@
     <string name="player_info_subtitle_off">No subtitles shown</string>
     <string name="player_info_renderer_libass">%1$s, Koi subtitle layer (libass)</string>
     <string name="player_info_renderer_media3">%1$s, Media3</string>
+    <string name="player_info_render_size">Render size</string>
     <string name="player_info_level">Quality reduction</string>
     <string name="player_info_level_0">None</string>
     <string name="player_info_level_1">Lower resolution</string>

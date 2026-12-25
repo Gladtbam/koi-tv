@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.player.engine
 
+import kotlin.math.sqrt
+
 /**
- * 字幕渲染的降级档位：
- * - 0：libass 按字幕层缓冲区的分辨率排版（缓冲区已按设备档位封顶）
- * - 1：排版分辨率降到 2/3，画的时候放大
+ * 字幕渲染的降级档位 [level]：
+ * - 0：libass 按字幕层缓冲区的分辨率排版（缓冲区已按设备档位或设置封顶）
+ * - 1：排版分辨率降低，画的时候放大
  * - 2：在 1 的基础上动画减半，隔一帧画一次，中间那帧沿用上一帧
+ *
+ * 分辨率一次降到 2/3，一般只降一次。设置里选的分辨率比这台设备平时用的（[usualPixels]）高时多降几次，
+ * 最低和选自动时一样，再高的设置也不会让字幕比原来更跟不上。
  *
  * 再画不过来的帧由显示线程保留上一张，不算一档。
  *
@@ -14,18 +19,28 @@ package io.github.gladtbam.koi.player.engine
  *
  * 时间都由调用方传入，方便测试。不是线程安全的。
  */
-internal class SubtitleLevelController {
+internal class SubtitleLevelController(private val usualPixels: Int) {
 
-    var level = 0
-        private set
+    /** 每降一步的分辨率比例，最后一步之后再降就是隔帧画。 */
+    private var scales = listOf(1f, REDUCED_SCALE)
+
+    /** 降了几步，0 是原样，等于 [scales] 的个数时隔帧画。 */
+    private var step = 0
+
+    val level: Int
+        get() = when {
+            halfRate -> MAX_LEVEL
+            step > 0 -> 1
+            else -> 0
+        }
 
     /** libass 排版用的分辨率相对于缓冲区的比例。 */
     val scale: Float
-        get() = if (level == 0) 1f else REDUCED_SCALE
+        get() = scales[step.coerceAtMost(scales.lastIndex)]
 
     /** 是否隔一帧画一次。 */
     val halfRate: Boolean
-        get() = level >= HALF_RATE_LEVEL
+        get() = step == scales.size
 
     private val utilization = FloatArray(WINDOW)
     private var sampleCount = 0
@@ -33,6 +48,24 @@ internal class SubtitleLevelController {
     private var lastChangeNs = UNSET
     private var lastUpNs = UNSET
     private var upHoldNs = INITIAL_UP_HOLD_NS
+
+    /** 缓冲区的尺寸变了，重新算能降到多低。隔帧画着的还是隔帧画。 */
+    fun onOutputPixels(pixels: Long) {
+        val new = scalesFor(pixels)
+        if (new == scales) return
+        step = if (halfRate) new.size else step.coerceAtMost(new.lastIndex)
+        scales = new
+        sampleCount = 0
+    }
+
+    private fun scalesFor(pixels: Long): List<Float> {
+        val lowest = REDUCED_SCALE * sqrt(minOf(1f, usualPixels.toFloat() / pixels.coerceAtLeast(1)))
+        return buildList {
+            add(1f)
+            // 差得很少时不再单独降一步
+            while (last() > lowest * 1.1f) add(maxOf(last() * REDUCED_SCALE, lowest))
+        }
+    }
 
     /**
      * 记录一次渲染。[costNs] 是 libass 画这一帧（连同上传纹理）花的时间，
@@ -61,30 +94,33 @@ internal class SubtitleLevelController {
 
         val overloaded = p90 > DOWN_UTILIZATION ||
             (missTimesNs.size >= DOWN_MISSES && p90 > MISS_UTILIZATION)
-        if (level < MAX_LEVEL && sinceChangeNs >= SETTLE_NS && overloaded) {
+        if (!halfRate && sinceChangeNs >= SETTLE_NS && overloaded) {
             // 刚升上去没多久又降，说明升早了，下次多等一会儿
             if (lastUpNs != UNSET && nowNs - lastUpNs < BACKOFF_WINDOW_NS) {
                 upHoldNs = minOf(upHoldNs * 2, MAX_UP_HOLD_NS)
             }
-            changeTo(level + 1, nowNs)
+            changeTo(step + 1, nowNs)
             return true
         }
-        if (level > 0 && sinceChangeNs >= upHoldNs && samples >= UP_MIN_SAMPLES &&
-            p90 * costOfLevelAbove() < UP_UTILIZATION
+        if (step > 0 && sinceChangeNs >= upHoldNs && samples >= UP_MIN_SAMPLES &&
+            p90 * costOfStepAbove() < UP_UTILIZATION
         ) {
             lastUpNs = nowNs
-            changeTo(level - 1, nowNs)
+            changeTo(step - 1, nowNs)
             return true
         }
         return false
     }
 
-    /** 升一档后占用率大约是现在的几倍。 */
-    private fun costOfLevelAbove(): Float =
-        if (level >= HALF_RATE_LEVEL) 2f else 1f / (REDUCED_SCALE * REDUCED_SCALE)
+    /** 升一步后占用率大约是现在的几倍。 */
+    private fun costOfStepAbove(): Float {
+        if (halfRate) return 2f
+        val ratio = scales[step - 1] / scales[step]
+        return ratio * ratio
+    }
 
-    private fun changeTo(newLevel: Int, nowNs: Long) {
-        level = newLevel
+    private fun changeTo(newStep: Int, nowNs: Long) {
+        step = newStep
         lastChangeNs = nowNs
         // 换档后只看新档位下的数据
         sampleCount = 0
@@ -98,7 +134,6 @@ internal class SubtitleLevelController {
 
     companion object {
         const val MAX_LEVEL = 2
-        private const val HALF_RATE_LEVEL = 2
         private const val REDUCED_SCALE = 2f / 3f
 
         private const val UNSET = Long.MIN_VALUE

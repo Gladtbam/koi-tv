@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.model.UiScale
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -113,6 +114,7 @@ class SettingsTransferTest {
                 remoteKeyBindings = mapOf(183 to "STOP"),
                 audioDelayMillis = 150,
                 slowSoftwareDecoding = setOf("vc1-1080"),
+                subtitleResolution = SubtitleResolution.P2160,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
@@ -160,7 +162,9 @@ class SettingsTransferTest {
     fun `换到别的型号，跟着设备的几项保持这台电视自己的`() = runTest {
         val old = Tv("old").apply { customize() }
         val new = Tv("new", model = "BRAVIA").apply {
-            playback.update { it.copy(audioDelayMillis = -50, slowSoftwareDecoding = setOf("hevc-2160")) }
+            playback.update {
+                it.copy(audioDelayMillis = -50, slowSoftwareDecoding = setOf("hevc-2160"), subtitleResolution = SubtitleResolution.P720)
+            }
         }
 
         // 小明的首页布局改过，这台电视上没登录；小红的没改过，不算
@@ -170,6 +174,7 @@ class SettingsTransferTest {
         assertEquals(mapOf(183 to "STOP"), settings.remoteKeyBindings)
         assertEquals(-50L, settings.audioDelayMillis)
         assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)
+        assertEquals(SubtitleResolution.P720, settings.subtitleResolution)
     }
 
     @Test
