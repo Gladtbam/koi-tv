@@ -64,7 +64,7 @@ internal object SubtitleUploadPage {
     )
 
     private fun done(lang: PageLanguage) = lang.pick(
-        "The TV is switching to it now. To add more, open “Add subtitles from phone” on the TV again.",
+        "The TV is switching to it now. To add more, open \"Add subtitles from phone\" on the TV again.",
         "电视正在切换到新字幕。如需继续添加，请在电视上重新打开“从手机添加字幕”。",
         "電視正在切換到新字幕。如需繼續新增，請在電視上重新開啟「從手機新增字幕」。",
     )

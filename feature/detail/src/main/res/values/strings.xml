@@ -93,7 +93,7 @@
     <string name="detail_refresh_accepted">The server is refreshing the metadata. This page updates in a moment.</string>
     <string name="detail_refresh_failed">Couldn\'t refresh the metadata. The server didn\'t respond, or this account isn\'t allowed to.</string>
     <string name="detail_delete">Delete</string>
-    <string name="detail_delete_title">Delete “%1$s” from the server?</string>
+    <string name="detail_delete_title">Delete \"%1$s\" from the server?</string>
     <string name="detail_delete_paths">These files or folders will be deleted from the server, and nobody will be able to watch them anymore:</string>
     <plurals name="detail_delete_more_paths">
         <item quantity="one">and %1$d more</item>
@@ -104,7 +104,7 @@
     <string name="detail_delete_continue">Continue</string>
     <string name="detail_delete_cancel">Cancel</string>
     <string name="detail_delete_confirm_title">Delete permanently?</string>
-    <string name="detail_delete_confirm_body">“%1$s” can\'t be recovered once its files are deleted.</string>
+    <string name="detail_delete_confirm_body">\"%1$s\" can\'t be recovered once its files are deleted.</string>
     <string name="detail_delete_confirm">Delete permanently</string>
     <string name="detail_deleting">Deleting…</string>
     <string name="detail_deleting_body">Waiting for the server to finish.</string>

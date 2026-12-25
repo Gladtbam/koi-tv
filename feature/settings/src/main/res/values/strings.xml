@@ -435,7 +435,7 @@
     <string name="home_layout_row_favorites">Favorites</string>
     <string name="home_layout_row_suggestions">Suggestions</string>
     <string name="home_layout_row_latest">Recently added · %1$s</string>
-    <string name="home_layout_merge_next_up">Combine “Continue watching” and “Next up”</string>
+    <string name="home_layout_merge_next_up">Combine \"Continue watching\" and \"Next up\"</string>
     <string name="home_layout_merge_next_up_detail">Show both in one row, most recently watched first</string>
     <string name="home_layout_shown">Shown</string>
     <string name="home_layout_hidden">Hidden</string>
@@ -483,10 +483,10 @@
     <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can\'t be verified.</string>
     <string name="server_addresses_error_unreachable">Can\'t connect to this address.</string>
     <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it\'s correct, you can add it anyway.</string>
-    <string name="settings_server_wake_off">Wake “%1$s” from sleep when you open Koi</string>
-    <string name="settings_server_wake_on">On. Koi wakes “%1$s” when it opens</string>
+    <string name="settings_server_wake_off">Wake \"%1$s\" from sleep when you open Koi</string>
+    <string name="settings_server_wake_on">On. Koi wakes \"%1$s\" when it opens</string>
     <string name="server_wake_title">Wake server</string>
-    <string name="server_wake_intro">If “%1$s” is asleep when you open Koi, Koi wakes it over the network and connects once it responds. The TV and the server must be on the same local network, and Wake-on-LAN must be turned on in the server\'s BIOS or system settings.</string>
+    <string name="server_wake_intro">If \"%1$s\" is asleep when you open Koi, Koi wakes it over the network and connects once it responds. The TV and the server must be on the same local network, and Wake-on-LAN must be turned on in the server\'s BIOS or system settings.</string>
     <string name="server_wake_label">Server\'s MAC address</string>
     <string name="server_wake_placeholder">For example, 00:11:32:AA:BB:CC</string>
     <string name="server_wake_save">Save</string>
