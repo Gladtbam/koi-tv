@@ -1,0 +1,275 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.model.FilmParts
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.QueuedItem
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * 换到别的条目：上一个、下一个、播完接着放、跳过片尾、跳过放不了的，以及手机发来的播放队列。
+ *
+ * 该换成哪一个往往要问服务器，问的时候还在播原来的。所有的换都从这里走，同时只等一个：又按了别的、手机投了别的，
+ * 等着的就作废，不会晚到了再换一次。已经在加载新的时（[onLoading]），原来那一个的前后也不算数了，再按下一集不起作用，
+ * 免得加载的还是它、队列却往后走了。
+ */
+internal class ItemSwitcher(
+    request: PlaybackRequest,
+    private val scope: CoroutineScope,
+    private val library: MediaLibraryService,
+    private val upNext: UpNext,
+    private val host: Host,
+) {
+    /** 播放页要提供的。 */
+    interface Host {
+        /** 正在播分段影片时，它的每一段。 */
+        val filmParts: FilmParts?
+
+        /** 跟着一起看的组时让组换到下一项（没有时提示），返回 true；不跟着组时返回 false。 */
+        fun groupNext(): Boolean
+
+        /** 同 [groupNext]，换到上一项。 */
+        fun groupPrevious(): Boolean
+
+        /** 放掉正在播的、报告它播到了哪里，[watched] 时算看完了。这时队列还是原来的。 */
+        fun release(watched: Boolean)
+
+        fun load(request: PlaybackRequest)
+
+        fun showNotice(notice: PlayerNotice)
+
+        suspend fun expireSession()
+    }
+
+    private enum class Reason { NEXT, PREVIOUS, ENDED, SKIPPED }
+
+    private class Current(val session: Session, val item: MediaItem) {
+        /** 是单集时，它所属的剧。 */
+        val seriesId: String? get() = item.seriesId.takeIf { item.type == MediaType.EPISODE }
+    }
+
+    /** 手机发来的播放队列；平时只有正在播的这一个，见 [PlayQueue]。跟着一起看的组时按组的播放列表放，这里也只有一个。 */
+    var queue = PlayQueue.of(request)
+        private set
+
+    /** 自动跳过片尾换到了下一项之前的队列，撤销时换回来。 */
+    private var queueBeforeSkip: PlayQueue? = null
+
+    /** 服务器已经知道的队列。在报告进度的线程上改。 */
+    @Volatile
+    private var reported: List<QueuedItem>? = null
+
+    /** 正在播的；正在加载、加载不了时为 null。 */
+    private var current: Current? = null
+    private var failed = false
+
+    private var job: Job? = null
+    private var reason = Reason.NEXT
+    private val waitingFor: Reason? get() = reason.takeIf { job?.isActive == true }
+
+    // ---- 播放页告诉这里现在怎样了 ----
+
+    /** 开始加载别的了。 */
+    fun onLoading() {
+        cancel()
+        upNext.clear()
+        current = null
+        failed = false
+    }
+
+    /** 加载不了，停在错误页上。 */
+    fun onFailed() {
+        failed = true
+    }
+
+    /** [item] 加载好、开始播了：去找它放完以后放什么。 */
+    fun onStarted(session: Session, item: MediaItem) {
+        current = Current(session, item)
+        queue = queue.started()
+        findNext()
+    }
+
+    /** 用户自己跳到了别处：不等着自动接下一项了。按了“下一集”的照样换。 */
+    fun onSeek() {
+        if (waitingFor == Reason.SKIPPED || waitingFor == Reason.ENDED) cancel()
+    }
+
+    /** 在等着换的不换了。 */
+    fun cancel() {
+        job?.cancel()
+        job = null
+    }
+
+    // ---- 换 ----
+
+    /** 换成播 [request]，它是 [queue] 里正在播的那一个。[watched]：正在播的算看完了。 */
+    fun play(request: PlaybackRequest, queue: PlayQueue = PlayQueue.of(request), watched: Boolean = false) {
+        cancel()
+        host.release(watched)
+        // 上一个的结束报告里要的还是原来的队列，放掉以后再换
+        this.queue = queue
+        host.load(request)
+    }
+
+    /** 在电视上另外选了 [item]，从它上次看到的地方开始。有播放队列时，放完它队列接着放。 */
+    fun play(item: MediaItem) = play(item.toRequest(), queue.visit(item.id))
+
+    /** 下一集，有播放队列时是队列的下一个，分段影片是下一段。没有时提示；不是剧集、也没有队列时什么都不做。 */
+    fun next() {
+        if (host.groupNext()) return
+        val current = current
+        if (current == null) {
+            // 这一个放不了，还可以换后面的
+            if (failed) queue.next()?.let { play(it.request, it) }
+            return
+        }
+        val part = host.filmParts?.next(current.item.id)
+        if (part != null) {
+            play(part.toRequest(), queue)
+            return
+        }
+        if ((current.seriesId == null && queue.items.size == 1) || waitingFor == Reason.NEXT) return
+        launch(Reason.NEXT) {
+            val next = upNext.await()
+            when {
+                next != null -> play(next)
+                upNext.failed -> host.showNotice(PlayerNotice.LOOKUP_FAILED)
+                else -> host.showNotice(PlayerNotice.NO_NEXT)
+            }
+        }
+    }
+
+    /** 上一集，顺序和下一集一样（跨季），有播放队列时是队列的上一个。已经是第一个时提示，其余同 [next]。 */
+    fun previous() {
+        if (host.groupPrevious()) return
+        val current = current
+        if (current == null) {
+            if (failed) queue.previous()?.let { play(it.request, it) }
+            return
+        }
+        val part = host.filmParts?.previous(current.item.id)
+        if (part != null) {
+            play(part.toRequest(), queue)
+            return
+        }
+        queue.previous()?.let {
+            play(it.request, it)
+            return
+        }
+        val seriesId = current.seriesId
+        if (seriesId == null) {
+            if (queue.items.size > 1) host.showNotice(PlayerNotice.NO_PREVIOUS)
+            return
+        }
+        if (waitingFor == Reason.PREVIOUS) return
+        launch(Reason.PREVIOUS) {
+            when (val result = library.previousEpisode(current.session, seriesId, current.item.part?.filmId ?: current.item.id)) {
+                is ServerResult.Success -> result.value
+                    ?.let { play(it.toRequest(), queue.visit(it.id, before = true)) }
+                    ?: host.showNotice(PlayerNotice.NO_PREVIOUS)
+                is ServerResult.Failure ->
+                    if (result.error == ServerError.SESSION_EXPIRED) host.expireSession() else host.showNotice(PlayerNotice.LOOKUP_FAILED)
+            }
+        }
+    }
+
+    /** 播完了：该接着放下一项时换过去，否则 [finish]。 */
+    fun ended(finish: () -> Unit) {
+        if (waitingFor == Reason.ENDED) return
+        // 按了“下一集”还在找时播完的：不管设置里有没有打开自动播放
+        val asked = waitingFor == Reason.NEXT
+        launch(Reason.ENDED) {
+            val next = if (asked) upNext.await() else upNext.awaitAutoPlay()
+            if (next != null) play(next) else finish()
+        }
+    }
+
+    /**
+     * 跳过了一直到片尾的片段：该接着放下一项时换过去、正在播的算看完了，再调 [onSwitched]；否则调 [otherwise]。
+     * 换过去以后可以 [undoSkip]。
+     */
+    fun skippedToEnd(otherwise: () -> Unit, onSwitched: () -> Unit) {
+        if (waitingFor == Reason.SKIPPED) return
+        launch(Reason.SKIPPED) {
+            val next = upNext.awaitAutoPlay()
+            when {
+                next == null -> otherwise()
+                // 等的时候可能跟上了一起看的组
+                host.groupNext() -> Unit
+                else -> {
+                    val before = queue
+                    play(next, watched = true)
+                    queueBeforeSkip = before
+                    onSwitched()
+                }
+            }
+        }
+    }
+
+    /** 撤销 [skippedToEnd]，换回 [request]。 */
+    fun undoSkip(request: PlaybackRequest) = play(request, queueBeforeSkip ?: queue)
+
+    /** 正在加载的这一个放不了：队列里还有可以换的就换过去，返回 true。 */
+    fun skipUnplayable(): Boolean {
+        val next = queue.skip() ?: return false
+        queue = next
+        host.load(next.request)
+        return true
+    }
+
+    // ---- 播放队列 ----
+
+    /** 手机上点了“接下来播放”（[next]）或“加到播放队列”：正在播的不动，放完它或者放完整个队列再放。 */
+    fun add(itemIds: List<String>, next: Boolean) {
+        fun PlayQueue.added() = if (next) addNext(itemIds) else addLast(itemIds)
+        queue = queue.added()
+        // 撤销自动跳过时换回原来的队列，刚加的也要在里面
+        queueBeforeSkip = queueBeforeSkip?.added()
+        // 正在加载时，开始播了自然按新的队列找
+        if (current != null) findNext()
+    }
+
+    /** 要告诉服务器的队列；它已经知道时为 null。队列可能很长，变了才带上。 */
+    val unreported: List<QueuedItem>? get() = queue.items.takeIf { it !== reported }
+
+    /** 服务器知道了队列是 [items]。 */
+    fun onReported(items: List<QueuedItem>) {
+        reported = items
+    }
+
+    /** 每个开始播放时都重新告诉服务器。 */
+    fun forgetReported() {
+        reported = null
+    }
+
+    private fun findNext() {
+        val current = current ?: return
+        upNext.find(current.session, current.item, host.filmParts?.next(current.item.id), queue.upcoming)
+    }
+
+    private fun play(next: NextItem, watched: Boolean = false) = play(
+        next.request,
+        when (next.kind) {
+            NextKind.PART -> queue
+            NextKind.QUEUE -> queue.next() ?: queue
+            // 队列放完了，之后和没有队列时一样
+            NextKind.EPISODE, NextKind.MOVIE -> PlayQueue.single(next.id)
+        },
+        watched,
+    )
+
+    private fun launch(reason: Reason, block: suspend () -> Unit) {
+        cancel()
+        this.reason = reason
+        job = scope.launch { block() }
+    }
+
+    private fun MediaItem.toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)
+}

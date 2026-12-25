@@ -75,7 +75,6 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.PlaystateAction
-import io.github.gladtbam.koi.core.model.QueuedItem
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -256,16 +255,6 @@ class PlayerViewModel @AssistedInject constructor(
     /** 正在播放（或正在加载）的是哪一集、怎么播；还没开始播放就失败时，重试按它重来。 */
     private var target: PlaybackRequest = request
 
-    /** 手机发来的播放队列；平时只有正在播的这一个，见 [PlayQueue]。跟着一起看的组时按组的播放列表放，这里也只有一个。 */
-    private var queue = PlayQueue.of(request)
-
-    /** 服务器已经知道的队列，见 [PlaybackReport.queue]。 */
-    @Volatile
-    private var reportedQueue: List<QueuedItem>? = null
-
-    /** 自动跳过片尾换到了下一项之前的队列，撤销时换回来。 */
-    private var queueBeforeSkip: PlayQueue? = null
-
     /**
      * 播放速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。
      * 跟着一起看的组时固定为 1。
@@ -318,11 +307,33 @@ class PlayerViewModel @AssistedInject constructor(
         preloadVideo = ::preloadVideo,
     )
 
-    /** 播完后等找下一集、决定播下一集还是退出。 */
-    private var endedJob: Job? = null
+    /** 换到别的条目都从这里走，播放队列也在里面。 */
+    private val switcher = ItemSwitcher(
+        request,
+        viewModelScope,
+        libraryService,
+        upNext,
+        object : ItemSwitcher.Host {
+            override val filmParts get() = this@PlayerViewModel.filmParts
 
-    /** 按频道键切换剧集；切换中再按不重复找。 */
-    private var episodeSwitchJob: Job? = null
+            override fun groupNext() = this@PlayerViewModel.groupNext()
+
+            override fun groupPrevious() = this@PlayerViewModel.groupPrevious()
+
+            override fun release(watched: Boolean) {
+                // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
+                if (watched) skippedToEnd = true
+                releaseCurrent()
+            }
+
+            override fun load(request: PlaybackRequest) = this@PlayerViewModel.load(request)
+
+            override fun showNotice(notice: PlayerNotice) = this@PlayerViewModel.showNotice(notice)
+
+            override suspend fun expireSession() = this@PlayerViewModel.expireSession()
+        },
+    )
+    private val queue: PlayQueue get() = switcher.queue
 
     /** 读这一季的每一集，给控制栏下方的“本季剧集”用。 */
     private var seasonEpisodesJob: Job? = null
@@ -366,14 +377,15 @@ class PlayerViewModel @AssistedInject constructor(
         val secondary: () -> Int?,
         val onSuccess: () -> Unit,
         val onFailure: (ServerError) -> Unit,
+        /** 原来的播放器已经出错、播不下去了：换不成时要走 [onFailure]，不能只是接着用原来的。 */
+        val rescue: Boolean,
         var onlyQuality: Boolean = false,
     )
 
     private var switchRequest: SwitchRequest? = null
 
     /**
-     * 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了：
-     * 它可能是解码出错后改由服务器转码，换不成时还要改用软解。
+     * 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了。
      */
     private val pendingSwitch: SwitchRequest?
         get() = switchRequest?.takeIf { switchJob?.isActive == true && !it.onlyQuality }
@@ -562,6 +574,7 @@ class PlayerViewModel @AssistedInject constructor(
         player = { exoPlayer },
         load = ::loadFromGroup,
         finish = ::finishPlayback,
+        isScreenBlank = { holdForDisplay },
     )
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
@@ -621,9 +634,14 @@ class PlayerViewModel @AssistedInject constructor(
                 if (!locked && (_uiState.value as? PlayerUiState.Ready)?.error == null) showNotice(PlayerNotice.CHILD_LOCK_OFF)
             }
         }
-        group.attach()
+        // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
+        // 交给马上就没了的这一页，就等于丢了
+        val commands = listOf(group.attach(), viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) })
+        viewModelScope.launch {
+            _uiState.first { it == PlayerUiState.Finished }
+            commands.forEach { it.cancel() }
+        }
         load(request)
-        viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
         viewModelScope.launch { subtitleUploads.uploads.collect(::onSubtitlesUploaded) }
         // 手机投来了别的视频：停下让位，照常报告进度。播放器马上放掉，低端盒子的硬件解码器不够两个一起用
         viewModelScope.launch {
@@ -714,14 +732,16 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun seekTo(positionMillis: Long) {
+        switcher.onSeek()
         val target = positionMillis.coerceAtLeast(0)
         if (!group.seekTo(target)) exoPlayer?.seekTo(target)
     }
 
-    /** 结束播放，退出播放页；播放器放掉时照常报告进度。 */
-    private fun finishPlayback() {
+    /** 离开了播放页，或者要停下：结束播放，播放器放掉时照常报告进度。 */
+    fun finishPlayback() {
         // 正在换集、换播放方式的也停下，不然加载好了又会播起来
-        listOf(endedJob, episodeSwitchJob, loadJob, qualityJob, softwareCheckJob, switchJob).forEach { it?.cancel() }
+        switcher.cancel()
+        listOf(loadJob, qualityJob, softwareCheckJob, switchJob).forEach { it?.cancel() }
         nextItemPreparer.cancel()
         _uiState.value = PlayerUiState.Finished
     }
@@ -732,14 +752,15 @@ class PlayerViewModel @AssistedInject constructor(
         val ready = _uiState.value as? PlayerUiState.Ready
         when (command) {
             is RemoteCommand.Play -> when (command.mode) {
-                PlayMode.NOW -> command.toPlaybackRequest().let { playRequest(it, PlayQueue.of(it)) }
+                PlayMode.NOW -> switcher.play(command.toPlaybackRequest())
                 PlayMode.NEXT, PlayMode.LAST -> addToQueue(command)
             }
             is RemoteCommand.Playstate -> onRemotePlaystate(command)
             is RemoteCommand.SetAudioStream ->
                 if (ready?.audioOptions?.any { it.track.index == command.index } == true) selectAudio(command.index)
             is RemoteCommand.SetSubtitleStream -> when {
-                command.index == PlaybackRequest.SUBTITLES_OFF -> selectSubtitle(null)
+                // 还在加载时改的是上一集的
+                command.index == PlaybackRequest.SUBTITLES_OFF -> if (ready != null) selectSubtitle(null)
                 ready?.subtitleOptions?.any { it.track.index == command.index } == true -> selectSubtitle(command.index)
             }
             is RemoteCommand.DisplayMessage -> showRemoteMessage(command)
@@ -754,24 +775,15 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val itemIds = command.itemIds.take(MAX_QUEUE_SIZE)
         val next = command.mode == PlayMode.NEXT
-        fun PlayQueue.added() = if (next) addNext(itemIds) else addLast(itemIds)
-        queue = queue.added()
-        // 撤销自动跳过时换回原来的队列，刚加的也要在里面
-        queueBeforeSkip = queueBeforeSkip?.added()
+        switcher.add(itemIds, next)
         showNotice(if (next) PlayerNotice.QUEUED_NEXT else PlayerNotice.QUEUED_LAST)
         // 正在加载时，加载好了自然按新的队列来
         val ready = _uiState.value as? PlayerUiState.Ready ?: return
         val session = playing?.session ?: return
         updateReady { it.copy(queuedPrevious = queue.hasPrevious, queuedNext = queue.hasNext) }
         mediaSession?.show(ready.item, seekSeconds.value, queue)
-        findNext(session, ready.item)
-        if (started) report(PlaybackService::reportProgress)
-    }
-
-    /** 找好 [item] 放完以后放什么，快放完时提前读。 */
-    private fun findNext(session: Session, item: MediaItem) {
-        upNext.find(session, item, filmParts?.next(item.id), queue.upcoming)
         nextItemPreparer.watch(session)
+        if (started) report(PlaybackService::reportProgress)
     }
 
     private fun onRemotePlaystate(command: RemoteCommand.Playstate) {
@@ -820,7 +832,7 @@ class PlayerViewModel @AssistedInject constructor(
         if (!isServerStream && !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
             playing.transcodeError = null
             updateReady { it.copy(error = null, isBuffering = true) }
-            switchSource(currentAudio()) { showPlaybackError(lastErrorCode) }
+            switchSource(currentAudio(), rescue = true) { showPlaybackError(lastErrorCode) }
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
@@ -854,7 +866,7 @@ class PlayerViewModel @AssistedInject constructor(
             switching && !switchingAudio -> {
                 val pending = pendingSwitch
                 if (pending == null) switchSource(index)
-                else switchSource(index, pending.subtitle, pending.secondary, pending.onSuccess, pending.onFailure)
+                else switchSource(index, pending.subtitle, pending.secondary, pending.onSuccess, pending.rescue, pending.onFailure)
             }
             playable -> {
                 cancelSwitch()
@@ -912,7 +924,7 @@ class PlayerViewModel @AssistedInject constructor(
             }
             if (this@PlayerViewModel.playing !== playing) return@launch
             if (pending != null) {
-                switchSource(audio, pending.subtitle, pending.secondary, pending.onSuccess, pending.onFailure)
+                switchSource(audio, pending.subtitle, pending.secondary, pending.onSuccess, pending.rescue, pending.onFailure)
             } else {
                 switchSource(audio)
                 switchRequest?.onlyQuality = true
@@ -1179,91 +1191,15 @@ class PlayerViewModel @AssistedInject constructor(
         return true
     }
 
-    /** 遥控器的频道 +：播放下一集，有播放队列时是队列的下一个。还在找下一集时等它找完；没有时提示。不是剧集、也没有队列时什么都不做。 */
-    override fun playNextEpisode() {
-        if (groupNext()) return
-        val playing = playing ?: return
-        val part = filmParts?.next(playing.id)
-        if (part != null) {
-            startItem(part)
-            return
-        }
-        if ((currentEpisode() == null && queue.items.size == 1) || episodeSwitchJob?.isActive == true) return
-        episodeSwitchJob = viewModelScope.launch {
-            val next = upNext.await()
-            // 等的时候已经换成别的了（比如一起看的组换了一项），这次按键作废
-            if (this@PlayerViewModel.playing !== playing) return@launch
-            when {
-                next != null -> startNext(next)
-                upNext.failed -> showNotice(PlayerNotice.LOOKUP_FAILED)
-                else -> showNotice(PlayerNotice.NO_NEXT)
-            }
-        }
+    private fun groupPrevious(): Boolean {
+        val moved = group.previous() ?: return false
+        if (!moved) showNotice(PlayerNotice.NO_PREVIOUS)
+        return true
     }
 
-    /**
-     * 遥控器的频道 −：播放上一集，顺序和下一集一样（跨季），有播放队列时是队列的上一个。已经是第一集时提示。
-     * 不是剧集、也没有队列时什么都不做。
-     */
-    override fun playPreviousEpisode() {
-        group.previous()?.let { moved ->
-            if (!moved) showNotice(PlayerNotice.NO_PREVIOUS)
-            return
-        }
-        val playing = playing ?: return
-        val part = filmParts?.previous(playing.id)
-        if (part != null) {
-            startItem(part)
-            return
-        }
-        queue.previous()?.let {
-            episodeSwitchJob?.cancel()
-            playRequest(it.request, it)
-            return
-        }
-        val current = currentEpisode()
-        if (current == null) {
-            if (queue.items.size > 1) showNotice(PlayerNotice.NO_PREVIOUS)
-            return
-        }
-        val (episode, seriesId) = current
-        if (episodeSwitchJob?.isActive == true) return
-        episodeSwitchJob = viewModelScope.launch {
-            val result = libraryService.previousEpisode(playing.session, seriesId, episode.part?.filmId ?: episode.id)
-            if (this@PlayerViewModel.playing !== playing) return@launch
-            when (result) {
-                is ServerResult.Success ->
-                    result.value?.let { startItem(it, queue.visit(it.id, before = true)) } ?: showNotice(PlayerNotice.NO_PREVIOUS)
-                is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
-                    expireSession()
-                } else {
-                    showNotice(PlayerNotice.LOOKUP_FAILED)
-                }
-            }
-        }
-    }
+    override fun playNextEpisode() = switcher.next()
 
-    /** 正在播的单集和它所属的剧；不是剧集时为 null。 */
-    private fun currentEpisode(): Pair<MediaItem, String>? {
-        val item = (_uiState.value as? PlayerUiState.Ready)?.item ?: return null
-        val seriesId = item.seriesId
-        return if (item.type == MediaType.EPISODE && seriesId != null) item to seriesId else null
-    }
-
-    /** 换成播 [item]，从它上次看到的地方开始。[queue] 是换了以后的队列；分段影片换一段时不变。 */
-    private fun startItem(item: MediaItem, queue: PlayQueue = this.queue) =
-        playRequest(PlaybackRequest(itemId = item.id, startPositionMillis = item.resumePositionMillis ?: 0), queue)
-
-    /** 接着放 [next]。 */
-    private fun startNext(next: NextItem) = playRequest(
-        next.request,
-        when (next.kind) {
-            NextKind.PART -> queue
-            NextKind.QUEUE -> queue.next() ?: queue
-            // 队列放完了，之后和没有队列时一样
-            NextKind.EPISODE, NextKind.MOVIE -> PlayQueue.single(next.id)
-        },
-    )
+    override fun playPreviousEpisode() = switcher.previous()
 
     /** 一起看的组换成了 [target]。别人的下一集指令可能比这边播完早到，睡眠定时选了“本集结束”时不跟过去。 */
     private fun loadFromGroup(target: PlaybackRequest) {
@@ -1273,19 +1209,8 @@ class PlayerViewModel @AssistedInject constructor(
         ) {
             stopForSleep()
         } else {
-            playRequest(target, PlayQueue.single(target.itemId))
+            switcher.play(target)
         }
-    }
-
-    /** 换成播 [target]，它是 [queue] 里正在播的那一个。 */
-    private fun playRequest(target: PlaybackRequest, queue: PlayQueue) {
-        endedJob?.cancel()
-        endedJob = null
-        // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
-        releaseCurrent()
-        // 上一个的结束报告里要的还是原来的位置，放掉以后再换
-        this.queue = queue
-        load(target)
     }
 
     private fun showNotice(notice: PlayerNotice, durationMillis: Long = NOTICE_MS) {
@@ -1299,6 +1224,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun load(target: PlaybackRequest) {
         this.target = target
+        switcher.onLoading()
         // 一起看时大家都按正常速度播
         if (group.beginLoad(target.itemId)) playbackSpeed = 1f
         // 换播放方式的都停下，包括还在判断的：[playing] 加载好之前还是上一集，不停的话上一集又会播起来
@@ -1355,13 +1281,10 @@ class PlayerViewModel @AssistedInject constructor(
      * 停在错误页上，重试时还是这一个。
      */
     private fun onLoadFailed(error: PlayerError) {
-        val next = queue.takeUnless { group.following || (error is PlayerError.Load && error.error.isTemporary) }?.skip()
-        if (next == null) {
-            _uiState.value = PlayerUiState.Failed(error)
-        } else {
-            queue = next
-            load(next.request)
-        }
+        val canSkip = !group.following && !(error is PlayerError.Load && error.error.isTemporary)
+        if (canSkip && switcher.skipUnplayable()) return
+        switcher.onFailed()
+        _uiState.value = PlayerUiState.Failed(error)
     }
 
     /**
@@ -1569,10 +1492,10 @@ class PlayerViewModel @AssistedInject constructor(
             lowered != null && lowered != noticedAutoQuality -> PlayerNotice.BANDWIDTH_LOWERED
             else -> null
         }
-        queue = queue.started()
         noticedAutoQuality = lowered
         loadSegments(session, detail, chapters, runTime)
-        findNext(session, detail.item)
+        switcher.onStarted(session, detail.item)
+        nextItemPreparer.watch(session)
         loadSeasonEpisodes(session, detail.item)
         if (progressJob == null) {
             progressJob = viewModelScope.launch {
@@ -1610,6 +1533,7 @@ class PlayerViewModel @AssistedInject constructor(
                 ?: FrameRateSwitch.NotApplied(refreshRate = null)
             holdForDisplay = false
             showPlayPause()
+            if (exoPlayer?.playbackState == Player.STATE_READY) group.onReady()
             if (target != null) updateReady { it.copy(frameRateSwitch = result) }
             // 跟着一起看的组时等组让大家一起开始
             if (!group.following && !startPaused) exoPlayer?.playWhenReady = true
@@ -1662,15 +1586,22 @@ class PlayerViewModel @AssistedInject constructor(
         subtitle: () -> Int? = ::currentSubtitle,
         secondary: () -> Int? = ::currentSecondary,
         onSuccess: () -> Unit = {},
+        rescue: Boolean = false,
         onFailure: (ServerError) -> Unit = ::showTranscodeError,
     ) {
         val playing = playing ?: return
         val version = playing.version
+        // 解码出错后正在改由服务器转码时又换了别的：换不成时照样要改用软解或者报错，不然停在出错的播放器上
+        val rescued = switchRequest?.takeIf { it.rescue && switchJob?.isActive == true }
+        val failed: (ServerError) -> Unit = { error ->
+            onFailure(error)
+            if (rescued != null && rescued.onFailure !== onFailure) rescued.onFailure(error)
+        }
         updateReady { it.copy(isBuffering = true) }
         qualityJob?.cancel()
         switchJob?.cancel()
         switchingAudio = false
-        switchRequest = SwitchRequest(audioIndex, subtitle, secondary, onSuccess, onFailure)
+        switchRequest = SwitchRequest(audioIndex, subtitle, secondary, onSuccess, failed, rescue || rescued != null)
         switchJob = viewModelScope.launch {
             when (val result = sources.choose(playing.session, playing.id, plan(playing, audioIndex.forServer()))) {
                 is SourceChoice.Ready -> {
@@ -1696,6 +1627,7 @@ class PlayerViewModel @AssistedInject constructor(
                     onSuccess()
                 }
                 is SourceChoice.Failed -> {
+                    switchRequest = null
                     if (result.error == ServerError.SESSION_EXPIRED) {
                         expireSession()
                     } else {
@@ -1716,7 +1648,7 @@ class PlayerViewModel @AssistedInject constructor(
                                 transcodeAllowed = !playing.serverRefused,
                             )
                         }
-                        onFailure(result.error)
+                        failed(result.error)
                     }
                 }
             }
@@ -1762,20 +1694,7 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         if (groupNext()) return
-        val playing = playing
-        viewModelScope.launch {
-            val next = upNext.awaitAutoPlay()
-            if (this@PlayerViewModel.playing !== playing) return@launch
-            if (next != null) {
-                skippedToEnd = true
-                queueBeforeSkip = queue
-                // 等的时候可能跟上了一起看的组
-                if (!groupNext()) startNext(next)
-                autoSkippedWhenStarted = undo
-            } else {
-                seekTo(duration)
-            }
-        }
+        switcher.skippedToEnd(otherwise = { seekTo(duration) }, onSwitched = { autoSkippedWhenStarted = undo })
     }
 
     /**
@@ -1827,9 +1746,8 @@ class PlayerViewModel @AssistedInject constructor(
         if (skipped.itemId == playing?.id) {
             seekTo(skipped.positionMillis)
         } else {
-            playRequest(
+            switcher.undoSkip(
                 PlaybackRequest(itemId = skipped.itemId, startPositionMillis = skipped.positionMillis, exactPosition = true),
-                queueBeforeSkip ?: queue,
             )
         }
     }
@@ -1876,8 +1794,7 @@ class PlayerViewModel @AssistedInject constructor(
         val current = (_uiState.value as? PlayerUiState.Ready)?.item ?: return
         if (episode.id == current.id) return
         val request = PlaybackRequest(itemId = episode.id, startPositionMillis = episode.resumePositionMillis ?: 0)
-        if (group.playItem(request)) return
-        startItem(episode, queue.visit(episode.id))
+        if (!group.playItem(request)) switcher.play(episode)
     }
 
     /** 播完了：设置里开着自动播放、也有下一集（或者合集里的下一部）时马上接着播，否则退出。 */
@@ -1896,11 +1813,7 @@ class PlayerViewModel @AssistedInject constructor(
             if (!moved) _uiState.value = PlayerUiState.Finished
             return
         }
-        if (endedJob?.isActive == true) return
-        endedJob = viewModelScope.launch {
-            val next = upNext.awaitAutoPlay()
-            if (next != null) startNext(next) else _uiState.value = PlayerUiState.Finished
-        }
+        switcher.ended { _uiState.value = PlayerUiState.Finished }
     }
 
     /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
@@ -2088,7 +2001,7 @@ class PlayerViewModel @AssistedInject constructor(
         )
         playing.decodeFailure = failure
         val audio = (_uiState.value as? PlayerUiState.Ready)?.selectedAudio ?: wantedAudio
-        switchSource(audio) { trySoftwareDecoding(playing, failure, errorCode) }
+        switchSource(audio, rescue = true) { trySoftwareDecoding(playing, failure, errorCode) }
     }
 
     /** 服务器帮不上忙：视频是设备的解码器出错、FFmpeg 能解的，从出错的位置改用软解，否则报错。 */
@@ -2106,7 +2019,7 @@ class PlayerViewModel @AssistedInject constructor(
                 return@launch
             }
             playing.decodeFailure = null
-            switchSource(currentAudio()) { showPlaybackError(errorCode) }
+            switchSource(currentAudio(), rescue = true) { showPlaybackError(errorCode) }
         }
     }
 
@@ -2155,13 +2068,13 @@ class PlayerViewModel @AssistedInject constructor(
         val playback = _playback.value ?: return
         val session = playing?.session ?: return
         val report = currentReport(playback.positionMillis, isPaused = !playback.player.isPlaying) ?: return
-        // 队列可能很长，变了才带上。等着发的那条可能被更新的进度顶掉，报成了才算服务器知道了
-        val items = queue.items
-        val changed = report.copy(queue = items.takeIf { it !== reportedQueue })
+        // 等着发的那条可能被更新的进度顶掉，报成了才算服务器知道了队列
+        val items = switcher.unreported
+        val changed = report.copy(queue = items)
         progressReports.send {
             val sent = playbackService.send(session, changed) is ServerResult.Success
             // 已经换成别的了就不记：每个开始播放时都重新带上队列
-            if (sent && _playback.value === playback) reportedQueue = items
+            if (sent && items != null && _playback.value === playback) switcher.onReported(items)
         }
     }
 
@@ -2222,12 +2135,13 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 结束这一集：放掉播放器，在应用级作用域里报告播放结束，页面关了也能报告完。 */
     private fun releaseCurrent() {
+        // 没有播放器时也要清掉，不能留给下一集
+        val skippedToEnd = skippedToEnd.also { skippedToEnd = false }
         val playback = _playback.value ?: return
         val player = playback.player
         // 播完、跳过片尾时报告片长，服务器据此标记为已看
         val finished = player.playbackState == Player.STATE_ENDED || skippedToEnd
         if (skippedToEnd) movedAtMillis = System.currentTimeMillis()
-        skippedToEnd = false
         val position = if (finished && player.duration != C.TIME_UNSET) {
             player.duration
         } else {
@@ -2248,7 +2162,7 @@ class PlayerViewModel @AssistedInject constructor(
         val session = playing?.session
         val wasStarted = started
         started = false
-        reportedQueue = null
+        switcher.forgetReported()
         val unfinished = progressReports.finish()
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码

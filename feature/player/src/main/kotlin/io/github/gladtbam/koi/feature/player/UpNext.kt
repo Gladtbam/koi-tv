@@ -85,6 +85,14 @@ internal class UpNext(
         }
     }
 
+    /** 正在换成别的，原来那一个的下一项不算数了。 */
+    fun clear() {
+        job?.cancel()
+        job = null
+        item = null
+        failed = false
+    }
+
     /** 等找完；片子很短或者服务器慢时，播完了可能还没找到。等的时候又重新找了（往队列里加了片子），就等新的。 */
     suspend fun await(): NextItem? {
         while (true) {

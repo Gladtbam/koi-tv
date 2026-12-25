@@ -35,7 +35,7 @@ class PlayerActivity : ComponentActivity() {
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
 
     /** 播放页显示出来后才有。 */
-    private var childLock: ChildLock? = null
+    private var viewModel: PlayerViewModel? = null
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -66,8 +66,8 @@ class PlayerActivity : ComponentActivity() {
                     }
                 }
                 DisposableEffect(viewModel) {
-                    childLock = viewModel.childLock
-                    onDispose { childLock = null }
+                    this@PlayerActivity.viewModel = viewModel
+                    onDispose { this@PlayerActivity.viewModel = null }
                 }
                 PlayerScreen(viewModel = viewModel, onExit = ::finish)
             }
@@ -79,7 +79,7 @@ class PlayerActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = KeyInput(event.keyCode, down = event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled)
-        return childLock?.onKey(key) == true || super.dispatchKeyEvent(event)
+        return viewModel?.childLock?.onKey(key) == true || super.dispatchKeyEvent(event)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -93,7 +93,9 @@ class PlayerActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) finish()
+        if (isChangingConfigurations) return
+        viewModel?.finishPlayback()
+        finish()
     }
 
     private fun decode(json: String): PlaybackRequest? =

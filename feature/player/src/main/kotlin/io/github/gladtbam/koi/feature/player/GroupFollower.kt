@@ -85,6 +85,8 @@ internal class GroupFollower(
     private val load: (PlaybackRequest) -> Unit,
     /** 组让大家停止播放。 */
     private val finish: () -> Unit,
+    /** 屏幕正在换显示模式，黑着：这时还不算准备好，不然组一开始，这台电视上看不到开头。换好后要再调一次 [onReady]。 */
+    private val isScreenBlank: () -> Boolean = { false },
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) {
     /** 正在播的组的那一项；不跟着组时为 null。放在 StateFlow 里，不跟着组了 [waiting] 也马上跟着变。 */
@@ -113,8 +115,8 @@ internal class GroupFollower(
         current != null && state is SyncPlayState.InGroup && state.group.state == SyncPlayGroupState.WAITING
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    fun attach() {
-        scope.launch { syncPlay.playerEvents().collect(::onEvent) }
+    /** 开始跟着组。取消返回的任务后不再接收组发来的，由应用另开一页。 */
+    fun attach(): Job {
         scope.launch { syncPlay.state.collect { if (it !is SyncPlayState.InGroup) stopFollowing() } }
         scope.launch {
             while (isActive) {
@@ -122,6 +124,7 @@ internal class GroupFollower(
                 correctDrift()
             }
         }
+        return scope.launch { syncPlay.playerEvents().collect(::onEvent) }
     }
 
     /**
@@ -154,7 +157,7 @@ internal class GroupFollower(
 
     fun onReady() {
         val current = item ?: return
-        if (!following) return
+        if (!following || isScreenBlank()) return
         bufferingJob?.cancel()
         if (awaitingReady || reportedBuffering) {
             awaitingReady = false
