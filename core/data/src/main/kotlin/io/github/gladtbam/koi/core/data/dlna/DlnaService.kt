@@ -58,7 +58,6 @@ internal class DlnaService(private val context: Context, private val renderer: C
                     delay(EVENT_GAP_MS)
                 }
             }
-            launch { renderer.forgetWhenIdle() }
             networks().collect { addresses ->
                 discovery?.stop()
                 discovery = null

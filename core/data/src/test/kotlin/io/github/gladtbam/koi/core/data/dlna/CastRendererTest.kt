@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.data.dlna
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -234,7 +236,7 @@ class CastRendererTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `停下一阵子后忘掉放过什么，又开始播时不忘`() = runTest {
-        backgroundScope.launch { renderer.forgetWhenIdle() }
+        backgroundScope.launch { renderer.forgetWhenIdle(flowOf(false)) }
         playing()
         advanceTimeBy(CastRenderer.FORGET_AFTER_MS * 2)
         assertEquals(TransportState.PLAYING, state)
@@ -247,5 +249,21 @@ class CastRendererTest {
         advanceTimeBy(CastRenderer.FORGET_AFTER_MS + 1)
         assertNull(renderer.status.value.media)
         assertEquals(TransportState.NO_MEDIA_PRESENT, state)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `停在出错页时一直能重试，关掉以后才开始算`() = runTest {
+        val screenOpen = MutableStateFlow(true)
+        backgroundScope.launch { renderer.forgetWhenIdle(screenOpen) }
+        playing()
+        renderer.failed(target!!.castId)
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS * 3)
+        renderer.play()
+        assertNotNull(target)
+        renderer.failed(target!!.castId)
+        screenOpen.value = false
+        advanceTimeBy(CastRenderer.FORGET_AFTER_MS + 1)
+        assertNull(renderer.status.value.media)
     }
 }

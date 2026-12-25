@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.login
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -93,6 +95,7 @@ internal fun ServerSelectContent(
     address: TextFieldState = rememberTextFieldState(),
 ) {
     val addressFocus = remember { FocusRequester() }
+    val connectFocus = remember { FocusRequester() }
     val firstServerFocus = remember { FocusRequester() }
     val headersFocus = remember { FocusRequester() }
     var addressFocused by remember { mutableStateOf(false) }
@@ -199,9 +202,13 @@ internal fun ServerSelectContent(
                             .focusRequester(addressFocus)
                             .onFocusChanged { addressFocused = it.hasFocus },
                     )
-                    // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = submit) {
+                    Row(
+                        // 从地址框按下键先到“连接”，不会落到更宽的“用手机登录”上
+                        modifier = Modifier.focusRestorer(connectFocus).focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
+                        Button(onClick = submit, modifier = Modifier.focusRequester(connectFocus)) {
                             Text(
                                 text = stringResource(
                                     if (uiState.connecting) R.string.login_connecting else R.string.login_connect,

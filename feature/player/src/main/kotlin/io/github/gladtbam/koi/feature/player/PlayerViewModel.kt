@@ -268,7 +268,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val sleep = SleepCountdown(
         viewModelScope,
         onChange = { timer, seconds -> updateReady { it.copy(sleepTimer = timer, sleepPromptSeconds = seconds) } },
-        onTimeUp = ::finishPlayback,
+        onTimeUp = ::stopForSleep,
     )
 
     /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
@@ -924,9 +924,10 @@ class PlayerViewModel @AssistedInject constructor(
     /** 睡眠定时快到时用户按了键：还有人在看，取消定时。 */
     override fun dismissSleepPrompt() = sleep.dismissPrompt()
 
-    /** 睡眠定时选了“本集结束”，这一集播完了：退出播放页，播放器放掉时照常报告进度。不接着播下一集。 */
+    /** 睡眠定时到了：退出播放页，播放器放掉时照常报告进度。也离开一起看的组，不然组换下一集时又会打开播放页。 */
     private fun stopForSleep() {
         sleep.set(SleepTimerOption.OFF)
+        group.leave()
         finishPlayback()
     }
 

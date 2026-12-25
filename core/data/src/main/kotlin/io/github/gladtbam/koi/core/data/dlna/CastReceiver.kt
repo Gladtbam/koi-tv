@@ -14,6 +14,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +79,11 @@ class CastReceiver internal constructor(
     internal suspend fun receive() = wanted.collectLatest { wanted ->
         if (!wanted) return@collectLatest
         try {
-            service()
+            coroutineScope {
+                val forgetting = launch { renderer.forgetWhenIdle(screen.map { it != null }) }
+                service()
+                forgetting.cancel()
+            }
         } catch (e: IOException) {
             Log.w(TAG, "接收投屏启动失败", e)
         } finally {

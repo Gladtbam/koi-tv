@@ -240,6 +240,29 @@ class SyncPlayTest {
     }
 
     @Test
+    fun `睡眠定时到了离开组以后，组换下一项不再打开播放页`() = runTest {
+        val syncPlay = connected()
+        val requests = mutableListOf<PlaybackRequest>()
+        backgroundScope.launch { syncPlay.playRequests.collect { requests += it } }
+        runCurrent()
+        // 连上时离开上次的组，不算
+        service.requests.clear()
+        syncPlay.leaveNow()
+        runCurrent()
+        assertEquals(emptyList<String>(), service.requests)
+
+        join()
+        service.requests.clear()
+        syncPlay.leaveNow()
+        // 服务器还没处理完离开，组就换了
+        assertEquals(SyncPlayState.Off, syncPlay.state.value)
+        service.events.emit(SyncPlayEvent.QueueChanged(queue(SyncPlayQueueReason.NEXT_ITEM, 1, joinedAt.plusSeconds(10))))
+        runCurrent()
+        assertEquals(listOf("leave"), service.requests)
+        assertEquals(emptyList<PlaybackRequest>(), requests)
+    }
+
+    @Test
     fun `晚到的旧播放列表不用，不换集的变动也不重新加载`() = runTest {
         val syncPlay = connected()
         val requests = mutableListOf<PlaybackRequest>()

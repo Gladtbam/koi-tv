@@ -233,18 +233,69 @@ class ItemSwitcherTest {
     }
 
     @Test
-    fun `还在找下一项时撤销或者自己跳走了，就不换了；按了下一集的照样换`() = runTest {
+    fun `还在找下一项时自己跳走了，就不换了`() = runTest {
+        val waits = listOf<() -> Unit>(
+            { switcher.skippedToEnd(otherwise = { log += "seek" }, onSwitched = { log += "switched" }) },
+            { switcher.ended { log += "finish" } },
+        )
+        for (wait in waits) {
+            val answer = CompletableDeferred<ServerResult<MediaItem?>>()
+            library.nextEpisode = { answer.await() }
+            start("e1")
+            wait()
+            switcher.onSeek()
+            answer.complete(ServerResult.Success(episode("e2")))
+            expect()
+        }
+    }
+
+    @Test
+    fun `按了下一集还在找时自己跳走了，照样换`() = runTest {
         val answer = CompletableDeferred<ServerResult<MediaItem?>>()
         library.nextEpisode = { answer.await() }
         start("e1")
-        switcher.skippedToEnd(otherwise = { log += "seek" }, onSwitched = { log += "switched" })
-        switcher.onSeek()
-        switcher.ended { log += "finish" }
-        switcher.onSeek()
         switcher.next()
         switcher.onSeek()
         answer.complete(ServerResult.Success(episode("e2")))
         expect("release e1", "load e2")
+    }
+
+    @Test
+    fun `播完了还在找下一项时又按上一集、下一集，没有可换的就退出，不停在最后一帧`() = runTest {
+        for (press in listOf<Pair<() -> Unit, PlayerNotice>>({ switcher.next() } to PlayerNotice.NO_NEXT, { switcher.previous() } to PlayerNotice.NO_PREVIOUS)) {
+            val answer = CompletableDeferred<ServerResult<MediaItem?>>()
+            library.nextEpisode = { answer.await() }
+            library.previousEpisode = { ServerResult.Success(null) }
+            start("e1")
+            switcher.ended { log += "finish" }
+            press.first()
+            answer.complete(ServerResult.Success(null))
+            expect(press.second.name, "finish")
+        }
+    }
+
+    @Test
+    fun `播完后又跳回去看了，按下一集没有可换的时不退出`() = runTest {
+        val answer = CompletableDeferred<ServerResult<MediaItem?>>()
+        library.nextEpisode = { answer.await() }
+        start("e1")
+        switcher.ended { log += "finish" }
+        switcher.next()
+        switcher.onSeek()
+        answer.complete(ServerResult.Success(null))
+        expect("NO_NEXT")
+    }
+
+    @Test
+    fun `关了自动播放，按了下一集还在找时跳过片尾，照样换`() = runTest {
+        autoPlay = false
+        val answer = CompletableDeferred<ServerResult<MediaItem?>>()
+        library.nextEpisode = { answer.await() }
+        start("e1")
+        switcher.next()
+        switcher.skippedToEnd(otherwise = { log += "seek" }, onSwitched = { log += "switched" })
+        answer.complete(ServerResult.Success(episode("e2")))
+        expect("release e1 watched", "load e2", "switched")
     }
 
     // ---- 播放队列 ----

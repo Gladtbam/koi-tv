@@ -127,6 +127,9 @@ internal class GroupFollower(
         return scope.launch { syncPlay.playerEvents().collect(::onEvent) }
     }
 
+    /** 离开组，见 [SyncPlay.leaveNow]。 */
+    fun leave() = syncPlay.leaveNow()
+
     /**
      * 开始加载 [itemId] 时调用：是组正在播的那一项就跟着组（加载好了不自己播放），返回 true。
      */

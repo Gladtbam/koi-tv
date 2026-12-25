@@ -323,6 +323,19 @@ class SyncPlay internal constructor(
         return result
     }
 
+    /**
+     * 睡眠定时到了：马上不再跟着组，组这时换下一项也不会又打开播放页；再告诉服务器离开了。其他人照常接着看。
+     */
+    fun leaveNow() {
+        val current = session ?: return
+        if (_state.value !is SyncPlayState.InGroup) return
+        leftGroup()
+        scope.launch {
+            val result = service.leaveGroup(current)
+            if (result is ServerResult.Failure) log("离开一起看的组失败：${result.error}")
+        }
+    }
+
     /** 在组里时让整个组从 [request] 开始播，返回 true；不在组里返回 false，由调用方自己打开播放页。 */
     fun playInGroup(request: PlaybackRequest): Boolean {
         if (_state.value !is SyncPlayState.InGroup) return false

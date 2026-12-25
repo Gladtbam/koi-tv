@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data.dlna
 
 import android.util.Log
 import io.github.gladtbam.koi.core.data.lan.LanServer
+import io.github.gladtbam.koi.core.data.lan.acceptUntilClosed
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.IOException
@@ -65,24 +66,7 @@ internal class DlnaHttpServer(
     }
 
     private fun acceptLoop(server: ServerSocket, pool: ThreadPoolExecutor) {
-        while (!server.isClosed) {
-            val socket = try {
-                server.accept()
-            } catch (e: IOException) {
-                if (server.isClosed) return
-                // 比如一时打开的文件太多。歇一下再接，免得一直出错时空转
-                Log.w(TAG, "接收连接出错", e)
-                try {
-                    Thread.sleep(ACCEPT_RETRY_MS)
-                } catch (_: InterruptedException) {
-                    return
-                }
-                continue
-            }
-            if (!LanAddress.isPrivate(socket.inetAddress)) {
-                closeQuietly(socket)
-                continue
-            }
+        server.acceptUntilClosed(TAG, LanAddress::isPrivate) { socket ->
             try {
                 pool.execute { serve(socket) }
             } catch (_: RejectedExecutionException) {
@@ -244,7 +228,6 @@ internal class DlnaHttpServer(
         const val MAX_CONNECTIONS = 6
         const val IDLE_THREAD_SECONDS = 15L
         const val SOCKET_TIMEOUT_MS = 10_000
-        const val ACCEPT_RETRY_MS = 200L
         const val BODY_NANOS = 15_000_000_000L
 
         /** 地址和 DIDL-Lite 一般几 KB，转义后会变长。 */

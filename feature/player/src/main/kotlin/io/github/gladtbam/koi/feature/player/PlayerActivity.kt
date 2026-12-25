@@ -69,7 +69,14 @@ class PlayerActivity : ComponentActivity() {
                     this@PlayerActivity.viewModel = viewModel
                     onDispose { this@PlayerActivity.viewModel = null }
                 }
-                PlayerScreen(viewModel = viewModel, onExit = ::finish)
+                PlayerScreen(
+                    viewModel = viewModel,
+                    onExit = {
+                        // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
+                        viewModel.finishPlayback()
+                        finish()
+                    },
+                )
             }
         }
     }

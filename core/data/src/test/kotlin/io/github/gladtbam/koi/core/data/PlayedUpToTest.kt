@@ -83,10 +83,32 @@ class PlayedUpToTest {
     }
 
     @Test
-    fun `连不上服务器时不再接着试`() = runTest {
-        val service = Service(seasons, mapOf("s1" to List(300) { episode(1, it + 1) }), failing = mapOf("s1e3" to ServerError.UNREACHABLE))
+    fun `一直连不上服务器时不再接着试`() = runTest {
+        val service = Service(
+            seasons,
+            mapOf("s1" to List(300) { episode(1, it + 1) }),
+            failing = mapOf("s1e3" to ServerError.UNREACHABLE, "s1e4" to ServerError.UNREACHABLE),
+        )
         assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markUpTo(episode(1, 300)))
         assertEquals(listOf("s1e1", "s1e2"), service.marked.toList())
+    }
+
+    @Test
+    fun `只有一季太慢超时时，其余的照样标记`() = runTest {
+        val service = Service(
+            seasons,
+            mapOf("s3" to listOf(episode(3, 1), episode(3, 2))),
+            failing = mapOf("s2" to ServerError.UNREACHABLE, "s3e2" to ServerError.UNREACHABLE),
+        )
+        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markUpTo(episode(3, 2)))
+        assertTrue("s3e1" in service.marked)
+    }
+
+    @Test
+    fun `登录失效时不再接着试`() = runTest {
+        val service = Service(seasons, mapOf("s1" to List(9) { episode(1, it + 1) }), failing = mapOf("s1e2" to ServerError.SESSION_EXPIRED))
+        assertEquals(ServerResult.Failure(ServerError.SESSION_EXPIRED), service.markUpTo(episode(1, 9)))
+        assertEquals(listOf("s1e1"), service.marked.toList())
     }
 
     @Test

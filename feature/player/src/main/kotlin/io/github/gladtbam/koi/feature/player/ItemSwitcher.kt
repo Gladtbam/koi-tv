@@ -70,6 +70,9 @@ internal class ItemSwitcher(
     private var current: Current? = null
     private var failed = false
 
+    /** 播完了、还没定接着放什么时，没有可放的就调它退出。 */
+    private var finish: (() -> Unit)? = null
+
     private var job: Job? = null
     private var reason = Reason.NEXT
     private val waitingFor: Reason? get() = reason.takeIf { job?.isActive == true }
@@ -98,11 +101,13 @@ internal class ItemSwitcher(
 
     /** 用户自己跳到了别处：不等着自动接下一项了。按了“下一集”的照样换。 */
     fun onSeek() {
+        finish = null
         if (waitingFor == Reason.SKIPPED || waitingFor == Reason.ENDED) cancel()
     }
 
     /** 在等着换的不换了。 */
     fun cancel() {
+        finish = null
         job?.cancel()
         job = null
     }
@@ -140,8 +145,8 @@ internal class ItemSwitcher(
             val next = upNext.await()
             when {
                 next != null -> play(next)
-                upNext.failed -> host.showNotice(PlayerNotice.LOOKUP_FAILED)
-                else -> host.showNotice(PlayerNotice.NO_NEXT)
+                upNext.failed -> notSwitched(PlayerNotice.LOOKUP_FAILED)
+                else -> notSwitched(PlayerNotice.NO_NEXT)
             }
         }
     }
@@ -173,22 +178,25 @@ internal class ItemSwitcher(
             when (val result = library.previousEpisode(current.session, seriesId, current.item.part?.filmId ?: current.item.id)) {
                 is ServerResult.Success -> result.value
                     ?.let { play(it.toRequest(), queue.visit(it.id, before = true)) }
-                    ?: host.showNotice(PlayerNotice.NO_PREVIOUS)
+                    ?: notSwitched(PlayerNotice.NO_PREVIOUS)
                 is ServerResult.Failure ->
-                    if (result.error == ServerError.SESSION_EXPIRED) host.expireSession() else host.showNotice(PlayerNotice.LOOKUP_FAILED)
+                    if (result.error == ServerError.SESSION_EXPIRED) host.expireSession() else notSwitched(PlayerNotice.LOOKUP_FAILED)
             }
         }
+    }
+
+    /** 没有可换的，提示一下。这时已经播完了的话，接着照播完处理，不会停在最后一帧。 */
+    private fun notSwitched(notice: PlayerNotice) {
+        host.showNotice(notice)
+        finish?.let(::ended)
     }
 
     /** 播完了：该接着放下一项时换过去，否则 [finish]。 */
     fun ended(finish: () -> Unit) {
         if (waitingFor == Reason.ENDED) return
-        // 按了“下一集”还在找时播完的：不管设置里有没有打开自动播放
-        val asked = waitingFor == Reason.NEXT
-        launch(Reason.ENDED) {
-            val next = if (asked) upNext.await() else upNext.awaitAutoPlay()
-            if (next != null) play(next) else finish()
-        }
+        val next = nextToPlay()
+        this.finish = finish
+        launch(Reason.ENDED) { next()?.let { play(it) } ?: finish() }
     }
 
     /**
@@ -197,8 +205,9 @@ internal class ItemSwitcher(
      */
     fun skippedToEnd(otherwise: () -> Unit, onSwitched: () -> Unit) {
         if (waitingFor == Reason.SKIPPED) return
+        val nextToPlay = nextToPlay()
         launch(Reason.SKIPPED) {
-            val next = upNext.awaitAutoPlay()
+            val next = nextToPlay()
             when {
                 next == null -> otherwise()
                 // 等的时候可能跟上了一起看的组
@@ -212,6 +221,9 @@ internal class ItemSwitcher(
             }
         }
     }
+
+    /** 播完、跳过片尾后接着放哪一个。按了“下一集”还在找时，不管设置里有没有打开自动播放。 */
+    private fun nextToPlay(): suspend () -> NextItem? = if (waitingFor == Reason.NEXT) upNext::await else upNext::awaitAutoPlay
 
     /** 撤销 [skippedToEnd]，换回 [request]。 */
     fun undoSkip(request: PlaybackRequest) = play(request, queueBeforeSkip ?: queue)
@@ -266,7 +278,7 @@ internal class ItemSwitcher(
     )
 
     private fun launch(reason: Reason, block: suspend () -> Unit) {
-        cancel()
+        job?.cancel()
         this.reason = reason
         job = scope.launch { block() }
     }
