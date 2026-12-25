@@ -45,12 +45,12 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
     var recreatePending by remember { mutableStateOf(false) }
     if (recreatePending) RecreateWhenFocused()
     val focusMemory = rememberFocusMemory()
-    // 换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行，主题只能从这里换
+    // 在这里换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行。同步来的主题由 RestoreFocusEffect 放回原处
     val themeRowFocus = remember { FocusRequester() }
-    var shownTheme by remember { mutableStateOf(themeStyle) }
+    var pickedTheme by remember { mutableStateOf<KoiThemeStyle?>(null) }
     LaunchedEffect(themeStyle) {
-        if (themeStyle == shownTheme) return@LaunchedEffect
-        shownTheme = themeStyle
+        if (themeStyle != pickedTheme) return@LaunchedEffect
+        pickedTheme = null
         withFrameNanos { }
         themeRowFocus.tryRequestFocus()
     }
@@ -79,7 +79,10 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
                 options = KoiThemeStyle.entries,
                 selected = themeStyle,
                 text = ::themeText,
-                onSelect = { KoiThemeSetting.set(context, it) },
+                onSelect = {
+                    if (it != themeStyle) pickedTheme = it
+                    KoiThemeSetting.set(context, it)
+                },
                 modifier = Modifier.focusRequester(themeRowFocus).settingRow(focusMemory, "theme"),
             )
         }

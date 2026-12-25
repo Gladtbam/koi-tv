@@ -6,6 +6,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import dagger.multibindings.StringKey
+import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteControlService
@@ -41,4 +42,9 @@ internal abstract class JellyfinModule {
     @IntoMap
     @StringKey("JELLYFIN")
     abstract fun syncPlayService(impl: JellyfinSyncPlayService): SyncPlayService
+
+    @Binds
+    @IntoMap
+    @StringKey("JELLYFIN")
+    abstract fun clientSettingsService(impl: JellyfinClientSettings): ClientSettingsService
 }

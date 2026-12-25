@@ -13,8 +13,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.data.certificates.PinnedCertificates
 import io.github.gladtbam.koi.core.data.certificates.PreferencesPinStore
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
+import io.github.gladtbam.koi.core.data.sync.DefaultSettingsSync
+import io.github.gladtbam.koi.core.data.sync.SettingsSync
+import io.github.gladtbam.koi.core.data.sync.StoredSyncSerializer
+import io.github.gladtbam.koi.core.data.sync.SyncedSettingsStore
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
+import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerHeaders
@@ -137,6 +143,22 @@ internal object DataModule {
         addresses,
         playbackService,
         playbackEvents,
+    )
+
+    @Provides
+    @Singleton
+    internal fun settingsSync(
+        @ApplicationContext context: Context,
+        settings: SyncedSettingsStore,
+        service: ClientSettingsService,
+        readySession: ReadySession,
+        remoteControl: RemoteControl,
+    ): SettingsSync = DefaultSettingsSync(
+        MemoryFallbackDataStore(context.jsonStore("settings_sync.json", StoredSyncSerializer)),
+        settings,
+        service,
+        readySession,
+        isPlaying = remoteControl.hasPlayer,
     )
 
     @Provides

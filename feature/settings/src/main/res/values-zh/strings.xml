@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">设置</string>
     <string name="settings_accounts">账号</string>
-    <string name="settings_accounts_detail">切换账号、PIN 锁、服务器地址</string>
+    <string name="settings_accounts_detail">切换账号、PIN 锁、服务器地址、同步设置</string>
     <string name="settings_interface">界面</string>
     <string name="settings_interface_detail">语言、主题、大小、首页和侧栏、屏保</string>
     <string name="settings_playback_detail">画质、刷新率和分辨率、跳过片头片尾、HDR</string>
@@ -497,6 +497,21 @@
     <string name="settings_scan_failed">没能开始扫描。服务器没有响应，或者不允许这个账号扫描。</string>
 
     <!-- 设备能力页 -->
+    <string name="settings_sync">同步设置</string>
+    <string name="settings_sync_detail">登录此账号的电视共用播放设置、字幕样式、遥控器按键、首页布局、字体替代规则、主题和海报大小，保存在“%1$s”的账号下。画质、画面、声音输出和投屏的设置不同步。</string>
+    <string name="settings_sync_turning_on">正在读取服务器上的设置…</string>
+    <string name="settings_sync_failing">已开启，但上次同步未成功，Koi 会自动重试。</string>
+    <string name="settings_sync_unreachable">未开启：无法连接服务器。</string>
+    <string name="settings_sync_refused">未开启：服务器没有保存设置。</string>
+    <string name="settings_sync_choose_title">服务器上已有此账号的设置</string>
+    <string name="settings_sync_choose_body">选择要保留的一份，另一份会被替换。</string>
+    <string name="settings_sync_use_server">服务器上的</string>
+    <string name="settings_sync_use_tv">这台电视的</string>
+    <string name="settings_sync_clear">清除服务器上的设置</string>
+    <string name="settings_sync_clear_detail">删除保存在服务器上的设置，并关闭各台电视的同步。电视上的设置保留。</string>
+    <string name="settings_sync_cleared">已清除，同步已关闭。</string>
+    <string name="settings_sync_clear_unreachable">未清除：无法连接服务器。</string>
+    <string name="settings_sync_clear_refused">未清除：服务器没有删除设置。</string>
     <string name="settings_connection">连接和测速</string>
     <string name="settings_connection_detail">到“%1$s”的延迟和网速，以及能否直接播放原画</string>
     <string name="connection_intro">从服务器下载一段随机数据，最多 2 秒。各部影片的码率不同，判断时留出 30% 的余量。</string>

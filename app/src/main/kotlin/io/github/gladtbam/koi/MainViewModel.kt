@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.ServerWaker
+import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -40,6 +41,7 @@ class MainViewModel @Inject constructor(
     gate: AccountGate,
     private val addresses: ServerAddresses,
     private val waker: ServerWaker,
+    private val settingsSync: SettingsSync,
 ) : ViewModel() {
 
     private val _connecting = MutableStateFlow(false)
@@ -55,8 +57,12 @@ class MainViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val authState: StateFlow<AuthState> = gate.state
         .mapLatest { state ->
-            // 服务器有几个地址时先选好再进首页，不然首页会用上次的地址去读，在外面打开时要等到超时
-            if (state is AccountGateState.Entered) prepare(state.account)
+            if (state is AccountGateState.Entered) {
+                // 开了设置同步的账号有自己的一套设置，显示页面之前换上
+                settingsSync.activate(state.account)
+                // 服务器有几个地址时先选好再进首页，不然首页会用上次的地址去读，在外面打开时要等到超时
+                prepare(state.account)
+            }
             when (state) {
                 AccountGateState.SignedOut -> AuthState.LoggedOut
                 AccountGateState.Choosing -> AuthState.ChoosingAccount

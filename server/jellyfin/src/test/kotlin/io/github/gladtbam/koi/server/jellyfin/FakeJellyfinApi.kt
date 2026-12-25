@@ -25,6 +25,9 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
 
     val requests: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
+    /** 和 [requests] 一一对应的请求内容。 */
+    val bodies: MutableList<Any?> = Collections.synchronizedList(mutableListOf())
+
     val jellyfin = Jellyfin(
         JellyfinOptions(
             context = ContextWrapper(null),
@@ -62,6 +65,7 @@ internal class FakeJellyfinApi(private val respond: (path: String) -> String) {
             val path = url.substringBefore('?')
             val query = url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.sortedBy { it.substringBefore('=') }.joinToString("&")
             requests += "$method $path $query".trim()
+            bodies += requestBody
             return RawResponse(respond(path).toByteArray(), 200, emptyMap())
         }
     }

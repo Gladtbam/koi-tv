@@ -7,6 +7,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import dagger.multibindings.StringKey
+import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteControlService
@@ -49,6 +50,11 @@ internal abstract class EmbyModule {
     @IntoMap
     @StringKey("EMBY")
     abstract fun syncPlayService(impl: EmbySyncPlayService): SyncPlayService
+
+    @Binds
+    @IntoMap
+    @StringKey("EMBY")
+    abstract fun clientSettingsService(impl: EmbyClientSettings): ClientSettingsService
 
     companion object {
         private const val CONNECT_TIMEOUT_SECONDS = 10L

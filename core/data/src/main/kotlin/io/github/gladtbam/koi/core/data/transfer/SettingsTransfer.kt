@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.UiScale
 import java.security.MessageDigest
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -27,8 +28,14 @@ import kotlinx.serialization.json.Json
 
 /** 界面主题的存取。主题在 core:designsystem 里，这里看不到，由设置模块提供。 */
 interface ThemeStore {
+    /** 现在的主题，换了时再发一次，见 [current]。 */
+    val themes: Flow<String>
+
     /** 现在的主题，存在设置文件里的名字。 */
     fun current(): String
+
+    /** 这个版本有没有这个主题。 */
+    fun isKnown(theme: String): Boolean
 
     /** 换成 [theme]；认不出这个名字时不变。 */
     fun set(theme: String)

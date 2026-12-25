@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">設定</string>
     <string name="settings_accounts">帳號</string>
-    <string name="settings_accounts_detail">切換帳號、PIN 鎖、伺服器位址</string>
+    <string name="settings_accounts_detail">切換帳號、PIN 鎖、伺服器位址、同步設定</string>
     <string name="settings_interface">介面</string>
     <string name="settings_interface_detail">語言、主題、大小、首頁和側邊欄、螢幕保護程式</string>
     <string name="settings_playback_detail">畫質、更新率和解析度、跳過片頭片尾、HDR</string>
@@ -497,6 +497,21 @@
     <string name="settings_scan_failed">無法開始掃描。伺服器沒有回應，或不允許這個帳號掃描。</string>
 
     <!-- 设备能力页 -->
+    <string name="settings_sync">同步設定</string>
+    <string name="settings_sync_detail">登入此帳號的電視共用播放設定、字幕樣式、遙控器按鍵、首頁版面配置、字型替代規則、主題和海報大小，儲存在「%1$s」的帳號下。畫質、畫面、聲音輸出和投放的設定不同步。</string>
+    <string name="settings_sync_turning_on">正在讀取伺服器上的設定…</string>
+    <string name="settings_sync_failing">已開啟，但上次同步未成功，Koi 會自動重試。</string>
+    <string name="settings_sync_unreachable">未開啟：無法連線至伺服器。</string>
+    <string name="settings_sync_refused">未開啟：伺服器沒有儲存設定。</string>
+    <string name="settings_sync_choose_title">伺服器上已有此帳號的設定</string>
+    <string name="settings_sync_choose_body">選擇要保留的一份，另一份會被取代。</string>
+    <string name="settings_sync_use_server">伺服器上的</string>
+    <string name="settings_sync_use_tv">這台電視的</string>
+    <string name="settings_sync_clear">清除伺服器上的設定</string>
+    <string name="settings_sync_clear_detail">刪除儲存在伺服器上的設定，並關閉各台電視的同步。電視上的設定保留。</string>
+    <string name="settings_sync_cleared">已清除，同步已關閉。</string>
+    <string name="settings_sync_clear_unreachable">未清除：無法連線至伺服器。</string>
+    <string name="settings_sync_clear_refused">未清除：伺服器沒有刪除設定。</string>
     <string name="settings_connection">連線和測速</string>
     <string name="settings_connection_detail">到「%1$s」的延遲和網速，以及能否直接播放原始畫質</string>
     <string name="connection_intro">從伺服器下載一段隨機資料，最多 2 秒。各部影片的位元率不同，判斷時留出 30% 的餘量。</string>

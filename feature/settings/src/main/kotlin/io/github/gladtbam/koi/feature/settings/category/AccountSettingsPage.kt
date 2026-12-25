@@ -43,17 +43,24 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalDialogs
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
 import io.github.gladtbam.koi.feature.settings.server.LibraryScanRow
+import io.github.gladtbam.koi.feature.settings.sync.ChooseSettingsDialog
+import io.github.gladtbam.koi.feature.settings.sync.ClearSyncedSettingsRow
+import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncRow
+import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncViewModel
+import io.github.gladtbam.koi.feature.settings.sync.SyncStep
 import kotlinx.coroutines.delay
 
-/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，批准别的设备的快速连接，管理员还能扫描媒体库。 */
+/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
 @Composable
 internal fun AccountSettingsPage(
     viewModel: SettingsViewModel,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     quickConnect: QuickConnectApprovalViewModel = hiltViewModel(),
+    settingsSync: SettingsSyncViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncState by settingsSync.uiState.collectAsStateWithLifecycle()
     val lockActions = remember(viewModel) {
         AccountLockActions(
             onUnlock = viewModel::unlock,
@@ -149,6 +156,23 @@ internal fun AccountSettingsPage(
                     modifier = Modifier.settingRow(focusMemory, "connection"),
                 )
             }
+            item {
+                SettingsSyncRow(
+                    uiState = syncState,
+                    serverName = account.serverName,
+                    onChange = settingsSync::setEnabled,
+                    modifier = Modifier.settingRow(focusMemory, "settingsSync"),
+                )
+            }
+            if (syncState.canClear) {
+                item {
+                    ClearSyncedSettingsRow(
+                        uiState = syncState,
+                        onClear = settingsSync::clearServer,
+                        modifier = Modifier.settingRow(focusMemory, "clearSyncedSettings"),
+                    )
+                }
+            }
             // 下面两行要问过服务器才知道有没有，放在最后，出现时上面的行不动
             if (quickConnectAvailable) {
                 item {
@@ -179,6 +203,9 @@ internal fun AccountSettingsPage(
         )
     }
     QuickConnectApprovalDialogs(quickConnect)
+    if (syncState.step == SyncStep.CHOOSING) {
+        ChooseSettingsDialog(onChoose = settingsSync::choose, onDismiss = settingsSync::cancelChoosing)
+    }
 }
 
 @Composable

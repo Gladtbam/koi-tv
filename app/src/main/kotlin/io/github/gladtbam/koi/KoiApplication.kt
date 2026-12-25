@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.remote.ServerChanges
+import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerTls
@@ -88,6 +89,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var stoppedReports: Lazy<StoppedReports>
 
+    @Inject
+    lateinit var settingsSync: Lazy<SettingsSync>
+
     override fun onCreate() {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
@@ -102,6 +106,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         transcodePermission.get().start(applicationScope)
         // 上次退出播放时断网，没报给服务器的进度
         stoppedReports.get().start(applicationScope)
+        // 开了设置同步的账号：打开 Koi 时读一次服务器上的，改了设置就写上去
+        settingsSync.get().start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.get().start(applicationScope)
         // 在别的设备上看了什么、媒体库里多了什么时，页面自己刷新；在下面连服务器之前就开始听

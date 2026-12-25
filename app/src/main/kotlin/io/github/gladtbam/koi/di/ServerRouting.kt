@@ -10,6 +10,8 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.ClientSettings
+import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
@@ -54,7 +56,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
 
 /*
- * 界面只认 core:model 里的服务器接口（登录、媒体库、播放、遥控、一起看）。Jellyfin 和 Emby 各自把实现按服务器类型放进映射表，
+ * 界面只认 core:model 里的服务器接口（登录、媒体库、播放、遥控、一起看、存在服务器上的设置）。Jellyfin 和 Emby 各自把实现按服务器类型放进映射表，
  * 这里按会话里记下的服务器类型选用。
  */
 
@@ -76,6 +78,9 @@ internal abstract class ServerRoutingModule {
 
     @Binds
     abstract fun syncPlayService(impl: RoutingSyncPlayService): SyncPlayService
+
+    @Binds
+    abstract fun clientSettingsService(impl: RoutingClientSettingsService): ClientSettingsService
 }
 
 /**
@@ -384,4 +389,14 @@ internal class RoutingSyncPlayService @Inject constructor(
     override suspend fun serverClock(session: Session) = of(session).serverClock(session)
 
     override fun events(session: Session) = of(session).events(session)
+}
+
+@Singleton
+internal class RoutingClientSettingsService @Inject constructor(
+    private val servers: Map<String, @JvmSuppressWildcards Provider<ClientSettingsService>>,
+) : ClientSettingsService {
+    override suspend fun read(session: Session) = servers.of(session.server.type).read(session)
+
+    override suspend fun save(session: Session, read: ClientSettings, changes: Map<String, String?>) =
+        servers.of(session.server.type).save(session, read, changes)
 }

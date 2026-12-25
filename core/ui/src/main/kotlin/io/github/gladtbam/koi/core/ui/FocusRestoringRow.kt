@@ -131,7 +131,7 @@ internal class RowFocusItemNode(var key: String, var memory: FocusMemory) :
         // 焦点没变时也会收到事件（比如滚动时重新挂上），整页的记忆只在变了时记
         val changed = focusState != lastState
         lastState = focusState
-        if (changed && focusState.isFocused) memory.onFocused(key)
+        if (changed && focusState.isFocused) memory.onFocused(this)
         settleJob?.cancel()
         if (!focusState.isFocused) return
         // 列表里的一行：行和整个列表都记下，从旁边回到列表时才能回到原来那一行

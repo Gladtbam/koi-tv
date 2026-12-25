@@ -1,0 +1,166 @@
+package io.github.gladtbam.koi.core.data.sync
+
+import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.StoredJson
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.PosterSize
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+
+/** 一个账号现在用着的设置。[playback] 里只有 [SyncedSettingsCodec.PLAYBACK_SECTIONS] 列出的几项会同步。 */
+internal data class SyncedSettings(
+    val playback: PlaybackSettings = PlaybackSettings(),
+    val home: HomeLayout = HomeLayout(),
+    val fonts: SubstituteRules = SubstituteRules(),
+    val theme: String = "",
+    val posterSize: PosterSize = PosterSize.MEDIUM,
+)
+
+/**
+ * 会同步的设置和 JSON 之间的换算。JSON 分成几组，存到服务器上时一组一个键；每一项都写，和默认值一样的也写，
+ * 别的电视才知道要改回默认。
+ *
+ * 以后只能加字段，不能改已有字段的意思：旧版本照样会读写这几组。真要改时换一个新的名字。
+ */
+internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean) {
+
+    /** 全是默认值的一份，合并时用来补上旧版本没写的字段。 */
+    val defaults: JsonObject = encode(SyncedSettings())
+
+    fun encode(settings: SyncedSettings): JsonObject {
+        val languages = settings.playback.languages
+        // 集合按固定的顺序写，内容一样时比出来就一样
+        val sorted = settings.playback.copy(languages = languages.copy(understood = languages.understood.toSortedSet()))
+        val playback = SyncJson.encodeToJsonElement(PlaybackSettings.serializer(), sorted).jsonObject
+        val sections = PLAYBACK_SECTIONS.mapValues { (_, fields) -> JsonObject(playback.filterKeys { it in fields }) }
+        return JsonObject(sections + mapOf(HOME to encodeHome(settings.home), FONTS to encodeFonts(settings.fonts), APPEARANCE to encodeAppearance(settings)))
+    }
+
+    /**
+     * 把 [content] 里有的几项换到 [onto] 上。一项一项地换：没有的、读不懂的（别的版本写的，或者坏了）留着 [onto] 的，
+     * 不影响其他项。
+     */
+    fun decode(content: JsonObject, onto: SyncedSettings): SyncedSettings {
+        val appearance = content[APPEARANCE] as? JsonObject
+        return SyncedSettings(
+            playback = decodePlayback(content, onto.playback),
+            home = (content[HOME] as? JsonObject)?.let { decodeHome(it, onto.home) } ?: onto.home,
+            fonts = (content[FONTS] as? JsonObject)?.let { decodeFonts(it, onto.fonts) } ?: onto.fonts,
+            theme = appearance?.get(THEME).text()?.takeIf(isKnownTheme) ?: onto.theme,
+            posterSize = appearance?.get(POSTER_SIZE).text()?.let { name -> PosterSize.entries.firstOrNull { it.name == name } } ?: onto.posterSize,
+        )
+    }
+
+    private fun decodePlayback(content: JsonObject, onto: PlaybackSettings): PlaybackSettings {
+        val changes = PLAYBACK_SECTIONS.entries.fold(emptyMap<String, JsonElement>()) { all, (section, fields) ->
+            all + (content[section] as? JsonObject).orEmpty().filterKeys { it in fields }
+        }
+        return decodeFields(PlaybackSettings.serializer(), onto, changes).let { it.copy(subtitleLook = it.subtitleLook.coerced()) }
+    }
+
+    /** 自己加的行按键存成一张表：两台电视各加一行时两行都在，这个版本读不懂的行也留得下来。 */
+    private fun encodeHome(layout: HomeLayout): JsonObject {
+        val sorted = layout.copy(hiddenRows = layout.hiddenRows.toSortedSet(), hiddenLibraries = layout.hiddenLibraries.toSortedSet())
+        val rows = layout.customRows.associate { it.key to SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), it) }
+        return JsonObject(SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject + (CUSTOM_ROWS to JsonObject(rows)))
+    }
+
+    private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
+        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.values?.mapNotNull { decodeOrNull(CustomHomeRow.serializer(), it) }
+        return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(customRows = rows ?: onto.customRows).coerced()
+    }
+
+    private fun encodeFonts(rules: SubstituteRules) = JsonObject(
+        mapOf(
+            FONT_STYLES to rules.styles.mapKeys { (style, _) -> style.name }.toJson(),
+            FONT_NAMES to rules.fonts.toJson(),
+        ),
+    )
+
+    private fun decodeFonts(content: JsonObject, onto: SubstituteRules) = SubstituteRules(
+        styles = content[FONT_STYLES].texts()?.mapNotNull { (name, family) ->
+            SubtitleFontStyle.entries.firstOrNull { it.name == name }?.let { it to family }
+        }?.toMap() ?: onto.styles,
+        fonts = content[FONT_NAMES].texts() ?: onto.fonts,
+    )
+
+    private fun encodeAppearance(settings: SyncedSettings) = JsonObject(
+        mapOf(THEME to JsonPrimitive(settings.theme), POSTER_SIZE to JsonPrimitive(settings.posterSize.name)),
+    )
+
+    /** 把 [onto] 的几个字段换成 [changes]，读不懂的字段不换。 */
+    private fun <T> decodeFields(serializer: KSerializer<T>, onto: T, changes: Map<String, JsonElement>): T {
+        var fields = SyncJson.encodeToJsonElement(serializer, onto).jsonObject
+        decodeOrNull(serializer, JsonObject(fields + changes))?.let { return it }
+        var result = onto
+        for (change in changes) {
+            val next = JsonObject(fields + change.toPair())
+            decodeOrNull(serializer, next)?.let {
+                fields = next
+                result = it
+            }
+        }
+        return result
+    }
+
+    private fun <T> decodeOrNull(serializer: DeserializationStrategy<T>, element: JsonElement): T? = try {
+        SyncJson.decodeFromJsonElement(serializer, element)
+    } catch (_: IllegalArgumentException) {
+        // SerializationException 也是它的子类
+        null
+    }
+
+    private fun Map<String, String>.toJson() = JsonObject(mapValues { JsonPrimitive(it.value) })
+
+    private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    /** 一张键和值都是文字的表，不是文字的项跳过。 */
+    private fun JsonElement?.texts(): Map<String, String>? =
+        (this as? JsonObject)?.mapNotNull { (key, value) -> value.text()?.let { key to it } }?.toMap()
+
+    companion object {
+        /**
+         * [PlaybackSettings] 里会同步的字段，按组分。没列出的不同步，换一台电视就不一定合适：
+         * 画质（看那台电视的网速）、刷新率和分辨率切换、HDR、缓冲、ASS 渲染分辨率、软解记录，
+         * 声音输出（直通、AC-3、声道数、音画同步、夜间模式、对白增强，看接的是什么音响、在哪个房间），
+         * 以及接收投屏（打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开）。
+         */
+        val PLAYBACK_SECTIONS: Map<String, Set<String>> = mapOf(
+            "playback" to setOf(
+                "autoPlayNext",
+                "autoPlayCollection",
+                "pauseInfo",
+                "languages",
+                "skipPreferences",
+                "seekSeconds",
+                "resumeRewindSeconds",
+                "showMissingEpisodes",
+            ),
+            "subtitles" to setOf("secondarySubtitlePosition", "textSubtitleStyle", "subtitleLook", "subtitlesInBlackBar"),
+            "remote" to setOf("remoteKeyBindings", "remoteLongPressBindings"),
+        )
+
+        /** 首页布局。只有它本来就按账号分，其他几组是整台电视共用的。 */
+        const val HOME = "home"
+        private const val FONTS = "fonts"
+        private const val APPEARANCE = "appearance"
+
+        val SECTIONS: Set<String> = PLAYBACK_SECTIONS.keys + setOf(HOME, FONTS, APPEARANCE)
+
+        private const val CUSTOM_ROWS = "customRows"
+        private const val FONT_STYLES = "styles"
+        private const val FONT_NAMES = "fonts"
+        private const val THEME = "theme"
+        private const val POSTER_SIZE = "posterSize"
+
+        private val SyncJson = Json(StoredJson) { encodeDefaults = true }
+    }
+}

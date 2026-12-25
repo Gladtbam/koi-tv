@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
@@ -55,6 +56,11 @@ class SignOutTest {
                 calls += "clear rewatches $accountKey"
             }
         },
+        settingsSync = object : SettingsSync by unused() {
+            override suspend fun forget(accountKey: String, isLast: Boolean) {
+                calls += "forget sync $accountKey last $isLast"
+            }
+        },
     )
 
     @Test
@@ -68,6 +74,7 @@ class SignOutTest {
                 "clear stops $key",
                 "clear fonts $key",
                 "clear rewatches $key",
+                "forget sync $key last false",
                 "leave $key next ${xiaogang.key}",
             ),
             calls,
@@ -78,6 +85,6 @@ class SignOutTest {
     fun `退出唯一的账号后没有可换的`() = runTest {
         saved.value = listOf(xiaoming)
         signOut(xiaoming)
-        assertEquals("leave ${xiaoming.key} next null", calls.last())
+        assertEquals(listOf("forget sync ${xiaoming.key} last true", "leave ${xiaoming.key} next null"), calls.takeLast(2))
     }
 }

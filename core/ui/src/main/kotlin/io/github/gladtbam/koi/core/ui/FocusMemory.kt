@@ -18,6 +18,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.requestFocus
+import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import kotlinx.coroutines.launch
 
 /**
@@ -51,8 +53,11 @@ class FocusMemory internal constructor(internal val saved: MutableState<String?>
     /** 正在由 [restore] 放焦点，这时获得焦点不算用户移过去的。 */
     private var restoring = false
 
-    internal fun onFocused(key: String) {
-        saved.value = key
+    private var lastFocused: RowFocusItemNode? = null
+
+    internal fun onFocused(item: RowFocusItemNode) {
+        saved.value = item.key
+        lastFocused = item
         if (!restored && !restoring) placedBeforeRestore = true
     }
 
@@ -65,6 +70,12 @@ class FocusMemory internal constructor(internal val saved: MutableState<String?>
         } finally {
             restoring = false
         }
+    }
+
+    /** 焦点放回刚才的控件。它不在了，或者已经拿去显示别的内容时，同 [restore]。 */
+    internal fun refocus() {
+        val last = lastFocused?.takeIf { it.isAttached && it.key == saved.value }
+        if (last?.requestFocus() != true) restore()
     }
 }
 
@@ -151,6 +162,8 @@ fun Modifier.refocusWhenGone(
  * 但焦点还在页面上时不动，免得用户正在看的地方被抢走焦点。
  *
  * 记住的控件在滚动列表里、还没显示出来时请求不到焦点，[beforeRestore] 先把它滚到屏幕上。
+ *
+ * 换主题时整个页面重新挂到新的主题下，焦点会丢，也在这里放回刚才的控件：同步设置时主题可能在任何一页上变。
  */
 @Composable
 fun RestoreFocusEffect(
@@ -173,6 +186,14 @@ fun RestoreFocusEffect(
         withFrameNanos { }
         if (!memory.restore()) currentOnNotRestored()
         memory.restored = true
+    }
+    val themeStyle = savedKoiThemeStyle()
+    var shownTheme by remember { mutableStateOf(themeStyle) }
+    LaunchedEffect(themeStyle) {
+        if (themeStyle == shownTheme) return@LaunchedEffect
+        shownTheme = themeStyle
+        withFrameNanos { }
+        memory.refocus()
     }
 }
 

@@ -5,10 +5,11 @@ import io.github.gladtbam.koi.core.data.DataStoreFontRulesRepository
 import io.github.gladtbam.koi.core.data.DataStoreHomeLayoutRepository
 import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.DataStoreSessionRepository
+import io.github.gladtbam.koi.core.data.FakePosterSize
+import io.github.gladtbam.koi.core.data.FakeTheme
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
-import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
@@ -45,29 +46,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private class FakeTheme : ThemeStore {
-    var value = "blue"
-
-    override fun current() = value
-
-    override fun set(theme: String) {
-        value = theme
-    }
-}
-
 private class FakeUiScale : UiScaleSetting {
     override val scale = MutableStateFlow(UiScale.STANDARD)
 
     override fun set(scale: UiScale) {
         this.scale.value = scale
-    }
-}
-
-private class FakePosterSize : PosterSizeSetting {
-    override val size = MutableStateFlow(PosterSize.MEDIUM)
-
-    override fun set(size: PosterSize) {
-        this.size.value = size
     }
 }
 

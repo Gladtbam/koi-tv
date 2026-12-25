@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="settings_title">Settings</string>
     <string name="settings_accounts">Accounts</string>
-    <string name="settings_accounts_detail">Switch accounts, PIN lock, server addresses</string>
+    <string name="settings_accounts_detail">Switch accounts, PIN lock, server addresses, sync settings</string>
     <string name="settings_interface">Interface</string>
     <string name="settings_interface_detail">Language, theme, size, home and sidebar, screen saver</string>
     <string name="settings_playback_detail">Quality, refresh rate and resolution, skipping intros and credits, HDR</string>
@@ -507,6 +507,21 @@
     <string name="settings_scan_failed">Couldn\'t start the scan. The server didn\'t respond, or this account isn\'t allowed to.</string>
 
     <!-- 设备能力页 -->
+    <string name="settings_sync">Sync settings</string>
+    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
+    <string name="settings_sync_turning_on">Checking for settings on the server…</string>
+    <string name="settings_sync_failing">On, but the last sync didn\'t work. Koi will keep trying.</string>
+    <string name="settings_sync_unreachable">Not turned on: couldn\'t reach the server.</string>
+    <string name="settings_sync_refused">Not turned on: the server didn\'t save the settings.</string>
+    <string name="settings_sync_choose_title">The server already has settings for this account</string>
+    <string name="settings_sync_choose_body">Which ones should be kept? The others will be replaced.</string>
+    <string name="settings_sync_use_server">Use the server\'s</string>
+    <string name="settings_sync_use_tv">Use this TV\'s</string>
+    <string name="settings_sync_clear">Clear settings on the server</string>
+    <string name="settings_sync_clear_detail">Deletes the settings stored on the server and turns off sync on every TV. Each TV keeps its current settings.</string>
+    <string name="settings_sync_cleared">Cleared. Sync is off.</string>
+    <string name="settings_sync_clear_unreachable">Not cleared: couldn\'t reach the server.</string>
+    <string name="settings_sync_clear_refused">Not cleared: the server didn\'t delete the settings.</string>
     <string name="settings_connection">Connection and speed test</string>
     <string name="settings_connection_detail">Latency and speed to \"%1$s\", and which originals can play directly</string>
     <string name="connection_intro">Downloads random data from the server for up to 2 seconds. Actual bitrates vary by title, so the results allow a margin of 30%.</string>

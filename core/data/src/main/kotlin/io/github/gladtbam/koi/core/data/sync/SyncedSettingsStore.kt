@@ -1,0 +1,51 @@
+package io.github.gladtbam.koi.core.data.sync
+
+import io.github.gladtbam.koi.core.data.FontRulesRepository
+import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.PosterSizeSetting
+import io.github.gladtbam.koi.core.data.transfer.ThemeStore
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+
+/** 会同步的设置分散在几个仓库里，这里合在一起读、一起换。 */
+internal class SyncedSettingsStore @Inject constructor(
+    private val playback: PlaybackSettingsRepository,
+    private val homeLayouts: HomeLayoutRepository,
+    private val fontRules: FontRulesRepository,
+    private val theme: ThemeStore,
+    private val posterSize: PosterSizeSetting,
+) {
+    fun isKnownTheme(theme: String): Boolean = this.theme.isKnown(theme)
+
+    fun settings(accountKey: String): Flow<SyncedSettings> = combine(
+        playback.settings,
+        homeLayouts.layout(accountKey),
+        fontRules.rules,
+        theme.themes,
+        posterSize.size,
+        ::SyncedSettings,
+    )
+
+    suspend fun current(accountKey: String): SyncedSettings = settings(accountKey).first()
+
+    /**
+     * 把 [current] 换成 [updated]，一样的不写。写的时候可能正好又改了，[settle] 按那时的设置重新算一次。
+     */
+    suspend fun update(
+        accountKey: String,
+        current: SyncedSettings,
+        updated: SyncedSettings,
+        settle: (SyncedSettings) -> SyncedSettings = { updated },
+    ) {
+        if (updated.playback != current.playback) playback.update { settle(current.copy(playback = it)).playback }
+        if (updated.home != current.home) homeLayouts.update(accountKey) { settle(current.copy(home = it)).home }
+        if (updated.fonts != current.fonts) fontRules.replace(settle(current.copy(fonts = fontRules.rules.first())).fonts)
+        if (updated.theme != current.theme) theme.set(settle(current.copy(theme = theme.current())).theme)
+        if (updated.posterSize != current.posterSize) {
+            posterSize.set(settle(current.copy(posterSize = posterSize.size.value)).posterSize)
+        }
+    }
+}
