@@ -361,7 +361,7 @@
     <string name="legal_document_language">zh</string>
     <string name="legal_scroll_hint">按上下键滚动</string>
     <string name="startup_notice_title">欢迎使用 Koi</string>
-    <string name="startup_notice_server">浏览和播放时，Koi 只连接你登录的 Jellyfin 或 Emby 服务器。服务器地址、账号的登录状态和设置都只保存在这台电视上。</string>
+    <string name="startup_notice_server">浏览和播放时，Koi 只连接你登录的 Jellyfin 或 Emby 服务器。服务器地址、账号的登录状态和设置默认只保存在这台电视上。</string>
     <string name="startup_notice_other">Koi 每天最多一次连接 GitHub 检查新版本，可在“设置 → 关于”中关闭；下载更新和字体包时也会连接 GitHub。语音搜索使用系统自带的语音输入。</string>
     <string name="startup_notice_no_data">Koi 不向开发者发送任何数据。</string>
     <string name="startup_notice_license">Koi 是按 GPL-3.0 许可证发布的开源软件，不提供任何担保。隐私政策和使用条款随时可以在“设置 → 关于”中查看。</string>

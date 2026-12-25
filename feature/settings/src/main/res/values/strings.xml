@@ -370,7 +370,7 @@
     <string name="legal_document_language">en</string>
     <string name="legal_scroll_hint">Up and down to scroll</string>
     <string name="startup_notice_title">Welcome to Koi</string>
-    <string name="startup_notice_server">For browsing and playback, Koi connects only to the Jellyfin or Emby servers you sign in to. Server addresses, account sign-ins and settings are stored only on this TV.</string>
+    <string name="startup_notice_server">For browsing and playback, Koi connects only to the Jellyfin or Emby servers you sign in to. By default, server addresses, account sign-ins and settings are stored only on this TV.</string>
     <string name="startup_notice_other">Koi checks GitHub for a new version at most once a day; you can turn this off in Settings → About. Downloading updates and font packs also connects to GitHub, and voice search uses your system\'s voice input.</string>
     <string name="startup_notice_no_data">Koi sends no data to the developer.</string>
     <string name="startup_notice_license">Koi is open-source software released under the GPL-3.0 license, without any warranty. You can read the privacy policy and terms of use any time in Settings → About.</string>
