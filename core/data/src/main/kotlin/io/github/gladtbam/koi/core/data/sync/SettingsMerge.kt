@@ -24,8 +24,10 @@ internal class SettingsMerge(private val defaults: JsonObject) {
             val before = base?.get(key)
             if (base != null && mine == before) continue
             val default = defaults[key]
-            merged[key] = if (mine is JsonObject && default is JsonObject) {
-                merge(server[key] as? JsonObject ?: JsonObject(emptyMap()), before as? JsonObject, mine, default)
+            val theirs = server[key] as? JsonObject
+            // 服务器上整组都没有时放上这台电视的整组：只放改过的几项，映射表里其余的就像是被删掉了
+            merged[key] = if (mine is JsonObject && default is JsonObject && theirs != null) {
+                merge(theirs, before as? JsonObject, mine, default)
             } else {
                 mine
             }

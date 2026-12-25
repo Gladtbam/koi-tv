@@ -389,6 +389,20 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `服务器上整张按键表没了时，改一个键不会把其余的都删掉`() {
+        val (living, bedroom) = twoTvs()
+        living.change { it.copy(remoteKeyBindings = mapOf(183 to "STOP", 184 to "NEXT")) }
+        living.sync()
+        bedroom.sync()
+        server.edit("playback") { it - "remoteKeyBindings" }
+        living.change { it.copy(remoteKeyBindings = it.remoteKeyBindings + (185 to "MENU")) }
+        living.sync()
+        bedroom.sync()
+        assertEquals(setOf(183, 184, 185), living.settings.playback.remoteKeyBindings.keys)
+        assertEquals(living.settings, bedroom.settings)
+    }
+
+    @Test
     fun `用这台电视的，服务器上的整份换掉，只留不认识的`() {
         val (living, bedroom) = twoTvs()
         living.change { it.copy(remoteKeyBindings = mapOf(183 to "STOP"), pauseInfo = false) }

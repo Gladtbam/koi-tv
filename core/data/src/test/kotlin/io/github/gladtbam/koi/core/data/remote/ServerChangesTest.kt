@@ -246,6 +246,19 @@ class ServerChangesTest {
     }
 
     @Test
+    fun `连接一会儿就断一次时，隔一段时间才刷新一次`() = runTest {
+        started()
+        pass(ServerChanges.MAX_WAIT_MS)
+        repeat(4) {
+            send(ServerChange.Connected)
+            pass(ServerChanges.LIBRARY_GAP_MS / 4)
+        }
+        assertEquals(1, refreshes.size)
+        pass(ServerChanges.QUIET_MS)
+        assertEquals(2, refreshes.size)
+    }
+
+    @Test
     fun `换了账号不刷新，页面是重新打开的`() = runTest {
         started()
         send(ServerChange.UserDataChanged)

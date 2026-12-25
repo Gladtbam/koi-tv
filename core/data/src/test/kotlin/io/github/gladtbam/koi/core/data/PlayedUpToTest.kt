@@ -35,7 +35,7 @@ class PlayedUpToTest {
     private class Service(
         private val seasons: List<MediaItem>,
         private val episodes: Map<String, List<MediaItem>>,
-        private val failing: Set<String> = emptySet(),
+        private val failing: Map<String, ServerError> = emptyMap(),
     ) : MediaLibraryService by unused() {
         val marked: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
 
@@ -46,7 +46,7 @@ class PlayedUpToTest {
 
         override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> {
             check(played)
-            if (itemId in failing) return ServerResult.Failure(ServerError.UNREACHABLE)
+            failing[itemId]?.let { return ServerResult.Failure(it) }
             marked += itemId
             return ServerResult.Success(Unit)
         }
@@ -76,10 +76,17 @@ class PlayedUpToTest {
     }
 
     @Test
-    fun `有一项没存上时返回错误`() = runTest {
-        val service = Service(seasons, mapOf("s1" to listOf(episode(1, 1), episode(1, 2))), failing = setOf("s1e1"))
-        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markUpTo(episode(1, 2)))
+    fun `有一项没存上时返回错误，其余的照样标记`() = runTest {
+        val service = Service(seasons, mapOf("s1" to listOf(episode(1, 1), episode(1, 2))), failing = mapOf("s1e1" to ServerError.UNKNOWN))
+        assertEquals(ServerResult.Failure(ServerError.UNKNOWN), service.markUpTo(episode(1, 2)))
         assertEquals(listOf("s1e2"), service.marked.toList())
+    }
+
+    @Test
+    fun `连不上服务器时不再接着试`() = runTest {
+        val service = Service(seasons, mapOf("s1" to List(300) { episode(1, it + 1) }), failing = mapOf("s1e3" to ServerError.UNREACHABLE))
+        assertEquals(ServerResult.Failure(ServerError.UNREACHABLE), service.markUpTo(episode(1, 300)))
+        assertEquals(listOf("s1e1", "s1e2"), service.marked.toList())
     }
 
     @Test

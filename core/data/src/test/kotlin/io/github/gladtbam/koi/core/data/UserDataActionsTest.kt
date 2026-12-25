@@ -95,10 +95,10 @@ class UserDataActionsTest {
 
     @Test
     fun `标到这一集时有的没存上，存上的不再补报，页面也刷新`() {
-        results["s2e1"] = ServerError.UNREACHABLE
+        results["s2e1"] = ServerError.UNKNOWN
         actions.markPlayedUpTo(episode(2), failures::add)
         assertEquals(setOf("s1", "s2e2"), stoppedReports.forgotten.toSet())
-        assertEquals(listOf(ServerError.UNREACHABLE), failures)
+        assertEquals(listOf(ServerError.UNKNOWN), failures)
         assertEquals(listOf("s2e2"), changed)
     }
 }

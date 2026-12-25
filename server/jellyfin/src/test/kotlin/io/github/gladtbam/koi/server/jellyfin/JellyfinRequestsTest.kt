@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.runBlocking
@@ -97,6 +98,15 @@ class JellyfinRequestsTest {
 
         val expected = checkNotNull(javaClass.getResource("/jellyfin-requests.txt")).readText().trim()
         assertEquals(expected, actual)
+    }
+
+    @Test
+    fun `按 ID 读很多条目时分几次读，顺序不变`() {
+        val api = FakeJellyfinApi { "{\"Items\":[{\"Id\":\"${id(7)}\",\"Type\":\"Movie\"},{\"Id\":\"${id(150)}\",\"Type\":\"Movie\"}],\"TotalRecordCount\":2,\"StartIndex\":0}" }
+        val ids = (250 downTo 1).map(::id)
+        val result = runBlocking { JellyfinLibraryService(api.clients).itemsByIds(session, ids + id(7)) }
+        assertEquals(listOf(100, 100, 50), api.requests.map { it.split("ids=").size - 1 })
+        assertEquals(listOf(id(150), id(7)), (result as ServerResult.Success).value.map { it.id })
     }
 
     private companion object {

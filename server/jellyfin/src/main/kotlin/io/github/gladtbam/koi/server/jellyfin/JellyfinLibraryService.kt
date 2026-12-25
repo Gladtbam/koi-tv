@@ -553,8 +553,9 @@ internal class JellyfinLibraryService @Inject constructor(
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> {
         if (ids.isEmpty()) return ServerResult.Success(emptyList())
         return call(session) { api ->
-            val result = api.cards(session, "/Items", ITEMS_CARD_QUERY + mapOf("ids" to ids, "enableTotalRecordCount" to false))
-            val byId = result.items.associateBy { it.id.toString() }
+            val byId = ids.distinct().chunked(MAX_IDS_PER_REQUEST)
+                .flatMap { api.cards(session, "/Items", ITEMS_CARD_QUERY + mapOf("ids" to it, "enableTotalRecordCount" to false)).items }
+                .associateBy { it.id.toString() }
             ServerResult.Success(ids.distinct().mapNotNull { id -> byId[id]?.toMediaItem(session.server.baseUrl) })
         }
     }
@@ -680,6 +681,9 @@ internal class JellyfinLibraryService @Inject constructor(
 
     private companion object {
         const val TAG = "JellyfinLibraryService"
+
+        /** ID 写在地址里，每个三十多个字符，太多了服务器嫌地址太长不认。 */
+        const val MAX_IDS_PER_REQUEST = 100
 
         /** 查缺失的集时同时问几季。 */
         const val MISSING_PARALLEL = 4

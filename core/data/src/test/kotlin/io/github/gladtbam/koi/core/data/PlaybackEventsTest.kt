@@ -75,6 +75,21 @@ class PlaybackEventsTest {
     }
 
     @Test
+    fun `等着刷新自己改的时服务器上也变了，还是按自己改的刷新，之后分开算`() = runTest {
+        page()
+        events.onUserDataChanged("e1")
+        advanceTimeBy(1_000)
+        events.onServerChanged()
+        advanceTimeBy(PlaybackEvents.HIDDEN_DELAY_MS + 1)
+        assertEquals(listOf(RefreshCause.OWN_CHANGE), causes)
+
+        backgroundScope.launch { state.collect {} }
+        events.onServerChanged()
+        runCurrent()
+        assertEquals(listOf(RefreshCause.OWN_CHANGE, RefreshCause.SERVER_CHANGE), causes)
+    }
+
+    @Test
     fun `自己改的条目和服务器上的变化分开通知`() = runTest {
         val items = mutableListOf<String>()
         backgroundScope.launch { events.userDataChanged.collect { items += it } }

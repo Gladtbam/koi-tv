@@ -57,14 +57,18 @@ class PlaybackEvents @Inject constructor() {
      *   等返回到下面的页面时，它多半也已经是新的。
      * - 服务器上变了的，等显示出来再刷新：返回栈里可能有好几页，扫描媒体库时隔一阵就变一次，不值得每一页都重新读。
      *
-     * 等的时候又变了的话只刷新一次。
+     * 等的时候又变了的话只刷新一次；其中有这台电视上改的，就按这台电视上改的算，它要刷新得更全。
      */
     suspend fun refreshOnChange(state: MutableStateFlow<*>, refresh: (RefreshCause) -> Unit) {
-        refreshes.collectLatest { cause ->
+        var ownPending = false
+        refreshes.collectLatest { latest ->
+            if (latest == RefreshCause.OWN_CHANGE) ownPending = true
+            val cause = if (ownPending) RefreshCause.OWN_CHANGE else latest
             when (cause) {
                 RefreshCause.OWN_CHANGE -> withTimeoutOrNull(HIDDEN_DELAY_MS) { state.awaitShown() }
                 RefreshCause.SERVER_CHANGE -> state.awaitShown()
             }
+            ownPending = false
             refresh(cause)
         }
     }

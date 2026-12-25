@@ -80,7 +80,7 @@ class ServerChanges internal constructor(
             val returned = session.key == account
             if (returned) {
                 // 电视刚唤醒时网络可能还没好：一连上就刷新，连不上（比如代理不放行 WebSocket）时过一会儿也刷新
-                missed(session, RETURN_WAIT_MS)
+                missed(session, RETURN_WAIT_MS, gapMs = 0)
             } else {
                 // 刚打开 Koi 或者换了账号，页面都是刚读的
                 account = session.key
@@ -98,10 +98,11 @@ class ServerChanges internal constructor(
             when (change) {
                 ServerChange.Connected -> {
                     if (returned && !connected) {
-                        missed(session, quietMs = 0)
+                        missed(session, quietMs = 0, gapMs = 0)
                     } else if (connected || elapsedMillis() - openedAt >= CONNECT_MS) {
-                        // 断线重连，或者打开 Koi 后很久才连上。打开后马上连上的不算，页面也是这时候读的
-                        missed(session, QUIET_MS)
+                        // 断线重连，或者打开 Koi 后很久才连上。打开后马上连上的不算，页面也是这时候读的。
+                        // 有的代理每隔一会儿就断开一次，不能每次都马上刷新
+                        missed(session, QUIET_MS, LIBRARY_GAP_MS)
                     }
                     connected = true
                 }
@@ -116,9 +117,9 @@ class ServerChanges internal constructor(
     }
 
     /** 有一阵子没连着，可能漏了什么。合集的索引重建一次很慢，等它自己过期。 */
-    private suspend fun missed(session: Session, quietMs: Long) {
+    private suspend fun missed(session: Session, quietMs: Long, gapMs: Long) {
         dropLibraries(session)
-        plan.update { it.add(elapsedMillis(), quietMs, gapMs = 0) }
+        plan.update { it.add(elapsedMillis(), quietMs, gapMs) }
     }
 
     private suspend fun dropLibraries(session: Session) {

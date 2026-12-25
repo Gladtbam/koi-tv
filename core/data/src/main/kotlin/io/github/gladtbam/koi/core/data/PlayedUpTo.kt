@@ -6,9 +6,10 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -24,7 +25,7 @@ val MediaItem.canMarkPlayedUpTo: Boolean
  * 已经看过的不动；特别篇（第 0 季）不算在“之前”里，除非 [episode] 自己就是特别篇。
  * [markPlayed] 标记一集或一季，参数是它的 ID。
  *
- * 出错时返回第一个错误，前面的可能已经标记了。
+ * 出错时返回第一个错误，前面的可能已经标记了。连不上服务器、登录失效时不再接着试：几百集一个个等超时要很久。
  */
 internal suspend fun MediaLibraryService.markPlayedUpTo(
     session: Session,
@@ -54,10 +55,21 @@ internal suspend fun MediaLibraryService.markPlayedUpTo(
     val upTo = episodes.take(index + 1).filter { !it.played && (it.seasonNumber == episode.seasonNumber || it.id == episode.id) }
 
     val permits = Semaphore(CONCURRENCY)
-    val results = coroutineScope {
-        (earlierSeasons + upTo).map { item ->
-            async { permits.withPermit { markPlayed(item.id) } }
-        }.awaitAll()
+    val failure = AtomicReference<ServerResult.Failure?>()
+    val giveUp = AtomicBoolean()
+    coroutineScope {
+        (earlierSeasons + upTo).forEach { item ->
+            launch {
+                permits.withPermit {
+                    if (giveUp.get()) return@withPermit
+                    val result = markPlayed(item.id)
+                    if (result is ServerResult.Failure) {
+                        failure.compareAndSet(null, result)
+                        if (result.error == ServerError.UNREACHABLE || result.error == ServerError.SESSION_EXPIRED) giveUp.set(true)
+                    }
+                }
+            }
+        }
     }
-    return results.firstOrNull { it is ServerResult.Failure } ?: ServerResult.Success(Unit)
+    return failure.get() ?: ServerResult.Success(Unit)
 }
