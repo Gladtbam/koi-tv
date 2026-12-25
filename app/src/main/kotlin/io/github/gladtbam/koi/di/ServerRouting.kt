@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackReport
@@ -205,6 +206,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> =
         of(session).episodes(session, seriesId, seasonId)
+
+    override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> =
+        of(session).missingEpisodes(session, seriesId)
 
     override suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?> =
         of(session).seriesNextUp(session, seriesId)

@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -578,6 +579,90 @@ class DetailViewModelTest {
         viewModel.retryEpisodes()
 
         assertEquals(EpisodeList.Loaded(listOf(episode("e1", "s1"))), viewModel.series().episodes)
+    }
+
+    // ---- 缺失的单集 ----
+
+    private fun missingEpisode(id: String, season: Int, number: Int) = MissingEpisode(
+        MediaItem(id = id, type = MediaType.EPISODE, name = "", seriesId = "series", seasonNumber = season, episodeNumber = number),
+        seasonName = null,
+        airDate = null,
+    )
+
+    private fun seriesWithMissing() {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        service.episodes["s1"] = ServerResult.Success(listOf(episode("e2", "s1")))
+        service.missing = ServerResult.Success(listOf(missingEpisode("m1", 1, 0), missingEpisode("m2", 2, 1)))
+    }
+
+    @Test
+    fun `没打开显示缺失的单集时不去问服务器`() = runTest {
+        seriesWithMissing()
+
+        val state = viewModel("series").series()
+
+        assertEquals(0, service.missingRequests)
+        assertEquals(state.seasons, state.shownSeasons)
+        assertTrue(state.missing.inSeason("s1").isEmpty())
+    }
+
+    @Test
+    fun `缺失的单集单独列出，主按钮不会播放它们`() = runTest {
+        settings.settings.value = PlaybackSettings(showMissingEpisodes = true)
+        seriesWithMissing()
+
+        val viewModel = viewModel("series")
+
+        val state = viewModel.series()
+        assertEquals(EpisodeList.Loaded(listOf(episode("e2", "s1"))), state.episodes)
+        assertEquals(listOf("m1"), state.missing.inSeason("s1").map { it.item.id })
+        assertEquals("e2", state.playTarget?.id)
+        assertEquals(listOf("s1"), state.seasons.map { it.id })
+        assertEquals(listOf(1, 2), state.shownSeasons.map { it.seasonNumber })
+    }
+
+    @Test
+    fun `只有缺失单集的季不向服务器要单集，后台刷新后还在这一季`() = runTest {
+        settings.settings.value = PlaybackSettings(showMissingEpisodes = true)
+        seriesWithMissing()
+        val viewModel = viewModel("series")
+
+        viewModel.selectSeason(viewModel.series().shownSeasons.last().id)
+        playbackEvents.onUserDataChanged("series")
+
+        val state = viewModel.series()
+        assertEquals(state.shownSeasons.last().id, state.selectedSeasonId)
+        assertEquals(EpisodeList.Loaded(emptyList()), state.episodes)
+        assertEquals(listOf("m2"), state.missing.inSeason(state.selectedSeasonId).map { it.item.id })
+        assertEquals("e2", state.playTarget?.id)
+        assertEquals(listOf("s1"), service.episodesRequested)
+    }
+
+    @Test
+    fun `一集文件都没有的剧打开就列出缺失的集，没有东西可播放`() = runTest {
+        settings.settings.value = PlaybackSettings(showMissingEpisodes = true)
+        seriesWithMissing()
+        service.seasons = ServerResult.Success(emptyList())
+
+        val state = viewModel("series").series()
+
+        assertEquals(state.shownSeasons.first().id, state.selectedSeasonId)
+        assertEquals(EpisodeList.Loaded(emptyList()), state.episodes)
+        assertNull(state.playTarget)
+    }
+
+    @Test
+    fun `读不到缺失的单集时页面照常显示，也不退出登录`() = runTest {
+        settings.settings.value = PlaybackSettings(showMissingEpisodes = true)
+        seriesWithMissing()
+        service.missing = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+
+        val state = viewModel("series").series()
+
+        assertEquals("e2", state.playTarget?.id)
+        assertEquals(state.seasons, state.shownSeasons)
+        assertTrue(sessions.active != null)
     }
 
     // ---- 失败 ----

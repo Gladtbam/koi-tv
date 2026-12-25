@@ -50,6 +50,8 @@
     <string name="detail_episodes_loading">正在加载本季…</string>
     <string name="detail_episodes_failed">本季加载失败。</string>
     <string name="detail_no_episodes">本季没有可播放的剧集。</string>
+    <string name="detail_season_number">第 %1$d 季</string>
+    <string name="detail_episode_no_file">服务器上没有这一集的文件</string>
     <string name="detail_episode_number">输入集数</string>
     <string name="detail_episode_range">第 %1$d 到 %2$d 集</string>
     <string name="detail_episode_missing">没有第 %1$d 集</string>

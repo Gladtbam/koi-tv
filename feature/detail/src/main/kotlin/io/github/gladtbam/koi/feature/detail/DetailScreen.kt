@@ -61,6 +61,7 @@ import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -509,7 +510,9 @@ private fun SeriesContent(
     val playFocus = remember { FocusRequester() }
     // 焦点在某一集上时，上面的简介换成这一集的；离开单集那一排时换回剧集的
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
-    val hasEpisodes = (state.episodes as? EpisodeList.Loaded)?.items?.isNotEmpty() == true
+    val missing = state.missing.inSeason(state.selectedSeasonId)
+    val loaded = (state.episodes as? EpisodeList.Loaded)?.items
+    val hasEpisodes = loaded != null && (loaded.isNotEmpty() || missing.isNotEmpty())
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(detail.backdrop)
         DetailList(listState) {
@@ -544,12 +547,11 @@ private fun SeriesContent(
                         favorite = detail.item.favorite,
                         onToggle = onToggleFavorite,
                         focusMemory = focusMemory,
-                        isDefault = target == null && state.seasons.size <= 1 &&
-                            (state.episodes as? EpisodeList.Loaded)?.items?.isEmpty() == true,
+                        isDefault = target == null && state.shownSeasons.size <= 1 && loaded != null && !hasEpisodes,
                     )
                     MarkPlayedButton(
                         series = detail.item,
-                        // 只有一季时标记整部剧就够了
+                        // 只有一季时标记整部剧就够了。只有缺失单集的季没有东西可标
                         season = state.seasons.takeIf { it.size > 1 }?.firstOrNull { it.id == state.selectedSeasonId },
                         onSetPlayed = onSetPlayed,
                         focusMemory = focusMemory,
@@ -557,10 +559,10 @@ private fun SeriesContent(
                 }
             }
             // 只有一季时不用选季
-            if (state.seasons.size > 1) {
+            if (state.shownSeasons.size > 1) {
                 item(key = "seasons") {
                     FocusRestoringRow(contentPadding = PaddingValues(horizontal = KoiDimens.SafeAreaHorizontal), spacing = 12.dp) {
-                        items(state.seasons, key = { it.id }) { season ->
+                        items(state.shownSeasons, key = { it.id }) { season ->
                             FilterChip(
                                 selected = season.id == state.selectedSeasonId,
                                 onClick = { onSelectSeason(season.id) },
@@ -572,7 +574,7 @@ private fun SeriesContent(
                                         state.episodes !is EpisodeList.Loading &&
                                         season.id == state.selectedSeasonId,
                                 ),
-                            ) { Text(seasonName(season)) }
+                            ) { Text(seasonChipText(season)) }
                         }
                     }
                 }
@@ -580,11 +582,12 @@ private fun SeriesContent(
             item(key = "episodes") {
                 EpisodesSection(
                     episodes = state.episodes,
+                    missing = missing,
                     seasonId = state.selectedSeasonId,
                     targetId = target?.id,
                     focusMemory = focusMemory,
                     // 只有一季、又没有可播放的集时，让第一集获得默认焦点
-                    defaultFocusFirst = target == null && state.seasons.size <= 1,
+                    defaultFocusFirst = target == null && state.shownSeasons.size <= 1,
                     onOpenItem = onOpenItem,
                     onItemMenu = onItemMenu,
                     onRetry = onRetryEpisodes,
@@ -596,9 +599,16 @@ private fun SeriesContent(
     }
 }
 
+/** 季名；只有缺失单集的季，服务器可能连名称也没有，用季号。 */
+@Composable
+private fun seasonChipText(season: MediaItem): String =
+    seasonName(season).ifEmpty { stringResource(R.string.detail_season_number, season.seasonNumber ?: 0) }
+
 @Composable
 private fun EpisodesSection(
     episodes: EpisodeList,
+    /** 这一季没有文件的单集。 */
+    missing: List<MissingEpisode>,
     seasonId: String?,
     /** 要接着看的那一集。 */
     targetId: String?,
@@ -624,13 +634,13 @@ private fun EpisodesSection(
                 modifier = Modifier.restorableFocus(focusMemory, "episodesRetry", isDefault = defaultFocusFirst),
             ) { Text(stringResource(UiR.string.ui_retry)) }
         }
-        is EpisodeList.Loaded -> if (episodes.items.isEmpty()) {
+        is EpisodeList.Loaded -> if (episodes.items.isEmpty() && missing.isEmpty()) {
             EpisodesMessage(stringResource(R.string.detail_no_episodes))
         } else {
             // 换一季时位置和记住的焦点都从头来
             key(seasonId) {
                 EpisodeRow(
-                    episodes = episodes.items,
+                    entries = remember(episodes.items, missing) { episodeEntries(episodes.items, missing) },
                     targetId = targetId,
                     focusMemory = focusMemory,
                     defaultFocusFirst = defaultFocusFirst,

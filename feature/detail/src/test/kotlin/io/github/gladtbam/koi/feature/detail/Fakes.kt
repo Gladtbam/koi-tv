@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -58,6 +59,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     val episodes = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     val episodesRequested = mutableListOf<String>()
 
+    /** 整部剧缺失的集，以及请求过几次。 */
+    var missing: ServerResult<List<MissingEpisode>> = ServerResult.Success(emptyList())
+    var missingRequests = 0
+
     /** 收藏和标记看过的结果，以及收到的请求：(条目, 新的值)。 */
     var userDataResult: ServerResult<Unit> = ServerResult.Success(Unit)
     val favoriteRequests = mutableListOf<Pair<String, Boolean>>()
@@ -101,6 +106,11 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> {
         episodesRequested += seasonId
         return episodes[seasonId] ?: ServerResult.Success(emptyList())
+    }
+
+    override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> {
+        missingRequests++
+        return missing
     }
 
     override suspend fun itemsByIds(session: Session, ids: List<String>): ServerResult<List<MediaItem>> =

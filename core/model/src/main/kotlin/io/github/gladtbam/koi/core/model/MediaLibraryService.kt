@@ -88,6 +88,12 @@ interface MediaLibraryService {
     /** 一季的所有单集，带简介，不含缺失的集。 */
     suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>>
 
+    /**
+     * 整部剧里缺失的集：服务器从剧集资料里知道有，但媒体库里没有文件，包括还没播出的。带简介，顺序不定。
+     * 只给详情页列出来看，别处用的 [seasons]、[episodes]、[nextEpisode] 都不含它们。
+     */
+    suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>>
+
     /** 这部剧接下来该看的一集：最近看的那集没看完就是它，否则是看完的集之后的下一集；没有时为 null。 */
     suspend fun seriesNextUp(session: Session, seriesId: String): ServerResult<MediaItem?>
 

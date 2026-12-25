@@ -61,6 +61,8 @@ data class PlaybackSettings(
     val autoPlayNext: Boolean = true,
     /** 电影播完后接着播同一个合集里的下一部。 */
     val autoPlayCollection: Boolean = false,
+    /** 剧集的详情页列出服务器从资料里知道、但没有文件的单集。只改显示，不影响播放。 */
+    val showMissingEpisodes: Boolean = false,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 接收手机投来的视频（DLNA），见 dlna 包的 CastReceiver。打开后局域网里的设备都能投，所以默认关着。 */

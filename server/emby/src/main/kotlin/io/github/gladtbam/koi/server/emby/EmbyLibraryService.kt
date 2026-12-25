@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
@@ -369,6 +370,18 @@ internal class EmbyLibraryService @Inject constructor(
                 CARD_QUERY + mapOf("UserId" to session.userId, "SeasonId" to seasonId, "Fields" to "$CARD_FIELDS,Overview"),
             )
             ServerResult.Success(result.items.filterNot { it.isVirtual }.toMediaItems(session.server.baseUrl))
+        }
+
+    override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Shows/${urlEncode(seriesId)}/Episodes",
+                CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,Overview,PremiereDate"),
+            )
+            ServerResult.Success(
+                result.items.filter { it.isVirtual }.map { it.toMissingEpisode(session.server.baseUrl) }.distinctBy { it.item.id },
+            )
         }
 
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =

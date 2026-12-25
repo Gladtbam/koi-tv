@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,9 @@ val PersonWidth = 104.dp
 val PersonHeight = 156.dp
 
 private val CardShape = RoundedCornerShape(8.dp)
+
+/** 没有文件的单集，图片变暗到这么多。 */
+private const val MISSING_IMAGE_ALPHA = 0.35f
 
 /**
  * 竖版海报卡片：电影、剧集。
@@ -130,6 +135,33 @@ fun EpisodeCard(item: MediaItem, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+/**
+ * 剧集页里没有文件的单集，画面变暗。[airDate] 不为 null 时是还没播出的，写上哪天播出。
+ */
+@Composable
+fun MissingEpisodeCard(item: MediaItem, airDate: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val number = episodeNumberText(item)
+    val state = stringResource(if (airDate != null) R.string.ui_episode_unaired else R.string.ui_episode_missing)
+    CardWithCaption(
+        width = ThumbWidth,
+        height = ThumbHeight,
+        title = item.name.ifBlank { number.orEmpty() },
+        subtitle = joinWithDot(listOfNotNull(number, airDate)).ifEmpty { null },
+        state = state,
+        onClick = onClick,
+        modifier = modifier,
+        titleColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        MediaImage(image = item.thumb, fallbackText = item.name, modifier = Modifier.alpha(MISSING_IMAGE_ALPHA))
+        Badge(
+            text = state,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            color = MaterialTheme.colorScheme.surface,
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** 演职人员卡片：竖版头像，下面是名字和 [subtitle]（演的角色或分工）。没有头像时显示名字。 */
 @Composable
 fun PersonCard(name: String, subtitle: String?, image: ItemImage?, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -181,6 +213,7 @@ private fun CardWithCaption(
     fillWidth: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     state: String? = null,
+    titleColor: Color = Color.Unspecified,
     spoken: String = spokenList(title, subtitle, state),
     image: @Composable BoxScope.() -> Unit,
 ) {
@@ -205,6 +238,7 @@ private fun CardWithCaption(
         Text(
             text = title,
             style = MaterialTheme.typography.bodyMedium,
+            color = titleColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.notSpoken(),
@@ -261,14 +295,19 @@ fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Badge(text: String, modifier: Modifier = Modifier) {
+private fun Badge(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    textColor: Color = MaterialTheme.colorScheme.onPrimary,
+) {
     Text(
         text = text,
         modifier = modifier
-            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            .background(color, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onPrimary,
+        color = textColor,
     )
 }
 

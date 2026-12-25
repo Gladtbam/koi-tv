@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlayedFilter
@@ -41,6 +42,7 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaType as JellyfinMediaType
 import org.jellyfin.sdk.model.api.QueryFiltersLegacy
 import org.jellyfin.sdk.model.api.SeriesStatus as JellyfinSeriesStatus
@@ -384,6 +386,29 @@ internal class JellyfinLibraryService @Inject constructor(
                 CARD_QUERY + mapOf("seasonId" to seasonId, "fields" to listOf(ItemFields.OVERVIEW), "isMissing" to false),
             )
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
+        }
+
+    override suspend fun missingEpisodes(session: Session, seriesId: String): ServerResult<List<MissingEpisode>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+            // /Shows/{id}/Episodes 只在这个用户自己打开了“显示缺失的单集”时才给，这里按没有文件的条目查
+            val result = api.cards(
+                session,
+                "/Items",
+                ITEMS_CARD_QUERY + mapOf(
+                    "parentId" to seriesId,
+                    "recursive" to true,
+                    "includeItemTypes" to listOf(BaseItemKind.EPISODE),
+                    "locationTypes" to listOf(LocationType.VIRTUAL),
+                    "fields" to listOf(ItemFields.OVERVIEW),
+                    "enableTotalRecordCount" to false,
+                ),
+            )
+            ServerResult.Success(
+                result.items
+                    .filter { it.locationType == LocationType.VIRTUAL }
+                    .map { it.toMissingEpisode(session.server.baseUrl) }
+                    .distinctBy { it.item.id },
+            )
         }
 
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =

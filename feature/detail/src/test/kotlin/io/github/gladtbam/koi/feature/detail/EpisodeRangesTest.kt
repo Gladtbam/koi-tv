@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.detail
 
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -10,8 +11,10 @@ import org.junit.Test
 class EpisodeRangesTest {
 
     private fun episodes(numbers: Iterable<Int?>, season: Int = 1) = numbers.mapIndexed { index, number ->
-        MediaItem(id = "$season-$index", name = "第 $number 集", type = MediaType.EPISODE, seasonNumber = season, episodeNumber = number)
+        EpisodeEntry(MediaItem(id = "$season-$index", name = "第 $number 集", type = MediaType.EPISODE, seasonNumber = season, episodeNumber = number))
     }
+
+    private fun missing(numbers: Iterable<Int?>) = episodes(numbers).map { it.copy(missing = MissingEpisode(it.item, seasonName = null, airDate = null)) }
 
     private fun labels(ranges: EpisodeRanges) = ranges.ranges.map { "${it.first}-${it.last}@${it.firstIndex}" }
 
@@ -68,5 +71,28 @@ class EpisodeRangesTest {
         assertEquals(listOf("1-30@0", "31-36@30"), labels(ranges))
         assertEquals(listOf("1-30@0", "31-40@30"), labels(EpisodeRanges(episodes((1..40).reversed()))))
         assertEquals(35, ranges.indexOf(36))
+    }
+
+    @Test
+    fun `缺失的集不算在段里，按集号跳得到`() {
+        val ranges = EpisodeRanges(episodes(1..20) + missing(21..25) + episodes(26..40) + missing(41..120))
+        assertEquals(listOf("1-30@0", "31-40@30"), labels(ranges))
+        assertEquals(20, ranges.indexOf(21))
+        assertEquals(119, ranges.indexOf(120))
+        assertNull(ranges.indexOf(121))
+        // 要能输入三位的集号
+        assertEquals(3, ranges.maxDigits)
+    }
+
+    @Test
+    fun `只有缺失的集多时不分段`() {
+        assertTrue(EpisodeRanges(episodes(1..12) + missing(13..60)).ranges.isEmpty())
+    }
+
+    @Test
+    fun `按排第几算时跳不到缺失的集`() {
+        val ranges = EpisodeRanges(episodes((1..35).toList<Int?>() + null) + missing(listOf(50)))
+        assertEquals(listOf("1-30@0", "31-36@30"), labels(ranges))
+        assertNull(ranges.indexOf(50))
     }
 }

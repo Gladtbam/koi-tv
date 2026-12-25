@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PersonKind
@@ -103,6 +104,17 @@ private fun BaseItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage?
 internal fun BaseItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
     val airDate = calendarDate(premiereDate) ?: return null
     return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = !isVirtual)
+}
+
+/** 没有文件的单集多半没有 ID，用季号、集号、日期和集名拼一个，页面上才能区分各集。 */
+internal fun BaseItemDto.toMissingEpisode(baseUrl: String): MissingEpisode {
+    val airDate = calendarDate(premiereDate)
+    val item = toMediaItem(baseUrl)
+    return MissingEpisode(
+        item = item.copy(id = item.id.ifEmpty { "missing/$parentIndexNumber/$indexNumber/$airDate/$name" }),
+        seasonName = seasonName?.takeIf { it.isNotBlank() },
+        airDate = airDate,
+    )
 }
 
 internal fun BaseItemDto.toItemDetail(baseUrl: String): ItemDetail = ItemDetail(

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.detail
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +24,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.AssistChip
@@ -35,6 +37,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.EpisodeCard
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FocusRestoringRow
+import io.github.gladtbam.koi.core.ui.MissingEpisodeCard
 import io.github.gladtbam.koi.core.ui.NumberDialog
 import io.github.gladtbam.koi.core.ui.NumberPadConfirm
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -44,14 +47,17 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import java.time.LocalDate
 
 /**
  * 一季的单集，打开时停在要接着看的那一集（[targetId]）。集数多时上面多一行集数区间，按下就跳过去；
  * 也可以输入集数，遥控器有数字键时在这两行上直接按。
+ *
+ * [entries] 里没有文件的集变暗，按下只提示没有文件，也没有卡片菜单。
  */
 @Composable
 internal fun EpisodeRow(
-    episodes: List<MediaItem>,
+    entries: List<EpisodeEntry>,
     targetId: String?,
     focusMemory: FocusMemory,
     defaultFocusFirst: Boolean,
@@ -60,7 +66,11 @@ internal fun EpisodeRow(
     /** 焦点移到某一集上时是这一集，移出单集那一排时是 null。 */
     onEpisodeFocused: (MediaItem?) -> Unit,
 ) {
-    val ranges = remember(episodes) { EpisodeRanges(episodes) }
+    val episodes = remember(entries) { entries.map { it.item } }
+    val ranges = remember(entries) { EpisodeRanges(entries) }
+    val today = remember(entries) { LocalDate.now() }
+    val context = LocalContext.current
+    val noFileText = stringResource(R.string.detail_episode_no_file)
     val start = remember { episodes.indexOfFirst { it.id == targetId } }
     val rowState = rememberLazyListState(initialFirstVisibleItemIndex = start.coerceAtLeast(0))
     val lastFocused = rememberSaveable { mutableStateOf(episodes.getOrNull(start)?.let(::focusKey)) }
@@ -122,25 +132,36 @@ internal fun EpisodeRow(
             state = rowState,
             lastFocused = lastFocused,
         ) {
-            itemsIndexed(episodes, key = { _, it -> it.id }) { index, episode ->
-                EpisodeCard(
-                    item = episode,
-                    onClick = { onOpenItem(episode.id) },
-                    onLongClick = { onItemMenu(episode) },
-                    modifier = Modifier
-                        .then(if (episode.id == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier)
-                        .restorableFocus(
-                            memory = focusMemory,
-                            key = focusKey(episode),
-                            isDefault = defaultFocusFirst && index == 0,
-                        )
-                        .onFocusChanged {
-                            if (it.isFocused) {
-                                current = index
-                                onEpisodeFocused(episode)
-                            }
-                        },
-                )
+            itemsIndexed(entries, key = { _, it -> it.item.id }) { index, (episode, missing) ->
+                val modifier = Modifier
+                    .then(if (episode.id == jumpTo) Modifier.focusRequester(jumpFocus) else Modifier)
+                    .restorableFocus(
+                        memory = focusMemory,
+                        key = focusKey(episode),
+                        isDefault = defaultFocusFirst && index == 0,
+                    )
+                    .onFocusChanged {
+                        if (it.isFocused) {
+                            current = index
+                            onEpisodeFocused(episode)
+                        }
+                    }
+                if (missing == null) {
+                    EpisodeCard(
+                        item = episode,
+                        onClick = { onOpenItem(episode.id) },
+                        onLongClick = { onItemMenu(episode) },
+                        modifier = modifier,
+                    )
+                } else {
+                    MissingEpisodeCard(
+                        item = episode,
+                        // 还没播出的写哪天播，播过的只写缺失
+                        airDate = missing.airDate?.takeIf { missing.isUnaired(today) }?.let { dateText(it) },
+                        onClick = { Toast.makeText(context, noFileText, Toast.LENGTH_SHORT).show() },
+                        modifier = modifier,
+                    )
+                }
             }
         }
     }

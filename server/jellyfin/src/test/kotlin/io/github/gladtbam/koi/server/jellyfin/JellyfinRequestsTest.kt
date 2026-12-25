@@ -55,6 +55,7 @@ class JellyfinRequestsTest {
         add("latestItems" to { latestItems(session, library, 16) })
         add("seasons" to { seasons(session, id(4)) })
         add("episodes" to { episodes(session, id(4), id(5)) })
+        add("missingEpisodes" to { missingEpisodes(session, id(4)) })
         add("nextEpisode" to { nextEpisode(session, id(4), id(6)) })
         add("previousEpisode" to { previousEpisode(session, id(4), id(8)) })
         add("seriesNextUp" to { seriesNextUp(session, id(4)) })

@@ -8,6 +8,8 @@
     <string name="ui_joined_with_dot">%1$s·%2$s</string>
     <string name="ui_played">已看</string>
     <string name="ui_not_played">未看</string>
+    <string name="ui_episode_missing">缺少</string>
+    <string name="ui_episode_unaired">未播出</string>
 
     <!-- 版本：安裝檔類型和建置 -->
     <string name="ui_version_32_bit">32 位元</string>

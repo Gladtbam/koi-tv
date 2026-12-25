@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.first
 /** “界面”：语言、主题、大小、首页和侧栏、屏保。 */
 @Composable
 internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
     val themeStyle = savedKoiThemeStyle()
@@ -102,6 +103,15 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
                 text = { size -> posterSizeText(size).let { (name, detail) -> name to detail.takeIf { uiScale == UiScale.STANDARD } } },
                 onSelect = viewModel::setPosterSize,
                 modifier = Modifier.settingRow(focusMemory, "posterSize"),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_missing_episodes),
+                checked = state.playback.showMissingEpisodes,
+                onChange = { shown -> viewModel.updatePlayback { it.copy(showMissingEpisodes = shown) } },
+                modifier = Modifier.settingRow(focusMemory, "missingEpisodes"),
+                detail = stringResource(R.string.settings_missing_episodes_detail),
             )
         }
         item {

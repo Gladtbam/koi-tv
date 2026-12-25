@@ -63,6 +63,8 @@
     <string name="settings_poster_size_small_detail">媒体库每行约 8 张</string>
     <string name="settings_poster_size_medium_detail">媒体库每行约 6 张</string>
     <string name="settings_poster_size_large_detail">媒体库每行约 5 张</string>
+    <string name="settings_missing_episodes">显示缺失的单集</string>
+    <string name="settings_missing_episodes_detail">在剧集页列出没有文件和还没播出的单集</string>
     <string name="theme_blue">蓝色</string>
     <string name="theme_blue_detail">默认</string>
     <string name="theme_koi_red">锦鲤红</string>

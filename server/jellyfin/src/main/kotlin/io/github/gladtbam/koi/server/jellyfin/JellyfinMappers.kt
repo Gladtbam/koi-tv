@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
@@ -37,6 +38,7 @@ import io.github.gladtbam.koi.server.common.normalizedChapters
 import io.github.gladtbam.koi.server.common.trackLanguage
 import io.github.gladtbam.koi.server.common.trackTitle
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -94,9 +96,14 @@ private fun CardItemDto.cardImage(baseUrl: String, image: CardImage): ItemImage?
 
 /** 没有首播日期的排不进日历，返回 null。 */
 internal fun CardItemDto.toUpcomingEpisode(baseUrl: String): UpcomingEpisode? {
-    val airDate = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate() ?: return null
+    val airDate = airDate() ?: return null
     return UpcomingEpisode(toMediaItem(baseUrl), airDate, available = locationType != LocationType.VIRTUAL)
 }
+
+internal fun CardItemDto.toMissingEpisode(baseUrl: String): MissingEpisode =
+    MissingEpisode(toMediaItem(baseUrl), seasonName = seasonName?.takeIf { it.isNotBlank() }, airDate = airDate())
+
+private fun CardItemDto.airDate(): LocalDate? = premiereDate?.atZone(ZoneId.systemDefault())?.toInstant()?.toCalendarDate()
 
 internal fun BaseItemDto.toItemDetail(baseUrl: String, card: CardItemDto = toCard()): ItemDetail = ItemDetail(
     item = card.toMediaItem(baseUrl),

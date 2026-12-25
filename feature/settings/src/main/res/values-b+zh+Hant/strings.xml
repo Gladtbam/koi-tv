@@ -63,6 +63,8 @@
     <string name="settings_poster_size_small_detail">媒體庫每列約 8 張</string>
     <string name="settings_poster_size_medium_detail">媒體庫每列約 6 張</string>
     <string name="settings_poster_size_large_detail">媒體庫每列約 5 張</string>
+    <string name="settings_missing_episodes">顯示缺少的單集</string>
+    <string name="settings_missing_episodes_detail">在影集頁列出沒有檔案和還沒播出的單集</string>
     <string name="theme_blue">藍色</string>
     <string name="theme_blue_detail">預設</string>
     <string name="theme_koi_red">錦鯉紅</string>

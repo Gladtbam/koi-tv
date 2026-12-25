@@ -66,6 +66,9 @@ GET /Shows/00000000-0000-0000-0000-000000000004/Seasons enableImageTypes=Primary
 episodes
 GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=Overview&imageTypeLimit=1&isMissing=false&seasonId=00000000-0000-0000-0000-000000000005&userId=00000000-0000-0000-0000-000000000099
 
+missingEpisodes
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=Overview&imageTypeLimit=1&includeItemTypes=Episode&locationTypes=Virtual&parentId=00000000-0000-0000-0000-000000000004&recursive=true&userId=00000000-0000-0000-0000-000000000099
+
 nextEpisode
 GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&imageTypeLimit=1&isMissing=false&limit=2&startItemId=00000000-0000-0000-0000-000000000006&userId=00000000-0000-0000-0000-000000000099
 

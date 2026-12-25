@@ -3,6 +3,10 @@ package io.github.gladtbam.koi.server.jellyfin
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaType
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -139,6 +143,15 @@ class JellyfinMappersTest {
         val ep = episode(userData = userData(unplayed = 5, played = true)).toCard().toMediaItem(baseUrl)
         assertNull(ep.unplayedCount)
         assertTrue(ep.played)
+    }
+
+    @Test
+    fun `缺失的单集带季名和首播日期，没有日期时为空`() {
+        val premiere = LocalDateTime.ofInstant(Instant.parse("2027-01-09T16:00:00Z"), ZoneId.systemDefault())
+        val missing = episode().copy(seasonName = "第 2 季", premiereDate = premiere).toCard().toMissingEpisode(baseUrl)
+        assertEquals("第 2 季", missing.seasonName)
+        assertEquals(LocalDate.of(2027, 1, 10), missing.airDate)
+        assertNull(episode().toCard().toMissingEpisode(baseUrl).airDate)
     }
 
     @Test

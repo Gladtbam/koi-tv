@@ -63,6 +63,8 @@
     <string name="settings_poster_size_small_detail">About 8 per row in libraries</string>
     <string name="settings_poster_size_medium_detail">About 6 per row in libraries</string>
     <string name="settings_poster_size_large_detail">About 5 per row in libraries</string>
+    <string name="settings_missing_episodes">Show missing episodes</string>
+    <string name="settings_missing_episodes_detail">List episodes with no file, and ones that haven\'t aired, on a show\'s page</string>
     <string name="theme_blue">Blue</string>
     <string name="theme_blue_detail">Default</string>
     <string name="theme_koi_red">Koi red</string>

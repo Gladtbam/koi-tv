@@ -53,6 +53,7 @@ class EmbyLibraryTest {
                         "OfficialRatings" -> """{"Items":[{"Name":"PG-13","Id":5},{"Name":"TV-14"},{"Name":""}]}"""
                         "Upcoming" -> UPCOMING
                         "Persons" -> PERSONS
+                        "Episodes" -> EPISODES
                         "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
                         else -> ITEMS
                     }
@@ -180,7 +181,31 @@ class EmbyLibraryTest {
         assertEquals(null, page.nextStart)
     }
 
+    @Test
+    fun `缺失的单集从整部剧里挑没有文件的，没有 ID 的也分得开`() = runBlocking {
+        val missing = (service.missingEpisodes(session, "s1") as ServerResult.Success).value
+
+        assertEquals("/emby/Shows/s1/Episodes", requests.single().encodedPath)
+        assertNull(requests.single().queryParameter("SeasonId"))
+        assertTrue("PremiereDate" in requests.single().queryParameter("Fields")!!.split(','))
+        assertEquals(listOf(2, 3), missing.map { it.item.episodeNumber })
+        assertEquals(2, missing.map { it.item.id }.toSet().size)
+        assertTrue(missing.none { it.item.id.isEmpty() })
+        assertEquals(LocalDate.of(2027, 1, 10), missing.first().airDate)
+        assertEquals("第 1 季", missing.first().seasonName)
+
+        // 平常的单集列表不含它们
+        val episodes = (service.episodes(session, "s1", "season1") as ServerResult.Success).value
+        assertEquals(listOf("e1"), episodes.map { it.id })
+    }
+
     private companion object {
+        const val EPISODES = """{"Items":[""" +
+            """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","ParentIndexNumber":1,"IndexNumber":1},""" +
+            """{"Name":"TBA","Type":"Episode","LocationType":"Virtual","ParentIndexNumber":1,"IndexNumber":2,""" +
+            """"SeasonName":"第 1 季","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
+            """{"Name":"TBA","Type":"Episode","LocationType":"Virtual","ParentIndexNumber":1,"IndexNumber":3}]}"""
+
         const val HISTORY = """{"Items":[{"Id":"h1","Name":"某一集","Type":"Episode",""" +
             """"UserData":{"PlaybackPositionTicks":0,"Played":true,"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
             """{"Id":"h2","Name":"没放过","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":false}}]}"""

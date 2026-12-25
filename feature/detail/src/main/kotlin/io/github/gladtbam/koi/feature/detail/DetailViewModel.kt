@@ -31,6 +31,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.MissingEpisode
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -67,12 +68,18 @@ sealed interface DetailUiState {
     /** 剧集：按季列出单集。从某一季进来的也显示成剧集，选中那一季。 */
     data class Series(
         val detail: ItemDetail,
+        /** 有文件的季。 */
         val seasons: List<MediaItem>,
         val selectedSeasonId: String?,
         val episodes: EpisodeList,
         /** 主按钮播放的那一集：接下来该看的一集，没有时是第一集。 */
         val playTarget: MediaItem?,
-    ) : DetailUiState
+        /** 没有文件的单集，设置里没打开时是空的。 */
+        val missing: MissingEpisodes = MissingEpisodes(),
+    ) : DetailUiState {
+        /** 可以选的季：[seasons]，加上只有缺失单集的季。 */
+        val shownSeasons: List<MediaItem> = missing.seasonsWith(seasons)
+    }
 }
 
 /** 详情页下面的预告片和花絮、所属合集和更多类似。读不到的部分为空，页面上就不显示。 */
@@ -88,6 +95,8 @@ data class CollectionRow(val collection: MediaItem, val items: List<MediaItem>)
 sealed interface EpisodeList {
     data object Loading : EpisodeList
     data object Failed : EpisodeList
+
+    /** [items] 只有能播放的，缺失的集在 [DetailUiState.Series.missing] 里。 */
     data class Loaded(val items: List<MediaItem>) : EpisodeList
 }
 
@@ -129,6 +138,9 @@ class DetailViewModel @AssistedInject constructor(
     private var episodesJob: Job? = null
     private var relatedJob: Job? = null
     private var actionFailedJob: Job? = null
+
+    /** 这部剧没有文件的单集，见 [readMissingEpisodes]。 */
+    private var missingEpisodes: List<MissingEpisode> = emptyList()
 
     /** 这部剧（或这部电影）记下的音轨和字幕，可播放的条目默认照着选。 */
     private var trackPreference: TrackPreference? = null
@@ -451,6 +463,7 @@ class DetailViewModel @AssistedInject constructor(
                     val detail = async { libraryService.itemDetail(session, seriesId) }
                     val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
                     val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
+                    launch { readMissingEpisodes(session, seriesId) }
                     Triple(detail.await(), seasons.await(), nextUp.await())
                 }
                 if (listOf(detailResult, seasonsResult, nextUp).any { it.isSessionExpired() }) {
@@ -467,20 +480,24 @@ class DetailViewModel @AssistedInject constructor(
                     state.copy(
                         detail = detail ?: state.detail,
                         seasons = seasons ?: state.seasons,
+                        missing = MissingEpisodes.of(missingEpisodes, seasons ?: state.seasons),
                         // 没有接下来该看的一集时先用这一季的第一集，免得主按钮消失一下（焦点会跟着跑掉）
                         playTarget = when {
                             nextUpFailed -> state.playTarget
                             target != null -> target
+                            // 正在看的季只有缺失的单集，没有第一集可用
+                            state.missing.seasons.any { it.id == state.selectedSeasonId } -> state.playTarget
                             else -> (state.episodes as? EpisodeList.Loaded)?.items?.firstOrNull()
                         },
                     )
                 }
                 // 刷新期间换了季时，新选的那一季正在读，不打断它
-                val selected = (_uiState.value as? DetailUiState.Series)?.selectedSeasonId
+                val refreshed = _uiState.value as? DetailUiState.Series
+                val selected = refreshed?.selectedSeasonId
                 when {
                     selected == null || selected != current.selectedSeasonId -> Unit
                     // 这一季的最后一集刚从服务器删掉，服务器不再列出这一季
-                    seasons != null && seasons.none { it.id == selected } -> seasons.firstOrNull()?.let { selectSeason(it.id) }
+                    refreshed.shownSeasons.none { it.id == selected } -> refreshed.shownSeasons.firstOrNull()?.let { selectSeason(it.id) }
                     else -> loadEpisodes(seriesId, selected, quiet = true)
                 }
             }
@@ -528,6 +545,7 @@ class DetailViewModel @AssistedInject constructor(
         val (seasonsResult, nextUpResult) = coroutineScope {
             val seasons = async { libraryService.seasons(session, seriesId).specialsLast() }
             val nextUp = async { libraryService.seriesNextUp(session, seriesId) }
+            launch { readMissingEpisodes(session, seriesId) }
             seasons.await() to nextUp.await()
         }
         if (nextUpResult.isSessionExpired()) {
@@ -536,24 +554,43 @@ class DetailViewModel @AssistedInject constructor(
         }
         val seasons = seasonsResult.orFail(session) ?: return
         val nextUp = (nextUpResult as? ServerResult.Success)?.value
+        val missing = MissingEpisodes.of(missingEpisodes, seasons)
         val selected = preferredSeasonId?.takeIf { id -> seasons.any { it.id == id } }
             ?: nextUp?.seasonId?.takeIf { id -> seasons.any { it.id == id } }
             // 没看过的剧从第一个正片季开始，特别篇（第 0 季）放到后面
             ?: seasons.firstOrNull { (it.seasonNumber ?: 0) > 0 }?.id
             ?: seasons.firstOrNull()?.id
+            // 一集文件都还没有的剧
+            ?: missing.seasons.firstOrNull()?.id
         _uiState.value = DetailUiState.Series(
             detail = detail,
             seasons = seasons,
             selectedSeasonId = selected,
             episodes = if (selected == null) EpisodeList.Loaded(emptyList()) else EpisodeList.Loading,
             playTarget = nextUp,
+            missing = missing,
         )
         if (selected != null) loadEpisodes(seriesId, selected)
+    }
+
+    /** 设置里打开了“显示缺失的单集”才读。读不到时用上次读到的，页面照常显示。 */
+    private suspend fun readMissingEpisodes(session: Session, seriesId: String) {
+        missingEpisodes = if (playbackSettings.settings.first().showMissingEpisodes) {
+            (libraryService.missingEpisodes(session, seriesId) as? ServerResult.Success)?.value ?: missingEpisodes
+        } else {
+            emptyList()
+        }
     }
 
     /** [quiet] 为 true 时读取失败保留原来的单集列表。 */
     private fun loadEpisodes(seriesId: String, seasonId: String, quiet: Boolean = false) {
         episodesJob?.cancel()
+        val shown = _uiState.value as? DetailUiState.Series
+        if (shown != null && shown.missing.seasons.any { it.id == seasonId }) {
+            // 服务器上没有这一季，只有缺失的单集可列
+            _uiState.value = shown.copy(episodes = EpisodeList.Loaded(emptyList()))
+            return
+        }
         episodesJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             val result = libraryService.episodes(session, seriesId, seasonId)
