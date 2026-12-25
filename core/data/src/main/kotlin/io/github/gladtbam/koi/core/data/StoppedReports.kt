@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.Session
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
 /** 退出播放时报告看到了哪里。正好连不上服务器时先存在电视上，连上后自动补报。 */
@@ -31,9 +33,16 @@ interface StoppedReports {
      * 报告播放结束，服务器同时会停掉这次播放的转码。
      *
      * [movedAtMillis] 是播放位置最后一次变化的时刻，按电视的时钟；断网停住、暂停很久再退出时，比退出的时刻早得多。
-     * [parentIds] 是单集所属的季和剧集。
+     * [parentIds] 是单集所属的季和剧集。[unfinished] 是还没发完的进度报告，先等它有结果：
+     * 旧的进度晚到的话，服务器会改回旧的位置。
      */
-    suspend fun report(session: Session, report: PlaybackReport, movedAtMillis: Long, parentIds: Set<String> = emptySet())
+    suspend fun report(
+        session: Session,
+        report: PlaybackReport,
+        movedAtMillis: Long,
+        parentIds: Set<String> = emptySet(),
+        unfinished: Job? = null,
+    )
 
     /** 在 Koi 里标记了 [itemId]（影片、一集、一季或整部剧）看没看过，或者移出了“继续观看”：之前没报成的不再补报，免得盖掉。 */
     suspend fun forget(session: Session, itemId: String)
@@ -83,7 +92,13 @@ internal class DefaultStoppedReports(
         }
     }
 
-    override suspend fun report(session: Session, report: PlaybackReport, movedAtMillis: Long, parentIds: Set<String>) {
+    override suspend fun report(
+        session: Session,
+        report: PlaybackReport,
+        movedAtMillis: Long,
+        parentIds: Set<String>,
+        unfinished: Job?,
+    ) {
         val stop = StoredStop(
             accountKey = session.key,
             itemId = report.itemId,
@@ -96,6 +111,10 @@ internal class DefaultStoppedReports(
         reporting.update { it + stop }
         try {
             change { it.with(stop) }
+            unfinished?.let {
+                withTimeoutOrNull(UNFINISHED_WAIT_MS) { it.join() }
+                it.cancel()
+            }
             val result = playbackService.reportStopped(session, report)
             // 没报成时也通知：播放中报告过进度，页面上的可能已经旧了
             playbackEvents.onUserDataChanged(stop.itemId)
@@ -184,6 +203,10 @@ internal class DefaultStoppedReports(
 
     internal companion object {
         private const val TAG = "StoppedReports"
+
+        /** 报告结束前最多等没发完的进度这么久，再久多半是断网了，这次结束也报不成，留着以后补。 */
+        const val UNFINISHED_WAIT_MS = 5_000L
+
         const val FIRST_RETRY_MS = 15_000L
         const val MAX_RETRY_MS = 5 * 60_000L
 

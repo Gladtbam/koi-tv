@@ -180,6 +180,27 @@ class StoppedReportsTest {
     }
 
     @Test
+    fun `先等没发完的进度有结果，等太久就不等了`() = runTest {
+        val reports = reports()
+        val progress = CompletableDeferred<Unit>()
+        val stopping = backgroundScope.launch { reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT, unfinished = progress) }
+        runCurrent()
+        // 等着的时候已经存好，这时关掉 Koi 也不会丢
+        assertEquals(1, store.stops.size)
+        assertTrue(service.sent.isEmpty())
+        progress.complete(Unit)
+        runCurrent()
+        assertTrue(stopping.isCompleted)
+        assertEquals(1, service.sent.size)
+
+        val stuck = CompletableDeferred<Unit>()
+        backgroundScope.launch { reports.report(xiaoming, stopped("ep2", 60_000), STOPPED_AT, unfinished = stuck) }
+        advanceTimeBy(DefaultStoppedReports.UNFINISHED_WAIT_MS + 1)
+        assertTrue(stuck.isCancelled)
+        assertEquals(2, service.sent.size)
+    }
+
+    @Test
     fun `同一部片只留最近一次的，退出账号时删掉`() = runTest {
         service.stop = { ServerResult.Failure(ServerError.UNREACHABLE) }
         val reports = reports()

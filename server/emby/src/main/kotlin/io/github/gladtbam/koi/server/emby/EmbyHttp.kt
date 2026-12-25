@@ -91,6 +91,14 @@ internal class EmbyHttp(
     suspend fun get(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): String =
         execute(baseUrl, "GET", path, token, query, body = null)
 
+    /** 返回内容和服务器的时钟现在几点（Date 头）。 */
+    suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> = withContext(Dispatchers.IO) {
+        client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null)).await().use { response ->
+            if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
+            response.body.string() to response.header("Date")
+        }
+    }
+
     /** 不带令牌请求 [path]，返回跟着重定向最后到的地址和内容。 */
     suspend fun getFollowing(baseUrl: String, path: String): Pair<String, String> = withContext(Dispatchers.IO) {
         client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null)).await().use { response ->

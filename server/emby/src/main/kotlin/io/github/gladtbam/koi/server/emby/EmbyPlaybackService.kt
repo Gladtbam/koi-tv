@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.onLocalClock
 import io.github.gladtbam.koi.server.common.urlEncode
 import io.github.gladtbam.koi.server.common.withoutToken
 import java.time.Instant
@@ -116,8 +117,10 @@ internal class EmbyPlaybackService @Inject constructor(
 
     override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
         callEmby(TAG, notFound = ServerError.ITEM_NOT_FOUND) {
-            val body = http.get(session.server.baseUrl, "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}", session.accessToken)
-            ServerResult.Success(instant(EmbyJson.decodeFromString(BaseItemDto.serializer(), body).userData?.lastPlayedDate))
+            val path = "/Users/${urlEncode(session.userId)}/Items/${urlEncode(itemId)}"
+            val (body, serverDate) = http.getDated(session.server.baseUrl, path, session.accessToken)
+            val played = instant(EmbyJson.decodeFromString(BaseItemDto.serializer(), body).userData?.lastPlayedDate)
+            ServerResult.Success(played?.onLocalClock(serverDate))
         }
 
     private suspend fun report(session: Session, path: String, dto: PlaybackProgressDto): ServerResult<Unit> = callEmby(TAG) {

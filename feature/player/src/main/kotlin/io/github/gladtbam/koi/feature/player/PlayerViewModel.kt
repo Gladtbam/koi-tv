@@ -344,6 +344,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val choices = TrackChoices(playbackMemory, localSubtitles, applicationScope)
 
+    private val progressReports = ProgressReports(applicationScope)
+
     private val remoteSubtitles = RemoteSubtitleFetcher(
         viewModelScope,
         playbackService,
@@ -1924,7 +1926,7 @@ class PlayerViewModel @AssistedInject constructor(
         val player = exoPlayer ?: return
         val session = playing?.session ?: return
         val report = currentReport(player.currentPosition, isPaused = !player.isPlaying) ?: return
-        viewModelScope.launch { playbackService.send(session, report) }
+        progressReports.send { playbackService.send(session, report) }
     }
 
     private inline fun updateReady(transform: (PlayerUiState.Ready) -> PlayerUiState.Ready) {
@@ -2003,9 +2005,10 @@ class PlayerViewModel @AssistedInject constructor(
         val session = playing?.session
         val wasStarted = started
         started = false
+        val unfinished = progressReports.finish()
         if (wasStarted && session != null && report != null) {
             // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch { stoppedReports.report(session, report, movedAt, parentIds) }
+            applicationScope.launch { stoppedReports.report(session, report, movedAt, parentIds, unfinished) }
         } else if (session != null && isServerStream) {
             // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
             val playSessionId = playSessionId

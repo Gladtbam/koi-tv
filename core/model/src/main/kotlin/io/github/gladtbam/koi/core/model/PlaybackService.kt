@@ -98,7 +98,7 @@ interface PlaybackService {
 
     suspend fun reportStopped(session: Session, report: PlaybackReport): ServerResult<Unit>
 
-    /** 当前账号最后一次播放 [itemId] 是什么时候，在哪台设备上播放的都算；没播放过时为 null。 */
+    /** 当前账号最后一次播放 [itemId] 是什么时候，在哪台设备上播放的都算，按这台电视的时钟；没播放过时为 null。 */
     suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?>
 }
 

@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.server.common.HTTP_FORBIDDEN
 import io.github.gladtbam.koi.server.common.HTTP_NOT_FOUND
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import io.github.gladtbam.koi.server.common.externalSubtitleFormat
+import io.github.gladtbam.koi.server.common.onLocalClock
 import io.github.gladtbam.koi.server.common.withoutToken
 import java.net.URLEncoder
 import java.time.Instant
@@ -268,8 +269,9 @@ internal class JellyfinPlaybackService @Inject constructor(
 
     override suspend fun lastPlayed(session: Session, itemId: String): ServerResult<Instant?> =
         clients.call(session, TAG, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val data = api.userDataApi.getItemUserData(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId)).content
-            ServerResult.Success(data.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant())
+            val response = api.userDataApi.getItemUserData(itemId = UUID.fromString(itemId), userId = UUID.fromString(session.userId))
+            val played = response.content.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
+            ServerResult.Success(played?.onLocalClock(response.getHeader("Date")))
         }
 
     private companion object {
