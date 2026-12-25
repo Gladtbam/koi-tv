@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -39,9 +38,7 @@ import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.preferredAudio
-import io.github.gladtbam.koi.core.data.preferredSubtitle
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
-import io.github.gladtbam.koi.core.data.secondarySubtitleIn
 import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
@@ -53,7 +50,6 @@ import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
-import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.FilmParts
@@ -90,8 +86,6 @@ import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.core.model.allowsServerStream
-import io.github.gladtbam.koi.core.model.initialAudio
-import io.github.gladtbam.koi.core.model.initialSubtitle
 import io.github.gladtbam.koi.core.model.isWatchedThrough
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
@@ -101,7 +95,7 @@ import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.LoadedFont
-import io.github.gladtbam.koi.player.engine.PlaybackTuning
+import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
 import io.github.gladtbam.koi.player.engine.PreloadedVideo
 import io.github.gladtbam.koi.player.engine.TrackLayout
 import io.github.gladtbam.koi.player.engine.TrackMatch
@@ -261,20 +255,13 @@ class PlayerViewModel @AssistedInject constructor(
      */
     private var playbackSpeed = 1f
 
-    /** 夜间模式，跟着设置走：音轨面板里切换时改的也是设置，改了马上生效。 */
-    private var nightMode = false
+    /** 开始播放时从设置读，播放中不变。 */
+    private var tuning = PlaybackSettings().toTuning()
 
-    /** 哪些音频直通、多声道要不要转成杜比数字输出，开始播放时从设置读。 */
-    private var passthrough = AudioPassthrough()
-    private var dolbyDigital = false
-    private var tuning = PlaybackTuning()
+    /** 夜间模式、对白增强这些跟着设置走：面板里切换时改的也是设置，改了马上生效，见 [adjust]。 */
+    private var adjustments = PlaybackSettings().toAdjustments()
 
-    /** 对白增强，和夜间模式一样跟着设置走。 */
-    private var dialogueBoost = DialogueBoost.OFF
-    private var subtitleLook = SubtitleLook()
-
-    /** 声音相对画面的延迟，对所有视频都一样。第一次加载时从设置读，之后以这里为准，见 [updateAudioDelay]。 */
-    private var audioDelayMillis: Long? = null
+    /** 音画同步连着调时过一会儿才存。 */
     private var audioDelaySaveJob: Job? = null
 
     /** 睡眠定时，这次观看内有效，换集也不变。 */
@@ -601,25 +588,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     init {
         viewModelScope.launch {
-            playbackSettings.settings.map { it.nightMode }.distinctUntilChanged().collect { enabled ->
-                nightMode = enabled
-                _playback.value?.nightMode = enabled
-                updateReady { it.copy(nightMode = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            playbackSettings.settings.map { it.dialogueBoost }.distinctUntilChanged().collect { level ->
-                dialogueBoost = level
-                _playback.value?.dialogueBoost = level
-                updateReady { it.copy(dialogueBoost = level) }
-            }
-        }
-        viewModelScope.launch {
-            playbackSettings.settings.map { it.subtitleLook }.distinctUntilChanged().collect { look ->
-                subtitleLook = look
-                _playback.value?.subtitleLook = look
-                updateReady { it.copy(subtitleLook = look) }
-            }
+            playbackSettings.settings.map { it.toAdjustments() }.distinctUntilChanged().collect(::adjust)
         }
         viewModelScope.launch {
             // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
@@ -1012,16 +981,25 @@ class PlayerViewModel @AssistedInject constructor(
      * 马上生效，停下来一会儿后存进设置，以后所有视频都用它。
      */
     override fun updateAudioDelay(transform: (Long) -> Long) {
-        val value = transform(audioDelayMillis ?: 0).coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS)
-        if (value == audioDelayMillis) return
-        audioDelayMillis = value
-        _playback.value?.audioDelayMillis = value
-        updateReady { it.copy(audioDelayMillis = value) }
+        val current = adjustments.audioDelayMillis
+        val value = transform(current).coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS)
+        if (value == current) return
         audioDelaySaveJob?.cancel()
+        audioDelaySaveJob = null
+        adjust(adjustments.copy(audioDelayMillis = value))
         audioDelaySaveJob = applicationScope.launch {
             delay(DELAY_SAVE_DELAY_MS)
             playbackSettings.update { it.copy(audioDelayMillis = value) }
         }
+    }
+
+    /** 换成 [saved]。音画同步正在连着调、还没存好时以调的为准。 */
+    private fun adjust(saved: PlaybackAdjustments) {
+        val adjusting = audioDelaySaveJob?.isActive == true
+        val changed = if (adjusting) saved.copy(audioDelayMillis = adjustments.audioDelayMillis) else saved
+        adjustments = changed
+        _playback.value?.adjust(changed)
+        updateReady { it.withAdjustments(changed) }
     }
 
     /** 换画面比例，马上生效，这部剧以后都用它。 */
@@ -1363,17 +1341,12 @@ class PlayerViewModel @AssistedInject constructor(
         subtitleUploads.target = SubtitleUploadServer.Target(subtitleItem, uploadTitle(detail.item))
         val version = fileVersion.withLocalSubtitles(uploaded.files)
         substituteRules = fontRules.rules.first()
-        // 没指定的轨道依次按：为这部剧选过的（刚选的要等存好）、设置里的首选语言、服务器的默认选择
+        // 刚选的轨道要等存好
         choices.awaitSaved()
         val group = detail.item.trackPreferenceGroup
         val remembered = playbackMemory.trackPreference(session, group)
         val settings = playbackSettings.settings.first()
-        val automaticAudio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
-        val audioIndex = target.audioStreamIndex ?: automaticAudio
-        // 字幕跟着这次要播的音轨选。播放中换音轨不再重新选，用户没动过的字幕不会自己开关
-        val fileSubtitle = fileVersion.preferredSubtitle(listOfNotNull(remembered), settings.languages, audioIndex)
-        // 为这一集传过字幕、上次也用着它时接着用；只对这一集有效，不影响别的集
-        val automaticSubtitle = uploaded.selected?.trackIndex ?: fileSubtitle
+        val tracks = StartingTracks.choose(target, version, uploaded.selected?.trackIndex, remembered, settings.languages)
         // 同一部剧里换集时，按剧记的这几项照上一集的，不用重新读：刚选的可能还没存完
         val previous = playing?.takeIf { it.group == group }
         val playing = PlayingItem(
@@ -1381,31 +1354,24 @@ class PlayerViewModel @AssistedInject constructor(
             item = detail.item,
             version = version,
             localSubtitles = uploaded,
-            automaticSubtitle = fileSubtitle,
+            automaticSubtitle = tracks.fileSubtitle,
             pictureSize = previous?.pictureSize ?: playbackMemory.pictureSize(session, group),
             videoDecoding = previous?.videoDecoding ?: playbackMemory.videoDecoding(session, group),
             volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
             subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
         )
         this.playing = playing
-        wantedAudio = audioIndex
-        wantedSubtitle = when (val index = target.subtitleStreamIndex) {
-            null -> automaticSubtitle
-            PlaybackRequest.SUBTITLES_OFF -> null
-            else -> index
-        }
-        wantedSecondary = remembered?.secondarySubtitleIn(fileVersion, wantedSubtitle)
-        // 手机上点播时总会带着轨道。既不是 Koi 会选的、也不是服务器默认的，才是用户特意选的，接下来几集也照着选
-        wantedAudio?.let { if (it != automaticAudio && it != version.initialAudio()) choices.audio(playing, it) }
-        if (wantedSubtitle != automaticSubtitle && wantedSubtitle != version.initialSubtitle()) choices.subtitle(playing, wantedSubtitle)
+        wantedAudio = tracks.audio
+        wantedSubtitle = tracks.subtitle
+        wantedSecondary = tracks.secondary
+        if (tracks.audioPicked) tracks.audio?.let { choices.audio(playing, it) }
+        if (tracks.subtitlePicked) choices.subtitle(playing, tracks.subtitle)
 
         if (quality == null) quality = settings.defaultQuality
-        if (audioDelayMillis == null) audioDelayMillis = settings.audioDelayMillis
+        adjust(settings.toAdjustments())
         playing.autoQuality = AutoQuality.choose(version, bandwidth, canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
-        passthrough = settings.audioPassthrough
-        dolbyDigital = settings.dolbyDigitalOutput
-        tuning = PlaybackTuning(settings.subtitleResolution, settings.bufferSize, settings.pcmChannels)
+        tuning = settings.toTuning()
         val plan = plan(playing, wantedAudio)
         val choice = when (val result = sources.choose(session, playing.id, plan)) {
             is SourceChoice.Ready -> result
@@ -1466,10 +1432,6 @@ class PlayerViewModel @AssistedInject constructor(
             videoDecoding = playing.videoDecoding,
             softwareDecoding = softwareDecoding,
             volumeBoostDb = playing.volumeBoostDb,
-            nightMode = nightMode,
-            dialogueBoost = dialogueBoost,
-            subtitleLook = subtitleLook,
-            audioDelayMillis = audioDelayMillis ?: 0,
             sleepTimer = sleep.timer,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,
@@ -1483,7 +1445,7 @@ class PlayerViewModel @AssistedInject constructor(
                 else -> FrameRateSwitch.Disabled
             },
             remoteSubtitlesAllowed = session.permissions?.remoteSubtitles == true,
-        )
+        ).withAdjustments(adjustments)
         lastReady = _uiState.value as PlayerUiState.Ready
         if (switchDisplay) switchDisplayMode(displayTarget)
         val lowered = playing.autoQuality
@@ -1831,6 +1793,7 @@ class PlayerViewModel @AssistedInject constructor(
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = playing.version.subtitleTracks.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
         val playback = playerFactory.create(
+            tuning = tuning,
             serverUrl = playing.session.server.baseUrl,
             httpHeaders = source.headers,
             subtitleVariant = subtitleVariant,
@@ -1840,19 +1803,13 @@ class PlayerViewModel @AssistedInject constructor(
             substituteRules = substituteRules,
             convertHdr = convertHdr,
             softwareVideo = softwareVideo,
-            passthrough = passthrough,
-            dolbyDigital = dolbyDigital,
-            tuning = tuning,
             preloaded = preloadedVideo,
         )
         preloadedVideo = null
         playback.subtitleDelayMillis = playing.subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
-        playback.nightMode = nightMode
-        playback.dialogueBoost = dialogueBoost
+        playback.adjust(adjustments)
         playback.volumeBoostDb = playing.volumeBoostDb
-        playback.subtitleLook = subtitleLook
-        playback.audioDelayMillis = audioDelayMillis ?: 0
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
         val player = playback.player

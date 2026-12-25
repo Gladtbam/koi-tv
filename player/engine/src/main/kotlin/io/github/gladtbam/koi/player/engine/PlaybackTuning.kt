@@ -1,14 +1,31 @@
 package io.github.gladtbam.koi.player.engine
 
+import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.PcmChannels
+import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
 
-/** 设置里替设备档位做的决定，默认都是自动。开始播放时读一次，播放中不变。 */
+// 这两个类都不给默认值：普通播放页和投屏各自创建播放器，漏传一项应该编译不过，而不是悄悄不起作用
+
+/** 设置里替设备档位做的决定，和声音怎么输出。开始播放时读一次，播放中不变。 */
 data class PlaybackTuning(
-    val subtitleResolution: SubtitleResolution = SubtitleResolution.AUTO,
+    val subtitleResolution: SubtitleResolution,
     /** 这台设备没有选的那一档时按自动。 */
-    val bufferSize: BufferSize = BufferSize.AUTO,
+    val bufferSize: BufferSize,
     /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
-    val pcmChannels: PcmChannels = PcmChannels.AUTO,
+    val pcmChannels: PcmChannels,
+    /** 让哪些音频直通。 */
+    val passthrough: AudioPassthrough,
+    /** 把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。 */
+    val dolbyDigital: Boolean,
+)
+
+/** 设置里播放中也能改的几项，创建播放器后换上，改了马上生效，见 [KoiPlayback.adjust]。 */
+data class PlaybackAdjustments(
+    val nightMode: Boolean,
+    val dialogueBoost: DialogueBoost,
+    val subtitleLook: SubtitleLook,
+    val audioDelayMillis: Long,
 )

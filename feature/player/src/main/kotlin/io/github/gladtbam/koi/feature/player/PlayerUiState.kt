@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.player.engine.DecodingAbility
+import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
 import io.github.gladtbam.koi.player.engine.TrackMatch
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import io.github.gladtbam.koi.player.engine.playerOnlyAudio
@@ -39,20 +40,20 @@ sealed interface PlayerUiState {
         val item: MediaItem,
         /** 简介；单集是这一集的。 */
         val overview: String? = null,
-        val isPlaying: Boolean = false,
+        override val isPlaying: Boolean = false,
         /** 没暂停：正在播放，或者在缓冲、缓冲好了就播。播放按钮按它显示，按下去做的也是这个。 */
-        val wantsToPlay: Boolean = false,
-        val isBuffering: Boolean = true,
-        val audioOptions: List<AudioOption> = emptyList(),
-        val subtitleOptions: List<SubtitleOption> = emptyList(),
+        override val wantsToPlay: Boolean = false,
+        override val isBuffering: Boolean = true,
+        override val audioOptions: List<AudioOption> = emptyList(),
+        override val subtitleOptions: List<SubtitleOption> = emptyList(),
         /** 当前音轨的服务器序号；播放器还没选好时为 null。 */
-        val selectedAudio: Int? = null,
+        override val selectedAudio: Int? = null,
         /** 当前字幕的服务器序号；null 表示没有显示字幕。 */
-        val selectedSubtitle: Int? = null,
+        override val selectedSubtitle: Int? = null,
         /** 同时显示的第二条字幕的服务器序号；null 表示只显示一条。 */
         val selectedSecondarySubtitle: Int? = null,
         /** 播放中出错；可以从出错的位置重试。 */
-        val error: PlayerError? = null,
+        override val error: PlayerError? = null,
         /** 播的是服务器转出来的流；直接播放原文件时为 null。 */
         val serverStream: ServerStreamInfo? = null,
         /** 服务器给的片源帧率；不知道时为 null。 */
@@ -98,7 +99,7 @@ sealed interface PlayerUiState {
         /** 上下有黑边时，对白放到下方的黑边里。 */
         val subtitlesInBlackBar: Boolean = false,
         /** 夜间模式开着，见设置里的同名开关。 */
-        val nightMode: Boolean = false,
+        override val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */
         val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
         /** 字幕的大小和亮度，对所有视频都生效。 */
@@ -127,7 +128,14 @@ sealed interface PlayerUiState {
         val remoteSubtitlesAllowed: Boolean = false,
         /** 在线搜索字幕的进度；这一集还没搜过时为 null。 */
         val remoteSubtitles: RemoteSubtitleSearch? = null,
-    ) : PlayerUiState {
+    ) : PlayerUiState, PlaybackStatus {
+        fun withAdjustments(adjustments: PlaybackAdjustments) = copy(
+            nightMode = adjustments.nightMode,
+            dialogueBoost = adjustments.dialogueBoost,
+            subtitleLook = adjustments.subtitleLook,
+            audioDelayMillis = adjustments.audioDelayMillis,
+        )
+
         /** 有别的画质可选，显示画质按钮。 */
         val canPickQuality: Boolean get() = qualityOptions.size > 1
 

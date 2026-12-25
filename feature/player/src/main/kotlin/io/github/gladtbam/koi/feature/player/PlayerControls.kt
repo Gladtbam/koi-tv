@@ -47,7 +47,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -59,8 +58,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -76,7 +73,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.MaterialTheme
@@ -167,12 +163,9 @@ internal fun PlayerControls(
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
 ) {
-    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
-    val duration = progress.durationMs.takeIf { it > 0 }
-    val shownPosition = scrubTarget ?: progress.currentPositionMs
+    val progress = rememberOsdProgress(player, scrubTarget)
     val item = state.item
     val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
-    val scrim = KoiTheme.colors.playerScrim
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     val buttonsFocus = remember { FocusRequester() }
@@ -212,106 +205,33 @@ internal fun PlayerControls(
     Layout(
         modifier = Modifier.fillMaxSize().clipToBounds(),
         content = {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = true)))
-                        .padding(
-                            start = KoiDimens.SafeAreaHorizontal,
-                            end = KoiDimens.SafeAreaHorizontal,
-                            top = KoiDimens.SafeAreaVertical,
-                            bottom = FADE_EXTRA,
-                        ),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isEpisode) item.seriesName.orEmpty() else item.name,
-                            style = osdStyle(MaterialTheme.typography.headlineMedium),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val episodeText = if (isEpisode) listOfNotNull(episodeCode(item), item.name).joinToString("·") else null
-                        val subtitle = listOfNotNull(episodeText, filmPartText(item)).joinToString("·")
-                        if (subtitle.isNotEmpty()) {
-                            Text(
-                                text = subtitle,
-                                style = osdStyle(MaterialTheme.typography.titleMedium),
-                                color = osdSecondaryColor(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        state.serverStream?.let {
-                            Text(
-                                text = serverStreamText(it),
-                                style = osdStyle(MaterialTheme.typography.labelLarge),
-                                color = osdSecondaryColor(),
-                                maxLines = 1,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
+            OsdFrame(
+                clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
+                title = {
+                    OsdTitle(if (isEpisode) item.seriesName.orEmpty() else item.name, MaterialTheme.typography.headlineMedium)
+                    val episodeText = if (isEpisode) listOfNotNull(episodeCode(item), item.name).joinToString("·") else null
+                    val subtitle = listOfNotNull(episodeText, filmPartText(item)).joinToString("·")
+                    if (subtitle.isNotEmpty()) OsdTitle(subtitle, MaterialTheme.typography.titleMedium, secondary = true)
+                    state.serverStream?.let {
+                        OsdTitle(serverStreamText(it), MaterialTheme.typography.labelLarge, secondary = true, modifier = Modifier.padding(top = 4.dp))
                     }
-                    Spacer(modifier = Modifier.width(24.dp))
-                    Clock(
-                        remainingMillis = duration?.let { OsdTime.remainingMillis(shownPosition, it) },
-                        speed = state.playbackSpeed,
-                        sleepTimer = state.sleepTimer,
+                },
+                bottom = {
+                    OsdSeekBar(
+                        player = player,
+                        isPlaying = state.isPlaying,
+                        progress = progress,
+                        focusRequester = seekBarFocus,
+                        downTarget = playFocus,
+                        onScrub = onScrub,
+                        onCenter = onSeekBarCenter,
+                        // 往上移时不报告：字幕留在原来的位置，下方的几排盖着它
+                        onTop = { if (currentScroll == 0) onBottomBarTop(it) },
+                        chapters = state.chapters,
+                        segments = state.skipSegments,
+                        trickplay = state.trickplay,
+                        loadThumbnail = loadThumbnail,
                     )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(*edgeFade(scrim, edgeAtTop = false)))
-                        .padding(
-                            start = KoiDimens.SafeAreaHorizontal,
-                            end = KoiDimens.SafeAreaHorizontal,
-                            top = FADE_EXTRA,
-                            bottom = KoiDimens.SafeAreaVertical,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // 字幕移到进度条上方，不和下面的进度条、时间、按钮重叠
-                    // 往上移时不报告：字幕留在原来的位置，下方的几排盖着它
-                    Box(modifier = Modifier.onGloballyPositioned { if (currentScroll == 0) onBottomBarTop(it.positionInRoot().y) }) {
-                        // 拖动时在进度条上方、对着目标位置显示预览
-                        if (scrubTarget != null && duration != null) {
-                            AboveAnchor(fraction = (scrubTarget.toFloat() / duration).coerceIn(0f, 1f)) {
-                                ScrubPreview(
-                                    positionMillis = scrubTarget,
-                                    chapters = state.chapters,
-                                    trickplay = state.trickplay,
-                                    loadThumbnail = loadThumbnail,
-                                )
-                            }
-                        }
-                        SeekBar(
-                            player = player,
-                            scrubTarget = scrubTarget,
-                            isPlaying = state.isPlaying,
-                            positionMillis = shownPosition,
-                            bufferedMillis = progress.bufferedPositionMs,
-                            durationMillis = duration,
-                            chapters = state.chapters,
-                            segments = state.skipSegments,
-                            focusRequester = seekBarFocus,
-                            downTarget = playFocus,
-                            onScrub = onScrub,
-                            onCenter = onSeekBarCenter,
-                        )
-                    }
-                    Row {
-                        Text(text = positionText(shownPosition), style = osdStyle(MaterialTheme.typography.bodyLarge))
-                        Spacer(modifier = Modifier.weight(1f))
-                        if (duration != null) {
-                            Text(
-                                text = stringResource(R.string.player_remaining, positionText(OsdTime.remainingMillis(shownPosition, duration))),
-                                style = osdStyle(MaterialTheme.typography.bodyLarge),
-                                color = osdSecondaryColor(),
-                            )
-                        }
-                    }
                     val canGoPrevious = item.canGoPrevious || state.queuedPrevious
                     val canGoNext = item.canGoNext || state.queuedNext
                     val buttonCount = OSD_FIXED_BUTTONS + (if (canGoPrevious) 1 else 0) + (if (canGoNext) 1 else 0) +
@@ -345,26 +265,7 @@ internal fun PlayerControls(
                                 }
                                 OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
                             }
-                            OsdButton(
-                                icon = KoiIcons.SeekBack,
-                                label = stringResource(R.string.player_seek_back, seekSeconds.back.toString()),
-                                onClick = { onSeekBy(false, seekSeconds.backMillis) },
-                                number = seekSeconds.back,
-                            )
-                            OsdButton(
-                                icon = if (state.wantsToPlay) KoiIcons.Pause else KoiIcons.PlayArrow,
-                                label = stringResource(if (state.wantsToPlay) R.string.player_pause else R.string.player_play),
-                                onClick = onTogglePlay,
-                                size = PLAY_BUTTON_SIZE,
-                                modifier = Modifier.focusRequester(playFocus),
-                            )
-                            OsdButton(KoiIcons.Stop, stringResource(R.string.player_stop), onStop)
-                            OsdButton(
-                                icon = KoiIcons.SeekForward,
-                                label = stringResource(R.string.player_seek_forward, seekSeconds.forward.toString()),
-                                onClick = { onSeekBy(true, seekSeconds.forwardMillis) },
-                                number = seekSeconds.forward,
-                            )
+                            TransportButtons(state.wantsToPlay, seekSeconds, playFocus, onSeekBy, onTogglePlay, onStop)
                             if (canGoNext) {
                                 val label = when {
                                     item.part?.let { it.number < it.count } == true -> R.string.player_next_part
@@ -395,15 +296,15 @@ internal fun PlayerControls(
                             OsdButton(KoiIcons.MoreHoriz, stringResource(R.string.player_more), { onOpenPanel(SidePanel.More) })
                         }
                     }
-                }
-            }
+                },
+            )
             OsdRows(
                 rows = rows,
                 focus = rowFocus,
                 chapters = state.chapters,
                 currentChapter = currentChapter,
                 positionMillis = openPosition,
-                durationMillis = duration,
+                durationMillis = progress.durationMillis,
                 trickplay = state.trickplay,
                 loadThumbnail = loadThumbnail,
                 episodes = episodes,

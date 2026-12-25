@@ -120,10 +120,19 @@ class KoiPlayback internal constructor(
      * 在主线程上设置，马上生效，暂停时也会重画。
      */
     var subtitleLook: SubtitleLook = SubtitleLook()
-        set(value) {
+        private set(value) {
+            if (value == field) return
             field = value
             secondary.setLook(value.assSizePercent / 100f, value.brightnessPercent / 100f)
         }
+
+    /** 换上设置里播放中也能改的几项。在主线程上调用，没变的不动。 */
+    fun adjust(adjustments: PlaybackAdjustments) {
+        nightMode = adjustments.nightMode
+        dialogueBoost = adjustments.dialogueBoost
+        subtitleLook = adjustments.subtitleLook
+        audioDelayMillis = adjustments.audioDelayMillis
+    }
 
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
     val secondarySubtitleCues: StateFlow<List<Cue>> get() = secondary.cues
@@ -176,14 +185,14 @@ class KoiPlayback internal constructor(
      */
     var nightMode: Boolean
         get() = audioEffects.nightMode
-        set(value) {
+        private set(value) {
             audioEffects.nightMode = value
         }
 
     /** 对白增强的档位，马上生效。只对本机解码、有中置声道的音频有效，直通给功放的杜比、DTS 和立体声不受影响。 */
     var dialogueBoost: DialogueBoost
         get() = audioEffects.dialogueBoost
-        set(value) {
+        private set(value) {
             audioEffects.dialogueBoost = value
         }
 
@@ -203,7 +212,7 @@ class KoiPlayback internal constructor(
      */
     var audioDelayMillis: Long
         get() = audioDelay.delayUs / 1000
-        set(value) {
+        private set(value) {
             if (value == audioDelayMillis) return
             audioDelay.delayUs = value * 1000
             // 往后调时画面会跳过一小段，这时丢的帧不算软解跟不上

@@ -7,6 +7,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.ApplicationScope
+import io.github.gladtbam.koi.core.data.AutomaticTracks
 import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PageLoad
@@ -20,8 +21,6 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
-import io.github.gladtbam.koi.core.data.preferredAudio
-import io.github.gladtbam.koi.core.data.preferredSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
@@ -164,8 +163,6 @@ class DetailViewModel @AssistedInject constructor(
 
     /** 用户在这一页自己选过版本。 */
     private var versionPicked = false
-
-    private fun preferences(): List<TrackPreference> = listOfNotNull(trackPreference)
 
     init {
         load()
@@ -379,7 +376,7 @@ class DetailViewModel @AssistedInject constructor(
                     val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
                     trackPreference = preference
                     languages = playbackSettings.settings.first().languages
-                    val audioIndex = version?.preferredAudio(preferences(), languages)
+                    val audioIndex = version?.let(automaticTracks()::audio)
                     _uiState.value = DetailUiState.Playable(
                         detail = shown,
                         versionIndex = detail.versions.indexOf(version).coerceAtLeast(0),
@@ -548,7 +545,7 @@ class DetailViewModel @AssistedInject constructor(
 
     /** 换成 [detail] 里的 [version]，音轨和字幕也跟着重新选。 */
     private fun DetailUiState.Playable.withVersion(detail: ItemDetail, version: MediaVersion?): DetailUiState.Playable {
-        val audioIndex = version?.preferredAudio(preferences(), languages)
+        val audioIndex = version?.let(automaticTracks()::audio)
         return copy(
             detail = detail,
             versionIndex = detail.versions.indexOfFirst { it.id == version?.id }.coerceAtLeast(0),
@@ -563,9 +560,11 @@ class DetailViewModel @AssistedInject constructor(
         return copy(audioIndex = index, subtitleIndex = if (automatic) automaticSubtitle(version, index) else subtitleIndex)
     }
 
-    /** 播 [audioIndex] 时自动选的字幕：从手机传来、上次用着的那条，没有时按偏好选。 */
+    private fun automaticTracks() = AutomaticTracks(listOfNotNull(trackPreference), languages, localSubtitleIndex)
+
+    /** 播 [audioIndex] 时自动选的字幕。 */
     private fun automaticSubtitle(version: MediaVersion?, audioIndex: Int?): Int? =
-        localSubtitleIndex ?: version?.preferredSubtitle(preferences(), languages, audioIndex)
+        version?.let { automaticTracks().subtitle(it, audioIndex) }
 
     private suspend fun loadSeries(session: Session, detail: ItemDetail, preferredSeasonId: String?) {
         // 剧集页的主按钮会播放某一集：先量好网速

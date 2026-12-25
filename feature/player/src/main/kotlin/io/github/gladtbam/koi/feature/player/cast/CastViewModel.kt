@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.feature.player.AudioOption
+import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerError
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.SubtitleOption
@@ -33,9 +34,10 @@ import io.github.gladtbam.koi.feature.player.SystemMediaCommands
 import io.github.gladtbam.koi.feature.player.SystemMediaSession
 import io.github.gladtbam.koi.feature.player.hasOnlyUnsupportedVideo
 import io.github.gladtbam.koi.feature.player.playbackErrorKind
+import io.github.gladtbam.koi.feature.player.toAdjustments
+import io.github.gladtbam.koi.feature.player.toTuning
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
-import io.github.gladtbam.koi.player.engine.PlaybackTuning
 import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
@@ -51,9 +53,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -73,7 +77,7 @@ class CastViewModel @Inject constructor(
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val fontRules: FontRulesRepository,
-) : ViewModel(), CastActions {
+) : ViewModel(), PlaybackActions {
 
     private val _uiState = MutableStateFlow(CastUiState())
     val uiState: StateFlow<CastUiState> = _uiState.asStateFlow()
@@ -140,6 +144,12 @@ class CastViewModel @Inject constructor(
     }
 
     init {
+        viewModelScope.launch {
+            playbackSettings.settings.map { it.toAdjustments() }.distinctUntilChanged().collect { adjustments ->
+                _playback.value?.adjust(adjustments)
+                _uiState.update { it.copy(nightMode = adjustments.nightMode) }
+            }
+        }
         viewModelScope.launch { screen.target.collect(::onTarget) }
         // 播放别的了：先放掉这边的播放器，低端盒子的硬件解码器不够两个一起用
         viewModelScope.launch {
@@ -185,7 +195,7 @@ class CastViewModel @Inject constructor(
         formatSwitched = false
         softwareVideo = false
         ended = false
-        _uiState.value = CastUiState(title = target.media.title, wantsToPlay = target.playing)
+        _uiState.update { CastUiState(title = target.media.title, wantsToPlay = target.playing, nightMode = it.nightMode) }
         start()
     }
 
@@ -199,7 +209,7 @@ class CastViewModel @Inject constructor(
         }
         applied = null
         releasePlayer()
-        _uiState.update { CastUiState(title = it.title) }
+        _uiState.update { CastUiState(title = it.title, nightMode = it.nightMode) }
         // 手机换一集时常常先停止再投新的，自动接着播下一集时要等它去要地址：等一等再退出，免得页面关了又开
         finishJob = viewModelScope.launch {
             delay(if (ended) NEXT_WAIT_MS else STOP_WAIT_MS)
@@ -216,20 +226,16 @@ class CastViewModel @Inject constructor(
             val substituteRules = fontRules.rules.first()
             val target = applied ?: return@launch
             languages = settings.languages
-            // 不给服务器地址和登录请求头：投来的地址和登录的服务器没有关系
+            // 不给服务器地址和登录请求头：投来的地址和登录的服务器没有关系。
+            // 刷新率、分辨率也不跟着片源切换：那要在开始播放前知道片源的，投来的只有一个地址
             val playback = playerFactory.create(
+                tuning = settings.toTuning(),
                 substituteRules = substituteRules,
                 convertHdr = playerFactory.convertsUnknownHdr(settings.hdrVideo),
                 softwareVideo = softwareVideo,
-                passthrough = settings.audioPassthrough,
-                dolbyDigital = settings.dolbyDigitalOutput,
-                tuning = PlaybackTuning(settings.subtitleResolution, settings.bufferSize, settings.pcmChannels),
                 networkOnly = true,
             )
-            playback.nightMode = settings.nightMode
-            playback.dialogueBoost = settings.dialogueBoost
-            playback.subtitleLook = settings.subtitleLook
-            playback.audioDelayMillis = settings.audioDelayMillis
+            playback.adjust(settings.toAdjustments())
             started = false
             tracksApplied = false
             val player = playback.player
@@ -398,6 +404,10 @@ class CastViewModel @Inject constructor(
     override fun selectSubtitle(index: Int?) {
         val track = index?.let { subtitleTracks.getOrNull(it)?.takeIf { track -> track.supported } ?: return }
         _playback.value?.player?.selectSubtitleTrack(track)
+    }
+
+    override fun setNightMode(enabled: Boolean) {
+        viewModelScope.launch { playbackSettings.update { it.copy(nightMode = enabled) } }
     }
 
     override fun retry() {

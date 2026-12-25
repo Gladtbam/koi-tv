@@ -1,0 +1,22 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
+import io.github.gladtbam.koi.player.engine.PlaybackTuning
+
+// 播放设置里交给播放引擎的几项。普通播放页和投屏都从这里拿，加了新的一项两边一起有
+
+internal fun PlaybackSettings.toTuning() = PlaybackTuning(
+    subtitleResolution = subtitleResolution,
+    bufferSize = bufferSize,
+    pcmChannels = pcmChannels,
+    passthrough = audioPassthrough,
+    dolbyDigital = dolbyDigitalOutput,
+)
+
+internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
+    nightMode = nightMode,
+    dialogueBoost = dialogueBoost,
+    subtitleLook = subtitleLook,
+    audioDelayMillis = audioDelayMillis,
+)

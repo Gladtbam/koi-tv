@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -86,20 +85,20 @@ internal fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modi
 private fun TrackText.full(): String = joinWithDot(listOfNotNull(headline, supporting))
 
 @Composable
-internal fun keyFeedbackText(feedback: KeyFeedback, state: PlayerUiState.Ready): String = when (feedback) {
+internal fun keyFeedbackText(feedback: KeyFeedback, status: PlaybackStatus, subtitleDelayMillis: Long = 0): String = when (feedback) {
     // 同语言的轨道常有好几条，名字后面带上格式、声道这些
     is KeyFeedback.Subtitle -> stringResource(
         R.string.player_key_subtitle,
-        state.subtitleOptions.firstOrNull { it.track.index == feedback.index }?.let { subtitleTrackText(it.track).full() }
+        status.subtitleOptions.firstOrNull { it.track.index == feedback.index }?.let { subtitleTrackText(it.track).full() }
             ?: stringResource(R.string.player_subtitles_off),
     )
     is KeyFeedback.Audio -> stringResource(
         R.string.player_key_audio,
-        state.audioOptions.firstOrNull { it.track.index == feedback.index }?.let { audioTrackText(it.track).full() }.orEmpty(),
+        status.audioOptions.firstOrNull { it.track.index == feedback.index }?.let { audioTrackText(it.track).full() }.orEmpty(),
     )
     is KeyFeedback.SubtitleDelay -> stringResource(
         R.string.player_key_subtitle_delay,
-        stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+        stringResource(R.string.player_delay_value, formatSubtitleDelay(subtitleDelayMillis)),
     )
     is KeyFeedback.NightMode -> stringResource(if (feedback.enabled) R.string.player_key_night_mode_on else R.string.player_key_night_mode_off)
 }

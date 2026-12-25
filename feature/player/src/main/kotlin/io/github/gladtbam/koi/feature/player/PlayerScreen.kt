@@ -1,22 +1,11 @@
 package io.github.gladtbam.koi.feature.player
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,8 +25,6 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -63,8 +50,6 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
-import io.github.gladtbam.koi.core.ui.R as UiR
-import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -73,21 +58,6 @@ import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-
-/** 播放中一段时间没操作就收起控制栏。 */
-internal const val CONTROLS_TIMEOUT_MS = 5_000L
-
-/** 读屏开着时的，等它念完。 */
-internal const val SPOKEN_CONTROLS_TIMEOUT_MS = 20_000L
-
-/** 快进快退停下来这么久之后才真正跳转，连按几下只跳一次。 */
-internal const val SCRUB_COMMIT_DELAY_MS = 700L
-
-/** 第一次按返回键后，这段时间内再按一次才退出。 */
-internal const val EXIT_CONFIRM_WINDOW_MS = 2_500L
-
-/** 没有能播放的音轨时，开始播放后提示这么久。 */
-internal const val NO_AUDIO_NOTICE_MS = 8_000L
 
 /** 多久看一次播到了哪个可跳过的片段。 */
 private const val SEGMENT_POLL_MS = 250L
@@ -331,14 +301,7 @@ private fun PlaybackContent(
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
         if (showsBuffering(state.isBuffering, overlays.frameStep) && state.error == null) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Spinner()
-                if (reconnecting) PlayerHint(stringResource(R.string.player_reconnecting))
-            }
+            BufferingHint(reconnecting, Modifier.align(Alignment.Center))
         }
         PlayerPanels(
             state = state,
@@ -352,21 +315,9 @@ private fun PlaybackContent(
             onScreenshot = { actions.takeScreenshot(capture) },
             jumpFocus = jumpFocus,
         )
-        // 提示平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
-        // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
         if (!overlays.info && (overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null || keyFeedback != null)) {
-            Column(
-                modifier = when {
-                    // 面板占着右边，提示放在左边剩下的地方
-                    overlays.panel != null ->
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = KoiDimens.SafeAreaVertical, end = SidePanelWidth)
-                    overlays.controls -> Modifier.align(Alignment.Center)
-                    else -> Modifier.align(Alignment.TopCenter).padding(top = KoiDimens.SafeAreaVertical)
-                },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Hints(overlays) {
                 if (overlays.frameStep) {
                     val shown by playback.frames.shownMillis.collectAsStateWithLifecycle(initialValue = null)
                     FrameStepHint(shown)
@@ -375,7 +326,7 @@ private fun PlaybackContent(
                 if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
-                if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state))
+                if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleDelayMillis))
             }
         }
         // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停
@@ -462,20 +413,8 @@ private fun HideOverlays(
     LaunchedEffect(state.canPickQuality) {
         if (!state.canPickQuality && overlays.panel == SidePanel.Quality) overlays.panel = null
     }
-    LaunchedEffect(scrubber.target) {
-        if (scrubber.target != null) {
-            delay(SCRUB_COMMIT_DELAY_MS)
-            scrubber.commit()
-        }
-    }
+    HideControls(state, overlays, scrubber, interactions)
     val screenReaderOn = isScreenReaderOn()
-    // 焦点在下方的章节、剧集里时不自动收起，等选好或者按返回键
-    LaunchedEffect(overlays.controls, state.isPlaying, scrubber.target, interactions, overlays.row) {
-        if (overlays.controls && state.isPlaying && scrubber.target == null && overlays.row == null) {
-            delay(if (screenReaderOn) SPOKEN_CONTROLS_TIMEOUT_MS else CONTROLS_TIMEOUT_MS)
-            overlays.controls = false
-        }
-    }
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
         !overlays.info && !overlays.keyHelp && !overlays.frameStep && !overlays.locked && overlays.row == null && scrubber.target == null
@@ -487,33 +426,9 @@ private fun HideOverlays(
             overlays.pauseInfo = true
         }
     }
-    LaunchedEffect(overlays.exitArmed) {
-        if (overlays.exitArmed) {
-            delay(EXIT_CONFIRM_WINDOW_MS)
-            overlays.exitArmed = false
-        }
-    }
     LaunchedEffect(overlays.controls) {
         if (!overlays.controls) overlays.row = null
     }
-}
-
-/**
- * 音轨都解不了码时播放器照样播放画面，只是没有声音，要告诉用户：该提示时返回 true。
- * 轨道信息在加载时就有了，等画面真正动起来再开始计时，免得提示在加载画面上就过去了。
- */
-@Composable
-private fun showsNoAudioNotice(state: PlayerUiState.Ready): Boolean {
-    val currentState by rememberUpdatedState(state)
-    val shown by produceState(false) {
-        snapshotFlow {
-            currentState.isPlaying && !currentState.isBuffering && hasNoPlayableAudio(currentState.audioOptions)
-        }.first { it }
-        value = true
-        delay(NO_AUDIO_NOTICE_MS)
-        value = false
-    }
-    return shown
 }
 
 /** 第一次播放时，画面出来后先停下来显示按键说明；没按键、从手机或耳机接着播放时也收起。 */
@@ -559,38 +474,6 @@ private fun showsBuffering(isBuffering: Boolean, frameStep: Boolean): Boolean {
         }
     }
     return waitedLong
-}
-
-/** 播放时不让电视进入屏保或息屏；暂停后恢复系统设置。 */
-@Composable
-internal fun KeepScreenOn(enabled: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, enabled) {
-        view.keepScreenOn = enabled
-        onDispose { view.keepScreenOn = false }
-    }
-}
-
-/** 加载和缓冲时的转圈。角度只在绘制时读取，转动时不会触发重组。 */
-@Composable
-internal fun Spinner(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "spinner")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_000, easing = LinearEasing)),
-        label = "angle",
-    )
-    val color = MaterialTheme.colorScheme.onSurface
-    Canvas(modifier = modifier.size(48.dp)) {
-        drawArc(
-            color = color,
-            startAngle = angle,
-            sweepAngle = 270f,
-            useCenter = false,
-            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
-        )
-    }
 }
 
 /** 播放页最后一次能播时的状态。只在重组时读写，不用通知界面。 */

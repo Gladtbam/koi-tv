@@ -20,7 +20,6 @@ import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
-import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
@@ -208,14 +207,13 @@ class KoiPlayerFactory(
      * [substituteRules] 是用户在设置里选的缺字体替代规则。
      * [convertHdr] 为 true 时让解码器把 HDR 转成 SDR 输出，见 [HdrOutput.SDR_ON_DEVICE]。
      * [softwareVideo] 为 true 时 FFmpeg 能解的视频都软解，不用设备的解码器。
-     * [passthrough] 是设置里让哪些音频直通。
-     * [dolbyDigital] 为 true 时把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。
-     * [tuning] 是设置里替设备档位做的决定。
+     * [tuning] 是设置里替设备档位做的决定，和声音怎么输出。
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      * [networkOnly] 为 true 时只能读 http 和 https 地址，播别的设备给的地址时用：HLS 列表里可以写任意地址，
      * 不能让它读到电视上的文件。
      */
     fun create(
+        tuning: PlaybackTuning,
         serverUrl: String? = null,
         httpHeaders: Map<String, String> = emptyMap(),
         subtitleVariant: CjkVariant? = null,
@@ -225,9 +223,6 @@ class KoiPlayerFactory(
         substituteRules: SubstituteRules = SubstituteRules(),
         convertHdr: Boolean = false,
         softwareVideo: Boolean = false,
-        passthrough: AudioPassthrough = AudioPassthrough(),
-        dolbyDigital: Boolean = false,
-        tuning: PlaybackTuning = PlaybackTuning(),
         preloaded: PreloadedVideo? = null,
         networkOnly: Boolean = false,
     ): KoiPlayback {
@@ -249,7 +244,7 @@ class KoiPlayerFactory(
         val trackSelector = KoiTrackSelector(context)
         val speedControl = PlaybackSpeedControl(trackSelector)
         val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels)
-        val dolbyDigitalOutput = DolbyDigitalOutput(enabled = dolbyDigital)
+        val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
         val audioDelay = AudioDelay()
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
         val frameAdvancer = FrameAdvancer()
@@ -260,7 +255,7 @@ class KoiPlayerFactory(
             logVideoStats = isDebuggable,
             subtitleDelay = subtitleDelay,
             secondaryOutput = { cueGroup -> secondary.onCues(cueGroup.cues) },
-            passthroughAllowed = { speedControl.passthroughAllowed && passthrough.allowsMimeType(it) },
+            passthroughAllowed = { speedControl.passthroughAllowed && tuning.passthrough.allowsMimeType(it) },
             effects = audioEffects,
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,

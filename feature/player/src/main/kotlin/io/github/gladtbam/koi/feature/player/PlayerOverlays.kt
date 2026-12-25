@@ -145,7 +145,7 @@ internal class PlayerOverlays {
 /** 跳转。连按快进快退时先只移动进度条上的位置，停下来再真正跳，连按几下只跳一次。 */
 @Stable
 internal class Scrubber(private val player: Player, private val onSeek: (positionMillis: Long) -> Unit) {
-    constructor(player: Player, actions: PlayerActions) : this(player, actions::seekTo)
+    constructor(player: Player, actions: PlaybackActions) : this(player, actions::seekTo)
 
     /** 拖动到了哪里，还没真正跳过去；没在拖动时为 null。 */
     var target by mutableStateOf<Long?>(null)

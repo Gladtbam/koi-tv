@@ -12,17 +12,7 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.VideoDecoding
 
 /** 播放页上能做的操作，由 [PlayerViewModel] 执行。 */
-interface PlayerActions {
-    // 跟着一起看的组时，播放、暂停、跳转由组让大家一起执行，所以都经过这里，不直接操作播放器
-
-    fun play()
-
-    fun pause()
-
-    fun togglePlay()
-
-    fun seekTo(positionMillis: Long)
-
+interface PlayerActions : PlaybackActions {
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)
 
@@ -53,20 +43,12 @@ interface PlayerActions {
     /** 播“本季剧集”里选的一集。 */
     fun playSeasonEpisode(episode: MediaItem)
 
-    /** 出错后重试。 */
-    fun retry()
-
     fun skip(segment: MediaSegment)
 
     /** 按设置自动跳过 [segment]；现在不能跳时返回 false，改成提示。 */
     fun autoSkip(segment: MediaSegment): Boolean
 
     fun undoAutoSkip()
-
-    fun selectAudio(index: Int)
-
-    /** [index] 为 null 时关闭字幕。 */
-    fun selectSubtitle(index: Int?)
 
     fun selectSecondarySubtitle(index: Int?)
 
@@ -87,8 +69,6 @@ interface PlayerActions {
     fun deleteLocalSubtitle(subtitle: LocalSubtitle)
 
     fun updateAudioDelay(transform: (Long) -> Long)
-
-    fun setNightMode(enabled: Boolean)
 
     fun setDialogueBoost(level: DialogueBoost)
 

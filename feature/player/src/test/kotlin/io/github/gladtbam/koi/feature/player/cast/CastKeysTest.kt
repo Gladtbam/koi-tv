@@ -9,7 +9,9 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.testing.unused
 import io.github.gladtbam.koi.feature.player.AudioOption
+import io.github.gladtbam.koi.feature.player.KeyFeedback
 import io.github.gladtbam.koi.feature.player.KeyInput
+import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlaybackErrorKind
 import io.github.gladtbam.koi.feature.player.PlayerError
 import io.github.gladtbam.koi.feature.player.PlayerOverlays
@@ -23,7 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CastKeysTest {
-    private class Actions : CastActions by unused() {
+    private class Actions : PlaybackActions by unused() {
         val log = mutableListOf<String>()
 
         override fun play() { log += "play" }
@@ -32,6 +34,7 @@ class CastKeysTest {
         override fun seekTo(positionMillis: Long) { log += "seek $positionMillis" }
         override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
         override fun selectAudio(index: Int) { log += "audio $index" }
+        override fun setNightMode(enabled: Boolean) { log += "night $enabled" }
     }
 
     private class FixedPlayer : Player by unused() {
@@ -44,19 +47,20 @@ class CastKeysTest {
     private var bindings = RemoteKeyBindings.resolveAll(emptyMap(), emptyMap())
     private val actions = Actions()
     private val overlays = PlayerOverlays()
-    private val scrubber = Scrubber(FixedPlayer(), actions::seekTo)
+    private val player = FixedPlayer()
+    private val scrubber = Scrubber(player, actions)
     private var exits = 0
-    private val feedback = mutableListOf<CastKeyFeedback>()
+    private val feedback = mutableListOf<KeyFeedback>()
     private val keys = CastKeys(
         state = { state },
         bindings = { bindings },
         seekSeconds = { SeekSeconds() },
-        durationMillis = { 1_800_000L },
+        player = player,
         actions = actions,
         overlays = overlays,
         scrubber = scrubber,
         onExit = { exits++ },
-        onFeedback = { feedback += it },
+        onFeedback = { feedback += it(feedback.size + 1) },
     )
 
     private fun send(key: KeyInput): Boolean = keys.onPreviewKey(key) || keys.onKey(key)
@@ -151,7 +155,7 @@ class CastKeysTest {
         press(KeyEvent.KEYCODE_PROG_RED)
         press(KeyEvent.KEYCODE_PROG_GREEN)
         assertEquals(listOf("subtitle 0", "audio 1"), actions.log)
-        assertEquals(listOf(CastKeyFeedback.Subtitle(0, serial = 1), CastKeyFeedback.Audio(1, serial = 2)), feedback)
+        assertEquals(listOf(KeyFeedback.Subtitle(0, serial = 1), KeyFeedback.Audio(1, serial = 2)), feedback)
     }
 
     @Test
@@ -180,4 +184,26 @@ class CastKeysTest {
         ),
         available = true,
     )
+
+    @Test
+    fun `说做得了的操作都真的做了事`() {
+        state = CastUiState(
+            audioOptions = listOf(audio(0), audio(1)),
+            subtitleOptions = listOf(subtitle(0)),
+            selectedAudio = 0,
+        )
+        // 数字键 5：“跳到片长几成”要看是哪个数字
+        val keyCode = KeyEvent.KEYCODE_5
+        for (action in RemoteAction.entries) {
+            overlays.controls = false
+            overlays.panel = null
+            scrubber.cancel()
+            actions.log.clear()
+            exits = 0
+            bind(keyCode, action)
+            val handled = press(keyCode)
+            val did = actions.log.isNotEmpty() || overlays.takesFocus || scrubber.target != null || exits > 0
+            assertEquals(action.name, handled, did)
+        }
+    }
 }
