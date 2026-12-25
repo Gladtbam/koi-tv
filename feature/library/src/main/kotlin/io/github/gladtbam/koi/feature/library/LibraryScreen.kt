@@ -263,6 +263,11 @@ internal fun LibraryScreenContent(
                         filterOpen = true
                         actions.onLoadFilterOptions()
                     },
+                    onClearFilter = {
+                        // 按完这个按钮就没了，先把焦点交给筛选按钮
+                        filterChipFocus.tryRequestFocus()
+                        actions.onSelectFilter(BrowseFilter())
+                    },
                 )
                 when (content) {
                     LibraryContent.Loading -> StatusMessage(text = stringResource(R.string.library_loading), loading = true)
@@ -340,6 +345,7 @@ private fun LibraryHeader(
     onToggleHomeRow: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
     onOpenFilter: () -> Unit,
+    onClearFilter: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -408,8 +414,7 @@ private fun LibraryHeader(
                 onClick = onOpenFilter,
                 modifier = Modifier
                     .focusRequester(filterChipFocus)
-                    // 这一行的最后一个按钮，按右键不往下跑到跳转栏
-                    .focusProperties { right = FocusRequester.Cancel }
+                    .lastInRow(!filter.isActive)
                     .restorableFocus(memory = focusMemory, key = "filter"),
             ) {
                 Text(
@@ -418,9 +423,21 @@ private fun LibraryHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // 筛选会记到下次，在这里一按就能清掉
+            if (filter.isActive) {
+                AssistChip(
+                    onClick = onClearFilter,
+                    modifier = Modifier
+                        .lastInRow(true)
+                        .restorableFocus(memory = focusMemory, key = "clear-filter"),
+                ) { Text(stringResource(R.string.library_filter_clear)) }
+            }
         }
     }
 }
+
+/** 标题栏这一行的最后一个按钮，按右键不往下跑到跳转栏。 */
+private fun Modifier.lastInRow(last: Boolean): Modifier = focusProperties { if (last) right = FocusRequester.Cancel }
 
 /** 筛选按钮上的字：没筛选时是“筛选”，筛选了就写出条件，比如“未看完 · 喜剧”；条件多了写不下，只写有几项。 */
 @Composable

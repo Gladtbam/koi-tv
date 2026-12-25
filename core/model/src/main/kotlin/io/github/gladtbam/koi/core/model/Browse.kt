@@ -41,6 +41,7 @@ enum class BrowseSort {
 }
 
 /** 按看没看过筛选。剧集看完了所有集才算看过。 */
+@Serializable
 enum class PlayedFilter {
     ALL,
     UNPLAYED,
@@ -48,6 +49,7 @@ enum class PlayedFilter {
 }
 
 /** 媒体库页的筛选条件，几项同时满足的才列出来；为 null 的不按它筛选。 */
+@Serializable
 data class BrowseFilter(
     val played: PlayedFilter = PlayedFilter.ALL,
     val genreId: String? = null,

@@ -9,6 +9,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
+import io.github.gladtbam.koi.core.data.LibraryView
+import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
@@ -30,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +44,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LibraryUiState(
     val sort: BrowseSort = BrowseSort.NAME,
@@ -113,6 +117,7 @@ class LibraryViewModel @AssistedInject constructor(
     playbackEvents: PlaybackEvents,
     private val jumpIndexBuilder: JumpIndexBuilder,
     private val homeLayouts: HomeLayoutRepository,
+    private val libraryViews: LibraryViewRepository,
     posterSizeSetting: PosterSizeSetting,
 ) : ViewModel() {
 
@@ -151,7 +156,10 @@ class LibraryViewModel @AssistedInject constructor(
     private var jumpSerial = 0
 
     init {
-        load()
+        viewModelScope.launch {
+            restoreView()
+            load()
+        }
         loadFilterOptions()
         viewModelScope.launch {
             playbackEvents.refreshOnChange(_uiState) { refreshQuietly() }
@@ -172,13 +180,33 @@ class LibraryViewModel @AssistedInject constructor(
     fun selectSort(sort: BrowseSort) {
         if (sort == _uiState.value.sort) return
         _uiState.update { it.copy(sort = sort) }
+        rememberView()
         load()
     }
 
     fun selectFilter(filter: BrowseFilter) {
         if (filter == _uiState.value.filter) return
         _uiState.update { it.copy(filter = filter) }
+        rememberView()
         load()
+    }
+
+    /** 用这个媒体库上次选的排序和筛选。看同类的页面（[facet]）每次都从默认的开始。 */
+    private suspend fun restoreView() {
+        if (facet != null) return
+        val session = sessionRepository.activeSession.first() ?: return
+        val view = libraryViews.view(session.key, parentId)
+        _uiState.update { it.copy(sort = view.sort, filter = view.filter) }
+    }
+
+    private fun rememberView() {
+        if (facet != null) return
+        val view = _uiState.value.run { LibraryView(sort, filter) }
+        viewModelScope.launch {
+            val session = sessionRepository.activeSession.first() ?: return@launch
+            // 选完马上离开页面也要存上
+            withContext(NonCancellable) { libraryViews.remember(session.key, parentId, view) }
+        }
     }
 
     /** 快滚到底时调用。正在读、已经读完或者上次读失败时不动。 */

@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.feature.library
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.LibraryView
+import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -52,8 +54,17 @@ class LibraryViewModelTest {
         override suspend fun update(accountKey: String, transform: (HomeLayout) -> HomeLayout) = homeLayout.update(transform)
     }
 
+    private val views = mutableMapOf<String, LibraryView>()
+    private val libraryViews = object : LibraryViewRepository {
+        override suspend fun view(accountKey: String, parentId: String) = views["$accountKey $parentId"] ?: LibraryView()
+
+        override suspend fun remember(accountKey: String, parentId: String, view: LibraryView) {
+            views["$accountKey $parentId"] = view
+        }
+    }
+
     private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
-        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, posterSize)
+        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
             .also { showing(it.uiState) }
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
@@ -69,6 +80,29 @@ class LibraryViewModelTest {
         assertEquals(60, content.items.size)
         assertEquals(150, content.totalCount)
         assertTrue(content.hasMore)
+    }
+
+    @Test
+    fun `再进来时用上次选的排序和筛选，第一次请求就带上`() = runTest {
+        service.items = movies(3)
+        val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
+        viewModel().run {
+            selectSort(BrowseSort.RATING)
+            selectFilter(unplayed)
+        }
+        service.requests.clear()
+        val again = viewModel()
+        assertEquals(BrowseSort.RATING to unplayed, again.uiState.value.run { sort to filter })
+        assertEquals(listOf(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.RATING, 0, 60, unplayed)), service.requests)
+
+        // 看同类的页面不记，也不受影响
+        val facet = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        assertEquals(BrowseSort.NAME, facet.uiState.value.sort)
+        facet.selectSort(BrowseSort.YEAR)
+        assertEquals(1, views.size)
+
+        again.selectFilter(BrowseFilter())
+        assertEquals(LibraryView(BrowseSort.RATING), views.values.single())
     }
 
     @Test

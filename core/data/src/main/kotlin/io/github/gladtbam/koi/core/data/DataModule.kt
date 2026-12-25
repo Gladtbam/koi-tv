@@ -98,6 +98,11 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun libraryViewRepository(@ApplicationContext context: Context): LibraryViewRepository =
+        DataStoreLibraryViewRepository(MemoryFallbackDataStore(context.jsonStore("library_views.json", StoredLibraryViewsSerializer)))
+
+    @Provides
+    @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
         DataStoreSearchHistoryRepository(MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)))
 
