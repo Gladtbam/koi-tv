@@ -60,6 +60,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
+import io.github.gladtbam.koi.feature.settings.server.ServerWakeScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.storage.StorageScreen
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
@@ -82,6 +83,7 @@ import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
+import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
@@ -330,6 +332,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<RemoteKeysKey> { RemoteKeysScreen() }
     entry<HomeLayoutKey> { HomeLayoutScreen() }
     entry<ServerAddressesKey> { ServerAddressesScreen() }
+    entry<ServerWakeKey> { ServerWakeScreen() }
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }
     entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }

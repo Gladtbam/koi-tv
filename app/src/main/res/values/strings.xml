@@ -3,6 +3,9 @@
     <!-- Koi in every language, not translated -->
     <string name="app_name" translatable="false">Koi</string>
     <string name="app_connecting">Connecting to the server…</string>
+    <string name="app_waking_server">Waking up the server…</string>
+    <string name="app_waking_server_detail">Koi connects as soon as the server responds. This can take up to 90 seconds.</string>
+    <string name="app_waking_skip">Don\'t wait</string>
     <string name="nav_search">Search</string>
     <string name="nav_home">Home</string>
     <string name="nav_history">History</string>

@@ -39,6 +39,8 @@ data class AccountItem(
     val serverAddress: String,
     val serverType: ServerType,
     val serverVersion: String,
+    /** 填过服务器的 MAC 地址，打开 Koi 时会唤醒它。 */
+    val wakesServer: Boolean,
     val avatar: ItemImage?,
     val isActive: Boolean,
     /** 设了 PIN，换过去要输入。 */
@@ -106,6 +108,7 @@ class SettingsViewModel @Inject constructor(
                     userName = session.userName,
                     serverName = session.server.name,
                     serverAddress = session.server.baseUrl,
+                    wakesServer = session.server.macAddress != null,
                     serverType = session.server.type,
                     serverVersion = session.server.version,
                     avatar = session.avatar,

@@ -42,7 +42,7 @@ internal class DataStoreSessionRepository(
                 permissions = session.permissions ?: previous?.permissions,
                 avatarPath = session.avatarPath ?: previous?.avatarPath,
                 syncPlay = session.syncPlay ?: previous?.syncPlay,
-                server = session.server.withKnownAddresses(stored.sessions),
+                server = session.server.withKnownSettings(stored.sessions),
             )
             stored.copy(
                 sessions = stored.sessions.filterNot { it.key == session.key } + saved,
@@ -130,16 +130,26 @@ internal class DataStoreSessionRepository(
         }
     }
 
+    override suspend fun setMacAddress(serverId: String, macAddress: String?) {
+        dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(macAddress = macAddress) } }
+    }
+
     override suspend fun setAskOnStart(enabled: Boolean) {
         dataStore.updateData { it.copy(askOnStart = enabled) }
     }
 }
 
-/** 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。 */
-private fun ServerInfo.withKnownAddresses(sessions: List<Session>): ServerInfo {
-    if (addresses.isNotEmpty()) return this
-    val known = sessions.firstOrNull { it.server.id == id && it.server.addresses.isNotEmpty() }?.server?.addresses ?: return this
-    return copy(addresses = (known + baseUrl).distinct())
+/**
+ * 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。
+ * 填过的 MAC 地址也沿用。
+ */
+private fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
+    val known = sessions.map { it.server }.filter { it.id == id }
+    val knownAddresses = known.firstOrNull { it.addresses.isNotEmpty() }?.addresses
+    return copy(
+        addresses = if (addresses.isEmpty() && knownAddresses != null) (knownAddresses + baseUrl).distinct() else addresses,
+        macAddress = macAddress ?: known.firstNotNullOfOrNull { it.macAddress },
+    )
 }
 
 @Serializable

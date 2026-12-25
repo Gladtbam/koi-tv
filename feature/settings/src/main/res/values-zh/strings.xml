@@ -429,6 +429,17 @@
     <string name="server_addresses_error_secure_connection">无法验证此地址的 HTTPS 证书。</string>
     <string name="server_addresses_error_unreachable">无法连接此地址。</string>
     <string name="server_addresses_add_anyway_hint">有些地址只能在特定的网络中访问，确认无误可以仍然添加。</string>
+    <string name="settings_server_wake_off">打开 Koi 时自动唤醒休眠的“%1$s”</string>
+    <string name="settings_server_wake_on">已开启，打开 Koi 时唤醒“%1$s”</string>
+    <string name="server_wake_title">唤醒服务器</string>
+    <string name="server_wake_intro">打开 Koi 时如果“%1$s”正在休眠，Koi 会通过网络唤醒它，等它响应后再连接。电视和服务器要在同一个局域网，并且要在服务器的 BIOS 或系统设置中开启网络唤醒（Wake-on-LAN）。</string>
+    <string name="server_wake_label">服务器的 MAC 地址</string>
+    <string name="server_wake_placeholder">例如 00:11:32:AA:BB:CC</string>
+    <string name="server_wake_save">保存</string>
+    <string name="server_wake_remove">清除</string>
+    <string name="server_wake_saved">已保存，下次打开 Koi 时会唤醒服务器。</string>
+    <string name="server_wake_removed">已清除，不再唤醒服务器。</string>
+    <string name="server_wake_invalid">MAC 地址不正确，应为 12 位数字和字母 A–F。</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">连接和测速</string>

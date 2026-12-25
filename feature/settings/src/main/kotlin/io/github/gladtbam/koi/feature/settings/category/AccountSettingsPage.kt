@@ -113,6 +113,17 @@ internal fun AccountSettingsPage(viewModel: SettingsViewModel, onOpen: (Settings
             }
             item {
                 LinkSettingRow(
+                    title = stringResource(R.string.server_wake_title),
+                    detail = stringResource(
+                        if (account.wakesServer) R.string.settings_server_wake_on else R.string.settings_server_wake_off,
+                        account.serverName,
+                    ),
+                    onClick = { onOpen(SettingsDestination.SERVER_WAKE) },
+                    modifier = Modifier.settingRow(focusMemory, "serverWake"),
+                )
+            }
+            item {
+                LinkSettingRow(
                     title = stringResource(R.string.settings_connection),
                     detail = stringResource(R.string.settings_connection_detail, account.serverName),
                     onClick = { onOpen(SettingsDestination.CONNECTION) },

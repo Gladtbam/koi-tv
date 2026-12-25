@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -10,10 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -21,6 +26,8 @@ import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.R
 import io.github.gladtbam.koi.core.ui.LocalTrustedCertificates
+import io.github.gladtbam.koi.core.ui.PromptDialog
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -47,6 +54,21 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     }
     val connecting by viewModel.connecting.collectAsStateWithLifecycle()
     if (connecting) ConnectingOverlay()
+    val waking by viewModel.waking.collectAsStateWithLifecycle()
+    if (waking) WakingDialog(onSkip = viewModel::skipWaking)
+}
+
+/** 服务器没有回应、正在唤醒它时显示，醒了自己关掉。 */
+@Composable
+private fun WakingDialog(onSkip: () -> Unit) {
+    val title = stringResource(R.string.app_waking_server)
+    val detail = stringResource(R.string.app_waking_server_detail)
+    PromptDialog(spoken = spokenList(title, detail), onDismiss = onSkip) { initialFocus ->
+        Text(text = title, style = MaterialTheme.typography.titleLarge)
+        Text(text = detail, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onSkip, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(R.string.app_waking_skip)) }
+    }
 }
 
 /** 选好账号、正在找能连的服务器地址时盖住整个页面。焦点还在下面的页面上，再按一次也没有关系。 */

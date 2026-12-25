@@ -64,6 +64,9 @@ class ServerAddressesTest {
     }
 
     private val network = Network(mutableMapOf())
+
+    /** 发过的网络唤醒。 */
+    private val sent = mutableListOf<String>()
     private val certificates = FakeCertificates()
 
     private fun TestScope.repository() = DataStoreSessionRepository(
@@ -71,7 +74,7 @@ class ServerAddressesTest {
     )
 
     private fun TestScope.addresses(repository: DataStoreSessionRepository) =
-        DefaultServerAddresses(repository, repository, network, certificates, { currentTime }, {})
+        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {})
 
     private suspend fun DataStoreSessionRepository.current() = activeSession.first()?.server?.baseUrl
 
@@ -386,6 +389,23 @@ class ServerAddressesTest {
         addresses.update(before) { it - WAN }
         addresses.update(before) { it + "http://nas.local:8096" }
         assertEquals(listOf(LAN, "http://nas.local:8096"), repository.activeSession.first()!!.server.addresses)
+    }
+
+    @Test
+    fun `切到前台时唤醒服务器，屏保和补报进度选地址时不唤醒`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            setMacAddress("server-1", "00:11:32:AA:BB:CC")
+        }
+        val addresses = addresses(repository)
+        addresses.prepare(xiaoming.key)
+        addresses.start(backgroundScope)
+        runCurrent()
+        assertEquals(emptyList<String>(), sent)
+
+        addresses.setForeground(true)
+        runCurrent()
+        assertEquals(listOf("00:11:32:AA:BB:CC"), sent)
     }
 
     @Test

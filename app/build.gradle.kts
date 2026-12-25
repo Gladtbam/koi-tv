@@ -210,6 +210,7 @@ dependencies {
     implementation(projects.feature.search)
     implementation(projects.feature.settings)
     implementation(projects.player.engine)
+    implementation(projects.server.common)
     implementation(projects.server.emby)
     implementation(projects.server.jellyfin)
 

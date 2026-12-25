@@ -6,8 +6,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ServerAddresses
+import io.github.gladtbam.koi.core.data.ServerWaker
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,12 +36,21 @@ sealed interface AuthState {
 
 /** 用哪个账号登录决定显示哪组页面：登录、切换账号、退出登录都只改会话，页面跟着切换。 */
 @HiltViewModel
-class MainViewModel @Inject constructor(gate: AccountGate, private val addresses: ServerAddresses) : ViewModel() {
+class MainViewModel @Inject constructor(
+    gate: AccountGate,
+    private val addresses: ServerAddresses,
+    private val waker: ServerWaker,
+) : ViewModel() {
 
     private val _connecting = MutableStateFlow(false)
 
     /** 正在从服务器的几个地址里选能连的，等了 [CONNECTING_HINT_MS] 还没选好。 */
     val connecting: StateFlow<Boolean> = _connecting.asStateFlow()
+
+    /** 服务器休眠了，正在唤醒它。 */
+    val waking: StateFlow<Boolean> = waker.waking
+
+    private var wakeJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val authState: StateFlow<AuthState> = gate.state
@@ -55,13 +66,23 @@ class MainViewModel @Inject constructor(gate: AccountGate, private val addresses
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AuthState.Loading)
 
+    /** 不等服务器醒来，直接进首页。 */
+    fun skipWaking() {
+        wakeJob?.cancel()
+    }
+
     private suspend fun prepare(account: String) = coroutineScope {
         val hint = launch {
             delay(CONNECTING_HINT_MS)
             _connecting.value = true
         }
         try {
-            addresses.prepare(account)
+            var waited = false
+            val wake = launch { waited = waker.awaitServer(account) }
+            wakeJob = wake
+            wake.join()
+            // 等的时候可能刚选过一次、都连不上，醒来后要重新选
+            addresses.prepare(account, recheck = waited)
         } finally {
             hint.cancel()
             _connecting.value = false

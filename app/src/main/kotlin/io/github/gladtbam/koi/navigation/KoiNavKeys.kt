@@ -59,6 +59,10 @@ data object HomeLayoutKey : NavKey
 @Serializable
 data object ServerAddressesKey : NavKey
 
+/** 设置里的“唤醒服务器”：当前账号所在服务器的 MAC 地址。 */
+@Serializable
+data object ServerWakeKey : NavKey
+
 /** 连接和测速，从设置页打开。 */
 @Serializable
 data object ConnectionKey : NavKey

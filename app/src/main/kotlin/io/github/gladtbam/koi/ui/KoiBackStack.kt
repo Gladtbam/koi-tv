@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
+import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.StorageKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
@@ -93,6 +94,7 @@ internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIt
 internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
     SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
+    SettingsDestination.SERVER_WAKE -> ServerWakeKey
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER_PREVIEW -> null

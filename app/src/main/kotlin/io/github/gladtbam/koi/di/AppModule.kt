@@ -12,10 +12,12 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.VersionSupportCheck
 import io.github.gladtbam.koi.core.data.update.UpdateTarget
 import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.core.model.WakeOnLan
 import io.github.gladtbam.koi.core.ui.ApkVariant
 import io.github.gladtbam.koi.core.ui.readAppVersion
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import io.github.gladtbam.koi.server.common.UdpWakeOnLan
 import io.github.gladtbam.koi.server.emby.EmbyClientInfo
 import io.github.gladtbam.koi.server.jellyfin.KoiJellyfin
 import javax.inject.Singleton
@@ -34,6 +36,9 @@ object AppModule {
     @Provides
     @Singleton
     fun deviceTier(@ApplicationContext context: Context): DeviceTier = DeviceTier.detect(context)
+
+    @Provides
+    fun wakeOnLan(): WakeOnLan = UdpWakeOnLan()
 
     @Provides
     @Singleton

@@ -10,6 +10,7 @@ enum class SettingsCategory { ACCOUNTS, INTERFACE, PLAYBACK, AUDIO, SUBTITLES, R
 enum class SettingsDestination {
     ADD_ACCOUNT,
     SERVER_ADDRESSES,
+    SERVER_WAKE,
     CONNECTION,
     HOME_LAYOUT,
     SCREENSAVER_PREVIEW,

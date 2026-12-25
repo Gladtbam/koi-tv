@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.WakeOnLan
 import java.net.URI
 import java.net.URISyntaxException
 import javax.inject.Inject
@@ -99,12 +100,14 @@ interface ServerAddresses {
     val unusable: StateFlow<Set<String>>
 }
 
-/** 会话里保存的服务器地址。同一台服务器上的几个账号一起改。 */
+/** 会话里保存的服务器地址和 MAC 地址。同一台服务器上的几个账号一起改。 */
 internal interface ServerAddressStore {
     suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>)
 
     /** 改用列表里的 [stored]，它不在列表里时什么也不做。[address] 和它不同时（补上了端口）替换掉它。 */
     suspend fun useAddress(serverId: String, stored: String, address: String)
+
+    suspend fun setMacAddress(serverId: String, macAddress: String?)
 }
 
 @Singleton
@@ -113,6 +116,7 @@ internal class DefaultServerAddresses(
     private val store: ServerAddressStore,
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
+    private val wakeOnLan: WakeOnLan,
     private val elapsedMillis: () -> Long,
     private val log: (String) -> Unit,
 ) : ServerAddresses {
@@ -123,7 +127,8 @@ internal class DefaultServerAddresses(
         store: ServerAddressStore,
         authenticator: ServerAuthenticator,
         certificates: ServerCertificates,
-    ) : this(sessions, store, authenticator, certificates, SystemClock::elapsedRealtime, { Log.i(TAG, it) })
+        wakeOnLan: WakeOnLan,
+    ) : this(sessions, store, authenticator, certificates, wakeOnLan, SystemClock::elapsedRealtime, { Log.i(TAG, it) })
 
     private val visible = MutableStateFlow(false)
 
@@ -167,16 +172,25 @@ internal class DefaultServerAddresses(
             combine(sessions.activeSession.map { it?.key }.distinctUntilChanged(), visible) { key, visible -> key.takeIf { visible } }
                 .collectLatest { key ->
                     if (key == null) return@collectLatest
+                    wake(key)
                     followMovedAddress(key)
                     while (true) {
                         // 电视刚唤醒时网络可能还没连上：一个都连不上就隔一会儿再试，用户按“重试”时地址已经选好了
-                        while (!select(key)) delay(RETRY_INTERVAL)
+                        while (!select(key)) {
+                            delay(RETRY_INTERVAL)
+                            wake(key)
+                        }
                         // 选好以后断了网，页面或者补报进度重新选的时候才会发现都用不了，这时也要接着试
                         unusable.first { unusable -> sessions.sessions.first().any { it.key == key && it.server.id in unusable } }
                         delay(RETRY_INTERVAL)
                     }
                 }
         }
+    }
+
+    /** 服务器可能休眠了，填过 MAC 地址的发一次唤醒。醒着的不会理会，不用先看连不连得上。 */
+    private suspend fun wake(key: String) {
+        sessions.sessions.first().firstOrNull { it.key == key }?.server?.macAddress?.let { wakeOnLan.send(it) }
     }
 
     /**

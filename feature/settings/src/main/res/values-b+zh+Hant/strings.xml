@@ -429,6 +429,17 @@
     <string name="server_addresses_error_secure_connection">無法驗證此位址的 HTTPS 憑證。</string>
     <string name="server_addresses_error_unreachable">無法連線至此位址。</string>
     <string name="server_addresses_add_anyway_hint">有些位址只能在特定的網路中存取，確認無誤可以仍然新增。</string>
+    <string name="settings_server_wake_off">開啟 Koi 時自動喚醒休眠的「%1$s」</string>
+    <string name="settings_server_wake_on">已開啟，開啟 Koi 時喚醒「%1$s」</string>
+    <string name="server_wake_title">喚醒伺服器</string>
+    <string name="server_wake_intro">開啟 Koi 時如果「%1$s」正在休眠，Koi 會透過網路喚醒它，等它回應後再連線。電視和伺服器要在同一個區域網路，並且要在伺服器的 BIOS 或系統設定中開啟網路喚醒（Wake-on-LAN）。</string>
+    <string name="server_wake_label">伺服器的 MAC 位址</string>
+    <string name="server_wake_placeholder">例如 00:11:32:AA:BB:CC</string>
+    <string name="server_wake_save">儲存</string>
+    <string name="server_wake_remove">清除</string>
+    <string name="server_wake_saved">已儲存，下次開啟 Koi 時會喚醒伺服器。</string>
+    <string name="server_wake_removed">已清除，不再喚醒伺服器。</string>
+    <string name="server_wake_invalid">MAC 位址不正確，應為 12 位數字和字母 A–F。</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">連線和測速</string>

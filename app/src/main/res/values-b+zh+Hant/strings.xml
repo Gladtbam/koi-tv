@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_connecting">正在連線伺服器…</string>
+    <string name="app_waking_server">正在喚醒伺服器…</string>
+    <string name="app_waking_server_detail">伺服器回應後會自動連線，最多需要 90 秒。</string>
+    <string name="app_waking_skip">不再等待</string>
     <string name="nav_search">搜尋</string>
     <string name="nav_home">首頁</string>
     <string name="nav_history">觀看紀錄</string>

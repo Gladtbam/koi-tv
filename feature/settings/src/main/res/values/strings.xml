@@ -439,6 +439,17 @@
     <string name="server_addresses_error_secure_connection">The HTTPS certificate of this address can\'t be verified.</string>
     <string name="server_addresses_error_unreachable">Can\'t connect to this address.</string>
     <string name="server_addresses_add_anyway_hint">Some addresses only work from certain networks. If it\'s correct, you can add it anyway.</string>
+    <string name="settings_server_wake_off">Wake “%1$s” from sleep when you open Koi</string>
+    <string name="settings_server_wake_on">On. Koi wakes “%1$s” when it opens</string>
+    <string name="server_wake_title">Wake server</string>
+    <string name="server_wake_intro">If “%1$s” is asleep when you open Koi, Koi wakes it over the network and connects once it responds. The TV and the server must be on the same local network, and Wake-on-LAN must be turned on in the server\'s BIOS or system settings.</string>
+    <string name="server_wake_label">Server\'s MAC address</string>
+    <string name="server_wake_placeholder">For example, 00:11:32:AA:BB:CC</string>
+    <string name="server_wake_save">Save</string>
+    <string name="server_wake_remove">Remove</string>
+    <string name="server_wake_saved">Saved. Koi will wake the server the next time it opens.</string>
+    <string name="server_wake_removed">Removed. Koi will no longer wake the server.</string>
+    <string name="server_wake_invalid">This isn\'t a valid MAC address. It has 12 digits from 0–9 and A–F.</string>
 
     <!-- 设备能力页 -->
     <string name="settings_connection">Connection and speed test</string>

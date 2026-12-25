@@ -11,12 +11,12 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ServerAt
+import io.github.gladtbam.koi.server.common.broadcastAddresses
 import io.github.gladtbam.koi.server.common.checkCandidates
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -147,25 +147,11 @@ internal class EmbyAuthenticator @Inject constructor(
         }
     }
 
-    private fun broadcastAddresses(): List<InetAddress> {
-        val fromInterfaces = try {
-            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-                .filter { it.isUp && !it.isLoopback }
-                .flatMap { it.interfaceAddresses }
-                .mapNotNull { it.broadcast }
-        } catch (e: IOException) {
-            Log.w(TAG, "读取网络接口失败", e)
-            emptyList()
-        }
-        return (fromInterfaces + InetAddress.getByName(LIMITED_BROADCAST)).distinct()
-    }
-
     private companion object {
         const val TAG = "EmbyAuthenticator"
         const val INFO_PATH = "/System/Info/Public"
         const val DISCOVERY_MESSAGE = "who is EmbyServer?"
         const val DISCOVERY_PORT = 7359
-        const val LIMITED_BROADCAST = "255.255.255.255"
         const val RECEIVE_TIMEOUT_MS = 500
         const val RECEIVE_BUFFER_SIZE = 4096
         val DISCOVERY_DURATION = 3.seconds

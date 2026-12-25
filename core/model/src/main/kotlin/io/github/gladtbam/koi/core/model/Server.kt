@@ -26,6 +26,8 @@ data class ServerInfo(
      * 没有另外填过地址时是空的，见 [allAddresses]。
      */
     val addresses: List<String> = emptyList(),
+    /** 用户给它填的网卡地址，打开 Koi 时用来把它从休眠中唤醒；没填过为 null。见 [WakeOnLan]。 */
+    val macAddress: String? = null,
 ) {
     val allAddresses: List<String> get() = addresses.ifEmpty { listOf(baseUrl) }
 }
