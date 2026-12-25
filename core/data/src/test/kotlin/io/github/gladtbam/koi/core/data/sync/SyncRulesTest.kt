@@ -291,6 +291,19 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `算完之后改了不同步的，也不换回去`() {
+        val (living, bedroom) = twoTvs()
+        bedroom.change { it.copy(pauseInfo = false) }
+        bedroom.sync()
+        val before = living.settings
+        val plan = living.begin()
+        living.settings = living.rules.settle(plan, before.copy(playback = before.playback.copy(nightMode = true, audioDelayMillis = 150)))
+        assertFalse(living.settings.playback.pauseInfo)
+        assertTrue(living.settings.playback.nightMode)
+        assertEquals(150, living.settings.playback.audioDelayMillis)
+    }
+
+    @Test
     fun `旧版本不认识的字段、选项和组不会丢，也不影响它`() {
         val (living, _) = twoTvs()
         // 新版本的电视写过

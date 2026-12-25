@@ -67,7 +67,8 @@ internal class SyncRules(private val codec: SyncedSettingsCodec) {
     /** 算完 [plan] 之后电视上又改了的话，把 [plan] 换到现在的 [current] 上，刚改的留着。 */
     fun settle(plan: SyncPlan, current: SyncedSettings): SyncedSettings {
         val local = codec.encode(current)
-        if (local == plan.local) return plan.settings
+        // 按 [current] 解出来：不同步的几项（夜间模式、缓冲大小等）可能也刚改过，不能换回算的时候的
+        if (local == plan.local) return codec.decode(plan.completed, current)
         return codec.decode(merge.complete(merge.merge(plan.completed, plan.local, local), local), current)
     }
 

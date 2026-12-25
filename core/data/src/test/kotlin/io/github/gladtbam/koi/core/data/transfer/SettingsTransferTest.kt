@@ -104,6 +104,7 @@ class SettingsTransferTest {
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
                 pcmChannels = PcmChannels.STEREO,
+                castReceiver = true,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }
@@ -172,6 +173,7 @@ class SettingsTransferTest {
         assertEquals(SubtitleResolution.P720, settings.subtitleResolution)
         assertEquals(BufferSize.LARGE, settings.bufferSize)
         assertEquals(PcmChannels.SURROUND_5_1, settings.pcmChannels)
+        assertFalse(settings.castReceiver)
     }
 
     @Test

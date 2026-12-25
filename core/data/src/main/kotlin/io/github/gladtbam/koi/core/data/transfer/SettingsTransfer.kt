@@ -138,6 +138,8 @@ class SettingsTransfer internal constructor(
                     subtitleResolution = current.subtitleResolution,
                     bufferSize = current.bufferSize,
                     pcmChannels = current.pcmChannels,
+                    // 会让局域网里的设备连到这台电视，要在每台上自己打开
+                    castReceiver = current.castReceiver,
                 )
             }
         }

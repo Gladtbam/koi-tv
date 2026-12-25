@@ -45,10 +45,10 @@ class ServerAdminTest {
     private val film = MediaItem(id = "m1", type = MediaType.MOVIE, name = "电影")
     private val sessions = FakeSessionRepository()
     private val events = PlaybackEvents()
-    private val changed = mutableListOf<String>()
+    private val changed = mutableListOf<RefreshCause>()
 
     private fun TestScope.admin(): ServerAdmin {
-        CoroutineScope(Dispatchers.Unconfined).launch { events.userDataChanged.collect { changed += it } }
+        CoroutineScope(Dispatchers.Unconfined).launch { events.refreshes.collect { changed += it } }
         return ServerAdmin(sessions, library, events, this)
     }
 
@@ -57,11 +57,11 @@ class ServerAdminTest {
         assertTrue(admin().refreshMetadata(film, replaceAll = true))
         assertEquals(listOf("refresh m1 true"), asked)
         advanceTimeBy(4_000)
-        assertEquals(emptyList<String>(), changed)
+        assertEquals(emptyList<RefreshCause>(), changed)
         advanceTimeBy(2_000)
-        assertEquals(listOf("m1"), changed)
+        assertEquals(listOf(RefreshCause.SERVER_CHANGE), changed)
         advanceUntilIdle()
-        assertEquals(listOf("m1", "m1"), changed)
+        assertEquals(listOf(RefreshCause.SERVER_CHANGE, RefreshCause.SERVER_CHANGE), changed)
     }
 
     @Test
@@ -73,7 +73,7 @@ class ServerAdminTest {
             assertFalse(admin.refreshMetadata(film, replaceAll = false))
         }
         advanceUntilIdle()
-        assertEquals(emptyList<String>(), changed)
+        assertEquals(emptyList<RefreshCause>(), changed)
         assertNotNull(sessions.activeSession.first())
     }
 

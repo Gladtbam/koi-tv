@@ -36,6 +36,7 @@ class ServerAdmin @Inject constructor(
     /**
      * 重新读取 [item] 的资料，返回服务器有没有答应；[replaceAll] 见 [MediaLibraryService.refreshMetadata]。
      * 服务器做完时不会通知，过一会儿让各页面刷新两次：一部电影几秒就好，单集多的剧要久一些。
+     * 这时用户多半已经在看别的了，按服务器上变了来刷新，不打乱正在看的那一行。
      */
     suspend fun refreshMetadata(item: MediaItem, replaceAll: Boolean): Boolean {
         val accepted = request { library.refreshMetadata(it, item, replaceAll) }
@@ -43,7 +44,7 @@ class ServerAdmin @Inject constructor(
             scope.launch {
                 for (pause in REFRESH_AFTER_MS) {
                     delay(pause)
-                    events.onUserDataChanged(item.id)
+                    events.onServerChanged()
                 }
             }
         }
