@@ -3,6 +3,7 @@
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
     <string name="player_stop">Stop</string>
+    <string name="player_cast">DLNA cast</string>
     <string name="player_previous_episode">Previous episode</string>
     <string name="player_next_episode">Next episode</string>
     <string name="player_previous_part">Previous part</string>
@@ -237,6 +238,7 @@
 
     <string name="player_error_no_media">This item has no playable files.</string>
     <string name="player_error_network">Network error while reading the video. Check the connection to the server.</string>
+    <string name="player_cast_error_network">Network error while reading the video. The address may have expired. Try casting it again from the phone.</string>
     <string name="player_error_read">Error while reading the video data.</string>
     <string name="player_error_file">Can\'t read this file. The format may not be supported, or the file may be damaged.</string>
     <string name="player_error_transcode_not_allowed">The server doesn\'t allow this account to transcode. Ask the server administrator to allow transcoding in the user settings.</string>

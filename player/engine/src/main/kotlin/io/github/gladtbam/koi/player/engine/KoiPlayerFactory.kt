@@ -11,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -82,6 +83,13 @@ class KoiPlayerFactory(
         } == true
         return HdrOutput.choose(mode, displayHdr.supportsHdr(), converts, serverAllowed)
     }
+
+    /**
+     * 不知道是不是 HDR 的视频（投屏来的），[create] 的 `convertHdr` 该给什么。给 true 也只转解码器转得了的 HDR 视频；
+     * 没有服务器可以帮忙转码。
+     */
+    fun convertsUnknownHdr(mode: HdrVideoMode): Boolean =
+        HdrOutput.choose(mode, displayHdr.supportsHdr(), decoderConverts = true, serverAllowed = false) == HdrOutput.SDR_ON_DEVICE
 
     private fun support(options: DecodeOptions): DecoderSupport {
         val device = if (options.avoidSlowSoftware) decoderSupport else decoderSupportIgnoringSlow
@@ -176,7 +184,7 @@ class KoiPlayerFactory(
         val free = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
         if (free < bytes * 4L) return null
         return try {
-            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
+            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, serverHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
         } catch (e: IOException) {
             // 不用再读了、中断的时候也是 IOException
             currentCoroutineContext().ensureActive()
@@ -204,6 +212,8 @@ class KoiPlayerFactory(
      * [dolbyDigital] 为 true 时把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。
      * [tuning] 是设置里替设备档位做的决定。
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
+     * [networkOnly] 为 true 时只能读 http 和 https 地址，播别的设备给的地址时用：HLS 列表里可以写任意地址，
+     * 不能让它读到电视上的文件。
      */
     fun create(
         serverUrl: String? = null,
@@ -219,6 +229,7 @@ class KoiPlayerFactory(
         dolbyDigital: Boolean = false,
         tuning: PlaybackTuning = PlaybackTuning(),
         preloaded: PreloadedVideo? = null,
+        networkOnly: Boolean = false,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
@@ -263,13 +274,13 @@ class KoiPlayerFactory(
             .withAssSupport(assHandler)
 
         // 外层再包一层，本地文件和 content:// 地址也能播
+        fun DataSource.Factory.withLocalFiles() = if (networkOnly) this else DefaultDataSource.Factory(context, this)
         val networkRecovery = NetworkRecovery()
-        val dataSource = DefaultDataSource.Factory(
-            context,
-            httpDataSource(serverUrl, httpHeaders, READ_TIMEOUT_MS, networkRecovery),
-        )
+        // 别的设备给的地址不带用户给服务器填的请求头，哪怕正好指着那台服务器
+        val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
+        val dataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
-        val subtitleDataSource = DefaultDataSource.Factory(context, httpDataSource(serverUrl, httpHeaders, SUBTITLE_READ_TIMEOUT_MS))
+        val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS).withLocalFiles()
         val playbackFonts = PlaybackFonts(assHandler::addFont)
         val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
             .also { it.start() }
@@ -386,12 +397,13 @@ class KoiPlayerFactory(
     private fun httpDataSource(
         serverUrl: String?,
         headers: Map<String, String>,
+        customHeaders: ServerHeaders,
         readTimeoutMs: Int,
         listener: TransferListener? = null,
     ) = ServerHttpDataSource.Factory(
         serverUrl = serverUrl,
         credentials = headers,
-        serverHeaders = serverHeaders,
+        serverHeaders = customHeaders,
         userAgent = Util.getUserAgent(context, USER_AGENT_NAME),
         connectTimeoutMs = CONNECT_TIMEOUT_MS,
         readTimeoutMs = readTimeoutMs,

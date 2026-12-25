@@ -10,6 +10,12 @@
             android:name="io.github.gladtbam.koi.feature.player.PlayerActivity"
             android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="false" />
+        <!-- 播放手机投来的视频，理由同上；手机连着投几个时只开一个 -->
+        <activity
+            android:name="io.github.gladtbam.koi.feature.player.cast.CastActivity"
+            android:configChanges="colorMode|density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="false"
+            android:launchMode="singleTop" />
     </application>
 
 </manifest>

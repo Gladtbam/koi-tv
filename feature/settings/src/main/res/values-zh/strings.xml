@@ -141,6 +141,8 @@
     <string name="hdr_video_sdr">交给服务器转为 SDR</string>
     <string name="hdr_video_sdr_detail">服务器开启了色调映射，颜色才正常</string>
     <string name="settings_lower_quality_on_slow_network">网速不足时自动降低画质</string>
+    <string name="settings_cast_receiver">接收 DLNA 投屏</string>
+    <string name="settings_cast_receiver_detail">打开 Koi 时，同一局域网内的手机应用可以把视频投到这台电视播放</string>
     <string name="settings_decode_records">清除解码记录</string>
     <string name="settings_decode_records_empty">暂无记录。本机软件解码跟不上的视频会记在这里，下次直接由服务器转码</string>
     <plurals name="settings_decode_records_count">

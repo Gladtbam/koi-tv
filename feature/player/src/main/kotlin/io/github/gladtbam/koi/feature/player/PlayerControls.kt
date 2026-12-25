@@ -111,7 +111,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
-private const val PROGRESS_TICK_MS = 500L
+internal const val PROGRESS_TICK_MS = 500L
 
 private val PREVIEW_WIDTH = 240.dp
 private val PREVIEW_GAP = 12.dp
@@ -121,11 +121,11 @@ private val PREVIEW_GAP = 12.dp
  * 遮罩只压暗一点，不挡画面；亮画面上的字靠 [osdStyle] 的阴影看清。
  */
 internal const val EDGE_ALPHA = 0.55f
-private val FADE_EXTRA = 40.dp
+internal val FADE_EXTRA = 40.dp
 
 private val BUTTON_SIZE = 48.dp
-private val PLAY_BUTTON_SIZE = 56.dp
-private val BUTTON_GAP = 12.dp
+internal val PLAY_BUTTON_SIZE = 56.dp
+internal val BUTTON_GAP = 12.dp
 private const val ICON_SCALE = 0.55f
 
 /** 箭头中间的数字和图标大小的比例，以及往下挪多少。 */
@@ -418,7 +418,7 @@ internal fun PlayerControls(
  * 从里向屏幕边缘的渐隐：靠里的一小段很快变暗，靠近边缘的大半段都够暗，亮画面上字和进度条也看得清。
  * [edgeAtTop] 为 true 时最暗的一边在上面。
  */
-private fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
+internal fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>> {
     val stops = listOf(0f to 0f, 0.5f to EDGE_ALPHA * 0.6f, 1f to EDGE_ALPHA)
     val ordered = if (edgeAtTop) stops.map { (at, alpha) -> 1f - at to alpha }.reversed() else stops
     return ordered.map { (at, alpha) -> at to scrim.copy(alpha = alpha) }.toTypedArray()
@@ -426,14 +426,14 @@ private fun edgeFade(scrim: Color, edgeAtTop: Boolean): Array<Pair<Float, Color>
 
 /** 控制栏上叠在画面上的次要文字。普通的灰字在亮画面上看不清，用浅一些的灰加阴影。 */
 @Composable
-private fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
+internal fun osdSecondaryColor(): Color = KoiTheme.colors.playerTextSecondary
 
 /** 控制栏上的文字加一层阴影，遮罩很淡时在亮画面上也看得清。 */
-private fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
+internal fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideoTextShadow)
 
 /** 右上角的时钟和“结束于”。时间格式跟随系统的 12/24 小时设置。 */
 @Composable
-private fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
+internal fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
     val context = LocalContext.current
     val format = remember(context) { clockFormat(context) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -477,7 +477,7 @@ internal fun osdButtonScale(available: Dp, count: Int): Float {
 
 /** 只有图标的按钮，获得焦点时换成填充图标。 */
 @Composable
-private fun OsdButton(
+internal fun OsdButton(
     icon: KoiIcons,
     label: String,
     onClick: () -> Unit,
@@ -565,7 +565,7 @@ private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraint
  * 章节的分界画成进度条上的缺口，可以跳过的片段画在进度条下面。
  */
 @Composable
-private fun SeekBar(
+internal fun SeekBar(
     player: Player,
     scrubTarget: Long?,
     isPlaying: Boolean,
@@ -649,7 +649,7 @@ private fun SeekBar(
 
 /** 把 [content] 放在下一个兄弟控件的正上方、水平方向对着 [fraction] 处，不越出左右两边。自己不占高度。 */
 @Composable
-private fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
+internal fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
     val gap = with(LocalDensity.current) { PREVIEW_GAP.roundToPx() }
     Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
         val placeable = measurables.firstOrNull()?.measure(Constraints(maxWidth = constraints.maxWidth))
@@ -667,7 +667,7 @@ private fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
  * 都没有就只有时间和章节名。
  */
 @Composable
-private fun ScrubPreview(
+internal fun ScrubPreview(
     positionMillis: Long,
     chapters: List<Chapter>,
     trickplay: TrickplayInfo?,

@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.closestIn
+import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.preferredAudio
@@ -158,6 +159,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
     syncPlay: SyncPlay,
+    castReceiver: CastReceiver,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel(), PlayerActions {
 
@@ -569,6 +571,13 @@ class PlayerViewModel @AssistedInject constructor(
         load(request)
         viewModelScope.launch { remoteControl.playerCommands().collect(::onRemoteCommand) }
         viewModelScope.launch { subtitleUploads.uploads.collect(::onSubtitlesUploaded) }
+        // 手机投来了别的视频：停下让位，照常报告进度。播放器马上放掉，低端盒子的硬件解码器不够两个一起用
+        viewModelScope.launch {
+            castReceiver.arrivals.collect {
+                finishPlayback()
+                releaseCurrent()
+            }
+        }
     }
 
     // ---- 播放、暂停、跳转：跟着一起看的组时交给组 ----

@@ -3,6 +3,13 @@
 
     <!-- 应用内更新：把下载、核对过的新版本交给系统安装，见 update/AppUpdates.kt -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 接收投屏：收得到手机查找电视的组播消息，换了网络时重新通告，见 dlna/DlnaService.kt -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 有组播权限会被当作必须有 Wi-Fi，只有网线的电视也要能装 -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 
     <application>
         <!-- 系统安装更新的结果 -->

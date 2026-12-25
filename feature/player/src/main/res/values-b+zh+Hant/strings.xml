@@ -3,6 +3,7 @@
     <string name="player_play">播放</string>
     <string name="player_pause">暫停</string>
     <string name="player_stop">停止</string>
+    <string name="player_cast">DLNA 投放</string>
     <string name="player_previous_episode">上一集</string>
     <string name="player_next_episode">下一集</string>
     <string name="player_previous_part">上一段</string>
@@ -181,7 +182,7 @@
     <string name="player_info_subtitle_off">未顯示字幕</string>
     <string name="player_info_renderer_libass">%1$s，Koi 字幕層（libass）</string>
     <string name="player_info_renderer_media3">%1$s，Media3</string>
-    <string name="player_info_render_size">算繪解析度</string>
+    <string name="player_info_render_size">解析度</string>
     <string name="player_info_level">降級</string>
     <string name="player_info_level_0">未降級</string>
     <string name="player_info_level_1">已降低解析度</string>
@@ -233,6 +234,7 @@
 
     <string name="player_error_no_media">該項目沒有可播放的檔案。</string>
     <string name="player_error_network">讀取影片時網路出錯，請檢查與伺服器的連線。</string>
+    <string name="player_cast_error_network">讀取影片時網路發生錯誤，位址可能已失效，請在手機上重新投放。</string>
     <string name="player_error_read">讀取影片資料時出錯。</string>
     <string name="player_error_file">無法讀取該檔案，可能是格式不受支援或檔案已損壞。</string>
     <string name="player_error_transcode_not_allowed">伺服器不允許此帳號轉碼。請伺服器管理員在使用者設定中開啟轉碼。</string>

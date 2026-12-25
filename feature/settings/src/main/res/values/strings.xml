@@ -145,6 +145,8 @@
     <string name="hdr_video_sdr">Convert to SDR on the server</string>
     <string name="hdr_video_sdr_detail">Needs tone mapping enabled on the server</string>
     <string name="settings_lower_quality_on_slow_network">Lower quality on slow networks</string>
+    <string name="settings_cast_receiver">Receive DLNA casts</string>
+    <string name="settings_cast_receiver_detail">While Koi is open, apps on phones on the local network can cast videos to this TV</string>
     <string name="settings_decode_records">Clear decoding records</string>
     <string name="settings_decode_records_empty">No records. Videos that this device can\'t software-decode fast enough are recorded here and transcoded by the server next time</string>
     <plurals name="settings_decode_records_count">

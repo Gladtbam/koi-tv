@@ -74,25 +74,25 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /** 播放中一段时间没操作就收起控制栏。 */
-private const val CONTROLS_TIMEOUT_MS = 5_000L
+internal const val CONTROLS_TIMEOUT_MS = 5_000L
 
 /** 读屏开着时的，等它念完。 */
-private const val SPOKEN_CONTROLS_TIMEOUT_MS = 20_000L
+internal const val SPOKEN_CONTROLS_TIMEOUT_MS = 20_000L
 
 /** 快进快退停下来这么久之后才真正跳转，连按几下只跳一次。 */
-private const val SCRUB_COMMIT_DELAY_MS = 700L
+internal const val SCRUB_COMMIT_DELAY_MS = 700L
 
 /** 第一次按返回键后，这段时间内再按一次才退出。 */
-private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
+internal const val EXIT_CONFIRM_WINDOW_MS = 2_500L
 
 /** 没有能播放的音轨时，开始播放后提示这么久。 */
-private const val NO_AUDIO_NOTICE_MS = 8_000L
+internal const val NO_AUDIO_NOTICE_MS = 8_000L
 
 /** 多久看一次播到了哪个可跳过的片段。 */
 private const val SEGMENT_POLL_MS = 250L
 
 /** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
-private const val KEY_FEEDBACK_MS = 2_500L
+internal const val KEY_FEEDBACK_MS = 2_500L
 
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
@@ -353,7 +353,7 @@ private fun PlaybackContent(
     }
 }
 
-private fun KeyEvent.toInput(): KeyInput? {
+internal fun KeyEvent.toInput(): KeyInput? {
     if (type != KeyEventType.KeyDown && type != KeyEventType.KeyUp) return null
     val event = nativeKeyEvent
     return KeyInput(event.keyCode, down = type == KeyEventType.KeyDown, event.repeatCount, event.isCanceled)
@@ -483,7 +483,7 @@ private fun ShowKeyHelp(state: PlayerUiState.Ready, actions: PlayerActions, over
 
 /** 播放时不让电视进入屏保或息屏；暂停后恢复系统设置。 */
 @Composable
-private fun KeepScreenOn(enabled: Boolean) {
+internal fun KeepScreenOn(enabled: Boolean) {
     val view = LocalView.current
     DisposableEffect(view, enabled) {
         view.keepScreenOn = enabled
@@ -493,7 +493,7 @@ private fun KeepScreenOn(enabled: Boolean) {
 
 /** 加载和缓冲时的转圈。角度只在绘制时读取，转动时不会触发重组。 */
 @Composable
-private fun Spinner(modifier: Modifier = Modifier) {
+internal fun Spinner(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "spinner")
     val angle by transition.animateFloat(
         initialValue = 0f,

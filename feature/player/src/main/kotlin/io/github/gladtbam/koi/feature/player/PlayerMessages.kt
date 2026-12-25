@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -167,13 +168,19 @@ internal fun PlayerHint(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** [networkMessage] 是网络出错时怎么说，投屏的视频和登录的服务器没有关系，说法不同。 */
 @Composable
-internal fun ErrorOverlay(error: PlayerError, onRetry: () -> Unit, onExit: () -> Unit) {
+internal fun ErrorOverlay(
+    error: PlayerError,
+    onRetry: () -> Unit,
+    onExit: () -> Unit,
+    @StringRes networkMessage: Int = R.string.player_error_network,
+) {
     val message = when (error) {
         is PlayerError.Load -> stringResource(error.error.loadErrorMessage())
         PlayerError.NoMedia -> stringResource(R.string.player_error_no_media)
         is PlayerError.Playback -> listOfNotNull(
-            stringResource(error.kind.messageRes()),
+            stringResource(if (error.kind == PlaybackErrorKind.NETWORK) networkMessage else error.kind.messageRes()),
             error.transcodeError?.let { stringResource(it.afterPlaybackErrorMessage(error.kind)) },
             stringResource(R.string.player_error_code, error.codeName),
         ).joinToString("\n")

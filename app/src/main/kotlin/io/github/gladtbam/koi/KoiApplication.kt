@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.certificates.CertificateSetup
+import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.remote.ServerChanges
@@ -72,6 +73,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var syncPlay: Lazy<SyncPlay>
 
     @Inject
+    lateinit var castReceiver: Lazy<CastReceiver>
+
+    @Inject
     lateinit var accountGate: Lazy<AccountGate>
 
     @Inject
@@ -106,7 +110,11 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         RemoteControlLauncher(this, remoteControl.get()).start(applicationScope)
         // 一起看：Koi 在前台时接收组的消息
         SyncPlayLauncher(this, syncPlay.get()).start(applicationScope)
+        // 接收手机的 DLNA 投屏：设置里打开后，Koi 在前台时才接收
+        CastLauncher(this, castReceiver.get()).start(applicationScope)
         registerActivityLifecycleCallbacks(AppForeground(countDream = false, accountGate.get()::setForeground))
+        // 屏保盖着时打不开投屏的播放页，也不算在前台
+        registerActivityLifecycleCallbacks(AppForeground(countDream = false, castReceiver.get()::setForeground))
         // 看到一半暂停、进了 Koi 的屏保时，手机遥控和一起看还要连着
         registerActivityLifecycleCallbacks(AppForeground(countDream = true, readySession.get()::setForeground))
     }

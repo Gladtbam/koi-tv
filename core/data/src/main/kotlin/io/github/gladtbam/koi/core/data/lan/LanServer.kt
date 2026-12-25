@@ -256,38 +256,6 @@ abstract class LanServer internal constructor(
 
     internal class Request(val method: String, val path: String, val headers: Map<String, String>)
 
-    /** 请求行和请求头；格式不对或太长时返回 null。 */
-    private fun readRequest(input: InputStream): Request? {
-        val lines = mutableListOf<String>()
-        var total = 0
-        val line = ByteArrayOutputStream()
-        // 一个字节一个字节慢慢发的连接会占着名额，别的手机就打不开页面了。从收到第一个字节算起：
-        // 浏览器打开网页时会多连一个备用，用户选好文件、填好表单提交时才用它
-        var startedAt = 0L
-        while (true) {
-            val byte = input.read()
-            if (byte < 0) return null
-            if (total == 0) startedAt = System.nanoTime() else if (System.nanoTime() - startedAt > REQUEST_HEADER_NANOS) return null
-            total++
-            if (total > MAX_REQUEST_HEADER_BYTES) return null
-            if (byte == '\n'.code) {
-                val text = line.toString(Charsets.ISO_8859_1.name()).removeSuffix("\r")
-                line.reset()
-                if (text.isEmpty()) break
-                lines += text
-            } else {
-                line.write(byte)
-            }
-        }
-        val parts = lines.firstOrNull()?.split(' ') ?: return null
-        if (parts.size < 3) return null
-        val headers = lines.drop(1).mapNotNull { header ->
-            val colon = header.indexOf(':')
-            if (colon <= 0) null else header.substring(0, colon).trim().lowercase() to header.substring(colon + 1).trim()
-        }.toMap()
-        return Request(parts[0], parts[1].substringBefore('?'), headers)
-    }
-
     internal fun respondHtml(output: OutputStream, status: Int, html: String) =
         respond(output, status, "text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8))
 
@@ -389,6 +357,38 @@ abstract class LanServer internal constructor(
         val IP_HOST = Regex("""(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:.]+])(:\d+)?""")
 
         fun isIpHost(host: String): Boolean = IP_HOST.matches(host)
+
+        /** 请求行和请求头；格式不对或太长时返回 null。接收投屏的服务（dlna 包）也用它。 */
+        fun readRequest(input: InputStream): Request? {
+            val lines = mutableListOf<String>()
+            var total = 0
+            val line = ByteArrayOutputStream()
+            // 一个字节一个字节慢慢发的连接会占着名额，别的手机就打不开页面了。从收到第一个字节算起：
+            // 浏览器打开网页时会多连一个备用，用户选好文件、填好表单提交时才用它
+            var startedAt = 0L
+            while (true) {
+                val byte = input.read()
+                if (byte < 0) return null
+                if (total == 0) startedAt = System.nanoTime() else if (System.nanoTime() - startedAt > REQUEST_HEADER_NANOS) return null
+                total++
+                if (total > MAX_REQUEST_HEADER_BYTES) return null
+                if (byte == '\n'.code) {
+                    val text = line.toString(Charsets.ISO_8859_1.name()).removeSuffix("\r")
+                    line.reset()
+                    if (text.isEmpty()) break
+                    lines += text
+                } else {
+                    line.write(byte)
+                }
+            }
+            val parts = lines.firstOrNull()?.split(' ') ?: return null
+            if (parts.size < 3) return null
+            val headers = lines.drop(1).mapNotNull { header ->
+                val colon = header.indexOf(':')
+                if (colon <= 0) null else header.substring(0, colon).trim().lowercase() to header.substring(colon + 1).trim()
+            }.toMap()
+            return Request(parts[0], parts[1].substringBefore('?'), headers)
+        }
 
         /**
          * 对方是不是在局域网里（或者 Tailscale 这类组网里）：私有的 IPv4 地址、运营商和组网用的 100.64.0.0/10、
