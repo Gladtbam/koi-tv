@@ -132,6 +132,9 @@
     <string name="ui_remote_action_big_step_detail">Without chapters, jumps a tenth of the length, up to 10 minutes</string>
     <string name="ui_remote_action_jump_by_digit">Jump to a tenth of the video (1 = 10%, 0 = start)</string>
     <string name="ui_remote_action_jump_to_time">Go to time</string>
+    <string name="ui_remote_action_frame_back">Previous frame</string>
+    <string name="ui_remote_action_frame_forward">Next frame</string>
+    <string name="ui_remote_action_frame_detail">Pauses the video. Hold to keep going</string>
     <string name="ui_remote_action_previous_episode">Previous episode</string>
     <string name="ui_remote_action_next_episode">Next episode</string>
     <string name="ui_remote_action_show_controls">Show controls</string>
@@ -142,6 +145,7 @@
     <string name="ui_remote_action_picture_panel">Picture panel</string>
     <string name="ui_remote_action_sleep_timer_panel">Sleep timer panel</string>
     <string name="ui_remote_action_toggle_night_mode">Toggle night mode</string>
+    <string name="ui_remote_action_screenshot">Take a screenshot</string>
     <string name="ui_remote_action_chapter_panel">Show chapters</string>
     <string name="ui_remote_action_playback_info">Playback info</string>
     <string name="ui_remote_action_next_subtitle">Next subtitle</string>

@@ -63,12 +63,13 @@ import io.github.gladtbam.koi.player.engine.SubtitlePlacement
  * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
  * 控制栏打开时（[controlsTop] 不为 null），下半的字幕移到控制栏上方，同样两边各挪各的。
  * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。Media3 画的字幕调暗到 [brightnessPercent]，
- * libass 画的在字幕层里调。
+ * libass 画的在字幕层里调。各个 View 登记在 [views] 里，截图时用。
  */
 @OptIn(UnstableApi::class)
 @Composable
 internal fun BoxScope.VideoLayer(
     playback: KoiPlayback,
+    views: VideoViews,
     subtitleVariant: CjkVariant?,
     textStyle: TextSubtitleStyle,
     brightnessPercent: Int,
@@ -106,6 +107,7 @@ internal fun BoxScope.VideoLayer(
         playback.setCueSubtitleLayouts(placed.layouts)
         playback.subtitleBottomLimit = bottomLimit
         playback.pictureCrop = picture.crop
+        views.subtitlesOnWholeScreen = placed.fullFrame.isNotEmpty()
     }
     Box(modifier = Modifier.centered { layoutOn(it).picture }) {
         // SurfaceView 让视频直接交给硬件合成，不经过界面绘制，低端设备上最省
@@ -116,16 +118,17 @@ internal fun BoxScope.VideoLayer(
     }
     // libass 的字幕层是窗口下面的独立 Surface，叠放顺序和 View 的先后无关。但它在窗口上挖洞，
     // 会清掉画在它之前的内容，所以 Media3 自己画的 SRT、PGS 字幕都放在它后面
-    AssSubtitles(playback, Modifier.centered(alignTo = { layoutOn(it).visible }) { layoutOn(it).libassLayer })
+    AssSubtitles(playback, views, Modifier.centered(alignTo = { layoutOn(it).visible }) { layoutOn(it).libassLayer })
     CueSubtitles(
         cues = placed.video,
+        views = views,
         typeface = typeface,
         textStyle = textStyle,
         brightnessPercent = brightnessPercent,
         metrics = metrics,
         modifier = Modifier.centered(alignTo = { layoutOn(it).fit }) { layoutOn(it).cueLayer },
     )
-    FullFrameBitmapSubtitles(placed.fullFrame, brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
+    FullFrameBitmapSubtitles(placed.fullFrame, views, brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
 }
 
 /**
@@ -212,9 +215,10 @@ private fun rememberCues(player: Player): State<List<Cue>> {
 /** 16:9 高清画布的图形字幕，已经按比例换算到整个屏幕上，见 [BitmapSubtitleLayout]。 */
 @OptIn(UnstableApi::class)
 @Composable
-private fun FullFrameBitmapSubtitles(cues: List<Cue>, brightnessPercent: Int, modifier: Modifier = Modifier) {
+private fun FullFrameBitmapSubtitles(cues: List<Cue>, views: VideoViews, brightnessPercent: Int, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val subtitleView = remember { SubtitleView(context) }
+    RegisterCueView(views, subtitleView)
     LaunchedEffect(subtitleView, brightnessPercent) { subtitleView.dimTo(brightnessPercent) }
     AndroidView(
         factory = { subtitleView },
@@ -225,21 +229,32 @@ private fun FullFrameBitmapSubtitles(cues: List<Cue>, brightnessPercent: Int, mo
 
 /** 整个 View 的颜色按比例调暗，透明度不变，文字和图片字幕都适用。原亮度时不多占一块离屏缓冲。 */
 private fun View.dimTo(brightnessPercent: Int) {
-    if (brightnessPercent >= SubtitleLook.DEFAULT_PERCENT) {
-        setLayerType(View.LAYER_TYPE_NONE, null)
-        return
-    }
+    val paint = dimPaint(brightnessPercent)
+    setLayerType(if (paint == null) View.LAYER_TYPE_NONE else View.LAYER_TYPE_HARDWARE, paint)
+}
+
+/** 把颜色调暗到 [brightnessPercent]、透明度不变的画笔；原亮度时为 null。 */
+internal fun dimPaint(brightnessPercent: Int): Paint? {
+    if (brightnessPercent >= SubtitleLook.DEFAULT_PERCENT) return null
     val scale = brightnessPercent / 100f
-    val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) }) }
-    setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+    return Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(scale, scale, scale, 1f) }) }
+}
+
+/** 截图时要自己画 [view]，见 [FrameCapture]。 */
+@Composable
+private fun RegisterCueView(views: VideoViews, view: View) {
+    DisposableEffect(views, view) {
+        views.cues += view
+        onDispose { views.cues -= view }
+    }
 }
 
 /** libass 字幕层。选中的字幕不是 ASS 时没有内容。 */
 @Composable
-private fun AssSubtitles(playback: KoiPlayback, modifier: Modifier = Modifier) {
+private fun AssSubtitles(playback: KoiPlayback, views: VideoViews, modifier: Modifier = Modifier) {
     // 换了一次播放就重新建 View，叠加层绑定的是创建时的那次播放
     key(playback) {
-        AndroidView(factory = playback::createAssSubtitleView, modifier = modifier)
+        AndroidView(factory = { context -> playback.createAssSubtitleView(context).also { views.libass = it } }, modifier = modifier)
     }
 }
 
@@ -253,6 +268,7 @@ private fun AssSubtitles(playback: KoiPlayback, modifier: Modifier = Modifier) {
 @Composable
 private fun CueSubtitles(
     cues: List<Cue>,
+    views: VideoViews,
     typeface: Typeface,
     textStyle: TextSubtitleStyle,
     brightnessPercent: Int,
@@ -267,6 +283,7 @@ private fun CueSubtitles(
             setApplyEmbeddedFontSizes(true)
         }
     }
+    RegisterCueView(views, subtitleView)
     LaunchedEffect(subtitleView, textStyle, typeface, colors, metrics) {
         subtitleView.applyTextSubtitleStyle(textStyle, colors, typeface)
         subtitleView.setFractionalTextSize(metrics.textSize)

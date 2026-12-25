@@ -36,6 +36,8 @@ class KoiPlayback internal constructor(
     private val speedControl: PlaybackSpeedControl,
     private val audioEffects: AudioEffects,
     private val audioDelay: AudioDelay,
+    /** 暂停时一帧一帧地前进、后退。 */
+    val frames: FrameStepper,
     dolbyDigital: DolbyDigitalOutput,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
@@ -43,6 +45,9 @@ class KoiPlayback internal constructor(
     val reconnecting: StateFlow<Boolean>,
 ) {
     private val overlayStats = OverlayFrameStats()
+
+    /** 看到了哪里。逐帧往前走时画面比播放器的位置靠前，这时按画面上的那一帧。在主线程上读。 */
+    val positionMillis: Long get() = frames.aheadMillis ?: player.currentPosition
 
     /** FFmpeg 软解跟不上时调用，参数见 [SoftwareDecodeKey]，每个播放器最多一次。在主线程上调用。 */
     var onSoftwareDecodeTooSlow: ((key: String) -> Unit)? = null

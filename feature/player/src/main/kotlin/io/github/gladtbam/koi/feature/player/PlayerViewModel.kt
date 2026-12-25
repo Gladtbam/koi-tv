@@ -161,6 +161,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val versionChooser: VersionChooser,
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
+    screenshots: PlayerScreenshots.Factory,
     syncPlay: SyncPlay,
     castReceiver: CastReceiver,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
@@ -225,6 +226,20 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 收字幕的局域网网页，只在“从手机添加字幕”面板显示时开着。 */
     val subtitlePageState: StateFlow<LanPageState> = subtitlePage.state
+
+    private val screenshots = screenshots.create(viewModelScope, notify = { showNotice(it) })
+
+    /** 存着几张截图。 */
+    val screenshotCount: StateFlow<Int> = this.screenshots.count
+
+    /** 给手机看截图的局域网网页，只在“在手机上查看截图”面板显示时开着。 */
+    val screenshotPageState: StateFlow<LanPageState> = this.screenshots.pageState
+
+    private val frameSteps = FrameSteps(
+        viewModelScope,
+        step = { forward -> _playback.value?.frames?.step(forward) },
+        sync = { _playback.value?.frames?.sync() },
+    )
 
     /** 这次播放让本机的解码器把 HDR 转成 SDR，见 [HdrOutput.SDR_ON_DEVICE]。 */
     private var convertHdr = false
@@ -465,7 +480,7 @@ class PlayerViewModel @AssistedInject constructor(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK && started) report(PlaybackService::reportProgress)
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && started && !frameSteps.active) report(PlaybackService::reportProgress)
             // 暂停时自己挑了位置，继续时就从那里开始
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 pausedAtMillis = null
@@ -588,6 +603,7 @@ class PlayerViewModel @AssistedInject constructor(
     override fun play() {
         if (group.play()) return
         val player = exoPlayer ?: return
+        closeFrameStep()
         if (holdForDisplay) {
             startPaused = false
             showPlayPause()
@@ -610,6 +626,31 @@ class PlayerViewModel @AssistedInject constructor(
         }
         exoPlayer?.pause()
     }
+
+    override fun openFrameStep(): Boolean {
+        if (exoPlayer == null) return false
+        if (group.following) {
+            showNotice(PlayerNotice.FRAME_STEP_IN_GROUP)
+            return false
+        }
+        pause()
+        frameSteps.open()
+        return true
+    }
+
+    override fun stepFrame(forward: Boolean) {
+        if (!group.following) frameSteps.step(forward)
+    }
+
+    override fun closeFrameStep() {
+        if (frameSteps.close() && started) report(PlaybackService::reportProgress)
+    }
+
+    override fun takeScreenshot(source: FrameSource) = screenshots.take(source)
+
+    override fun openScreenshotPage() = screenshots.openPage()
+
+    override fun closeScreenshotPage() = screenshots.closePage()
 
     /** 缓冲、断网重连时画面虽然停着，按一下也是暂停：不然缓冲好了会自己播起来。 */
     override fun togglePlay() {
@@ -713,7 +754,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
         // 会再加载一份，旧的不释放。换一个新的播放器，从出错的位置接着播
-        val position = old.player.currentPosition
+        val position = old.positionMillis
         if (initialTracksApplied) {
             (_uiState.value as? PlayerUiState.Ready)?.let {
                 wantedAudio = it.selectedAudio
@@ -1518,7 +1559,7 @@ class PlayerViewModel @AssistedInject constructor(
                     // 换了画质，视频大小可能跟着变
                     val display = displayTarget(version, playbackSettings.settings.first())
                     val paused = !group.following && if (holdForDisplay) startPaused else exoPlayer?.playWhenReady == false
-                    val position = exoPlayer?.currentPosition ?: target.startPositionMillis
+                    val position = _playback.value?.positionMillis ?: target.startPositionMillis
                     // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
                     val carriedFonts = _playback.value?.loadedFonts().orEmpty()
                     val newSubtitle = subtitle()
@@ -1987,9 +2028,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 报告失败不影响播放，不处理。 */
     private fun report(send: suspend PlaybackService.(Session, PlaybackReport) -> ServerResult<Unit>) {
-        val player = exoPlayer ?: return
+        val playback = _playback.value ?: return
         val session = playing?.session ?: return
-        val report = currentReport(player.currentPosition, isPaused = !player.isPlaying) ?: return
+        val report = currentReport(playback.positionMillis, isPaused = !playback.player.isPlaying) ?: return
         progressReports.send { playbackService.send(session, report) }
     }
 
@@ -2019,6 +2060,7 @@ class PlayerViewModel @AssistedInject constructor(
     override fun onCleared() {
         group.onClosed()
         subtitlePage.stop()
+        screenshots.closePage()
         progressJob?.cancel()
         switchJob?.cancel()
         releaseCurrent()
@@ -2038,6 +2080,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
     private fun dispose(playback: KoiPlayback) {
+        frameSteps.reset()
         if (playback.player.isPlaying) movedAtMillis = System.currentTimeMillis()
         playback.player.removeListener(listener)
         mediaSession?.player = null
@@ -2057,7 +2100,7 @@ class PlayerViewModel @AssistedInject constructor(
         val position = if (finished && player.duration != C.TIME_UNSET) {
             player.duration
         } else {
-            player.currentPosition
+            playback.positionMillis
         }
         val duration = player.duration.takeIf { it != C.TIME_UNSET }
         val report = currentReport(position, isPaused = true)

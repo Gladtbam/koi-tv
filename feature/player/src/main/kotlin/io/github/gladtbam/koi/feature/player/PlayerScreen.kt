@@ -94,6 +94,9 @@ private const val SEGMENT_POLL_MS = 250L
 /** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
 internal const val KEY_FEEDBACK_MS = 2_500L
 
+/** 逐帧看时缓冲超过这么久才转圈。 */
+private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
+
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
 
@@ -108,6 +111,8 @@ fun PlayerScreen(
     val keyBindings by viewModel.keyBindings.collectAsStateWithLifecycle()
     val seekSeconds by viewModel.seekSeconds.collectAsStateWithLifecycle()
     val subtitlePage by viewModel.subtitlePageState.collectAsStateWithLifecycle()
+    val screenshotCount by viewModel.screenshotCount.collectAsStateWithLifecycle()
+    val screenshotPage by viewModel.screenshotPageState.collectAsStateWithLifecycle()
     val groupWaiting by viewModel.groupWaiting.collectAsStateWithLifecycle()
     val reconnecting by viewModel.reconnecting.collectAsStateWithLifecycle()
     // 按键直接换字幕、音轨或调字幕时间后，顶部提示一会儿现在是什么。放在这一层：换音轨要请服务器转码时会换播放器，
@@ -134,9 +139,11 @@ fun PlayerScreen(
             if (ready != null) lastReady.state = ready
             // 控制栏底部（进度条以下）的上边缘，在整个页面里的位置；控制栏收起时为 null。字幕让开这一块
             var controlsTop by remember { mutableStateOf<Float?>(null) }
+            val videoViews = remember { VideoViews() }
             playback?.let {
                 VideoLayer(
                     playback = it,
+                    views = videoViews,
                     subtitleVariant = ready?.subtitleVariant(),
                     textStyle = lastReady.state?.textSubtitleStyle ?: TextSubtitleStyle(),
                     brightnessPercent = lastReady.state?.subtitleLook?.brightnessPercent ?: SubtitleLook.DEFAULT_PERCENT,
@@ -166,6 +173,8 @@ fun PlayerScreen(
                                 keyFeedback = make(keyFeedbackSerial)
                             },
                             subtitlePage = subtitlePage,
+                            screenshots = ScreenshotsState(screenshotCount, screenshotPage),
+                            videoViews = videoViews,
                             onControlsTopChange = { controlsTop = it },
                             onExit = onExit,
                             groupWaiting = groupWaiting,
@@ -196,6 +205,8 @@ private fun PlaybackContent(
     keyFeedback: KeyFeedback?,
     onKeyFeedback: (make: (Int) -> KeyFeedback) -> Unit,
     subtitlePage: LanPageState,
+    screenshots: ScreenshotsState,
+    videoViews: VideoViews,
     onControlsTopChange: (Float?) -> Unit,
     onExit: () -> Unit,
     groupWaiting: Boolean,
@@ -215,6 +226,15 @@ private fun PlaybackContent(
     val currentSeekSeconds by rememberUpdatedState(seekSeconds)
     val currentOnExit by rememberUpdatedState(onExit)
     val currentOnKeyFeedback by rememberUpdatedState(onKeyFeedback)
+    val root = LocalView.current
+    val capture = remember(root) {
+        FrameCapture(
+            root = root,
+            views = videoViews,
+            videoWidth = { player.videoSize.width },
+            brightnessPercent = { currentState.subtitleLook.brightnessPercent },
+        )
+    }
     val keys = remember {
         PlayerKeys(
             state = { currentState },
@@ -225,6 +245,7 @@ private fun PlaybackContent(
             overlays = overlays,
             scrubber = scrubber,
             onExit = { currentOnExit() },
+            onScreenshot = { actions.takeScreenshot(capture) },
             onFeedback = { currentOnKeyFeedback(it) },
             onTimeTyped = { jumpFocus.tryRequestFocus() },
         )
@@ -233,6 +254,7 @@ private fun PlaybackContent(
     KeepScreenOn(state.isPlaying)
     TrackSkipSegments(state, player, actions, overlays, scrubber)
     HideOverlays(state, overlays, scrubber, interactions, groupWaiting)
+    CloseFrameStep(state, actions, overlays)
     val noAudioNotice = showsNoAudioNotice(state)
     ShowKeyHelp(state, actions, overlays, keys)
     LaunchedEffect(overlays.controls, overlays.panel != null, overlays.info, state.error) {
@@ -295,7 +317,7 @@ private fun PlaybackContent(
             )
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
-        if (state.isBuffering && state.error == null) {
+        if (showsBuffering(state.isBuffering, overlays.frameStep) && state.error == null) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -305,11 +327,22 @@ private fun PlaybackContent(
                 if (reconnecting) PlayerHint(stringResource(R.string.player_reconnecting))
             }
         }
-        PlayerPanels(state, player, playback.diagnostics, actions, overlays, scrubber, subtitlePage, jumpFocus)
+        PlayerPanels(
+            state = state,
+            player = player,
+            diagnostics = playback.diagnostics,
+            actions = actions,
+            overlays = overlays,
+            scrubber = scrubber,
+            subtitlePage = subtitlePage,
+            screenshots = screenshots,
+            onScreenshot = { actions.takeScreenshot(capture) },
+            jumpFocus = jumpFocus,
+        )
         // 提示平时放在顶部，免得挡住底部的字幕；控制栏打开时顶部是标题，提示放到画面中间
         // （控制栏上的上一集、下一集按钮也会出提示，比如“已经是第一集了”）
         val notice = state.notice
-        if (!overlays.info && (overlays.exitArmed || groupWaiting || noAudioNotice || notice != null || keyFeedback != null)) {
+        if (!overlays.info && (overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null || keyFeedback != null)) {
             Column(
                 modifier = when {
                     // 面板占着右边，提示放在左边剩下的地方
@@ -321,6 +354,10 @@ private fun PlaybackContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (overlays.frameStep) {
+                    val shown by playback.frames.shownMillis.collectAsStateWithLifecycle(initialValue = null)
+                    FrameStepHint(shown)
+                }
                 if (overlays.exitArmed) PlayerHint(stringResource(R.string.player_exit_hint))
                 if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
@@ -428,7 +465,7 @@ private fun HideOverlays(
     }
     // 开着面板、在选章节或剧集、在拖动进度时不打扰；读屏开着时也不收起控制栏，念到一半焦点会被拿走
     val idlePaused = state.pauseInfo && !screenReaderOn && state.isPaused && !groupWaiting && overlays.panel == null &&
-        !overlays.info && !overlays.keyHelp && overlays.row == null && scrubber.target == null
+        !overlays.info && !overlays.keyHelp && !overlays.frameStep && overlays.row == null && scrubber.target == null
     LaunchedEffect(idlePaused, interactions) {
         overlays.pauseInfo = false
         if (idlePaused) {
@@ -479,6 +516,36 @@ private fun ShowKeyHelp(state: PlayerUiState.Ready, actions: PlayerActions, over
         snapshotFlow { currentState.isPlaying }.first { it }
         keys.closeKeyHelp()
     }
+}
+
+/** 接着播放了（手机、耳机上也能按）、打开了控制栏或者出错时，不再逐帧看；不逐帧看了就让播放器跟到画面上这一帧。 */
+@Composable
+private fun CloseFrameStep(state: PlayerUiState.Ready, actions: PlayerActions, overlays: PlayerOverlays) {
+    val currentState by rememberUpdatedState(state)
+    LaunchedEffect(overlays.frameStep) {
+        if (!overlays.frameStep) {
+            actions.closeFrameStep()
+            return@LaunchedEffect
+        }
+        // 刚开始时，暂停还没反映到界面状态上
+        snapshotFlow { currentState.wantsToPlay }.first { !it }
+        snapshotFlow { currentState.wantsToPlay || currentState.error != null || overlays.takesFocus }.first { it }
+        overlays.frameStep = false
+    }
+}
+
+/** 要不要显示缓冲的转圈。逐帧后退要跳转，每一步都会缓冲一小会儿，等久了才显示。 */
+@Composable
+private fun showsBuffering(isBuffering: Boolean, frameStep: Boolean): Boolean {
+    if (!frameStep) return isBuffering
+    val waitedLong by produceState(false, isBuffering) {
+        value = false
+        if (isBuffering) {
+            delay(FRAME_STEP_SPINNER_DELAY_MS)
+            value = true
+        }
+    }
+    return waitedLong
 }
 
 /** 播放时不让电视进入屏保或息屏；暂停后恢复系统设置。 */

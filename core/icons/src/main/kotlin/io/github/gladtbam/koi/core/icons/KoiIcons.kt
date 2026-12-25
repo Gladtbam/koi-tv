@@ -43,6 +43,9 @@ enum class KoiIcons(@param:DrawableRes val outlined: Int, @param:DrawableRes val
     HighQuality(R.drawable.ic_high_quality, R.drawable.ic_high_quality_filled),
     Toc(R.drawable.ic_toc, R.drawable.ic_toc_filled),
     Info(R.drawable.ic_info, R.drawable.ic_info_filled),
+
+    /** 三个点。原图标的描边和填充两版相同。 */
+    MoreHoriz(R.drawable.ic_more_horiz, R.drawable.ic_more_horiz),
 }
 
 /**

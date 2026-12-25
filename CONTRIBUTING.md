@@ -214,7 +214,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 - 繁体中文用台湾的说法，不只是换字形：伺服器、影片、字型、檔案、螢幕、設定，引号用「」。
 - 带数量的英文用 `<plurals>`，中文只写 `other` 一项。
 - 英文里的引号用直引号 `\"`：界面字体是 Noto Sans CJK，弯引号会显示成全角。
-- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SubtitleUploadPage.kt`、`SettingsTransferPage.kt`、`PhoneLoginPage.kt`、`SearchInputPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，三种语言一起改。
+- 局域网网页（`core/data` 里的 `FontUploadPage.kt`、`SubtitleUploadPage.kt`、`SettingsTransferPage.kt`、`PhoneLoginPage.kt`、`SearchInputPage.kt`、`ScreenshotPage.kt` 和共用的 `LanPage.kt`）在手机或电脑的浏览器里打开，语言跟着浏览器走，文字写在这几个文件里，三种语言一起改。
 - 隐私政策和使用条款在 `docs/legal`，每份有英文、简体和繁体三个文件，一起改。
 - 界面大小会改变屏幕的 dp 宽度：标准是 960dp，特大只有 768dp。新页面要在特大下看一遍，宽度尽量按比例或 `screenWidth()` 算，放不下的内容要能滚动。
 

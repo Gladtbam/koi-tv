@@ -567,7 +567,7 @@
     <string name="device_unknown">Unknown</string>
     <string name="device_list_separator">", "</string>
     <string name="settings_storage">Storage</string>
-    <string name="settings_storage_detail">How much space the image cache, fonts and subtitles take up, and clearing them</string>
+    <string name="settings_storage_detail">How much space the image cache, fonts, subtitles and screenshots take up, and clearing them</string>
     <string name="storage_total">Used by Koi</string>
     <string name="storage_other">Built-in fonts and settings</string>
     <string name="storage_free">Free on this TV</string>
@@ -579,6 +579,8 @@
     <string name="storage_server_fonts_detail">Synced from Jellyfin. Synced again the next time Koi opens</string>
     <string name="storage_subtitles">Subtitles added from phone</string>
     <string name="storage_subtitles_detail">Stored only on this TV. Subtitles on the server aren\'t affected</string>
+    <string name="storage_screenshots">Screenshots</string>
+    <string name="storage_screenshots_detail">Taken while watching. Deleted automatically after 7 days</string>
     <string name="storage_confirm">Press OK again to clear</string>
     <string name="storage_clearing">Clearing…</string>
 </resources>

@@ -18,7 +18,7 @@ data class KeyBindings(
  * 免得控制栏收起后什么都按不出来。
  *
  * 每个键还可以有长按的操作（按住约半秒算长按）。键有长按的操作时，按一下要等松开才执行；
- * 按一下是“按住连续执行”的操作（快退快进、调字幕时间）的键没有长按。
+ * 按一下是“按住连续执行”的操作（快退快进、逐帧、调字幕时间）的键没有长按。
  */
 object RemoteKeyBindings {
 
@@ -56,6 +56,8 @@ object RemoteKeyBindings {
     val HOLD_ACTIONS: Set<RemoteAction> = setOf(
         RemoteAction.SCRUB_BACK,
         RemoteAction.SCRUB_FORWARD,
+        RemoteAction.FRAME_BACK,
+        RemoteAction.FRAME_FORWARD,
         RemoteAction.SUBTITLE_EARLIER,
         RemoteAction.SUBTITLE_LATER,
     )

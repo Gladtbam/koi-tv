@@ -70,6 +70,8 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.ui_remote_action_chapter_or_big_step_forward
     RemoteAction.JUMP_BY_DIGIT -> R.string.ui_remote_action_jump_by_digit
     RemoteAction.JUMP_TO_TIME -> R.string.ui_remote_action_jump_to_time
+    RemoteAction.FRAME_BACK -> R.string.ui_remote_action_frame_back
+    RemoteAction.FRAME_FORWARD -> R.string.ui_remote_action_frame_forward
     RemoteAction.PREVIOUS_EPISODE -> R.string.ui_remote_action_previous_episode
     RemoteAction.NEXT_EPISODE -> R.string.ui_remote_action_next_episode
     RemoteAction.SHOW_CONTROLS -> R.string.ui_remote_action_show_controls
@@ -88,6 +90,7 @@ private fun actionLabel(action: RemoteAction): Int = when (action) {
     RemoteAction.SUBTITLE_LATER -> R.string.ui_remote_action_subtitle_later
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line
     RemoteAction.NEXT_SUBTITLE_LINE -> R.string.ui_remote_action_next_subtitle_line
+    RemoteAction.SCREENSHOT -> R.string.ui_remote_action_screenshot
     RemoteAction.EXIT -> R.string.ui_remote_action_exit
     RemoteAction.NONE -> R.string.ui_remote_action_none
 }
@@ -104,6 +107,7 @@ fun remoteActionText(action: RemoteAction, seekSeconds: SeekSeconds): String = w
 @StringRes
 fun remoteActionDetail(action: RemoteAction): Int? = when (action) {
     RemoteAction.CHAPTER_OR_BIG_STEP_BACK, RemoteAction.CHAPTER_OR_BIG_STEP_FORWARD -> R.string.ui_remote_action_big_step_detail
+    RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> R.string.ui_remote_action_frame_detail
     RemoteAction.PREVIOUS_SUBTITLE_LINE -> R.string.ui_remote_action_previous_subtitle_line_detail
     else -> null
 }

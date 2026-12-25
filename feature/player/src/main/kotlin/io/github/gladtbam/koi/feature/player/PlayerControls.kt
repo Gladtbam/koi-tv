@@ -382,6 +382,7 @@ internal fun PlayerControls(
                                 OsdButton(KoiIcons.Toc, stringResource(R.string.player_chapters), { onRowChange(OsdRow.CHAPTERS) })
                             }
                             OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
+                            OsdButton(KoiIcons.MoreHoriz, stringResource(R.string.player_more), { onOpenPanel(SidePanel.More) })
                         }
                     }
                 }
@@ -462,8 +463,8 @@ internal fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?
     }
 }
 
-/** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、播放信息。 */
-private const val OSD_FIXED_BUTTONS = 11
+/** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
+private const val OSD_FIXED_BUTTONS = 12
 
 /** “跳到指定时间”按钮上的字。 */
 private const val JUMP_ICON_TEXT = "0:00"

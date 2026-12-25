@@ -67,6 +67,7 @@ import io.github.gladtbam.koi.feature.player.SingleChoicePanel
 import io.github.gladtbam.koi.feature.player.Spinner
 import io.github.gladtbam.koi.feature.player.SubtitleOption
 import io.github.gladtbam.koi.feature.player.VideoLayer
+import io.github.gladtbam.koi.feature.player.VideoViews
 import io.github.gladtbam.koi.feature.player.hasNoPlayableAudio
 import io.github.gladtbam.koi.feature.player.toInput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
@@ -88,6 +89,7 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
         Box(modifier = Modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
             // 控制栏底部的上边缘；控制栏收起时为 null。字幕让开这一块
             var controlsTop by remember { mutableStateOf<Float?>(null) }
+            val videoViews = remember { VideoViews() }
             val current = playback
             if (current == null) {
                 BackHandler(onBack = onExit)
@@ -95,6 +97,7 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
             } else {
                 VideoLayer(
                     playback = current,
+                    views = videoViews,
                     subtitleVariant = state.subtitleOptions.firstOrNull { it.track.index == state.selectedSubtitle }?.track?.cjkVariant(),
                     textStyle = settings.textSubtitleStyle,
                     brightnessPercent = settings.subtitleLook.brightnessPercent,

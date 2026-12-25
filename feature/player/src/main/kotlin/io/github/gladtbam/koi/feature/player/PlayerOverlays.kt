@@ -28,12 +28,19 @@ internal enum class SidePanel {
 
     /** 在线字幕的搜索语言。 */
     SubtitleLanguages,
+
+    /** 不常用的几项：逐帧、截图。 */
+    More,
+
+    /** 在手机上查看截图，从“更多”进入。 */
+    Screenshots,
     ;
 
     val parent: SidePanel?
         get() = when (this) {
             LocalSubtitles, SubtitleSearch -> Subtitles
             SubtitleLanguages -> SubtitleSearch
+            Screenshots -> More
             else -> null
         }
 }
@@ -55,6 +62,9 @@ internal class PlayerOverlays {
     /** 暂停一会儿没按键时，压暗画面显示片名和简介。 */
     var pauseInfo by mutableStateOf(false)
 
+    /** 暂停着一帧一帧地看：左右键走一帧。画面上只有一小行提示。 */
+    var frameStep by mutableStateOf(false)
+
     /** 第一次播放时的按键说明。 */
     var keyHelp by mutableStateOf(false)
 
@@ -73,8 +83,8 @@ internal class PlayerOverlays {
     /** 方向键和确认键在用来移动焦点，不按绑定执行。 */
     val takesFocus: Boolean get() = controls || panel != null || info
 
-    /** 有东西盖着画面，跳过提示先收起。 */
-    val covered: Boolean get() = takesFocus || pauseInfo || keyHelp
+    /** 有东西盖着画面，或者在逐帧看，跳过提示先收起。 */
+    val covered: Boolean get() = takesFocus || pauseInfo || keyHelp || frameStep
 
     /** 收起面板和播放信息，打开控制栏。 */
     fun openControls() {
@@ -100,6 +110,14 @@ internal class PlayerOverlays {
     fun openRow(target: OsdRow) {
         openControls()
         row = target
+    }
+
+    /** 收起别的，开始逐帧看。 */
+    fun openFrameStep() {
+        controls = false
+        panel = null
+        info = false
+        frameStep = true
     }
 
     fun clearSegment() {

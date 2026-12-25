@@ -28,16 +28,18 @@ import java.util.concurrent.Semaphore
  * @param name 线程名，也用在日志里。
  * @param tempDir 收到的文件先放在这里，处理完就删。
  * @param freeBytes 还能写多少字节。
+ * @param maxConnections 同时处理几个连接，多出来的回应忙。
  */
 abstract class LanServer internal constructor(
     private val name: String,
     private val tempDir: File,
     private val freeBytes: (File) -> Long = File::getUsableSpace,
+    maxConnections: Int = MAX_CONNECTIONS,
 ) {
 
     @Volatile
     private var serverSocket: ServerSocket? = null
-    private val connections = Semaphore(MAX_CONNECTIONS)
+    private val connections = Semaphore(maxConnections)
 
     /** 正在处理的连接。 */
     private val openSockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
@@ -267,13 +269,26 @@ abstract class LanServer internal constructor(
         body: ByteArray,
         headers: Map<String, String> = emptyMap(),
     ) {
-        val reason = STATUS_TEXT[status] ?: "OK"
-        val extra = headers.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }
-        val head = "HTTP/1.1 $status $reason\r\nContent-Type: $contentType\r\nContent-Length: ${body.size}\r\n" +
-            "Cache-Control: no-store\r\n${extra}Connection: close\r\n\r\n"
-        output.write(head.toByteArray(Charsets.ISO_8859_1))
+        respondHead(output, status, contentType, body.size.toLong(), headers)
         output.write(body)
         output.flush()
+    }
+
+    /** 回应 [file] 的内容，边读边发，不整个读进内存。 */
+    internal fun respondFile(output: OutputStream, contentType: String, file: File) {
+        file.inputStream().use { input ->
+            respondHead(output, 200, contentType, file.length(), emptyMap())
+            input.copyTo(output)
+        }
+        output.flush()
+    }
+
+    private fun respondHead(output: OutputStream, status: Int, contentType: String, length: Long, headers: Map<String, String>) {
+        val reason = STATUS_TEXT[status] ?: "OK"
+        val extra = headers.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }
+        val head = "HTTP/1.1 $status $reason\r\nContent-Type: $contentType\r\nContent-Length: $length\r\n" +
+            "Cache-Control: no-store\r\n${extra}Connection: close\r\n\r\n"
+        output.write(head.toByteArray(Charsets.ISO_8859_1))
     }
 
     /** 存储空间不够，和没收全分开：换一次网络再试也没用。 */

@@ -4,6 +4,7 @@ import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,8 @@ internal fun BoxScope.PlayerPanels(
     overlays: PlayerOverlays,
     scrubber: Scrubber,
     subtitlePage: LanPageState,
+    screenshots: ScreenshotsState,
+    onScreenshot: () -> Unit,
     /** 跳到指定时间面板里的“跳转”按钮。 */
     jumpFocus: FocusRequester,
 ) = OnVideoPanelTheme {
@@ -43,6 +46,8 @@ internal fun BoxScope.PlayerPanels(
     // 在线搜索字幕时默认按界面语言搜
     val defaultLanguage = SubtitleSearchLanguages.default(LocalConfiguration.current.locales[0])
     val end = Modifier.align(Alignment.CenterEnd)
+    // 从截图那一页返回“更多”时，焦点回到打开它的那一行；面板收起后重新算
+    var openedScreenshots by remember(overlays.panel == null) { mutableStateOf(false) }
     when (overlays.panel) {
         SidePanel.Subtitles -> SubtitlePanel(
             state = state,
@@ -112,9 +117,30 @@ internal fun BoxScope.PlayerPanels(
         )
         SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions::setPlaybackSpeed, modifier = end)
         SidePanel.SleepTimer -> SleepTimerPanel(timer = state.sleepTimer, onSelect = actions::setSleepTimer, modifier = end)
+        SidePanel.More -> MorePanel(
+            screenshotCount = screenshots.count,
+            fromScreenshots = openedScreenshots,
+            onFrameStep = { if (actions.openFrameStep()) overlays.openFrameStep() },
+            onScreenshot = onScreenshot,
+            onOpenScreenshots = {
+                openedScreenshots = true
+                overlays.panel = SidePanel.Screenshots
+            },
+            modifier = end,
+        )
+        SidePanel.Screenshots -> ScreenshotsPanel(
+            page = screenshots.page,
+            count = screenshots.count,
+            onOpen = actions::openScreenshotPage,
+            onClose = actions::closeScreenshotPage,
+            modifier = end,
+        )
         null -> Unit
     }
 }
+
+/** 截图存着几张，给手机看的网页开好没有。 */
+internal data class ScreenshotsState(val count: Int = 0, val page: LanPageState = LanPageState.Starting)
 
 /** 当前音轨是不是直通给功放的。换音轨、插拔功放后过一会儿才变，面板开着时隔一会儿看一眼。 */
 @Composable

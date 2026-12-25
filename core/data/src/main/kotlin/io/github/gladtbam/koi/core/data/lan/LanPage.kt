@@ -20,6 +20,8 @@ internal object LanPage {
           label, details { flex-basis: 100%; }
           input[type=text], input[type=password], textarea { display: block; width: 100%; box-sizing: border-box; font-size: 1rem; padding: .5rem; }
           .error { color: #b3261e; }
+          figure { margin: 1.5rem 0; }
+          img { max-width: 100%; }
           h2 { font-size: 1.1rem; margin-top: 1.5rem; }
         </style>
         </head>

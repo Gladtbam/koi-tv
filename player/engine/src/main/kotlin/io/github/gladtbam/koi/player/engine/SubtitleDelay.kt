@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -56,6 +57,8 @@ internal class SubtitleDelay {
 internal class DelayedTextRenderer(
     private val renderer: Renderer,
     private val delay: SubtitleDelay,
+    /** 逐帧往前走时，视频比播放器的位置靠前，字幕按画面上的那一帧显示。 */
+    private val frameAdvancer: FrameAdvancer,
     /** 不为 null 时对选轨报这个轨道类型，见 [KoiTrackSelector]。 */
     private val trackType: Int? = null,
 ) : ForwardingRenderer(renderer) {
@@ -80,13 +83,27 @@ internal class DelayedTextRenderer(
     /** 第二条字幕读不出来或者解析出错了，这次播放就不显示它。 */
     private var failed = false
 
+    init {
+        frameAdvancer.addFollower { if (state != Renderer.STATE_DISABLED) renderAdvancedFrame() }
+    }
+
+    private fun renderAdvancedFrame() {
+        val positionUs = frameAdvancer.positionUs ?: return
+        try {
+            render(positionUs, SystemClock.elapsedRealtime() * 1000)
+        } catch (e: ExoPlaybackException) {
+            // 播放器不在这里接错误。真的坏了的话，它自己渲染时照样会出错
+            Log.w(TAG, "Subtitle of the advanced frame failed", e)
+        }
+    }
+
     private var timeline = Timeline.EMPTY
     private var periodId: MediaSource.MediaPeriodId? = null
     private var offsetUs = 0L
 
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
         updateStreamEnd()
-        unlessFailed { super.render(positionUs - delay.delayUs, elapsedRealtimeUs) }
+        unlessFailed { super.render((frameAdvancer.positionUs ?: positionUs) - delay.delayUs, elapsedRealtimeUs) }
     }
 
     /**

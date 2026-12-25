@@ -27,6 +27,10 @@ enum class RemoteAction {
 
     /** 打开输入时间的面板；数字键绑定它时，按下的数字就是输入的第一位。 */
     JUMP_TO_TIME,
+
+    /** 暂停后退回上一帧、走到下一帧，按住连续走。 */
+    FRAME_BACK,
+    FRAME_FORWARD,
     PREVIOUS_EPISODE,
     NEXT_EPISODE,
     SHOW_CONTROLS,
@@ -55,6 +59,9 @@ enum class RemoteAction {
 
     /** 打开或关掉夜间模式。 */
     TOGGLE_NIGHT_MODE,
+
+    /** 把现在的画面连同字幕存成图片，在手机上查看。 */
+    SCREENSHOT,
     EXIT,
 
     /** 不做任何事，按键交给系统。 */

@@ -103,6 +103,23 @@
     <string name="player_jump">前往</string>
     <string name="player_jump_duration">片長 %1$s</string>
     <string name="player_jump_past_end">超過片長（%1$s）</string>
+    <string name="player_more">更多</string>
+    <string name="player_frame_step">逐格</string>
+    <string name="player_frame_step_detail">暫停後一格一格地前進、後退</string>
+    <string name="player_frame_step_hint">左右鍵逐格，確定鍵播放，返回鍵結束</string>
+    <string name="player_frame_step_locked">一起看時不能逐格檢視</string>
+    <string name="player_screenshot">擷取畫面</string>
+    <string name="player_screenshot_detail">儲存目前的畫面和字幕</string>
+    <string name="player_screenshot_saved">已擷取畫面，可在「更多」中用手機檢視</string>
+    <string name="player_screenshot_refused">系統不允許擷取此畫面</string>
+    <string name="player_screenshot_failed">擷取畫面失敗</string>
+    <string name="player_screenshots">在手機上檢視截圖</string>
+    <string name="player_screenshots_none">還沒有截圖</string>
+    <plurals name="player_screenshots_count">
+        <item quantity="other">共 %1$d 張</item>
+    </plurals>
+    <string name="player_screenshots_note">截圖只儲存在電視上，7 天後自動刪除</string>
+    <string name="player_screenshots_page_failed">無法開啟網頁</string>
     <string name="player_sleep_timer">睡眠定時</string>
     <string name="player_sleep_off">關閉</string>
     <string name="player_sleep_end_of_episode">本集結束</string>

@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.fonts.FallbackFonts
 import io.github.gladtbam.koi.core.data.fonts.FontPacks
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
+import io.github.gladtbam.koi.core.data.screenshots.Screenshots
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import java.io.File
@@ -19,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** 可以分别清除的几类文件，存储占用页按这个顺序列出。 */
-enum class StorageKind { IMAGES, IMPORTED_FONTS, FONT_PACKS, SERVER_FONTS, SUBTITLES }
+enum class StorageKind { IMAGES, IMPORTED_FONTS, FONT_PACKS, SERVER_FONTS, SUBTITLES, SCREENSHOTS }
 
 /** 各占多少字节。 */
 data class StorageUsage(
@@ -46,6 +47,7 @@ class DeviceStorage @Inject constructor(
     private val fontPacks: FontPacks,
     private val fallbackFonts: FallbackFonts,
     private val localSubtitles: LocalSubtitles,
+    private val screenshots: Screenshots,
 ) : KoiStorage {
 
     private val images get() = SingletonImageLoader.get(context)
@@ -62,6 +64,7 @@ class DeviceStorage @Inject constructor(
                 StorageKind.SERVER_FONTS to
                     FontDirs.fallbackRoot(context).listFiles().orEmpty().filter { it.isDirectory }.sumOf(::sizeOf),
                 StorageKind.SUBTITLES to localSubtitles.sizeBytes(),
+                StorageKind.SCREENSHOTS to screenshots.sizeBytes(),
             ),
         )
     }
@@ -76,6 +79,7 @@ class DeviceStorage @Inject constructor(
             StorageKind.FONT_PACKS -> fontPacks.clear()
             StorageKind.SERVER_FONTS -> fallbackFonts.clear()
             StorageKind.SUBTITLES -> localSubtitles.clear()
+            StorageKind.SCREENSHOTS -> screenshots.clear()
         }
     }
 

@@ -131,6 +131,9 @@
     <string name="ui_remote_action_big_step_detail">没有章节时跳过片长的十分之一，最多 10 分钟</string>
     <string name="ui_remote_action_jump_by_digit">跳到片长的几成（1 为 10%，0 为开头）</string>
     <string name="ui_remote_action_jump_to_time">跳到指定时间</string>
+    <string name="ui_remote_action_frame_back">上一帧</string>
+    <string name="ui_remote_action_frame_forward">下一帧</string>
+    <string name="ui_remote_action_frame_detail">暂停后一帧一帧地看，按住可连续</string>
     <string name="ui_remote_action_previous_episode">上一集</string>
     <string name="ui_remote_action_next_episode">下一集</string>
     <string name="ui_remote_action_show_controls">显示控制栏</string>
@@ -141,6 +144,7 @@
     <string name="ui_remote_action_picture_panel">画面面板</string>
     <string name="ui_remote_action_sleep_timer_panel">睡眠定时面板</string>
     <string name="ui_remote_action_toggle_night_mode">开关夜间模式</string>
+    <string name="ui_remote_action_screenshot">截图</string>
     <string name="ui_remote_action_chapter_panel">显示章节</string>
     <string name="ui_remote_action_playback_info">播放信息</string>
     <string name="ui_remote_action_next_subtitle">切换字幕</string>

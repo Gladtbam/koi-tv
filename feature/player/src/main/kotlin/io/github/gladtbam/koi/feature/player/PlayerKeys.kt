@@ -47,6 +47,7 @@ internal class PlayerKeys(
     private val overlays: PlayerOverlays,
     private val scrubber: Scrubber,
     private val onExit: () -> Unit,
+    private val onScreenshot: () -> Unit,
     /** 顶部提示一会儿刚换成了什么。 */
     private val onFeedback: (make: (Int) -> KeyFeedback) -> Unit,
     /** 用数字键输入时间后，焦点到“跳转”按钮上。 */
@@ -94,7 +95,7 @@ internal class PlayerKeys(
                 if (!key.down && !key.canceled) onBack()
                 true
             }
-            else -> state.error == null && (onTimeKey(key) || onBoundKey(key))
+            else -> state.error == null && (onFrameStepKey(key) || onTimeKey(key) || onBoundKey(key))
         }
     }
 
@@ -127,6 +128,7 @@ internal class PlayerKeys(
             overlays.pauseInfo -> overlays.pauseInfo = false
             overlays.panel != null -> overlays.panel = overlays.panel?.parent
             overlays.info -> overlays.info = false
+            overlays.frameStep -> overlays.frameStep = false
             scrubber.target != null -> scrubber.cancel()
             overlays.controls && overlays.row != null -> overlays.row = null
             overlays.controls -> overlays.controls = false
@@ -150,6 +152,21 @@ internal class PlayerKeys(
 
     /** 音量键这类归系统管的键；返回键虽然也归系统，这里要自己处理。 */
     private fun isSystemKey(keyCode: Int): Boolean = keyCode != KeyEvent.KEYCODE_BACK && RemoteKeyBindings.isReserved(keyCode)
+
+    /** 逐帧看时左右键走一帧，确认键接着播放，上下键没有用；别的键照常。没在逐帧看、不是这些键时返回 false。 */
+    private fun onFrameStepKey(key: KeyInput): Boolean {
+        if (!overlays.frameStep || !RemoteKeyBindings.isNavigation(key.keyCode)) return false
+        when (RemoteKeyBindings.canonical(key.keyCode)) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (key.down) actions.stepFrame(forward = false)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (key.down) actions.stepFrame(forward = true)
+            RemoteKeyBindings.CONFIRM -> if (key.isFirstDown) {
+                swallowed = key.keyCode
+                overlays.frameStep = false
+                actions.play()
+            }
+        }
+        return true
+    }
 
     /** 跳到指定时间的面板打开时，数字键和退格键用来输入，不按绑定执行。不是这些键时返回 false。 */
     private fun onTimeKey(key: KeyInput): Boolean {
@@ -218,7 +235,7 @@ internal class PlayerKeys(
     }
 
     /**
-     * 执行按键 [keyCode] 绑定的 [action]。[repeatCount] 是按住时的第几次重复：快退快进和调字幕时间按住会连续执行，
+     * 执行按键 [keyCode] 绑定的 [action]。[repeatCount] 是按住时的第几次重复：快退快进、逐帧和调字幕时间按住会连续执行，
      * 其他的按住只算一次。现在做不了时返回 false，按键交给系统。
      */
     private fun perform(action: RemoteAction, keyCode: Int, repeatCount: Int): Boolean {
@@ -226,6 +243,10 @@ internal class PlayerKeys(
         when (action) {
             RemoteAction.SCRUB_BACK -> scrub(forward = false, repeatCount)
             RemoteAction.SCRUB_FORWARD -> scrub(forward = true, repeatCount)
+            RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD -> {
+                if (!overlays.frameStep && repeatCount == 0 && actions.openFrameStep()) overlays.openFrameStep()
+                if (overlays.frameStep) actions.stepFrame(forward = action == RemoteAction.FRAME_FORWARD)
+            }
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER -> {
                 val direction = if (action == RemoteAction.SUBTITLE_LATER) 1 else -1
                 actions.updateSubtitleDelay { it + direction * subtitleDelayStep(repeatCount) }
@@ -286,9 +307,11 @@ internal class PlayerKeys(
                 scrubber.cancel()
                 actions.seekToSubtitleLine(next = action == RemoteAction.NEXT_SUBTITLE_LINE)
             }
+            RemoteAction.SCREENSHOT -> onScreenshot()
             RemoteAction.EXIT -> onExit()
             // 按住会连续执行的，在 perform 里处理
             RemoteAction.SCRUB_BACK, RemoteAction.SCRUB_FORWARD,
+            RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD,
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
             RemoteAction.NONE,
             -> Unit

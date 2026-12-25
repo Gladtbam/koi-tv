@@ -1,0 +1,130 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.tv.material3.LocalTextStyle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
+import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
+import java.util.Locale
+import kotlinx.coroutines.delay
+
+/** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[fromScreenshots] 表示刚从截图那一页返回。 */
+@Composable
+internal fun MorePanel(
+    screenshotCount: Int,
+    fromScreenshots: Boolean,
+    onFrameStep: () -> Unit,
+    onScreenshot: () -> Unit,
+    onOpenScreenshots: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val initialFocus = remember { FocusRequester() }
+    FocusOnOpen(initialFocus)
+    val first = if (fromScreenshots) Modifier else Modifier.focusRequester(initialFocus)
+    val screenshots = if (fromScreenshots) Modifier.focusRequester(initialFocus) else Modifier
+    val title = stringResource(R.string.player_more)
+    PanelColumn(title, modifier) {
+        item(key = "title") { SectionTitle(title) }
+        actionItem("frame-step", R.string.player_frame_step, onFrameStep, first) { stringResource(R.string.player_frame_step_detail) }
+        actionItem("screenshot", R.string.player_screenshot, onScreenshot) { stringResource(R.string.player_screenshot_detail) }
+        actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, screenshots) { screenshotCountText(screenshotCount) }
+    }
+}
+
+private fun LazyListScope.actionItem(
+    key: String,
+    title: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: @Composable () -> String,
+) = item(key = key) {
+    ActionListItem(
+        onClick = onClick,
+        modifier = modifier,
+        // 有焦点时底色变浅，文字不要阴影
+        headlineContent = { Text(stringResource(title), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        supportingContent = { Text(detail(), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+    )
+}
+
+@Composable
+private fun screenshotCountText(count: Int): String =
+    if (count == 0) stringResource(R.string.player_screenshots_none) else pluralStringResource(R.plurals.player_screenshots_count, count, count)
+
+/** “在手机上查看截图”：显示时开着给手机看的网页（[onOpen]），收起或离开 Koi 时关掉（[onClose]）。 */
+@Composable
+internal fun ScreenshotsPanel(page: LanPageState, count: Int, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    LifecycleStartEffect(Unit) {
+        onOpen()
+        onStopOrDispose { onClose() }
+    }
+    val initialFocus = remember { FocusRequester() }
+    FocusOnOpen(initialFocus)
+    val title = stringResource(R.string.player_screenshots)
+    PanelColumn(title, modifier) {
+        item(key = "title") { SectionTitle(title) }
+        item(key = "address") {
+            ActionListItem(
+                onClick = {},
+                modifier = Modifier.focusRequester(initialFocus),
+                headlineContent = { LanPageAddress(page, failed = stringResource(R.string.player_screenshots_page_failed)) },
+                supportingContent = { Text(screenshotCountText(count), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+            )
+        }
+        item(key = "note") {
+            Text(
+                text = stringResource(R.string.player_screenshots_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 逐帧看时画面顶上的小提示：一直显示这一帧的时间，按键说明过一会儿收起，免得挡住要看的画面。
+ * 读屏只在开始时念一次按键。
+ */
+@Composable
+internal fun FrameStepHint(positionMillis: Long?, modifier: Modifier = Modifier) {
+    var showKeys by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(FRAME_STEP_KEYS_MS)
+        showKeys = false
+    }
+    val keys = stringResource(R.string.player_frame_step_hint)
+    HintCard(modifier.spokenNow(spokenList(stringResource(R.string.player_frame_step), keys))) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(positionMillis?.let(::frameTimeText).orEmpty(), style = MaterialTheme.typography.bodyLarge)
+            if (showKeys) Text(keys, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** 一帧的时间，精确到毫秒，比如 12:34.567。 */
+internal fun frameTimeText(positionMillis: Long): String =
+    positionText(positionMillis) + String.format(Locale.ROOT, ".%03d", positionMillis % 1000)
+
+private const val FRAME_STEP_KEYS_MS = 5_000L

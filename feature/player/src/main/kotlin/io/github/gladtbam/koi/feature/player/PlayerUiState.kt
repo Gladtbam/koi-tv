@@ -340,6 +340,16 @@ enum class PlayerNotice {
     /** 跟着一起看的组时不能改播放速度。 */
     SPEED_LOCKED_IN_GROUP,
 
+    /** 跟着一起看的组时不能逐帧看。 */
+    FRAME_STEP_IN_GROUP,
+    SCREENSHOT_SAVED,
+
+    /** 系统不让截这个画面。 */
+    SCREENSHOT_REFUSED,
+
+    /** 内存或者存储空间不够。 */
+    SCREENSHOT_FAILED,
+
     /** 换画质或换音轨时服务器不肯给新的流，原来的接着播；原因在 [PlayerUiState.Ready.switchError]。 */
     SWITCH_FAILED,
 }

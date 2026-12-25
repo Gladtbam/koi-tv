@@ -61,6 +61,12 @@ class FfmpegVideoRenderer(
     private var frameDurationNs = C.TIME_UNSET
     private var frameIndex = 0L
 
+    /** 最后交去显示的一帧，按解码器的时间；跳转后还没出过帧时为 [C.TIME_UNSET]。 */
+    private var lastFrameTimeUs = C.TIME_UNSET
+
+    /** 正在挪到后面一点的位置，解码器里已经有的帧都留着，见 [supportsResetPositionWithoutKeyFrameReset]。 */
+    private var keepDecoder = false
+
     // renderOutputBuffer 传进来、renderOutputBufferToSurface 要用的
     private var renderingPresentationTimeUs = 0L
     private var renderingFormat: Format? = null
@@ -147,6 +153,7 @@ class FfmpegVideoRenderer(
             outputBuffer.release()
             throw FfmpegVideoDecoderException("Failed to render the video", it)
         }
+        lastFrameTimeUs = outputBuffer.timeUs
         val releaseTimeNs = releaseTimeNs(outputBuffer.timeUs, renderingPresentationTimeUs)
         renderingFormat?.let {
             frameMetadataListener?.onVideoFrameAboutToBeRendered(renderingPresentationTimeUs, releaseTimeNs, it, null)
@@ -211,8 +218,22 @@ class FfmpegVideoRenderer(
         super.onStopped()
     }
 
+    /**
+     * 逐帧前进时位置只往后挪一点，解码器接着往下解就行。父类不管这个参数，每次都清空解码器，
+     * 要从上一个关键帧重新解一遍，软解一帧要等上好几秒。
+     */
+    override fun supportsResetPositionWithoutKeyFrameReset(positionUs: Long): Boolean =
+        decoder != null && lastFrameTimeUs != C.TIME_UNSET && positionUs > lastFrameTimeUs
+
+    override fun flushDecoder() {
+        if (!keepDecoder) super.flushDecoder()
+    }
+
     override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+        keepDecoder = !sampleStreamIsResetToKeyFrame
         super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
+        keepDecoder = false
+        if (sampleStreamIsResetToKeyFrame) lastFrameTimeUs = C.TIME_UNSET
         releaseHelper.onPositionReset()
         frameIndex = 0
     }

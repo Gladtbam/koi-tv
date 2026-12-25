@@ -18,6 +18,7 @@ import org.junit.Test
 class PlayerKeysTest {
     private class Actions : PlayerActions by unused() {
         val log = mutableListOf<String>()
+        var inGroup = false
 
         override fun play() { log += "play" }
         override fun pause() { log += "pause" }
@@ -28,6 +29,8 @@ class PlayerKeysTest {
         override fun dismissSleepPrompt() { log += "awake" }
         override fun closeKeyHelp() { log += "helpRead" }
         override fun selectSubtitle(index: Int?) { log += "subtitle $index" }
+        override fun openFrameStep(): Boolean { log += "openFrames"; return !inGroup }
+        override fun stepFrame(forward: Boolean) { log += if (forward) "frame+" else "frame-" }
         override fun updateSubtitleDelay(transform: (Long) -> Long) { log += "delay ${transform(0)}" }
     }
 
@@ -46,6 +49,7 @@ class PlayerKeysTest {
     private val overlays = PlayerOverlays()
     private val scrubber = Scrubber(player, actions)
     private var exits = 0
+    private var screenshots = 0
     private val feedback = mutableListOf<KeyFeedback>()
     private var timeTyped = 0
     private val keys = PlayerKeys(
@@ -57,6 +61,7 @@ class PlayerKeysTest {
         overlays = overlays,
         scrubber = scrubber,
         onExit = { exits++ },
+        onScreenshot = { screenshots++ },
         onFeedback = { feedback += it(1) },
         onTimeTyped = { timeTyped++ },
     )
@@ -82,6 +87,65 @@ class PlayerKeysTest {
 
     private fun bind(keyCode: Int, action: RemoteAction) {
         bindings = bindings.copy(press = bindings.press + (keyCode to action), longPress = bindings.longPress - keyCode)
+    }
+
+    // ---- 逐帧、截图 ----
+
+    @Test
+    fun `逐帧看时左右键走一帧，按住连续走，确认键接着播放`() {
+        overlays.openFrameStep()
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        down(KeyEvent.KEYCODE_DPAD_LEFT)
+        down(KeyEvent.KEYCODE_DPAD_LEFT, repeat = 1)
+        up(KeyEvent.KEYCODE_DPAD_LEFT)
+        // 上下键绑定的是跳章节，这时按到不能跳走
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_UP))
+        assertEquals(listOf("frame+", "frame-", "frame-"), actions.log)
+        assertNull(scrubber.target)
+
+        assertTrue(press(OK))
+        assertFalse(overlays.frameStep)
+        assertFalse(overlays.controls)
+        assertEquals("play", actions.log.last())
+    }
+
+    @Test
+    fun `逐帧看时按返回键只结束逐帧`() {
+        overlays.openFrameStep()
+        back()
+        assertFalse(overlays.frameStep)
+        assertFalse(overlays.exitArmed)
+        assertTrue(actions.log.isEmpty())
+    }
+
+    @Test
+    fun `绑定了逐帧的键先暂停，再按着连续走`() {
+        bind(KeyEvent.KEYCODE_CHANNEL_UP, RemoteAction.FRAME_FORWARD)
+        overlays.controls = true
+        down(KeyEvent.KEYCODE_CHANNEL_UP)
+        down(KeyEvent.KEYCODE_CHANNEL_UP, repeat = 1)
+        assertTrue(overlays.frameStep)
+        assertFalse(overlays.controls)
+        assertEquals(listOf("openFrames", "frame+", "frame+"), actions.log)
+    }
+
+    @Test
+    fun `一起看时不能逐帧，按住也只提示一次`() {
+        bind(KeyEvent.KEYCODE_CHANNEL_UP, RemoteAction.FRAME_FORWARD)
+        actions.inGroup = true
+        down(KeyEvent.KEYCODE_CHANNEL_UP)
+        down(KeyEvent.KEYCODE_CHANNEL_UP, repeat = 1)
+        assertFalse(overlays.frameStep)
+        assertEquals(listOf("openFrames"), actions.log)
+    }
+
+    @Test
+    fun `截图不动画面上的东西`() {
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.SCREENSHOT)
+        overlays.openFrameStep()
+        press(KeyEvent.KEYCODE_PROG_RED)
+        assertEquals(1, screenshots)
+        assertTrue(overlays.frameStep)
     }
 
     // ---- 确认键和方向键 ----

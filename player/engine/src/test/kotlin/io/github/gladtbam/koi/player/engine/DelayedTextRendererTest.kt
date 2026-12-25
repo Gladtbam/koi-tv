@@ -38,13 +38,13 @@ class DelayedTextRendererTest {
     @Test
     fun `按延迟错开位置`() {
         delay.set(300)
-        DelayedTextRenderer(renderer, delay).render(1_000, 0)
+        DelayedTextRenderer(renderer, delay, FrameAdvancer()).render(1_000, 0)
         assertEquals(listOf(700L), rendered)
     }
 
     @Test
     fun `第二条字幕读取出错后当作放完，不影响视频`() {
-        val secondary = DelayedTextRenderer(renderer, delay, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
+        val secondary = DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
         assertFalse(secondary.isReady)
         streamError = IOException("HTTP 500")
         secondary.maybeThrowStreamError()
@@ -58,7 +58,7 @@ class DelayedTextRendererTest {
     @Test
     fun `第二条字幕解析出错也一样`() {
         renderError = ExoPlaybackException.createForUnexpected(RuntimeException(), PlaybackException.ERROR_CODE_UNSPECIFIED)
-        val secondary = DelayedTextRenderer(renderer, delay, KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
+        val secondary = DelayedTextRenderer(renderer, delay, FrameAdvancer(), KoiTrackSelector.SECONDARY_TEXT_TRACK_TYPE)
         secondary.render(1_000, 0)
         assertTrue(secondary.isEnded)
     }
@@ -66,6 +66,6 @@ class DelayedTextRendererTest {
     @Test
     fun `第一条的错误照旧交给播放器`() {
         streamError = IOException("HTTP 500")
-        assertThrows(IOException::class.java) { DelayedTextRenderer(renderer, delay).maybeThrowStreamError() }
+        assertThrows(IOException::class.java) { DelayedTextRenderer(renderer, delay, FrameAdvancer()).maybeThrowStreamError() }
     }
 }

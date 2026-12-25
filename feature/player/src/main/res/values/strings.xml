@@ -103,6 +103,24 @@
     <string name="player_jump">Go</string>
     <string name="player_jump_duration">Length %1$s</string>
     <string name="player_jump_past_end">Past the end (%1$s)</string>
+    <string name="player_more">More</string>
+    <string name="player_frame_step">Frame by frame</string>
+    <string name="player_frame_step_detail">Pauses, then moves one frame at a time</string>
+    <string name="player_frame_step_hint">Left and Right move one frame, OK plays, Back closes</string>
+    <string name="player_frame_step_locked">Frame by frame isn\'t available while watching together</string>
+    <string name="player_screenshot">Take a screenshot</string>
+    <string name="player_screenshot_detail">Saves the picture with its subtitles</string>
+    <string name="player_screenshot_saved">Screenshot saved. View it on your phone from More</string>
+    <string name="player_screenshot_refused">This picture can\'t be captured</string>
+    <string name="player_screenshot_failed">Couldn\'t save the screenshot</string>
+    <string name="player_screenshots">View screenshots on phone</string>
+    <string name="player_screenshots_none">No screenshots yet</string>
+    <plurals name="player_screenshots_count">
+        <item quantity="one">%1$d screenshot</item>
+        <item quantity="other">%1$d screenshots</item>
+    </plurals>
+    <string name="player_screenshots_note">Screenshots stay on the TV and are deleted after 7 days</string>
+    <string name="player_screenshots_page_failed">Couldn\'t open the page</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_off">Off</string>
     <string name="player_sleep_end_of_episode">End of this episode</string>

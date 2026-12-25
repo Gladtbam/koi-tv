@@ -63,7 +63,7 @@ internal fun LocalSubtitlePanel(
             ActionListItem(
                 onClick = {},
                 modifier = Modifier.focusRequester(addressFocus),
-                headlineContent = { Address(page) },
+                headlineContent = { LanPageAddress(page, failed = stringResource(R.string.player_subtitle_page_failed)) },
                 supportingContent = { Text(stringResource(R.string.player_subtitle_add_hint), style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
             )
         }
@@ -89,8 +89,9 @@ internal fun LocalSubtitlePanel(
     }
 }
 
+/** 局域网网页 [page] 的地址和二维码，或者为什么没有。[failed] 是打不开时说什么。放在能获得焦点的一行里。 */
 @Composable
-private fun Address(page: LanPageState) {
+internal fun LanPageAddress(page: LanPageState, failed: String) {
     val urls = (page as? LanPageState.Ready)?.urls.orEmpty()
     // 有焦点时底色变浅，文字不要阴影
     val style = LocalTextStyle.current.withoutShadowOnDarkContent()
@@ -98,7 +99,7 @@ private fun Address(page: LanPageState) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when {
             page == LanPageState.Starting -> Text(stringResource(R.string.player_subtitle_page_starting), style = style)
-            page == LanPageState.Failed -> Text(stringResource(R.string.player_subtitle_page_failed), style = style)
+            page == LanPageState.Failed -> Text(failed, style = style)
             urls.isEmpty() -> Text(stringResource(R.string.player_subtitle_page_no_network), style = style)
             else -> {
                 Text(stringResource(R.string.player_subtitle_page_open), style = style)

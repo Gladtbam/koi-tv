@@ -557,7 +557,7 @@
     <string name="device_unknown">未知</string>
     <string name="device_list_separator">、</string>
     <string name="settings_storage">存储占用</string>
-    <string name="settings_storage_detail">查看图片缓存、字体和字幕占用的空间，可分别清除</string>
+    <string name="settings_storage_detail">查看图片缓存、字体、字幕和截图占用的空间，可分别清除</string>
     <string name="storage_total">Koi 占用</string>
     <string name="storage_other">其中内置字体和设置</string>
     <string name="storage_free">电视可用空间</string>
@@ -569,6 +569,8 @@
     <string name="storage_server_fonts_detail">从 Jellyfin 同步的字体，下次打开 Koi 时会重新同步</string>
     <string name="storage_subtitles">从手机添加的字幕</string>
     <string name="storage_subtitles_detail">只存在电视上，不影响服务器上的字幕</string>
+    <string name="storage_screenshots">截图</string>
+    <string name="storage_screenshots_detail">播放时截取的画面，保留 7 天后自动删除</string>
     <string name="storage_confirm">再按一次确认键清除</string>
     <string name="storage_clearing">正在清除…</string>
 </resources>

@@ -103,6 +103,23 @@
     <string name="player_jump">跳转</string>
     <string name="player_jump_duration">片长 %1$s</string>
     <string name="player_jump_past_end">超过片长（%1$s）</string>
+    <string name="player_more">更多</string>
+    <string name="player_frame_step">逐帧</string>
+    <string name="player_frame_step_detail">暂停后一帧一帧地前进、后退</string>
+    <string name="player_frame_step_hint">左右键逐帧，确认键播放，返回键结束</string>
+    <string name="player_frame_step_locked">一起看时不能逐帧查看</string>
+    <string name="player_screenshot">截图</string>
+    <string name="player_screenshot_detail">保存当前画面和字幕</string>
+    <string name="player_screenshot_saved">已截图，可在“更多”中用手机查看</string>
+    <string name="player_screenshot_refused">系统不允许截取此画面</string>
+    <string name="player_screenshot_failed">截图失败</string>
+    <string name="player_screenshots">在手机上查看截图</string>
+    <string name="player_screenshots_none">还没有截图</string>
+    <plurals name="player_screenshots_count">
+        <item quantity="other">共 %1$d 张</item>
+    </plurals>
+    <string name="player_screenshots_note">截图只保存在电视上，7 天后自动删除</string>
+    <string name="player_screenshots_page_failed">无法打开网页</string>
     <string name="player_sleep_timer">睡眠定时</string>
     <string name="player_sleep_off">关闭</string>
     <string name="player_sleep_end_of_episode">本集结束</string>

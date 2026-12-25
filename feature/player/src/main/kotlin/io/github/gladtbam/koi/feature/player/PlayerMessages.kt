@@ -146,6 +146,10 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
     PlayerNotice.NO_SUBTITLE_LINE -> stringResource(R.string.player_no_subtitle_line)
     PlayerNotice.SUBTITLE_ADDED -> stringResource(R.string.player_subtitle_added_notice)
     PlayerNotice.SPEED_LOCKED_IN_GROUP -> stringResource(R.string.player_speed_locked)
+    PlayerNotice.FRAME_STEP_IN_GROUP -> stringResource(R.string.player_frame_step_locked)
+    PlayerNotice.SCREENSHOT_SAVED -> stringResource(R.string.player_screenshot_saved)
+    PlayerNotice.SCREENSHOT_REFUSED -> stringResource(R.string.player_screenshot_refused)
+    PlayerNotice.SCREENSHOT_FAILED -> stringResource(R.string.player_screenshot_failed)
     PlayerNotice.SWITCH_FAILED -> stringResource(
         when (state.switchError) {
             ServerError.TRANSCODE_NOT_ALLOWED -> R.string.player_switch_failed_not_allowed
@@ -157,15 +161,18 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
 
 /** 浮在画面上的一句提示。 */
 @Composable
-internal fun PlayerHint(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        modifier = modifier
-            .spokenNow(text)
+internal fun PlayerHint(text: String, modifier: Modifier = Modifier) = HintCard(modifier.spokenNow(text)) {
+    Text(text = text, style = MaterialTheme.typography.bodyLarge)
+}
+
+/** 提示的底色和边距。 */
+@Composable
+internal fun HintCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier
             .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
             .padding(horizontal = 24.dp, vertical = 12.dp),
-    )
+    ) { content() }
 }
 
 /** [networkMessage] 是网络出错时怎么说，投屏的视频和登录的服务器没有关系，说法不同。 */

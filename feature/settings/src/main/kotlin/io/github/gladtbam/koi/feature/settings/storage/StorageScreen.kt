@@ -29,7 +29,7 @@ import io.github.gladtbam.koi.feature.settings.category.SettingsPage
 import io.github.gladtbam.koi.feature.settings.category.settingRow
 import io.github.gladtbam.koi.feature.settings.category.spokenInfo
 
-/** 设置里的“存储占用”：图片缓存、字体和字幕各占多少空间，按两次确认键清除一类。 */
+/** 设置里的“存储占用”：图片缓存、字体、字幕和截图各占多少空间，按两次确认键清除一类。 */
 @Composable
 fun StorageScreen(modifier: Modifier = Modifier, viewModel: StorageViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,6 +110,7 @@ private fun kindText(kind: StorageKind): Pair<Int, Int> = when (kind) {
     StorageKind.FONT_PACKS -> R.string.fonts_packs to R.string.storage_font_packs_detail
     StorageKind.SERVER_FONTS -> R.string.fonts_server to R.string.storage_server_fonts_detail
     StorageKind.SUBTITLES -> R.string.storage_subtitles to R.string.storage_subtitles_detail
+    StorageKind.SCREENSHOTS -> R.string.storage_screenshots to R.string.storage_screenshots_detail
 }
 
 /** 还没算出来时是“…”。 */

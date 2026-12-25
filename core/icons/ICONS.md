@@ -12,6 +12,6 @@
 Koi 不用 AppCompat，编译时找不到，所以改成框架自带的 `?android:attr/colorControlNormal`。界面上的颜色由 `KoiIcon` 的 tint 决定。
 
 `ic_seek_back.xml` 和 `ic_seek_forward.xml` 取自 `replay_10` 和 `forward_30`，另外去掉了中间的数字，只留箭头：秒数可以在设置里改，
-由界面写在箭头中间。原图标的描边和填充两版相同，所以各只有一个文件。`ic_history.xml` 的两版也相同，同样只有一个文件。
+由界面写在箭头中间。原图标的描边和填充两版相同，所以各只有一个文件。`ic_history.xml` 和 `ic_more_horiz.xml` 的两版也相同，同样各只有一个文件。
 
 加新图标时照这个规则从同一个仓库取，做同样的修改，并更新上面的提交。

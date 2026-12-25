@@ -26,6 +26,23 @@ interface PlayerActions {
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)
 
+    /** 开始逐帧看：先暂停。一起看时不能，返回 false。 */
+    fun openFrameStep(): Boolean
+
+    /** 前进或后退一帧。上一步还没走完时不理会。 */
+    fun stepFrame(forward: Boolean)
+
+    /** 不逐帧看了，播放器跟到画面上这一帧。没在逐帧看时什么都不做。 */
+    fun closeFrameStep()
+
+    /** 截 [source] 现在的画面，存成图片。 */
+    fun takeScreenshot(source: FrameSource)
+
+    /** 打开给手机看截图的局域网网页。 */
+    fun openScreenshotPage()
+
+    fun closeScreenshotPage()
+
     fun playNextEpisode()
 
     fun playPreviousEpisode()
