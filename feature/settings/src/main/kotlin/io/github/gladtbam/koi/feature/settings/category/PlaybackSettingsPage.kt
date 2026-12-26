@@ -10,6 +10,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
@@ -116,6 +117,16 @@ internal fun PlaybackSettingsPage(
             )
         }
         item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_playing_clock),
+                options = PlayingClock.entries,
+                selected = uiState.playback.playingClock,
+                text = ::playingClockText,
+                onSelect = { clock -> viewModel.updatePlayback { it.copy(playingClock = clock) } },
+                modifier = Modifier.settingRow(focusMemory, "playingClock"),
+            )
+        }
+        item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_default_quality),
                 value = streamQualityText(uiState.playback.defaultQuality),
@@ -210,6 +221,12 @@ private fun skipModeText(mode: SkipMode): Pair<Int, Int> = when (mode) {
     SkipMode.ASK -> R.string.settings_skip_ask to R.string.settings_skip_ask_detail
     SkipMode.AUTO -> R.string.settings_skip_auto to R.string.settings_skip_auto_detail
     SkipMode.NEVER -> R.string.settings_skip_never to R.string.settings_skip_never_detail
+}
+
+private fun playingClockText(clock: PlayingClock): Pair<Int, Int> = when (clock) {
+    PlayingClock.OFF -> R.string.settings_playing_clock_off to R.string.settings_playing_clock_off_detail
+    PlayingClock.ON_THE_HOUR -> R.string.settings_playing_clock_hour to R.string.settings_playing_clock_hour_detail
+    PlayingClock.ALWAYS -> R.string.settings_playing_clock_always to R.string.settings_playing_clock_always_detail
 }
 
 private fun hdrVideoText(mode: HdrVideoMode): Pair<Int, Int> = when (mode) {

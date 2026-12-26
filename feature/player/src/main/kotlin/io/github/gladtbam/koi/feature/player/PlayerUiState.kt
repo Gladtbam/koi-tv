@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SkipPreferences
@@ -98,6 +99,8 @@ sealed interface PlayerUiState {
         val volumeBoostDb: Int = 0,
         /** 暂停一会儿后显示片名和简介，见 [PauseInfoOverlay]。 */
         val pauseInfo: Boolean = true,
+        /** 右上角的小时钟什么时候显示。 */
+        val playingClock: PlayingClock = PlayingClock.OFF,
         /** 上下有黑边时，对白放到下方的黑边里。 */
         val subtitlesInBlackBar: Boolean = false,
         /** 夜间模式开着，见设置里的同名开关。 */

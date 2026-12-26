@@ -268,6 +268,7 @@ private fun PlaybackContent(
             .focusable(),
     ) {
         if (overlays.pauseInfo) PauseInfoOverlay(state)
+        PlayingClockOverlay(state.playingClock, hidden = overlays.takesFocus || overlays.keyHelp || state.error != null)
         if (overlays.keyHelp) KeyHelpOverlay(RemoteKeyBindings.help(keyBindings), seekSeconds)
         if (overlays.controls && overlays.panel == null) {
             PlayerControls(

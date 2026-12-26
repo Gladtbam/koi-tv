@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PcmChannels
+import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -66,6 +67,8 @@ data class PlaybackSettings(
     val showMissingEpisodes: Boolean = false,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
+    /** 播放时右上角的小时钟什么时候显示。 */
+    val playingClock: PlayingClock = PlayingClock.OFF,
     /** 接收手机投来的视频（DLNA），见 dlna 包的 CastReceiver。打开后局域网里的设备都能投，所以默认关着。 */
     val castReceiver: Boolean = false,
     /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */

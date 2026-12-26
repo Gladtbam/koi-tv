@@ -1410,6 +1410,7 @@ class PlayerViewModel @AssistedInject constructor(
             skipSegments = SkipSegments.resolve(emptyList(), chapters, runTime),
             skipPreferences = settings.skipPreferences,
             pauseInfo = settings.pauseInfo,
+            playingClock = settings.playingClock,
             subtitlesInBlackBar = settings.subtitlesInBlackBar,
             trickplay = thumbnails?.info,
             queuedPrevious = queue.hasPrevious,

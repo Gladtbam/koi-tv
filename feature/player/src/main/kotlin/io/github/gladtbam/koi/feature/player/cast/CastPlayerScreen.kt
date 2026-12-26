@@ -49,6 +49,7 @@ import io.github.gladtbam.koi.feature.player.OnVideoPanelTheme
 import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerHint
 import io.github.gladtbam.koi.feature.player.PlayerOverlays
+import io.github.gladtbam.koi.feature.player.PlayingClockOverlay
 import io.github.gladtbam.koi.feature.player.R
 import io.github.gladtbam.koi.feature.player.Scrubber
 import io.github.gladtbam.koi.feature.player.SidePanel
@@ -183,6 +184,7 @@ private fun CastContent(
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
             .focusable(),
     ) {
+        PlayingClockOverlay(settings.playingClock, hidden = overlays.takesFocus || state.error != null)
         if (overlays.controls && overlays.panel == null) {
             CastControls(
                 state = state,

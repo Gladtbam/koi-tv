@@ -109,6 +109,13 @@
     <string name="settings_dialogue_boost_detail">5.1、7.1 聲道的音軌在電視喇叭上對白偏小時，抬高對白所在的中置聲道。對立體聲音軌和直接交給擴大機的杜比、DTS 不起作用</string>
     <string name="settings_pause_info">暫停時顯示片名和簡介</string>
     <string name="settings_pause_info_detail">暫停 5 秒後顯示，按任意鍵收起</string>
+    <string name="settings_playing_clock">播放時顯示時鐘</string>
+    <string name="settings_playing_clock_off">關閉</string>
+    <string name="settings_playing_clock_off_detail">只在開啟控制列時顯示</string>
+    <string name="settings_playing_clock_hour">整點顯示</string>
+    <string name="settings_playing_clock_hour_detail">每到整點，在右上角顯示 10 秒</string>
+    <string name="settings_playing_clock_always">一直顯示</string>
+    <string name="settings_playing_clock_always_detail">右上角半透明的小時鐘</string>
     <string name="settings_night_mode">夜間模式</string>
     <string name="settings_night_mode_detail">壓低響的、抬高輕的，小音量時也聽得清對白。直接交給擴大機的杜比、DTS 音訊不受影響，請在擴大機上開啟</string>
     <string name="settings_passthrough">音訊直通</string>

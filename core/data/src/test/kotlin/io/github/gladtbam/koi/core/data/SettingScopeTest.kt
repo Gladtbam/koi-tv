@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PcmChannels
+import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SkipMode
@@ -48,6 +49,7 @@ class SettingScopeTest {
         autoPlayCollection = true,
         showMissingEpisodes = true,
         pauseInfo = false,
+        playingClock = PlayingClock.ALWAYS,
         castReceiver = true,
         subtitlesInBlackBar = true,
         nightMode = true,

@@ -348,13 +348,7 @@ internal fun osdStyle(style: TextStyle): TextStyle = style.copy(shadow = OnVideo
 internal fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?) {
     val context = LocalContext.current
     val format = remember(context) { clockFormat(context) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(CLOCK_TICK_MS - now % CLOCK_TICK_MS)
-            now = System.currentTimeMillis()
-        }
-    }
+    val now = rememberNow(CLOCK_TICK_MS)
     Column(horizontalAlignment = Alignment.End) {
         Text(text = format.format(Date(now)), style = osdStyle(MaterialTheme.typography.headlineMedium))
         // 变速播放时在“结束于”前面写上速度，结束时间已经按速度算过；定了睡眠定时也写上
