@@ -74,6 +74,14 @@
     <string name="theme_black_detail">純黑背景，適合 OLED 電視；部分液晶電視上最暗的部分可能看不清層次</string>
     <string name="settings_language_system">跟隨系統</string>
     <string name="settings_language_system_detail">系統語言為中文時顯示簡體或繁體中文，其他語言時顯示英文。</string>
+    <string name="settings_start_on_boot">開機自動開啟 Koi</string>
+    <string name="settings_start_on_boot_detail">電視或電視盒開機後直接進入 Koi；從待機中喚醒時不會開啟</string>
+    <string name="settings_start_on_boot_blocked">尚未允許 Koi 顯示在其他應用程式上層，開機時無法開啟。按確定鍵繼續設定</string>
+    <string name="settings_start_on_boot_permission">Android 10 起，應用程式要有「顯示在其他應用程式上層」權限才能自行開啟。Koi 只用它在開機時開啟，不會在其他應用程式上面顯示內容。\n\n在接下來的系統頁面中找到 Koi，開啟開關，然後按返回鍵回來。</string>
+    <string name="settings_start_on_boot_unsupported">這台裝置的系統設定中沒有這一項，無法開機自動開啟 Koi。</string>
+    <string name="settings_start_on_boot_open_settings">前往系統設定</string>
+    <string name="settings_start_on_boot_cancel">取消</string>
+    <string name="settings_start_on_boot_close">關閉</string>
     <string name="settings_screensaver">螢幕保護程式</string>
     <string name="settings_screensaver_detail">電視空閒時輪流顯示媒體庫裡的背景圖。在電視的設定 → 裝置偏好設定 → 螢幕保護程式裡選擇 Koi。按確定鍵預覽</string>
     <string name="settings_playback">播放</string>

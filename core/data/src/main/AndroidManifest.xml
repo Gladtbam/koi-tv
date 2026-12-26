@@ -6,6 +6,9 @@
     <!-- 接收投屏：收得到手机查找电视的组播消息，换了网络时重新通告，见 dlna/DlnaService.kt -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 开机自动打开 Koi，默认关闭；Android 10 起还要用户允许显示在其他应用上层，见 boot/StartOnBoot.kt -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 有组播权限会被当作必须有 Wi-Fi，只有网线的电视也要能装 -->
     <uses-feature
         android:name="android.hardware.wifi"
@@ -16,5 +19,14 @@
         <receiver
             android:name="io.github.gladtbam.koi.core.data.update.UpdateInstallReceiver"
             android:exported="false" />
+        <!-- 在设置里打开后才启用 -->
+        <receiver
+            android:name="io.github.gladtbam.koi.core.data.boot.BootReceiver"
+            android:enabled="false"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

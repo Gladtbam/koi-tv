@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.ServerWaker
+import io.github.gladtbam.koi.core.data.boot.NetworkAfterBoot
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +43,7 @@ class MainViewModel @Inject constructor(
     private val addresses: ServerAddresses,
     private val waker: ServerWaker,
     private val settingsSync: SettingsSync,
+    private val networkAfterBoot: NetworkAfterBoot,
 ) : ViewModel() {
 
     private val _connecting = MutableStateFlow(false)
@@ -83,6 +85,7 @@ class MainViewModel @Inject constructor(
             _connecting.value = true
         }
         try {
+            networkAfterBoot.await()
             var waited = false
             val wake = launch { waited = waker.awaitServer(account) }
             wakeJob = wake
