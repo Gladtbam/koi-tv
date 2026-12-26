@@ -261,8 +261,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 夜间模式、对白增强这些跟着设置走：面板里切换时改的也是设置，改了马上生效，见 [adjust]。 */
     private var adjustments = PlaybackSettings().toAdjustments()
 
-    /** 音画同步连着调时过一会儿才存。 */
-    private var audioDelaySaveJob: Job? = null
+    private val audioSync = AudioSync(playbackSettings, applicationScope)
 
     /** 睡眠定时，这次观看内有效，换集也不变。 */
     private val sleep = SleepCountdown(
@@ -590,6 +589,7 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             playbackSettings.settings.map { it.toAdjustments() }.distinctUntilChanged().collect(::adjust)
         }
+        viewModelScope.launch { playerFactory.soundOutput.collect { output -> updateReady { it.copy(soundOutput = output) } } }
         viewModelScope.launch {
             // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
             _uiState.collect { state ->
@@ -977,27 +977,14 @@ class PlayerViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * 在当前的音画同步上改：正数让声音晚出现，负数让声音早出现，最多前后各 [PlaybackSettings.MAX_AUDIO_DELAY_MILLIS]。
-     * 马上生效，停下来一会儿后存进设置，以后所有视频都用它。
-     */
+    /** 改声音正在用的设备的音画同步：正数让声音晚出现，负数让声音早出现。马上生效，见 [AudioSync]。 */
     override fun updateAudioDelay(transform: (Long) -> Long) {
-        val current = adjustments.audioDelayMillis
-        val value = transform(current).coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS)
-        if (value == current) return
-        audioDelaySaveJob?.cancel()
-        audioDelaySaveJob = null
-        adjust(adjustments.copy(audioDelayMillis = value))
-        audioDelaySaveJob = applicationScope.launch {
-            delay(DELAY_SAVE_DELAY_MS)
-            playbackSettings.update { it.copy(audioDelayMillis = value) }
-        }
+        audioSync.change(adjustments.audioDelays, playerFactory.soundOutput.value, transform)?.let { adjust(adjustments.copy(audioDelays = it)) }
     }
 
     /** 换成 [saved]。音画同步正在连着调、还没存好时以调的为准。 */
     private fun adjust(saved: PlaybackAdjustments) {
-        val adjusting = audioDelaySaveJob?.isActive == true
-        val changed = if (adjusting) saved.copy(audioDelayMillis = adjustments.audioDelayMillis) else saved
+        val changed = saved.copy(audioDelays = audioSync.current(saved.audioDelays))
         adjustments = changed
         _playback.value?.adjust(changed)
         updateReady { it.withAdjustments(changed) }
@@ -1433,6 +1420,7 @@ class PlayerViewModel @AssistedInject constructor(
             videoDecoding = playing.videoDecoding,
             softwareDecoding = softwareDecoding,
             volumeBoostDb = playing.volumeBoostDb,
+            soundOutput = playerFactory.soundOutput.value,
             sleepTimer = sleep.timer,
             textSubtitleStyle = settings.textSubtitleStyle,
             quality = currentQuality,

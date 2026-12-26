@@ -32,6 +32,8 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.SoundOutput
+import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
@@ -231,9 +233,11 @@ internal fun AudioPanel(
         item(key = "audio-delay") {
             AdjustItem(
                 title = stringResource(R.string.player_audio_sync),
-                hint = stringResource(
-                    if (state.audioDelayMillis == 0L) R.string.player_audio_sync_hint else R.string.player_audio_sync_hint_reset,
-                ),
+                hint = if (state.audioDelayMillis == 0L) {
+                    stringResource(R.string.player_audio_sync_hint)
+                } else {
+                    stringResource(R.string.player_audio_sync_hint_reset, soundOutputText(state.soundOutput))
+                },
                 value = stringResource(R.string.player_delay_value, formatAudioDelay(state.audioDelayMillis)),
                 onAdjust = { direction, _ -> onAudioDelayChange { it + direction * AUDIO_DELAY_STEP_MS } },
                 onReset = { onAudioDelayChange { 0 } },
@@ -405,6 +409,21 @@ internal fun subtitleDelayStep(repeatCount: Int): Long =
 
 /** 字幕延迟换算成秒，保留一位小数，带正负号：0.0、+0.3、-1.5。 */
 internal fun formatSubtitleDelay(delayMillis: Long): String = formatDelay(delayMillis, "%.1f")
+
+/** 声音正在用的设备：蓝牙和 USB 设备写它自己的名字。 */
+@Composable
+private fun soundOutputText(output: SoundOutput): String = output.name ?: stringResource(
+    when (output.kind) {
+        SoundOutputKind.SPEAKER -> R.string.player_sound_output_speaker
+        SoundOutputKind.HDMI -> R.string.player_sound_output_hdmi
+        SoundOutputKind.ARC -> R.string.player_sound_output_arc
+        SoundOutputKind.BLUETOOTH -> R.string.player_sound_output_bluetooth
+        SoundOutputKind.USB -> R.string.player_sound_output_usb
+        SoundOutputKind.WIRED -> R.string.player_sound_output_wired
+        SoundOutputKind.DIGITAL -> R.string.player_sound_output_digital
+        SoundOutputKind.OTHER -> R.string.player_sound_output_other
+    },
+)
 
 /** 音画同步换算成秒，每次调 0.05 秒，保留两位小数：0.00、+0.05、-0.20。 */
 internal fun formatAudioDelay(delayMillis: Long): String = formatDelay(delayMillis, "%.2f")

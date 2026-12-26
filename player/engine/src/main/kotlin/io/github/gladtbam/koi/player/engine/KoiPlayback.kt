@@ -8,6 +8,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleLook
@@ -131,7 +132,7 @@ class KoiPlayback internal constructor(
         nightMode = adjustments.nightMode
         dialogueBoost = adjustments.dialogueBoost
         subtitleLook = adjustments.subtitleLook
-        audioDelayMillis = adjustments.audioDelayMillis
+        setAudioDelays(adjustments.audioDelays)
     }
 
     /** 第二条字幕不是 ASS 时，它此刻要显示的字幕。 */
@@ -207,17 +208,15 @@ class KoiPlayback internal constructor(
         }
 
     /**
-     * 声音相对画面的延迟，正数让声音晚出现，负数让声音早出现，直通给功放的音频也有效。
+     * 音画同步，按声音正在用的设备取值，直通给功放的音频也有效。
      * 在主线程上设置，马上生效；字幕跟着画面走。
      */
-    var audioDelayMillis: Long
-        get() = audioDelay.delayUs / 1000
-        private set(value) {
-            if (value == audioDelayMillis) return
-            audioDelay.delayUs = value * 1000
-            // 往后调时画面会跳过一小段，这时丢的帧不算软解跟不上
-            decodeWatch.restart()
-        }
+    private fun setAudioDelays(delays: AudioDelays) {
+        val before = audioDelay.delayUs
+        audioDelay.delays = delays
+        // 往后调时画面会跳过一小段，这时丢的帧不算软解跟不上
+        if (audioDelay.delayUs != before) decodeWatch.restart()
+    }
 
     /**
      * 交给过 libass 的字体（片子里的附件，或者转码时下载的），同一个片子换播放器时交给 [KoiPlayerFactory.create]，

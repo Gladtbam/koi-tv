@@ -5,15 +5,20 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import io.github.gladtbam.koi.core.model.AudioDelays
+import io.github.gladtbam.koi.core.model.SoundOutput
 import java.nio.ByteBuffer
+import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 声音相对画面的延迟：正数让声音晚出现，负数让声音早出现。
+ * 声音相对画面的延迟：正数让声音晚出现，负数让声音早出现。每个输出设备各有各的，换设备时跟着换。
  * 主线程上改，播放线程上读，所以用 volatile。
  */
-internal class AudioDelay {
+internal class AudioDelay(private val output: StateFlow<SoundOutput>) {
     @Volatile
-    var delayUs: Long = 0
+    var delays: AudioDelays = AudioDelays()
+
+    val delayUs: Long get() = delays.of(output.value) * 1000
 }
 
 /**

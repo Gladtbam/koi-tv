@@ -127,11 +127,7 @@ class SettingsTransfer internal constructor(
 
         playbackSettings.update { current ->
             val settings = current.importing(file.playback, sameModel = file.device == device)
-            settings.copy(
-                subtitleLook = settings.subtitleLook.coerced(),
-                audioDelayMillis = settings.audioDelayMillis
-                    .coerceIn(-PlaybackSettings.MAX_AUDIO_DELAY_MILLIS, PlaybackSettings.MAX_AUDIO_DELAY_MILLIS),
-            )
+            settings.copy(subtitleLook = settings.subtitleLook.coerced()).withAudioDelays(settings.audioDelays.coerced())
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
         for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }

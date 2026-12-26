@@ -84,7 +84,15 @@
     <string name="player_speed_locked">一起看时不能改变播放速度</string>
     <string name="player_audio_sync">音画同步</string>
     <string name="player_audio_sync_hint">声音比画面慢按左键，比画面快按右键</string>
-    <string name="player_audio_sync_hint_reset">对所有视频生效，按确认键恢复</string>
+    <string name="player_audio_sync_hint_reset">只对“%1$s”生效，按确认键恢复</string>
+    <string name="player_sound_output_speaker">内置扬声器</string>
+    <string name="player_sound_output_hdmi">HDMI 输出</string>
+    <string name="player_sound_output_arc">HDMI ARC 音响</string>
+    <string name="player_sound_output_bluetooth">蓝牙设备</string>
+    <string name="player_sound_output_usb">USB 音频设备</string>
+    <string name="player_sound_output_wired">有线输出</string>
+    <string name="player_sound_output_digital">数字音频输出</string>
+    <string name="player_sound_output_other">当前输出设备</string>
     <string name="player_volume_boost">音量增强</string>
     <string name="player_volume_boost_hint">声音偏小时按右键提高</string>
     <string name="player_volume_boost_hint_reset">这部作品以后都用它，按确认键恢复</string>

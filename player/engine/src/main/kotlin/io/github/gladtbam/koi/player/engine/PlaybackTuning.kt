@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
@@ -27,5 +28,5 @@ data class PlaybackAdjustments(
     val nightMode: Boolean,
     val dialogueBoost: DialogueBoost,
     val subtitleLook: SubtitleLook,
-    val audioDelayMillis: Long,
+    val audioDelays: AudioDelays,
 )

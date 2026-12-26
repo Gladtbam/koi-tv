@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
 import io.github.gladtbam.koi.core.model.VersionSupport
@@ -42,6 +43,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
 
 /** 按设备档位创建播放器。ASS 字幕交给 libass 渲染，叠在视频上，不经过视频画面的处理流程。 */
@@ -64,6 +66,10 @@ class KoiPlayerFactory(
 
     private val toneMapping = ToneMappingSupport()
     private val displayHdr = DisplayHdr(context)
+    private val soundOutputs = SoundOutputs()
+
+    /** 声音正从哪个设备出来，音画同步按它取值。还没出过声音时是 [SoundOutput.UNKNOWN]。 */
+    val soundOutput: StateFlow<SoundOutput> get() = soundOutputs.current
 
     /** 第一次遇到 HDR 视频时要创建一次解码器来问它能不能转成 SDR，几十到上百毫秒。 */
     override fun hdrOutput(version: MediaVersion, mode: HdrVideoMode, serverAllowed: Boolean): HdrOutput {
@@ -245,7 +251,7 @@ class KoiPlayerFactory(
         val speedControl = PlaybackSpeedControl(trackSelector)
         val audioEffects = AudioEffects(tuning.pcmChannels.maxChannels)
         val dolbyDigitalOutput = DolbyDigitalOutput(enabled = tuning.dolbyDigital)
-        val audioDelay = AudioDelay()
+        val audioDelay = AudioDelay(soundOutput)
         val hdrConverter = HdrConverter(toneMapping, enabled = convertHdr)
         val frameAdvancer = FrameAdvancer()
 
@@ -259,6 +265,7 @@ class KoiPlayerFactory(
             effects = audioEffects,
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
+            soundOutputs = soundOutputs,
             hdrConverter = hdrConverter,
             frameAdvancer = frameAdvancer,
             preferSoftwareVideo = softwareVideo,

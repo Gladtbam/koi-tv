@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PosterSize
@@ -100,6 +101,7 @@ class SettingsTransferTest {
                 defaultQuality = StreamQuality.entries.last(),
                 remoteKeyBindings = mapOf(183 to "STOP"),
                 audioDelayMillis = 150,
+                audioDelayByOutput = mapOf("BLUETOOTH:Flip 5" to 200L),
                 slowSoftwareDecoding = setOf("vc1-1080"),
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
@@ -156,6 +158,7 @@ class SettingsTransferTest {
             playback.update {
                 it.copy(
                     audioDelayMillis = -50,
+                    audioDelayByOutput = mapOf("ARC" to 100L),
                     slowSoftwareDecoding = setOf("hevc-2160"),
                     subtitleResolution = SubtitleResolution.P720,
                     bufferSize = BufferSize.LARGE,
@@ -170,7 +173,7 @@ class SettingsTransferTest {
         assertTrue(settings.autoFrameRate)
         assertEquals(StreamQuality.AUTO, settings.defaultQuality)
         assertEquals(mapOf(183 to "STOP"), settings.remoteKeyBindings)
-        assertEquals(-50L, settings.audioDelayMillis)
+        assertEquals(AudioDelays(mapOf("ARC" to 100L), otherwise = -50L), settings.audioDelays)
         assertEquals(setOf("hevc-2160"), settings.slowSoftwareDecoding)
         assertEquals(SubtitleResolution.P720, settings.subtitleResolution)
         assertEquals(BufferSize.LARGE, settings.bufferSize)
@@ -206,12 +209,17 @@ class SettingsTransferTest {
     fun `认不出的值用默认，超出范围的收回来`() = runTest {
         val tv = Tv("tv")
         val text = """{"app": "koi", "format": 1, "device": "Mi Box S", "future": {}, "theme": "matcha",
-            "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "autoPlayNext": false,
+            "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "audioDelayByOutput": {"HDMI": -99999999, "USB": 50}, "autoPlayNext": false,
                 "subtitleLook": {"assSizePercent": 900, "brightnessPercent": 0}},
             "fontRules": {"styles": {"KAI": "霞鹜文楷", "FANCY": "x"}}}"""
         assertEquals(SettingsImport.Done(0), tv.transfer.import(text.encodeToByteArray()))
         assertEquals(
-            PlaybackSettings(autoPlayNext = false, audioDelayMillis = 1_000, subtitleLook = SubtitleLook(assSizePercent = 200, brightnessPercent = 20)),
+            PlaybackSettings(
+                autoPlayNext = false,
+                audioDelayMillis = 1_000,
+                audioDelayByOutput = mapOf("HDMI" to -1_000L, "USB" to 50L),
+                subtitleLook = SubtitleLook(assSizePercent = 200, brightnessPercent = 20),
+            ),
             tv.playback.settings.first(),
         )
         assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷")), tv.fonts.rules.first())

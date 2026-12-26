@@ -4,6 +4,7 @@ import androidx.media3.common.PlaybackException
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.fonts.CjkVariant
+import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioTrack
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.DialogueBoost
@@ -14,6 +15,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SkipPreferences
+import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -104,8 +106,10 @@ sealed interface PlayerUiState {
         val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
         /** 字幕的大小和亮度，对所有视频都生效。 */
         val subtitleLook: SubtitleLook = SubtitleLook(),
-        /** 声音相对画面的延迟，正数让声音晚出现，对所有视频都一样。 */
-        val audioDelayMillis: Long = 0,
+        /** 音画同步，按输出设备各记各的，对所有视频都一样。 */
+        val audioDelays: AudioDelays = AudioDelays(),
+        /** 声音正从哪个设备出来。 */
+        val soundOutput: SoundOutput = SoundOutput.UNKNOWN,
         /** 睡眠定时；没定时为 null。 */
         val sleepTimer: SleepTimer? = null,
         /** 睡眠定时快到了：还有几秒停止，按任意键取消；没在提示时为 null。 */
@@ -133,8 +137,11 @@ sealed interface PlayerUiState {
             nightMode = adjustments.nightMode,
             dialogueBoost = adjustments.dialogueBoost,
             subtitleLook = adjustments.subtitleLook,
-            audioDelayMillis = adjustments.audioDelayMillis,
+            audioDelays = adjustments.audioDelays,
         )
+
+        /** 正在用的设备的音画同步，正数让声音晚出现。 */
+        val audioDelayMillis: Long get() = audioDelays.of(soundOutput)
 
         /** 有别的画质可选，显示画质按钮。 */
         val canPickQuality: Boolean get() = qualityOptions.size > 1

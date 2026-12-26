@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -34,7 +35,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * [passthroughAllowed] 返回 false 的压缩音频不直通，改用 FFmpeg 解码：在设置里关掉了，或者在变速播放（见 [KoiPlayback.playbackSpeed]）。
  *
  * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、按设置混掉多出来的声道、音量增强）。
- * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面。
+ * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面；[soundOutputs] 从这里得知声音用的是哪个设备。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  * 视频渲染器套一层 [FrameAdvancingRenderer]，暂停时能一帧一帧地走，字幕渲染器跟着它走到的那一帧。
@@ -48,7 +49,8 @@ internal class KoiRenderersFactory(
     private val passthroughAllowed: (mimeType: String?) -> Boolean = { true },
     private val effects: AudioEffects,
     private val dolbyDigital: DolbyDigitalOutput,
-    private val audioDelay: AudioDelay = AudioDelay(),
+    private val audioDelay: AudioDelay,
+    private val soundOutputs: SoundOutputs,
     private val hdrConverter: HdrConverter,
     /** 暂停时一帧一帧地走。 */
     private val frameAdvancer: FrameAdvancer,
@@ -106,6 +108,7 @@ internal class KoiRenderersFactory(
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
             .setAudioProcessors(effects.pcm.processors.toTypedArray())
+            .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
             .build(),
         audioDelay,
     )

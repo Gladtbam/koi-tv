@@ -84,7 +84,15 @@
     <string name="player_speed_locked">Speed can\'t be changed while watching together</string>
     <string name="player_audio_sync">Audio sync</string>
     <string name="player_audio_sync_hint">Left if sound lags, right if it leads</string>
-    <string name="player_audio_sync_hint_reset">Applies to all videos. OK to reset</string>
+    <string name="player_audio_sync_hint_reset">Only for %1$s. OK to reset</string>
+    <string name="player_sound_output_speaker">the built-in speakers</string>
+    <string name="player_sound_output_hdmi">the HDMI output</string>
+    <string name="player_sound_output_arc">HDMI ARC audio</string>
+    <string name="player_sound_output_bluetooth">Bluetooth audio</string>
+    <string name="player_sound_output_usb">USB audio</string>
+    <string name="player_sound_output_wired">the wired output</string>
+    <string name="player_sound_output_digital">the digital output</string>
+    <string name="player_sound_output_other">this output</string>
     <string name="player_volume_boost">Volume boost</string>
     <string name="player_volume_boost_hint">Right to raise when the sound is too quiet</string>
     <string name="player_volume_boost_hint_reset">Applies to this title. OK to reset</string>

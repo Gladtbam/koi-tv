@@ -56,6 +56,7 @@ class SettingScopeTest {
         dolbyDigitalOutput = true,
         pcmChannels = PcmChannels.STEREO,
         audioDelayMillis = 150,
+        audioDelayByOutput = mapOf("ARC" to -50L),
         languages = LanguagePreference(audio = "ja"),
         skipPreferences = SkipPreferences(intro = SkipMode.AUTO),
         seekSeconds = SeekSeconds(back = 5),

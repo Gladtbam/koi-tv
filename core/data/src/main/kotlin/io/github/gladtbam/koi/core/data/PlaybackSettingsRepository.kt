@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
@@ -79,11 +80,10 @@ data class PlaybackSettings(
     val dolbyDigitalOutput: Boolean = false,
     /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
     val pcmChannels: PcmChannels = PcmChannels.AUTO,
-    /**
-     * 声音相对画面的延迟，正数让声音晚出现。蓝牙音箱、回音壁、电视各有各的延迟，跟着设备走，
-     * 所以不按片子记，对所有视频都用同一个值。
-     */
+    /** 从前不分输出设备时调的音画同步，没单独调过的设备还用它，见 [audioDelays]。现在只读不写。 */
     val audioDelayMillis: Long = 0,
+    /** 按输出设备记的音画同步，见 [audioDelays]。 */
+    val audioDelayByOutput: Map<String, Long> = emptyMap(),
     /** 首选的音轨和字幕语言，单独为某部剧选过的优先。 */
     val languages: LanguagePreference = LanguagePreference(),
     /** 片头、片尾、预告怎么跳过。 */
@@ -93,6 +93,11 @@ data class PlaybackSettings(
     /** 从上次的位置接着播，或者暂停很久后继续时，往回退几秒；0 表示不退。 */
     val resumeRewindSeconds: Int = 0,
 ) {
+    /** 音画同步。跟着输出设备走，不按片子记，对所有视频都一样。 */
+    val audioDelays: AudioDelays get() = AudioDelays(audioDelayByOutput, audioDelayMillis)
+
+    fun withAudioDelays(delays: AudioDelays) = copy(audioDelayByOutput = delays.byOutput, audioDelayMillis = delays.otherwise)
+
     /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
     fun withRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) =
         copy(remoteKeyBindings = RemoteKeyBindings.withAction(remoteKeyBindings, keys, action))
@@ -103,11 +108,6 @@ data class PlaybackSettings(
 
     /** 遥控器按键全部恢复默认。 */
     fun withDefaultRemoteKeys() = copy(remoteKeyBindings = emptyMap(), remoteLongPressBindings = emptyMap())
-
-    companion object {
-        /** 音画同步最多前后各调这么多，再大就不是设备的延迟了。 */
-        const val MAX_AUDIO_DELAY_MILLIS = 1_000L
-    }
 }
 
 /**

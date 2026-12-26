@@ -18,5 +18,5 @@ internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
     nightMode = nightMode,
     dialogueBoost = dialogueBoost,
     subtitleLook = subtitleLook,
-    audioDelayMillis = audioDelayMillis,
+    audioDelays = audioDelays,
 )
