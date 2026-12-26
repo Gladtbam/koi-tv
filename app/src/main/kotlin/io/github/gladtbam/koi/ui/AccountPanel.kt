@@ -21,7 +21,8 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
     if (account != null) {
         EnterPinDialog(
             userName = account.userName,
-            onPin = { pin -> viewModel.unlock(account.key, pin) },
+            // 进首页之前可能要等一会儿服务器，先关掉，免得像是 PIN 没输对
+            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it) onDismiss() } },
             onDismiss = { unlocking = null },
         )
         return
@@ -38,7 +39,10 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
             when {
                 option.isActive -> onDismiss()
                 option.locked -> unlocking = option
-                else -> viewModel.switchTo(option.key)
+                else -> {
+                    onDismiss()
+                    viewModel.switchTo(option.key)
+                }
             }
         },
         onDismiss = onDismiss,
