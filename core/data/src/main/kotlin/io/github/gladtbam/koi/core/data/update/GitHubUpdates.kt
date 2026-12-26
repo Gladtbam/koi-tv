@@ -6,7 +6,8 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.DownloadCheck
-import io.github.gladtbam.koi.core.data.downloadVerified
+import io.github.gladtbam.koi.core.data.DownloadMirror
+import io.github.gladtbam.koi.core.data.MirroredRequests
 import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import java.io.File
 import java.io.IOException
@@ -40,6 +41,7 @@ class GitHubUpdates internal constructor(
     private val scope: CoroutineScope,
     private val io: CoroutineContext,
     private val http: UpdateHttp,
+    private val requests: MirroredRequests,
     private val dir: File,
     private val allocatableBytes: (File) -> Long,
     private val verify: (File) -> UpdateError?,
@@ -56,12 +58,14 @@ class GitHubUpdates internal constructor(
         @ApplicationContext context: Context,
         target: UpdateTarget,
         @ApplicationScope scope: CoroutineScope,
+        mirror: DownloadMirror,
     ) : this(
         target,
         SharedUpdatePrefs(context),
         scope,
         Dispatchers.IO,
         GitHubHttp,
+        MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
         File(context.cacheDir, "updates"),
         ImportedFonts.allocatableBytes(context),
         { ApkVerifier.verify(context, it) },
@@ -249,19 +253,28 @@ class GitHubUpdates internal constructor(
         val api = checkNotNull(target.apiBase)
         val checkedAt = now()
         return if (test) {
-            val body = http.getText("$api/releases/tags/$TEST_RELEASE_TAG")
+            val release = release("$api/releases/tags/$TEST_RELEASE_TAG")
                 // CI 换安装包时会先删掉旧的，这一小会儿查不到，不算没有新版本
                 ?: return UpdateStatus.Failed(UpdateError.TEST_UNAVAILABLE)
-            val release = GitHubJson.decodeFromString(GitHubRelease.serializer(), body)
             val candidate = testCandidate(release, target)
             if (candidate is Candidate.Found && !isAhead(api, target.ref, checkNotNull(candidate.commit))) {
                 return UpdateStatus.UpToDate(checkedAt)
             }
             resolve(candidate, release, UpdateChannel.TEST, checkedAt)
         } else {
-            val body = http.getText("$api/releases/latest") ?: return UpdateStatus.UpToDate(checkedAt)
-            val release = GitHubJson.decodeFromString(GitHubRelease.serializer(), body)
+            val release = release("$api/releases/latest") ?: return UpdateStatus.UpToDate(checkedAt)
             resolve(releaseCandidate(release, target), release, UpdateChannel.RELEASE, checkedAt)
+        }
+    }
+
+    /** 读一个发布；GitHub 说没有时为 null。 */
+    private fun release(url: String): GitHubRelease? = requests.run(url) { address, viaMirror ->
+        val body = http.getText(address)
+        when {
+            // 很多镜像只管下载文件，不转发接口：它说没有不等于 GitHub 没有
+            body == null && viaMirror -> throw IOException("镜像不支持检查更新")
+            body == null -> null
+            else -> GitHubJson.decodeFromString(GitHubRelease.serializer(), body).let { if (viaMirror) it.withGitHubUrls() else it }
         }
     }
 
@@ -270,7 +283,7 @@ class GitHubUpdates internal constructor(
      * 无从比较，当作新版本。
      */
     private fun isAhead(api: String, base: String, head: String): Boolean {
-        val body = http.getText("$api/compare/$base...$head") ?: return true
+        val body = requests.run("$api/compare/$base...$head") { address, _ -> http.getText(address) } ?: return true
         return GitHubJson.decodeFromString(GitHubComparison.serializer(), body).status == "ahead"
     }
 
@@ -280,7 +293,8 @@ class GitHubUpdates internal constructor(
             is Candidate.Error -> UpdateStatus.Failed(candidate.error)
             is Candidate.Found -> {
                 val checksums = if (candidate.asset.digest == null) {
-                    release.assets.firstOrNull { it.name == CHECKSUMS_FILE }?.let { http.getText(it.url) }
+                    release.assets.firstOrNull { it.name == CHECKSUMS_FILE }
+                        ?.let { requests.run(it.url) { address, _ -> http.getText(address) } }
                 } else {
                     null
                 }
@@ -310,10 +324,8 @@ class GitHubUpdates internal constructor(
         val file = apkFile
         var handedToSystem = false
         try {
-            val check = http.open(apk.url).use { input ->
-                downloadVerified(input, temp, apk.sizeBytes, apk.sha256) { received ->
-                    _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
-                }
+            val check = requests.download(apk.url, http::open, temp, apk.sizeBytes, apk.sha256) { received ->
+                _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
             }
             when (check) {
                 DownloadCheck.OK -> Unit

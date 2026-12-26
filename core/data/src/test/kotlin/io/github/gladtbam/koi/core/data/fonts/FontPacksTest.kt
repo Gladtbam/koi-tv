@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data.fonts
 
+import io.github.gladtbam.koi.core.data.MirroredRequests
 import io.github.gladtbam.koi.core.fonts.FontPack
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -32,11 +33,13 @@ class FontPacksTest {
         open: (String) -> InputStream = { ByteArrayInputStream(content) },
         free: Long = Long.MAX_VALUE,
         sha: String = sha256,
+        mirror: String? = null,
     ) = FontPacks(
         dir = dir,
         scope = scope,
         io = EmptyCoroutineContext,
         open = open,
+        requests = MirroredRequests({ mirror }, { _, _ -> }),
         allocatableBytes = { free },
         log = { _, _ -> },
         file = { PackFile(it.fileName, "https://example.invalid/${it.fileName}", content.size.toLong(), sha) },
@@ -142,5 +145,23 @@ class FontPacksTest {
         packs.clear()
         assertEquals(FontPackState.Missing, state(packs))
         assertEquals(0, dir.list()!!.size)
+    }
+
+    @Test
+    fun `连不上时经过镜像下载`() = runTest {
+        val requested = mutableListOf<String>()
+        val packs = packs(
+            this,
+            open = {
+                requested += it
+                if (it.startsWith("https://example.invalid/")) throw IOException("连不上")
+                ByteArrayInputStream(content)
+            },
+            mirror = "https://gh.example.com",
+        )
+        packs.download(FontPack.SERIF)
+        assertEquals(FontPackState.Installed, state(packs))
+        val direct = "https://example.invalid/${FontPack.SERIF.fileName}"
+        assertEquals(listOf(direct, "https://gh.example.com/$direct"), requested)
     }
 }

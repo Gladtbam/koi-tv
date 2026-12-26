@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data.update
 
 import android.content.pm.PackageInstaller
+import io.github.gladtbam.koi.core.data.MirroredRequests
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -75,6 +76,7 @@ class GitHubUpdatesTest {
         commit: String? = null,
         apiBase: String? = api,
         free: Long = Long.MAX_VALUE,
+        mirror: String? = null,
         install: (File) -> Int = {
             installed += it.copyTo(File(folder.root, "installed-${installed.size}.apk"))
             installed.size
@@ -85,6 +87,7 @@ class GitHubUpdatesTest {
         scope = scope,
         io = EmptyCoroutineContext,
         http = http,
+        requests = MirroredRequests({ mirror }, { _, _ -> }),
         dir = dir,
         allocatableBytes = { free },
         verify = { verifyResult },
@@ -372,4 +375,45 @@ class GitHubUpdatesTest {
         assertEquals(0L, prefs.lastCheckAt)
     }
 
+    @Test
+    fun `连不上 GitHub 时检查和下载都经过镜像`() = runTest {
+        val mirror = "https://gh.example.com"
+        val name = "koi-0.9.0-arm64-v8a.apk"
+        // 有的镜像把下载地址也改写成经过它的
+        val json = releaseJson("v0.9.0", name).replace("https://dl.example.invalid/", "$mirror/https://github.com/o/r/releases/download/v0.9.0/")
+        val file = "https://github.com/o/r/releases/download/v0.9.0/$name"
+        val http = FakeHttp(texts = mutableMapOf("$mirror/$api/releases/latest" to json), failing = mutableSetOf("$api/releases/latest", file))
+        val updates = updates(this, http, mirror = mirror)
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(file, available(updates).apk.url)
+        updates.startDownload(available(updates))
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertEquals(listOf("$api/releases/latest", "$mirror/$api/releases/latest", file, "$mirror/$file"), http.requested)
+    }
+
+    @Test
+    fun `镜像不转发接口时算连不上，不当成已是最新`() = runTest {
+        val prefs = FakePrefs()
+        val http = FakeHttp(failing = mutableSetOf("$api/releases/latest"))
+        val updates = updates(this, http, prefs, mirror = "https://gh.example.com")
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), updates.status.value)
+        assertEquals(0L, prefs.lastCheckAt)
+    }
+
+    @Test
+    fun `镜像给的下载地址不是 GitHub 的时不用`() = runTest {
+        val mirror = "https://gh.example.com"
+        val http = FakeHttp(
+            texts = mutableMapOf("$mirror/$api/releases/latest" to releaseJson("v0.9.0", "koi-0.9.0-arm64-v8a.apk")),
+            failing = mutableSetOf("$api/releases/latest"),
+        )
+        val updates = updates(this, http, mirror = mirror)
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NO_APK), updates.status.value)
+    }
 }

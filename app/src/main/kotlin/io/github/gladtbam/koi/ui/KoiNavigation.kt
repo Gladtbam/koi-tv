@@ -67,10 +67,12 @@ import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.storage.StorageScreen
 import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
+import io.github.gladtbam.koi.feature.settings.update.MirrorScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
+import io.github.gladtbam.koi.navigation.DownloadMirrorKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
@@ -342,6 +344,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<HomeLayoutKey> { HomeLayoutScreen() }
     entry<ServerAddressesKey> { ServerAddressesScreen() }
     entry<ServerWakeKey> { ServerWakeScreen() }
+    entry<DownloadMirrorKey> { MirrorScreen() }
     entry<CustomHeadersKey> { CustomHeadersScreen() }
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }

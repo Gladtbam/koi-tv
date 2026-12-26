@@ -5,7 +5,8 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.DownloadCheck
-import io.github.gladtbam.koi.core.data.downloadVerified
+import io.github.gladtbam.koi.core.data.DownloadMirror
+import io.github.gladtbam.koi.core.data.MirroredRequests
 import io.github.gladtbam.koi.core.data.httpConnection
 import io.github.gladtbam.koi.core.data.openDownload
 import io.github.gladtbam.koi.core.fonts.FontDirs
@@ -70,17 +71,19 @@ class FontPacks internal constructor(
     private val scope: CoroutineScope,
     private val io: CoroutineContext,
     private val open: (url: String) -> InputStream,
+    private val requests: MirroredRequests,
     private val allocatableBytes: (File) -> Long,
     private val log: (String, Throwable?) -> Unit,
     private val file: (FontPack) -> PackFile = PackFile::of,
 ) {
 
     @Inject
-    constructor(@ApplicationContext context: Context, @ApplicationScope scope: CoroutineScope) : this(
+    constructor(@ApplicationContext context: Context, @ApplicationScope scope: CoroutineScope, mirror: DownloadMirror) : this(
         FontDirs.packs(context),
         scope,
         Dispatchers.IO,
         { url -> httpConnection(url).openDownload() },
+        MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
         ImportedFonts.allocatableBytes(context),
         { message, error -> Log.w(TAG, message, error) },
     )
@@ -132,10 +135,8 @@ class FontPacks internal constructor(
         if (allocatableBytes(staging) < spec.sizeBytes + RESERVE_BYTES) return FontPackState.Failed(FontPackError.NO_SPACE)
         val temp = File(staging, "pack-${spec.fileName}.part")
         try {
-            val check = open(spec.url).use { input ->
-                downloadVerified(input, temp, spec.sizeBytes, spec.sha256) { received ->
-                    set(pack, FontPackState.Downloading(received, spec.sizeBytes))
-                }
+            val check = requests.download(spec.url, open, temp, spec.sizeBytes, spec.sha256) { received ->
+                set(pack, FontPackState.Downloading(received, spec.sizeBytes))
             }
             when (check) {
                 DownloadCheck.OK -> Unit

@@ -72,6 +72,16 @@ internal fun testApkVersion(name: String, suffix: String): String? {
     return name.removePrefix("koi-ci-").removeSuffix(suffix).takeIf { parseVersion(it) != null }
 }
 
+/** 有的镜像把返回内容里的下载地址也改成经过它的，还原成 GitHub 的；还原后不是 GitHub 的文件不要。 */
+internal fun GitHubRelease.withGitHubUrls(): GitHubRelease = copy(
+    assets = assets.mapNotNull { asset ->
+        val start = asset.url.lastIndexOf(GITHUB_FILES)
+        if (start < 0) null else asset.copy(url = asset.url.substring(start))
+    },
+)
+
+private const val GITHUB_FILES = "https://github.com/"
+
 /** 安装包的 SHA-256：先用 GitHub 给的摘要，没有时从 [checksums]（SHA256SUMS 的内容）里找。 */
 internal fun sha256Of(asset: GitHubAsset, checksums: String?): String? {
     asset.digest?.let { digest ->
