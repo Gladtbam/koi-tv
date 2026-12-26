@@ -8,6 +8,8 @@ import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.ServerWaker
 import io.github.gladtbam.koi.core.data.boot.NetworkAfterBoot
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +46,7 @@ class MainViewModel @Inject constructor(
     private val waker: ServerWaker,
     private val settingsSync: SettingsSync,
     private val networkAfterBoot: NetworkAfterBoot,
+    val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _connecting = MutableStateFlow(false)
@@ -86,10 +89,14 @@ class MainViewModel @Inject constructor(
         }
         try {
             networkAfterBoot.await()
+            localNetwork.settleFor(account)
             var waited = false
-            val wake = launch { waited = waker.awaitServer(account) }
-            wakeJob = wake
-            wake.join()
+            // 没有允许连接局域网时唤醒发不出去，等也没用
+            if (localNetwork.state.value == LocalNetworkState.ALLOWED) {
+                val wake = launch { waited = waker.awaitServer(account) }
+                wakeJob = wake
+                wake.join()
+            }
             // 等的时候可能刚选过一次、都连不上，醒来后要重新选
             addresses.prepare(account, recheck = waited)
         } finally {

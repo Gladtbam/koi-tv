@@ -60,11 +60,12 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 
 ### 改动容易漏的地方
 
-下面几处用测试或编译来提醒，失败时照提示补上，不要绕过去：
+下面几处大多用测试或编译来提醒，失败时照提示补上，不要绕过去：
 
 - **加一项播放设置**（`PlaybackSettings`）：在 `SettingScope` 里定好它跟着人还是跟着设备，几台电视同步设置、导入设置文件都看它；再在 `SettingScopeTest` 里给它一个和默认不同的值。
 - **加一项播放引擎要用的设置**：加到 `PlaybackTuning`（开始播放时读一次）或 `PlaybackAdjustments`（播放中能改）。这两个类不给默认值，普通播放页和投屏都从 `EngineSettings` 拿，不会只有一边生效。
 - **加一个遥控器操作**（`RemoteAction`）：`CastKeys` 里每个操作都要写明投屏有没有，不写 `else`。
+- **加一项要连局域网的功能**：连接之前先问 `LocalNetworkAccess`，给手机用的网页走 `LanPageController`。Android 17 起没有用户允许时，连接要等到超时才失败。这一条没有测试提醒。
 - **播放页的大文件**：`PlayerViewModel`、`PlayerScreen` 和 `PlayerControls` 的行数有上限（`FileSizeTest`），只往下调。新功能单独成类并写测试。
 
 ## 计划和问题

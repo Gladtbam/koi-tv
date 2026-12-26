@@ -83,6 +83,13 @@
     <string name="ui_lan_starting">正在準備…</string>
     <string name="ui_lan_failed">無法開啟區域網路頁面：連接埠無法使用。請離開此頁面後重試。</string>
     <string name="ui_lan_no_network">未連上區域網路。連上 Wi-Fi 或有線網路後，位址會顯示在此處。</string>
+    <string name="ui_lan_not_allowed">Koi 未獲准連線區域網路，其他裝置無法連到電視。重新開啟此頁面可以再次選擇，登入後也可以在「設定 → 帳號」中允許。</string>
+    <string name="ui_local_network_title">允許 Koi 連線區域網路</string>
+    <string name="ui_local_network_detail">家裡的 Jellyfin 或 Emby 伺服器在區域網路中。從 Android 17 起，需要你允許，Koi 才能連線。用手機傳字幕和字型、用手機登入和接收投放也需要它。\n\n接下來系統詢問的「鄰近裝置」，指的就是區域網路中的裝置。\n\n不允許時，只能使用網際網路上的伺服器。</string>
+    <string name="ui_local_network_blocked">系統不再彈出詢問。請在系統設定中開啟 Koi 的權限，允許「鄰近裝置」，然後按返回鍵回來。</string>
+    <string name="ui_local_network_continue">繼續</string>
+    <string name="ui_local_network_later">以後再說</string>
+    <string name="ui_local_network_open_settings">前往系統設定</string>
     <string name="ui_lan_open">用手機掃描 QR Code，或在同一區域網路的裝置上用瀏覽器開啟：</string>
 
     <!-- 遥控器的键和播放时的操作 -->

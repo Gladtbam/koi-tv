@@ -84,6 +84,13 @@
     <string name="ui_lan_starting">Getting ready…</string>
     <string name="ui_lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>
     <string name="ui_lan_no_network">Not connected to a local network. Once you\'re on Wi-Fi or Ethernet, the address shows up here.</string>
+    <string name="ui_lan_not_allowed">Koi isn\'t allowed to use your local network, so other devices can\'t reach the TV. Open this page again to allow it, or allow it in Settings → Accounts once you\'re signed in.</string>
+    <string name="ui_local_network_title">Allow Koi to use your local network</string>
+    <string name="ui_local_network_detail">Your Jellyfin or Emby server at home is on your local network. Since Android 17, Koi can only connect to it if you allow it. Sending subtitles and fonts from a phone, signing in with a phone and casting need it too.\n\nAndroid will ask about \"nearby devices\", which means the devices on your local network.\n\nWithout it, only servers on the internet work.</string>
+    <string name="ui_local_network_blocked">Android no longer shows the question. In system settings, open Koi\'s permissions and allow \"Nearby devices\", then press Back to return.</string>
+    <string name="ui_local_network_continue">Continue</string>
+    <string name="ui_local_network_later">Not now</string>
+    <string name="ui_local_network_open_settings">Open system settings</string>
     <string name="ui_lan_open">Scan the code with a phone, or open this in a browser on the same network:</string>
 
     <!-- 遥控器的键和播放时的操作 -->

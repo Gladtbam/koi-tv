@@ -493,6 +493,9 @@
     <string name="transfer_not_settings">The file isn\'t a Koi settings file, or it is damaged.</string>
     <string name="transfer_too_new">The settings file comes from a newer version of Koi. Update Koi first.</string>
     <string name="transfer_failed">Couldn\'t save the settings. Check the storage space on the TV and try again.</string>
+    <string name="settings_local_network">Local network access</string>
+    <string name="settings_local_network_detail">Not allowed. Needed to connect to a server at home, to use your phone with the TV and to receive casts. Press OK to allow it.</string>
+    <string name="settings_local_network_allowed">Allowed</string>
     <string name="settings_server_addresses_detail">LAN and internet addresses for \"%1$s\", chosen automatically when Koi opens</string>
     <string name="server_addresses_title">Server addresses</string>
     <string name="server_addresses_intro">When Koi opens, it tries the addresses of \"%1$s\" from top to bottom and uses the first one that connects. Put the LAN address at the top.</string>

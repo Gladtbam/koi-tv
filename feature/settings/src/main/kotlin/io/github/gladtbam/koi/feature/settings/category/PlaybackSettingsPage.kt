@@ -182,7 +182,7 @@ internal fun PlaybackSettingsPage(
                 title = stringResource(R.string.settings_cast_receiver),
                 detail = stringResource(R.string.settings_cast_receiver_detail),
                 checked = uiState.playback.castReceiver,
-                onChange = { enabled -> viewModel.updatePlayback { it.copy(castReceiver = enabled) } },
+                onChange = viewModel::setCastReceiver,
                 modifier = Modifier.settingRow(focusMemory, "castReceiver"),
             )
         }

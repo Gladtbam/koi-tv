@@ -9,15 +9,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import javax.inject.Inject
 import kotlinx.coroutines.flow.collectLatest
@@ -31,6 +36,9 @@ class PlayerActivity : ComponentActivity() {
 
     @Inject
     lateinit var deviceTier: DeviceTier
+
+    @Inject
+    lateinit var localNetwork: LocalNetworkAccess
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
 
@@ -76,6 +84,17 @@ class PlayerActivity : ComponentActivity() {
                         viewModel.finishPlayback()
                         finish()
                     },
+                )
+                // 用手机传字幕、看截图要用局域网
+                val localNetworkState by localNetwork.state.collectAsStateWithLifecycle()
+                LocalNetworkPrompt(
+                    asking = localNetworkState == LocalNetworkState.ASKING,
+                    permission = LocalNetworkAccess.PERMISSION,
+                    systemAsked = { localNetwork.systemAsked },
+                    onSystemAsked = { localNetwork.systemAsked = true },
+                    onAnswer = localNetwork::answer,
+                    onResume = localNetwork::refresh,
+                    mayLeave = false,
                 )
             }
         }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.DownloadMirror
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.normalizeMirrorAddress
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -17,7 +18,7 @@ enum class MirrorResult { INVALID, TESTING, WORKS, UNREACHABLE, REMOVED }
 
 /** 设置里的“下载镜像”。 */
 @HiltViewModel
-class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror) : ViewModel() {
+class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror, private val localNetwork: LocalNetworkAccess) : ViewModel() {
     val address: StateFlow<String?> = mirror.address
 
     private val _result = MutableStateFlow<MirrorResult?>(null)
@@ -35,6 +36,8 @@ class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror) : 
         mirror.set(address)
         _result.value = MirrorResult.TESTING
         testing = viewModelScope.launch {
+            // 镜像可以搭在家里
+            localNetwork.request(address)
             _result.value = if (mirror.works(address)) MirrorResult.WORKS else MirrorResult.UNREACHABLE
         }
     }

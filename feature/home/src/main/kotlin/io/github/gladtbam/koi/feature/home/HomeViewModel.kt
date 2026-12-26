@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -117,6 +118,7 @@ class HomeViewModel @Inject constructor(
     private val homeLayouts: HomeLayoutRepository,
     private val suggestions: HomeSuggestions,
     private val rewatches: Rewatches,
+    private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -147,6 +149,14 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refresh() = refresh(quiet = false)
+
+    /** 连不上时用户按了重试：服务器在局域网里、又没有允许连接局域网时，再问一次。 */
+    fun retry() {
+        viewModelScope.launch {
+            sessionRepository.activeSession.first()?.let { localNetwork.request(it.server.baseUrl) }
+            refresh()
+        }
+    }
 
     /**
      * [quiet] 为 true 时是后台刷新：页面照原样留着，读取失败也不变，不显示加载中和错误。

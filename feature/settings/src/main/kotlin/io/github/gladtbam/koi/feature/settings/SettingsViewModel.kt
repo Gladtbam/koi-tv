@@ -12,6 +12,8 @@ import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.data.UiScaleSetting
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -84,6 +87,7 @@ class SettingsViewModel @Inject constructor(
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
     private val uiScaleSetting: UiScaleSetting,
+    private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
@@ -167,6 +171,21 @@ class SettingsViewModel @Inject constructor(
     /** 改播放设置里的一项或几项。 */
     fun updatePlayback(transform: (PlaybackSettings) -> PlaybackSettings) {
         viewModelScope.launch { playbackSettings.update(transform) }
+    }
+
+    /** 用户没有允许 Koi 连接局域网。 */
+    val localNetworkBlocked: StateFlow<Boolean> = localNetwork.state
+        .map { it != LocalNetworkState.ALLOWED }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun allowLocalNetwork() {
+        viewModelScope.launch { localNetwork.request() }
+    }
+
+    /** 接收投屏要用局域网，没有允许时打开开关就问。 */
+    fun setCastReceiver(enabled: Boolean) {
+        updatePlayback { it.copy(castReceiver = enabled) }
+        if (enabled) allowLocalNetwork()
     }
 
     fun setErrorReports(enabled: Boolean) {

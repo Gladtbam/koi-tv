@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 起连接局域网要用户允许，见 core:data 的 LocalNetworkAccess -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- 只面向电视；不要求触摸屏 -->
     <uses-feature

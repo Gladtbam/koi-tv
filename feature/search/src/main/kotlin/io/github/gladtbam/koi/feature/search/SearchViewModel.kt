@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.SearchHistoryRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.search.PhoneQuery
 import io.github.gladtbam.koi.core.data.search.SearchInputServer
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -99,6 +100,7 @@ class SearchViewModel @Inject constructor(
     private val otherAccounts: OtherAccounts,
     private val phoneInput: SearchInputServer,
     playbackEvents: PlaybackEvents,
+    localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -109,7 +111,7 @@ class SearchViewModel @Inject constructor(
         .flatMapLatest { session -> session?.let { searchHistory.history(it.key) } ?: flowOf(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val phoneInputPage = LanPageController(phoneInput, viewModelScope)
+    private val phoneInputPage = LanPageController(phoneInput, localNetwork, viewModelScope, mayAsk = false)
 
     /** 在手机上输入用的局域网网页，只在搜索页显示时开着。 */
     val phonePage: StateFlow<LanPageState> = phoneInputPage.state

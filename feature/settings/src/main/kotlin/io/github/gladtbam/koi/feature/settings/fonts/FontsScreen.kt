@@ -166,6 +166,7 @@ private fun LazyListScope.uploadSection(upload: LanPageState, lastImport: FontIm
         LanAddress(
             urls = upload.addresses,
             failed = upload == LanPageState.Failed,
+            notAllowed = upload == LanPageState.NotAllowed,
             hint = stringResource(R.string.fonts_upload_formats),
             modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true),
         )

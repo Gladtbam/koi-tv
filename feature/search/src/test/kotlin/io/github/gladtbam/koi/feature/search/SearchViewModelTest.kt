@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SearchName
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
@@ -40,8 +41,16 @@ class SearchViewModelTest {
     private val others = FakeOtherAccounts()
 
     private fun viewModel() =
-        SearchViewModel(sessions, service, DirectIndexBuilder(), history, others, SearchInputServer(File("unused")), playbackEvents)
-            .also { showing(it.uiState) }
+        SearchViewModel(
+            sessions,
+            service,
+            DirectIndexBuilder(),
+            history,
+            others,
+            SearchInputServer(File("unused")),
+            playbackEvents,
+            FakeLocalNetworkAccess(),
+        ).also { showing(it.uiState) }
 
     private fun name(id: String, name: String, category: SearchCategory = SearchCategory.SERIES) =
         SearchName(id, name, category)

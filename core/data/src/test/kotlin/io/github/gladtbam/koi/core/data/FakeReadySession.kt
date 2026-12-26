@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
@@ -32,7 +33,8 @@ internal fun TestScope.readySession(
     activeSession: Flow<Session?>,
     gateState: Flow<AccountGateState> = activeSession.map { it?.let { s -> AccountGateState.Entered(s.key) } ?: AccountGateState.SignedOut },
     addresses: ServerAddresses = FakeAddresses(),
-) = ReadySession(activeSession, gateState, addresses) { currentTime }
+    settlingLocalNetwork: Flow<Boolean> = flowOf(false),
+) = ReadySession(activeSession, gateState, addresses, settlingLocalNetwork) { currentTime }
 
 /** 测试用的证书记录：[reject] 相当于连的时候没通过验证，[trusted] 是信任过的。 */
 internal class FakeCertificates : ServerCertificates {

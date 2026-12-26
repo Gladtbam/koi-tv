@@ -107,7 +107,7 @@ private const val SWITCH_ACCOUNT_TIMEOUT_MS = 10_000L
 private const val TRANSITION_MILLIS = 150
 
 @Composable
-internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
+internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promptsSuppressed: Boolean) {
     val backStack = rememberNavBackStack(root)
     val context = LocalContext.current
     val currentRoot by rememberUpdatedState(root)
@@ -300,7 +300,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
         onOpenPrivacyPolicy = { backStack.openOnce(LegalDocumentKey(LegalDocument.PRIVACY)) },
         onOpenTerms = { backStack.openOnce(LegalDocumentKey(LegalDocument.TERMS)) },
         // 选好账号之前（包括从选账号页去添加账号时）也不显示，两边会抢焦点
-        suppressed = backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
+        suppressed = promptsSuppressed || backStack.lastOrNull() is LegalDocumentKey || backStack.firstOrNull() is AccountChooserKey,
     )
     CertificatePrompt(
         suppressed = backStack.firstOrNull() is AccountChooserKey,

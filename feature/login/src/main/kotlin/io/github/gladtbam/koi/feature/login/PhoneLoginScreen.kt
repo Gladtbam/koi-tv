@@ -74,6 +74,7 @@ internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, m
             LanAddress(
                 urls = page.addresses,
                 failed = page == LanPageState.Failed,
+                notAllowed = page == LanPageState.NotAllowed,
                 hint = stringResource(R.string.login_phone_hint),
                 modifier = Modifier.focusRequester(addressFocus),
             )

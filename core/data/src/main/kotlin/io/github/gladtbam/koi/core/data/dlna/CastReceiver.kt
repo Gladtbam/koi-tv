@@ -8,6 +8,8 @@ import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -41,15 +44,27 @@ class CastReceiver internal constructor(
     enabled: Flow<Boolean>,
     gateState: Flow<AccountGateState>,
     private val renderer: CastRenderer,
+    /** 系统允许连接局域网；不允许时手机找不到电视。 */
+    localNetworkAllowed: Flow<Boolean> = flowOf(true),
     /** 充当接收端，一直到取消。 */
     private val service: suspend () -> Unit,
 ) {
-    private constructor(context: Context, settings: PlaybackSettingsRepository, gate: AccountGate, renderer: CastRenderer) :
-        this(settings.settings.map { it.castReceiver }, gate.state, renderer, DlnaService(context, renderer)::run)
+    private constructor(settings: PlaybackSettingsRepository, gate: AccountGate, localNetwork: LocalNetworkAccess, context: Context, renderer: CastRenderer) :
+        this(
+            settings.settings.map { it.castReceiver },
+            gate.state,
+            renderer,
+            localNetwork.state.map { it == LocalNetworkState.ALLOWED },
+            DlnaService(context, renderer)::run,
+        )
 
     @Inject
-    constructor(@ApplicationContext context: Context, settings: PlaybackSettingsRepository, gate: AccountGate) :
-        this(context, settings, gate, CastRenderer(SystemClock::elapsedRealtime))
+    constructor(
+        @ApplicationContext context: Context,
+        settings: PlaybackSettingsRepository,
+        gate: AccountGate,
+        localNetwork: LocalNetworkAccess,
+    ) : this(settings, gate, localNetwork, context, CastRenderer(SystemClock::elapsedRealtime))
 
     private val foreground = MutableStateFlow(false)
     private val screen = MutableStateFlow<CastScreen?>(null)
@@ -61,7 +76,7 @@ class CastReceiver internal constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val wanted: Flow<Boolean> = combine(
-        enabled,
+        combine(enabled, localNetworkAllowed) { enabled, allowed -> enabled && allowed },
         gateState,
         // 切换页面时会短暂没有页面显示，不算离开
         foreground.transformLatest {

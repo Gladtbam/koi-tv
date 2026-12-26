@@ -12,6 +12,7 @@
     <string name="login_discovered_title">Servers on your network</string>
     <string name="login_discovering">Searching…</string>
     <string name="login_discovered_none">No servers found. The server may have discovery turned off. You can enter its address on the right.</string>
+    <string name="login_discover_blocked">Koi isn\'t allowed to use your local network, so it can\'t look for servers. Select \"Search again\" to allow it. Servers on the internet can be entered on the right.</string>
     <string name="login_discover_again">Search again</string>
     <string name="login_manual_title">Enter address</string>
     <string name="login_address_label">Server address</string>

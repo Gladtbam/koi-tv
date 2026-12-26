@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import android.graphics.Bitmap
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.screenshots.ScreenshotServer
 import io.github.gladtbam.koi.core.data.screenshots.Screenshots
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -19,17 +20,20 @@ class PlayerScreenshots internal constructor(
     private val screenshots: Screenshots,
     server: ScreenshotServer,
     private val tier: DeviceTier,
+    localNetwork: LocalNetworkAccess,
     private val notify: (PlayerNotice) -> Unit,
 ) {
     class Factory @Inject constructor(
         private val screenshots: Screenshots,
         private val server: ScreenshotServer,
         private val tier: DeviceTier,
+        private val localNetwork: LocalNetworkAccess,
     ) {
-        fun create(scope: CoroutineScope, notify: (PlayerNotice) -> Unit) = PlayerScreenshots(scope, screenshots, server, tier, notify)
+        fun create(scope: CoroutineScope, notify: (PlayerNotice) -> Unit) =
+            PlayerScreenshots(scope, screenshots, server, tier, localNetwork, notify)
     }
 
-    private val page = LanPageController(server, scope)
+    private val page = LanPageController(server, localNetwork, scope)
 
     /** 网页只在“在手机上查看截图”面板显示时开着。 */
     val pageState: StateFlow<LanPageState> = page.state

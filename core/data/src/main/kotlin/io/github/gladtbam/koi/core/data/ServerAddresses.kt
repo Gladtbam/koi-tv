@@ -2,6 +2,8 @@ package io.github.gladtbam.koi.core.data
 
 import android.os.SystemClock
 import android.util.Log
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
@@ -119,6 +121,7 @@ internal class DefaultServerAddresses(
     private val wakeOnLan: WakeOnLan,
     private val elapsedMillis: () -> Long,
     private val log: (String) -> Unit,
+    private val localNetwork: LocalNetworkAccess,
     private val headers: RequestHeaders = RequestHeaders(),
 ) : ServerAddresses {
 
@@ -130,7 +133,18 @@ internal class DefaultServerAddresses(
         certificates: ServerCertificates,
         wakeOnLan: WakeOnLan,
         headers: RequestHeaders,
-    ) : this(sessions, store, authenticator, certificates, wakeOnLan, SystemClock::elapsedRealtime, { Log.i(TAG, it) }, headers)
+        localNetwork: LocalNetworkAccess,
+    ) : this(
+        sessions,
+        store,
+        authenticator,
+        certificates,
+        wakeOnLan,
+        SystemClock::elapsedRealtime,
+        { Log.i(TAG, it) },
+        localNetwork,
+        headers,
+    )
 
     private val visible = MutableStateFlow(false)
 
@@ -142,6 +156,12 @@ internal class DefaultServerAddresses(
 
     /** 服务器 ID 对应上次一个都连不上的时间。 */
     private val failedAt = mutableMapOf<String, Long>()
+
+    /** 用户允许连接局域网没有。允许之前局域网地址都连不上，那时选的不算数，见 [select]。 */
+    private val localNetworkAllowed: Boolean get() = localNetwork.state.value == LocalNetworkState.ALLOWED
+
+    /** 上次选地址时 [localNetworkAllowed] 的值。 */
+    private var selectedWhenAllowed = localNetworkAllowed
 
     @Volatile
     private var leftAt: Long? = null
@@ -171,8 +191,14 @@ internal class DefaultServerAddresses(
 
     override fun start(scope: CoroutineScope) {
         scope.launch {
-            combine(sessions.activeSession.map { it?.key }.distinctUntilChanged(), visible) { key, visible -> key.takeIf { visible } }
-                .collectLatest { key ->
+            combine(
+                sessions.activeSession.map { it?.key }.distinctUntilChanged(),
+                visible,
+                // 允许以后重新来一遍：之前的唤醒没有发出去，局域网地址也没有试成
+                localNetwork.state.map { it == LocalNetworkState.ALLOWED }.distinctUntilChanged(),
+            ) { key, visible, allowed -> key.takeIf { visible } to allowed }
+                .distinctUntilChanged()
+                .collectLatest { (key) ->
                     if (key == null) return@collectLatest
                     wake(key)
                     followMovedAddress(key)
@@ -219,6 +245,7 @@ internal class DefaultServerAddresses(
 
     override suspend fun add(server: ServerInfo, address: String): AddAddressResult {
         certificates.forgetRejected(address)
+        localNetwork.request(address)
         return when (val result = headers.tryAddress(server.id, address) { authenticator.connect(address) }) {
             is ServerResult.Success -> when {
                 result.value.id != server.id || result.value.type != server.type -> AddAddressResult.OtherServer
@@ -254,7 +281,9 @@ internal class DefaultServerAddresses(
             _unusable.update { it - server.id }
             return true
         }
-        if (!force) {
+        val allowedSince = localNetworkAllowed && !selectedWhenAllowed
+        selectedWhenAllowed = localNetworkAllowed
+        if (!force && !allowedSince) {
             checked.value[server.id]?.let { if (elapsedMillis() - it.at < RECENT_MILLIS) return true }
             // 启动时后台和首页会一前一后来选，前一次刚等到超时，后一次不用再等一遍
             failedAt[server.id]?.let { if (elapsedMillis() - it < FAILED_RECENTLY_MILLIS) return false }

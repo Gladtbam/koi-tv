@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.testing.FakeAccountGate
 import io.github.gladtbam.koi.core.testing.FakeCertificates
+import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeLoginHeaders
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -38,7 +39,7 @@ class PhoneLoginViewModelTest {
     private val headers = FakeLoginHeaders()
     private val viewModel = viewModel("http://192.168.1.10:8096")
 
-    private fun viewModel(address: String) = PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers)
+    private fun viewModel(address: String) = PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers, FakeLocalNetworkAccess())
 
     private val form = PhoneLoginForm("192.168.1.10", "小明", "secret")
 

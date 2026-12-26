@@ -12,6 +12,7 @@
     <string name="login_discovered_title">區域網路中的伺服器</string>
     <string name="login_discovering">正在搜尋…</string>
     <string name="login_discovered_none">未找到伺服器。伺服器可能關閉了自動發現，請在右側手動輸入位址。</string>
+    <string name="login_discover_blocked">Koi 未獲准連線區域網路，無法尋找伺服器。選擇「重新搜尋」可以允許；網際網路上的伺服器可以在右側輸入位址。</string>
     <string name="login_discover_again">重新搜尋</string>
     <string name="login_manual_title">手動輸入</string>
     <string name="login_address_label">伺服器位址</string>

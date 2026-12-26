@@ -483,6 +483,9 @@
     <string name="transfer_not_settings">收到的文件不是 Koi 的设置文件，或已损坏。</string>
     <string name="transfer_too_new">收到的设置文件由更新版本的 Koi 导出，请先更新 Koi。</string>
     <string name="transfer_failed">设置保存失败，请检查电视的存储空间后重试。</string>
+    <string name="settings_local_network">局域网访问</string>
+    <string name="settings_local_network_detail">未允许。连接家里的服务器、用手机传文件和接收投屏需要它，按确认键允许</string>
+    <string name="settings_local_network_allowed">已允许</string>
     <string name="settings_server_addresses_detail">为“%1$s”设置局域网和外网地址，打开 Koi 时自动选用</string>
     <string name="server_addresses_title">服务器地址</string>
     <string name="server_addresses_intro">打开 Koi 时从上到下依次尝试“%1$s”的地址，使用第一个能连接的。局域网地址应放在最上面。</string>

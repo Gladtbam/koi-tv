@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
+import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -58,7 +59,7 @@ class HomeViewModelTest {
 
     private fun viewModel() = HomeViewModel(
         sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
-        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), rewatches,
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), rewatches, FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }
 
     private fun HomeViewModel.rows(): List<HomeRow> =

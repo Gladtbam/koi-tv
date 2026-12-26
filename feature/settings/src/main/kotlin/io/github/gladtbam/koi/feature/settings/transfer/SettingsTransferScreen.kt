@@ -67,6 +67,7 @@ internal fun SettingsTransferContent(
             LanAddress(
                 urls = page.addresses,
                 failed = page == LanPageState.Failed,
+                notAllowed = page == LanPageState.NotAllowed,
                 hint = stringResource(R.string.transfer_hint),
                 modifier = Modifier.restorableFocus(focusMemory, key = "address", isDefault = true),
             )

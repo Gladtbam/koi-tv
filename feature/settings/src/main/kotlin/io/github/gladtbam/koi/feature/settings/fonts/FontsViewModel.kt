@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import io.github.gladtbam.koi.core.data.fonts.LocalFont
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontPack
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
@@ -99,9 +100,10 @@ class FontsViewModel @Inject constructor(
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val fontPacks: FontPacks,
     private val fontRules: FontRulesRepository,
+    localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
-    private val lanPage = LanPageController(uploadServer, viewModelScope)
+    private val lanPage = LanPageController(uploadServer, localNetwork, viewModelScope)
     private val lastImport = MutableStateFlow<FontImportReport?>(null)
     private val activeSession = sessionRepository.activeSession.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val systemHasSerif = MutableStateFlow(false)

@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.LanUrls
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
@@ -100,6 +101,7 @@ internal fun LanPageAddress(page: LanPageState, failed: String) {
         when {
             page == LanPageState.Starting -> Text(stringResource(R.string.player_subtitle_page_starting), style = style)
             page == LanPageState.Failed -> Text(failed, style = style)
+            page == LanPageState.NotAllowed -> Text(stringResource(UiR.string.ui_lan_not_allowed), style = style)
             urls.isEmpty() -> Text(stringResource(R.string.player_subtitle_page_no_network), style = style)
             else -> {
                 Text(stringResource(R.string.player_subtitle_page_open), style = style)

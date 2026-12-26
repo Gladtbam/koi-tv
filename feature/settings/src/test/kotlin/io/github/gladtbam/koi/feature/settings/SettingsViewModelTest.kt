@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.NoTelemetry
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.testing.FakeAccountGate
+import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
@@ -26,9 +27,36 @@ class SettingsViewModelTest {
 
     private val playbackSettings = FakePlaybackSettingsRepository()
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
+    private var localNetwork = FakeLocalNetworkAccess()
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
-        SettingsViewModel(repository, gate, playbackSettings, { repository.remove(it.key) }, NoTelemetry, updates, FakePosterSize(), FakeUiScale())
+        SettingsViewModel(
+            repository,
+            gate,
+            playbackSettings,
+            { repository.remove(it.key) },
+            NoTelemetry,
+            updates,
+            FakePosterSize(),
+            FakeUiScale(),
+            localNetwork,
+        )
+
+    @Test
+    fun `打开接收投屏时问能不能用局域网，允许后设置里不再列出`() {
+        localNetwork = FakeLocalNetworkAccess(allowed = false)
+        val viewModel = viewModel(FakeSessionRepository(listOf(xiaoming), active = xiaoming))
+        assertTrue(viewModel.localNetworkBlocked.value)
+
+        viewModel.setCastReceiver(false)
+        assertEquals(0, localNetwork.requests.size)
+        viewModel.setCastReceiver(true)
+        assertTrue(playbackSettings.current.castReceiver)
+        assertEquals(1, localNetwork.requests.size)
+
+        localNetwork.answer(allowed = true)
+        assertFalse(viewModel.localNetworkBlocked.value)
+    }
 
     @Test
     fun `自动切换刷新率默认打开，关掉后保存下来`() {

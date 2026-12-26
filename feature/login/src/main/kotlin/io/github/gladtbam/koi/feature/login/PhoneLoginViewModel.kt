@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.login.PhoneLoginForm
 import io.github.gladtbam.koi.core.data.login.PhoneLoginResult
 import io.github.gladtbam.koi.core.data.login.PhoneLoginServer
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
@@ -50,6 +51,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
     private val certificates: ServerCertificates,
     private val gate: AccountGate,
     private val headers: LoginHeaders,
+    localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -62,7 +64,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
     @Volatile
     private var headersAddress = if (headers.isFor(address)) address else ""
 
-    private val lanPage = LanPageController(server, viewModelScope)
+    private val lanPage = LanPageController(server, localNetwork, viewModelScope)
     val page: StateFlow<LanPageState> = lanPage.state
 
     private val _uiState = MutableStateFlow(PhoneLoginUiState())

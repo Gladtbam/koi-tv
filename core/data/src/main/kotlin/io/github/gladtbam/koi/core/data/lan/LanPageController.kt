@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.data.lan
 
 import android.util.Log
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,12 +24,24 @@ sealed interface LanPageState {
     /** 端口打不开。 */
     data object Failed : LanPageState
 
+    /** 用户没有允许 Koi 连接局域网，手机打不开这里的地址。 */
+    data object NotAllowed : LanPageState
+
     /** 要显示的地址，还没启动好时为 null。 */
     val addresses: List<String>? get() = (this as? Ready)?.urls
 }
 
-/** 电视上的页面显示时开着 [server]（[start]），离开时关掉（[stop]），不在后台一直开着端口。 */
-class LanPageController(private val server: LanServer, private val scope: CoroutineScope) {
+/**
+ * 电视上的页面显示时开着 [server]（[start]），离开时关掉（[stop]），不在后台一直开着端口。
+ *
+ * 没有允许连接局域网时先问用户。[mayAsk] 为 false 时不问：网页只是页面上附带的，用户不是为它来的。
+ */
+class LanPageController(
+    private val server: LanServer,
+    private val localNetwork: LocalNetworkAccess,
+    private val scope: CoroutineScope,
+    private val mayAsk: Boolean = true,
+) {
 
     private val _state = MutableStateFlow<LanPageState>(LanPageState.Starting)
     val state: StateFlow<LanPageState> = _state.asStateFlow()
@@ -43,6 +57,11 @@ class LanPageController(private val server: LanServer, private val scope: Corout
         wanted = true
         if (job?.isActive == true) return
         job = scope.launch(Dispatchers.IO) {
+            val allowed = if (mayAsk) localNetwork.request() else localNetwork.state.value == LocalNetworkState.ALLOWED
+            if (!allowed) {
+                _state.value = LanPageState.NotAllowed
+                return@launch
+            }
             try {
                 server.start()
             } catch (e: IOException) {

@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.transfer.SettingsImport
 import io.github.gladtbam.koi.core.data.transfer.SettingsTransferServer
 import io.github.gladtbam.koi.core.data.transfer.ThemeStore
@@ -26,9 +27,9 @@ import kotlinx.coroutines.flow.stateIn
 
 /** 导出和导入设置页：页面显示时在局域网里开着下载和上传的网页，离开时停止。 */
 @HiltViewModel
-class SettingsTransferViewModel @Inject constructor(server: SettingsTransferServer) : ViewModel() {
+class SettingsTransferViewModel @Inject constructor(server: SettingsTransferServer, localNetwork: LocalNetworkAccess) : ViewModel() {
 
-    private val lanPage = LanPageController(server, viewModelScope)
+    private val lanPage = LanPageController(server, localNetwork, viewModelScope)
 
     val page: StateFlow<LanPageState> = lanPage.state
 

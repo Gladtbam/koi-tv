@@ -37,6 +37,7 @@ import io.github.gladtbam.koi.core.data.closestIn
 import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
@@ -158,6 +159,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
     screenshots: PlayerScreenshots.Factory,
+    localNetwork: LocalNetworkAccess,
     syncPlay: SyncPlay,
     castReceiver: CastReceiver,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
@@ -218,7 +220,7 @@ class PlayerViewModel @AssistedInject constructor(
     private var playing: PlayingItem? = null
     private var source: PlaybackSource? = null
 
-    private val subtitlePage = LanPageController(subtitleUploads, viewModelScope)
+    private val subtitlePage = LanPageController(subtitleUploads, localNetwork, viewModelScope)
 
     /** 收字幕的局域网网页，只在“从手机添加字幕”面板显示时开着。 */
     val subtitlePageState: StateFlow<LanPageState> = subtitlePage.state

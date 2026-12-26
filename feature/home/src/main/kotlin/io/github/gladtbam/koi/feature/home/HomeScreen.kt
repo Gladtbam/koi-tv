@@ -84,7 +84,7 @@ fun HomeScreen(
         onItemClick = onItemClick,
         onItemMenu = onItemMenu,
         onOpenRow = onOpenRow,
-        onRetry = viewModel::refresh,
+        onRetry = viewModel::retry,
         onLogout = viewModel::logout,
         modifier = modifier,
     )

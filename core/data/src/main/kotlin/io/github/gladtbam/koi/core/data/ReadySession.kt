@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import android.os.SystemClock
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 
@@ -25,11 +27,23 @@ class ReadySession internal constructor(
     activeSession: Flow<Session?>,
     gateState: Flow<AccountGateState>,
     private val addresses: ServerAddresses,
+    /** 进入账号前正在问用户能不能连接局域网：现在连只会失败，答完再开始。 */
+    settlingLocalNetwork: Flow<Boolean> = flowOf(false),
     private val elapsedMillis: () -> Long,
 ) {
     @Inject
-    constructor(sessions: SessionRepository, gate: AccountGate, addresses: ServerAddresses) :
-        this(sessions.activeSession, gate.state, addresses, SystemClock::elapsedRealtime)
+    constructor(sessions: SessionRepository, gate: AccountGate, addresses: ServerAddresses, localNetwork: LocalNetworkAccess) :
+        this(
+            sessions.activeSession,
+            gate.state,
+            addresses,
+            localNetwork.settling,
+            SystemClock::elapsedRealtime,
+        )
+
+    /** 选好的账号；还不能连服务器时为 null。 */
+    private val enteredSession: Flow<Session?> =
+        combine(activeSession, settlingLocalNetwork) { session, settling -> session.takeUnless { settling } }
 
     /** [visit] 是第几次打开 Koi：启动算一次，离开 [AWAY_AFTER_MS] 以上再回来又算一次。 */
     private data class Foreground(val visible: Boolean, val visit: Int)
@@ -49,7 +63,7 @@ class ReadySession internal constructor(
     }
 
     /** 换账号、重新登录、换了服务器地址时变化。 */
-    val session: Flow<Session?> = combine(activeSession, gateState, addresses.checks) { session, state, _ -> ready(session, state) }
+    val session: Flow<Session?> = combine(enteredSession, gateState, addresses.checks) { session, state, _ -> ready(session, state) }
         .distinctUntilChangedBy { it?.connection }
 
     /**
@@ -58,7 +72,7 @@ class ReadySession internal constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val whileVisible: Flow<Session?> = combine(
-        activeSession,
+        enteredSession,
         gateState,
         addresses.checks,
         foreground

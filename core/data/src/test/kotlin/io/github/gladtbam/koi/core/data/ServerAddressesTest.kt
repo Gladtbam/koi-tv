@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import java.io.File
 import java.net.URI
 import kotlinx.coroutines.awaitCancellation
@@ -73,6 +74,7 @@ class ServerAddressesTest {
     private val certificates = FakeCertificates()
 
     private val headers = RequestHeaders()
+    private val localNetwork = FakeLocalNetworkAccess()
 
     private fun TestScope.repository() = DataStoreSessionRepository(
         DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
@@ -80,7 +82,7 @@ class ServerAddressesTest {
     )
 
     private fun TestScope.addresses(repository: DataStoreSessionRepository) =
-        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {}, headers)
+        DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {}, localNetwork, headers)
 
     private suspend fun DataStoreSessionRepository.current() = activeSession.first()?.server?.baseUrl
 
@@ -190,6 +192,24 @@ class ServerAddressesTest {
         delay(6_000)
         network.answers[WAN] = { AddressCheck.Found(WAN) }
         assertEquals(WAN, repository.activeSession.first { it?.server?.baseUrl != LAN }?.server?.baseUrl)
+    }
+
+    @Test
+    fun `允许连接局域网以后重新选，不用等上次选的过期`() = runTest {
+        val repository = repository().apply {
+            setActive(xiaoming)
+            updateAddresses("server-1") { listOf(LAN, WAN) }
+        }
+        localNetwork.answer(allowed = false)
+        network.answers[WAN] = { AddressCheck.Found(WAN) }
+        val addresses = addresses(repository)
+        addresses.start(backgroundScope)
+        addresses.setForeground(true)
+        assertEquals(WAN, repository.activeSession.first { it?.server?.baseUrl != LAN }?.server?.baseUrl)
+
+        network.answers[LAN] = { AddressCheck.Found(LAN) }
+        localNetwork.answer(allowed = true)
+        assertEquals(LAN, repository.activeSession.first { it?.server?.baseUrl != WAN }?.server?.baseUrl)
     }
 
     @Test

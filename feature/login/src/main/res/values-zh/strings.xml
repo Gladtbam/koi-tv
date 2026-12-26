@@ -12,6 +12,7 @@
     <string name="login_discovered_title">局域网中的服务器</string>
     <string name="login_discovering">正在搜索…</string>
     <string name="login_discovered_none">未找到服务器。服务器可能关闭了自动发现，请在右侧手动输入地址。</string>
+    <string name="login_discover_blocked">Koi 没有获准连接局域网，无法查找服务器。选择“重新搜索”可以允许；互联网上的服务器可以在右侧输入地址。</string>
     <string name="login_discover_again">重新搜索</string>
     <string name="login_manual_title">手动输入</string>
     <string name="login_address_label">服务器地址</string>

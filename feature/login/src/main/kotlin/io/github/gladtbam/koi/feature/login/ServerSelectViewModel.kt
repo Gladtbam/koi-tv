@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.LoginHeaders
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
@@ -24,6 +25,8 @@ import kotlinx.coroutines.launch
 data class ServerSelectUiState(
     val discovered: List<DiscoveredServer> = emptyList(),
     val searching: Boolean = false,
+    /** 用户没有允许 Koi 连接局域网，没有去找。 */
+    val localNetworkBlocked: Boolean = false,
     val connecting: Boolean = false,
     val error: ServerError? = null,
     /** 电视验证不了服务器的证书，正在问用户信不信任。 */
@@ -37,6 +40,7 @@ class ServerSelectViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
     private val headers: LoginHeaders,
+    private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ServerSelectUiState())
@@ -50,13 +54,20 @@ class ServerSelectViewModel @Inject constructor(
     val headerNames: StateFlow<List<String>> = headers.names
 
     init {
-        discover()
+        // 刚在提示里选过“以后再说”时不接着问
+        discover(askAgain = false)
     }
 
-    fun discover() {
+    fun discover() = discover(askAgain = true)
+
+    private fun discover(askAgain: Boolean) {
         if (discoveryJob?.isActive == true) return
-        _uiState.update { it.copy(discovered = emptyList(), searching = true) }
+        _uiState.update { it.copy(discovered = emptyList(), searching = true, localNetworkBlocked = false) }
         discoveryJob = viewModelScope.launch {
+            if (!localNetwork.request(again = askAgain)) {
+                _uiState.update { it.copy(searching = false, localNetworkBlocked = true) }
+                return@launch
+            }
             authenticator.discoverLocalServers()
                 // 自动发现失败不影响手动输入地址，直接当作没找到
                 .catch { }
@@ -104,6 +115,7 @@ class ServerSelectViewModel @Inject constructor(
         connectJob = viewModelScope.launch {
             _uiState.update { it.copy(connecting = true, error = null, untrusted = null) }
             certificates.forgetRejected(address)
+            localNetwork.request(address)
             when (val result = authenticator.connect(address)) {
                 is ServerResult.Success ->
                     _uiState.update { it.copy(connecting = false, connectedServer = result.value) }

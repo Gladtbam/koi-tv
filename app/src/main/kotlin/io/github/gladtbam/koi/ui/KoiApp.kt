@@ -25,6 +25,9 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.AuthState
 import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkState
+import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
 import io.github.gladtbam.koi.core.ui.LocalTrustedCertificates
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -35,6 +38,8 @@ import io.github.gladtbam.koi.navigation.ServerSelectKey
 @Composable
 fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
     val authState by viewModel.authState.collectAsStateWithLifecycle()
+    val localNetworkState by viewModel.localNetwork.state.collectAsStateWithLifecycle()
+    val askingLocalNetwork = localNetworkState == LocalNetworkState.ASKING
     val root: NavKey? = when (val state = authState) {
         AuthState.Loading -> null
         AuthState.LoggedOut -> ServerSelectKey
@@ -49,13 +54,22 @@ fun KoiApp(viewModel: MainViewModel = hiltViewModel()) {
         // 换账号也一样：首页的键带着账号，换账号就是换起点，旧账号的页面全部清掉
         var trustedCertificates by remember { mutableIntStateOf(0) }
         CompositionLocalProvider(LocalTrustedCertificates provides trustedCertificates) {
-            KoiNavigation(root = root, onCertificateTrusted = { trustedCertificates++ })
+            KoiNavigation(root = root, onCertificateTrusted = { trustedCertificates++ }, promptsSuppressed = askingLocalNetwork)
         }
     }
     val connecting by viewModel.connecting.collectAsStateWithLifecycle()
     if (connecting) ConnectingOverlay()
     val waking by viewModel.waking.collectAsStateWithLifecycle()
     if (waking) WakingDialog(onSkip = viewModel::skipWaking)
+    val localNetwork = viewModel.localNetwork
+    LocalNetworkPrompt(
+        asking = askingLocalNetwork,
+        permission = LocalNetworkAccess.PERMISSION,
+        systemAsked = { localNetwork.systemAsked },
+        onSystemAsked = { localNetwork.systemAsked = true },
+        onAnswer = localNetwork::answer,
+        onResume = localNetwork::refresh,
+    )
 }
 
 /** 服务器没有回应、正在唤醒它时显示，醒了自己关掉。 */

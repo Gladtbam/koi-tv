@@ -12,6 +12,8 @@ dependencies {
     api(projects.core.designsystem)
     api(projects.core.model)
 
+    // 系统的权限询问
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.coil.compose)
     // 文字字幕样式用到 Media3 的 SubtitleView（播放器和设置页的预览共用）

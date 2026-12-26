@@ -13,6 +13,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.data.certificates.PinnedCertificates
 import io.github.gladtbam.koi.core.data.certificates.PreferencesPinStore
+import io.github.gladtbam.koi.core.data.network.DefaultLocalNetworkAccess
+import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.sync.DefaultSettingsSync
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
@@ -60,6 +62,9 @@ internal object DataModule {
 
     @Provides
     internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses
+
+    @Provides
+    internal fun localNetworkAccess(access: DefaultLocalNetworkAccess): LocalNetworkAccess = access
 
     @Provides
     internal fun accountGate(gate: DefaultAccountGate): AccountGate = gate

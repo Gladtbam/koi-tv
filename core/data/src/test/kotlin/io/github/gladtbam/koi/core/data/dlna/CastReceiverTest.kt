@@ -22,7 +22,8 @@ class CastReceiverTest {
     private val gate = MutableStateFlow<AccountGateState>(AccountGateState.SignedOut)
     private val renderer = CastRenderer { 0 }
     private var running = false
-    private val receiver = CastReceiver(enabled, gate, renderer) {
+    private val localNetworkAllowed = MutableStateFlow(true)
+    private val receiver = CastReceiver(enabled, gate, renderer, localNetworkAllowed) {
         running = true
         try {
             awaitCancellation()
@@ -57,6 +58,16 @@ class CastReceiverTest {
         enabled.value = false
         runCurrent()
         assertFalse(running)
+    }
+
+    @Test
+    fun `允许连接局域网后才接收`() = runTest {
+        localNetworkAllowed.value = false
+        start()
+        assertFalse(running)
+        localNetworkAllowed.value = true
+        runCurrent()
+        assertTrue(running)
     }
 
     @Test

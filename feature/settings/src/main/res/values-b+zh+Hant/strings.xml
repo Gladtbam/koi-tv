@@ -483,6 +483,9 @@
     <string name="transfer_not_settings">收到的檔案不是 Koi 的設定檔案，或已損壞。</string>
     <string name="transfer_too_new">收到的設定檔案由更新版本的 Koi 匯出，請先更新 Koi。</string>
     <string name="transfer_failed">設定儲存失敗，請檢查電視的儲存空間後重試。</string>
+    <string name="settings_local_network">區域網路存取</string>
+    <string name="settings_local_network_detail">未允許。連線家裡的伺服器、用手機傳檔案和接收投放需要它，按確定鍵允許</string>
+    <string name="settings_local_network_allowed">已允許</string>
     <string name="settings_server_addresses_detail">為「%1$s」設定區域網路和外部網路位址，開啟 Koi 時自動選用</string>
     <string name="server_addresses_title">伺服器位址</string>
     <string name="server_addresses_intro">開啟 Koi 時從上到下依序嘗試「%1$s」的位址，使用第一個能連線的。區域網路位址應放在最上面。</string>

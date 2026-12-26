@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,6 +70,10 @@ internal fun AccountSettingsPage(
             onAskOnStartChange = viewModel::setAskAccountOnStart,
         )
     }
+    val localNetworkBlocked by viewModel.localNetworkBlocked.collectAsStateWithLifecycle()
+    // 允许以后这一行留到离开页面，焦点还在它上面
+    var localNetworkShown by rememberSaveable { mutableStateOf(false) }
+    if (localNetworkBlocked) localNetworkShown = true
     val quickConnectAvailable by quickConnect.available.collectAsStateWithLifecycle()
     val focusMemory = rememberFocusMemory()
     var unlocking by remember { mutableStateOf<AccountItem?>(null) }
@@ -117,6 +122,19 @@ internal fun AccountSettingsPage(
                     enabled = uiState.askAccountOnStart,
                     onChange = lockActions.onAskOnStartChange,
                     modifier = Modifier.restorableFocus(focusMemory, key = "askOnStart"),
+                )
+            }
+        }
+        // 只有 Android 17 及以上、又没有允许时才有
+        if (localNetworkShown) {
+            item {
+                LinkSettingRow(
+                    title = stringResource(R.string.settings_local_network),
+                    detail = stringResource(
+                        if (localNetworkBlocked) R.string.settings_local_network_detail else R.string.settings_local_network_allowed,
+                    ),
+                    onClick = viewModel::allowLocalNetwork,
+                    modifier = Modifier.settingRow(focusMemory, "localNetwork"),
                 )
             }
         }

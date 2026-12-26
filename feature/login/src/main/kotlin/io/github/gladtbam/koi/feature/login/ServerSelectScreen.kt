@@ -153,6 +153,7 @@ internal fun ServerSelectContent(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         uiState.searching -> HintText(stringResource(R.string.login_discovering))
+                        uiState.localNetworkBlocked -> HintText(stringResource(R.string.login_discover_blocked))
                         else -> HintText(stringResource(R.string.login_discovered_none))
                     }
                     if (!uiState.searching) {

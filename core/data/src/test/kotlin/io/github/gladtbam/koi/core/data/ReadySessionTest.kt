@@ -46,6 +46,17 @@ class ReadySessionTest {
     }
 
     @Test
+    fun `进入账号前问能不能连接局域网时没有，答完再发一次`() = runTest {
+        val asking = MutableStateFlow(false)
+        val seen = record(readySession(active, gate, addresses, asking).session)
+        asking.value = true
+        runCurrent()
+        asking.value = false
+        runCurrent()
+        assertEquals(listOf(lan, null, lan), seen)
+    }
+
+    @Test
     fun `核对过服务器地址之后才有，换了地址再发一次`() = runTest {
         addresses.unchecked.value = setOf(lan)
         val seen = record(readySession(active, gate, addresses).session)
