@@ -4,6 +4,8 @@
     <string name="app_waking_server">正在唤醒服务器…</string>
     <string name="app_waking_server_detail">服务器响应后会自动连接，最多需要 90 秒。</string>
     <string name="app_waking_skip">不再等待</string>
+    <string name="nav_switch_account">切换账号</string>
+    <string name="account_needs_pin">需要 PIN</string>
     <string name="nav_search">搜索</string>
     <string name="nav_home">首页</string>
     <string name="nav_history">观看历史</string>

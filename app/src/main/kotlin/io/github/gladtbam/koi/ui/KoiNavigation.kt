@@ -127,6 +127,10 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
     // 换了起点（换账号、回到选账号）时收起
     var syncPlayPanelOpen by remember(root) { mutableStateOf(false) }
     val inGroup = syncPlayState as? SyncPlayState.InGroup
+    // 换账号：入口也在导航里，只有一个账号时没有
+    val accountSwitchViewModel: AccountSwitchViewModel = hiltViewModel()
+    val accounts by accountSwitchViewModel.accounts.collectAsStateWithLifecycle()
+    var accountPanelOpen by remember(root) { mutableStateOf(false) }
     // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
@@ -160,6 +164,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
             },
             onOpen = navigationViewModel::reloadIfFailed,
             content = content,
+            account = accounts.firstOrNull { it.isActive },
+            onSwitchAccount = { accountPanelOpen = true },
             syncPlayLabel = syncPlayLabel,
             inSyncPlayGroup = inGroup != null,
             onOpenSyncPlay = { syncPlayPanelOpen = true },
@@ -282,6 +288,9 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit) {
         onDismiss = { cardMenu = null },
     )
 
+    if (accountPanelOpen && accounts.isNotEmpty()) {
+        AccountPanel(viewModel = accountSwitchViewModel, onDismiss = { accountPanelOpen = false })
+    }
     if (syncPlayPanelOpen && syncPlayLabel != null) {
         SyncPlayPanel(viewModel = syncPlayViewModel, onDismiss = { syncPlayPanelOpen = false })
     }

@@ -41,6 +41,10 @@ import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.ui.AccountAvatar
+import io.github.gladtbam.koi.core.ui.notSpoken
+import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenList
 
 /** 左侧导航能去的地方。 */
 sealed interface TopLevel {
@@ -58,7 +62,7 @@ sealed interface TopLevel {
 }
 
 /**
- * 带左侧导航的页面：搜索、首页、观看历史、媒体库和设置。
+ * 带左侧导航的页面：账号、搜索、首页、观看历史、媒体库和设置。
  *
  * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
  * 焦点移进来时先落在当前页面那一项上；在当前页面那一项上按确认键，焦点回到页面上原来的控件。
@@ -70,6 +74,9 @@ fun KoiDrawerScaffold(
     onSelect: (TopLevel) -> Unit,
     onOpen: () -> Unit,
     content: @Composable () -> Unit,
+    /** 正在用的账号，按下可以换一个；没有别的账号可换时为 null，不显示。 */
+    account: SwitchableAccount? = null,
+    onSwitchAccount: () -> Unit = {},
     /** 一起看那一项的文字；账号不能用一起看时为 null，不显示这一项。 */
     syncPlayLabel: String? = null,
     /** 在一起看的组里时为 true，图标用填充的。 */
@@ -102,6 +109,7 @@ fun KoiDrawerScaffold(
                     fun Modifier.selectedFocus(isSelected: Boolean) =
                         if (isSelected) focusRequester(selectedItem) else this
 
+                    if (account != null) AccountItem(account = account, onClick = onSwitchAccount)
                     DrawerItem(
                         icon = KoiIcons.Search,
                         label = stringResource(R.string.nav_search),
@@ -164,6 +172,19 @@ fun KoiDrawerScaffold(
                     .focusGroup(),
             ) { content() }
         }
+    }
+}
+
+/** 最上面的账号：收起时只有头像，展开后是名字。读屏时说明按下是换账号。 */
+@Composable
+private fun NavigationDrawerScope.AccountItem(account: SwitchableAccount, onClick: () -> Unit) {
+    NavigationDrawerItem(
+        selected = false,
+        onClick = onClick,
+        modifier = Modifier.spokenAs(spokenList(account.userName, stringResource(R.string.nav_switch_account))),
+        leadingContent = { AccountAvatar(userName = account.userName, image = account.avatar, size = 24.dp) },
+    ) {
+        Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.notSpoken())
     }
 }
 
