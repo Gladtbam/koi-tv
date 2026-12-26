@@ -101,7 +101,11 @@ internal class MirroredRequests(
 ) {
     private val blockedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** 对 [url] 执行 [request]，它抛 [IOException] 时换一条路再试一次。 */
+    /**
+     * 对 [url] 执行 [request]，它抛 [IOException] 时换一条路再试一次。
+     * 有的镜像出错时照样返回 200 和一个网页：经过镜像拿到的内容不对时 [request] 也要抛 [IOException]，
+     * 不然会当成镜像可用，以后一直先走它。
+     */
     inline fun <T> run(url: String, request: (url: String, viaMirror: Boolean) -> T): T {
         val mirrored = mirror()?.let { "$it/$url" } ?: return request(url, false)
         val host = URI(url).host
@@ -116,7 +120,10 @@ internal class MirroredRequests(
         return result
     }
 
-    /** 用 [open] 打开 [url] 下载，核对见 [downloadVerified]。填了镜像时，直接连但很慢也算连不上。 */
+    /**
+     * 用 [open] 打开 [url] 下载，核对见 [downloadVerified]。填了镜像时，直接连但很慢也算连不上；
+     * 镜像也不行时再直接下，慢也下完。
+     */
     suspend fun download(
         url: String,
         open: (url: String) -> InputStream,
@@ -124,17 +131,42 @@ internal class MirroredRequests(
         expectedBytes: Long,
         sha256: String,
         onProgress: (receivedBytes: Long) -> Unit,
-    ): DownloadCheck = run(url) { address, viaMirror ->
-        onProgress(0)
-        open(address).use { input ->
-            val guarded = if (viaMirror || mirror() == null) input else SlowStartGuard(input, elapsedMillis)
-            downloadVerified(guarded, target, expectedBytes, sha256, onProgress = onProgress)
+    ): DownloadCheck {
+        var mirrorFailed = mirror() == null
+        var tooSlow = false
+
+        suspend fun fetch(address: String, guarded: Boolean): DownloadCheck {
+            onProgress(0)
+            return open(address).use { input ->
+                val source = if (guarded) SlowStartGuard(input, elapsedMillis) { tooSlow = true } else input
+                downloadVerified(source, target, expectedBytes, sha256, onProgress = onProgress)
+            }
+        }
+
+        return try {
+            run(url) { address, viaMirror ->
+                if (!viaMirror) return@run fetch(address, guarded = !mirrorFailed)
+                try {
+                    fetch(address, guarded = false).also { if (it == DownloadCheck.MISMATCH) throw IOException("镜像给的文件不对") }
+                } catch (e: IOException) {
+                    mirrorFailed = true
+                    throw e
+                }
+            }
+        } catch (e: IOException) {
+            if (!tooSlow) throw e
+            log("镜像也不行，直接下载", e)
+            fetch(url, guarded = false)
         }
     }
 }
 
 /** 开头 [WINDOW_MS] 里收到的太少时抛 [IOException]，好早点换镜像。只看开头：快下完了再从头来不划算。 */
-private class SlowStartGuard(input: InputStream, private val elapsedMillis: () -> Long) : FilterInputStream(input) {
+private class SlowStartGuard(
+    input: InputStream,
+    private val elapsedMillis: () -> Long,
+    private val onTooSlow: () -> Unit,
+) : FilterInputStream(input) {
     private val startedAt = elapsedMillis()
     private var received = 0L
     private var passed = false
@@ -149,7 +181,10 @@ private class SlowStartGuard(input: InputStream, private val elapsedMillis: () -
         val elapsed = elapsedMillis() - startedAt
         if (elapsed < WINDOW_MS) return
         passed = true
-        if (received * 1000 / elapsed < MIN_BYTES_PER_SECOND) throw IOException("太慢：${elapsed / 1000} 秒只收到 $received 字节")
+        if (received * 1000 / elapsed < MIN_BYTES_PER_SECOND) {
+            onTooSlow()
+            throw IOException("太慢：${elapsed / 1000} 秒只收到 $received 字节")
+        }
     }
 
     private companion object {

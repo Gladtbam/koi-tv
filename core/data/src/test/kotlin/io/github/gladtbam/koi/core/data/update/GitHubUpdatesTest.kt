@@ -90,7 +90,7 @@ class GitHubUpdatesTest {
         requests = MirroredRequests({ mirror }, { _, _ -> }),
         dir = dir,
         allocatableBytes = { free },
-        verify = { verifyResult },
+        verify = { _, _ -> verifyResult },
         install = install,
         abandonSessions = {},
         now = { clock },
@@ -402,6 +402,33 @@ class GitHubUpdatesTest {
         advanceUntilIdle()
         assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), updates.status.value)
         assertEquals(0L, prefs.lastCheckAt)
+    }
+
+    @Test
+    fun `镜像说没有这次比较，或者返回网页时算连不上，不当成有新版本`() = runTest {
+        val mirror = "https://gh.example.com"
+        val own = "fedcba9876543210fedcba9876543210fedcba98"
+        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit"
+        val http = FakeHttp(
+            texts = mutableMapOf("$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit)),
+            failing = mutableSetOf(compareUrl),
+        )
+        val updates = updates(this, http, commit = own.take(7), mirror = mirror)
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), updates.status.value)
+
+        http.texts["$mirror/$compareUrl"] = "<html></html>"
+        updates.check()
+        advanceUntilIdle()
+        assertEquals(UpdateStatus.Failed(UpdateError.NETWORK), updates.status.value)
+
+        // 连得上 GitHub 以后照常比较，没有被镜像挡住
+        http.failing.clear()
+        http.texts[compareUrl] = """{"status":"behind"}"""
+        updates.check()
+        advanceUntilIdle()
+        assertTrue(updates.status.value is UpdateStatus.UpToDate)
     }
 
     @Test

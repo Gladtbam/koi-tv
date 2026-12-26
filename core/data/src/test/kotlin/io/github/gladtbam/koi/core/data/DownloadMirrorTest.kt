@@ -108,6 +108,34 @@ class DownloadMirrorTest {
     }
 
     @Test
+    fun `直接下载慢、镜像也不行时，再直接下完`() = runTest {
+        val mirrored = "https://gh.example.com/$url"
+        val open = { address: String -> if (address == url) slowly(500) else throw IOException("镜像停了") }
+        assertEquals(DownloadCheck.OK, download(File(folder.root, "a.apk"), open))
+        assertEquals(listOf(url, mirrored, url), requested)
+    }
+
+    @Test
+    fun `镜像给的是网页时算它不行，直接连得上以后不再先走它`() = runTest {
+        val page = "<html>".toByteArray()
+        var offline = true
+        val open = { address: String ->
+            when {
+                address != url -> ByteArrayInputStream(page)
+                offline -> throw IOException("连不上")
+                else -> ByteArrayInputStream(content)
+            }
+        }
+        val target = File(folder.root, "a.apk")
+        assertTrue(runCatching { download(target, open) }.exceptionOrNull() is IOException)
+
+        offline = false
+        requested.clear()
+        assertEquals(DownloadCheck.OK, download(target, open))
+        assertEquals(listOf(url), requested)
+    }
+
+    @Test
     fun `没填镜像，或者已经走了镜像时，慢也下完`() = runTest {
         mirror = null
         assertEquals(DownloadCheck.OK, download(File(folder.root, "a.apk")) { slowly(500) })

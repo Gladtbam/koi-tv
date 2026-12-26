@@ -68,6 +68,9 @@ jobs:
       KOI_TELEMETRY_DSN: ${{ vars.KOI_TELEMETRY_DSN }}
     steps:
       - uses: actions/checkout@v7
+      # 写入安装包，应用内更新时用来认出更旧的安装包
+      - name: 读取提交时间
+        run: echo "KOI_COMMIT_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

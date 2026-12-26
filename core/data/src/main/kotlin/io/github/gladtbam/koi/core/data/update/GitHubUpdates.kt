@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * main 后替换），按提交的先后比较。CI 构建默认收测试版，其他安装包默认收正式版，设置里可以改。
  *
  * 自动检查默认开，打开 Koi 时距上次检查满 24 小时才检查。自动检查找到的新版本放进 [prompt]，进首页后
- * 提示一次；用户跳过的版本不再提示。下载的安装包核对过 SHA-256、包名、版本和签名才交给系统安装。
+ * 提示一次；用户跳过的版本不再提示。下载的安装包核对过 SHA-256、包名、版本、标准版或无遥测版和签名才交给系统安装。
  */
 @Singleton
 class GitHubUpdates internal constructor(
@@ -44,7 +44,8 @@ class GitHubUpdates internal constructor(
     private val requests: MirroredRequests,
     private val dir: File,
     private val allocatableBytes: (File) -> Long,
-    private val verify: (File) -> UpdateError?,
+    /** 核对下载的安装包，它应该是 [AvailableUpdate] 说的那一个。 */
+    private val verify: (File, AvailableUpdate) -> UpdateError?,
     /** 交给系统安装，返回安装会话的编号。 */
     private val install: (File) -> Int,
     /** 作废之前交给系统、已经不会再有结果的安装会话。 */
@@ -68,7 +69,7 @@ class GitHubUpdates internal constructor(
         MirroredRequests({ mirror.address.value }, { message, error -> Log.w(TAG, message, error) }),
         File(context.cacheDir, "updates"),
         ImportedFonts.allocatableBytes(context),
-        { ApkVerifier.verify(context, it) },
+        { file, update -> ApkVerifier.verify(context, file, update.versionName) },
         { ApkInstaller.install(context, it) },
         { ApkInstaller.abandonSessions(context, keepRecent = true) },
         System::currentTimeMillis,
@@ -268,23 +269,33 @@ class GitHubUpdates internal constructor(
     }
 
     /** 读一个发布；GitHub 说没有时为 null。 */
-    private fun release(url: String): GitHubRelease? = requests.run(url) { address, viaMirror ->
-        val body = http.getText(address)
-        when {
-            // 很多镜像只管下载文件，不转发接口：它说没有不等于 GitHub 没有
-            body == null && viaMirror -> throw IOException("镜像不支持检查更新")
-            body == null -> null
-            else -> GitHubJson.decodeFromString(GitHubRelease.serializer(), body).let { if (viaMirror) it.withGitHubUrls() else it }
-        }
+    private fun release(url: String): GitHubRelease? = read(url) { body, viaMirror ->
+        GitHubJson.decodeFromString(GitHubRelease.serializer(), body).let { if (viaMirror) it.withGitHubUrls() else it }
     }
+
+    /**
+     * 读 [url] 的内容，用 [parse] 认出来；GitHub 说没有，或者 [parse] 认不出返回 null 时为 null。
+     * 很多镜像只管下载文件，不转发接口：它说没有不等于 GitHub 没有，给的认不出时也算连不上，换一条路。
+     */
+    private inline fun <T : Any> read(url: String, parse: (body: String, viaMirror: Boolean) -> T?): T? =
+        requests.run(url) { address, viaMirror ->
+            val body = http.getText(address)
+            if (!viaMirror) return@run body?.let { parse(it, false) }
+            if (body == null) throw IOException("镜像不支持检查更新")
+            try {
+                parse(body, true)
+            } catch (e: IllegalArgumentException) {
+                throw IOException("镜像返回的内容认不出", e)
+            } ?: throw IOException("镜像返回的内容认不出")
+        }
 
     /**
      * 问 GitHub [head] 是否在 [base] 之后。GitHub 不认识 [base] 时（比如正式版的版本标签已删除）
      * 无从比较，当作新版本。
      */
     private fun isAhead(api: String, base: String, head: String): Boolean {
-        val body = requests.run("$api/compare/$base...$head") { address, _ -> http.getText(address) } ?: return true
-        return GitHubJson.decodeFromString(GitHubComparison.serializer(), body).status == "ahead"
+        val comparison = read("$api/compare/$base...$head") { body, _ -> GitHubJson.decodeFromString(GitHubComparison.serializer(), body) }
+        return comparison == null || comparison.status == "ahead"
     }
 
     private fun resolve(candidate: Candidate, release: GitHubRelease, channel: UpdateChannel, checkedAt: Long): UpdateStatus =
@@ -292,13 +303,10 @@ class GitHubUpdates internal constructor(
             Candidate.None -> UpdateStatus.UpToDate(checkedAt)
             is Candidate.Error -> UpdateStatus.Failed(candidate.error)
             is Candidate.Found -> {
-                val checksums = if (candidate.asset.digest == null) {
-                    release.assets.firstOrNull { it.name == CHECKSUMS_FILE }
-                        ?.let { requests.run(it.url) { address, _ -> http.getText(address) } }
-                } else {
-                    null
-                }
-                val sha256 = sha256Of(candidate.asset, checksums)
+                val asset = candidate.asset
+                val sha256 = sha256Of(asset, checksums = null)
+                    ?: release.assets.firstOrNull { it.name == CHECKSUMS_FILE }
+                        ?.let { file -> read(file.url) { body, _ -> sha256Of(asset, body) } }
                 if (sha256 == null) {
                     UpdateStatus.Failed(UpdateError.NO_CHECKSUM)
                 } else {
@@ -337,7 +345,7 @@ class GitHubUpdates internal constructor(
             }
             if (!temp.renameTo(file)) return UpdateDownload.Failed(UpdateError.NO_SPACE)
             _download.value = UpdateDownload.Verifying
-            verify(file)?.let { return UpdateDownload.Failed(it) }
+            verify(file, update)?.let { return UpdateDownload.Failed(it) }
             currentCoroutineContext().ensureActive()
             return handToSystem(file).also { handedToSystem = it == UpdateDownload.Installing }
         } finally {

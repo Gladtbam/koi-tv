@@ -40,6 +40,12 @@
         <meta-data
             android:name="io.github.gladtbam.koi.BUILD_COMMIT"
             android:value="${koiBuildCommit}" />
+        <meta-data
+            android:name="io.github.gladtbam.koi.COMMIT_TIME"
+            android:value="${koiCommitTime}" />
+        <meta-data
+            android:name="io.github.gladtbam.koi.EDITION"
+            android:value="${koiEdition}" />
 
         <!-- 系统屏保：电视的设置 → 设备偏好设置 → 屏保里可以选 Koi -->
         <service

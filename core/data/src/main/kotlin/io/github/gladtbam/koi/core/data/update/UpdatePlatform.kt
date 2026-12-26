@@ -115,12 +115,36 @@ internal object GitHubHttp : UpdateHttp {
     }
 }
 
+/** 安装包里写着的版本。[edition] 和 [commitTime] 是构建时写进清单的，v0.22 和更早的没有。 */
+internal data class ApkStamp(
+    val versionCode: Long,
+    val versionName: String?,
+    /** 标准版还是无遥测版。 */
+    val edition: String?,
+    /** 构建所用提交的时间，秒。 */
+    val commitTime: Long?,
+)
+
 /**
- * 核对下载的安装包：包名相同、版本不比现在装的旧、签名证书是现在装的这一份（或者它轮换后的证书）。
+ * 下载的安装包 [archive] 是不是检查更新时说的 [announced] 版，能不能换掉现在装的 [installed]。
+ *
+ * 签名只说明是开发者发布过的。经过下载镜像时，版本、校验值都是镜像说的，它可以拿以前发布的、或者另一种
+ * 安装包来冒充新版本；测试版的版本号常常不变，要看提交的时间。
+ */
+internal fun isExpectedApk(installed: ApkStamp, archive: ApkStamp, announced: String): Boolean = when {
+    archive.versionName != announced || archive.versionCode < installed.versionCode -> false
+    installed.edition != null && archive.edition != installed.edition -> false
+    archive.versionCode > installed.versionCode || installed.commitTime == null -> true
+    else -> archive.commitTime != null && archive.commitTime >= installed.commitTime
+}
+
+/**
+ * 核对下载的安装包：包名相同、是说好的那个版本（见 [isExpectedApk]）、签名证书是现在装的这一份（或者它轮换后的证书）。
  * 签名不同的安装包系统本来也不让覆盖安装，在这里先查出来，免得用户确认后才失败。
  */
 internal object ApkVerifier {
-    fun verify(context: Context, file: File): UpdateError? {
+    /** [announced] 是检查更新时说的版本号。 */
+    fun verify(context: Context, file: File, announced: String): UpdateError? {
         val packageManager = context.packageManager
         val archive = packageManager.archiveInfo(file.path) ?: return UpdateError.INVALID_APK
         if (archive.packageName != context.packageName) return UpdateError.INVALID_APK
@@ -129,7 +153,7 @@ internal object ApkVerifier {
         } catch (_: PackageManager.NameNotFoundException) {
             return UpdateError.INVALID_APK
         }
-        if (archive.longVersion() < installed.longVersion()) return UpdateError.INVALID_APK
+        if (!isExpectedApk(installed.stamp(), archive.stamp(), announced)) return UpdateError.INVALID_APK
         val current = installed.currentSigners()
         val accepted = archive.acceptedSigners()
         if (current.isEmpty() || accepted.isEmpty()) Log.w(TAG, "读不到签名证书，由系统安装时核对")
@@ -170,19 +194,33 @@ internal object ApkVerifier {
 
     private fun PackageManager.archiveInfo(path: String): PackageInfo? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(archiveFlags.toLong()))
+            getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of((archiveFlags or PackageManager.GET_META_DATA).toLong()))
         } else {
             @Suppress("DEPRECATION")
-            getPackageArchiveInfo(path, archiveFlags)
+            getPackageArchiveInfo(path, archiveFlags or PackageManager.GET_META_DATA)
         }
 
     private fun PackageManager.installedInfo(packageName: String): PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(signatureFlags.toLong()))
+            getPackageInfo(packageName, PackageManager.PackageInfoFlags.of((signatureFlags or PackageManager.GET_META_DATA).toLong()))
         } else {
             @Suppress("DEPRECATION")
-            getPackageInfo(packageName, signatureFlags)
+            getPackageInfo(packageName, signatureFlags or PackageManager.GET_META_DATA)
         }
+
+    private fun PackageInfo.stamp(): ApkStamp {
+        val metaData = applicationInfo?.metaData
+        return ApkStamp(
+            versionCode = longVersion(),
+            versionName = versionName,
+            edition = metaData?.getString(EDITION_KEY),
+            commitTime = metaData?.getInt(COMMIT_TIME_KEY)?.takeIf { it > 0 }?.toLong(),
+        )
+    }
+
+    // 键在 app 的清单里
+    private const val EDITION_KEY = "io.github.gladtbam.koi.EDITION"
+    private const val COMMIT_TIME_KEY = "io.github.gladtbam.koi.COMMIT_TIME"
 
     private fun PackageInfo.longVersion(): Long =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) longVersionCode else @Suppress("DEPRECATION") versionCode.toLong()

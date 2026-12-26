@@ -58,6 +58,12 @@ val buildCommit: String = providers.environmentVariable("KOI_BUILD_COMMIT")
     .filter { Regex("[0-9a-f]{40}").matches(it) }
     .getOrElse("")
 
+/**
+ * 构建所用提交的时间（秒）：CI 和发版构建通过环境变量 `KOI_COMMIT_TIME` 传入，本机构建为 0。
+ * 应用内更新时用来认出版本号相同但更旧的安装包，见 core/data 的 update/UpdatePlatform.kt。
+ */
+val commitTime: Int = providers.environmentVariable("KOI_COMMIT_TIME").map { it.trim().toInt() }.getOrElse(0)
+
 /** 正式版检查更新用的 GitHub 仓库接口。 */
 val releaseUpdateApi = "https://api.github.com/repos/Gladtbam/koi-tv"
 
@@ -117,6 +123,9 @@ android {
         // 构建时的提交号写进清单，设置页和播放诊断报告的版本里显示，检查更新时用来区分测试版。
         // 用完整的 40 位：截短后可能全是数字，会被当成整数
         manifestPlaceholders["koiBuildCommit"] = buildCommit
+        // 应用内更新时核对用的：下载的安装包不能更旧，也不能换成另一种
+        manifestPlaceholders["koiCommitTime"] = commitTime
+        manifestPlaceholders["koiEdition"] = if (telemetryBuild) "standard" else "no-telemetry"
 
         // 无遥测版为空，标准版没配置时也为空
         buildConfigField("String", "TELEMETRY_DSN", "\"${if (telemetryBuild) telemetryDsn else ""}\"")

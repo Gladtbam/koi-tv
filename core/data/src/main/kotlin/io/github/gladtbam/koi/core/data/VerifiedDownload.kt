@@ -78,6 +78,8 @@ internal fun httpConnection(url: String): HttpURLConnection =
     (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
         readTimeout = 30_000
+        // 系统默认的 User-Agent 里有电视的型号和 Android 版本，不用告诉对方
+        setRequestProperty("User-Agent", "Koi")
     }
 
 /** 打开要下载的文件，关掉流时一起断开连接；不是 200 时抛 [IOException]。 */
