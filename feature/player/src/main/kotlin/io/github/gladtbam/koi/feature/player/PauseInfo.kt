@@ -21,7 +21,7 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 
 /** 暂停多久没按键后显示 [PauseInfoOverlay]。 */
-internal const val PAUSE_INFO_DELAY_MS = 10_000L
+internal const val PAUSE_INFO_DELAY_MS = 5_000L
 
 /** 停在画面上，没有在加载、出错或者提示睡眠定时。 */
 internal val PlayerUiState.Ready.isPaused: Boolean
