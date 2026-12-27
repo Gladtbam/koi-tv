@@ -118,7 +118,7 @@ fun SettingsCategoryScreen(
     SettingsCategory.ACCOUNTS -> AccountSettingsPage(viewModel, onOpen, modifier)
     SettingsCategory.INTERFACE -> InterfaceSettingsPage(viewModel, onOpen, modifier)
     SettingsCategory.PLAYBACK -> PlaybackSettingsPage(viewModel, modifier)
-    SettingsCategory.AUDIO -> AudioSettingsPage(viewModel, modifier)
+    SettingsCategory.AUDIO -> AudioSettingsPage(viewModel, onOpen, modifier)
     SettingsCategory.SUBTITLES -> SubtitleSettingsPage(viewModel, onOpen, modifier)
     SettingsCategory.REMOTE -> RemoteSettingsPage(viewModel, onOpen, modifier)
     SettingsCategory.ABOUT -> AboutSettingsPage(viewModel, onOpen, modifier)

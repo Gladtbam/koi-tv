@@ -7,7 +7,7 @@
     <string name="settings_interface_detail">语言、主题、大小、首页和侧栏、屏保</string>
     <string name="settings_playback_detail">画质、刷新率和分辨率、跳过片头片尾、HDR</string>
     <string name="settings_audio">音频</string>
-    <string name="settings_audio_detail">首选语言、直通、对白增强、夜间模式</string>
+    <string name="settings_audio_detail">首选语言、直通、对白增强、夜间模式、声音测试</string>
     <string name="settings_subtitles">字幕</string>
     <string name="settings_subtitles_detail">首选语言、样式、字体</string>
     <string name="settings_remote">遥控器</string>
@@ -156,6 +156,8 @@
     <string name="settings_playing_clock_always_detail">右上角半透明的小时钟</string>
     <string name="settings_night_mode">夜间模式</string>
     <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
+    <string name="settings_sound_test">声音测试</string>
+    <string name="settings_sound_test_detail">逐个测试音箱，校准音画同步</string>
     <string name="settings_passthrough">音频直通</string>
     <string name="settings_passthrough_description">把杜比、DTS 音频原样交给电视或功放解码。没有声音或有杂音时可以关闭，改由 Koi 解码</string>
     <string name="settings_passthrough_auto">自动</string>

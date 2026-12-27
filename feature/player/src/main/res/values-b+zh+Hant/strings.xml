@@ -354,4 +354,25 @@
     <string name="player_switch_failed">無法切換，繼續按原來的方式播放</string>
     <string name="player_switch_failed_not_allowed">無法切換：伺服器不允許此帳號轉碼</string>
     <string name="player_switch_failed_unreachable">無法切換：無法連線至伺服器</string>
+    <!-- 设置里的“声音测试” -->
+    <string name="sound_test_title">聲音測試</string>
+    <string name="sound_test_channels">依目前設定輸出：%1$s</string>
+    <string name="sound_test_output">透過「%1$s」輸出：%2$s</string>
+    <string name="sound_test_output_dolby">5.1（杜比數位）</string>
+    <string name="sound_test_all">依序播放</string>
+    <string name="sound_test_stop">停止</string>
+    <string name="sound_test_start">開始同步測試</string>
+    <string name="sound_test_left">左</string>
+    <string name="sound_test_center">中置</string>
+    <string name="sound_test_right">右</string>
+    <string name="sound_test_left_surround">左環繞</string>
+    <string name="sound_test_right_surround">右環繞</string>
+    <string name="sound_test_left_back">左後</string>
+    <string name="sound_test_right_back">右後</string>
+    <string name="sound_test_subwoofer">重低音</string>
+    <string name="sound_test_stereo_only">目前只能輸出立體聲。要測試環繞喇叭，請檢查擴大機連線和音訊設定裡的「PCM 輸出聲道」</string>
+    <string name="sound_test_failed">無法播放測試聲音</string>
+    <string name="sound_test_sync_detail">小球經過中線時閃一下並響一聲。兩者不同時就調整，以後播放影片也用這個值</string>
+    <string name="sound_test_sync_start_first">先開始測試，再按左右鍵調整</string>
+    <string name="sound_test_picture">同步測試的畫面顯示在這裡</string>
 </resources>

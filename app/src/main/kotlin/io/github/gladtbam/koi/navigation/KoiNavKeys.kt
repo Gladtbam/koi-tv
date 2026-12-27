@@ -91,6 +91,10 @@ data object FontsKey : NavKey
 @Serializable
 data object DeviceCapabilitiesKey : NavKey
 
+/** 声音测试：逐个测试音箱、校准音画同步，从设置页打开。 */
+@Serializable
+data object SoundTestKey : NavKey
+
 /** 存储占用，从设置页打开。 */
 @Serializable
 data object StorageKey : NavKey

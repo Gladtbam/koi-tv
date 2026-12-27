@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -496,7 +495,7 @@ internal fun formatSubtitleDelay(delayMillis: Long): String = formatDelay(delayM
 
 /** 声音正在用的设备：蓝牙和 USB 设备写它自己的名字。 */
 @Composable
-private fun soundOutputText(output: SoundOutput): String = output.name ?: stringResource(
+internal fun soundOutputText(output: SoundOutput): String = output.name ?: stringResource(
     when (output.kind) {
         SoundOutputKind.SPEAKER -> R.string.player_sound_output_speaker
         SoundOutputKind.HDMI -> R.string.player_sound_output_hdmi

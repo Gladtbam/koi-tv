@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.languageDisplayName
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.player.engine.pcmChannelChoices
 
@@ -26,6 +27,7 @@ import io.github.gladtbam.koi.player.engine.pcmChannelChoices
 @Composable
 internal fun AudioSettingsPage(
     viewModel: SettingsViewModel,
+    onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     device: DeviceOptionsViewModel = hiltViewModel(),
 ) {
@@ -116,6 +118,14 @@ internal fun AudioSettingsPage(
                 checked = uiState.playback.nightMode,
                 onChange = { enabled -> viewModel.updatePlayback { it.copy(nightMode = enabled) } },
                 modifier = Modifier.settingRow(focusMemory, "nightMode"),
+            )
+        }
+        item {
+            LinkSettingRow(
+                title = stringResource(R.string.settings_sound_test),
+                detail = stringResource(R.string.settings_sound_test_detail),
+                onClick = { onOpen(SettingsDestination.SOUND_TEST) },
+                modifier = Modifier.settingRow(focusMemory, "soundTest"),
             )
         }
     }

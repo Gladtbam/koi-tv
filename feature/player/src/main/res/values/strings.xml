@@ -361,4 +361,25 @@
     <string name="player_switch_failed">Couldn\'t switch. Still playing as before</string>
     <string name="player_switch_failed_not_allowed">Couldn\'t switch: the server doesn\'t allow this account to transcode</string>
     <string name="player_switch_failed_unreachable">Couldn\'t switch: can\'t reach the server</string>
+    <!-- 设置里的“声音测试” -->
+    <string name="sound_test_title">Sound test</string>
+    <string name="sound_test_channels">Output with the current settings: %1$s</string>
+    <string name="sound_test_output">Playing through %1$s, %2$s</string>
+    <string name="sound_test_output_dolby">5.1 as Dolby Digital</string>
+    <string name="sound_test_all">Play all in turn</string>
+    <string name="sound_test_stop">Stop</string>
+    <string name="sound_test_start">Start sync test</string>
+    <string name="sound_test_left">Left</string>
+    <string name="sound_test_center">Center</string>
+    <string name="sound_test_right">Right</string>
+    <string name="sound_test_left_surround">Left surround</string>
+    <string name="sound_test_right_surround">Right surround</string>
+    <string name="sound_test_left_back">Left back</string>
+    <string name="sound_test_right_back">Right back</string>
+    <string name="sound_test_subwoofer">Subwoofer</string>
+    <string name="sound_test_stereo_only">Only stereo is available. To test surround speakers, check the receiver connection and \"PCM output channels\" in the audio settings</string>
+    <string name="sound_test_failed">Couldn\'t play the test sound</string>
+    <string name="sound_test_sync_detail">The ball flashes and beeps as it crosses the middle line. If they don\'t happen together, adjust the sync. Videos then play with the same value</string>
+    <string name="sound_test_sync_start_first">Start the test first, then press left or right</string>
+    <string name="sound_test_picture">The picture appears here during the sync test</string>
 </resources>

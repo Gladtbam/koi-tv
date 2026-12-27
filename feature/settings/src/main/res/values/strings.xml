@@ -7,7 +7,7 @@
     <string name="settings_interface_detail">Language, theme, size, home and sidebar, screen saver</string>
     <string name="settings_playback_detail">Quality, refresh rate and resolution, skipping intros and credits, HDR</string>
     <string name="settings_audio">Audio</string>
-    <string name="settings_audio_detail">Preferred language, passthrough, dialogue boost, night mode</string>
+    <string name="settings_audio_detail">Preferred language, passthrough, dialogue boost, night mode, sound test</string>
     <string name="settings_subtitles">Subtitles</string>
     <string name="settings_subtitles_detail">Preferred language, style, fonts</string>
     <string name="settings_remote">Remote</string>
@@ -160,6 +160,8 @@
     <string name="settings_playing_clock_always_detail">A small translucent clock in the top right corner</string>
     <string name="settings_night_mode">Night mode</string>
     <string name="settings_night_mode_detail">Lowers loud sounds and raises quiet ones so dialogue stays clear at low volume. Doesn\'t affect Dolby or DTS audio sent straight to a receiver; use the receiver\'s own night mode for those</string>
+    <string name="settings_sound_test">Sound test</string>
+    <string name="settings_sound_test_detail">Test each speaker and adjust audio sync</string>
     <string name="settings_passthrough">Audio passthrough</string>
     <string name="settings_passthrough_description">Sends Dolby and DTS audio to the TV or receiver as is. If there is no sound or it crackles, turn it off and Koi decodes the audio</string>
     <string name="settings_passthrough_auto">Automatic</string>

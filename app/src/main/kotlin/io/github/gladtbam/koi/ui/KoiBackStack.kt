@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
+import io.github.gladtbam.koi.navigation.SoundTestKey
 import io.github.gladtbam.koi.navigation.StorageKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 
@@ -101,6 +102,7 @@ internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER_PREVIEW -> null
+    SettingsDestination.SOUND_TEST -> SoundTestKey
     SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleKey
     SettingsDestination.FONTS -> FontsKey
     SettingsDestination.REMOTE_KEYS -> RemoteKeysKey

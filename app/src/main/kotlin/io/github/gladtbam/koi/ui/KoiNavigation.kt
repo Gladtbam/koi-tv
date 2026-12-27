@@ -53,6 +53,7 @@ import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.player.PlayerActivity
+import io.github.gladtbam.koi.feature.player.soundtest.SoundTestScreen
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
@@ -99,6 +100,7 @@ import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
 import io.github.gladtbam.koi.navigation.SettingsKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
+import io.github.gladtbam.koi.navigation.SoundTestKey
 import io.github.gladtbam.koi.navigation.StorageKey
 import io.github.gladtbam.koi.navigation.TextSubtitleStyleKey
 import io.github.gladtbam.koi.navigation.UpcomingKey
@@ -393,6 +395,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }
     entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }
+    entry<SoundTestKey> { SoundTestScreen() }
     entry<StorageKey> { StorageScreen() }
     entry<LicensesKey> {
         LicensesScreen(onOpen = { backStack.openOnce(LicenseKey(it)) })
