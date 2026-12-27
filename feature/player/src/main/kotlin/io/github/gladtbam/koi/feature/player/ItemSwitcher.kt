@@ -26,7 +26,7 @@ internal class ItemSwitcher(
     private val library: MediaLibraryService,
     private val upNext: UpNext,
     private val host: Host,
-) {
+) : ReportedQueue {
     /** 播放页要提供的。 */
     interface Host {
         /** 正在播分段影片时，它的每一段。 */
@@ -56,7 +56,7 @@ internal class ItemSwitcher(
     }
 
     /** 手机发来的播放队列；平时只有正在播的这一个，见 [PlayQueue]。跟着一起看的组时按组的播放列表放，这里也只有一个。 */
-    var queue = PlayQueue.of(request)
+    override var queue = PlayQueue.of(request)
         private set
 
     /** 自动跳过片尾换到了下一项之前的队列，撤销时换回来。 */
@@ -248,16 +248,13 @@ internal class ItemSwitcher(
         if (current != null) findNext()
     }
 
-    /** 要告诉服务器的队列；它已经知道时为 null。队列可能很长，变了才带上。 */
-    val unreported: List<QueuedItem>? get() = queue.items.takeIf { it !== reported }
+    override val unreported: List<QueuedItem>? get() = queue.items.takeIf { it !== reported }
 
-    /** 服务器知道了队列是 [items]。 */
-    fun onReported(items: List<QueuedItem>) {
+    override fun onReported(items: List<QueuedItem>) {
         reported = items
     }
 
-    /** 每个开始播放时都重新告诉服务器。 */
-    fun forgetReported() {
+    override fun forgetReported() {
         reported = null
     }
 

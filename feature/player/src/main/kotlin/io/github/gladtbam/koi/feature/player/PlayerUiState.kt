@@ -191,6 +191,8 @@ data class AudioOption(val track: AudioTrack, val available: Boolean, val viaSer
 /** 服务器转出来的流：[remux] 为 true 时视频和音频都原样复制、只换了容器，[reason] 是原文件为什么不能直接播放。 */
 data class ServerStreamInfo(val remux: Boolean, val reason: TranscodeReason)
 
+internal val SourceChoice.Ready.serverStream: ServerStreamInfo? get() = reason?.let { ServerStreamInfo(source.remux, it) }
+
 /** 把诊断报告传到服务器日志的进度。 */
 sealed interface DiagnosticsUpload {
     data object Idle : DiagnosticsUpload

@@ -44,9 +44,6 @@ internal class DecodeRescue(
 
         fun showError(errorCode: Int)
 
-        /** 真正开始播放时再显示的提示，null 是不显示了。 */
-        fun noticeWhenStarted(notice: PlayerNotice?)
-
         fun report(kind: PlaybackIssueKind, errorCode: Int? = null, extra: Map<String, String> = emptyMap())
     }
 
@@ -82,11 +79,11 @@ internal class DecodeRescue(
             return
         }
         playing.decodeFailure = DecodeFailure(video = true, audio = false, tooSlow = true)
-        host.noticeWhenStarted(PlayerNotice.SLOW_DECODING_TRANSCODED)
+        notices.whenStarted = PlayerNotice.SLOW_DECODING_TRANSCODED
         host.switchSource(host.chosenAudio(), rescue = false) {
             // 原来的播放器还在播，不报错
             playing.decodeFailure = null
-            host.noticeWhenStarted(null)
+            notices.whenStarted = null
             noticeSlow(playing)
         }
     }

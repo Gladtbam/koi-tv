@@ -23,7 +23,7 @@ class DecodeRescueTest {
     private val settings = FakePlaybackSettingsRepository()
     private val done = mutableListOf<String>()
     private var ability = CompletableDeferred(DecodingAbility.OK)
-    private var pending: PlayerNotice? = null
+    private lateinit var notices: NoticeBoard
 
     /** 最近一次换播放方式失败时要做的。 */
     private var failSwitch: () -> Unit = {}
@@ -49,18 +49,15 @@ class DecodeRescueTest {
             done += "报错 $errorCode"
         }
 
-        override fun noticeWhenStarted(notice: PlayerNotice?) {
-            pending = notice
-        }
-
         override fun report(kind: PlaybackIssueKind, errorCode: Int?, extra: Map<String, String>) {
             done += "报告 $kind"
         }
     }
 
-    private fun TestScope.rescue() = DecodeRescue(
-        stage, this, this, settings, NoticeBoard(backgroundScope) { it?.let { notice -> done += "提示 $notice" } }, host,
-    )
+    private fun TestScope.rescue(): DecodeRescue {
+        notices = NoticeBoard(backgroundScope) { it?.let { notice -> done += "提示 $notice" } }
+        return DecodeRescue(stage, this, this, settings, notices, host)
+    }
 
     private val videoFailed = DecodeFailure(video = true, audio = false)
     private val audioFailed = DecodeFailure(video = false, audio = true)
@@ -140,11 +137,11 @@ class DecodeRescueTest {
     fun `软解跟不上时改由服务器转码，换不成就接着在本机播，只提示一次`() = runTest {
         val rescue = rescue()
         rescue.onSoftwareTooSlow("hevc-1080")
-        assertEquals(PlayerNotice.SLOW_DECODING_TRANSCODED, pending)
+        assertEquals(PlayerNotice.SLOW_DECODING_TRANSCODED, notices.whenStarted)
         assertTrue(playing.decodeFailure!!.tooSlow)
         assertEquals("换（音轨 1，救场 false，软解 false）", done.last())
         failSwitch()
-        assertNull(pending)
+        assertNull(notices.whenStarted)
         assertNull(playing.decodeFailure)
         host.canTranscodeVideo = false
         rescue.onSoftwareTooSlow("hevc-1080")

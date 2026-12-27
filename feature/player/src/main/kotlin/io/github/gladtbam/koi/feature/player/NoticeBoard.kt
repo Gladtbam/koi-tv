@@ -19,6 +19,9 @@ internal class NoticeBoard(
     /** 手机发来的消息；没有时为 null。 */
     val message: StateFlow<RemoteMessage?> = _message.asStateFlow()
 
+    /** 真正开始播放时再显示的提示：转码起步要等一会儿，加载时就显示的话没等画面出来就消失了。 */
+    var whenStarted: PlayerNotice? = null
+
     private var noticeJob: Job? = null
     private var messageJob: Job? = null
 
@@ -29,6 +32,12 @@ internal class NoticeBoard(
             delay(durationMillis)
             showNotice(null)
         }
+    }
+
+    /** 开始播放了，显示 [whenStarted]。 */
+    fun onStarted() {
+        whenStarted?.let { show(it, LONG_NOTICE_MS) }
+        whenStarted = null
     }
 
     fun show(command: RemoteCommand.DisplayMessage) {

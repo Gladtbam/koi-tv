@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -26,7 +27,7 @@ class SubtitleFilesTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val store by lazy { LocalSubtitles(folder.newFolder("store")) }
+    private val store by lazy { LocalSubtitles(folder.newFolder("store"), io = EmptyCoroutineContext) }
     private val item = SubtitleItem(testSession.server.id, "e1")
     private val chinese = subtitleTrack(3, "chi")
     private val stage = stage().apply { playing = playing(version = mediaVersion(listOf(audioTrack(1, "jpn")), listOf(chinese))) }

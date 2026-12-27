@@ -1,0 +1,113 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.RecentBandwidth
+import io.github.gladtbam.koi.core.data.traits
+import io.github.gladtbam.koi.core.model.Bandwidth
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.testSession
+import io.github.gladtbam.koi.player.engine.DecodeFailure
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayPlansTest {
+    private val stage = stage()
+    private val playing get() = stage.playing!!
+    private val settings = FakePlaybackSettingsRepository(PlaybackSettings(lowerQualityOnSlowNetwork = true))
+    private val memory = FakePlaybackMemoryRepository()
+    private val denied = mutableListOf<Session>()
+    private val measured = Bandwidth(total = 50_000_000)
+    private val recent = Bandwidth(total = 5_000_000)
+
+    private fun TestScope.plans() = PlayPlans(stage, this, settings, memory, RecentBandwidth { recent }, { measured }, { denied += it })
+
+    private fun session(permissions: PlaybackPermissions?) = testSession.copy(permissions = permissions)
+
+    @Test
+    fun `账号不能转码视频时按原画播，不给选画质，也不量网速`() = runTest {
+        val plans = plans()
+        plans.quality = StreamQuality.P720_3M
+        assertEquals(StreamQuality.P720_3M, plans.currentQuality)
+        assertTrue(plans.qualityOptions(mediaVersion()).size > 1)
+
+        plans.useAccount(session(PlaybackPermissions.ALL.copy(videoTranscoding = false)))
+        assertEquals(StreamQuality.AUTO, plans.currentQuality)
+        assertEquals(emptyList<StreamQuality>(), plans.qualityOptions(mediaVersion()))
+        assertNull(plans.measureBandwidth(testSession))
+        // 只要原样复制的还可以请服务器转
+        assertTrue(plans.canSwitchViaServer)
+    }
+
+    @Test
+    fun `服务器连流都不肯给过，换一集读到的旧权限不算数`() = runTest {
+        val plans = plans()
+        plans.useAccount(session(PlaybackPermissions.ALL))
+        plans.transcodeDenied(testSession)
+        runCurrent()
+        assertEquals(listOf(testSession), denied)
+        plans.useAccount(session(PlaybackPermissions.ALL))
+        assertFalse(plans.canSwitchViaServer)
+        assertEquals(PlaybackPermissions.NONE, plans.of(playing, 1).permissions)
+    }
+
+    @Test
+    fun `按网速降的画质代替原画，手动选过就不再量`() = runTest {
+        val plans = plans()
+        plans.quality = StreamQuality.AUTO
+        assertEquals(measured, plans.measureBandwidth(testSession))
+        // 正在播放时只用量过的，免得和播放抢网速
+        assertEquals(recent, plans.measureBandwidth(testSession, whilePlaying = true))
+        playing.autoQuality = StreamQuality.P1080_10M
+        assertEquals(StreamQuality.P1080_10M, plans.currentQuality)
+        assertTrue(plans.of(playing, 1).loweredForBandwidth)
+        plans.qualityPicked = true
+        assertNull(plans.measureBandwidth(testSession))
+    }
+
+    @Test
+    fun `硬解出错改用软解时，不照按剧记住的解码方式`() = runTest {
+        val plans = plans()
+        playing.videoDecoding = VideoDecoding.SERVER
+        playing.decodeFailure = DecodeFailure(video = true, audio = false)
+        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        plans.of(playing, 2).let {
+            assertEquals(VideoDecoding.SERVER, it.decoding)
+            assertEquals(playing.decodeFailure, it.failure)
+            assertTrue(it.serverRefused)
+            assertEquals(2, it.audioIndex)
+        }
+        playing.softwareFallback = true
+        assertEquals(VideoDecoding.SOFTWARE, plans.of(playing, 2).decoding)
+    }
+
+    @Test
+    fun `提前看下一集怎么播时，照记住的音轨、解码方式和量过的网速`() = runTest {
+        val plans = plans()
+        val version = mediaVersion(listOf(audioTrack(1, "jpn"), audioTrack(2, "chi"))).copy(bitrate = 20_000_000)
+        val next = itemDetail(episode("e2"), version)
+        memory.rememberAudio(testSession, playing.group, version.audioTracks[1].traits())
+        memory.rememberVideoDecoding(testSession, playing.group, VideoDecoding.SOFTWARE)
+        val plan = plans.ahead(testSession, next, version)
+        assertEquals(2, plan.audioIndex)
+        assertEquals(VideoDecoding.SOFTWARE, plan.decoding)
+        assertEquals(StreamQuality.P720_3M, plan.quality)
+
+        plans.qualityPicked = true
+        plans.quality = StreamQuality.P720_6M
+        assertEquals(StreamQuality.P720_6M, plans.ahead(testSession, next, version).quality)
+    }
+}

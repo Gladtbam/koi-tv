@@ -17,7 +17,6 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
-import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.KeyBindings
@@ -28,17 +27,13 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PlayerKeyHelp
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
-import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
-import io.github.gladtbam.koi.core.data.StoppedReports
-import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
-import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
@@ -55,11 +50,8 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackIssue
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
-import io.github.gladtbam.koi.core.model.PlaybackPermissions
-import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
@@ -73,8 +65,6 @@ import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.VideoDecoding
-import io.github.gladtbam.koi.core.model.allowsServerStream
-import io.github.gladtbam.koi.core.model.isWatchedThrough
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.HdrOutput
@@ -89,12 +79,10 @@ import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
 import io.github.gladtbam.koi.player.engine.toPlayerTracks
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,7 +94,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -124,14 +111,10 @@ class PlayerViewModel @AssistedInject constructor(
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val playbackService: PlaybackService,
-    private val stoppedReports: StoppedReports,
-    private val rewatches: Rewatches,
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
     private val remoteControl: RemoteControl,
-    private val bandwidthEstimator: BandwidthEstimator,
-    private val transcodePermission: TranscodePermission,
     private val playbackPrefetch: PlaybackPrefetch,
     private val fontRules: FontRulesRepository,
     private val localSubtitles: LocalSubtitles,
@@ -141,6 +124,8 @@ class PlayerViewModel @AssistedInject constructor(
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
     private val parallelLoading: ParallelLoadingSetting,
+    playPlans: PlayPlans.Factory,
+    playbackReporting: PlaybackReporting.Factory,
     screenshots: PlayerScreenshots.Factory,
     localNetwork: LocalNetworkAccess,
     syncPlay: SyncPlay,
@@ -186,7 +171,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 正在播的条目，见 [PlayerStage.playing]。 */
     private var playing: PlayingItem? by stage::playing
-    private var source: PlaybackSource? = null
+    private var source: PlaybackSource? by stage::source
+
+    private val plans = playPlans.create(stage)
 
     private val subtitlePage = LanPageController(subtitleUploads, localNetwork, viewModelScope)
 
@@ -236,11 +223,7 @@ class PlayerViewModel @AssistedInject constructor(
         onTimeUp = ::stopForSleep,
     )
 
-    /** 一次播放的标识，开始、进度和结束报告都带上它；换到下一集时换一个。 */
-    private var playSessionId = UUID.randomUUID().toString()
-
-    /** 正在播分段影片（CD1、CD2……）时，它的每一段。 */
-    private var filmParts: FilmParts? = null
+    private var filmParts: FilmParts? by stage::filmParts
 
     /** 睡眠定时选了“本集结束”，而且正在播的放完就算结束：分段影片要到最后一段。 */
     private val endsHere: Boolean get() = sleep.endsWithEpisode && filmParts?.next(playing?.id.orEmpty()) == null
@@ -260,7 +243,7 @@ class PlayerViewModel @AssistedInject constructor(
     )
 
     /** 换到别的条目都从这里走，播放队列也在里面。 */
-    private val switcher = ItemSwitcher(
+    private val switcher: ItemSwitcher = ItemSwitcher(
         request,
         viewModelScope,
         libraryService,
@@ -274,7 +257,7 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun release(watched: Boolean) {
                 // 先放掉这一集的播放器：低端盒子的硬件解码器很少，两个播放器同时占着可能起不来
-                if (watched) skippedToEnd = true
+                if (watched) reporting.onSkippedToEnd()
                 releaseCurrent()
             }
 
@@ -287,8 +270,8 @@ class PlayerViewModel @AssistedInject constructor(
     )
     private val queue: PlayQueue get() = switcher.queue
 
-    /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
-    private var started = false
+    private val reporting: PlaybackReporting = playbackReporting.create(stage, viewModelScope, switcher, ::playbackPosition)
+
     private var trackMatch = TrackMatch(emptyMap(), emptyMap())
     private var initialTracksApplied = false
     private var wantedAudio: Int? = null
@@ -302,38 +285,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 缺字体时的替代规则，每一集开始播放前读一次，创建播放器时交给 libass。 */
     private var substituteRules = SubstituteRules()
-    private var progressJob: Job? = null
 
     /** 上一次播放出错的错误代码，重试时又没换成转码就还是显示它。 */
     private var lastErrorCode = PlaybackException.ERROR_CODE_UNSPECIFIED
-
-    private var qualityJob: Job? = null
-
-    /** [switchJob] 只是在换音轨。 */
-    private var switchingAudio = false
-
-    /** 正在换播放方式（换成转码、转码时换音轨）。 */
-    private var switchJob: Job? = null
-
-    /** 传给 [switchSource] 的内容。[onlyQuality]：只是为了换画质，没有别的要换。 */
-    private class SwitchRequest(
-        val audioIndex: Int?,
-        val subtitle: () -> Int?,
-        val secondary: () -> Int?,
-        val onSuccess: () -> Unit,
-        val onFailure: (ServerError) -> Unit,
-        /** 原来的播放器已经出错、播不下去了：换不成时要走 [onFailure]，不能只是接着用原来的。 */
-        val rescue: Boolean,
-        var onlyQuality: Boolean = false,
-    )
-
-    private var switchRequest: SwitchRequest? = null
-
-    /**
-     * 还没换好的那一次（只换画质的不算）。这时又换了音轨、画质，要连同它一起重新换，不能把它丢了。
-     */
-    private val pendingSwitch: SwitchRequest?
-        get() = switchRequest?.takeIf { switchJob?.isActive == true && !it.onlyQuality }
 
     /**
      * 正在读条目、选播放方式。新的加载开始时取消旧的：两次加载都走到建播放器那一步时，
@@ -345,8 +299,6 @@ class PlayerViewModel @AssistedInject constructor(
     private var preloadedVideo: PreloadedVideo? = null
 
     private val choices = TrackChoices(playbackMemory, localSubtitles, applicationScope)
-
-    private val progressReports = ProgressReports(applicationScope)
 
     private val remoteSubtitles = RemoteSubtitleFetcher(
         viewModelScope,
@@ -387,38 +339,42 @@ class PlayerViewModel @AssistedInject constructor(
             }
 
             override fun switchSource(audio: Int?, subtitle: Int, secondary: Int?, onSuccess: () -> Unit, onFailure: ((ServerError) -> Unit)?) =
-                switchSource(audio, { subtitle }, { secondary }, onSuccess, onFailure = onFailure ?: ::showTranscodeError)
+                sourceSwitcher.switch(audio, { subtitle }, { secondary }, onSuccess, onFailure = onFailure ?: sourceSwitcher::showError)
         },
     )
 
-    /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
-    private var quality: StreamQuality? = null
+    /** 播放中换画质、换解码方式、换要请服务器转的音轨，都从这里走。 */
+    private val sourceSwitcher: SourceSwitcher = SourceSwitcher(
+        stage,
+        viewModelScope,
+        applicationScope,
+        playbackMemory,
+        sources,
+        plans,
+        choices,
+        notices,
+        object : SourceSwitcher.Host {
+            override val trackMatch get() = this@PlayerViewModel.trackMatch
 
-    /**
-     * 账号让服务器转封装、转码的权限，请服务器之前按 [allowsServerStream] 判断。不能转码视频时不给选画质，
-     * 设置里的默认画质和按网速降画质也不用。登录时就读好存在会话里（[Session.permissions]）；
-     * 还没读到时为 null，当作都允许，真不允许时服务器会拒绝。
-     */
-    private var permissions: PlaybackPermissions? = null
+            override fun currentAudio() = this@PlayerViewModel.currentAudio()
 
-    /** 能不能让服务器转码视频；null 表示还没读到，当作能。 */
-    private val canTranscodeVideo: Boolean? get() = permissions?.videoTranscoding
+            override fun chosenAudio() = this@PlayerViewModel.chosenAudio()
 
-    /**
-     * 直接播放时，设备解不了的音轨和外挂音轨能不能请服务器转：视频正在本地解码，只要原样复制，
-     * 三项权限有一项就行；请求过、服务器拒绝过的不再试。
-     */
-    private val canSwitchViaServer: Boolean
-        get() = playing?.serverRefused != true && permissions.allowsServerStream(reencodeVideo = false)
+            override fun currentSubtitle() = this@PlayerViewModel.currentSubtitle()
 
-    /** 播放中在“画质”里手动选过：之后不再按网速自动调整，自动播放的下一集也一样。 */
-    private var qualityPicked = false
+            override fun currentSecondary() = this@PlayerViewModel.currentSecondary()
+
+            override fun applyAudio(index: Int?) = this@PlayerViewModel.applyAudio(index)
+
+            override suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) =
+                this@PlayerViewModel.replacePlayer(choice, audioIndex, subtitle, secondary)
+
+            override suspend fun expireSession() = this@PlayerViewModel.expireSession()
+        },
+    )
 
     /** 上次提示过的自动画质；接着播下一集时画质没变就不再提示。 */
     private var noticedAutoQuality: StreamQuality? = null
-
-    /** 真正开始播放时再显示的提示：转码起步要等一会儿，加载时就显示的话没等画面出来就消失了。 */
-    private var noticeWhenStarted: PlayerNotice? = null
 
     private var lineSeekJob: Job? = null
 
@@ -438,7 +394,7 @@ class PlayerViewModel @AssistedInject constructor(
             override fun skippedToEnd(otherwise: () -> Unit, onSwitched: () -> Unit) {
                 // 睡眠定时选了“本集结束”：跳过片尾就是这一集看完了。组里的其他人照常接着看
                 if (endsHere) {
-                    skippedToEnd = true
+                    reporting.onSkippedToEnd()
                     stopForSleep()
                     return
                 }
@@ -459,25 +415,21 @@ class PlayerViewModel @AssistedInject constructor(
         playbackSettings,
         notices,
         object : DecodeRescue.Host {
-            override val isServerStream get() = this@PlayerViewModel.isServerStream
+            override val isServerStream get() = stage.isServerStream
             override val softwareVideo get() = this@PlayerViewModel.softwareVideo
-            override val switching get() = switchJob?.isActive == true
-            override val canTranscodeVideo get() = this@PlayerViewModel.canTranscodeVideo
+            override val switching get() = sourceSwitcher.isSwitching
+            override val canTranscodeVideo get() = plans.canTranscodeVideo
 
             override fun currentAudio() = this@PlayerViewModel.currentAudio()
 
-            override fun chosenAudio() = stage.ready?.selectedAudio ?: wantedAudio
+            override fun chosenAudio() = this@PlayerViewModel.chosenAudio()
 
             override suspend fun softwareDecoding(version: MediaVersion) = sources.softwareDecoding(version)
 
             override fun switchSource(audioIndex: Int?, rescue: Boolean, onFailure: () -> Unit) =
-                this@PlayerViewModel.switchSource(audioIndex, rescue = rescue) { onFailure() }
+                sourceSwitcher.switch(audioIndex, rescue = rescue) { onFailure() }
 
             override fun showError(errorCode: Int) = showPlaybackError(errorCode)
-
-            override fun noticeWhenStarted(notice: PlayerNotice?) {
-                noticeWhenStarted = notice
-            }
 
             override fun report(kind: PlaybackIssueKind, errorCode: Int?, extra: Map<String, String>) = reportIssue(kind, errorCode, extra)
         },
@@ -500,15 +452,6 @@ class PlayerViewModel @AssistedInject constructor(
         },
     )
 
-    private val currentQuality: StreamQuality
-        get() = if (canTranscodeVideo == false) StreamQuality.AUTO else QualityChoice(quality, playing?.autoQuality).current
-
-    private fun qualityOptions(version: MediaVersion): List<StreamQuality> =
-        if (canTranscodeVideo == false) emptyList() else version.qualityOptions()
-
-
-    private val isServerStream: Boolean get() = source?.method?.let { it != PlayMethod.DIRECT_PLAY } == true
-
     private val listener = object : Player.Listener {
         override fun onTracksChanged(tracks: Tracks) = onTracks(tracks)
 
@@ -520,13 +463,8 @@ class PlayerViewModel @AssistedInject constructor(
                 else -> Unit
             }
             when (playbackState) {
-                Player.STATE_READY -> if (!started) {
-                    started = true
-                    report(PlaybackService::reportStart)
-                    noticeWhenStarted?.let {
-                        noticeWhenStarted = null
-                        notices.show(it, NoticeBoard.LONG_NOTICE_MS)
-                    }
+                Player.STATE_READY -> if (reporting.onReady()) {
+                    notices.onStarted()
                     skipping.onStarted()
                 }
                 Player.STATE_ENDED -> onEnded()
@@ -547,8 +485,8 @@ class PlayerViewModel @AssistedInject constructor(
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             stage.update { it.copy(isPlaying = isPlaying) }
-            if (!isPlaying) movedAtMillis = System.currentTimeMillis()
-            if (started) report(PlaybackService::reportProgress)
+            if (!isPlaying) reporting.onMoved()
+            reporting.progress()
         }
 
         override fun onPositionDiscontinuity(
@@ -556,11 +494,11 @@ class PlayerViewModel @AssistedInject constructor(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK && started && !frameSteps.active) report(PlaybackService::reportProgress)
+            if (reason == Player.DISCONTINUITY_REASON_SEEK && !frameSteps.active) reporting.progress()
             // 暂停时自己挑了位置，继续时就从那里开始
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 pausedAtMillis = null
-                movedAtMillis = System.currentTimeMillis()
+                reporting.onMoved()
             }
         }
 
@@ -569,12 +507,6 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 什么时候暂停的（开机后的毫秒数）；没暂停，或者暂停后自己跳转过时为 null。 */
     private var pausedAtMillis: Long? = null
-
-    /** 停着的时候，播放位置是什么时候停在这里的（电视的时钟）；断网停住也算。 */
-    private var movedAtMillis: Long? = null
-
-    /** 跳过片尾后马上换集或者退出：位置还在片尾前面，但这一集算看完了。 */
-    private var skippedToEnd = false
 
     /** 换播放方式之前是暂停的，换好以后也停着，不自己播起来。 */
     private var startPaused = false
@@ -732,7 +664,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun closeFrameStep() {
-        if (frameSteps.close() && started) report(PlaybackService::reportProgress)
+        if (frameSteps.close()) reporting.progress()
     }
 
     override fun takeScreenshot(source: FrameSource) = screenshots.take(source)
@@ -779,7 +711,8 @@ class PlayerViewModel @AssistedInject constructor(
     fun finishPlayback() {
         // 正在换集、换播放方式的也停下，不然加载好了又会播起来
         switcher.cancel()
-        listOf(loadJob, qualityJob, switchJob).forEach { it?.cancel() }
+        loadJob?.cancel()
+        sourceSwitcher.cancel()
         rescue.cancel()
         nextItemPreparer.cancel()
         stage.ui.value = PlayerUiState.Finished
@@ -794,7 +727,7 @@ class PlayerViewModel @AssistedInject constructor(
         stage.update { it.copy(queuedPrevious = queue.hasPrevious, queuedNext = queue.hasNext) }
         mediaSession?.show(ready.item, seekSeconds.value, queue)
         nextItemPreparer.watch(session)
-        if (started) report(PlaybackService::reportProgress)
+        reporting.progress()
     }
 
     override fun retry() {
@@ -808,10 +741,10 @@ class PlayerViewModel @AssistedInject constructor(
         // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误。
         // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
         val interrupted = playbackErrorKind(lastErrorCode).let { it == PlaybackErrorKind.NETWORK || it == PlaybackErrorKind.READ }
-        if (!isServerStream && !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
+        if (!stage.isServerStream && !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
             playing.transcodeError = null
             stage.update { it.copy(error = null, isBuffering = true) }
-            switchSource(currentAudio(), rescue = true) { showPlaybackError(lastErrorCode) }
+            sourceSwitcher.switch(currentAudio(), rescue = true) { showPlaybackError(lastErrorCode) }
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
@@ -826,90 +759,17 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 已经下载好的片源字体交给新的播放器，不用再下载一遍
         val carriedFonts = old.loadedFonts()
+        if (old.player.isPlaying) reporting.onMoved()
         dispose(old)
         stage.update { it.copy(error = null, isBuffering = true) }
         startPlayer(playing, source, position, carriedFonts)
     }
 
-    /**
-     * 文件里能播的音轨直接切换；直接播放时设备解不了的、外挂的音轨，以及转码时换音轨，
-     * 都要请服务器重新转，从当前位置换一个播放器接着播。
-     */
-    override fun selectAudio(index: Int) {
-        val playing = playing ?: return
-        choices.audio(playing, index)
-        val playable = !isServerStream && trackMatch.audio[index]?.supported == true
-        val switching = switchJob?.isActive == true || qualityJob?.isActive == true
-        when {
-            // 正在换画质、换解码方式：连同新选的音轨一起重新换
-            switching && !switchingAudio -> {
-                val pending = pendingSwitch
-                if (pending == null) switchSource(index)
-                else switchSource(index, pending.subtitle, pending.secondary, pending.onSuccess, pending.rescue, pending.onFailure)
-            }
-            playable -> {
-                cancelSwitch()
-                applyAudio(index)
-            }
-            // 换别的音轨还没换好，又选回正在播的这条
-            index == selectedAudio(trackMatch) -> cancelSwitch()
-            index.forServer() != null && !playing.serverRefused -> {
-                switchSource(index)
-                switchingAudio = true
-            }
-        }
-    }
+    override fun selectAudio(index: Int) = sourceSwitcher.selectAudio(index)
 
-    /** 不换了，接着用现在的播放器。 */
-    private fun cancelSwitch() {
-        qualityJob?.cancel()
-        if (switchJob?.isActive != true) return
-        switchJob?.cancel()
-        stage.update { it.copy(isBuffering = exoPlayer?.playbackState == Player.STATE_BUFFERING) }
-    }
+    override fun selectQuality(quality: StreamQuality) = sourceSwitcher.selectQuality(quality)
 
-    /**
-     * 换画质，从当前位置接着播。原来直接播放、换了以后也不超过上限时不用换播放器；
-     * 服务器不肯转码时退回原来的画质并提示。
-     */
-    override fun selectQuality(quality: StreamQuality) {
-        val playing = playing ?: return
-        val previous = currentQuality
-        // 上一次还没换好时，退回去要退到真正在播的画质
-        val switchingFrom = playing.qualityBeforeSwitch
-        val before = switchingFrom ?: QualityChoice(this.quality, playing.autoQuality)
-        // 手动选了就不再按网速自动调整
-        qualityPicked = true
-        playing.autoQuality = null
-        noticeWhenStarted = null
-        this.quality = quality
-        stage.update { it.copy(quality = quality, autoQuality = false) }
-        if (quality == previous) return
-        val pending = pendingSwitch
-        if (switchingFrom?.current == quality && pending == null) {
-            // 还没换好又选回来
-            cancelSwitch()
-            playing.qualityBeforeSwitch = null
-            return
-        }
-        val audio = if (pending != null) pending.audioIndex.forServer()
-        else (stage.ready?.selectedAudio ?: wantedAudio).forServer()
-        cancelSwitch()
-        playing.qualityBeforeSwitch = before
-        qualityJob = viewModelScope.launch {
-            if (!isServerStream && playing.decodeFailure == null && pending == null && sources.playsDirectly(plan(playing, audio))) {
-                playing.qualityBeforeSwitch = null
-                return@launch
-            }
-            if (this@PlayerViewModel.playing !== playing) return@launch
-            if (pending != null) {
-                switchSource(audio, pending.subtitle, pending.secondary, pending.onSuccess, pending.rescue, pending.onFailure)
-            } else {
-                switchSource(audio)
-                switchRequest?.onlyQuality = true
-            }
-        }
-    }
+    override fun selectVideoDecoding(decoding: VideoDecoding) = sourceSwitcher.selectDecoding(decoding)
 
     /** [index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
     override fun selectSubtitle(index: Int?) {
@@ -959,34 +819,6 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun updateAudioDelay(transform: (Long) -> Long) = live.updateAudioDelay(transform)
-
-    /**
-     * 换视频解码方式，从当前位置重新加载，这部剧以后都用它。
-     * 之前解码出错、软解跟不上而改用服务器的，换了方式就重新试一次。服务器不肯转码时退回原来的方式。
-     */
-    override fun selectVideoDecoding(decoding: VideoDecoding) {
-        val playing = playing ?: return
-        if (decoding == playing.videoDecoding) return
-        val previous = playing.videoDecoding
-        val previousFailure = playing.decodeFailure
-        val previousFallback = playing.softwareFallback
-        playing.videoDecoding = decoding
-        playing.decodeFailure = null
-        playing.softwareFallback = false
-        noticeWhenStarted = null
-        stage.update { it.copy(videoDecoding = decoding) }
-        switchSource(
-            currentAudio(),
-            onSuccess = { applicationScope.launch { playbackMemory.rememberVideoDecoding(playing.session, playing.group, decoding) } },
-            onFailure = { error ->
-                playing.videoDecoding = previous
-                playing.decodeFailure = previousFailure
-                playing.softwareFallback = previousFallback
-                stage.update { it.copy(videoDecoding = previous) }
-                showTranscodeError(error)
-            },
-        )
-    }
 
     /** 让服务器按 [language]（三个字母的代码）在字幕网站上搜这一集的字幕。正在下载时不打断。 */
     override fun searchRemoteSubtitles(language: String) {
@@ -1056,7 +888,8 @@ class PlayerViewModel @AssistedInject constructor(
         // 一起看时大家都按正常速度播
         if (group.beginLoad(target.itemId)) live.resetSpeed()
         // 换播放方式的都停下，包括还在判断的：[playing] 加载好之前还是上一集，不停的话上一集又会播起来
-        listOf(qualityJob, switchJob, loadJob).forEach { it?.cancel() }
+        loadJob?.cancel()
+        sourceSwitcher.cancel()
         rescue.cancel()
         remoteSubtitles.clear()
         nextItemPreparer.cancel()
@@ -1068,10 +901,9 @@ class PlayerViewModel @AssistedInject constructor(
                 stage.ui.value = PlayerUiState.Finished
                 return@launch
             }
-            // 登录时读好的；播放中服务器连流都不肯给过时，就算会话里还没记下也不再试
-            permissions = permissions.takeIf { it == PlaybackPermissions.NONE } ?: session.permissions
+            plans.useAccount(session)
             // 和取条目详情同时量网速，不耽误开始播放；详情页一般已经量好了
-            val measuring = async { measureBandwidth(session) }
+            val measuring = async { plans.measureBandwidth(session) }
             // 上一集快播完时读好的，或者刚从详情页过来时详情页读到的，直接用，不再读一次
             val prepared = nextItemPreparer.take(session, target.itemId)
             preloadedVideo = prepared?.video
@@ -1136,41 +968,10 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 下一项 [detail] 能直接播放时，提前读它的视频开头。 */
     private suspend fun preloadVideo(session: Session, detail: ItemDetail): PreloadedVideo? {
-        val version = versionChooser.choose(session, detail, quality, qualityPicked) ?: return null
-        if (!playsDirectly(session, detail, version)) return null
+        val version = versionChooser.choose(session, detail, plans.quality, plans.qualityPicked) ?: return null
+        if (!sources.playsDirectly(plans.ahead(session, detail, version))) return null
         val source = playbackService.directPlaySource(session, detail.item.id, version)
         return playerFactory.preload(source.url, session.server.baseUrl, source.headers, version.bitrate)
-    }
-
-    /** 播 [version] 时会不会直接播放原文件，照 [start] 的规则。 */
-    private suspend fun playsDirectly(session: Session, detail: ItemDetail, version: MediaVersion): Boolean {
-        val settings = playbackSettings.settings.first()
-        val remembered = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
-        val audio = version.preferredAudio(listOfNotNull(remembered), settings.languages)
-        val lowered = AutoQuality.choose(version, measureBandwidth(session, whilePlaying = true), canTranscodeVideo)
-        return sources.playsDirectly(
-            PlayPlan(
-                version = version,
-                audioIndex = audio,
-                quality = if (canTranscodeVideo == false) StreamQuality.AUTO else lowered ?: quality ?: settings.defaultQuality,
-                decoding = playbackMemory.videoDecoding(session, detail.item.trackPreferenceGroup),
-                hdrMode = settings.hdrVideo,
-                permissions = permissions,
-            ),
-        )
-    }
-
-    /** 服务器不肯给这个账号转出来的流：之后都直接播放，也记进会话，下次不用再试。 */
-    private fun transcodeDenied(session: Session) {
-        permissions = PlaybackPermissions.NONE
-        applicationScope.launch { transcodePermission.denied(session) }
-    }
-
-    /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
-    private suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {
-        val settings = playbackSettings.settings.first()
-        if (!AutoQuality.shouldMeasure(settings, quality, qualityPicked, canTranscodeVideo)) return null
-        return if (whilePlaying) bandwidthEstimator.recent(session) else bandwidthEstimator.estimate(session)
     }
 
     private suspend fun start(
@@ -1179,7 +980,7 @@ class PlayerViewModel @AssistedInject constructor(
         target: PlaybackRequest,
         bandwidth: Bandwidth?,
     ) {
-        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, quality, qualityPicked))
+        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, plans.quality, plans.qualityPicked))
             // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
             ?.withLocalSubtitles(emptyList())
         if (fileVersion == null) {
@@ -1221,12 +1022,12 @@ class PlayerViewModel @AssistedInject constructor(
         if (tracks.audioPicked) tracks.audio?.let { choices.audio(playing, it) }
         if (tracks.subtitlePicked) choices.subtitle(playing, tracks.subtitle)
 
-        if (quality == null) quality = settings.defaultQuality
+        if (plans.quality == null) plans.quality = settings.defaultQuality
         live.adjust(settings.toAdjustments())
-        playing.autoQuality = AutoQuality.choose(version, bandwidth, canTranscodeVideo)
+        playing.autoQuality = AutoQuality.choose(version, bandwidth, plans.canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
         tuning = settings.toTuning()
-        val plan = plan(playing, wantedAudio)
+        val plan = plans.of(playing, wantedAudio)
         val choice = when (val result = sources.choose(session, playing.id, plan)) {
             is SourceChoice.Ready -> result
             is SourceChoice.Failed -> when (result.error) {
@@ -1236,7 +1037,7 @@ class PlayerViewModel @AssistedInject constructor(
                 }
                 // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
                 else -> {
-                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) transcodeDenied(session)
+                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) plans.transcodeDenied(session)
                     playing.transcodeError = result.error
                     playing.autoQuality = null
                     sources.directAnyway(session, playing.id, plan)
@@ -1247,7 +1048,7 @@ class PlayerViewModel @AssistedInject constructor(
         val chapters = detail.chapters
         val runTime = detail.item.runTimeMillis
         extras.loadThumbnails(session, playing.id, version)
-        val displayTarget = DisplaySwitching.targetFor(version, settings, currentQuality)
+        val displayTarget = DisplaySwitching.targetFor(version, settings, plans.currentQuality)
         val switchDisplay = display.prepare(displayTarget)
         (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds, queue)
         val startPosition = if (target.exactPosition) {
@@ -1262,9 +1063,9 @@ class PlayerViewModel @AssistedInject constructor(
             item = detail.item,
             overview = detail.overview?.trim()?.ifEmpty { null },
             wantsToPlay = wantsToPlay(),
-            audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
+            audioOptions = audioOptions(version, trackMatch, stage.isServerStream, plans.canSwitchViaServer),
             subtitleOptions = subtitleOptions(version, trackMatch),
-            serverStream = serverStreamInfo(choice),
+            serverStream = choice.serverStream,
             contentFrameRate = displayTarget?.frameRate,
             version = version,
             chapters = chapters,
@@ -1289,8 +1090,8 @@ class PlayerViewModel @AssistedInject constructor(
             soundOutput = playerFactory.soundOutput.value,
             sleepTimer = sleep.timer,
             textSubtitleStyle = settings.textSubtitleStyle,
-            quality = currentQuality,
-            qualityOptions = qualityOptions(version),
+            quality = plans.currentQuality,
+            qualityOptions = plans.qualityOptions(version),
             transcodeAllowed = !playing.serverRefused,
             bandwidth = bandwidth?.total,
             autoQuality = playing.autoQuality != null,
@@ -1304,7 +1105,7 @@ class PlayerViewModel @AssistedInject constructor(
         stage.show(ready.withAdjustments(live.adjustments))
         if (switchDisplay) display.begin(displayTarget)
         val lowered = playing.autoQuality
-        noticeWhenStarted = when {
+        notices.whenStarted = when {
             queue.hasSkipped -> PlayerNotice.QUEUE_ITEM_SKIPPED
             lowered != null && lowered != noticedAutoQuality -> PlayerNotice.BANDWIDTH_LOWERED
             else -> null
@@ -1313,14 +1114,7 @@ class PlayerViewModel @AssistedInject constructor(
         extras.load(session, detail)
         switcher.onStarted(session, detail.item)
         nextItemPreparer.watch(session)
-        if (progressJob == null) {
-            progressJob = viewModelScope.launch {
-                while (isActive) {
-                    delay(PROGRESS_INTERVAL_MS)
-                    if (started && exoPlayer?.isPlaying == true) report(PlaybackService::reportProgress)
-                }
-            }
-        }
+        reporting.keepReporting()
     }
 
     /** 屏幕换好了（或者不用换、换不了），可以开始播放。 */
@@ -1332,29 +1126,13 @@ class PlayerViewModel @AssistedInject constructor(
         if (!group.following && !startPaused) exoPlayer?.playWhenReady = true
     }
 
-    /** 按现在选的画质、解码方式播 [playing]，见 [SourceChooser]。 */
-    private suspend fun plan(playing: PlayingItem, audioIndex: Int?) = PlayPlan(
-        version = playing.version,
-        audioIndex = audioIndex,
-        quality = currentQuality,
-        loweredForBandwidth = playing.autoQuality != null,
-        decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
-        hdrMode = playbackSettings.settings.first().hdrVideo,
-        permissions = permissions,
-        serverRefused = playing.serverRefused,
-        failure = playing.decodeFailure,
-    )
-
     /** 换成 [choice]。旧的播放器要先放掉，这次播放的标识跟着换：转码时用服务器给的，服务器靠它找到转码任务。 */
     private fun useSource(choice: SourceChoice.Ready) {
         source = choice.source
         convertHdr = choice.convertHdr
         softwareVideo = choice.softwareVideo
-        playSessionId = choice.source.playSessionId ?: UUID.randomUUID().toString()
+        reporting.useSession(choice.source.playSessionId)
     }
-
-    private fun serverStreamInfo(choice: SourceChoice.Ready): ServerStreamInfo? =
-        choice.reason?.let { ServerStreamInfo(choice.source.remux, it) }
 
     /** 现在显示的字幕；播放器还没读出文件里的轨道时是想要的那条。 */
     private fun currentSubtitle(): Int? =
@@ -1367,90 +1145,27 @@ class PlayerViewModel @AssistedInject constructor(
     private fun currentSecondary(): Int? =
         if (initialTracksApplied) stage.ready?.selectedSecondarySubtitle else wantedSecondary
 
-    /**
-     * 从当前位置换一种方式接着播，音轨换成 [audioIndex]、字幕换成 [subtitle] 和 [secondary]（默认不变）：
-     * 重新判断能不能直接播放，不能就请服务器转码。拿到新地址再换播放器，调用 [onSuccess]；
-     * 请求失败时旧的播放器不动，画质退回原来的，调用 [onFailure]。
-     * 请求要等一会儿，这期间旧的播放器还在播、字幕也可能换了，位置和字幕都在换的那一刻才取。
-     */
-    private fun switchSource(
-        audioIndex: Int?,
-        subtitle: () -> Int? = ::currentSubtitle,
-        secondary: () -> Int? = ::currentSecondary,
-        onSuccess: () -> Unit = {},
-        rescue: Boolean = false,
-        onFailure: (ServerError) -> Unit = ::showTranscodeError,
-    ) {
-        val playing = playing ?: return
-        val version = playing.version
-        // 解码出错后正在改由服务器转码时又换了别的：换不成时照样要改用软解或者报错，不然停在出错的播放器上
-        val rescued = switchRequest?.takeIf { it.rescue && switchJob?.isActive == true }
-        val failed: (ServerError) -> Unit = { error ->
-            onFailure(error)
-            if (rescued != null && rescued.onFailure !== onFailure) rescued.onFailure(error)
-        }
-        stage.update { it.copy(isBuffering = true) }
-        qualityJob?.cancel()
-        switchJob?.cancel()
-        switchingAudio = false
-        switchRequest = SwitchRequest(audioIndex, subtitle, secondary, onSuccess, failed, rescue || rescued != null)
-        switchJob = viewModelScope.launch {
-            when (val result = sources.choose(playing.session, playing.id, plan(playing, audioIndex.forServer()))) {
-                is SourceChoice.Ready -> {
-                    // 换了画质，视频大小可能跟着变
-                    val displayTarget = DisplaySwitching.targetFor(version, playbackSettings.settings.first(), currentQuality)
-                    val paused = !group.following && if (display.holding) startPaused else exoPlayer?.playWhenReady == false
-                    val position = stage.playback.value?.positionMillis ?: target.startPositionMillis
-                    // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
-                    val carriedFonts = stage.playback.value?.loadedFonts().orEmpty()
-                    val newSubtitle = subtitle()
-                    val newSecondary = secondary()
-                    playing.qualityBeforeSwitch = null
-                    if (result.reason != null) playing.transcodeError = null
-                    releaseCurrent()
-                    val switchDisplay = display.prepareChange(displayTarget)
-                    wantedAudio = audioIndex.forServer()
-                    wantedSubtitle = newSubtitle
-                    wantedSecondary = newSecondary
-                    useSource(result)
-                    startPlayer(playing, result.source, position, carriedFonts, paused)
-                    stage.update { it.copy(error = null, serverStream = serverStreamInfo(result)) }
-                    if (switchDisplay) display.begin(displayTarget)
-                    onSuccess()
-                }
-                is SourceChoice.Failed -> {
-                    switchRequest = null
-                    if (result.error == ServerError.SESSION_EXPIRED) {
-                        expireSession()
-                    } else {
-                        playing.transcodeError = result.error
-                        if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) transcodeDenied(playing.session)
-                        playing.qualityBeforeSwitch?.let { before ->
-                            quality = before.quality
-                            playing.autoQuality = before.auto
-                        }
-                        playing.qualityBeforeSwitch = null
-                        stage.update {
-                            it.copy(
-                                isBuffering = exoPlayer?.playbackState == Player.STATE_BUFFERING,
-                                quality = currentQuality,
-                                autoQuality = playing.autoQuality != null,
-                                audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
-                                qualityOptions = qualityOptions(version),
-                                transcodeAllowed = !playing.serverRefused,
-                            )
-                        }
-                        failed(result.error)
-                    }
-                }
-            }
-        }
-    }
+    private fun chosenAudio(): Int? = stage.ready?.selectedAudio ?: wantedAudio
 
-    /** 换画质、换音轨失败：原来的播放器还在播，只提示一下，不挡住画面。 */
-    private fun showTranscodeError(error: ServerError) {
-        stage.update { it.copy(switchError = error) }
-        notices.show(PlayerNotice.SWITCH_FAILED)
+    /** 见 [SourceSwitcher.Host.replacePlayer]。 */
+    private suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) {
+        val playing = playing ?: return
+        // 换了画质，视频大小可能跟着变
+        val displayTarget = DisplaySwitching.targetFor(playing.version, playbackSettings.settings.first(), plans.currentQuality)
+        val paused = !group.following && if (display.holding) startPaused else exoPlayer?.playWhenReady == false
+        val position = stage.playback.value?.positionMillis ?: target.startPositionMillis
+        // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
+        val carriedFonts = stage.playback.value?.loadedFonts().orEmpty()
+        val newSubtitle = subtitle()
+        val newSecondary = secondary()
+        releaseCurrent()
+        val switchDisplay = display.prepareChange(displayTarget)
+        wantedAudio = audioIndex
+        wantedSubtitle = newSubtitle
+        wantedSecondary = newSecondary
+        useSource(choice)
+        startPlayer(playing, choice.source, position, carriedFonts, paused)
+        if (switchDisplay) display.begin(displayTarget)
     }
 
     override fun skip(segment: MediaSegment) = skipping.skip(segment)
@@ -1567,7 +1282,7 @@ class PlayerViewModel @AssistedInject constructor(
             rescue.onFailure(DecodeFailure(video = true, audio = false), PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
             return
         }
-        val layout = if (isServerStream) TrackLayout.ServerStream(source?.audioIndex) else TrackLayout.OriginalFile
+        val layout = if (stage.isServerStream) TrackLayout.ServerStream(source?.audioIndex) else TrackLayout.OriginalFile
         // 第二条字幕也被播放器标成选中，认第一条时去掉它
         val primaryTracks = stage.playback.value?.primaryTracks(tracks) ?: tracks
         trackMatch = TrackMatcher.match(version, primaryTracks.toPlayerTracks(), layout)
@@ -1580,7 +1295,7 @@ class PlayerViewModel @AssistedInject constructor(
         val before = stage.ready
         stage.update {
             it.copy(
-                audioOptions = audioOptions(version, trackMatch, isServerStream, canSwitchViaServer),
+                audioOptions = audioOptions(version, trackMatch, stage.isServerStream, plans.canSwitchViaServer),
                 subtitleOptions = subtitleOptions(version, trackMatch),
                 selectedAudio = selectedAudio(trackMatch),
                 selectedSubtitle = selectedSubtitle(trackMatch),
@@ -1589,7 +1304,7 @@ class PlayerViewModel @AssistedInject constructor(
         val after = stage.ready
         val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle
         if (subtitleChanged) live.forgetAlignment()
-        if (started && (subtitleChanged || before?.selectedAudio != after?.selectedAudio)) report(PlaybackService::reportProgress)
+        if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) reporting.progress()
     }
 
     /** 想要的音轨不能播时交给播放器自己选，总比没有声音好。 */
@@ -1665,36 +1380,14 @@ class PlayerViewModel @AssistedInject constructor(
         stage.ui.value = PlayerUiState.Finished
     }
 
-    private fun currentReport(positionMillis: Long, isPaused: Boolean): PlaybackReport? {
-        val playing = playing ?: return null
-        val ready = stage.readyForCurrentItem
-        val durationMillis = exoPlayer?.duration?.takeIf { it != C.TIME_UNSET }
-        return PlaybackReport(
-            itemId = playing.id,
-            mediaSourceId = playing.version.id,
-            playSessionId = playSessionId,
-            positionMillis = filmParts?.reportedPosition(playing.id, positionMillis, durationMillis) ?: positionMillis,
-            isPaused = isPaused,
-            audioStreamIndex = ready?.selectedAudio.forServer(),
-            subtitleStreamIndex = ready?.selectedSubtitle.forServer(),
-            playMethod = source?.method ?: PlayMethod.DIRECT_PLAY,
-            queuedItem = queue.current,
+    private fun playbackPosition(): PlaybackPosition? = stage.playback.value?.let { playback ->
+        val player = playback.player
+        PlaybackPosition(
+            millis = playback.positionMillis,
+            durationMillis = player.duration.takeIf { it != C.TIME_UNSET },
+            isPlaying = player.isPlaying,
+            ended = player.playbackState == Player.STATE_ENDED,
         )
-    }
-
-    /** 报告失败不影响播放，不处理。 */
-    private fun report(send: suspend PlaybackService.(Session, PlaybackReport) -> ServerResult<Unit>) {
-        val playback = stage.playback.value ?: return
-        val session = playing?.session ?: return
-        val report = currentReport(playback.positionMillis, isPaused = !playback.player.isPlaying) ?: return
-        // 等着发的那条可能被更新的进度顶掉，报成了才算服务器知道了队列
-        val items = switcher.unreported
-        val changed = report.copy(queue = items)
-        progressReports.send {
-            val sent = playbackService.send(session, changed) is ServerResult.Success
-            // 已经换成别的了就不记：每个开始播放时都重新带上队列
-            if (sent && items != null && stage.playback.value === playback) switcher.onReported(items)
-        }
     }
 
     /** 用户开了错误报告时报告一次播放问题，带上格式和解码情况。在主线程上调用，要在放掉播放器之前。 */
@@ -1715,8 +1408,6 @@ class PlayerViewModel @AssistedInject constructor(
         group.onClosed()
         subtitlePage.stop()
         screenshots.closePage()
-        progressJob?.cancel()
-        switchJob?.cancel()
         releaseCurrent()
         mediaSession?.release()
     }
@@ -1735,7 +1426,6 @@ class PlayerViewModel @AssistedInject constructor(
     /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
     private fun dispose(playback: KoiPlayback) {
         frameSteps.reset()
-        if (playback.player.isPlaying) movedAtMillis = System.currentTimeMillis()
         playback.player.removeListener(listener)
         mediaSession?.player = null
         recordMissingFonts(playback)
@@ -1743,56 +1433,14 @@ class PlayerViewModel @AssistedInject constructor(
         playback.release()
     }
 
-    /** 结束这一集：放掉播放器，在应用级作用域里报告播放结束，页面关了也能报告完。 */
+    /** 结束这一集：报告看到了哪里，放掉播放器。 */
     private fun releaseCurrent() {
-        // 没有播放器时也要清掉，不能留给下一集
-        val skippedToEnd = skippedToEnd.also { skippedToEnd = false }
-        val playback = stage.playback.value ?: return
-        val player = playback.player
-        // 播完、跳过片尾时报告片长，服务器据此标记为已看
-        val finished = player.playbackState == Player.STATE_ENDED || skippedToEnd
-        if (skippedToEnd) movedAtMillis = System.currentTimeMillis()
-        val position = if (finished && player.duration != C.TIME_UNSET) {
-            player.duration
-        } else {
-            playback.positionMillis
-        }
-        val duration = player.duration.takeIf { it != C.TIME_UNSET }
-        val report = currentReport(position, isPaused = true)
-        val item = stage.readyForCurrentItem?.item
-        val parentIds = item?.let { setOfNotNull(it.seasonId, it.seriesId, it.part?.filmId) }.orEmpty()
-        val filmCompleted = report?.let { filmParts?.completion(it, duration) }
-        // 分成几段的单集，看完最后一段才算看完
-        val watchedThrough = (finished || isWatchedThrough(position, item?.runTimeMillis ?: duration)) && filmParts?.next(playing?.id.orEmpty()) == null
-        dispose(playback)
+        reporting.finish()
+        stage.playback.value?.let(::dispose)
         stage.playback.value = null
-        val movedAt = movedAtMillis ?: System.currentTimeMillis()
-        movedAtMillis = null
-
-        val session = playing?.session
-        val wasStarted = started
-        started = false
-        switcher.forgetReported()
-        val unfinished = progressReports.finish()
-        if (wasStarted && session != null && report != null) {
-            // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch {
-                // 报告完各页面就会刷新，重看到哪一集要先记下
-                item?.let { rewatches.played(session, it, watchedThrough) }
-                stoppedReports.report(session, report, movedAt, parentIds, unfinished)
-                filmCompleted?.let { stoppedReports.report(session, it, movedAt) }
-            }
-        } else if (session != null && isServerStream) {
-            // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
-            val playSessionId = playSessionId
-            applicationScope.launch { playbackService.stopTranscode(session, playSessionId) }
-        }
     }
 
     private companion object {
-        /** Jellyfin 网页端也是大约 10 秒报告一次。 */
-        const val PROGRESS_INTERVAL_MS = 10_000L
-
         /** 找不到上一句字幕时后退这么多。 */
         const val REPLAY_FALLBACK_MS = 5_000L
     }

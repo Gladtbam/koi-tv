@@ -63,14 +63,21 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
         if (version == null) versions -= key else versions[key] = version
     }
 
+    val decodings = mutableMapOf<String, VideoDecoding>()
+
+    override suspend fun videoDecoding(session: Session, group: String): VideoDecoding =
+        decodings["${session.key}/$group"] ?: VideoDecoding.AUTO
+
+    override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) {
+        decodings["${session.key}/$group"] = decoding
+    }
+
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int = 0
     override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) = Unit
     override suspend fun stereoSide(session: Session, group: String): StereoSide = StereoSide.BOTH
     override suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide) = Unit
-    override suspend fun videoDecoding(session: Session, group: String): VideoDecoding = VideoDecoding.AUTO
-    override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) = Unit
     override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
     override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit

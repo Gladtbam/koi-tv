@@ -1,6 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.gladtbam.koi.core.model.FilmParts
+import io.github.gladtbam.koi.core.model.PlayMethod
+import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -15,6 +18,12 @@ internal class PlayerStage {
     /** 正在播的条目；还没开始播放时为 null。换一集时加载好了才整个换掉，加载期间还是上一集的。 */
     var playing: PlayingItem? = null
 
+    /** 正在播的地址和怎么播；还没开始播放时为 null。 */
+    var source: PlaybackSource? = null
+
+    /** 正在播分段影片（CD1、CD2……）时，它的每一段。 */
+    var filmParts: FilmParts? = null
+
     /**
      * 最近一次播放中的界面状态。一集播完时界面先变成 [PlayerUiState.Finished]，之后才放掉播放器、报告播放结束，
      * 那时还要知道放的是哪一集、用的哪条音轨和字幕。
@@ -22,6 +31,9 @@ internal class PlayerStage {
     private var lastReady: PlayerUiState.Ready? = null
 
     val player: ExoPlayer? get() = playback.value?.player
+
+    /** 正在播的是服务器转出来的。 */
+    val isServerStream: Boolean get() = source?.method?.let { it != PlayMethod.DIRECT_PLAY } == true
 
     val ready: PlayerUiState.Ready? get() = ui.value as? PlayerUiState.Ready
 
