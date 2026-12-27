@@ -2,12 +2,12 @@ package io.github.gladtbam.koi.server.emby
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import io.github.gladtbam.koi.core.model.HeaderRoute
-import io.github.gladtbam.koi.core.model.HeaderRoutes
+import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerHeader
-import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerRoute
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.server.common.forServer
@@ -186,14 +186,14 @@ class EmbyConnectTest {
         }
     }
 
-    private fun authenticator(headers: ServerHeaders): EmbyAuthenticator {
+    private fun authenticator(routes: ServerRoutes): EmbyAuthenticator {
         val tls = object : ServerTls {
             override val socketFactory = SSLContext.getInstance("TLS").apply { init(null, null, null) }.socketFactory
             override val trustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
                 .apply { init(null as KeyStore?) }.trustManagers.filterIsInstance<X509TrustManager>().first()
             override val hostnameVerifier = HostnameVerifier { _, _ -> false }
         }
-        val client = OkHttpClient.Builder().forServer(tls, headers).build()
+        val client = OkHttpClient.Builder().forServer(tls, routes).build()
         return EmbyAuthenticator(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
     }
 
@@ -215,7 +215,7 @@ class EmbyConnectTest {
             val nas = behindProxy(refuse)
             assertEquals(ServerResult.Failure(ServerError.NOT_A_SERVER), authenticator { _, _ -> emptyList() }.connect(nas))
 
-            val headers = HeaderRoutes(listOf(HeaderRoute(listOf(URI(nas).toURL()), listOf(ServerHeader("X-Key", "secret")))))
+            val headers = KnownServerRoutes(listOf(ServerRoute(listOf(URI(nas).toURL()), listOf(ServerHeader("X-Key", "secret")))))
             val connected = authenticator(headers).connect(nas)
             assertEquals("bef2", (connected as ServerResult.Success).value.id)
         }

@@ -91,6 +91,24 @@
     <string name="ui_headers_error_value">A value can only contain letters A–Z, digits and common symbols, in one line.</string>
     <string name="ui_headers_error_too_many">Limit reached (%1$d). Remove one first.</string>
 
+    <!-- Proxy -->
+    <string name="ui_proxy_title">Proxy</string>
+    <string name="ui_proxy_type">Type</string>
+    <string name="ui_proxy_address">Proxy address</string>
+    <string name="ui_proxy_address_placeholder">For example, 192.168.1.2:7890</string>
+    <string name="ui_proxy_user">User name</string>
+    <string name="ui_proxy_optional">Optional</string>
+    <string name="ui_proxy_password">Password</string>
+    <string name="ui_proxy_password_kept">Saved, not shown</string>
+    <string name="ui_proxy_save">Save</string>
+    <string name="ui_proxy_remove">Remove</string>
+    <string name="ui_proxy_invalid">Enter the proxy as host:port.</string>
+    <string name="ui_proxy_saved">Saved. Koi will use it to connect to the server.</string>
+    <string name="ui_proxy_testing">Saved. Connecting to the server…</string>
+    <string name="ui_proxy_connected">Saved. Koi can reach the server through the proxy.</string>
+    <string name="ui_proxy_unreachable">Saved, but Koi can\'t reach the server through the proxy. Check its type, address, user name and password.</string>
+    <string name="ui_proxy_removed">Removed. Koi now connects directly.</string>
+
     <!-- Pages for phones and computers on the local network -->
     <string name="ui_lan_starting">Getting ready…</string>
     <string name="ui_lan_failed">Can\'t open the page for other devices: the port couldn\'t be used. Leave this page and come back to try again.</string>

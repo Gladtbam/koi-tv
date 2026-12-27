@@ -3,8 +3,10 @@ package io.github.gladtbam.koi.core.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import java.io.File
@@ -37,9 +39,9 @@ class DataStoreSessionRepositoryTest {
 
     private fun file() = File(tmp.root, "sessions.json")
 
-    private val headers = RequestHeaders()
+    private val headers = ServerRouteTable()
 
-    private fun repository(scope: CoroutineScope, file: File = file(), headers: RequestHeaders = this.headers) = DataStoreSessionRepository(
+    private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) = DataStoreSessionRepository(
         DataStoreFactory.create(serializer = StoredSessionsSerializer, scope = scope, produceFile = { file }),
         headers,
     )
@@ -200,7 +202,7 @@ class DataStoreSessionRepositoryTest {
     private val key = ServerHeader("X-Key", "secret-value")
     private val homeUrl = "http://192.168.1.10:8096"
 
-    private fun RequestHeaders.sent(url: String) = URI(url).toURL().let { headersFor(it, it) }
+    private fun ServerRouteTable.sent(url: String) = URI(url).toURL().let { headersFor(it, it) }
 
     /** 在登录页填了 [entered] 再登录。 */
     private suspend fun DataStoreSessionRepository.signIn(session: Session, vararg entered: ServerHeader) {
@@ -220,7 +222,7 @@ class DataStoreSessionRepositoryTest {
         assertEquals(emptyList<String>(), headers.names.value)
         firstScope.coroutineContext[Job]!!.cancelAndJoin()
 
-        val reopened = RequestHeaders()
+        val reopened = ServerRouteTable()
         assertEquals(session, repository(backgroundScope, headers = reopened).activeSession.first())
         assertEquals(listOf(key), reopened.sent("$homeUrl/Items"))
         assertEquals(emptyList<ServerHeader>(), reopened.sent("http://192.168.1.11:8096/Items"))
@@ -333,5 +335,52 @@ class DataStoreSessionRepositoryTest {
     @Test
     fun `会话的文字描述里不含令牌`() {
         assertFalse(session.toString().contains(session.accessToken))
+    }
+
+    private val proxy = ServerProxy(ProxyType.SOCKS5, "192.168.1.2", 1080, "koi", "proxy-secret")
+
+    private fun ServerRouteTable.proxy(url: String) = proxyFor(URI(url).toURL())
+
+    @Test
+    fun `登录时填的代理跟着服务器存下，重新打开后照样用，令牌失效后也留着，退出时删掉`() = runTest {
+        val firstScope = CoroutineScope(coroutineContext + Job())
+        val first = repository(firstScope)
+        headers.setProxy(proxy)
+        first.signIn(session)
+        assertEquals(proxy, first.proxy("server-1").first())
+        assertNull(headers.proxy.value)
+        firstScope.coroutineContext[Job]!!.cancelAndJoin()
+
+        val reopened = ServerRouteTable()
+        val repository = repository(backgroundScope, headers = reopened)
+        assertEquals(session, repository.activeSession.first())
+        assertEquals(proxy, reopened.proxy("$homeUrl/Items"))
+
+        repository.expire(session.key)
+        assertEquals(proxy, reopened.proxy(homeUrl))
+        repository.setActive(session)
+        assertEquals(proxy, repository.proxy("server-1").first())
+
+        repository.remove(session.key)
+        assertNull(reopened.proxy(homeUrl))
+        assertFalse("proxy-secret" in file().readText())
+    }
+
+    @Test
+    fun `在设置里改代理不影响请求头，反过来也一样`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.signIn(session, key)
+        repository.setProxy("server-1", proxy)
+        assertEquals(proxy, headers.proxy(homeUrl))
+        assertEquals(listOf(key), headers.sent(homeUrl))
+
+        repository.removeHeader("server-1", "X-Key")
+        assertEquals(proxy, repository.proxy("server-1").first())
+        repository.setProxy("server-1", null)
+        assertNull(headers.proxy(homeUrl))
+        assertFalse("proxy-secret" in file().readText())
+        // 没有这台服务器时什么也不做
+        repository.setProxy("nobody", proxy)
+        assertNull(repository.proxy("nobody").first())
     }
 }

@@ -58,11 +58,13 @@ fun ServerSelectScreen(
     onServerConnected: (ServerInfo) -> Unit,
     onPhoneLogin: (address: String) -> Unit,
     onEditHeaders: () -> Unit,
+    onEditProxy: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ServerSelectViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val headerNames by viewModel.headerNames.collectAsStateWithLifecycle()
+    val usesProxy by viewModel.usesProxy.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.connectedServer) {
         val server = uiState.connectedServer ?: return@LaunchedEffect
@@ -73,11 +75,13 @@ fun ServerSelectScreen(
     ServerSelectContent(
         uiState = uiState,
         headerCount = headerNames.size,
+        usesProxy = usesProxy,
         onConnect = viewModel::connect,
         onConnectDiscovered = viewModel::connect,
         onDiscoverAgain = viewModel::discover,
         onPhoneLogin = { address -> onPhoneLogin(viewModel.phoneLoginAddress(address)) },
         onEditHeaders = onEditHeaders,
+        onEditProxy = onEditProxy,
         modifier = modifier,
     )
     uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
@@ -87,11 +91,13 @@ fun ServerSelectScreen(
 internal fun ServerSelectContent(
     uiState: ServerSelectUiState,
     headerCount: Int,
+    usesProxy: Boolean,
     onConnect: (String) -> Unit,
     onConnectDiscovered: (DiscoveredServer) -> Unit,
     onDiscoverAgain: () -> Unit,
     onPhoneLogin: (address: String) -> Unit,
     onEditHeaders: () -> Unit,
+    onEditProxy: () -> Unit,
     modifier: Modifier = Modifier,
     address: TextFieldState = rememberTextFieldState(),
 ) {
@@ -100,9 +106,10 @@ internal fun ServerSelectContent(
     val connectFocus = remember { FocusRequester() }
     val firstServerFocus = remember { FocusRequester() }
     val headersFocus = remember { FocusRequester() }
+    val proxyFocus = remember { FocusRequester() }
     var addressFocused by remember { mutableStateOf(false) }
-    // 从“自定义请求头”返回时焦点回到它的按钮，其他时候都从地址开始
-    var editingHeaders by rememberSaveable { mutableStateOf(false) }
+    // 从“自定义请求头”和“代理”返回时焦点回到它的按钮，其他时候都从地址开始
+    var editing by rememberSaveable { mutableStateOf<ConnectionOption?>(null) }
 
     val submit: () -> Unit = {
         if (address.text.isBlank()) addressFocus.tryRequestFocus() else onConnect(address.text.toString())
@@ -111,8 +118,12 @@ internal fun ServerSelectContent(
     // 到点切换主题时页面重新挂上去，焦点会丢
     LaunchedEffect(KoiTheme.style) {
         withFrameNanos { }
-        (if (editingHeaders) headersFocus else addressFocus).tryRequestFocus()
-        editingHeaders = false
+        when (editing) {
+            ConnectionOption.HEADERS -> headersFocus
+            ConnectionOption.PROXY -> proxyFocus
+            null -> addressFocus
+        }.tryRequestFocus()
+        editing = null
     }
     // 发现第一台服务器时，如果用户还没开始输入地址，就把焦点移过去，按确认键即可连接
     val hasDiscovered = uiState.discovered.isNotEmpty()
@@ -172,7 +183,7 @@ internal fun ServerSelectContent(
                     }
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             text = stringResource(R.string.login_manual_title),
                             modifier = Modifier.weight(1f),
@@ -181,7 +192,7 @@ internal fun ServerSelectContent(
                         // 多数人用不到，不占输入框下面的位置
                         OutlinedButton(
                             onClick = {
-                                editingHeaders = true
+                                editing = ConnectionOption.HEADERS
                                 onEditHeaders()
                             },
                             modifier = Modifier.focusRequester(headersFocus),
@@ -193,6 +204,15 @@ internal fun ServerSelectContent(
                                     stringResource(R.string.login_headers_count, headerCount)
                                 },
                             )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                editing = ConnectionOption.PROXY
+                                onEditProxy()
+                            },
+                            modifier = Modifier.focusRequester(proxyFocus),
+                        ) {
+                            Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
                         }
                     }
                     KoiTextField(
@@ -230,6 +250,9 @@ internal fun ServerSelectContent(
         }
     }
 }
+
+/** 连接手动输入的地址时，可以另外填的。 */
+private enum class ConnectionOption { HEADERS, PROXY }
 
 @Composable
 private fun DiscoveredServerList(
@@ -291,11 +314,13 @@ private fun ServerSelectPreview() {
                 error = ServerError.UNREACHABLE,
             ),
             headerCount = 2,
+            usesProxy = true,
             onConnect = {},
             onConnectDiscovered = {},
             onDiscoverAgain = {},
             onPhoneLogin = {},
             onEditHeaders = {},
+            onEditProxy = {},
         )
     }
 }

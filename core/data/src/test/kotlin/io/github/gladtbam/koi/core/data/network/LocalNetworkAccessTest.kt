@@ -1,10 +1,15 @@
 package io.github.gladtbam.koi.core.data.network
 
+import io.github.gladtbam.koi.core.model.ProxyType
+import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import java.net.InetAddress
+import java.net.URL
 import java.net.UnknownHostException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -33,8 +38,8 @@ class LocalNetworkAccessTest {
     private fun session(id: String, address: String) =
         Session(ServerInfo(id, id, "10.11.0", ServerType.JELLYFIN, address), userId = "user", userName = "koi", accessToken = "token")
 
-    private fun access(platform: LocalNetworkPlatform) =
-        DefaultLocalNetworkAccess(platform, sessions, noticeRead) { "192.168." in it }
+    private fun access(platform: LocalNetworkPlatform, routes: ServerRoutes = ServerRoutes { _, _ -> emptyList() }) =
+        DefaultLocalNetworkAccess(platform, sessions, noticeRead, routes) { "192.168." in it }
 
     private fun TestScope.settle(access: LocalNetworkAccess, session: Session) =
         launch(UnconfinedTestDispatcher(testScheduler)) { access.settleFor(session.key) }
@@ -169,5 +174,18 @@ class LocalNetworkAccessTest {
         )) {
             assertFalse(address, local(address))
         }
+    }
+
+    @Test
+    fun `走代理时看代理在不在局域网里`() = runTest {
+        fun routes(proxyHost: String) = object : ServerRoutes {
+            override fun headersFor(server: URL, current: URL) = emptyList<ServerHeader>()
+            override fun proxyFor(server: URL) = ServerProxy(ProxyType.HTTP, proxyHost, 7890)
+        }
+        val nearby = request(access(FakePlatform(), routes("192.168.1.2")), "https://nas.example.com")
+        assertFalse(nearby.isCompleted)
+        nearby.cancel()
+        // 代理在外网时，局域网的写法也是在代理那边的，不用问
+        assertFalse(request(access(FakePlatform(), routes("proxy.example.com")), "http://192.168.1.10:8096").await())
     }
 }

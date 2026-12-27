@@ -124,7 +124,7 @@ internal class DefaultServerAddresses(
     private val elapsedMillis: () -> Long,
     private val log: (String) -> Unit,
     private val localNetwork: LocalNetworkAccess,
-    private val headers: RequestHeaders = RequestHeaders(),
+    private val routes: ServerRouteTable = ServerRouteTable(),
 ) : ServerAddresses {
 
     @Inject
@@ -134,7 +134,7 @@ internal class DefaultServerAddresses(
         authenticator: ServerAuthenticator,
         certificates: ServerCertificates,
         wakeOnLan: WakeOnLan,
-        headers: RequestHeaders,
+        routes: ServerRouteTable,
         localNetwork: LocalNetworkAccess,
     ) : this(
         sessions,
@@ -145,7 +145,7 @@ internal class DefaultServerAddresses(
         SystemClock::elapsedRealtime,
         { Log.i(TAG, it) },
         localNetwork,
-        headers,
+        routes,
     )
 
     private val visible = MutableStateFlow(false)
@@ -248,7 +248,7 @@ internal class DefaultServerAddresses(
     override suspend fun add(server: ServerInfo, address: String): AddAddressResult {
         certificates.forgetRejected(address)
         localNetwork.request(address)
-        return when (val result = headers.tryAddress(server.id, address) { authenticator.connect(address) }) {
+        return when (val result = routes.tryAddress(server.id, address) { authenticator.connect(address) }) {
             is ServerResult.Success -> when {
                 result.value.id != server.id || result.value.type != server.type -> AddAddressResult.OtherServer
                 result.value.baseUrl in known(server) -> AddAddressResult.Duplicate

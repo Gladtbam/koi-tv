@@ -169,6 +169,14 @@ internal fun AccountSettingsPage(
             }
             item {
                 LinkSettingRow(
+                    title = stringResource(UiR.string.ui_proxy_title),
+                    detail = stringResource(R.string.settings_proxy_detail, account.serverName),
+                    onClick = { onOpen(SettingsDestination.SERVER_PROXY) },
+                    modifier = Modifier.settingRow(focusMemory, "serverProxy"),
+                )
+            }
+            item {
+                LinkSettingRow(
                     title = stringResource(R.string.settings_connection),
                     detail = stringResource(R.string.settings_connection_detail, account.serverName),
                     onClick = { onOpen(SettingsDestination.CONNECTION) },

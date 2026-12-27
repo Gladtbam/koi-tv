@@ -24,6 +24,9 @@ data object ServerSelectKey : NavKey
 data object LoginHeadersKey : NavKey
 
 @Serializable
+data object LoginProxyKey : NavKey
+
+@Serializable
 data class LoginKey(val server: ServerInfo) : NavKey
 
 /** 用手机登录。[address] 是手机表单里先填好的服务器地址，不知道时为空。 */
@@ -74,6 +77,9 @@ data object DownloadMirrorKey : NavKey
 /** 设置里的“自定义请求头”：当前账号所在服务器的。 */
 @Serializable
 data object CustomHeadersKey : NavKey
+
+@Serializable
+data object ServerProxyKey : NavKey
 
 /** 连接和测速，从设置页打开。 */
 @Serializable

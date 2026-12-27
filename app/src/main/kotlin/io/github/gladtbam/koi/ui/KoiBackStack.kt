@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
+import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
@@ -99,6 +100,7 @@ internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
     SettingsDestination.SERVER_WAKE -> ServerWakeKey
     SettingsDestination.CUSTOM_HEADERS -> CustomHeadersKey
+    SettingsDestination.SERVER_PROXY -> ServerProxyKey
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
     SettingsDestination.SCREENSAVER_PREVIEW -> null

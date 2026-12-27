@@ -25,7 +25,7 @@ import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.FontAttachment
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.TranscodeRequest
@@ -50,7 +50,7 @@ import kotlinx.coroutines.runInterruptible
 class KoiPlayerFactory(
     private val context: Context,
     private val deviceTier: DeviceTier,
-    private val serverHeaders: ServerHeaders,
+    private val serverRoutes: ServerRoutes,
     /** 这台设备 FFmpeg 软解跟不上的视频（见 [SoftwareDecodeKey]），判断能不能直接播放时不再软解它们。 */
     slowSoftwareDecoding: () -> Set<String> = { emptySet() },
 ) : PlaybackDevice {
@@ -187,7 +187,7 @@ class KoiPlayerFactory(
         val bytes = wanted.coerceIn(2L * MIB, limit.toLong()).toInt()
         if (freeJavaMemory() < bytes * 4L) return null
         return try {
-            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, serverHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
+            runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, serverRoutes, READ_TIMEOUT_MS)).load(url, bytes) }
         } catch (e: IOException) {
             // 不用再读了、中断的时候也是 IOException
             currentCoroutineContext().ensureActive()
@@ -281,9 +281,9 @@ class KoiPlayerFactory(
         fun DataSource.Factory.withLocalFiles() = if (networkOnly) this else DefaultDataSource.Factory(context, this)
         val downloadSpeed = DownloadSpeed()
         val networkRecovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
-        // 别的设备给的地址不带用户给服务器填的请求头，哪怕正好指着那台服务器
-        val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
-        val videoSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly)
+        // 别的设备给的地址不带用户给服务器填的请求头、不走代理，哪怕正好指着那台服务器
+        val routes = if (networkOnly) ServerRoutes { _, _ -> emptyList() } else serverRoutes
+        val videoSource = httpDataSource(serverUrl, httpHeaders, routes, READ_TIMEOUT_MS, networkRecovery, networkOnly)
         val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         val bufferBytes = deviceTier.totalBufferMegabytes(tuning.bufferSize, memoryClass) * MIB
         val parallel = if (loading.parallel) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
@@ -291,7 +291,7 @@ class KoiPlayerFactory(
         val serverSource = parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource
         val dataSource = (storage?.let { DiskBufferDataSource.Factory(serverSource, it) } ?: serverSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
-        val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
+        val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, routes, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
         val playbackFonts = PlaybackFonts(assHandler::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
         val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
             .also { it.start() }
@@ -414,14 +414,14 @@ class KoiPlayerFactory(
     private fun httpDataSource(
         serverUrl: String?,
         headers: Map<String, String>,
-        customHeaders: ServerHeaders,
+        routes: ServerRoutes,
         readTimeoutMs: Int,
         listener: TransferListener? = null,
         refusesThisDevice: Boolean = false,
     ) = ServerHttpDataSource.Factory(
         serverUrl = serverUrl,
         credentials = headers,
-        serverHeaders = customHeaders,
+        serverRoutes = routes,
         userAgent = Util.getUserAgent(context, USER_AGENT_NAME),
         connectTimeoutMs = CONNECT_TIMEOUT_MS,
         readTimeoutMs = readTimeoutMs,

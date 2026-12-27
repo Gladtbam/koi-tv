@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.LoginHeaders
+import io.github.gladtbam.koi.core.data.LoginProxy
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
@@ -15,10 +16,13 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -40,6 +44,7 @@ class ServerSelectViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
     private val certificates: ServerCertificates,
     private val headers: LoginHeaders,
+    proxy: LoginProxy,
     private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
@@ -52,6 +57,9 @@ class ServerSelectViewModel @Inject constructor(
 
     /** 给手动输入的地址填的请求头的名称。 */
     val headerNames: StateFlow<List<String>> = headers.names
+
+    /** 给手动输入的地址填了代理。 */
+    val usesProxy: StateFlow<Boolean> = proxy.proxy.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         // 刚在提示里选过“以后再说”时不接着问
@@ -84,7 +92,7 @@ class ServerSelectViewModel @Inject constructor(
         }
     }
 
-    /** 连接手动输入的 [address]，带上填的请求头。 */
+    /** 连接手动输入的 [address]，带上填的请求头，走填的代理。 */
     fun connect(address: String) {
         val trimmed = address.trim()
         if (trimmed.isEmpty() || connectJob?.isActive == true) return
@@ -103,7 +111,7 @@ class ServerSelectViewModel @Inject constructor(
         return _uiState.value.discovered.firstOrNull()?.address.orEmpty()
     }
 
-    /** 连接在局域网里发现的服务器。请求头是给手动输入的地址填的，不发给它。 */
+    /** 连接在局域网里发现的服务器。请求头和代理是给手动输入的地址填的，它不用。 */
     fun connect(server: DiscoveredServer) {
         if (connectJob?.isActive == true) return
         retry = { connect(server) }

@@ -2,10 +2,11 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
-import io.github.gladtbam.koi.core.model.HeaderRoute
 import io.github.gladtbam.koi.core.model.HeaderRules
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.ServerRoute
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
@@ -23,22 +24,23 @@ import kotlinx.serialization.Serializable
  * 用 DataStore 把会话存成应用私有目录里的 JSON 文件。
  *
  * 令牌以明文保存，靠的是应用私有目录和关闭备份（见 app 的清单和数据提取规则）。
- * 账号的 PIN 和服务器的自定义请求头也在这个文件里，删掉账号时跟着删掉。
+ * 账号的 PIN、服务器的自定义请求头和代理也在这个文件里，删掉账号时跟着删掉。
  *
- * 请求头每次有变化都告诉 [requestHeaders]，发请求的地方从它那里取。
+ * 请求头和代理每次有变化都告诉 [routes]，发请求的地方从它那里取。
  */
 internal class DataStoreSessionRepository(
     store: DataStore<StoredSessions>,
-    private val requestHeaders: RequestHeaders = RequestHeaders(),
+    private val routes: ServerRouteTable = ServerRouteTable(),
 ) : SessionRepository,
     AccountStore,
     ServerAddressStore,
-    CustomHeaders {
+    CustomHeaders,
+    ServerProxies {
 
-    private val dataStore = MemoryFallbackDataStore(store) { requestHeaders.store(it.headerRoutes()) }
+    private val dataStore = MemoryFallbackDataStore(store) { routes.store(it.serverRoutes()) }
 
-    /** 拿到会话的人马上会用它发请求，所以先把请求头准备好。 */
-    private val contents: Flow<StoredSessions> = dataStore.data.onEach { requestHeaders.load(it.headerRoutes()) }
+    /** 拿到会话的人马上会用它发请求，所以先把请求头和代理准备好。 */
+    private val contents: Flow<StoredSessions> = dataStore.data.onEach { routes.load(it.serverRoutes()) }
 
     override val activeSession: Flow<Session?> = contents
         .map { stored -> stored.sessions.firstOrNull { it.key == stored.activeKey } }
@@ -64,25 +66,25 @@ internal class DataStoreSessionRepository(
                 sessions = sessions,
                 activeKey = session.key,
                 pins = stored.pins - session.key,
-                requestHeaders = stored.requestHeaders.forServers(sessions) + headersAfterLogin(session.server, stored),
+                requestHeaders = stored.requestHeaders.forServers(sessions) + settingsAfterLogin(session.server, stored),
             ).withServer(saved.server.id) { server ->
                 // 这次登录用了新的地址时，这台服务器上的其他账号也有
                 if (saved.server.addresses.isEmpty()) server else server.copy(addresses = saved.server.addresses)
             }
         }
-        requestHeaders.clear()
+        routes.clear()
     }
 
     /**
-     * 登录 [server] 后该存的请求头：这次填了新的就换掉原来的，没填就沿用这台服务器的。都没有时，如果登录时带着
-     * 这个地址上别的服务器的（重装后换了 ID，或者在同一个代理后面），也照着存，不然登录之后反而连不上。
+     * 登录 [server] 后该存的请求头和代理：这次填了新的就换掉原来的，没填就沿用这台服务器的。都没有时，如果登录时用着
+     * 这个地址上别的服务器的（重装后换了 ID，或者在同一个反向代理后面），也照着存，不然登录之后反而连不上。
      */
-    private fun headersAfterLogin(server: ServerInfo, stored: StoredSessions): Map<String, StoredHeaders> {
-        val headers = requestHeaders.entered(server)
-            ?: stored.requestHeaders[server.id]?.headers
-            ?: requestHeaders.sentTo(server)
+    private fun settingsAfterLogin(server: ServerInfo, stored: StoredSessions): Map<String, StoredHeaders> {
+        val saved = stored.requestHeaders[server.id]
+        val headers = routes.entered(server) ?: saved?.headers?.ifEmpty { null } ?: routes.sentTo(server)
         val allowed = headers.filter { HeaderRules.problem(it, server.type) == null }
-        return if (allowed.isEmpty()) emptyMap() else mapOf(server.id to StoredHeaders(allowed))
+        val proxy = routes.enteredProxy(server) ?: saved?.proxy ?: routes.usedBy(server)
+        return if (allowed.isEmpty() && proxy == null) emptyMap() else mapOf(server.id to StoredHeaders(allowed, proxy = proxy))
     }
 
     override suspend fun update(key: String, transform: (Session) -> Session) {
@@ -187,9 +189,15 @@ internal class DataStoreSessionRepository(
     private suspend fun updateHeaders(serverId: String, transform: (List<ServerHeader>) -> List<ServerHeader>) {
         dataStore.updateData { stored ->
             if (stored.sessions.none { it.server.id == serverId }) return@updateData stored
-            val headers = transform(stored.requestHeaders[serverId]?.headers.orEmpty())
-            val others = stored.requestHeaders - serverId
-            stored.copy(requestHeaders = if (headers.isEmpty()) others else others + (serverId to StoredHeaders(headers)))
+            stored.withSettings(serverId) { it.copy(headers = transform(it.headers)) }
+        }
+    }
+
+    override fun proxy(serverId: String): Flow<ServerProxy?> = contents.map { it.requestHeaders[serverId]?.proxy }.distinctUntilChanged()
+
+    override suspend fun setProxy(serverId: String, proxy: ServerProxy?) {
+        dataStore.updateData { stored ->
+            if (stored.sessions.none { it.server.id == serverId }) stored else stored.withSettings(serverId) { it.copy(proxy = proxy) }
         }
     }
 
@@ -220,14 +228,25 @@ internal data class StoredSessions(
     val pins: Map<String, StoredPin> = emptyMap(),
     val askOnStart: Boolean = true,
     /**
-     * 服务器 ID 对应用户给它填的请求头。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
+     * 服务器 ID 对应用户给它填的请求头和代理。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
      */
     val requestHeaders: Map<String, StoredHeaders> = emptyMap(),
 )
 
 /** [addresses] 只在这台服务器上已经没有账号时才有：令牌失效后还没重新登录，要靠它认出是哪台服务器。 */
 @Serializable
-internal data class StoredHeaders(val headers: List<ServerHeader>, val addresses: List<String> = emptyList())
+internal data class StoredHeaders(
+    val headers: List<ServerHeader> = emptyList(),
+    val addresses: List<String> = emptyList(),
+    val proxy: ServerProxy? = null,
+)
+
+/** 改服务器 [serverId] 的请求头或代理，都没有了就不留。 */
+private fun StoredSessions.withSettings(serverId: String, transform: (StoredHeaders) -> StoredHeaders): StoredSessions {
+    val changed = transform(requestHeaders[serverId] ?: StoredHeaders())
+    val others = requestHeaders - serverId
+    return copy(requestHeaders = if (changed.headers.isEmpty() && changed.proxy == null) others else others + (serverId to changed))
+}
 
 private fun Map<String, StoredHeaders>.forServers(sessions: List<Session>): Map<String, StoredHeaders> =
     filterKeys { serverId -> sessions.any { it.server.id == serverId } }
@@ -241,12 +260,12 @@ private fun StoredSessions.headersWithAddresses(key: String): Map<String, Stored
 
 private fun ServerInfo.knownAddresses(): List<String> = (allAddresses + baseUrl).distinct()
 
-/** 保存着的服务器的地址和请求头。没填请求头的也要有，见 [HeaderRoute]。 */
-private fun StoredSessions.headerRoutes(): List<RequestHeaders.Known> {
-    fun route(serverId: String, addresses: List<String>): RequestHeaders.Known {
+/** 保存着的服务器的地址、请求头和代理。都没填的也要有，见 [ServerRoute]。 */
+private fun StoredSessions.serverRoutes(): List<ServerRouteTable.Known> {
+    fun route(serverId: String, addresses: List<String>): ServerRouteTable.Known {
         // 存之前检查过，这里再查一次：不合法的值会让网络库抛异常，异常信息里带着原文
         val headers = requestHeaders[serverId]?.headers.orEmpty().filter { HeaderRules.problem(it, type = null) == null }
-        return RequestHeaders.Known(serverId, HeaderRoute(addresses.mapNotNull { serverUrl(it) }, headers))
+        return ServerRouteTable.Known(serverId, ServerRoute(addresses.mapNotNull { serverUrl(it) }, headers, requestHeaders[serverId]?.proxy))
     }
     val servers = sessions.groupBy({ it.server.id }, { it.server.knownAddresses() })
     return servers.map { (id, addresses) -> route(id, addresses.flatten().distinct()) } +

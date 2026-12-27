@@ -88,6 +88,24 @@
     <string name="ui_headers_error_value">值只能包含英文字母、數字和常用符號，不能換行。</string>
     <string name="ui_headers_error_too_many">已達到上限（%1$d 個），請先刪除一個。</string>
 
+    <!-- 代理伺服器 -->
+    <string name="ui_proxy_title">代理伺服器</string>
+    <string name="ui_proxy_type">類型</string>
+    <string name="ui_proxy_address">代理伺服器位址</string>
+    <string name="ui_proxy_address_placeholder">例如 192.168.1.2:7890</string>
+    <string name="ui_proxy_user">使用者名稱</string>
+    <string name="ui_proxy_optional">選填</string>
+    <string name="ui_proxy_password">密碼</string>
+    <string name="ui_proxy_password_kept">已儲存，不顯示</string>
+    <string name="ui_proxy_save">儲存</string>
+    <string name="ui_proxy_remove">清除</string>
+    <string name="ui_proxy_invalid">位址不正確，應為「主機:連接埠」。</string>
+    <string name="ui_proxy_saved">已儲存，連線伺服器時使用。</string>
+    <string name="ui_proxy_testing">已儲存，正在連線伺服器…</string>
+    <string name="ui_proxy_connected">已儲存，可以透過代理伺服器連線。</string>
+    <string name="ui_proxy_unreachable">已儲存，但無法透過代理伺服器連線。請檢查代理伺服器的類型、位址、使用者名稱和密碼。</string>
+    <string name="ui_proxy_removed">已清除，改為直接連線。</string>
+
     <!-- 區域網路裡給手機和電腦用的網頁 -->
     <string name="ui_lan_starting">正在準備…</string>
     <string name="ui_lan_failed">無法開啟區域網路頁面：連接埠無法使用。請離開此頁面後重試。</string>

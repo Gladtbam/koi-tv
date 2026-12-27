@@ -42,11 +42,11 @@ class ServerConnectionTest {
         return "http://127.0.0.1:${server.address.port}"
     }
 
-    private fun open(url: String, headers: ServerHeaders = NoHeaders, credentials: Map<String, String> = mapOf(TOKEN to "secret")) =
-        openServerConnection(URL(url), credentials, headers) { it.connectTimeout = 2_000 }
+    private fun open(url: String, routes: ServerRoutes = NoHeaders, credentials: Map<String, String> = mapOf(TOKEN to "secret")) =
+        openServerConnection(URL(url), credentials, routes) { it.connectTimeout = 2_000 }
 
     private fun headersFor(address: String, name: String = CUSTOM) =
-        HeaderRoutes(listOf(HeaderRoute(listOf(URI(address).toURL()), listOf(ServerHeader(name, "custom")))))
+        KnownServerRoutes(listOf(ServerRoute(listOf(URI(address).toURL()), listOf(ServerHeader(name, "custom")))))
 
     @Test
     fun `跳到别的地址时不带登录请求头`() {
@@ -143,6 +143,6 @@ class ServerConnectionTest {
     private companion object {
         const val TOKEN = "X-Emby-Token"
         const val CUSTOM = "CF-Access-Client-Secret"
-        val NoHeaders = ServerHeaders { _, _ -> emptyList() }
+        val NoHeaders = ServerRoutes { _, _ -> emptyList() }
     }
 }

@@ -562,6 +562,8 @@
     <string name="server_wake_invalid">This isn\'t a valid MAC address. It has 12 digits from 0–9 and A–F.</string>
     <string name="settings_headers_detail">For a reverse proxy that requires certain headers</string>
     <string name="settings_headers_intro">Add these if the reverse proxy in front of \"%1$s\" requires certain request headers, such as a Cloudflare Access service token. Koi sends them only to this server. If it has an HTTPS address, they\'re never sent over HTTP. Saved values aren\'t shown again.</string>
+    <string name="settings_proxy_detail">HTTP or SOCKS5 proxy used to connect to \"%1$s\"</string>
+    <string name="settings_proxy_intro">Koi connects to \"%1$s\" through this proxy for browsing, images and playback. If the server also has a remote address, its local addresses don\'t use the proxy. When an address starts with http://, the proxy can see everything sent through it.</string>
     <string name="settings_scan">Scan libraries</string>
     <string name="settings_scan_detail">Have \"%1$s\" look for new, changed and removed files</string>
     <string name="settings_scan_confirm_title">Scan all libraries on \"%1$s\"?</string>

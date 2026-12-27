@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.core.data
 
-import io.github.gladtbam.koi.core.model.HeaderRoute
+import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.ServerRoute
 import io.github.gladtbam.koi.core.model.ServerType
 import java.io.IOException
 import java.net.URI
@@ -13,17 +15,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class RequestHeadersTest {
+class ServerRouteTableTest {
 
     private val key = ServerHeader("X-Key", "secret")
-    private val headers = RequestHeaders()
+    private val headers = ServerRouteTable()
 
     private fun sent(url: String) = URI(url).toURL().let { headers.headersFor(it, it) }
 
     private fun server(address: String) = ServerInfo("server-1", "NAS", "1", ServerType.JELLYFIN, address)
 
     private fun known(address: String, vararg values: ServerHeader) =
-        RequestHeaders.Known("server-1", HeaderRoute(listOf(URI(address).toURL()), values.toList()))
+        ServerRouteTable.Known("server-1", ServerRoute(listOf(URI(address).toURL()), values.toList()))
 
     @Test
     fun `填了以后只发给正在连接的地址，离开登录页就不再发`() {
@@ -112,5 +114,38 @@ class RequestHeadersTest {
         // 同一个主机换成了 https
         assertFalse(headers.isNewAddress(server("https://nas.example.com")))
         assertFalse(headers.isNewAddress(server("https://evil.example.com").copy(id = "server-2")))
+    }
+
+    private val proxy = ServerProxy(ProxyType.HTTP, "192.168.1.2", 7890)
+
+    private fun proxy(url: String) = headers.proxyFor(URI(url).toURL())
+
+    @Test
+    fun `登录页填的代理只用于手动输入的地址，离开后不再用`() {
+        headers.setProxy(proxy)
+        assertNull(proxy("https://nas.example.com"))
+        // 没有填请求头，地址照原样
+        assertEquals("nas.example.com", headers.connectTo("nas.example.com"))
+        assertEquals(proxy, proxy("http://nas.example.com:8096"))
+        assertEquals(proxy, headers.enteredProxy(server("http://nas.example.com:8096")))
+        // 局域网里找到的直接连，手机上填的地址也走代理
+        headers.connectWithout()
+        assertNull(proxy("http://nas.example.com:8096"))
+        headers.connectWithout("friend.example.com")
+        assertEquals(proxy, proxy("https://friend.example.com"))
+
+        headers.clear()
+        assertNull(proxy("https://friend.example.com"))
+        assertNull(headers.proxy.value)
+    }
+
+    @Test
+    fun `给服务器添加地址时也走它的代理，添加的是局域网地址就不走`() = runTest {
+        val route = ServerRoute(listOf(URI("https://nas.example.com").toURL()), emptyList(), proxy)
+        headers.store(listOf(ServerRouteTable.Known("server-1", route)))
+        assertEquals(proxy, headers.tryAddress("server-1", "https://new.example.com") { proxy("https://new.example.com") })
+        assertNull(headers.tryAddress("server-1", "http://192.168.1.10:8096") { proxy("http://192.168.1.10:8096") })
+        assertNull(headers.tryAddress("nobody", "https://new.example.com") { proxy("https://new.example.com") })
+        assertNull(proxy("https://new.example.com"))
     }
 }

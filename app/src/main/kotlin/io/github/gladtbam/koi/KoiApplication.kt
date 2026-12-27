@@ -20,12 +20,14 @@ import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.data.remote.ServerChanges
 import io.github.gladtbam.koi.core.data.sync.SettingsSync
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
-import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.ProxyLogins
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.image.KoiImageLoader
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
+import java.net.Authenticator
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +68,7 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var serverTls: Lazy<ServerTls>
 
     @Inject
-    lateinit var serverHeaders: Lazy<ServerHeaders>
+    lateinit var serverRoutes: Lazy<ServerRoutes>
 
     @Inject
     lateinit var serverAddresses: Lazy<ServerAddresses>
@@ -102,6 +104,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         telemetry.start()
         // 用户确认过的自签名证书也能连，要在第一次联网之前装上
         certificateSetup.get().start(applicationScope)
+        // 代理要求登录时，系统来问这里
+        Authenticator.setDefault(ProxyLogins { serverRoutes.get() })
         // 内置的字幕字体第一次要复制约 19 MB，先在后台做好，免得卡住第一次播放
         applicationScope.launch(Dispatchers.IO) { playerFactory.get().warmUp() }
         // 服务器有几个地址时，打开 Koi 选一个连得上的
@@ -136,5 +140,5 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
 
     // Coil 第一次加载图片时才调用，那时依赖注入早已完成
     override fun newImageLoader(context: Context): ImageLoader =
-        KoiImageLoader.create(context, deviceTier.get(), serverTls.get(), serverHeaders.get())
+        KoiImageLoader.create(context, deviceTier.get(), serverTls.get(), serverRoutes.get())
 }

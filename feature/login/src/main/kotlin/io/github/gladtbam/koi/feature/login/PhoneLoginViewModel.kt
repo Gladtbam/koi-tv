@@ -149,7 +149,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
         val to = serverUrl(form.address)
         // 顺序不能反：给 https 填的不能发到 http 上去
         if (from != null && to != null && isSameServer(from, to)) return headers.connectTo(form.address)
-        headers.connectWithout()
+        headers.connectWithout(form.address)
         return form.address
     }
 

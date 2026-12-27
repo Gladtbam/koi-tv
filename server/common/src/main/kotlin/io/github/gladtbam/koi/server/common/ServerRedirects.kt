@@ -1,6 +1,6 @@
 package io.github.gladtbam.koi.server.common
 
-import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.isSameServer
 import java.io.IOException
@@ -11,20 +11,22 @@ import okhttp3.Response
 
 /**
  * 请求媒体服务器用的客户端：证书按 [tls] 校验，跟随重定向时登录令牌只发给服务器自己，
- * 用户给服务器填的请求头（[headers]）也一样，见 [CustomHeaders]。
+ * 用户给服务器填的请求头（[routes]）也一样，见 [CustomHeaders]；填了代理的走代理，见 [through]。
  */
-fun OkHttpClient.Builder.forServer(tls: ServerTls, headers: ServerHeaders): OkHttpClient.Builder =
+fun OkHttpClient.Builder.forServer(tls: ServerTls, routes: ServerRoutes): OkHttpClient.Builder =
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
+        .through(routes)
         .addNetworkInterceptor(ServerRedirects)
-        .addNetworkInterceptor(CustomHeaders(headers))
+        .addNetworkInterceptor(CustomHeaders(routes))
 
 /** 同上，用来建 WebSocket：OkHttp 建 WebSocket 时不经过网络拦截器，重定向由 [SameServerRedirects] 跟。 */
-fun OkHttpClient.Builder.forServerSocket(tls: ServerTls, headers: ServerHeaders): OkHttpClient.Builder =
+fun OkHttpClient.Builder.forServerSocket(tls: ServerTls, routes: ServerRoutes): OkHttpClient.Builder =
     sslSocketFactory(tls.socketFactory, tls.trustManager)
         .hostnameVerifier(tls.hostnameVerifier)
+        .through(routes)
         .followRedirects(false)
-        .addInterceptor(SameServerRedirects(headers))
+        .addInterceptor(SameServerRedirects(routes))
 
 /** 放着登录令牌的请求头。 */
 private val CREDENTIAL_HEADERS = listOf("Authorization", "X-Emby-Authorization", "X-Emby-Token")
@@ -81,7 +83,7 @@ internal object ServerRedirects : Interceptor {
 }
 
 /** 只跟着跳到同一台服务器的地址，请求头不变；跳到别处的回应原样返回，WebSocket 就建不起来。 */
-internal class SameServerRedirects(private val headers: ServerHeaders) : Interceptor {
+internal class SameServerRedirects(private val routes: ServerRoutes) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val server = chain.request().url
@@ -99,7 +101,7 @@ internal class SameServerRedirects(private val headers: ServerHeaders) : Interce
 
     private fun Interceptor.Chain.connect(server: HttpUrl, target: HttpUrl): Response {
         val request = request().newBuilder().url(target).build()
-        return proceed(request.with(headers.headersFor(server.toUrl(), target.toUrl()))).withoutProxyChallenge()
+        return proceed(request.with(routes.headersFor(server.toUrl(), target.toUrl()))).withoutProxyChallenge()
     }
 
     private companion object {

@@ -5,10 +5,12 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
-import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.openServerConnection
+import io.github.gladtbam.koi.core.model.serverUrl
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -43,20 +45,27 @@ class BandwidthEstimator internal constructor(
     private val probe: BandwidthProbe,
     private val now: () -> Long,
     private val log: (String) -> Unit,
+    private val routes: ServerRoutes = ServerRoutes { _, _ -> emptyList() },
 ) : RecentBandwidth {
 
     @Inject
-    constructor(playbackService: PlaybackService, headers: ServerHeaders) : this(
+    constructor(playbackService: PlaybackService, routes: ServerRoutes) : this(
         playbackService,
-        HttpBandwidthProbe(headers),
+        HttpBandwidthProbe(routes),
         SystemClock::elapsedRealtime,
         { Log.i(TAG, it) },
+        routes,
     )
+
+    /** 记量过的网速用：换了地址、代理，或者允不允许多连接，结果都不一样。 */
+    private data class Route(val address: String, val proxy: ServerProxy?, val parallel: Boolean)
+
+    private fun routeTo(server: ServerInfo) = Route(server.baseUrl, serverUrl(server.baseUrl)?.let(routes::proxyFor), server.parallelLoading)
 
     private class Measurement(val bandwidth: Bandwidth, val atMillis: Long)
 
     private val mutex = Mutex()
-    private val measurements = HashMap<String, Measurement>()
+    private val measurements = HashMap<Route, Measurement>()
 
     /** 到 [session] 的服务器的网速；量不出来时为 null。 */
     suspend fun estimate(session: Session): Bandwidth? = mutex.withLock { valid(session) ?: measureAndKeep(session) }
@@ -65,12 +74,12 @@ class BandwidthEstimator internal constructor(
     suspend fun remeasure(session: Session): Bandwidth? = mutex.withLock { measureAndKeep(session) }
 
     private suspend fun measureAndKeep(session: Session): Bandwidth? =
-        measure(session)?.also { measurements[session.server.measured] = Measurement(it, now()) }
+        measure(session)?.also { measurements[routeTo(session.server)] = Measurement(it, now()) }
 
     override suspend fun recent(session: Session): Bandwidth? = mutex.withLock { valid(session) }
 
     private fun valid(session: Session): Bandwidth? =
-        measurements[session.server.measured]?.takeIf { now() - it.atMillis < CACHE_MS }?.bandwidth
+        measurements[routeTo(session.server)]?.takeIf { now() - it.atMillis < CACHE_MS }?.bandwidth
 
     /** 到服务器的延迟，毫秒：连上以后来回几次，取中间的一次。连不上时为 null。 */
     suspend fun latencyMillis(session: Session): Long? = try {
@@ -127,9 +136,6 @@ class BandwidthEstimator internal constructor(
         /** 一个连接就有这么快时，什么片子都够了，不用再量几个连接的。 */
         internal const val FAST_ENOUGH = 200_000_000L
 
-        /** 记量过的网速用：允不允许多连接，结果不一样。 */
-        private val ServerInfo.measured: String get() = if (parallelLoading) "$baseUrl 多连接" else baseUrl
-
         private const val BITS_PER_BYTE = 8L
         private const val NANOS_PER_SECOND = 1_000_000_000L
 
@@ -164,7 +170,7 @@ internal interface BandwidthProbe {
     suspend fun roundTrips(file: RemoteFile, count: Int): List<Long>
 }
 
-private class HttpBandwidthProbe(private val headers: ServerHeaders) : BandwidthProbe {
+private class HttpBandwidthProbe(private val routes: ServerRoutes) : BandwidthProbe {
 
     override suspend fun download(file: RemoteFile, deadlineMillis: Long): List<ProbeProgress> = withContext(Dispatchers.IO) {
         val connection = open(file, readTimeoutMillis = deadlineMillis.toInt())
@@ -209,7 +215,7 @@ private class HttpBandwidthProbe(private val headers: ServerHeaders) : Bandwidth
     }
 
     private fun open(file: RemoteFile, readTimeoutMillis: Int): HttpURLConnection =
-        openServerConnection(URL(file.url), file.headers, headers) { connection ->
+        openServerConnection(URL(file.url), file.headers, routes) { connection ->
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = readTimeoutMillis
             connection.useCaches = false

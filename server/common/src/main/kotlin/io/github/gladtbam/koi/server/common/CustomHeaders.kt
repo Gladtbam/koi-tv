@@ -1,21 +1,21 @@
 package io.github.gladtbam.koi.server.common
 
 import io.github.gladtbam.koi.core.model.ServerHeader
-import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
 
 /**
- * 给发往服务器的请求加上用户填的请求头。是网络拦截器：每跳转一次都重新问一次 [headers]，
+ * 给发往服务器的请求加上用户填的请求头。是网络拦截器：每跳转一次都重新问一次 [routes]，
  * 加上的只在这一跳里，不会跟着重定向带到别处，也不会留在应用看到的请求里。
  */
-internal class CustomHeaders(private val headers: ServerHeaders) : Interceptor {
+internal class CustomHeaders(private val routes: ServerRoutes) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val server = chain.call().request().url
         val request = chain.request()
-        return chain.proceed(request.with(headers.headersFor(server.toUrl(), request.url.toUrl()))).withoutProxyChallenge()
+        return chain.proceed(request.with(routes.headersFor(server.toUrl(), request.url.toUrl()))).withoutProxyChallenge()
     }
 }
 

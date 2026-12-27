@@ -73,7 +73,7 @@ class ServerAddressesTest {
     private val sent = mutableListOf<String>()
     private val certificates = FakeCertificates()
 
-    private val headers = RequestHeaders()
+    private val headers = ServerRouteTable()
     private val localNetwork = FakeLocalNetworkAccess()
 
     private fun TestScope.repository() = DataStoreSessionRepository(

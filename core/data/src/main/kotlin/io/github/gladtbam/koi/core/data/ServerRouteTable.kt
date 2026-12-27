@@ -1,10 +1,12 @@
 package io.github.gladtbam.koi.core.data
 
-import io.github.gladtbam.koi.core.model.HeaderRoute
-import io.github.gladtbam.koi.core.model.HeaderRoutes
+import io.github.gladtbam.koi.core.model.ConnectingProxy
+import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ServerHeader
-import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.ServerRoute
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
 import io.github.gladtbam.koi.core.model.without
@@ -50,8 +52,8 @@ interface LoginHeaders {
     /** 填的请求头是不是正在发给 [address]，见 [connectTo]。 */
     fun isFor(address: String): Boolean
 
-    /** 接下来连接的服务器不带填的请求头，比如局域网里发现的。 */
-    fun connectWithout()
+    /** 接下来连接的服务器不带填的请求头：[address] 是手机上填的，照样走填的代理；局域网里发现的为 null，直接连。 */
+    fun connectWithout(address: String? = null)
 
     /**
      * 保存着 [server] 这个 ID 的服务器，但没有用过这个地址。ID 是服务器自己报的，谁都能冒充；而登录以后，保存着的请求头、
@@ -63,28 +65,55 @@ interface LoginHeaders {
     fun clear()
 }
 
-/** 知道现在该给哪些地址带哪些请求头：保存着的服务器由 [DataStoreSessionRepository] 放进来，正在添加的由登录页给出。 */
+/** 保存着的服务器用的代理。同一台服务器上的几个账号共用。 */
+interface ServerProxies {
+    fun proxy(serverId: String): Flow<ServerProxy?>
+
+    /** 换成 [proxy]，null 是直接连。 */
+    suspend fun setProxy(serverId: String, proxy: ServerProxy?)
+}
+
+/** 登录页上给还没登录的服务器填的代理，用于手动输入的地址，登录成功时和会话一起存下。和请求头一起清掉，见 [LoginHeaders.clear]。 */
+interface LoginProxy {
+    val proxy: StateFlow<ServerProxy?>
+
+    fun setProxy(proxy: ServerProxy?)
+}
+
+/** 知道现在怎么连哪些地址：保存着的服务器由 [DataStoreSessionRepository] 放进来，正在添加的由登录页给出。 */
 @Singleton
-internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeaders {
+internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeaders, LoginProxy {
 
     /** 保存着的一台服务器。 */
-    class Known(val serverId: String, val route: HeaderRoute)
+    class Known(val serverId: String, val route: ServerRoute)
 
     private val lock = Any()
 
     /** null 表示还没从文件里读出来。 */
     private var known: List<Known>? = null
-    private var connecting: HeaderRoute? = null
+    private var connecting: ServerRoute? = null
+    private var connectingProxy: ConnectingProxy? = null
 
     /** 发请求的线程直接读，不用等锁。 */
     @Volatile
-    private var routes = HeaderRoutes(emptyList())
+    private var routes = KnownServerRoutes(emptyList())
 
     private val entered = MutableStateFlow(emptyList<ServerHeader>())
     private val _names = MutableStateFlow(emptyList<String>())
     override val names: StateFlow<List<String>> = _names
 
+    private val _proxy = MutableStateFlow<ServerProxy?>(null)
+    override val proxy: StateFlow<ServerProxy?> = _proxy
+
     override fun headersFor(server: URL, current: URL): List<ServerHeader> = routes.headersFor(server, current)
+
+    override fun proxyFor(server: URL): ServerProxy? = routes.proxyFor(server)
+
+    override val proxies: List<ServerProxy> get() = routes.proxies
+
+    override fun setProxy(proxy: ServerProxy?) {
+        _proxy.value = proxy
+    }
 
     /** 第一次从文件里读出来时调用；[store] 已经给过更新的时什么也不做。 */
     fun load(servers: List<Known>) = change { if (known == null) known = servers }
@@ -99,14 +128,14 @@ internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeader
 
     override fun connectTo(address: String): String {
         val headers = entered.value
-        if (headers.isEmpty()) return address.also { connectWithout() }
-        connecting(serverUrl(address), headers)
+        if (headers.isEmpty()) return address.also { connectWithout(address) }
+        connecting(serverUrl(address), headers, _proxy.value)
         return if ("://" in address) address else "https://${address.trim()}"
     }
 
     override fun isFor(address: String): Boolean = serverUrl(address)?.let { url -> synchronized(lock) { connecting?.isServer(url) } } ?: false
 
-    override fun connectWithout() = change { connecting = null }
+    override fun connectWithout(address: String?) = connecting(address?.let(::serverUrl), emptyList(), _proxy.value)
 
     override fun isNewAddress(server: ServerInfo): Boolean {
         val route = synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == server.id }?.route } ?: return false
@@ -115,6 +144,7 @@ internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeader
 
     override fun clear() {
         enter { emptyList() }
+        setProxy(null)
         connectWithout()
     }
 
@@ -124,27 +154,38 @@ internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeader
         connecting?.takeIf { it.isServer(url) }?.headers
     }
 
+    /** 登录 [server] 时填的代理；没有填时为 null。 */
+    fun enteredProxy(server: ServerInfo): ServerProxy? = synchronized(lock) {
+        val url = serverUrl(server.baseUrl) ?: return null
+        connectingProxy?.takeIf { it.isFor(url) }?.proxy
+    }
+
     /** 现在发给 [server] 的请求头。 */
     fun sentTo(server: ServerInfo): List<ServerHeader> = serverUrl(server.baseUrl)?.let { headersFor(it, it) }.orEmpty()
 
+    /** 现在连 [server] 用的代理。 */
+    fun usedBy(server: ServerInfo): ServerProxy? = serverUrl(server.baseUrl)?.let(::proxyFor)
+
     /**
-     * 给保存着的服务器 [serverId] 添加地址 [address] 时，用 [connect] 连一下，带上它的请求头：新地址多半也在同一个代理后面。
-     * 填过 HTTPS 地址的服务器，这次也只发给 HTTPS，见 [HeaderRoute.httpsOnly]。
+     * 给保存着的服务器 [serverId] 添加地址 [address] 时，用 [connect] 连一下，带上它的请求头、走它的代理：新地址多半也在同一个反向代理后面。
+     * 填过 HTTPS 地址的服务器，请求头这次也只发给 HTTPS，见 [ServerRoute.httpsOnly]。
      */
     suspend fun <T> tryAddress(serverId: String, address: String, connect: suspend () -> T): T {
         val route = synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == serverId }?.route }
         val url = route?.let { serverUrl(address, defaultScheme = if (it.httpsOnly) "https" else "http") }
-        if (url == null || route.headers.isEmpty() || (route.httpsOnly && url.protocol != "https")) return connect()
-        connecting(url, route.headers)
+        if (url == null) return connect()
+        connecting(url, if (route.httpsOnly && url.protocol != "https") emptyList() else route.headers, route.withAddress(url).proxyTo(url))
         return try {
             connect()
         } finally {
-            connectWithout()
+            connecting(null, emptyList(), null)
         }
     }
 
-    private fun connecting(url: URL?, headers: List<ServerHeader>) =
-        change { connecting = url?.let { HeaderRoute(listOf(it), headers) } }
+    private fun connecting(url: URL?, headers: List<ServerHeader>, proxy: ServerProxy?) = change {
+        connecting = url?.takeIf { headers.isNotEmpty() }?.let { ServerRoute(listOf(it), headers) }
+        connectingProxy = if (url == null || proxy == null) null else ConnectingProxy(url.host, proxy)
+    }
 
     private fun enter(transform: (List<ServerHeader>) -> List<ServerHeader>) {
         entered.update(transform)
@@ -153,6 +194,6 @@ internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeader
 
     private fun change(block: () -> Unit) = synchronized(lock) {
         block()
-        routes = HeaderRoutes(known.orEmpty().map { it.route }, connecting)
+        routes = KnownServerRoutes(known.orEmpty().map { it.route }, connecting, connectingProxy)
     }
 }

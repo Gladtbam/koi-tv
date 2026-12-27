@@ -2,9 +2,9 @@ package io.github.gladtbam.koi.server.common
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import io.github.gladtbam.koi.core.model.HeaderRoute
-import io.github.gladtbam.koi.core.model.HeaderRoutes
+import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ServerHeader
+import io.github.gladtbam.koi.core.model.ServerRoute
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -56,15 +56,15 @@ class CustomHeadersTest {
         return status
     }
 
-    private fun routes(vararg servers: Pair<String, String>) = HeaderRoutes(
-        servers.map { (address, value) -> HeaderRoute(listOf(URI(address).toURL()), listOf(ServerHeader(CUSTOM, value))) },
+    private fun routes(vararg servers: Pair<String, String>) = KnownServerRoutes(
+        servers.map { (address, value) -> ServerRoute(listOf(URI(address).toURL()), listOf(ServerHeader(CUSTOM, value))) },
     )
 
     /** 和 [forServer] 用同样的拦截器，只是不用证书。 */
-    private fun client(headers: HeaderRoutes) =
+    private fun client(headers: KnownServerRoutes) =
         OkHttpClient.Builder().addNetworkInterceptor(ServerRedirects).addNetworkInterceptor(CustomHeaders(headers)).build()
 
-    private fun socketClient(headers: HeaderRoutes) =
+    private fun socketClient(headers: KnownServerRoutes) =
         OkHttpClient.Builder().followRedirects(false).addInterceptor(SameServerRedirects(headers)).build()
 
     private fun OkHttpClient.get(url: String): Response = newCall(Request.Builder().url(url).build()).execute()

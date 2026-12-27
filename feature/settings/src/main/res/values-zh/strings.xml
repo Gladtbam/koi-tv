@@ -552,6 +552,8 @@
     <string name="server_wake_invalid">MAC 地址不正确，应为 12 位数字和字母 A–F。</string>
     <string name="settings_headers_detail">服务器前面的反向代理要求特定请求头时使用</string>
     <string name="settings_headers_intro">“%1$s”前面的反向代理要求特定请求头时添加，例如 Cloudflare Access 的服务令牌。只发送给这台服务器；服务器有 HTTPS 地址时，不会通过 HTTP 发送。保存后不再显示值。</string>
+    <string name="settings_proxy_detail">连接“%1$s”时使用的 HTTP 或 SOCKS5 代理</string>
+    <string name="settings_proxy_intro">连接“%1$s”时使用，浏览、图片和播放都经过代理。服务器另有外网地址时，局域网地址不使用代理。地址以 http:// 开头时，代理能看到传输的内容。</string>
     <string name="settings_scan">扫描媒体库</string>
     <string name="settings_scan_detail">让“%1$s”查找新加、改动和删除的文件</string>
     <string name="settings_scan_confirm_title">扫描“%1$s”的所有媒体库？</string>

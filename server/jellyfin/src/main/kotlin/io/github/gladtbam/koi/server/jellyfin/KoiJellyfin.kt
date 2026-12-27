@@ -1,12 +1,12 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.content.Context
+import io.github.gladtbam.koi.core.model.ServerRoutes
+import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.server.common.forServer
 import io.github.oshai.kotlinlogging.DirectLoggerFactory
 import io.github.oshai.kotlinlogging.KotlinLoggingConfiguration
 import io.github.oshai.kotlinlogging.Level
-import io.github.gladtbam.koi.core.model.ServerHeaders
-import io.github.gladtbam.koi.core.model.ServerTls
-import io.github.gladtbam.koi.server.common.forServer
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
@@ -30,13 +30,13 @@ object KoiJellyfin {
         KotlinLoggingConfiguration.loggerFactory = DirectLoggerFactory
     }
 
-    fun create(context: Context, appVersion: String, tls: ServerTls, headers: ServerHeaders): Jellyfin {
+    fun create(context: Context, appVersion: String, tls: ServerTls, routes: ServerRoutes): Jellyfin {
         quietLogging()
         return createJellyfin {
             clientInfo = ClientInfo(name = CLIENT_NAME, version = appVersion)
             // 传入 Context 后，SDK 会自动生成设备名和设备 ID
             this.context = context.applicationContext
-            val http = OkHttpFactory(OkHttpClient.Builder().forServer(tls, headers).build())
+            val http = OkHttpFactory(OkHttpClient.Builder().forServer(tls, routes).build())
             apiClientFactory = http
             socketConnectionFactory = http
         }

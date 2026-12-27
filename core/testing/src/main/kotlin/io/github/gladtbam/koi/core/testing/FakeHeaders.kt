@@ -44,7 +44,7 @@ class FakeLoginHeaders : LoginHeaders {
         return headers.isNotEmpty() && isSameServer(serverUrl(to ?: return false) ?: return false, serverUrl(address) ?: return false)
     }
 
-    override fun connectWithout() {
+    override fun connectWithout(address: String?) {
         sentTo += null to emptyList()
     }
 

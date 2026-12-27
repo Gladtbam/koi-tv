@@ -6,7 +6,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 
 ## Data stored on your TV
 
-- The addresses of the servers you sign in to (including any extra local or remote addresses you add, and the MAC address used to wake the server), your user names, where your profile pictures are on the server, and the access tokens the servers give Koi. Koi does not store passwords.
+- The addresses of the servers you sign in to (including any extra local or remote addresses you add, and the MAC address used to wake the server), your user names, where your profile pictures are on the server, and the access tokens the servers give Koi. Koi does not store the passwords of your accounts.
 - Server certificates you chose to trust (usually self-signed): only the certificate's fingerprint and the server's host name and port. Deleted the next time you open Koi once no account uses that address.
 - Any PIN you set for an account: only a salted hash is stored, never the PIN itself, and it is never sent to the server.
 - Playback settings, remote key settings and subtitle timing; the names of Bluetooth and USB audio devices you adjusted audio sync for; the audio and subtitle tracks, subtitle drift correction, version, picture size, volume boost, left or right channel and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting and filters last used in each library.
@@ -16,6 +16,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - Imported fonts and downloaded font packs; the names of fonts that were missing during playback and the titles they appeared in, so you can choose a replacement in settings. This list is kept per account and deleted when you sign out.
 - Subtitle files you add to a video from a phone or computer: stored only on the TV and never sent to the server. You can delete them one by one in the subtitle panel, or all at once in Settings → About → Storage.
 - Custom request headers you add for a server: sent only to that server and never shown again in the interface. Deleted once no account uses the server; kept if a sign-in expires, so you can sign in again.
+- The address, user name and password of the proxy you set for a server: the user name and password are sent only to that proxy, and the password is never shown again in the interface. Deleted and kept on the same terms as custom request headers.
 - The series each account is rewatching, and the ones no longer listed in Next up: deleted when you sign out of the account.
 - Video downloaded ahead during playback when "Buffer to storage" is on: off by default. It only takes up storage while that video is playing and is removed as soon as you leave playback.
 - Screenshots you take during playback: deleted automatically after 7 days. You can also delete them in Settings → About → Storage.

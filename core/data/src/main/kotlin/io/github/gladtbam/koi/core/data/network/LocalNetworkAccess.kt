@@ -8,6 +8,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.FirstRunNotice
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerRoutes
+import io.github.gladtbam.koi.core.model.isLocalName
+import io.github.gladtbam.koi.core.model.serverUrl
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
@@ -98,12 +101,13 @@ internal class DefaultLocalNetworkAccess(
     private val sessions: SessionRepository,
     /** 第一次打开时的说明页看过没有，看完再问。 */
     private val noticeRead: StateFlow<Boolean>,
+    private val routes: ServerRoutes,
     private val isLocal: suspend (address: String) -> Boolean,
 ) : LocalNetworkAccess {
 
     @Inject
-    constructor(@ApplicationContext context: Context, sessions: SessionRepository, notice: FirstRunNotice) :
-        this(AndroidLocalNetworkPlatform(context), sessions, notice.acknowledged, { isLocalAddress(it) })
+    constructor(@ApplicationContext context: Context, sessions: SessionRepository, notice: FirstRunNotice, routes: ServerRoutes) :
+        this(AndroidLocalNetworkPlatform(context), sessions, notice.acknowledged, routes, { isLocalAddress(it) })
 
     private val _state = MutableStateFlow(if (platform.granted) LocalNetworkState.ALLOWED else LocalNetworkState.UNDECIDED)
     override val state: StateFlow<LocalNetworkState> = _state.asStateFlow()
@@ -120,7 +124,7 @@ internal class DefaultLocalNetworkAccess(
     override suspend fun settleFor(account: String) {
         if (_state.value == LocalNetworkState.ALLOWED) return
         val server = sessions.session(account) ?: return
-        val needed = !declined && (!platform.answered || server.allAddresses.all { isLocal(it) })
+        val needed = !declined && (!platform.answered || server.allAddresses.all { needsLocalNetwork(it) })
         if (!needed) {
             _state.update { if (it == LocalNetworkState.UNDECIDED) LocalNetworkState.DENIED else it }
             return
@@ -136,12 +140,16 @@ internal class DefaultLocalNetworkAccess(
     override suspend fun request(address: String?, again: Boolean): Boolean = when {
         _state.value == LocalNetworkState.ALLOWED -> true
         declined && !again -> false
-        address != null && !isLocal(address) -> false
+        address != null && !needsLocalNetwork(address) -> false
         else -> {
             noticeRead.first { it }
             ask()
         }
     }
+
+    /** 走代理时，要连的是代理，看它在不在局域网里。 */
+    private suspend fun needsLocalNetwork(address: String): Boolean =
+        isLocal(serverUrl(address)?.let(routes::proxyFor)?.address ?: address)
 
     private suspend fun ask(): Boolean {
         _state.update { if (it == LocalNetworkState.ALLOWED) it else LocalNetworkState.ASKING }
@@ -188,7 +196,7 @@ internal suspend fun isLocalAddress(
 ): Boolean {
     val host = hostOf(address) ?: return false
     // 只在局域网里有的名字，不用查；这类名字没有权限时也查不到
-    if ('.' !in host && ':' !in host || LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) }) return true
+    if (isLocalName(host)) return true
     // 查 DNS 取消不了，超时后让它自己在后台结束，不等它
     val local = CoroutineScope(dispatcher).async {
         try {
@@ -213,5 +221,4 @@ private fun hostOf(address: String): String? {
 private fun InetAddress.isLocalNetwork(): Boolean =
     isSiteLocalAddress || isLinkLocalAddress || (this is Inet6Address && (address[0].toInt() and 0xFE) == 0xFC)
 
-private val LOCAL_SUFFIXES = listOf(".local", ".lan", ".home", ".internal", ".home.arpa")
 private val RESOLVE_TIMEOUT = 3.seconds

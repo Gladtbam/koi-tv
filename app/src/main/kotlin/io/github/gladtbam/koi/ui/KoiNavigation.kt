@@ -49,6 +49,7 @@ import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
 import io.github.gladtbam.koi.feature.login.AccountChooserScreen
 import io.github.gladtbam.koi.feature.login.LoginHeadersScreen
+import io.github.gladtbam.koi.feature.login.LoginProxyScreen
 import io.github.gladtbam.koi.feature.login.LoginScreen
 import io.github.gladtbam.koi.feature.login.PhoneLoginScreen
 import io.github.gladtbam.koi.feature.login.ServerSelectScreen
@@ -69,6 +70,7 @@ import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
+import io.github.gladtbam.koi.feature.settings.server.ServerProxyScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerWakeScreen
 import io.github.gladtbam.koi.feature.settings.startup.StartupPrompt
 import io.github.gladtbam.koi.feature.settings.storage.StorageScreen
@@ -90,11 +92,13 @@ import io.github.gladtbam.koi.navigation.LicenseKey
 import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.LoginHeadersKey
 import io.github.gladtbam.koi.navigation.LoginKey
+import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
+import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
@@ -122,7 +126,9 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     /** 登录成功。添加账号时登录的就是当前账号：起点不变，页面不会自己切换，退出登录流程回到设置。 */
     fun leaveLogin(account: String) {
         if (currentRoot == HomeKey(account)) {
-            backStack.removeAll { it is ServerSelectKey || it is LoginHeadersKey || it is LoginKey || it is PhoneLoginKey }
+            backStack.removeAll {
+                it is ServerSelectKey || it is LoginHeadersKey || it is LoginProxyKey || it is LoginKey || it is PhoneLoginKey
+            }
         }
     }
     // 导航里的媒体库整个应用共用一份，不跟着页面走
@@ -358,9 +364,11 @@ private fun EntryProviderScope<NavKey>.loginEntries(backStack: MutableList<NavKe
             onServerConnected = { server -> backStack.openOnce(LoginKey(server)) },
             onPhoneLogin = { address -> backStack.openOnce(PhoneLoginKey(address)) },
             onEditHeaders = { backStack.openOnce(LoginHeadersKey) },
+            onEditProxy = { backStack.openOnce(LoginProxyKey) },
         )
     }
     entry<LoginHeadersKey> { LoginHeadersScreen() }
+    entry<LoginProxyKey> { LoginProxyScreen() }
     entry<LoginKey> { key ->
         LoginScreen(
             server = key.server,
@@ -392,6 +400,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<ServerWakeKey> { ServerWakeScreen() }
     entry<DownloadMirrorKey> { MirrorScreen() }
     entry<CustomHeadersKey> { CustomHeadersScreen() }
+    entry<ServerProxyKey> { ServerProxyScreen() }
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }
     entry<DeviceCapabilitiesKey> { DeviceCapabilitiesScreen() }

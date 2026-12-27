@@ -12,8 +12,8 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
 import io.github.gladtbam.koi.core.model.ServerError
-import io.github.gladtbam.koi.core.model.ServerHeaders
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.File
@@ -81,13 +81,13 @@ class FallbackFonts internal constructor(
         playbackService: PlaybackService,
         sessionRepository: SessionRepository,
         readySession: ReadySession,
-        headers: ServerHeaders,
+        routes: ServerRoutes,
     ) : this(
         FontDirs.fallbackRoot(context),
         playbackService,
         sessionRepository,
         readySession,
-        { file, target -> httpDownload(file, headers, target) },
+        { file, target -> httpDownload(file, routes, target) },
         System::currentTimeMillis,
     )
 
@@ -287,8 +287,8 @@ class FallbackFonts internal constructor(
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val READ_TIMEOUT_MS = 30_000
 
-        private fun httpDownload(file: RemoteFile, headers: ServerHeaders, target: File) {
-            val connection = openServerConnection(URL(file.url), file.headers, headers) {
+        private fun httpDownload(file: RemoteFile, routes: ServerRoutes, target: File) {
+            val connection = openServerConnection(URL(file.url), file.headers, routes) {
                 it.connectTimeout = CONNECT_TIMEOUT_MS
                 it.readTimeout = READ_TIMEOUT_MS
             }.connection
