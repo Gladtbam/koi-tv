@@ -200,7 +200,8 @@ class DiskBufferTest {
             stalled.set(0)
             stall = gate
             val from = round * 7_000L
-            for ((index, position) in listOf(from, from + 3_000, from).withIndex()) {
+            // 中间那次不能跳到整块的开头：上一轮的下载存满后可能正好停在那里，就不用再连
+            for ((index, position) in listOf(from, from + 3_500, from).withIndex()) {
                 buffer.open(position)
                 waitUntil("没有开始下载") { stalled.get() > index }
             }
