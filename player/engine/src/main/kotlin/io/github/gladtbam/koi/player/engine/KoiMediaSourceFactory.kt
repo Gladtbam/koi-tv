@@ -47,6 +47,7 @@ internal class KoiMediaSourceFactory(
     private val assHandler: AssHandler,
     private val fonts: PlaybackFonts,
     private val cueTimeline: CueTimeline,
+    private val subtitleDelay: SubtitleDelay,
     private val beforeSubtitleLoad: () -> Unit = {},
     private val onSubtitleLoaded: () -> Unit = {},
 ) : MediaSource.Factory {
@@ -101,7 +102,7 @@ internal class KoiMediaSourceFactory(
             // .sup 边读边解码出图片；每次少读一点，免得一次解码太多组画面，在弱设备上和视频抢 CPU
             .setContinueLoadingCheckIntervalBytes(CONTINUE_LOADING_CHECK_INTERVAL_BYTES)
             .setLoadErrorHandlingPolicy(subtitleLoadErrorHandlingPolicy)
-        return ExternalSubtitleSource(factory.createMediaSource(MediaItem.fromUri(subtitle.uri)))
+        return ExternalSubtitleSource(factory.createMediaSource(MediaItem.fromUri(subtitle.uri)), subtitleDelay)
     }
 
     /**

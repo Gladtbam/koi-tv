@@ -305,6 +305,7 @@ class KoiPlayerFactory(
             assHandler = assHandler,
             fonts = playbackFonts,
             cueTimeline = cueTimeline,
+            subtitleDelay = subtitleDelay,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
             onSubtitleLoaded = secondary::onSubtitleLoaded,
         ).setLoadErrorHandlingPolicy(networkRecovery)

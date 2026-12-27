@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -166,12 +167,17 @@ class KoiPlayback internal constructor(
     fun setCueSubtitleLayouts(layouts: SubtitleLayouts) = secondary.setCueLayouts(layouts)
 
     /**
-     * 字幕相对视频的延迟，正数让字幕晚出现，负数让字幕早出现，所有字幕都按它错开。
-     * 在主线程上设置，马上生效，暂停时也会重画。
+     * 字幕相对视频错开多少，所有字幕都按它。在主线程上设置，马上生效，暂停时也会重画。
      */
-    var subtitleDelayMillis: Long
-        get() = subtitleDelay.delayUs / 1000
-        set(value) = subtitleDelay.set(value * 1000)
+    var subtitleTiming: SubtitleTiming
+        get() = subtitleDelay.timing
+        set(value) {
+            val position = player.currentPosition
+            val laterUs = value.delayUsAt(position * 1000) - subtitleTiming.delayUsAt(position * 1000)
+            subtitleDelay.set(value)
+            // 一下子往后挪很多（比如取消校正）时，该重新显示的那几句渲染器已经丢掉了，从当前位置重新读
+            if (laterUs > RELOAD_SUBTITLES_US && player.playbackState != Player.STATE_IDLE) player.seekTo(position)
+        }
 
     /**
      * 当前字幕（第一条）的上一句或下一句（[next]）开始时视频播到哪，略微提前一点。上一句是用来重听的：
@@ -182,13 +188,13 @@ class KoiPlayback internal constructor(
     suspend fun subtitleLinePosition(next: Boolean): Long? {
         val group = primaryTracks(player.currentTracks).groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
         val formatId = group.getTrackFormat(0).id
-        val delay = subtitleDelayMillis
-        val position = player.currentPosition - delay
+        val timing = subtitleTiming
+        val position = timing.subtitleUsAt(player.currentPosition * 1000) / 1000
         return withContext(Dispatchers.Default) {
             // 服务器说是 ASS、给的却是 SUP 时 libass 里是空的，所以先看 Media3 解析出来的
             val lines = cueTimeline.lines(formatId) ?: assTracks.track(formatId)?.let(AssDialogue::lines)
             val start = if (next) lines?.next(position) else lines?.previous(position)
-            start?.let { (it + delay - LINE_LEAD_MILLIS).coerceAtLeast(0) }
+            start?.let { (timing.videoUsAt(it * 1000) / 1000 - LINE_LEAD_MILLIS).coerceAtLeast(0) }
         }
     }
 
@@ -275,5 +281,7 @@ class KoiPlayback internal constructor(
     private companion object {
         /** 跳到一句字幕时提前这么多，免得第一个字听不全。 */
         const val LINE_LEAD_MILLIS = 150L
+
+        const val RELOAD_SUBTITLES_US = 2_000_000L
     }
 }

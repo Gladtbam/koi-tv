@@ -72,6 +72,8 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
     override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL
     override suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize) = Unit
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
+    override suspend fun subtitleDriftPpm(session: Session, group: String): Int = 0
+    override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) = Unit
 }
 
 /** 存在内存里的首页布局。 */

@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
@@ -43,7 +44,7 @@ internal class LiveSettings(
 
     /** 给新建的 [playback] 都设上。 */
     fun applyTo(playback: KoiPlayback, playing: PlayingItem) {
-        playback.subtitleDelayMillis = playing.subtitleDelayMillis
+        playback.subtitleTiming = playing.subtitleTiming
         playback.playbackSpeed = playbackSpeed
         playback.adjust(adjustments)
         playback.stereoSide = playing.stereoSide
@@ -96,16 +97,46 @@ internal class LiveSettings(
      */
     fun updateSubtitleDelay(transform: (Long) -> Long) {
         val playing = stage.playing ?: return
-        val value = transform(playing.subtitleDelayMillis).coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
-        if (value == playing.subtitleDelayMillis) return
-        playing.subtitleDelayMillis = value
-        stage.playback.value?.subtitleDelayMillis = value
-        stage.update { it.copy(subtitleDelayMillis = value) }
+        val value = transform(playing.subtitleTiming.delayMillis).coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
+        if (value != playing.subtitleTiming.delayMillis) setSubtitleTiming(playing, playing.subtitleTiming.copy(delayMillis = value))
+    }
+
+    /**
+     * 字幕越播越偏时校正：在前面把字幕调准后按一次，往后播一段再调准后按一次，由两处算出快慢，这部剧以后都用它。
+     * 离第一处还太近时改用这里作为第一处；已经校正过时取消校正。[position] 是视频播到哪。
+     */
+    fun alignSubtitles(position: Long) {
+        val playing = stage.playing ?: return
+        val timing = playing.subtitleTiming
+        val here = SubtitleTiming.Aligned(position, timing.delayMillis)
+        val fit = playing.alignedSubtitles?.let { SubtitleTiming.fit(it, here) }
+        playing.alignedSubtitles = here.takeIf { timing.driftPpm == 0 && fit == null }
+        val alignment = when {
+            timing.driftPpm != 0 -> SubtitleAlignment.None
+            fit == null -> SubtitleAlignment.First(position)
+            fit is SubtitleTiming.Fit.Drift -> SubtitleAlignment.None
+            fit == SubtitleTiming.Fit.Same -> SubtitleAlignment.Same
+            else -> SubtitleAlignment.TooDifferent
+        }
+        stage.update { it.copy(subtitleAlignment = alignment) }
+        val changed = when {
+            timing.driftPpm != 0 -> timing.copy(driftPpm = 0)
+            fit is SubtitleTiming.Fit.Drift -> fit.timing
+            else -> return
+        }
+        setSubtitleTiming(playing, changed)
+        applicationScope.launch { memory.rememberSubtitleDrift(playing.session, playing.group, changed.driftPpm) }
+    }
+
+    private fun setSubtitleTiming(playing: PlayingItem, timing: SubtitleTiming) {
+        playing.subtitleTiming = timing
+        stage.playback.value?.subtitleTiming = timing
+        stage.update { it.copy(subtitleTiming = timing) }
         // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
         playing.subtitleDelaySaveJob?.cancel()
         playing.subtitleDelaySaveJob = applicationScope.launch {
             delay(DELAY_SAVE_DELAY_MS)
-            memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, value)
+            memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, timing.delayMillis)
         }
     }
 

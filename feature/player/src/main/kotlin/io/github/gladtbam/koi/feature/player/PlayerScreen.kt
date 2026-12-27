@@ -329,7 +329,7 @@ private fun PlaybackContent(
                 if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
-                if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleDelayMillis))
+                if (keyFeedback != null) PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleTiming.delayMillis))
             }
         }
         // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停

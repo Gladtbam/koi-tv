@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.SwitchListItem
@@ -46,6 +47,7 @@ import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
 import io.github.gladtbam.koi.core.ui.notSpoken
+import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenState
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -55,7 +57,7 @@ import kotlin.math.absoluteValue
 
 /**
  * 右侧的字幕面板。选了马上生效，面板不收起，返回键收起。
- * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复。下面可以再选第二条字幕。
+ * 显示字幕时最上面一行调字幕延迟：左键提前，右键延后，确认键恢复；下一行校正越播越偏的字幕。下面可以再选第二条字幕。
  */
 @Composable
 internal fun SubtitlePanel(
@@ -63,6 +65,7 @@ internal fun SubtitlePanel(
     onSelectSubtitle: (Int?) -> Unit,
     onSelectSecondarySubtitle: (Int?) -> Unit,
     onSubtitleDelayChange: ((Long) -> Long) -> Unit,
+    onAlignSubtitles: () -> Unit,
     onSubtitleLookChange: ((SubtitleLook) -> SubtitleLook) -> Unit,
     onAddFromPhone: () -> Unit,
     onSearchOnline: () -> Unit,
@@ -78,8 +81,8 @@ internal fun SubtitlePanel(
     val styled = state.subtitleOptions.any {
         (it.track.index == state.selectedSubtitle || it.track.index == state.selectedSecondarySubtitle) && isStyledSubtitle(it.track.codec)
     }
-    // 当前字幕前面有标题、字幕时间、大小（ASS 才有）、亮度、关闭字幕几行
-    val listState = rememberPanelListState((if (styled) 5 else 4) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
+    // 当前字幕前面有标题、字幕时间、越播越偏、大小（ASS 才有）、亮度、关闭字幕几行
+    val listState = rememberPanelListState((if (styled) 6 else 5) + state.subtitleOptions.indexOfFirst { it.track.index == state.selectedSubtitle })
 
     PanelColumn(stringResource(R.string.player_subtitles), modifier, listState) {
         item(key = "subtitles-title") { SectionTitle(stringResource(R.string.player_subtitles)) }
@@ -88,13 +91,18 @@ internal fun SubtitlePanel(
                 AdjustItem(
                     title = stringResource(R.string.player_subtitle_delay),
                     hint = stringResource(
-                        if (state.subtitleDelayMillis == 0L) R.string.player_subtitle_delay_hint else R.string.player_subtitle_delay_hint_reset,
+                        when {
+                            state.subtitleTiming.driftPpm != 0 -> R.string.player_subtitle_delay_hint_start
+                            state.subtitleTiming.delayMillis == 0L -> R.string.player_subtitle_delay_hint
+                            else -> R.string.player_subtitle_delay_hint_reset
+                        },
                     ),
-                    value = stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
+                    value = stringResource(R.string.player_delay_value, formatSubtitleDelay(state.subtitleTiming.delayMillis)),
                     onAdjust = { direction, repeats -> onSubtitleDelayChange { it + direction * subtitleDelayStep(repeats) } },
                     onReset = { onSubtitleDelayChange { 0 } },
                 )
             }
+            item(key = "subtitle-drift") { SubtitleDriftItem(state.subtitleTiming, state.subtitleAlignment, onAlignSubtitles) }
             if (styled) {
                 item(key = "subtitle-size") {
                     AdjustItem(
@@ -392,6 +400,32 @@ private fun OptionItem(
         onClick = onClick,
         enabled = available,
         modifier = modifier,
+    )
+}
+
+/** 校正越播越偏的字幕：在前后两处各调准一次，每次调准后按这一行；校正过以后按它取消。 */
+@Composable
+private fun SubtitleDriftItem(timing: SubtitleTiming, alignment: SubtitleAlignment, onClick: () -> Unit) {
+    val corrected = timing.driftPpm != 0
+    AdjustItem(
+        title = stringResource(R.string.player_subtitle_drift),
+        hint = stringResource(
+            when {
+                corrected -> R.string.player_subtitle_drift_on
+                alignment is SubtitleAlignment.First -> R.string.player_subtitle_drift_second
+                alignment == SubtitleAlignment.Same -> R.string.player_subtitle_drift_same
+                alignment == SubtitleAlignment.TooDifferent -> R.string.player_subtitle_drift_too_different
+                else -> R.string.player_subtitle_drift_first
+            },
+        ),
+        value = when {
+            corrected -> stringResource(R.string.player_drift_value, formatSubtitleDelay(timing.driftMillisPerHour))
+            alignment is SubtitleAlignment.First -> positionText(alignment.positionMillis)
+            else -> ""
+        },
+        // 左右键在这一行没有用，不让焦点移走
+        onAdjust = { _, _ -> },
+        onReset = onClick,
     )
 }
 

@@ -55,6 +55,8 @@ interface PlayerActions : PlaybackActions {
 
     fun updateSubtitleDelay(transform: (Long) -> Long)
 
+    fun alignSubtitles()
+
     fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
 
     /** 让服务器在字幕网站上搜索，[language] 是三个字母的代码。 */

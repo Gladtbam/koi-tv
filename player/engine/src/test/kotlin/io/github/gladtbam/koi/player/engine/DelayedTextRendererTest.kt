@@ -4,6 +4,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.RendererConfiguration
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.SampleStream
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import java.io.IOException
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
@@ -35,11 +39,24 @@ class DelayedTextRendererTest {
 
     private val delay = SubtitleDelay()
 
+    private val stream =
+        Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SampleStream::class.java)) { _, _, _ -> null } as SampleStream
+
     @Test
     fun `按延迟错开位置`() {
-        delay.set(300)
-        DelayedTextRenderer(renderer, delay, FrameAdvancer()).render(1_000, 0)
-        assertEquals(listOf(700L), rendered)
+        delay.set(SubtitleTiming(delayMillis = 300))
+        DelayedTextRenderer(renderer, delay, FrameAdvancer()).render(1_000_000, 0)
+        assertEquals(listOf(700_000L), rendered)
+    }
+
+    @Test
+    fun `越播越偏的按片子里的位置算，不算播放器加的偏移`() {
+        delay.set(SubtitleTiming(delayMillis = 300, driftPpm = 40_000))
+        val subject = DelayedTextRenderer(renderer, delay, FrameAdvancer())
+        val offset = 1_000_000_000_000L
+        subject.enable(RendererConfiguration.DEFAULT, emptyArray(), stream, offset, false, true, offset, offset, MediaSource.MediaPeriodId(Any()))
+        subject.render(offset + 100_000_000, 0)
+        assertEquals(listOf(offset + 100_000_000 - 300_000 - 4_000_000), rendered)
     }
 
     @Test

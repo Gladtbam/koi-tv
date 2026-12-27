@@ -54,6 +54,7 @@ internal fun BoxScope.PlayerPanels(
             onSelectSubtitle = actions::selectSubtitle,
             onSelectSecondarySubtitle = actions::selectSecondarySubtitle,
             onSubtitleDelayChange = actions::updateSubtitleDelay,
+            onAlignSubtitles = actions::alignSubtitles,
             onSubtitleLookChange = actions::updateSubtitleLook,
             onAddFromPhone = { overlays.panel = SidePanel.LocalSubtitles },
             onSearchOnline = {

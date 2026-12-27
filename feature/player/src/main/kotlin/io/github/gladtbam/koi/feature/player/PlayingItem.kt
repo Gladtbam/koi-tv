@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import kotlinx.coroutines.Job
@@ -35,8 +36,8 @@ internal class PlayingItem(
     var stereoSide: StereoSide = StereoSide.BOTH,
     /** 音量增强的分贝数，按剧记住。 */
     var volumeBoostDb: Int = 0,
-    /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */
-    var subtitleDelayMillis: Long = 0,
+    /** 字幕错开多少：延迟按文件记住，快慢按剧记住。换播放器（转码、换音轨）时照样设上。 */
+    var subtitleTiming: SubtitleTiming = SubtitleTiming(),
 ) {
     val id: String get() = item.id
 
@@ -45,6 +46,9 @@ internal class PlayingItem(
 
     var localSubtitles: ItemSubtitles = localSubtitles
         private set
+
+    /** 校正越播越偏的字幕时，已经对准的第一处。 */
+    var alignedSubtitles: SubtitleTiming.Aligned? = null
 
     /** 停下来一会儿后把调好的字幕延迟存下。 */
     var subtitleDelaySaveJob: Job? = null

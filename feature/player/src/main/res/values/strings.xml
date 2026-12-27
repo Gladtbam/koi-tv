@@ -23,6 +23,15 @@
     <string name="player_subtitle_delay_hint">Left for earlier, right for later</string>
     <string name="player_subtitle_delay_hint_reset">Left for earlier, right for later, OK to reset</string>
     <string name="player_delay_value">%1$s s</string>
+    <string name="player_subtitle_delay_hint_start">Left for earlier, right for later, at the start</string>
+    <string name="player_subtitle_drift">Fix growing drift</string>
+    <string name="player_subtitle_drift_first">Get the subtitles in sync here, then press OK</string>
+    <string name="player_subtitle_drift_second">Sync again 5+ minutes later, then press OK</string>
+    <string name="player_subtitle_drift_same">Both spots match, nothing to fix</string>
+    <string name="player_subtitle_drift_too_different">The two spots differ too much, try again</string>
+    <string name="player_subtitle_drift_on">OK to turn the correction off</string>
+    <string name="player_drift_value">%1$s s per hour</string>
+    <string name="player_info_drift">Drift correction</string>
     <string name="player_subtitle_size">Subtitle size</string>
     <string name="player_subtitle_size_hint">Left for smaller, right for larger</string>
     <string name="player_subtitle_size_hint_reset">Positioned effects keep their size, OK to reset</string>

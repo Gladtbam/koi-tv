@@ -88,6 +88,19 @@ class DataStorePlaybackMemoryRepositoryTest {
     }
 
     @Test
+    fun `字幕快慢按剧记住，取消后删掉`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        repository.rememberSubtitleDrift(session(), "series", 40_959)
+        assertEquals(40_959, repository.subtitleDriftPpm(session(), "series"))
+        assertEquals(0, repository.subtitleDriftPpm(session(), "other"))
+        repository.rememberSubtitleDrift(session(), "series", 0)
+        assertEquals(0, repository.subtitleDriftPpm(session(), "series"))
+        assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
     fun `字幕延迟调回 0 就删掉`() = runTest {
         val job = Job()
         val repository = repository(job)

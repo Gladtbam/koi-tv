@@ -230,7 +230,7 @@ internal class AssPrerenderer(
         if (next - base > config.lookaheadUs) return C.TIME_UNSET
         // 字幕要读到这一帧对应的字幕时间；字幕提前显示时要读得更远
         val buffered = bufferedPositionUs()
-        if (buffered == C.TIME_UNSET || next - subtitleDelay.delayUs > buffered) return C.TIME_UNSET
+        if (buffered == C.TIME_UNSET || next - subtitleDelay.atUs(next) > buffered) return C.TIME_UNSET
         if (queue.bytes >= config.maxQueueBytes || queue.size >= MAX_QUEUED_FRAMES) return C.TIME_UNSET
         return next
     }
@@ -249,7 +249,7 @@ internal class AssPrerenderer(
 
     private fun renderWithLibass(ptsUs: Long, frameWidth: Int, frameHeight: Int): SubtitleFrame {
         // 延迟改了会清空队列，画到一半的帧作废，所以这里直接读当前的延迟
-        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.delayUs, 1000L)
+        val timeMs = Math.floorDiv(ptsUs - subtitleDelay.atUs(ptsUs), 1000L)
         val primary = renderPrimary(timeMs, frameWidth, frameHeight)
         if (!secondary.isActive) {
             setSecondaryLast(null)

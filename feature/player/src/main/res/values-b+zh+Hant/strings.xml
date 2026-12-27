@@ -23,6 +23,15 @@
     <string name="player_subtitle_delay_hint">左鍵提前，右鍵延後</string>
     <string name="player_subtitle_delay_hint_reset">左鍵提前，右鍵延後，確定鍵恢復</string>
     <string name="player_delay_value">%1$s 秒</string>
+    <string name="player_subtitle_delay_hint_start">開頭的時間：左鍵提前，右鍵延後</string>
+    <string name="player_subtitle_drift">字幕越播越偏</string>
+    <string name="player_subtitle_drift_first">先把這裡的字幕調準，再按確定鍵</string>
+    <string name="player_subtitle_drift_second">5 分鐘後再調準一次，按確定鍵</string>
+    <string name="player_subtitle_drift_same">兩處一樣，不用校正</string>
+    <string name="player_subtitle_drift_too_different">兩處差得太多，請重新對準</string>
+    <string name="player_subtitle_drift_on">已校正，按確定鍵取消</string>
+    <string name="player_drift_value">每小時 %1$s 秒</string>
+    <string name="player_info_drift">越播越偏校正</string>
     <string name="player_subtitle_size">字幕大小</string>
     <string name="player_subtitle_size_hint">左鍵縮小，右鍵放大</string>
     <string name="player_subtitle_size_hint_reset">特效字大小不變，按確定鍵恢復</string>

@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.model.TrickplayInfo
@@ -86,8 +87,10 @@ sealed interface PlayerUiState {
         val queuedNext: Boolean = false,
         /** SRT 等文字字幕的样式，开始播放时从设置读。 */
         val textSubtitleStyle: TextSubtitleStyle = TextSubtitleStyle(),
-        /** 字幕相对视频的延迟，正数让字幕晚出现。 */
-        val subtitleDelayMillis: Long = 0,
+        /** 字幕相对视频错开多少。 */
+        val subtitleTiming: SubtitleTiming = SubtitleTiming(),
+        /** 校正越播越偏的字幕做到哪一步了。 */
+        val subtitleAlignment: SubtitleAlignment = SubtitleAlignment.None,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
         /** 画面怎么放进屏幕，按剧记住。 */
@@ -238,6 +241,19 @@ data class SubtitleOption(val track: SubtitleTrack, val available: Boolean)
 /** 当前字幕该用的地区字形；没有字幕或判断不出来时为 null。 */
 internal fun PlayerUiState.Ready.subtitleVariant(): CjkVariant? =
     subtitleOptions.firstOrNull { it.track.index == selectedSubtitle }?.track?.cjkVariant()
+
+sealed interface SubtitleAlignment {
+    data object None : SubtitleAlignment
+
+    /** 已经在 [positionMillis] 对准了第一处，等第二处。 */
+    data class First(val positionMillis: Long) : SubtitleAlignment
+
+    /** 两处差不多，不用校正。 */
+    data object Same : SubtitleAlignment
+
+    /** 两处差得太多，有一处没对准。 */
+    data object TooDifferent : SubtitleAlignment
+}
 
 sealed interface PlayerError {
     data class Load(val error: ServerError) : PlayerError

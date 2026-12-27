@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.RendererConfiguration
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.SampleStream
 import androidx.media3.exoplayer.text.TextRenderer
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -24,16 +25,19 @@ import java.util.concurrent.CopyOnWriteArraySet
 internal class SubtitleDelay {
 
     @Volatile
-    var delayUs: Long = 0
+    var timing = SubtitleTiming()
         private set
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
-    fun set(delayUs: Long) {
-        if (this.delayUs == delayUs) return
-        this.delayUs = delayUs
+    fun set(timing: SubtitleTiming) {
+        if (this.timing == timing) return
+        this.timing = timing
         listeners.forEach { it() }
     }
+
+    /** 视频播到 [positionUs] 时的延迟，微秒。 */
+    fun atUs(positionUs: Long): Long = timing.delayUsAt(positionUs)
 
     /** [listener] 在调用 [set] 的线程上执行。 */
     fun addListener(listener: () -> Unit) {
@@ -101,9 +105,12 @@ internal class DelayedTextRenderer(
     private var periodId: MediaSource.MediaPeriodId? = null
     private var offsetUs = 0L
 
+    /** 渲染器的位置比片子里的多 [offsetUs]，延迟按片子里的位置算。 */
+    private fun delayed(positionUs: Long): Long = positionUs - delay.atUs(positionUs - offsetUs)
+
     override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
         updateStreamEnd()
-        unlessFailed { super.render((frameAdvancer.positionUs ?: positionUs) - delay.delayUs, elapsedRealtimeUs) }
+        unlessFailed { super.render(delayed(frameAdvancer.positionUs ?: positionUs), elapsedRealtimeUs) }
     }
 
     /**
@@ -155,13 +162,13 @@ internal class DelayedTextRenderer(
         val index = periodId?.let { timeline.getIndexOfPeriod(it.periodUid) } ?: return
         if (index == C.INDEX_UNSET) return
         val durationUs = timeline.getPeriod(index, period).durationUs
-        if (durationUs != C.TIME_UNSET) renderer.setFinalStreamEndPositionUs(offsetUs + durationUs - delay.delayUs)
+        if (durationUs != C.TIME_UNSET) renderer.setFinalStreamEndPositionUs(offsetUs + durationUs - delay.atUs(durationUs))
     }
 
     private val period = Timeline.Period()
 
     override fun resetPosition(positionUs: Long, sampleStreamIsResetToKeyFrame: Boolean) {
-        super.resetPosition(positionUs - delay.delayUs, sampleStreamIsResetToKeyFrame)
+        super.resetPosition(delayed(positionUs), sampleStreamIsResetToKeyFrame)
     }
 
     // 启用时渲染器也会按这个位置重置，和 render、resetPosition 一样要挪，不然开始播放后的第一句可能按没挪的位置判断
@@ -183,7 +190,7 @@ internal class DelayedTextRenderer(
             configuration,
             formats,
             stream,
-            positionUs - delay.delayUs,
+            delayed(positionUs),
             joining,
             mayRenderStartOfStream,
             startPositionUs,

@@ -63,6 +63,12 @@ interface PlaybackMemoryRepository {
 
     /** 记下字幕延迟；调回 0 就删掉这条。 */
     suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long)
+
+    /** [group] 的字幕越播越偏多少，见 [io.github.gladtbam.koi.core.model.SubtitleTiming.driftPpm]，没校正过是 0。 */
+    suspend fun subtitleDriftPpm(session: Session, group: String): Int
+
+    /** 记下字幕越播越偏多少；取消校正（0）就删掉这条。 */
+    suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int)
 }
 
 @Serializable
@@ -71,6 +77,8 @@ internal data class PlaybackMemory(
     val tracks: Map<String, RememberedTracks> = emptyMap(),
     /** 键是"服务器/条目/版本"：时间轴对不上是文件本身的问题，同一台服务器上的用户共用。 */
     val subtitleDelays: Map<String, RememberedDelay> = emptyMap(),
+    /** 键和 [tracks] 一样：字幕按哪种帧率做的，一部剧各集一般都一样。 */
+    val subtitleDrifts: Map<String, RememberedDrift> = emptyMap(),
     /** 键和 [tracks] 一样。 */
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
     /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
@@ -107,6 +115,9 @@ internal data class RememberedVersion(val version: VersionTraits = VersionTraits
 
 @Serializable
 internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedDrift(val ppm: Int, val updatedAt: Long)
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件；每种最多留 [maxEntries] 条，多了丢掉最久没改的。 */
 internal class DataStorePlaybackMemoryRepository(
@@ -214,6 +225,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.subtitleDelays + (key to RememberedDelay(delayMillis, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(subtitleDelays = delays)
+        }
+    }
+
+    override suspend fun subtitleDriftPpm(session: Session, group: String): Int =
+        dataStore.data.first().subtitleDrifts[trackKey(session, group)]?.ppm ?: 0
+
+    override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val drifts = if (driftPpm == 0) {
+                memory.subtitleDrifts - key
+            } else {
+                (memory.subtitleDrifts + (key to RememberedDrift(driftPpm, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(subtitleDrifts = drifts)
         }
     }
 

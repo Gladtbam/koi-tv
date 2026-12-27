@@ -330,11 +330,12 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
         val subtitle = snapshot.subtitle
         val rows = mutableListOf<InfoRow>()
         rows += InfoRow(s(R.string.player_info_format), subtitle?.let(::subtitleText) ?: s(R.string.player_info_subtitle_off))
-        if (state.subtitleDelayMillis != 0L) {
-            rows += InfoRow(
-                s(R.string.player_subtitle_delay),
-                s(R.string.player_delay_value, formatSubtitleDelay(state.subtitleDelayMillis)),
-            )
+        val timing = state.subtitleTiming
+        if (timing.delayMillis != 0L) {
+            rows += InfoRow(s(R.string.player_subtitle_delay), s(R.string.player_delay_value, formatSubtitleDelay(timing.delayMillis)))
+        }
+        if (timing.driftPpm != 0) {
+            rows += InfoRow(s(R.string.player_info_drift), s(R.string.player_drift_value, formatSubtitleDelay(timing.driftMillisPerHour)))
         }
         if (subtitle?.renderer == SubtitleRenderer.LIBASS) {
             rows += InfoRow(

@@ -34,23 +34,19 @@ import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
-import io.github.gladtbam.koi.core.data.closestIn
 import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.lan.LanPageController
 import io.github.gladtbam.koi.core.data.lan.LanPageState
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
-import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
-import io.github.gladtbam.koi.core.data.subtitles.SubtitleUpload
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleUploadServer
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
-import io.github.gladtbam.koi.core.data.traits
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.FilmParts
@@ -76,7 +72,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
-import io.github.gladtbam.koi.core.model.SubtitleTrack
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.VideoDecoding
@@ -361,7 +357,40 @@ class PlayerViewModel @AssistedInject constructor(
         playbackPrefetch,
         onChange = { search -> stage.update { it.copy(remoteSubtitles = search) } },
         onSessionExpired = { expireSession() },
-        onDownloaded = ::switchToDownloadedSubtitle,
+        onDownloaded = { version, track -> subtitleFiles.useDownloaded(version, track) },
+    )
+
+    private val subtitleFiles: SubtitleFiles = SubtitleFiles(
+        stage,
+        applicationScope,
+        localSubtitles,
+        remoteSubtitles,
+        choices,
+        notices,
+        object : SubtitleFiles.Host {
+            override fun currentAudio() = this@PlayerViewModel.currentAudio()
+
+            override fun currentSubtitle() = this@PlayerViewModel.currentSubtitle()
+
+            override fun currentSecondary() = this@PlayerViewModel.currentSecondary()
+
+            override fun selectNow(subtitle: Int?) {
+                wantedSubtitle = subtitle
+                applySubtitle(subtitle)
+            }
+
+            override fun closeSecondary() {
+                wantedSecondary = null
+                applySecondary(null)
+            }
+
+            override fun rematchTracks() {
+                exoPlayer?.let { onTracks(it.currentTracks) }
+            }
+
+            override fun switchSource(audio: Int?, subtitle: Int, secondary: Int?, onSuccess: () -> Unit, onFailure: ((ServerError) -> Unit)?) =
+                switchSource(audio, { subtitle }, { secondary }, onSuccess, onFailure = onFailure ?: ::showTranscodeError)
+        },
     )
 
     /** 选的画质；开始播放第一集时取设置里的默认画质，之后自动播放的下一集照样用。 */
@@ -646,7 +675,7 @@ class PlayerViewModel @AssistedInject constructor(
             commands.forEach { it.cancel() }
         }
         load(request)
-        viewModelScope.launch { subtitleUploads.uploads.collect(::onSubtitlesUploaded) }
+        viewModelScope.launch { subtitleUploads.uploads.collect(subtitleFiles::onUploaded) }
         // 手机投来了别的视频：停下让位，照常报告进度。播放器马上放掉，低端盒子的硬件解码器不够两个一起用
         viewModelScope.launch {
             castReceiver.arrivals.collect {
@@ -929,6 +958,10 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun updateSubtitleDelay(transform: (Long) -> Long) = live.updateSubtitleDelay(transform)
 
+    override fun alignSubtitles() {
+        exoPlayer?.let { live.alignSubtitles(it.currentPosition) }
+    }
+
     override fun updateAudioDelay(transform: (Long) -> Long) = live.updateAudioDelay(transform)
 
     override fun setPictureSize(size: PictureSize) = live.setPictureSize(size)
@@ -978,88 +1011,12 @@ class PlayerViewModel @AssistedInject constructor(
         playing?.let { remoteSubtitles.download(it, subtitle) }
     }
 
-    /**
-     * 换成多了新字幕的 [updated]，从当前位置换一个播放器接着播，字幕选 [track]。
-     * 序号可能变了：音轨和第二条字幕按特征在新的版本里重新找。
-     */
-    private fun switchToDownloadedSubtitle(updated: MediaVersion, track: SubtitleTrack) {
-        val playing = playing ?: return
-        val old = playing.version
-        val audio = currentAudio()
-        val newAudio = audio?.let { index -> old.audioTracks.firstOrNull { it.index == index } }
-            ?.traits()?.closestIn(updated.audioTracks)?.index ?: audio
-        val newSecondary = currentSecondary()
-            ?.let { index -> old.subtitleTracks.firstOrNull { it.index == index } }
-            ?.traits()?.closestIn(updated.subtitleTracks.filter { it.index != track.index })?.index
-        playing.version = updated
-        stage.update { it.copy(version = updated) }
-        switchSource(
-            audioIndex = newAudio,
-            subtitle = { track.index },
-            secondary = { newSecondary },
-            onSuccess = {
-                choices.subtitle(playing, track.index)
-                remoteSubtitles.clear()
-                notices.show(PlayerNotice.SUBTITLE_DOWNLOADED)
-            },
-            onFailure = { error ->
-                playing.version = old
-                stage.update { it.copy(version = old) }
-                remoteSubtitles.switchFailed(error)
-            },
-        )
-    }
-
     /** “从手机添加字幕”面板打开时开着网页，收起或离开播放页时关掉。 */
     override fun openSubtitlePage() = subtitlePage.start()
 
     override fun closeSubtitlePage() = subtitlePage.stop()
 
-    /** 收到了传来的字幕：从当前位置换上最后一条。传给别的集的（刚换了集）只存着。 */
-    private suspend fun onSubtitlesUploaded(upload: SubtitleUpload) {
-        val added = upload.added.lastOrNull() ?: return
-        val playing = playing ?: return
-        val old = playing.version
-        // 正在换集时 [playing] 还是上一集，不能把它又播起来
-        fun isShowing() = stage.ready != null && this.playing === playing && playing.version === old
-        if (!isShowing() || upload.item != SubtitleItem(playing.session.server.id, playing.id)) return
-        val files = localSubtitles.load(upload.item)
-        if (!isShowing()) return
-        val audio = currentAudio()
-        // 同名的换成了新的一条，序号也换了
-        val secondary = currentSecondary()?.takeIf { index -> !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index } }
-        useLocalSubtitles(playing, files)
-        switchSource(audioIndex = audio, subtitle = { added.trackIndex }, secondary = { secondary }, onSuccess = { notices.show(PlayerNotice.SUBTITLE_ADDED) })
-    }
-
-    /** 删掉一条传来的字幕。正在用它时换成这一集自动选的字幕。 */
-    override fun deleteLocalSubtitle(subtitle: LocalSubtitle) {
-        val playing = playing ?: return
-        val item = SubtitleItem(playing.session.server.id, playing.id)
-        val index = subtitle.trackIndex
-        val usedAsPrimary = currentSubtitle() == index
-        val primary = if (usedAsPrimary) playing.automaticSubtitle else currentSubtitle()
-        // 主字幕换成了第二条那条、或者没有主字幕了，第二条也关掉
-        currentSecondary()?.let { secondary ->
-            if (secondary == index || primary == null || primary == secondary) {
-                wantedSecondary = null
-                applySecondary(null)
-            }
-        }
-        if (usedAsPrimary) {
-            wantedSubtitle = primary
-            applySubtitle(primary)
-        }
-        useLocalSubtitles(playing, ItemSubtitles(playing.localSubtitles.files - subtitle, selectedId = null))
-        // 播放器里还有这条轨道，按新的版本重新对应后就不列出来了
-        exoPlayer?.let { onTracks(it.currentTracks) }
-        applicationScope.launch { localSubtitles.delete(item, subtitle.id) }
-    }
-
-    private fun useLocalSubtitles(playing: PlayingItem, subtitles: ItemSubtitles) {
-        playing.useLocalSubtitles(subtitles)
-        stage.update { it.copy(version = playing.version, localSubtitles = subtitles.files) }
-    }
+    override fun deleteLocalSubtitle(subtitle: LocalSubtitle) = subtitleFiles.delete(subtitle)
 
     /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
     override fun uploadDiagnostics(report: String) {
@@ -1264,7 +1221,10 @@ class PlayerViewModel @AssistedInject constructor(
             videoDecoding = previous?.videoDecoding ?: playbackMemory.videoDecoding(session, group),
             stereoSide = previous?.stereoSide ?: playbackMemory.stereoSide(session, group),
             volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
-            subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
+            subtitleTiming = SubtitleTiming(
+                delayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
+                driftPpm = previous?.subtitleTiming?.driftPpm ?: playbackMemory.subtitleDriftPpm(session, group),
+            ),
         )
         this.playing = playing
         wantedAudio = tracks.audio
@@ -1330,7 +1290,7 @@ class PlayerViewModel @AssistedInject constructor(
             trickplay = trickplay,
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,
-            subtitleDelayMillis = playing.subtitleDelayMillis,
+            subtitleTiming = playing.subtitleTiming,
             playbackSpeed = live.playbackSpeed,
             pictureSize = playing.pictureSize,
             videoDecoding = playing.videoDecoding,
