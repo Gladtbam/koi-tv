@@ -361,7 +361,7 @@ internal class EmbyLibraryService @Inject constructor(
             val result = items(
                 session,
                 "/Shows/${urlEncode(seriesId)}/Seasons",
-                CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount"),
+                CARD_QUERY + mapOf("UserId" to session.userId, "Fields" to "$CARD_FIELDS,ChildCount,Overview"),
             )
             ServerResult.Success(result.items.filterNot { it.isEmptyVirtualSeason }.toMediaItems(session.server.baseUrl))
         }

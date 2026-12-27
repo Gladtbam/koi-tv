@@ -64,7 +64,7 @@ latestItems
 GET /Items/Latest enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&groupItems=true&imageTypeLimit=1&limit=16&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
 seasons
-GET /Shows/00000000-0000-0000-0000-000000000004/Seasons enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&isMissing=false&userId=00000000-0000-0000-0000-000000000099
+GET /Shows/00000000-0000-0000-0000-000000000004/Seasons enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=Overview&imageTypeLimit=1&isMissing=false&userId=00000000-0000-0000-0000-000000000099
 
 episodes
 GET /Shows/00000000-0000-0000-0000-000000000004/Episodes enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=Overview&imageTypeLimit=1&isMissing=false&seasonId=00000000-0000-0000-0000-000000000005&userId=00000000-0000-0000-0000-000000000099

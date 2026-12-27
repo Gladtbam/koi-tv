@@ -525,6 +525,8 @@ private fun SeriesContent(
     val playFocus = remember { FocusRequester() }
     // 焦点在某一集上时，上面的简介换成这一集的；离开单集那一排时换回剧集的
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
+    // 焦点在某一季上时换成这一季的，不用先选它
+    var focusedSeason by remember { mutableStateOf<MediaItem?>(null) }
     val missing = state.missing.inSeason(state.selectedSeasonId)
     val loaded = (state.episodes as? EpisodeList.Loaded)?.items
     val hasEpisodes = loaded != null && (loaded.isNotEmpty() || missing.isNotEmpty())
@@ -538,9 +540,9 @@ private fun SeriesContent(
                     // 从季或单集那一排按上键回到“播放”，和电影页一样
                     buttonsEntry = if (target != null) playFocus else FocusRequester.Default,
                     actionFailed = actionFailed,
-                    overview = focusedEpisode?.overview ?: detail.overview,
-                    // 简介在剧集和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
-                    reserveOverviewLines = hasEpisodes,
+                    overview = state.shownOverview(focusedEpisode, focusedSeason),
+                    // 简介在剧集、季和单集之间换来换去，占的行数固定，下面的单集那一排不会上下跳
+                    reserveOverviewLines = hasEpisodes || state.shownSeasons.size > 1,
                     modifier = Modifier.scrollToTopOnFocus(listState),
                 ) {
                     if (target != null) {
@@ -590,14 +592,18 @@ private fun SeriesContent(
                             FilterChip(
                                 selected = season.id == state.selectedSeasonId,
                                 onClick = { onSelectSeason(season.id) },
-                                modifier = Modifier.restorableFocus(
-                                    memory = focusMemory,
-                                    key = "season/${season.id}",
-                                    // 单集列表还在读时不定：读完可能就有了播放按钮
-                                    isDefault = target == null &&
-                                        state.episodes !is EpisodeList.Loading &&
-                                        season.id == state.selectedSeasonId,
-                                ),
+                                modifier = Modifier
+                                    .restorableFocus(
+                                        memory = focusMemory,
+                                        key = "season/${season.id}",
+                                        // 单集列表还在读时不定：读完可能就有了播放按钮
+                                        isDefault = target == null &&
+                                            state.episodes !is EpisodeList.Loading &&
+                                            season.id == state.selectedSeasonId,
+                                    )
+                                    .onFocusChanged {
+                                        if (it.isFocused) focusedSeason = season else if (focusedSeason?.id == season.id) focusedSeason = null
+                                    },
                             ) { Text(seasonChipText(season)) }
                         }
                     }

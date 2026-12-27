@@ -87,6 +87,15 @@ sealed interface DetailUiState {
 
         /** 没在重看时能不能开始重看。 */
         val canRewatch: Boolean = isWatchedOnce(seasons, episodes)
+
+        /**
+         * 上面显示谁的简介：焦点在某一集 [episode] 上时是这一集的，没写的用它那一季的；在某一季 [season] 上时是这一季的；
+         * 都没有时是整部剧的。
+         */
+        fun shownOverview(episode: MediaItem?, season: MediaItem?): String? {
+            val shownSeason = season ?: episode?.let { shownSeasons.takeIf { all -> all.size > 1 }?.firstOrNull { it.id == selectedSeasonId } }
+            return episode?.overview ?: shownSeason?.overview ?: detail.overview
+        }
     }
 }
 

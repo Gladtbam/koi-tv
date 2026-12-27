@@ -380,7 +380,7 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.cards(session, "/Shows/$seriesId/Seasons", CARD_QUERY + ("isMissing" to false))
+            val result = api.cards(session, "/Shows/$seriesId/Seasons", CARD_QUERY + mapOf("fields" to listOf(ItemFields.OVERVIEW), "isMissing" to false))
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 

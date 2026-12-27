@@ -737,6 +737,30 @@ class DetailViewModelTest {
         assertTrue(sessions.active != null)
     }
 
+    // ---- 简介 ----
+
+    @Test
+    fun `焦点在哪一季、哪一集上就显示谁的简介，没写的往上找`() {
+        val first = season("s1", 1).copy(overview = "第一季")
+        val second = season("s2", 2)
+        val state = DetailUiState.Series(
+            detail = detail(series).copy(overview = "整部剧"),
+            seasons = listOf(first, second),
+            selectedSeasonId = "s1",
+            episodes = EpisodeList.Loading,
+            playTarget = null,
+        )
+        val episode = episode("e1", "s1")
+
+        assertEquals("整部剧", state.shownOverview(episode = null, season = null))
+        assertEquals("第一季", state.shownOverview(episode = null, season = first))
+        assertEquals("整部剧", state.shownOverview(episode = null, season = second))
+        assertEquals("这一集", state.shownOverview(episode.copy(overview = "这一集"), season = null))
+        assertEquals("第一季", state.shownOverview(episode, season = null))
+        // 只有一季时没有季可选，它的简介哪里都不显示
+        assertEquals("整部剧", state.copy(seasons = listOf(first)).shownOverview(episode, season = null))
+    }
+
     // ---- 失败 ----
 
     @Test
