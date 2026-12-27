@@ -44,6 +44,7 @@ class SettingScopeTest {
         subtitleResolution = SubtitleResolution.P2160,
         slowSoftwareDecoding = setOf("vc1-1080"),
         hdrVideo = HdrVideoMode.entries.last { it != HdrVideoMode.AUTO },
+        pictureBrightnessPercent = 60,
         remoteKeyBindings = mapOf(183 to "STOP"),
         remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
         autoPlayNext = false,

@@ -3,7 +3,9 @@ package io.github.gladtbam.koi.feature.player
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -11,18 +13,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.player.engine.DecodingAbility
 import kotlin.math.roundToInt
 
-/** 右侧的画面面板：画面比例和视频解码方式，都按剧记住。换比例时面板不收起；换解码方式要从当前位置重新加载，面板跟着收起。 */
+/**
+ * 右侧的画面面板：画面比例和视频解码方式按剧记住，亮度对所有视频都一样。换比例、调亮度时面板不收起；
+ * 换解码方式要从当前位置重新加载，面板跟着收起。
+ */
 @Composable
 internal fun PicturePanel(
     state: PlayerUiState.Ready,
     blackBars: BlackBarState,
     onSelectSize: (PictureSize) -> Unit,
+    onBrightnessChange: (percent: Int) -> Unit,
     onSelectDecoding: (VideoDecoding) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -38,6 +45,20 @@ internal fun PicturePanel(
                 selected = selected,
                 onClick = { onSelectSize(size) },
                 modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier,
+            )
+        }
+        item(key = "brightness-title") { SectionTitle(stringResource(R.string.player_picture_brightness)) }
+        item(key = "brightness") {
+            val percent = state.pictureBrightnessPercent
+            val dimmed = percent < PictureBrightness.DEFAULT_PERCENT
+            // 按住方向键时按键来得比界面刷新快，不用界面上显示的值算
+            val current by rememberUpdatedState(percent)
+            AdjustItem(
+                title = stringResource(R.string.player_picture_brightness_dim),
+                hint = stringResource(if (dimmed) R.string.player_picture_brightness_hint_reset else R.string.player_picture_brightness_hint),
+                value = stringResource(R.string.player_percent_value, percent),
+                onAdjust = { direction, _ -> onBrightnessChange(PictureBrightness.stepped(current, direction)) },
+                onReset = { onBrightnessChange(PictureBrightness.DEFAULT_PERCENT) },
             )
         }
         item(key = "decoding-title") { SectionTitle(stringResource(R.string.player_video_decoding)) }

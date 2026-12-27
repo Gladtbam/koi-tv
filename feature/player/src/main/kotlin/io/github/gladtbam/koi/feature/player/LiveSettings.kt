@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
@@ -29,7 +30,7 @@ internal class LiveSettings(
     private val settings: PlaybackSettingsRepository,
     private val memory: PlaybackMemoryRepository,
     private val soundOutput: () -> SoundOutput,
-) {
+) : LiveAdjustments {
     /**
      * 播放速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。
      * 跟着一起看的组时固定为 1。
@@ -72,12 +73,12 @@ internal class LiveSettings(
     }
 
     /** 改字幕大小和亮度，记进设置，以后播放都按它。 */
-    fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
+    override fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) {
         scope.launch { settings.update { it.copy(subtitleLook = transform(it.subtitleLook)) } }
     }
 
     /** 改对白增强的档位，记进设置，以后播放都按它。 */
-    fun setDialogueBoost(level: DialogueBoost) {
+    override fun setDialogueBoost(level: DialogueBoost) {
         scope.launch { settings.update { it.copy(dialogueBoost = level) } }
     }
 
@@ -153,7 +154,7 @@ internal class LiveSettings(
     }
 
     /** 换画面比例，这部剧以后都用它。 */
-    fun setPictureSize(size: PictureSize) {
+    override fun setPictureSize(size: PictureSize) {
         val playing = stage.playing ?: return
         if (size == playing.pictureSize) return
         playing.pictureSize = size
@@ -161,8 +162,15 @@ internal class LiveSettings(
         applicationScope.launch { memory.rememberPictureSize(playing.session, playing.group, size) }
     }
 
+    /** 改画面的亮度，记进设置，以后播放都按它。界面上马上变，不等存好。 */
+    override fun setPictureBrightness(percent: Int) {
+        val value = PictureBrightness.coerced(percent)
+        stage.update { it.copy(pictureBrightnessPercent = value) }
+        scope.launch { settings.update { it.copy(pictureBrightnessPercent = value) } }
+    }
+
     /** 立体声音轨听左右哪一边，这部剧以后都用它。 */
-    fun setStereoSide(side: StereoSide) {
+    override fun setStereoSide(side: StereoSide) {
         val playing = stage.playing ?: return
         playing.stereoSide = side
         stage.playback.value?.stereoSide = side
@@ -171,11 +179,11 @@ internal class LiveSettings(
     }
 
     /** 音量调高或调低几档，这部剧以后都用它。 */
-    fun stepVolumeBoost(steps: Int) {
+    override fun stepVolumeBoost(steps: Int) {
         stage.playing?.let { setVolumeBoost(VolumeBoost.stepped(it.volumeBoostDb, steps)) }
     }
 
-    fun setVolumeBoost(db: Int) {
+    override fun setVolumeBoost(db: Int) {
         val playing = stage.playing ?: return
         if (db == playing.volumeBoostDb) return
         playing.volumeBoostDb = db

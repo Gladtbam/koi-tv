@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SegmentType
@@ -109,6 +110,8 @@ sealed interface PlayerUiState {
         val playingClock: PlayingClock = PlayingClock.OFF,
         /** 上下有黑边时，对白放到下方的黑边里。 */
         val subtitlesInBlackBar: Boolean = false,
+        /** 画面调暗到百分之几，见 [PictureBrightness]。 */
+        val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
         /** 夜间模式开着，见设置里的同名开关。 */
         override val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */

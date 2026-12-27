@@ -48,14 +48,12 @@ import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
-import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.PlaybackIssue
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
@@ -69,9 +67,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
-import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
-import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
@@ -230,6 +226,7 @@ class PlayerViewModel @AssistedInject constructor(
         stage, viewModelScope, applicationScope, playbackSettings, playbackMemory,
         soundOutput = { playerFactory.soundOutput.value },
     )
+    override val adjust: LiveAdjustments get() = live
 
     /** 睡眠定时，这次观看内有效，换集也不变。 */
     private val sleep = SleepCountdown(
@@ -941,10 +938,6 @@ class PlayerViewModel @AssistedInject constructor(
         finishPlayback()
     }
 
-    override fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook) = live.updateSubtitleLook(transform)
-
-    override fun setDialogueBoost(level: DialogueBoost) = live.setDialogueBoost(level)
-
     override fun setNightMode(enabled: Boolean) = live.setNightMode(enabled)
 
     /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
@@ -963,8 +956,6 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     override fun updateAudioDelay(transform: (Long) -> Long) = live.updateAudioDelay(transform)
-
-    override fun setPictureSize(size: PictureSize) = live.setPictureSize(size)
 
     /**
      * 换视频解码方式，从当前位置重新加载，这部剧以后都用它。
@@ -993,12 +984,6 @@ class PlayerViewModel @AssistedInject constructor(
             },
         )
     }
-
-    override fun setStereoSide(side: StereoSide) = live.setStereoSide(side)
-
-    override fun stepVolumeBoost(steps: Int) = live.stepVolumeBoost(steps)
-
-    override fun setVolumeBoost(db: Int) = live.setVolumeBoost(db)
 
     /** 让服务器按 [language]（三个字母的代码）在字幕网站上搜这一集的字幕。正在下载时不打断。 */
     override fun searchRemoteSubtitles(language: String) {
@@ -1287,6 +1272,7 @@ class PlayerViewModel @AssistedInject constructor(
             pauseInfo = settings.pauseInfo,
             playingClock = settings.playingClock,
             subtitlesInBlackBar = settings.subtitlesInBlackBar,
+            pictureBrightnessPercent = settings.pictureBrightnessPercent,
             trickplay = extras.trickplay,
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,

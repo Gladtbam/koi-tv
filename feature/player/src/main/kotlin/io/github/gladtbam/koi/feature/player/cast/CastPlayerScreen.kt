@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.feature.player.KEY_FEEDBACK_MS
 import io.github.gladtbam.koi.feature.player.KeepScreenOn
 import io.github.gladtbam.koi.feature.player.KeyFeedback
 import io.github.gladtbam.koi.feature.player.OnVideoPanelTheme
+import io.github.gladtbam.koi.feature.player.PictureDim
 import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerHint
 import io.github.gladtbam.koi.feature.player.PlayerOverlays
@@ -105,6 +106,7 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
                     CastContent(state, current, viewModel, settings, reconnecting, onControlsTopChange = { controlsTop = it }, onExit)
                 }
             }
+            PictureDim(settings.pictureBrightnessPercent)
         }
     }
 }

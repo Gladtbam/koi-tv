@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.PcmChannels
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -81,6 +82,8 @@ data class PlaybackSettings(
     val resumeOnOpen: Boolean = false,
     /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */
     val subtitlesInBlackBar: Boolean = false,
+    /** 画面调暗到百分之几，字幕和控制栏一起，见 [PictureBrightness]。 */
+    val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
     /** 对白增强，见 [DialogueBoost]。 */

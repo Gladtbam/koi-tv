@@ -56,7 +56,7 @@ internal fun BoxScope.PlayerPanels(
             onSelectSecondarySubtitle = actions::selectSecondarySubtitle,
             onSubtitleDelayChange = actions::updateSubtitleDelay,
             onAlignSubtitles = actions::alignSubtitles,
-            onSubtitleLookChange = actions::updateSubtitleLook,
+            onSubtitleLookChange = actions.adjust::updateSubtitleLook,
             onAddFromPhone = { overlays.panel = SidePanel.LocalSubtitles },
             onSearchOnline = {
                 // 搜过的话保留上次的结果
@@ -92,10 +92,10 @@ internal fun BoxScope.PlayerPanels(
             state = state,
             onSelect = actions::selectAudio,
             onNightModeChange = actions::setNightMode,
-            onDialogueBoostChange = actions::setDialogueBoost,
-            onStereoSideChange = actions::setStereoSide,
-            onStepVolumeBoost = actions::stepVolumeBoost,
-            onResetVolumeBoost = { actions.setVolumeBoost(0) },
+            onDialogueBoostChange = actions.adjust::setDialogueBoost,
+            onStereoSideChange = actions.adjust::setStereoSide,
+            onStepVolumeBoost = actions.adjust::stepVolumeBoost,
+            onResetVolumeBoost = { actions.adjust.setVolumeBoost(0) },
             onAudioDelayChange = actions::updateAudioDelay,
             passthrough = rememberPassthrough(diagnostics),
             modifier = end,
@@ -115,7 +115,8 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Picture -> PicturePanel(
             state = state,
             blackBars = blackBars,
-            onSelectSize = actions::setPictureSize,
+            onSelectSize = actions.adjust::setPictureSize,
+            onBrightnessChange = actions.adjust::setPictureBrightness,
             onSelectDecoding = actions::selectVideoDecoding,
             modifier = end,
         )

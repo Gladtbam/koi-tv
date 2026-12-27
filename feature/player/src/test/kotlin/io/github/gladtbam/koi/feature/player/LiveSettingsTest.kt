@@ -166,6 +166,17 @@ class LiveSettingsTest {
     }
 
     @Test
+    fun `画面亮度马上变，也记进设置，不会超出范围`() = runTest {
+        val live = live()
+        live.setPictureBrightness(60)
+        assertEquals(60, stage.ready?.pictureBrightnessPercent)
+        live.setPictureBrightness(0)
+        advanceUntilIdle()
+        assertEquals(20, stage.ready?.pictureBrightnessPercent)
+        assertEquals(20, settings.current.pictureBrightnessPercent)
+    }
+
+    @Test
     fun `音画同步还没存好时，别的设置变了也以调的为准`() = runTest {
         val live = live()
         live.updateAudioDelay { it + 50 }

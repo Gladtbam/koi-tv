@@ -45,6 +45,7 @@ import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
@@ -156,6 +157,7 @@ fun PlayerScreen(
                     Modifier.align(Alignment.TopCenter).padding(top = 48.dp),
                 )
             }
+            PictureDim(lastReady.state?.pictureBrightnessPercent ?: PictureBrightness.DEFAULT_PERCENT)
         }
     }
 }

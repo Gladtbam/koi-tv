@@ -46,6 +46,7 @@ internal enum class SettingScope(val section: String?) {
             "autoFrameRate" to DEVICE,
             "matchResolution" to DEVICE,
             "hdrVideo" to DEVICE,
+            "pictureBrightnessPercent" to DEVICE,
             // 性能
             "bufferSize" to DEVICE,
             "bufferToStorage" to DEVICE,

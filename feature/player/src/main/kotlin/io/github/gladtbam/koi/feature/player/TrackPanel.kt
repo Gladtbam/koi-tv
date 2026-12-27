@@ -439,7 +439,7 @@ private fun SubtitleDriftItem(timing: SubtitleTiming, alignment: SubtitleAlignme
  * 为 null 时左右键没有用。用鼠标或手指点值的左边、右边也一样。
  */
 @Composable
-private fun AdjustItem(
+internal fun AdjustItem(
     title: String,
     hint: String,
     value: String,

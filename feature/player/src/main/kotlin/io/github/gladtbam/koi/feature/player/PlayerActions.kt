@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
+import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.StereoSide
@@ -12,8 +13,31 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.VideoDecoding
 
+/** 面板里只改一个值、马上生效的几项，不用管现在在播什么，由 [LiveSettings] 执行。 */
+interface LiveAdjustments {
+    fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
+
+    fun setDialogueBoost(level: DialogueBoost)
+
+    /** 立体声音轨听左右哪一边。 */
+    fun setStereoSide(side: StereoSide)
+
+    /** 音量调高或调低几档。 */
+    fun stepVolumeBoost(steps: Int)
+
+    fun setVolumeBoost(db: Int)
+
+    fun setPictureSize(size: PictureSize)
+
+    /** 画面调暗到 [percent]，见 [PictureBrightness]。 */
+    fun setPictureBrightness(percent: Int)
+}
+
 /** 播放页上能做的操作，由 [PlayerViewModel] 执行。 */
 interface PlayerActions : PlaybackActions {
+    /** 面板里改了马上生效的几项。 */
+    val adjust: LiveAdjustments
+
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)
 
@@ -57,8 +81,6 @@ interface PlayerActions : PlaybackActions {
 
     fun alignSubtitles()
 
-    fun updateSubtitleLook(transform: (SubtitleLook) -> SubtitleLook)
-
     /** 让服务器在字幕网站上搜索，[language] 是三个字母的代码。 */
     fun searchRemoteSubtitles(language: String)
 
@@ -73,21 +95,9 @@ interface PlayerActions : PlaybackActions {
 
     fun updateAudioDelay(transform: (Long) -> Long)
 
-    fun setDialogueBoost(level: DialogueBoost)
-
-    /** 立体声音轨听左右哪一边。 */
-    fun setStereoSide(side: StereoSide)
-
-    /** 音量调高或调低几档。 */
-    fun stepVolumeBoost(steps: Int)
-
-    fun setVolumeBoost(db: Int)
-
     fun selectQuality(quality: StreamQuality)
 
     fun setPlaybackSpeed(speed: Float)
-
-    fun setPictureSize(size: PictureSize)
 
     fun selectVideoDecoding(decoding: VideoDecoding)
 

@@ -110,6 +110,7 @@ class SettingsTransferTest {
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
                 bufferToStorage = true,
+                pictureBrightnessPercent = 60,
                 pcmChannels = PcmChannels.STEREO,
                 castReceiver = true,
                 resumeOnOpen = true,
@@ -222,7 +223,7 @@ class SettingsTransferTest {
         val tv = Tv("tv")
         val text = """{"app": "koi", "format": 1, "device": "Mi Box S", "future": {}, "theme": "matcha",
             "playback": {"defaultQuality": "SUPER", "audioDelayMillis": 99999999, "audioDelayByOutput": {"HDMI": -99999999, "USB": 50}, "autoPlayNext": false,
-                "subtitleLook": {"assSizePercent": 900, "brightnessPercent": 0}},
+                "subtitleLook": {"assSizePercent": 900, "brightnessPercent": 0}, "pictureBrightnessPercent": 0},
             "fontRules": {"styles": {"KAI": "霞鹜文楷", "FANCY": "x"}}}"""
         assertEquals(SettingsImport.Done(0), tv.transfer.import(text.encodeToByteArray()))
         assertEquals(
@@ -231,6 +232,7 @@ class SettingsTransferTest {
                 audioDelayMillis = 1_000,
                 audioDelayByOutput = mapOf("HDMI" to -1_000L, "USB" to 50L),
                 subtitleLook = SubtitleLook(assSizePercent = 200, brightnessPercent = 20),
+                pictureBrightnessPercent = 20,
             ),
             tv.playback.settings.first(),
         )
