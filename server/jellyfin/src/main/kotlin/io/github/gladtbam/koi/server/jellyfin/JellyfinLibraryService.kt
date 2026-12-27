@@ -690,11 +690,12 @@ internal class JellyfinLibraryService @Inject constructor(
         /** 查缺失的集时同时问几季。 */
         const val MISSING_PARALLEL = 4
 
-        /** 卡片的列表都带上：要观看记录，图片只要卡片用得到的几种，各一张。 */
+        /** 卡片的列表都带上：要观看记录和原名，图片只要卡片用得到的几种，各一张。另外要字段的是单集列表，用不到原名。 */
         val CARD_QUERY = mapOf(
             "enableUserData" to true,
             "enableImageTypes" to listOf(ImageType.PRIMARY, ImageType.THUMB, ImageType.BACKDROP),
             "imageTypeLimit" to 1,
+            "fields" to listOf(ItemFields.ORIGINAL_TITLE),
         )
 
         /** 同上，给 /Items 这几个接口用。 */

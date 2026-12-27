@@ -656,7 +656,7 @@ internal class EmbyLibraryService @Inject constructor(
         const val NEXT_EPISODE_LOOKAHEAD = 6
 
         /** 卡片要用的字段：电影和剧集的卡片下面显示年份。Emby 的列表默认不带年份，要明确请求。 */
-        const val CARD_FIELDS = "ProductionYear"
+        const val CARD_FIELDS = "ProductionYear,OriginalTitle"
 
         /** 卡片用得到的图片类型（其他类型的图片标签不用下载）和字段。另外要字段时接在 [CARD_FIELDS] 后面，不要盖掉它。 */
         val CARD_QUERY: Map<String, Any?> = mapOf(

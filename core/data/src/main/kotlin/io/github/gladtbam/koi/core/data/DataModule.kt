@@ -105,6 +105,9 @@ internal object DataModule {
     internal fun posterSizeSetting(setting: PreferencesPosterSizeSetting): PosterSizeSetting = setting
 
     @Provides
+    internal fun titleDisplaySetting(setting: PreferencesTitleDisplaySetting): TitleDisplaySetting = setting
+
+    @Provides
     fun playbackPrefetch(prefetch: DefaultPlaybackPrefetch): PlaybackPrefetch = prefetch
 
     @Provides

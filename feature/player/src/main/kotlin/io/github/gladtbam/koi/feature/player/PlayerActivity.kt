@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
@@ -24,6 +26,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
+import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
@@ -35,6 +38,12 @@ import kotlinx.serialization.json.Json
 /** 独立的播放页。和浏览页分开，低档设备播放时放掉浏览页攒下的图片缓存。 */
 @AndroidEntryPoint
 class PlayerActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var titleDisplay: TitleDisplaySetting
+
+    @Inject
+    lateinit var seriesTitles: SeriesOriginalTitles
 
     @Inject
     lateinit var deviceTier: DeviceTier
@@ -83,14 +92,16 @@ class PlayerActivity : ComponentActivity() {
                     this@PlayerActivity.viewModel = viewModel
                     onDispose { this@PlayerActivity.viewModel = null }
                 }
-                PlayerScreen(
-                    viewModel = viewModel,
-                    onExit = {
-                        // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
-                        viewModel.finishPlayback()
-                        finish()
-                    },
-                )
+                ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
+                    PlayerScreen(
+                        viewModel = viewModel,
+                        onExit = {
+                            // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
+                            viewModel.finishPlayback()
+                            finish()
+                        },
+                    )
+                }
                 // 用手机传字幕、看截图要用局域网
                 val localNetworkState by localNetwork.state.collectAsStateWithLifecycle()
                 LocalNetworkPrompt(

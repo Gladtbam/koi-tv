@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.workTitle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -66,7 +67,7 @@ internal fun DatedItemRow(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
-        headlineContent = { Text(item.seriesName ?: item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(workTitle(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = supporting.ifEmpty { null }?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         leadingContent = (item.thumb ?: item.backdrop)?.let { image ->
             {

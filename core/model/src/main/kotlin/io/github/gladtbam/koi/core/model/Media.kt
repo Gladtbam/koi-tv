@@ -54,6 +54,8 @@ data class MediaItem(
     val id: String,
     val type: MediaType,
     val name: String,
+    /** 电影和剧集的原名；服务器上没有、和 [name] 一样时为 null。显示哪一个见 [TitleDisplay]。 */
+    val originalTitle: String? = null,
     /** 单集和季所属的剧集。 */
     val seriesId: String? = null,
     val seriesName: String? = null,

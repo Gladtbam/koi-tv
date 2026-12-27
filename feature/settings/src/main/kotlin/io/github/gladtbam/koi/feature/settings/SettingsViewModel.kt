@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
@@ -21,6 +22,7 @@ import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.feature.settings.update.UpdateSettingsState
 import io.github.gladtbam.koi.feature.settings.update.installedVersionText
@@ -87,12 +89,17 @@ class SettingsViewModel @Inject constructor(
     private val updates: AppUpdates,
     private val posterSizeSetting: PosterSizeSetting,
     private val uiScaleSetting: UiScaleSetting,
+    private val titleDisplaySetting: TitleDisplaySetting,
     private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
     fun setPosterSize(size: PosterSize) = posterSizeSetting.set(size)
+
+    val titleDisplay: StateFlow<TitleDisplay> = titleDisplaySetting.display
+
+    fun setTitleDisplay(display: TitleDisplay) = titleDisplaySetting.set(display)
 
     val uiScale: StateFlow<UiScale> = uiScaleSetting.scale
 

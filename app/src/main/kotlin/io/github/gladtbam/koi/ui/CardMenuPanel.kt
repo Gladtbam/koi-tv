@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
+import io.github.gladtbam.koi.core.ui.workTitle
 
 /**
  * 按住确认键打开的卡片菜单，从右侧弹出。[target] 为 null 时不显示。
@@ -36,7 +37,7 @@ internal fun CardMenuPanel(
     val clearsProgress by viewModel.removingClearsProgress.collectAsStateWithLifecycle()
     val item = target.item
     ChoicePanel(
-        title = if (item.type == MediaType.EPISODE) item.seriesName ?: item.name else item.name,
+        title = workTitle(item),
         options = target.actions(),
         isSelected = { false },
         label = { action ->

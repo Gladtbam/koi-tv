@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.DataStoreSessionRepository
 import io.github.gladtbam.koi.core.data.FakePosterSize
 import io.github.gladtbam.koi.core.data.FakeTheme
+import io.github.gladtbam.koi.core.data.FakeTitleDisplay
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
@@ -27,6 +28,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -86,8 +88,9 @@ class SettingsTransferTest {
         val theme = FakeTheme()
         val posters = FakePosterSize()
         val uiScale = FakeUiScale()
+        val titles = FakeTitleDisplay()
         var hasSpace = true
-        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, model) { hasSpace }
+        val transfer = SettingsTransfer(sessions, playback, layouts, fonts, theme, posters, uiScale, titles, model) { hasSpace }
     }
 
     /** 各样设置都改过的电视。 */
@@ -116,6 +119,7 @@ class SettingsTransferTest {
         theme.value = "matcha"
         posters.set(PosterSize.LARGE)
         uiScale.set(UiScale.EXTRA_LARGE)
+        titles.set(TitleDisplay.ORIGINAL)
     }
 
     @Test
@@ -148,6 +152,7 @@ class SettingsTransferTest {
         )
         assertEquals("matcha", new.theme.value)
         assertEquals(PosterSize.LARGE, new.posters.size.value)
+        assertEquals(TitleDisplay.ORIGINAL, new.titles.display.value)
         assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)
     }
 

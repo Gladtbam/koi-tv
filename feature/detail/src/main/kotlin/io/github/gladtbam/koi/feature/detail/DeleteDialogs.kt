@@ -26,7 +26,9 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.workTitle
 
 /**
  * 详情页的“删除”按钮和它的两次确认，删掉后调 [onDeleted]。账号没有删除权限时不显示。
@@ -118,7 +120,7 @@ internal fun ConfirmPrompt(
 /** 单集写上剧名和集号，免得删错。 */
 @Composable
 internal fun fullName(item: MediaItem): String =
-    if (item.type == MediaType.EPISODE) joinWithDot(listOfNotNull(item.seriesName, episodeCode(item), item.name)) else item.name
+    if (item.type == MediaType.EPISODE) joinWithDot(listOfNotNull(seriesTitle(item), episodeCode(item), item.name)) else workTitle(item)
 
 /**
  * 会删掉什么。服务器列出了文件时照着列；没列出时按服务器的规则说明：单集只删自己的文件，

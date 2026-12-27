@@ -69,6 +69,7 @@ internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     id = id.toString(),
     type = type.toMediaType(),
     name = name,
+    originalTitle = originalTitle,
     seriesId = seriesId?.toString(),
     seriesName = seriesName,
     seasonId = seasonId?.toString(),

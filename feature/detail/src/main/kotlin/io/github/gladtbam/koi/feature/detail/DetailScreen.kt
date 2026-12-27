@@ -91,6 +91,7 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.otherTitle
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberTitleLogo
@@ -98,11 +99,13 @@ import io.github.gladtbam.koi.core.ui.resolutionLabel
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.seasonName
+import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenToggle
 import io.github.gladtbam.koi.core.ui.subtitleFormatLabel
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
+import io.github.gladtbam.koi.core.ui.workTitle
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -770,23 +773,24 @@ private fun InfoSection(
     ) {
         // 单集上面一行是剧名和集号
         if (item.type == MediaType.EPISODE) {
-            val eyebrow = listOfNotNull(item.seriesName, episodeCode(item)).joinToString("·")
+            val eyebrow = listOfNotNull(seriesTitle(item), episodeCode(item)).joinToString("·")
             if (eyebrow.isNotEmpty()) {
                 Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        val title = if (item.type == MediaType.EPISODE) item.name else workTitle(item)
         val logo = rememberTitleLogo(item.logo)
         if (logo != null) {
             TitleLogoImage(logo, Alignment.BottomStart)
         } else {
             Text(
-                text = item.name,
+                text = title,
                 style = MaterialTheme.typography.headlineLarge,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val names = listOfNotNull(item.name.takeIf { logo != null }, detail.originalTitle)
+        val names = listOfNotNull(title.takeIf { logo != null }, otherTitle(item, detail.originalTitle))
         if (names.isNotEmpty()) {
             Text(
                 text = joinWithDot(names),
@@ -971,6 +975,6 @@ private fun DetailUiState.spokenTitle(): String? {
         is DetailUiState.Series -> detail.item
         else -> return null
     }
-    if (item.type != MediaType.EPISODE) return item.name
-    return spokenList(item.seriesName, episodeCode(item), item.name)
+    if (item.type != MediaType.EPISODE) return workTitle(item)
+    return spokenList(seriesTitle(item), episodeCode(item), item.name)
 }

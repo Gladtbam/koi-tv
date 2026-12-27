@@ -63,6 +63,14 @@
     <string name="settings_poster_size_small_detail">媒體庫每列約 8 張</string>
     <string name="settings_poster_size_medium_detail">媒體庫每列約 6 張</string>
     <string name="settings_poster_size_large_detail">媒體庫每列約 5 張</string>
+    <string name="settings_title_display">片名</string>
+    <string name="settings_title_display_description">用在卡片和詳細資料頁上。排序和字母索引仍依伺服器上的名稱。</string>
+    <string name="settings_title_display_translated">譯名</string>
+    <string name="settings_title_display_translated_detail">伺服器上的名稱</string>
+    <string name="settings_title_display_original">原名</string>
+    <string name="settings_title_display_original_detail">沒有原名的仍顯示譯名</string>
+    <string name="settings_title_display_both">譯名和原名</string>
+    <string name="settings_title_display_both_detail">原名寫在卡片的第二行，單集的卡片只顯示譯名</string>
     <string name="settings_missing_episodes">顯示缺少的單集</string>
     <string name="settings_missing_episodes_detail">在影集頁列出沒有檔案和還沒播出的單集</string>
     <string name="theme_blue">藍色</string>

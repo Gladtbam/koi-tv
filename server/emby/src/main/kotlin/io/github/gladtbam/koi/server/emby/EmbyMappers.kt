@@ -74,6 +74,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     id = id,
     type = type.toMediaType(),
     name = name,
+    originalTitle = originalTitle,
     seriesId = seriesId,
     seriesName = seriesName,
     seasonId = seasonId,

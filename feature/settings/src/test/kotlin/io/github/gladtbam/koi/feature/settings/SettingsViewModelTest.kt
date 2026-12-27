@@ -39,6 +39,7 @@ class SettingsViewModelTest {
             updates,
             FakePosterSize(),
             FakeUiScale(),
+            FakeTitleDisplay(),
             localNetwork,
         )
 

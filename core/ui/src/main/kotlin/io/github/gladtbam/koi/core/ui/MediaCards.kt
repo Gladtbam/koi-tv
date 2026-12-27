@@ -72,14 +72,14 @@ fun PosterCard(
         width = PosterWidth,
         height = PosterHeight,
         fillWidth = fillWidth,
-        title = item.cardTitle(),
+        title = workTitle(item),
         subtitle = item.cardSubtitle(includeEpisodeName = false),
         state = item.unplayedCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
     ) {
-        MediaImage(image = item.poster, fallbackText = item.cardTitle())
+        MediaImage(image = item.poster, fallbackText = workTitle(item))
         item.unplayedCount?.takeIf { it > 0 }?.let { count ->
             Badge(text = count.toString(), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
@@ -100,14 +100,14 @@ fun ThumbCard(
         width = ThumbWidth,
         height = ThumbHeight,
         fillWidth = fillWidth,
-        title = item.cardTitle(),
+        title = workTitle(item),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
         state = progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
     ) {
-        MediaImage(image = item.thumb, fallbackText = item.cardTitle())
+        MediaImage(image = item.thumb, fallbackText = workTitle(item))
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
@@ -316,14 +316,10 @@ private fun Badge(
 private fun progressText(item: MediaItem): String? =
     item.progress?.let { stringResource(R.string.ui_spoken_progress, (it * 100).roundToInt()) }
 
-/** 卡片标题：单集显示剧名，其他显示自己的名字。 */
-private fun MediaItem.cardTitle(): String =
-    if (type == MediaType.EPISODE) seriesName ?: name else name
-
-/** 卡片副标题：单集显示季和集（横版卡片再加集名），其他显示年份。 */
+/** 卡片副标题：单集显示季和集（横版卡片再加集名），其他显示年份，设置里选了时再加原名。 */
 @Composable
 private fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
-    if (type != MediaType.EPISODE) return productionYear?.toString()
+    if (type != MediaType.EPISODE) return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
     val code = episodeCode(this)
     return when {
         !includeEpisodeName -> code

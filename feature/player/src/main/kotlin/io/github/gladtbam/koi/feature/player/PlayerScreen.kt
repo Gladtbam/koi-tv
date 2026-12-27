@@ -52,9 +52,11 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
+import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -253,7 +255,7 @@ private fun PlaybackContent(
     BackHandler { if (!childLock.onBack()) keys.onBack() }
 
     val item = state.item
-    val spokenTitle = spokenList(item.seriesName.takeIf { item.type == MediaType.EPISODE }, episodeCode(item), item.name)
+    val spokenTitle = if (item.type == MediaType.EPISODE) spokenList(seriesTitle(item), episodeCode(item), item.name) else workTitle(item)
     Box(
         modifier = Modifier
             .fillMaxSize()

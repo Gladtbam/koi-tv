@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import io.github.gladtbam.koi.core.data.DataStoreFontRulesRepository
 import io.github.gladtbam.koi.core.data.FakePosterSize
 import io.github.gladtbam.koi.core.data.FakeTheme
+import io.github.gladtbam.koi.core.data.FakeTitleDisplay
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.StoredFontRules
@@ -17,6 +18,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import kotlin.coroutines.EmptyCoroutineContext
@@ -98,6 +100,7 @@ class SettingsSyncTest {
         val fonts = DataStoreFontRulesRepository(MemoryStore(StoredFontRules()))
         val theme = FakeTheme()
         val posters = FakePosterSize()
+        val titles = FakeTitleDisplay()
         val progress = MemoryStore(StoredSync())
         val playing = MutableStateFlow(false)
         val logged = mutableListOf<String>()
@@ -109,7 +112,7 @@ class SettingsSyncTest {
         suspend fun open(): Tv = apply {
             ready = test.readySession(active)
             sync = DefaultSettingsSync(
-                progress, SyncedSettingsStore(playback, layouts, fonts, theme, posters), server, ready, playing,
+                progress, SyncedSettingsStore(playback, layouts, fonts, theme, posters, titles), server, ready, playing,
                 background = EmptyCoroutineContext, newId = { "tv-${hashCode()}-${ids++}" }, log = { logged += it },
             )
             val job = Job(test.backgroundScope.coroutineContext[Job])
@@ -210,6 +213,7 @@ class SettingsSyncTest {
         val other = tv()
         other.theme.value = "matcha"
         other.posters.set(PosterSize.LARGE)
+        other.titles.set(TitleDisplay.ORIGINAL)
         other.layouts.update(xiaoming.key) { it.copy(mergeNextUp = true) }
         other.fonts.setStyle(SubtitleFontStyle.KAI, "霞鹜文楷")
         assertEquals(TurnOnResult.Done, other.sync.turnOn(xiaoming, SettingsSide.THIS_TV))
@@ -217,6 +221,7 @@ class SettingsSyncTest {
         assertEquals(0, first.settings.resumeRewindSeconds)
         assertEquals("matcha", first.theme.value)
         assertEquals(PosterSize.LARGE, first.posters.size.value)
+        assertEquals(TitleDisplay.ORIGINAL, first.titles.display.value)
         assertTrue(first.layouts.layout(xiaoming.key).first().mergeNextUp)
         assertEquals("霞鹜文楷", first.fonts.rules.first().styles[SubtitleFontStyle.KAI])
     }

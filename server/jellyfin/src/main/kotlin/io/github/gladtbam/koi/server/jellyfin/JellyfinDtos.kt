@@ -29,6 +29,8 @@ internal data class CardItemDto(
     @SerialName("Id") val id: UUID,
     @SerialName("Type") val type: BaseItemKind,
     @SerialName("Name") val name: String? = null,
+    /** 请求里要带 fields=OriginalTitle 才有。 */
+    @SerialName("OriginalTitle") val originalTitle: String? = null,
     /** 排序用的名称，请求里要带 fields=SortName 才有。 */
     @SerialName("SortName") val sortName: String? = null,
     /** 请求里要带 fields=Overview 才有。 */
@@ -86,6 +88,7 @@ internal fun BaseItemDto.toCard(): CardItemDto = CardItemDto(
     id = id,
     type = type,
     name = name,
+    originalTitle = originalTitle,
     sortName = sortName,
     overview = overview,
     seriesId = seriesId,

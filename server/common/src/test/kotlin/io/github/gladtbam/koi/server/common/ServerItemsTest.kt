@@ -15,8 +15,9 @@ class ServerItemsTest {
         positionTicks: Long? = null,
         playedPercentage: Double? = null,
         screenshotPrimary: Boolean = type == MediaType.EPISODE,
+        originalTitle: String? = null,
     ): MediaItem = mediaItem(
-        id = "id", type = type, name = null, seriesId = "series", seriesName = null, seasonId = "season",
+        id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null, seasonId = "season",
         indexNumber = 3, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
@@ -31,6 +32,15 @@ class ServerItemsTest {
         val movie = item(MediaType.MOVIE)
         assertEquals(listOf(null, null, null, null), listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount))
         assertNull(movie.overview)
+    }
+
+    @Test
+    fun `只有电影和剧集带原名，和名称一样的不算`() {
+        assertEquals("原名", item(MediaType.MOVIE, originalTitle = "原名").originalTitle)
+        assertEquals("原名", item(MediaType.SERIES, originalTitle = "原名").originalTitle)
+        assertNull(item(MediaType.EPISODE, originalTitle = "原名").originalTitle)
+        assertNull(item(MediaType.SERIES, originalTitle = "译名").originalTitle)
+        assertNull(item(MediaType.SERIES, originalTitle = " ").originalTitle)
     }
 
     @Test

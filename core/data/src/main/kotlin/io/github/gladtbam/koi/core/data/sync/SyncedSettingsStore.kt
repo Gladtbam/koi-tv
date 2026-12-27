@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.transfer.ThemeStore
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ internal class SyncedSettingsStore @Inject constructor(
     private val fontRules: FontRulesRepository,
     private val theme: ThemeStore,
     private val posterSize: PosterSizeSetting,
+    private val titleDisplay: TitleDisplaySetting,
 ) {
     fun isKnownTheme(theme: String): Boolean = this.theme.isKnown(theme)
 
@@ -24,10 +26,10 @@ internal class SyncedSettingsStore @Inject constructor(
         playback.settings,
         homeLayouts.layout(accountKey),
         fontRules.rules,
-        theme.themes,
-        posterSize.size,
-        ::SyncedSettings,
-    )
+        combine(theme.themes, posterSize.size, titleDisplay.display, ::Triple),
+    ) { playback, home, fonts, (theme, posterSize, titleDisplay) ->
+        SyncedSettings(playback, home, fonts, theme, posterSize, titleDisplay)
+    }
 
     suspend fun current(accountKey: String): SyncedSettings = settings(accountKey).first()
 
@@ -46,6 +48,9 @@ internal class SyncedSettingsStore @Inject constructor(
         if (updated.theme != current.theme) theme.set(settle(current.copy(theme = theme.current())).theme)
         if (updated.posterSize != current.posterSize) {
             posterSize.set(settle(current.copy(posterSize = posterSize.size.value)).posterSize)
+        }
+        if (updated.titleDisplay != current.titleDisplay) {
+            titleDisplay.set(settle(current.copy(titleDisplay = titleDisplay.display.value)).titleDisplay)
         }
     }
 }

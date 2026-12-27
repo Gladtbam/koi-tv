@@ -63,6 +63,14 @@
     <string name="settings_poster_size_small_detail">About 8 per row in libraries</string>
     <string name="settings_poster_size_medium_detail">About 6 per row in libraries</string>
     <string name="settings_poster_size_large_detail">About 5 per row in libraries</string>
+    <string name="settings_title_display">Titles</string>
+    <string name="settings_title_display_description">Applies to cards and movie or show pages. Sorting and the A–Z index still use the server\'s names.</string>
+    <string name="settings_title_display_translated">Localized</string>
+    <string name="settings_title_display_translated_detail">The name on the server</string>
+    <string name="settings_title_display_original">Original</string>
+    <string name="settings_title_display_original_detail">Items without an original title keep the localized one</string>
+    <string name="settings_title_display_both">Both</string>
+    <string name="settings_title_display_both_detail">The original title goes on the second line of the card; episode cards show only the localized one</string>
     <string name="settings_missing_episodes">Show missing episodes</string>
     <string name="settings_missing_episodes_detail">List episodes with no file, and ones that haven\'t aired, on a show\'s page</string>
     <string name="theme_blue">Blue</string>

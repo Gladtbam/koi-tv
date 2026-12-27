@@ -10,11 +10,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.ui.KoiApp
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -24,6 +27,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var uiScale: UiScaleSetting
+
+    @Inject
+    lateinit var titleDisplay: TitleDisplaySetting
+
+    @Inject
+    lateinit var seriesTitles: SeriesOriginalTitles
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -37,7 +46,7 @@ class MainActivity : ComponentActivity() {
         KoiThemeSetting.applyWindowBackground(this)
         setContent {
             KoiTheme(style = savedKoiThemeStyle()) {
-                KoiApp()
+                ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) { KoiApp() }
                 RecreateOnScaleChange()
             }
         }

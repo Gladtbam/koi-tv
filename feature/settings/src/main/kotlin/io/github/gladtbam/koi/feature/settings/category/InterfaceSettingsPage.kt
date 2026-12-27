@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.first
 internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
+    val titleDisplay by viewModel.titleDisplay.collectAsStateWithLifecycle()
     val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
     val themeStyle = savedKoiThemeStyle()
     val context = LocalContext.current
@@ -106,6 +108,17 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
                 text = { size -> posterSizeText(size).let { (name, detail) -> name to detail.takeIf { uiScale == UiScale.STANDARD } } },
                 onSelect = viewModel::setPosterSize,
                 modifier = Modifier.settingRow(focusMemory, "posterSize"),
+            )
+        }
+        item {
+            OptionSettingRow(
+                title = stringResource(R.string.settings_title_display),
+                options = TitleDisplay.entries,
+                selected = titleDisplay,
+                text = { titleDisplayText(it) },
+                onSelect = viewModel::setTitleDisplay,
+                modifier = Modifier.settingRow(focusMemory, "titleDisplay"),
+                panelDescription = stringResource(R.string.settings_title_display_description),
             )
         }
         item {
@@ -179,6 +192,12 @@ private fun uiScaleText(scale: UiScale): Int = when (scale) {
     UiScale.STANDARD -> R.string.settings_ui_scale_standard
     UiScale.LARGE -> R.string.settings_ui_scale_large
     UiScale.EXTRA_LARGE -> R.string.settings_ui_scale_extra_large
+}
+
+private fun titleDisplayText(display: TitleDisplay): Pair<Int, Int?> = when (display) {
+    TitleDisplay.TRANSLATED -> R.string.settings_title_display_translated to R.string.settings_title_display_translated_detail
+    TitleDisplay.ORIGINAL -> R.string.settings_title_display_original to R.string.settings_title_display_original_detail
+    TitleDisplay.BOTH -> R.string.settings_title_display_both to R.string.settings_title_display_both_detail
 }
 
 /** 名称和每行大约几张海报，张数见媒体库页的 gridCellMinWidth。 */

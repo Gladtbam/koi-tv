@@ -13,11 +13,13 @@ import io.github.gladtbam.koi.core.data.PosterSizeSetting
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.data.StoredJson
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.importing
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -75,6 +77,7 @@ class SettingsTransfer internal constructor(
     private val theme: ThemeStore,
     private val posterSize: PosterSizeSetting,
     private val uiScale: UiScaleSetting,
+    private val titleDisplay: TitleDisplaySetting,
     private val device: String,
     /** 电视上还有没有空间存设置。 */
     private val hasSpace: () -> Boolean = { true },
@@ -88,6 +91,7 @@ class SettingsTransfer internal constructor(
         theme: ThemeStore,
         posterSize: PosterSizeSetting,
         uiScale: UiScaleSetting,
+        titleDisplay: TitleDisplaySetting,
         @ApplicationContext context: Context,
     ) : this(
         sessions,
@@ -97,6 +101,7 @@ class SettingsTransfer internal constructor(
         theme,
         posterSize,
         uiScale,
+        titleDisplay,
         device = "${Build.MANUFACTURER} ${Build.MODEL}",
         hasSpace = { StatFs(context.filesDir.path).availableBytes >= MIN_FREE_BYTES },
     )
@@ -114,6 +119,7 @@ class SettingsTransfer internal constructor(
             theme = theme.current(),
             posterSize = posterSize.size.value.name,
             uiScale = uiScale.scale.value.name,
+            titleDisplay = titleDisplay.display.value.name,
         )
         return FileJson.encodeToString(SettingsFile.serializer(), file).encodeToByteArray()
     }
@@ -138,6 +144,7 @@ class SettingsTransfer internal constructor(
         theme.set(file.theme)
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
         UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
+        TitleDisplay.entries.firstOrNull { it.name == file.titleDisplay }?.let(titleDisplay::set)
         return SettingsImport.Done(file.homeLayouts.count { (hash, layout) -> hash !in accounts && layout != HomeLayout() })
     }
 
@@ -178,6 +185,7 @@ internal data class SettingsFile(
     val theme: String = "",
     val posterSize: String = "",
     val uiScale: String = "",
+    val titleDisplay: String = "",
 ) {
     @Serializable
     data class FontRules(val styles: Map<String, String> = emptyMap(), val fonts: Map<String, String> = emptyMap())

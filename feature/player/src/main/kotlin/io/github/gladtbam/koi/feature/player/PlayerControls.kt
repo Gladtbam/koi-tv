@@ -100,6 +100,7 @@ import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
 import kotlin.math.roundToInt
@@ -208,7 +209,7 @@ internal fun PlayerControls(
             OsdFrame(
                 clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
                 title = {
-                    OsdTitle(if (isEpisode) item.seriesName.orEmpty() else item.name, MaterialTheme.typography.headlineMedium)
+                    OsdTitle(workTitle(item), MaterialTheme.typography.headlineMedium)
                     val episodeText = if (isEpisode) listOfNotNull(episodeCode(item), item.name).joinToString("·") else null
                     val subtitle = listOfNotNull(episodeText, filmPartText(item)).joinToString("·")
                     if (subtitle.isNotEmpty()) OsdTitle(subtitle, MaterialTheme.typography.titleMedium, secondary = true)

@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -62,6 +63,7 @@ class SyncedSettingsCodecTest {
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",
         posterSize = PosterSize.LARGE,
+        titleDisplay = TitleDisplay.BOTH,
     )
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
@@ -107,7 +109,7 @@ class SyncedSettingsCodecTest {
              "remote":[],
              "home":{"hiddenRows":7,"mergeNextUp":true,"customRows":{"a":{"parentId":"p","name":"新的","kind":"HOLOGRAM"},"b":{"parentId":"q","name":"旧的","kind":"${BrowseKind.entries.first()}"}}},
              "fonts":{"styles":{"KAI":"楷体","NEON":"x","SANS":1},"fonts":"?"},
-             "appearance":{"theme":"rainbow","posterSize":"HUGE"}}
+             "appearance":{"theme":"rainbow","posterSize":"HUGE","titleDisplay":"LATIN"}}
             """,
         )
         val updated = codec.decode(content, customized)
@@ -126,6 +128,7 @@ class SyncedSettingsCodecTest {
         assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "楷体"), customized.fonts.fonts), updated.fonts)
         assertEquals("matcha", updated.theme)
         assertEquals(PosterSize.LARGE, updated.posterSize)
+        assertEquals(TitleDisplay.BOTH, updated.titleDisplay)
     }
 
     @Test

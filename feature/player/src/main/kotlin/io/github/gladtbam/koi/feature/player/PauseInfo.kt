@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.workTitle
 
 /** 暂停多久没按键后显示 [PauseInfoOverlay]。 */
 internal const val PAUSE_INFO_DELAY_MS = 5_000L
@@ -49,7 +50,7 @@ internal fun PauseInfoOverlay(state: PlayerUiState.Ready, modifier: Modifier = M
             color = KoiTheme.colors.playerTextSecondary,
         )
         Text(
-            text = if (isEpisode) item.seriesName.orEmpty() else item.name,
+            text = workTitle(item),
             style = MaterialTheme.typography.displaySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

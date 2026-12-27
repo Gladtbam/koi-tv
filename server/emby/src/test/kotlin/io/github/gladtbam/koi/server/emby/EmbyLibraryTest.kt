@@ -82,7 +82,7 @@ class EmbyLibraryTest {
     fun `卡片列表请求年份，卡片上显示得出来`() = runBlocking {
         val result = service.favorites(session, limit = 10)
 
-        assertEquals("ProductionYear", requests.single().queryParameter("Fields"))
+        assertEquals("ProductionYear,OriginalTitle", requests.single().queryParameter("Fields"))
         val item = (result as ServerResult.Success).value.single()
         assertEquals(MediaType.MOVIE, item.type)
         assertEquals(2019, item.productionYear)
@@ -92,14 +92,14 @@ class EmbyLibraryTest {
     fun `单集列表另外要简介时也带上年份`() = runBlocking {
         service.episodes(session, seriesId = "s1", seasonId = "season1")
 
-        assertEquals(setOf("ProductionYear", "Overview"), requests.single().queryParameter("Fields")!!.split(',').toSet())
+        assertEquals(setOf("ProductionYear", "OriginalTitle", "Overview"), requests.single().queryParameter("Fields")!!.split(',').toSet())
     }
 
     @Test
     fun `屏保的随机背景图也带年份`() = runBlocking {
         service.randomBackdrops(session, limit = 30)
 
-        assertEquals("ProductionYear", requests.single().queryParameter("Fields"))
+        assertEquals("ProductionYear,OriginalTitle", requests.single().queryParameter("Fields"))
         assertEquals("Random", requests.single().queryParameter("SortBy"))
     }
 
@@ -202,7 +202,7 @@ class EmbyLibraryTest {
     fun `观看历史请求最后播放的时间，没放过的不列`() = runBlocking {
         val page = (service.watchHistory(session, startIndex = 0, limit = 60) as ServerResult.Success).value
 
-        assertEquals("ProductionYear,UserDataLastPlayedDate", requests.single().queryParameter("Fields"))
+        assertEquals("ProductionYear,OriginalTitle,UserDataLastPlayedDate", requests.single().queryParameter("Fields"))
         assertEquals("Descending", requests.single().queryParameter("SortOrder"))
         assertEquals(listOf("h1"), page.items.map { it.item.id })
         assertEquals(Instant.parse("2026-12-22T15:08:56Z"), page.items.single().lastPlayed)

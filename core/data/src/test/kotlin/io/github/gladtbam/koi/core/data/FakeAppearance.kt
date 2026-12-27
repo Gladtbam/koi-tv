@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.data.transfer.ThemeStore
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** 存在内存里的主题，只认得 [known]。 */
@@ -24,5 +25,13 @@ internal class FakePosterSize : PosterSizeSetting {
 
     override fun set(size: PosterSize) {
         this.size.value = size
+    }
+}
+
+internal class FakeTitleDisplay : TitleDisplaySetting {
+    override val display = MutableStateFlow(TitleDisplay.TRANSLATED)
+
+    override fun set(display: TitleDisplay) {
+        this.display.value = display
     }
 }

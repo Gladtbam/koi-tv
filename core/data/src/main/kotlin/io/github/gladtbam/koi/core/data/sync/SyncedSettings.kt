@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -23,6 +24,7 @@ internal data class SyncedSettings(
     val fonts: SubstituteRules = SubstituteRules(),
     val theme: String = "",
     val posterSize: PosterSize = PosterSize.MEDIUM,
+    val titleDisplay: TitleDisplay = TitleDisplay.TRANSLATED,
 )
 
 /**
@@ -57,6 +59,7 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
             fonts = (content[FONTS] as? JsonObject)?.let { decodeFonts(it, onto.fonts) } ?: onto.fonts,
             theme = appearance?.get(THEME).text()?.takeIf(isKnownTheme) ?: onto.theme,
             posterSize = appearance?.get(POSTER_SIZE).text()?.let { name -> PosterSize.entries.firstOrNull { it.name == name } } ?: onto.posterSize,
+            titleDisplay = appearance?.get(TITLE_DISPLAY).text()?.let { name -> TitleDisplay.entries.firstOrNull { it.name == name } } ?: onto.titleDisplay,
         )
     }
 
@@ -94,7 +97,11 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
     )
 
     private fun encodeAppearance(settings: SyncedSettings) = JsonObject(
-        mapOf(THEME to JsonPrimitive(settings.theme), POSTER_SIZE to JsonPrimitive(settings.posterSize.name)),
+        mapOf(
+            THEME to JsonPrimitive(settings.theme),
+            POSTER_SIZE to JsonPrimitive(settings.posterSize.name),
+            TITLE_DISPLAY to JsonPrimitive(settings.titleDisplay.name),
+        ),
     )
 
     /** 把 [onto] 的几个字段换成 [changes]，读不懂的字段不换。 */
@@ -142,6 +149,7 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
         private const val FONT_NAMES = "fonts"
         private const val THEME = "theme"
         private const val POSTER_SIZE = "posterSize"
+        private const val TITLE_DISPLAY = "titleDisplay"
 
         private val SyncJson = Json(StoredJson) { encodeDefaults = true }
     }

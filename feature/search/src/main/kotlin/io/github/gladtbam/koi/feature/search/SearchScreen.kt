@@ -69,6 +69,7 @@ import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.LanUrls
+import io.github.gladtbam.koi.core.ui.OtherServerTitles
 import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -381,15 +382,17 @@ private fun LazyListScope.results(
     if (uiState.content == SearchContent.Loading) return
     uiState.others.forEach { other ->
         items(other.rows, key = { "${other.account}/${it.category.name}" }) { row ->
-            ResultRow(
-                row = row,
-                title = joinWithDot(listOf(row.category.title(), other.serverName)),
-                focusMemory = focusMemory,
-                focusKeyPrefix = "${other.account}/",
-                onItemClick = { onOtherItemClick(other.account, it) },
-                // 卡片菜单里的操作都是对当前账号做的
-                onItemMenu = null,
-            )
+            OtherServerTitles {
+                ResultRow(
+                    row = row,
+                    title = joinWithDot(listOf(row.category.title(), other.serverName)),
+                    focusMemory = focusMemory,
+                    focusKeyPrefix = "${other.account}/",
+                    onItemClick = { onOtherItemClick(other.account, it) },
+                    // 卡片菜单里的操作都是对当前账号做的
+                    onItemMenu = null,
+                )
+            }
         }
     }
 }

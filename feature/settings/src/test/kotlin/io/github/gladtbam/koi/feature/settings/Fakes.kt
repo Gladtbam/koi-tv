@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.settings
 
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
+import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
@@ -10,6 +11,7 @@ import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -90,5 +92,13 @@ internal class FakePosterSize : PosterSizeSetting {
 
     override fun set(size: PosterSize) {
         this.size.value = size
+    }
+}
+
+internal class FakeTitleDisplay : TitleDisplaySetting {
+    override val display = MutableStateFlow(TitleDisplay.TRANSLATED)
+
+    override fun set(display: TitleDisplay) {
+        this.display.value = display
     }
 }
