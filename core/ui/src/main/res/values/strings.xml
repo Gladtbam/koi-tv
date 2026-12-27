@@ -207,7 +207,7 @@
     <string name="ui_spoken_separator">", "</string>
     <string name="ui_switch_on">On</string>
     <string name="ui_switch_off">Off</string>
-    <string name="ui_spoken_new">Recently added</string>
+    <string name="ui_spoken_new">New</string>
     <string name="ui_spoken_progress">Watched %1$d%%</string>
     <plurals name="ui_spoken_unplayed">
         <item quantity="one">%1$d episode left to watch</item>

@@ -32,7 +32,13 @@ class NewItems internal constructor(
         // 有的文件时间写错了，在很久以后。照它记的话，之后入库的都不算新的。电视的时钟没走对时，所有条目都这样，这次就不标
         val dated = added.filter { it.addedAt.toEpochMilli() <= now + CLOCK_TOLERANCE.inWholeMilliseconds }
         val newest = dated.maxOfOrNull { it.addedAt.toEpochMilli() } ?: return emptySet()
-        val seen = visits.update(session.key) { it.visited(now, newest) }.first().newestMillis
+        var clockBehind = false
+        val seen = visits.update(session.key) { stored ->
+            // 有的盒子断电后从出厂时的日期走起，联网后才对准：以前每次打开、最近入库的都在将来。照这时的记会把以前的都清掉
+            clockBehind = dated.size < added.size && stored.isNotEmpty() && stored.all { it.atMillis > now }
+            if (clockBehind) stored else stored.visited(now, newest)
+        }.firstOrNull()?.newestMillis
+        if (clockBehind || seen == null) return emptySet()
         return dated.filter { it.addedAt.toEpochMilli() > seen && it.item.resumePositionMillis == null }
             .flatMapTo(mutableSetOf()) { listOfNotNull(it.item.id, it.item.seriesId, it.item.seasonId) }
     }

@@ -32,6 +32,10 @@ class AccountNamesViewModelTest {
         viewModel.rename(other.key, "很".repeat(50))
         assertEquals(AccountNamesViewModel.MAX_LENGTH, names().last().length)
 
+        // 正好在一个表情中间断开时，整个去掉
+        viewModel.rename(other.key, "很".repeat(AccountNamesViewModel.MAX_LENGTH - 1) + "🐟")
+        assertEquals("很".repeat(AccountNamesViewModel.MAX_LENGTH - 1), names().last())
+
         viewModel.rename(other.key, " 小红 ")
         assertEquals(false, viewModel.accounts.value.last().renamed)
         viewModel.rename(other.key, "爸妈")
@@ -43,9 +47,16 @@ class AccountNamesViewModelTest {
     fun `移动后按新的顺序列出，在头上的不能再往前`() {
         viewModel.move(other.key, -1)
         assertEquals(listOf("小红", testSession.userName), names())
-        val (first, last) = viewModel.accounts.value
-        assertEquals(listOf(AccountNameAction.RENAME, AccountNameAction.MOVE_DOWN), first.actions(0, 2))
-        assertEquals(listOf(AccountNameAction.RENAME, AccountNameAction.MOVE_UP), last.actions(1, 2))
-        assertEquals(listOf(AccountNameAction.RENAME), first.actions(0, 1))
+        viewModel.move(other.key, -1)
+        assertEquals(listOf("小红", testSession.userName), names())
+    }
+
+    @Test
+    fun `能做的事不随位置变，免得连着按时换成了别的`() {
+        val moves = listOf(AccountNameAction.RENAME, AccountNameAction.MOVE_UP, AccountNameAction.MOVE_DOWN)
+        viewModel.accounts.value.forEach { assertEquals(moves, it.actions(2)) }
+        val only = viewModel.accounts.value.first()
+        assertEquals(listOf(AccountNameAction.RENAME), only.actions(1))
+        assertEquals(moves + AccountNameAction.RESTORE, only.copy(renamed = true).actions(2))
     }
 }

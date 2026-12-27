@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -135,6 +136,13 @@ class HomeViewModel @Inject constructor(
 
     init {
         refresh()
+        viewModelScope.launch {
+            // 在设置里给账号改了名字
+            val key = sessionRepository.activeSession.filterNotNull().first().key
+            sessionRepository.activeSession.collect { session ->
+                if (session?.key == key) _uiState.update { it.copy(accountName = session.displayName) }
+            }
+        }
         viewModelScope.launch {
             // 在设置里改了首页的行：回到首页时已经按新的布局排好。只改了侧栏时不用重新读，连着移动几次只读一遍
             val session = sessionRepository.activeSession.first() ?: return@launch

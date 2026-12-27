@@ -337,6 +337,8 @@ class GitHubUpdatesTest {
             opening.await()
             updates.cancelDownload()
             cancelled.countDown()
+            // 接着又按了一次返回键
+            updates.cancelDownload()
             Thread.sleep(100)
             assertEquals(UpdateDownload.None, updates.download.value)
             assertTrue(File(dir, "update.apk").readBytes().contentEquals(apk))

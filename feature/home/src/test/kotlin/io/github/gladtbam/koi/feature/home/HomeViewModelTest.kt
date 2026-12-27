@@ -95,6 +95,13 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `在设置里给账号改了名字，回来时已经是新的`() = runTest {
+        val viewModel = viewModel()
+        sessions.update(testSession.key) { it.copy(nickname = "爸妈") }
+        assertEquals("爸妈", viewModel.uiState.value.accountName)
+    }
+
+    @Test
     fun `上次打开以后入库的标出来，这次没读到时原来标着的不变`() = runTest {
         val hourAgo = Instant.now().minusSeconds(3600)
         visits.accounts[testSession.key] = listOf(LibraryVisit(hourAgo.toEpochMilli(), hourAgo.toEpochMilli()))

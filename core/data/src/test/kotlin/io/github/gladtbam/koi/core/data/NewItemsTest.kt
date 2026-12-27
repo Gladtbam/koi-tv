@@ -116,6 +116,22 @@ class NewItemsTest {
     }
 
     @Test
+    fun `盒子断电后从出厂日期走起时，不清掉以前记的`() = runTest {
+        add("ancient", at = now - 900.days)
+        add("old")
+        openAfter(1.hours)
+        val right = now
+        now = right - 700.days
+        assertEquals(emptySet<String>(), newItems.get(testSession))
+        now = right
+        assertEquals(emptySet<String>(), openAfter(1.hours))
+        add("film")
+        assertEquals(setOf("film"), openAfter(1.hours))
+    }
+
+    private operator fun Instant.minus(time: Duration): Instant = minusMillis(time.inWholeMilliseconds)
+
+    @Test
     fun `没读到时不知道有没有新的`() = runTest {
         failing = true
         assertNull(newItems.get(testSession))

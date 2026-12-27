@@ -26,15 +26,19 @@ data class NamedAccount(
 )
 
 /** 对一个账号能做的事，面板里按这个顺序列出。 */
-enum class AccountNameAction { RENAME, RESTORE, MOVE_UP, MOVE_DOWN }
+enum class AccountNameAction { RENAME, MOVE_UP, MOVE_DOWN, RESTORE }
 
-/** 第 [index] 个账号（一共 [count] 个）能做的事。 */
-internal fun NamedAccount.actions(index: Int, count: Int): List<AccountNameAction> = listOfNotNull(
-    AccountNameAction.RENAME,
-    AccountNameAction.RESTORE.takeIf { renamed },
-    AccountNameAction.MOVE_UP.takeIf { index > 0 },
-    AccountNameAction.MOVE_DOWN.takeIf { index < count - 1 },
-)
+/**
+ * 一共 [count] 个账号时，能对这一个做的事。到头了也照样列出上移和下移：连着按几次移动时，
+ * 焦点所在的那一项不能换成别的。
+ */
+internal fun NamedAccount.actions(count: Int): List<AccountNameAction> = AccountNameAction.entries.filter {
+    when (it) {
+        AccountNameAction.RENAME -> true
+        AccountNameAction.MOVE_UP, AccountNameAction.MOVE_DOWN -> count > 1
+        AccountNameAction.RESTORE -> renamed
+    }
+}
 
 /** 给账号起名字、调整顺序。只改这台电视上的显示，不改服务器上的用户名。 */
 @HiltViewModel
@@ -48,9 +52,12 @@ class AccountNamesViewModel @Inject constructor(private val sessions: SessionRep
 
     /** 空的、和用户名一样的，就是不起名字。 */
     fun rename(key: String, name: String) {
-        val nickname = name.trim().take(MAX_LENGTH).trim()
+        val nickname = name.trim().cutTo(MAX_LENGTH).trim()
         viewModelScope.launch { sessions.update(key) { it.copy(nickname = nickname.takeUnless { new -> new.isEmpty() || new == it.userName }) } }
     }
+
+    /** 不把一个表情从中间切开。 */
+    private fun String.cutTo(length: Int): String = take(length).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
 
     fun restore(key: String) = rename(key, "")
 

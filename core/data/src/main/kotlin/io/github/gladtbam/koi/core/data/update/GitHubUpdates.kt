@@ -197,7 +197,8 @@ class GitHubUpdates internal constructor(
             downloadJob = null
             _download.value = UpdateDownload.None
             if (!handedToSystem) {
-                apkFile.delete()
+                // 已经排好过一会儿再删的，系统可能还在读：取消后接着按返回键会再来一次
+                if (cleanupJob?.isActive != true) apkFile.delete()
                 return
             }
             cleanupJob = scope.launch(io) {

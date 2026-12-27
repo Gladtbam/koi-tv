@@ -216,6 +216,8 @@ class DataStoreSessionRepositoryTest {
         repository.setActive(session)
         assertEquals("爸妈", repository.activeSession.first()?.nickname)
 
+        // 正在退出时令牌又失效了，后面那次删除也要清掉名字
+        repository.expire(session.key)
         repository.remove(session.key)
         repository.setActive(session)
         assertNull(repository.activeSession.first()?.nickname)

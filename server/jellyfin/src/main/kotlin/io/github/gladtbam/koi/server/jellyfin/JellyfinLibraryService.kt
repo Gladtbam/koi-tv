@@ -381,7 +381,8 @@ internal class JellyfinLibraryService @Inject constructor(
         )
         ServerResult.Success(
             result.items.filterNot { it.locationType == LocationType.VIRTUAL }.mapNotNull { item ->
-                item.dateCreated?.let { AddedItem(item.toMediaItem(session.server.baseUrl), it.atZone(ZoneId.systemDefault()).toInstant()) }
+                // SDK 把读不懂的时间当成 LocalDateTime.MIN，换算成毫秒会溢出
+                item.dateCreated?.takeIf { it.year > 0 }?.let { AddedItem(item.toMediaItem(session.server.baseUrl), it.atZone(ZoneId.systemDefault()).toInstant()) }
             },
         )
     }

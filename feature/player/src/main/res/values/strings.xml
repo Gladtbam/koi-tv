@@ -387,7 +387,7 @@
     <string name="sound_test_subwoofer">Subwoofer</string>
     <string name="sound_test_stereo_only">Only stereo is available. To test surround speakers, check the receiver connection and \"PCM output channels\" in the audio settings</string>
     <string name="sound_test_failed">Couldn\'t play the test sound</string>
-    <string name="sound_test_sync_detail">The ball flashes and beeps as it crosses the middle line. If they don\'t happen together, adjust the sync. Videos then play with the same value</string>
+    <string name="sound_test_sync_detail">The ball flashes and beeps as it crosses the middle line. If they don\'t happen together, adjust the sync. Videos then play with the same value.</string>
     <string name="sound_test_sync_start_first">Start the test first, then press left or right</string>
     <string name="sound_test_picture">The picture appears here during the sync test</string>
 </resources>

@@ -86,7 +86,7 @@ internal fun AccountNamesContent(
         val account = accounts[index]
         ChoicePanel(
             title = account.name,
-            options = account.actions(index, accounts.size),
+            options = account.actions(accounts.size),
             isSelected = { false },
             label = { stringResource(it.label()) },
             onSelect = {
@@ -95,7 +95,10 @@ internal fun AccountNamesContent(
                         editing = null
                         renaming = account
                     }
-                    AccountNameAction.RESTORE -> onRestore(account.key)
+                    AccountNameAction.RESTORE -> {
+                        editing = null
+                        onRestore(account.key)
+                    }
                     AccountNameAction.MOVE_UP -> onMove(account.key, -1)
                     AccountNameAction.MOVE_DOWN -> onMove(account.key, 1)
                 }

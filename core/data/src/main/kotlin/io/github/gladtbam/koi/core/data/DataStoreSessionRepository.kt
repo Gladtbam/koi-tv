@@ -119,7 +119,7 @@ internal class DataStoreSessionRepository(
     private suspend fun remove(key: String, next: String?, expired: Boolean) {
         dataStore.updateData { stored ->
             val remaining = stored.sessions.filterNot { it.key == key }
-            val name = stored.sessions.firstOrNull { it.key == key }?.nickname?.takeIf { expired }
+            val name = stored.sessions.firstOrNull { it.key == key }?.nickname
             val activeKey = when {
                 stored.activeKey != key -> stored.activeKey
                 remaining.any { it.key == next } -> next
@@ -129,7 +129,11 @@ internal class DataStoreSessionRepository(
                 sessions = remaining,
                 activeKey = activeKey,
                 pins = stored.pins - key,
-                expiredNames = if (name == null) stored.expiredNames else stored.expiredNames + (key to name),
+                expiredNames = when {
+                    !expired -> stored.expiredNames - key
+                    name == null -> stored.expiredNames
+                    else -> stored.expiredNames + (key to name)
+                },
                 requestHeaders = if (expired) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
                 addressSpeeds = stored.addressSpeeds.forServers(remaining),
             )
