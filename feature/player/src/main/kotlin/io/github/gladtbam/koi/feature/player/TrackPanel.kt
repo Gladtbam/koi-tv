@@ -34,6 +34,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
@@ -192,13 +193,14 @@ internal fun SubtitlePanel(
     }
 }
 
-/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是音量增强（按剧记住），和对所有视频都生效的音画同步、对白增强、夜间模式。 */
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是声道、音量增强（按剧记住），和对所有视频都生效的音画同步、对白增强、夜间模式。 */
 @Composable
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
+    onStereoSideChange: (StereoSide) -> Unit,
     onStepVolumeBoost: (Int) -> Unit,
     onResetVolumeBoost: () -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
@@ -243,6 +245,28 @@ internal fun AudioPanel(
                 onReset = { onAudioDelayChange { 0 } },
             )
         }
+        val channels = state.audioOptions.firstOrNull { it.track.index == state.selectedAudio }?.track?.channels ?: 0
+        if (channels == 2) {
+            item(key = "stereo-side") {
+                AdjustItem(
+                    title = stringResource(R.string.player_stereo_side),
+                    hint = stringResource(
+                        when {
+                            passthrough -> R.string.player_stereo_side_passthrough
+                            state.stereoSide == StereoSide.BOTH -> R.string.player_stereo_side_hint
+                            else -> R.string.player_volume_boost_hint_reset
+                        },
+                    ),
+                    value = stereoSideText(state.stereoSide),
+                    onAdjust = { direction, _ ->
+                        val sides = STEREO_SIDES
+                        val next = sides[(sides.indexOf(state.stereoSide) + direction).coerceIn(sides.indices)]
+                        if (next != state.stereoSide) onStereoSideChange(next)
+                    },
+                    onReset = { onStereoSideChange(StereoSide.BOTH) },
+                )
+            }
+        }
         item(key = "volume-boost") {
             AdjustItem(
                 title = stringResource(R.string.player_volume_boost),
@@ -263,7 +287,6 @@ internal fun AudioPanel(
             )
         }
         // 立体声没有单独的对白声道，用不上
-        val channels = state.audioOptions.firstOrNull { it.track.index == state.selectedAudio }?.track?.channels ?: 0
         if (channels > 2) {
             item(key = "dialogue-boost") {
                 AdjustItem(
@@ -282,6 +305,18 @@ internal fun AudioPanel(
         item(key = "night-mode") { NightModeItem(state.nightMode, passthrough, onNightModeChange) }
     }
 }
+
+/** 从左到右的顺序：按左键听左声道，按右键听右声道。 */
+private val STEREO_SIDES = listOf(StereoSide.LEFT, StereoSide.BOTH, StereoSide.RIGHT)
+
+@Composable
+private fun stereoSideText(side: StereoSide): String = stringResource(
+    when (side) {
+        StereoSide.BOTH -> R.string.player_stereo_side_both
+        StereoSide.LEFT -> R.string.player_stereo_side_left
+        StereoSide.RIGHT -> R.string.player_stereo_side_right
+    },
+)
 
 /** 夜间模式的开关，按确认键切换，改了马上生效，也记进设置。 */
 @Composable

@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.VideoDecoding
@@ -71,6 +72,9 @@ interface PlayerActions : PlaybackActions {
     fun updateAudioDelay(transform: (Long) -> Long)
 
     fun setDialogueBoost(level: DialogueBoost)
+
+    /** 立体声音轨听左右哪一边。 */
+    fun setStereoSide(side: StereoSide)
 
     /** 音量调高或调低几档。 */
     fun stepVolumeBoost(steps: Int)

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,12 @@ interface PlaybackMemoryRepository {
     /** 记下音量增强；调回 0 就删掉这条。 */
     suspend fun rememberVolumeBoost(session: Session, group: String, db: Int)
 
+    /** [group] 上选的立体声听哪一边，没选过是两边都放。 */
+    suspend fun stereoSide(session: Session, group: String): StereoSide
+
+    /** 记下立体声听哪一边；选回两边就删掉这条。 */
+    suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide)
+
     /** [group] 上选过的视频解码方式，没选过是自动。 */
     suspend fun videoDecoding(session: Session, group: String): VideoDecoding
 
@@ -68,6 +75,8 @@ internal data class PlaybackMemory(
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
     /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
     val volumeBoosts: Map<String, RememberedVolumeBoost> = emptyMap(),
+    /** 键和 [tracks] 一样：哪种语言在哪个声道，一部剧各集一般都一样。 */
+    val stereoSides: Map<String, RememberedStereoSide> = emptyMap(),
     /** 键和 [tracks] 一样：设备解不好的多半是整部剧的编码方式，各集都一样。 */
     val videoDecodings: Map<String, RememberedVideoDecoding> = emptyMap(),
     /** 键和 [tracks] 一样。 */
@@ -86,6 +95,9 @@ internal data class RememberedPictureSize(
 
 @Serializable
 internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedStereoSide(val side: StereoSide = StereoSide.BOTH, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedVideoDecoding(val decoding: VideoDecoding = VideoDecoding.AUTO, val updatedAt: Long)
@@ -142,6 +154,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.volumeBoosts + (key to RememberedVolumeBoost(db, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(volumeBoosts = boosts)
+        }
+    }
+
+    override suspend fun stereoSide(session: Session, group: String): StereoSide =
+        dataStore.data.first().stereoSides[trackKey(session, group)]?.side ?: StereoSide.BOTH
+
+    override suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide) {
+        val key = trackKey(session, group)
+        dataStore.updateData { memory ->
+            val sides = if (side == StereoSide.BOTH) {
+                memory.stereoSides - key
+            } else {
+                (memory.stereoSides + (key to RememberedStereoSide(side, now()))).newest(maxEntries) { it.updatedAt }
+            }
+            memory.copy(stereoSides = sides)
         }
     }
 

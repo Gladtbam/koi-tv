@@ -17,6 +17,7 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.SkipPreferences
 import io.github.gladtbam.koi.core.model.SoundOutput
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -95,6 +96,8 @@ sealed interface PlayerUiState {
         val videoDecoding: VideoDecoding = VideoDecoding.AUTO,
         /** Koi 能不能软解这个视频。 */
         val softwareDecoding: DecodingAbility = DecodingAbility.UNSUPPORTED,
+        /** 立体声音轨听左右哪一边，按剧记住。 */
+        val stereoSide: StereoSide = StereoSide.BOTH,
         /** 音量提高几分贝，0 是原来的音量。这部剧各集都用它。 */
         val volumeBoostDb: Int = 0,
         /** 暂停一会儿后显示片名和简介，见 [PauseInfoOverlay]。 */

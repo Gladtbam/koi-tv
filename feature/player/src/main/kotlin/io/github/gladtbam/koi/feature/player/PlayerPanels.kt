@@ -91,6 +91,7 @@ internal fun BoxScope.PlayerPanels(
             onSelect = actions::selectAudio,
             onNightModeChange = actions::setNightMode,
             onDialogueBoostChange = actions::setDialogueBoost,
+            onStereoSideChange = actions::setStereoSide,
             onStepVolumeBoost = actions::stepVolumeBoost,
             onResetVolumeBoost = { actions.setVolumeBoost(0) },
             onAudioDelayChange = actions::updateAudioDelay,

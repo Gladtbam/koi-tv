@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.peerless2012.ass.media.AssHandler
 import java.io.File
@@ -199,6 +200,13 @@ class KoiPlayback internal constructor(
         get() = audioEffects.dialogueBoost
         private set(value) {
             audioEffects.dialogueBoost = value
+        }
+
+    /** 立体声音轨听左右哪一边，见 [StereoSide]。只对本机解码的音频有效，马上生效。 */
+    var stereoSide: StereoSide
+        get() = audioEffects.stereoSide
+        set(value) {
+            audioEffects.stereoSide = value
         }
 
     /**

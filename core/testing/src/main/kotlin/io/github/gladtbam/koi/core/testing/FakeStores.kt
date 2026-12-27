@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.VersionTraits
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,8 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int = 0
     override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) = Unit
+    override suspend fun stereoSide(session: Session, group: String): StereoSide = StereoSide.BOTH
+    override suspend fun rememberStereoSide(session: Session, group: String, side: StereoSide) = Unit
     override suspend fun videoDecoding(session: Session, group: String): VideoDecoding = VideoDecoding.AUTO
     override suspend fun rememberVideoDecoding(session: Session, group: String, decoding: VideoDecoding) = Unit
     override suspend fun pictureSize(session: Session, group: String): PictureSize = PictureSize.ORIGINAL

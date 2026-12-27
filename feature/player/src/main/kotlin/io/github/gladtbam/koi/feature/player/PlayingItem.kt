@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -30,6 +31,8 @@ internal class PlayingItem(
     var pictureSize: PictureSize = PictureSize.ORIGINAL,
     /** 视频由谁解码，按剧记住。 */
     var videoDecoding: VideoDecoding = VideoDecoding.AUTO,
+    /** 立体声听左右哪一边，按剧记住。 */
+    var stereoSide: StereoSide = StereoSide.BOTH,
     /** 音量增强的分贝数，按剧记住。 */
     var volumeBoostDb: Int = 0,
     /** 这个文件的字幕延迟，换播放器（转码、换音轨）时照样设上。 */

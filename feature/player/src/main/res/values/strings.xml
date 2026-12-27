@@ -93,6 +93,12 @@
     <string name="player_sound_output_wired">the wired output</string>
     <string name="player_sound_output_digital">the digital output</string>
     <string name="player_sound_output_other">this output</string>
+    <string name="player_stereo_side">Channels</string>
+    <string name="player_stereo_side_hint">If left and right carry different languages, press Left or Right to hear only one</string>
+    <string name="player_stereo_side_passthrough">This track goes straight to the receiver, so the choice has no effect</string>
+    <string name="player_stereo_side_both">Both</string>
+    <string name="player_stereo_side_left">Left only</string>
+    <string name="player_stereo_side_right">Right only</string>
     <string name="player_volume_boost">Volume boost</string>
     <string name="player_volume_boost_hint">Right to raise when the sound is too quiet</string>
     <string name="player_volume_boost_hint_reset">Applies to this title. OK to reset</string>

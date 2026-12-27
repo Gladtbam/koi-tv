@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +95,19 @@ class DataStorePlaybackMemoryRepositoryTest {
         assertEquals(-1500, repository.subtitleDelayMillis(session(), "item", "v"))
         repository.rememberSubtitleDelay(session(), "item", "v", 0)
         assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))
+        assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun stereoSideIsRememberedPerSeriesUntilSetBackToBoth() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        assertEquals(StereoSide.BOTH, repository.stereoSide(session(), "series"))
+        repository.rememberStereoSide(session(), "series", StereoSide.RIGHT)
+        assertEquals(StereoSide.RIGHT, repository.stereoSide(session(), "series"))
+        assertEquals(StereoSide.BOTH, repository.stereoSide(session(), "other"))
+        repository.rememberStereoSide(session(), "series", StereoSide.BOTH)
         assertEquals("{}", file().readText())
         job.cancelAndJoin()
     }

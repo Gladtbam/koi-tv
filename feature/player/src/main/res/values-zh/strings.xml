@@ -93,6 +93,12 @@
     <string name="player_sound_output_wired">有线输出</string>
     <string name="player_sound_output_digital">数字音频输出</string>
     <string name="player_sound_output_other">当前输出设备</string>
+    <string name="player_stereo_side">声道</string>
+    <string name="player_stereo_side_hint">左右声道是两种语言时，按左右键只听一边</string>
+    <string name="player_stereo_side_passthrough">这条音轨直接交给功放，声道选择不起作用</string>
+    <string name="player_stereo_side_both">左右都放</string>
+    <string name="player_stereo_side_left">只听左声道</string>
+    <string name="player_stereo_side_right">只听右声道</string>
     <string name="player_volume_boost">音量增强</string>
     <string name="player_volume_boost_hint">声音偏小时按右键提高</string>
     <string name="player_volume_boost_hint_reset">这部作品以后都用它，按确认键恢复</string>

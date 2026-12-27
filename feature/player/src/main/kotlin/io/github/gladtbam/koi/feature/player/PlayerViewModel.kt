@@ -78,6 +78,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTrack
@@ -1024,6 +1025,15 @@ class PlayerViewModel @AssistedInject constructor(
         )
     }
 
+    /** 立体声音轨听左右哪一边，马上生效，这部剧以后都用它。 */
+    override fun setStereoSide(side: StereoSide) {
+        val playing = playing ?: return
+        playing.stereoSide = side
+        _playback.value?.stereoSide = side
+        updateReady { it.copy(stereoSide = side) }
+        applicationScope.launch { playbackMemory.rememberStereoSide(playing.session, playing.group, side) }
+    }
+
     /** 音量调高或调低几档，马上生效，这部剧以后都用它。 */
     override fun stepVolumeBoost(steps: Int) {
         playing?.let { setVolumeBoost(VolumeBoost.stepped(it.volumeBoostDb, steps)) }
@@ -1333,6 +1343,7 @@ class PlayerViewModel @AssistedInject constructor(
             automaticSubtitle = tracks.fileSubtitle,
             pictureSize = previous?.pictureSize ?: playbackMemory.pictureSize(session, group),
             videoDecoding = previous?.videoDecoding ?: playbackMemory.videoDecoding(session, group),
+            stereoSide = previous?.stereoSide ?: playbackMemory.stereoSide(session, group),
             volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
             subtitleDelayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
         )
@@ -1408,6 +1419,7 @@ class PlayerViewModel @AssistedInject constructor(
             pictureSize = playing.pictureSize,
             videoDecoding = playing.videoDecoding,
             softwareDecoding = softwareDecoding,
+            stereoSide = playing.stereoSide,
             volumeBoostDb = playing.volumeBoostDb,
             soundOutput = playerFactory.soundOutput.value,
             sleepTimer = sleep.timer,
@@ -1787,6 +1799,7 @@ class PlayerViewModel @AssistedInject constructor(
         playback.subtitleDelayMillis = playing.subtitleDelayMillis
         playback.playbackSpeed = playbackSpeed
         playback.adjust(adjustments)
+        playback.stereoSide = playing.stereoSide
         playback.volumeBoostDb = playing.volumeBoostDb
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = ::onSoftwareDecodeTooSlow
