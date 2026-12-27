@@ -18,10 +18,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
@@ -102,6 +104,9 @@ class GitHubUpdates internal constructor(
     private var downloadJob: Job? = null
     private var downloads = 0
 
+    /** 等着删掉交给过系统的安装包，见 [cancelDownload]。 */
+    private var cleanupJob: Job? = null
+
     /** 下载、核对过的安装包，打开系统的安装界面后留到用户关掉提示，或者下次打开 Koi。 */
     private val apkFile = File(dir, "update.apk")
 
@@ -149,6 +154,7 @@ class GitHubUpdates internal constructor(
     override fun startDownload(update: AvailableUpdate) {
         synchronized(this) {
             if (downloadJob?.isActive == true) return
+            cleanupJob?.cancel()
             _download.value = UpdateDownload.Downloading(0, update.apk.sizeBytes)
             val temp = File(dir, "update-${downloads++}.apk.part")
             downloadJob = scope.launch(io) {
@@ -174,18 +180,30 @@ class GitHubUpdates internal constructor(
         synchronized(this) {
             if (downloadJob?.isActive == true || _download.value != UpdateDownload.Installing) return
             downloadJob = scope.launch(io) {
-                val result = if (apkFile.isFile) handToSystem(apkFile) else UpdateDownload.Failed(UpdateError.INSTALL)
-                ifCurrent(coroutineContext.job) { _download.value = result }
+                if (apkFile.isFile) {
+                    handToSystem(coroutineContext.job)
+                } else {
+                    ifCurrent(coroutineContext.job) { _download.value = UpdateDownload.Failed(UpdateError.INSTALL) }
+                }
             }
         }
     }
 
+    /** 已经交给系统的安装包过一会儿才删：按下取消时界面上可能还是“正在核对”，系统的安装界面却刚打开，正要读它。 */
     override fun cancelDownload() {
         synchronized(this) {
+            val handedToSystem = _download.value == UpdateDownload.Installing
             downloadJob?.cancel()
             downloadJob = null
             _download.value = UpdateDownload.None
-            apkFile.delete()
+            if (!handedToSystem) {
+                apkFile.delete()
+                return
+            }
+            cleanupJob = scope.launch(io) {
+                delay(HANDOVER_MS)
+                synchronized(this@GitHubUpdates) { if (isActive) apkFile.delete() }
+            }
         }
     }
 
@@ -317,8 +335,9 @@ class GitHubUpdates internal constructor(
             } ?: throw CancellationException("已经取消")
             if (!renamed) return UpdateDownload.Failed(UpdateError.NO_SPACE)
             verify(apkFile, update)?.let { return UpdateDownload.Failed(it) }
-            currentCoroutineContext().ensureActive()
-            return handToSystem(apkFile).also { handedToSystem = it == UpdateDownload.Installing }
+            val result = handToSystem(job) ?: throw CancellationException("已经取消")
+            handedToSystem = result == UpdateDownload.Installing
+            return result
         } finally {
             temp.delete()
             // 交给系统后先留着：系统的安装界面被关掉时可以重新打开，见 reinstall；下次打开 Koi 时删掉
@@ -326,8 +345,14 @@ class GitHubUpdates internal constructor(
         }
     }
 
-    private fun handToSystem(file: File): UpdateDownload = try {
-        install(file)
+    /**
+     * 打开系统的安装界面。[job] 已经取消时不打开，返回 null。和取消用同一把锁：要么没有打开，
+     * 要么打开了、[download] 也已经是 [UpdateDownload.Installing]，这时取消不会马上删掉安装包。
+     */
+    private fun handToSystem(job: Job): UpdateDownload? = ifCurrent(job) { openInstaller().also { _download.value = it } }
+
+    private fun openInstaller(): UpdateDownload = try {
+        install(apkFile)
         UpdateDownload.Installing
     } catch (e: IOException) {
         log("打不开系统的安装界面", e)
@@ -352,6 +377,9 @@ class GitHubUpdates internal constructor(
 
         /** 这些不算检查过，下次打开 Koi 再查。 */
         private val TRY_AGAIN = setOf(UpdateError.NETWORK, UpdateError.TEST_UNAVAILABLE)
+
+        /** 系统的安装界面打开后马上会把安装包复制一份，慢的盒子上要等一会儿。 */
+        const val HANDOVER_MS = 30_000L
 
         /** 下载并安装后至少还要留这么多空间。 */
         private const val RESERVE_BYTES = 50L * 1024 * 1024

@@ -7,12 +7,14 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -71,6 +73,7 @@ class GitHubUpdatesTest {
     private var clock = 1_000_000_000_000L
     private val installed = mutableListOf<File>()
     private var verifyResult: UpdateError? = null
+    private var onVerify: () -> Unit = {}
 
     private fun updates(
         scope: CoroutineScope,
@@ -93,7 +96,10 @@ class GitHubUpdatesTest {
         requests = MirroredRequests({ mirror }, { _, _ -> }),
         dir = dir,
         allocatableBytes = { free },
-        verify = { _, _ -> verifyResult },
+        verify = { _, _ ->
+            onVerify()
+            verifyResult
+        },
         install = install,
         now = { clock },
         log = { _, _ -> },
@@ -282,7 +288,7 @@ class GitHubUpdatesTest {
     }
 
     @Test
-    fun `关掉提示后删掉留着的安装包，不再重新打开安装界面`() = runTest {
+    fun `关掉提示后过一会儿删掉留着的安装包，不再重新打开安装界面`() = runTest {
         val updates = updates(this, releaseHttp())
         updates.check()
         advanceUntilIdle()
@@ -291,10 +297,78 @@ class GitHubUpdatesTest {
         assertEquals(UpdateDownload.Installing, updates.download.value)
         updates.cancelDownload()
         assertEquals(UpdateDownload.None, updates.download.value)
-        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
         updates.reinstall()
+        runCurrent()
+        assertEquals("系统可能正在读", listOf("update.apk"), dir.list().orEmpty().toList())
         advanceUntilIdle()
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
         assertEquals(1, installed.size)
+    }
+
+    @Test
+    fun `关掉提示后马上又下载，新的安装包不会被删掉`() = runTest {
+        val updates = updates(this, releaseHttp())
+        updates.check()
+        advanceUntilIdle()
+        updates.startDownload(available(updates))
+        runCurrent()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        updates.cancelDownload()
+        updates.startDownload(available(updates))
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
+        assertEquals(2, installed.size)
+    }
+
+    @Test(timeout = 20_000)
+    fun `正在打开安装界面时取消，留着安装包给系统读`() {
+        val scope = CoroutineScope(Dispatchers.IO)
+        try {
+            val opening = CountDownLatch(1)
+            val cancelled = CountDownLatch(1)
+            val updates = updates(scope, releaseHttp(), io = Dispatchers.IO, install = {
+                opening.countDown()
+                cancelled.await(200, TimeUnit.MILLISECONDS)
+            })
+            updates.check()
+            waitUntil { updates.status.value is UpdateStatus.Available }
+            updates.startDownload(available(updates))
+            opening.await()
+            updates.cancelDownload()
+            cancelled.countDown()
+            Thread.sleep(100)
+            assertEquals(UpdateDownload.None, updates.download.value)
+            assertTrue(File(dir, "update.apk").readBytes().contentEquals(apk))
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `核对时取消，不打开安装界面`() {
+        val scope = CoroutineScope(Dispatchers.IO)
+        try {
+            val verifying = CountDownLatch(1)
+            val cancelled = CountDownLatch(1)
+            onVerify = {
+                verifying.countDown()
+                cancelled.await()
+            }
+            val updates = updates(scope, releaseHttp(), io = Dispatchers.IO)
+            updates.check()
+            waitUntil { updates.status.value is UpdateStatus.Available }
+            updates.startDownload(available(updates))
+            verifying.await()
+            updates.cancelDownload()
+            cancelled.countDown()
+            Thread.sleep(100)
+            assertEquals(UpdateDownload.None, updates.download.value)
+            assertEquals(emptyList<File>(), installed)
+            assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+        } finally {
+            scope.cancel()
+        }
     }
 
     @Test(timeout = 20_000)
