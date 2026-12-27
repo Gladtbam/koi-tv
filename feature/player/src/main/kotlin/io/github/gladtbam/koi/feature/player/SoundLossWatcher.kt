@@ -56,7 +56,12 @@ internal class SoundLossWatcher(
 
     private fun hasArc(): Boolean = context.getSystemService(AudioManager::class.java)
         .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        .any { it.type == AudioDeviceInfo.TYPE_HDMI_ARC || it.type == AudioDeviceInfo.TYPE_HDMI_EARC }
+        .any {
+            when (it.type) {
+                AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC -> true
+                else -> false
+            }
+        }
 
     fun start() {
         if (registered) return
