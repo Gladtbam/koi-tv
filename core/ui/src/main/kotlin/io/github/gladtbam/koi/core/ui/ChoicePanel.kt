@@ -39,12 +39,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
+import io.github.gladtbam.koi.core.designsystem.KoiDialog
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 
@@ -233,11 +234,10 @@ internal fun SidePanelHeader(title: String, description: String?) {
  */
 @Composable
 fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = true, content: @Composable () -> Unit) {
-    Dialog(
+    KoiDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        HideSystemBarsInDialog()
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect {
             if (dimBehind) {
@@ -248,7 +248,8 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
             }
         }
         val visible = remember { MutableTransitionState(false) }.apply { targetState = true }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        // 点面板外面收起
+        Box(modifier = Modifier.fillMaxSize().pointerTap(onDismiss), contentAlignment = Alignment.CenterEnd) {
             AnimatedVisibility(
                 visibleState = visible,
                 enter = slideInHorizontally { it / 3 } + fadeIn(),
@@ -258,6 +259,7 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
                         .fillMaxHeight()
                         .width(SidePanelWidth)
                         .announced(title)
+                        .blocksPointer()
                         .background(if (dimBehind) KoiTheme.colors.sidePanel else KoiTheme.colors.sidePanelUndimmed),
                 ) { content() }
             }

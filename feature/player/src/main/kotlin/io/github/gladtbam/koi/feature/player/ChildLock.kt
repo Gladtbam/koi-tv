@@ -66,6 +66,13 @@ internal class ChildLock {
         return true
     }
 
+    /** 触摸和鼠标锁着时也不起作用，按下（[down]）时提示怎么解锁。返回 true 表示不再往下传。 */
+    fun onTouch(down: Boolean): Boolean {
+        if (!_active.value) return false
+        if (down) hint()
+        return true
+    }
+
     /** Android 16 起返回键可能不当作按键发来。锁着时返回 true，不返回。 */
     fun onBack(): Boolean {
         if (!_active.value) return false

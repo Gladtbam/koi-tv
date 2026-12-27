@@ -3,11 +3,9 @@ package io.github.gladtbam.koi.feature.player
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,19 +37,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -62,8 +54,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,7 +74,6 @@ import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
@@ -98,13 +87,11 @@ import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.spokenAs
-import io.github.gladtbam.koi.core.ui.spokenTime
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 /** 控制栏显示时每隔多久刷新一次进度；收起后不刷新。 */
@@ -145,7 +132,7 @@ private const val CLOCK_TICK_MS = 1_000L
 internal fun PlayerControls(
     state: PlayerUiState.Ready,
     player: Player,
-    scrubTarget: Long?,
+    scrubber: Scrubber,
     seekBarFocus: FocusRequester,
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     onSeekBarCenter: () -> Unit,
@@ -164,7 +151,7 @@ internal fun PlayerControls(
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
 ) {
-    val progress = rememberOsdProgress(player, scrubTarget)
+    val progress = rememberOsdProgress(player, scrubber.target)
     val item = state.item
     val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
     // 从进度条按下键先到播放暂停
@@ -204,7 +191,7 @@ internal fun PlayerControls(
 
     // 下方的几排挂在屏幕下边外面，往上移时露出来
     Layout(
-        modifier = Modifier.fillMaxSize().clipToBounds(),
+        modifier = Modifier.fillMaxSize().clipToBounds().osdRowsPointer(rows, row, onRowChange),
         content = {
             OsdFrame(
                 clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
@@ -222,6 +209,7 @@ internal fun PlayerControls(
                         player = player,
                         isPlaying = state.isPlaying,
                         progress = progress,
+                        scrubber = scrubber,
                         focusRequester = seekBarFocus,
                         downTarget = playFocus,
                         onScrub = onScrub,
@@ -467,93 +455,6 @@ private fun Modifier.zeroSizeBelow(): Modifier = layout { measurable, constraint
     layout(0, 0) { placeable.place(-placeable.width / 2, 0) }
 }
 
-/**
- * 进度条。获得焦点时变粗并显示圆点，左右键拖动，确认键立即跳转。
- * 章节的分界画成进度条上的缺口，可以跳过的片段画在进度条下面。
- */
-@Composable
-internal fun SeekBar(
-    player: Player,
-    scrubTarget: Long?,
-    isPlaying: Boolean,
-    positionMillis: Long,
-    bufferedMillis: Long,
-    durationMillis: Long?,
-    chapters: List<Chapter>,
-    segments: List<MediaSegment>,
-    focusRequester: FocusRequester,
-    downTarget: FocusRequester,
-    onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
-    onCenter: () -> Unit,
-) {
-    var focused by remember { mutableStateOf(false) }
-    // 读屏在获得焦点、拖动、播放或暂停时念一次位置；跟着播放一直变的话会念个不停
-    var spokenPosition by remember { mutableLongStateOf(player.currentPosition) }
-    LaunchedEffect(focused, scrubTarget, isPlaying) {
-        // 按住不放时等停下来再念
-        if (scrubTarget != null) delay(SPOKEN_SCRUB_DELAY_MS)
-        spokenPosition = scrubTarget ?: player.currentPosition
-    }
-    val description = stringResource(R.string.player_seek_bar)
-    val spokenState = if (durationMillis == null) {
-        spokenTime(spokenPosition)
-    } else {
-        stringResource(R.string.player_seek_bar_position, spokenTime(spokenPosition), spokenTime(durationMillis))
-    }
-    val colors = KoiTheme.colors
-    val thumbColor = MaterialTheme.colorScheme.onSurface
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(24.dp)
-            .semantics {
-                contentDescription = description
-                stateDescription = spokenState
-            }
-            .focusRequester(focusRequester)
-            .focusProperties { down = downTarget }
-            .onFocusChanged { focused = it.isFocused }
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> onScrub(false, event.nativeKeyEvent.repeatCount)
-                    Key.DirectionRight -> onScrub(true, event.nativeKeyEvent.repeatCount)
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (event.nativeKeyEvent.repeatCount == 0) onCenter()
-                    else -> return@onKeyEvent false
-                }
-                true
-            }
-            .focusable(),
-    ) {
-        val barHeight = (if (focused) 8.dp else 4.dp).toPx()
-        val top = (size.height - barHeight) / 2
-        val radius = CornerRadius(barHeight / 2)
-        fun xOf(millis: Long): Float =
-            if (durationMillis == null) 0f else size.width * (millis.toFloat() / durationMillis).coerceIn(0f, 1f)
-
-        drawRoundRect(colors.progressTrack, Offset(0f, top), Size(size.width, barHeight), radius)
-        drawRoundRect(colors.progressBuffered, Offset(0f, top), Size(xOf(bufferedMillis), barHeight), radius)
-        drawRoundRect(colors.progressPlayed, Offset(0f, top), Size(xOf(positionMillis), barHeight), radius)
-        if (durationMillis != null) {
-            val gap = 2.dp.toPx()
-            chapters.forEach { chapter ->
-                if (chapter.startMillis > 0) {
-                    drawRect(colors.videoBackground, Offset(xOf(chapter.startMillis) - gap / 2, top), Size(gap, barHeight))
-                }
-            }
-            val markHeight = 3.dp.toPx()
-            val markTop = top + barHeight + 2.dp.toPx()
-            segments.forEach { segment ->
-                val start = xOf(segment.startMillis)
-                drawRect(colors.segmentMarker, Offset(start, markTop), Size(xOf(segment.endMillis) - start, markHeight))
-            }
-        }
-        if (focused) {
-            drawCircle(thumbColor, radius = 9.dp.toPx(), center = Offset(xOf(positionMillis), size.height / 2))
-        }
-    }
-}
-
 /** 把 [content] 放在下一个兄弟控件的正上方、水平方向对着 [fraction] 处，不越出左右两边。自己不占高度。 */
 @Composable
 internal fun AboveAnchor(fraction: Float, content: @Composable () -> Unit) {
@@ -674,5 +575,3 @@ internal fun TranscodeReason.textRes(): Int = when (this) {
     TranscodeReason.BANDWIDTH -> R.string.player_transcode_reason_bandwidth
 }
 
-/** 拖动停下多久后读屏念位置，比真正跳过去的时间短。 */
-private const val SPOKEN_SCRUB_DELAY_MS = 300L

@@ -31,6 +31,8 @@ import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.cjkVariant
+import io.github.gladtbam.koi.core.designsystem.onPointerActivity
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.ui.TrackText
@@ -182,14 +184,16 @@ private fun CastContent(
                 event.toInput()?.let(keys::onPreviewKey) == true
             }
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
-            .focusable(),
+            .focusable()
+            .onPointerActivity { interactions++ }
+            .pointerTap(keys::onTap),
     ) {
         PlayingClockOverlay(settings.playingClock, hidden = overlays.takesFocus || state.error != null)
         if (overlays.controls && overlays.panel == null) {
             CastControls(
                 state = state,
                 player = player,
-                scrubTarget = scrubber.target,
+                scrubber = scrubber,
                 seekBarFocus = seekBarFocus,
                 onScrub = keys::scrub,
                 onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },

@@ -116,6 +116,17 @@ internal abstract class PlaybackKeys(
     /** 有两个以上章节时，上一章或下一章（[forward]）从哪开始；没有时为 null。 */
     protected open fun nearbyChapter(forward: Boolean): Long? = null
 
+    /** 用鼠标或手指点了没有按钮的地方：有东西盖着画面就收起，没有就打开控制栏。 */
+    open fun onTap() = when {
+        status().error != null -> Unit
+        overlays.panel != null || overlays.info -> {
+            overlays.panel = null
+            overlays.info = false
+        }
+        overlays.controls -> overlays.controls = false
+        else -> overlays.openControls()
+    }
+
     // ---- 按键怎么走 ----
 
     /** 按键先到这里，返回 true 表示处理了，不再往下传。 */

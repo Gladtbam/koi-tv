@@ -39,6 +39,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
@@ -132,6 +133,7 @@ internal fun PlaybackInfoPanel(
             }
             .fillMaxHeight()
             .width(PanelWidth)
+            .blocksPointer()
             .background(KoiTheme.colors.playerSidePanel)
             .padding(horizontal = 24.dp, vertical = KoiDimens.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(12.dp),

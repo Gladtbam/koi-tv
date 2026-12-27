@@ -36,18 +36,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.media3.common.Player
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import io.github.gladtbam.koi.core.data.KeyBindings
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
 import io.github.gladtbam.koi.core.data.lan.LanPageState
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.designsystem.onPointerActivity
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SeekSeconds
-import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.episodeCode
@@ -61,17 +60,11 @@ import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-/** 多久看一次播到了哪个可跳过的片段。 */
-private const val SEGMENT_POLL_MS = 250L
-
 /** 按键换字幕、音轨或调字幕时间后，提示显示多久。 */
 internal const val KEY_FEEDBACK_MS = 2_500L
 
 /** 逐帧看时缓冲超过这么久才转圈。 */
 private const val FRAME_STEP_SPINNER_DELAY_MS = 1_000L
-
-/** 进入片段后跳过提示显示多久。 */
-private const val SKIP_PROMPT_MS = 8_000L
 
 @Composable
 fun PlayerScreen(
@@ -267,7 +260,9 @@ private fun PlaybackContent(
                 event.toInput()?.let(keys::onPreviewKey) == true
             }
             .onKeyEvent { event -> event.toInput()?.let(keys::onKey) == true }
-            .focusable(),
+            .focusable()
+            .onPointerActivity { interactions++ }
+            .pointerTap(keys::onTap),
     ) {
         if (overlays.pauseInfo) PauseInfoOverlay(state)
         PlayingClockOverlay(state.playingClock, hidden = overlays.takesFocus || overlays.keyHelp || state.error != null)
@@ -276,7 +271,7 @@ private fun PlaybackContent(
             PlayerControls(
                 state = state,
                 player = player,
-                scrubTarget = scrubber.target,
+                scrubber = scrubber,
                 seekBarFocus = seekBarFocus,
                 onScrub = keys::scrub,
                 onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },
@@ -341,18 +336,7 @@ private fun PlaybackContent(
                 )
             }
         }
-        if (!overlays.covered && state.error == null) {
-            val corner = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
-            val prompt = overlays.skipPrompt
-            val autoSkipped = state.autoSkipped
-            if (autoSkipped != null) {
-                SkipPrompt(stringResource(autoSkipped.type.skippedLabelRes()), stringResource(R.string.player_skipped_hint), corner)
-            } else if (prompt != null) {
-                SkipPrompt(stringResource(prompt.type.skipLabelRes()), stringResource(R.string.player_skip_hint), corner)
-            }
-        }
+        SkipPrompts(state, overlays, onTap = keys::onSkipPromptTap)
         state.error?.let { ErrorOverlay(it, onRetry = actions::retry, onExit = onExit) }
     }
 }
@@ -361,46 +345,6 @@ internal fun KeyEvent.toInput(): KeyInput? {
     if (type != KeyEventType.KeyDown && type != KeyEventType.KeyUp) return null
     val event = nativeKeyEvent
     return KeyInput(event.keyCode, down = type == KeyEventType.KeyDown, event.repeatCount, event.isCanceled)
-}
-
-/** 播到可以跳过的片段时在右下角提示，设置成自动跳过的直接跳。 */
-@Composable
-private fun TrackSkipSegments(
-    state: PlayerUiState.Ready,
-    player: Player,
-    actions: PlayerActions,
-    overlays: PlayerOverlays,
-    scrubber: Scrubber,
-) {
-    // 片段不多，每隔一会儿看看播到了哪个片段就够了，不用跟着每一帧
-    val skipSegments = state.skipSegments
-    val skipPreferences = state.skipPreferences
-    LaunchedEffect(player, skipSegments, skipPreferences) {
-        overlays.segment = null
-        val segments = skipSegments.filter { skipPreferences.modeOf(it.type) != SkipMode.NEVER }
-        if (segments.isEmpty()) return@LaunchedEffect
-        var previous: Long? = null
-        while (true) {
-            val position = player.currentPosition
-            val segment = SkipSegments.active(segments, position)
-            // 还在加载、在换显示模式时不跳，等真的播起来
-            val playing = player.isPlaying
-            val skipped = playing && segment != null && scrubber.target == null && skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
-                SkipSegments.reachedByPlaying(segment, previous, position) && actions.autoSkip(segment)
-            overlays.segment = segment.takeUnless { skipped }
-            if (playing) previous = position
-            delay(SEGMENT_POLL_MS)
-        }
-    }
-    // 每进入一个片段提示一次，过一会儿自己收起；退回去再进来会再提示。控制栏或面板打开时收起，
-    // 关上时还在片段里就再提示一次：跳过只能在提示显示时按确认键
-    LaunchedEffect(overlays.segment, overlays.covered) {
-        overlays.skipPrompt = overlays.segment.takeIf { !overlays.covered }
-        if (overlays.skipPrompt != null) {
-            delay(SKIP_PROMPT_MS)
-            overlays.skipPrompt = null
-        }
-    }
 }
 
 /** 过一会儿没按键就收起控制栏；拖动停下来后跳过去；暂停久了显示片名和简介。[interactions] 每次按键都变。 */

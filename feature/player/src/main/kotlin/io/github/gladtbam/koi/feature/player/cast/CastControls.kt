@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.feature.player.OsdFrame
 import io.github.gladtbam.koi.feature.player.OsdSeekBar
 import io.github.gladtbam.koi.feature.player.OsdTitle
 import io.github.gladtbam.koi.feature.player.R
+import io.github.gladtbam.koi.feature.player.Scrubber
 import io.github.gladtbam.koi.feature.player.SidePanel
 import io.github.gladtbam.koi.feature.player.TransportButtons
 import io.github.gladtbam.koi.feature.player.rememberOsdProgress
@@ -31,7 +32,7 @@ import io.github.gladtbam.koi.feature.player.rememberOsdProgress
 internal fun CastControls(
     state: CastUiState,
     player: Player,
-    scrubTarget: Long?,
+    scrubber: Scrubber,
     seekBarFocus: FocusRequester,
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
     onSeekBarCenter: () -> Unit,
@@ -42,7 +43,7 @@ internal fun CastControls(
     onOpenPanel: (SidePanel) -> Unit,
     onBottomBarTop: (Float) -> Unit,
 ) {
-    val progress = rememberOsdProgress(player, scrubTarget)
+    val progress = rememberOsdProgress(player, scrubber.target)
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     OsdFrame(
@@ -57,6 +58,7 @@ internal fun CastControls(
                 player = player,
                 isPlaying = state.isPlaying,
                 progress = progress,
+                scrubber = scrubber,
                 focusRequester = seekBarFocus,
                 downTarget = playFocus,
                 onScrub = onScrub,

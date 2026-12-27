@@ -15,11 +15,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
-import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
+import io.github.gladtbam.koi.core.designsystem.KoiDialog
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
@@ -93,8 +93,7 @@ internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsD
 private fun KeyHelpDialog(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, onDismiss: () -> Unit) {
     val hint = stringResource(R.string.settings_key_help_hint)
     var pressed by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        HideSystemBarsInDialog()
+    KoiDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }
@@ -107,6 +106,7 @@ private fun KeyHelpDialog(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, o
             modifier = Modifier
                 .announced(remoteKeyHelpSpeech(rows, seekSeconds, hint))
                 .focusRequester(focus)
+                .pointerTap(onDismiss)
                 .onPreviewKeyEvent { event ->
                     // 音量键之类归系统，返回键由对话框处理
                     if (RemoteKeyBindings.isReserved(event.nativeKeyEvent.keyCode)) return@onPreviewKeyEvent false

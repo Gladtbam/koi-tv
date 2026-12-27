@@ -117,6 +117,7 @@ internal fun ColumnScope.OsdSeekBar(
     player: Player,
     isPlaying: Boolean,
     progress: OsdProgress,
+    scrubber: Scrubber,
     focusRequester: FocusRequester,
     downTarget: FocusRequester,
     onScrub: (forward: Boolean, repeatCount: Int) -> Unit,
@@ -137,7 +138,7 @@ internal fun ColumnScope.OsdSeekBar(
         }
         SeekBar(
             player = player,
-            scrubTarget = target,
+            scrubber = scrubber,
             isPlaying = isPlaying,
             positionMillis = progress.positionMillis,
             bufferedMillis = progress.bufferedMillis,

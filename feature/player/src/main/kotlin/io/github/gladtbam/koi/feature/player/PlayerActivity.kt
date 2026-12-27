@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +21,7 @@ import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
+import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
@@ -79,40 +81,42 @@ class PlayerActivity : ComponentActivity() {
         KoiThemeSetting.applyPlayerWindowBackground(this)
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
-                val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
-                    creationCallback = { factory -> factory.create(request) },
-                )
-                // 换显示模式要用这个页面的窗口，在这里处理。换下一集时上一次还没换完的不再等
-                LaunchedEffect(viewModel) {
-                    viewModel.displayModeRequest.filterNotNull().collectLatest { request ->
-                        request.complete(displayModeSwitcher.switchFor(request.target))
+                PointerRoot {
+                    val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
+                        creationCallback = { factory -> factory.create(request) },
+                    )
+                    // 换显示模式要用这个页面的窗口，在这里处理。换下一集时上一次还没换完的不再等
+                    LaunchedEffect(viewModel) {
+                        viewModel.displayModeRequest.filterNotNull().collectLatest { request ->
+                            request.complete(displayModeSwitcher.switchFor(request.target))
+                        }
                     }
-                }
-                DisposableEffect(viewModel) {
-                    this@PlayerActivity.viewModel = viewModel
-                    onDispose { this@PlayerActivity.viewModel = null }
-                }
-                ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
-                    PlayerScreen(
-                        viewModel = viewModel,
-                        onExit = {
-                            // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
-                            viewModel.finishPlayback()
-                            finish()
-                        },
+                    DisposableEffect(viewModel) {
+                        this@PlayerActivity.viewModel = viewModel
+                        onDispose { this@PlayerActivity.viewModel = null }
+                    }
+                    ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
+                        PlayerScreen(
+                            viewModel = viewModel,
+                            onExit = {
+                                // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
+                                viewModel.finishPlayback()
+                                finish()
+                            },
+                        )
+                    }
+                    // 用手机传字幕、看截图要用局域网
+                    val localNetworkState by localNetwork.state.collectAsStateWithLifecycle()
+                    LocalNetworkPrompt(
+                        asking = localNetworkState == LocalNetworkState.ASKING,
+                        permission = LocalNetworkAccess.PERMISSION,
+                        systemAsked = { localNetwork.systemAsked },
+                        onSystemAsked = { localNetwork.systemAsked = true },
+                        onAnswer = localNetwork::answer,
+                        onResume = localNetwork::refresh,
+                        mayLeave = false,
                     )
                 }
-                // 用手机传字幕、看截图要用局域网
-                val localNetworkState by localNetwork.state.collectAsStateWithLifecycle()
-                LocalNetworkPrompt(
-                    asking = localNetworkState == LocalNetworkState.ASKING,
-                    permission = LocalNetworkAccess.PERMISSION,
-                    systemAsked = { localNetwork.systemAsked },
-                    onSystemAsked = { localNetwork.systemAsked = true },
-                    onAnswer = localNetwork::answer,
-                    onResume = localNetwork::refresh,
-                    mayLeave = false,
-                )
             }
         }
     }
@@ -124,6 +128,9 @@ class PlayerActivity : ComponentActivity() {
         val key = KeyInput(event.keyCode, down = event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled)
         return viewModel?.childLock?.onKey(key) == true || super.dispatchKeyEvent(event)
     }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        viewModel?.childLock?.onTouch(down = event.actionMasked == MotionEvent.ACTION_DOWN) == true || super.dispatchTouchEvent(event)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

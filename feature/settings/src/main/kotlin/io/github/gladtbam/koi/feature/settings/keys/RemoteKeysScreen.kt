@@ -24,13 +24,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
-import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
+import io.github.gladtbam.koi.core.designsystem.KoiDialog
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
@@ -202,8 +201,7 @@ internal fun RemoteKeysContent(
 private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
     var pressed by remember { mutableStateOf<Int?>(null) }
     var reserved by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss) {
-        HideSystemBarsInDialog()
+    KoiDialog(onDismissRequest = onDismiss) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }

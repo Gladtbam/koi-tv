@@ -88,6 +88,30 @@ internal class PlayerKeys(
         }
     }
 
+    override fun onTap() {
+        val state = state()
+        when {
+            state.error != null -> Unit
+            state.sleepPromptSeconds != null -> actions.dismissSleepPrompt()
+            overlays.keyHelp -> closeKeyHelp()
+            overlays.pauseInfo -> {
+                overlays.pauseInfo = false
+                overlays.controls = true
+            }
+            else -> super.onTap()
+        }
+    }
+
+    /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的退回去。 */
+    fun onSkipPromptTap() {
+        if (state().autoSkipped != null) {
+            actions.undoAutoSkip()
+        } else {
+            overlays.skipPrompt?.let(actions::skip)
+            overlays.clearSegment()
+        }
+    }
+
     fun closeKeyHelp() {
         if (!overlays.keyHelp) return
         overlays.keyHelp = false

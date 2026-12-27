@@ -90,6 +90,78 @@ class PlayerKeysTest {
         bindings = bindings.copy(press = bindings.press + (keyCode to action), longPress = bindings.longPress - keyCode)
     }
 
+    // ---- 鼠标和触摸 ----
+
+    @Test
+    fun `点画面打开控制栏，再点收起；开着面板时点外面收起面板`() {
+        keys.onTap()
+        assertTrue(overlays.controls)
+        keys.onTap()
+        assertFalse(overlays.controls)
+        overlays.openPanel(SidePanel.SubtitleLanguages)
+        keys.onTap()
+        assertNull(overlays.panel)
+        assertFalse(overlays.controls)
+        overlays.openInfo()
+        keys.onTap()
+        assertFalse(overlays.info)
+        assertEquals(emptyList<String>(), actions.log)
+    }
+
+    @Test
+    fun `显示着提示时点画面只收起它；出错时没有反应`() {
+        overlays.keyHelp = true
+        keys.onTap()
+        assertFalse(overlays.keyHelp)
+        overlays.pauseInfo = true
+        keys.onTap()
+        assertFalse(overlays.pauseInfo)
+        assertTrue(overlays.controls)
+        state = state.copy(sleepPromptSeconds = 20)
+        keys.onTap()
+        assertTrue(overlays.controls)
+        assertEquals(listOf("helpRead", "awake"), actions.log)
+        state = state.copy(sleepPromptSeconds = null, error = PlayerError.NoMedia)
+        keys.onTap()
+        assertTrue(overlays.controls)
+    }
+
+    @Test
+    fun `点跳过提示就跳过，点自动跳过的提示退回去`() {
+        val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        overlays.segment = opening
+        overlays.skipPrompt = opening
+        keys.onSkipPromptTap()
+        assertNull(overlays.skipPrompt)
+        state = state.copy(autoSkipped = AutoSkipped(SegmentType.INTRO, "e1", 0))
+        keys.onSkipPromptTap()
+        assertEquals(listOf("skip", "undo"), actions.log)
+    }
+
+    @Test
+    fun `上下换排到头了就不动`() {
+        val rows = listOf(OsdRow.CHAPTERS, OsdRow.EPISODES)
+        assertEquals(OsdRow.CHAPTERS, nextOsdRow(rows, null, down = true))
+        assertEquals(OsdRow.EPISODES, nextOsdRow(rows, OsdRow.CHAPTERS, down = true))
+        assertEquals(OsdRow.EPISODES, nextOsdRow(rows, OsdRow.EPISODES, down = true))
+        assertEquals(OsdRow.CHAPTERS, nextOsdRow(rows, OsdRow.EPISODES, down = false))
+        assertNull(nextOsdRow(rows, OsdRow.CHAPTERS, down = false))
+        assertNull(nextOsdRow(rows, null, down = false))
+        assertNull(nextOsdRow(emptyList(), null, down = true))
+    }
+
+    @Test
+    fun `拖进度条时松开才跳`() {
+        scrubber.moveTo(SeekSteps.positionAt(x = 500f, width = 1_000, durationMillis = 1_800_000))
+        assertEquals(900_000L, scrubber.target)
+        assertEquals(emptyList<String>(), actions.log)
+        scrubber.moveTo(SeekSteps.positionAt(x = 1_200f, width = 1_000, durationMillis = 1_800_000))
+        scrubber.commit()
+        assertEquals(listOf("seek 1800000"), actions.log)
+        assertEquals(0L, SeekSteps.positionAt(x = -5f, width = 1_000, durationMillis = 1_800_000))
+        assertEquals(0L, SeekSteps.positionAt(x = 5f, width = 0, durationMillis = 1_800_000))
+    }
+
     // ---- 逐帧、截图 ----
 
     @Test

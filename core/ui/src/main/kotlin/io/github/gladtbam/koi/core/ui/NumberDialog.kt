@@ -19,10 +19,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
+import io.github.gladtbam.koi.core.designsystem.KoiDialog
 
 /**
  * 带数字盘的对话框，遥控器有数字键时也可以直接按。[entered] 显示已经输入的，下面是一行说明 [note]，
@@ -42,8 +41,7 @@ fun NumberDialog(
     startAtConfirm: Boolean = false,
     entered: @Composable () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        HideSystemBarsInDialog()
+    KoiDialog(onDismissRequest = onDismiss) {
         val firstFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }

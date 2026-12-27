@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.data.ResumeOnOpen
 import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
+import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
@@ -55,7 +56,9 @@ class MainActivity : ComponentActivity() {
             val style = savedKoiThemeStyle()
             LaunchedEffect(style) { onThemeShown(style) }
             KoiTheme(style = style) {
-                ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) { KoiApp() }
+                ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
+                    PointerRoot { KoiApp() }
+                }
                 RecreateOnScaleChange()
             }
         }

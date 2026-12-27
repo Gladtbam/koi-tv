@@ -43,4 +43,8 @@ internal object SeekSteps {
         val max = durationMillis?.takeIf { it > 0 }?.let { (it - END_MARGIN_MS).coerceAtLeast(0) } ?: Long.MAX_VALUE
         return raw.coerceIn(0, max)
     }
+
+    /** 进度条宽 [width]，点在 [x] 处是哪个位置。 */
+    fun positionAt(x: Float, width: Int, durationMillis: Long): Long =
+        if (width <= 0) 0 else (durationMillis * (x / width).coerceIn(0f, 1f).toDouble()).toLong()
 }

@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -15,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -28,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
@@ -372,6 +377,7 @@ internal fun PanelColumn(
             .fillMaxHeight()
             .width(SidePanelWidth)
             .announced(title)
+            .blocksPointer()
             .background(KoiTheme.colors.playerSidePanel),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
         content = content,
@@ -423,19 +429,21 @@ private fun SubtitleDriftItem(timing: SubtitleTiming, alignment: SubtitleAlignme
             alignment is SubtitleAlignment.First -> positionText(alignment.positionMillis)
             else -> ""
         },
-        // 左右键在这一行没有用，不让焦点移走
-        onAdjust = { _, _ -> },
+        onAdjust = null,
         onReset = onClick,
     )
 }
 
-/** 用左右键调的一行，[value] 显示在右边，确认键恢复默认。[onAdjust] 的第二个参数是按住不放时系统重复了几次。 */
+/**
+ * 用左右键调的一行，[value] 显示在右边，确认键恢复默认。[onAdjust] 的第二个参数是按住不放时系统重复了几次；
+ * 为 null 时左右键没有用。用鼠标或手指点值的左边、右边也一样。
+ */
 @Composable
 private fun AdjustItem(
     title: String,
     hint: String,
     value: String,
-    onAdjust: (direction: Int, repeats: Int) -> Unit,
+    onAdjust: ((direction: Int, repeats: Int) -> Unit)?,
     onReset: () -> Unit,
 ) {
     ActionListItem(
@@ -443,11 +451,18 @@ private fun AdjustItem(
         headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
         trailingContent = {
-            Text(
-                value,
-                modifier = Modifier.notSpoken(),
-                style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent(),
-            )
+            val style = MaterialTheme.typography.titleMedium.withoutShadowOnDarkContent()
+            Box {
+                // 箭头和值读屏都不念：读屏的人用左右键，值在上面的状态里
+                Text(if (onAdjust == null) value else "‹ $value ›", modifier = Modifier.notSpoken(), style = style)
+                if (onAdjust != null) {
+                    // 点左半边减、右半边加，比只点箭头容易点中
+                    Row(modifier = Modifier.matchParentSize()) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().pointerTap { onAdjust(-1, 0) })
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().pointerTap { onAdjust(1, 0) })
+                    }
+                }
+            }
         },
         modifier = Modifier.spokenState(value).onPreviewKeyEvent { event ->
             val direction = when (event.key) {
@@ -455,7 +470,7 @@ private fun AdjustItem(
                 Key.DirectionRight -> 1
                 else -> return@onPreviewKeyEvent false
             }
-            if (event.type == KeyEventType.KeyDown) onAdjust(direction, event.nativeKeyEvent.repeatCount)
+            if (event.type == KeyEventType.KeyDown) onAdjust?.invoke(direction, event.nativeKeyEvent.repeatCount)
             // 左右键都留在这一行，不让焦点移走
             true
         },

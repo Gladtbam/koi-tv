@@ -36,6 +36,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.tv.material3.rememberDrawerState
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
@@ -103,6 +104,7 @@ fun KoiDrawerScaffold(
                         .onFocusChanged { if (it.hasFocus) onOpen() }
                         .focusRestorer(selectedItem)
                         .focusGroup()
+                        .then(if (value == DrawerValue.Open) Modifier.blocksPointer() else Modifier)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

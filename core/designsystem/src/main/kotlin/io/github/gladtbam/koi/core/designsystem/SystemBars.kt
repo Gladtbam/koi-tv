@@ -17,9 +17,9 @@ import androidx.core.view.WindowInsetsControllerCompat
  */
 fun Activity.hideSystemBars() = window.hideSystemBars()
 
-/** 放在 Dialog 的内容里：弹窗是单独的窗口，Android 10 及以前它一出现，状态栏和导航栏就回来了。 */
+/** 见 [KoiDialog]：弹窗是单独的窗口，Android 10 及以前它一出现，状态栏和导航栏就回来了。 */
 @Composable
-fun HideSystemBarsInDialog() {
+internal fun HideSystemBarsInDialog() {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     LaunchedEffect(window) { window.hideSystemBars() }
 }

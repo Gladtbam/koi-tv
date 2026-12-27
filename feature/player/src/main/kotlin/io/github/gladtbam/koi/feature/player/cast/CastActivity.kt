@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
@@ -46,7 +47,7 @@ class CastActivity : ComponentActivity() {
         KoiThemeSetting.applyPlayerWindowBackground(this)
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
-                CastPlayerScreen(viewModel = viewModel, onExit = ::exit)
+                PointerRoot { CastPlayerScreen(viewModel = viewModel, onExit = ::exit) }
             }
         }
     }

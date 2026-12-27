@@ -17,11 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
-import io.github.gladtbam.koi.core.designsystem.HideSystemBarsInDialog
+import io.github.gladtbam.koi.core.designsystem.KoiDialog
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 
 /** 各种提示共用的对话框，[spoken] 是读屏在打开时念的标题和要点：不能点外面关掉，打开时焦点放在 [content] 用了 initialFocus 的按钮上。 */
@@ -32,11 +31,10 @@ fun PromptDialog(
     maxWidth: Dp = 640.dp,
     content: @Composable (initialFocus: FocusRequester) -> Unit,
 ) {
-    Dialog(
+    KoiDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false),
     ) {
-        HideSystemBarsInDialog()
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
             withFrameNanos { }

@@ -160,6 +160,11 @@ internal class Scrubber(private val player: Player, private val onSeek: (positio
         return true
     }
 
+    /** 用鼠标或手指拖到了 [positionMillis]。 */
+    fun moveTo(positionMillis: Long) {
+        target = positionMillis
+    }
+
     /** 跳到拖动的位置。 */
     fun commit() {
         target?.let(onSeek)

@@ -91,6 +91,15 @@ class ChildLockTest {
     }
 
     @Test
+    fun `锁着时触摸也不起作用，按下时提示一次`() {
+        assertFalse(lock.onTouch(down = true))
+        lock.lock()
+        assertTrue(lock.onTouch(down = true))
+        assertTrue(lock.onTouch(down = false))
+        assertEquals(2, lock.hints.value)
+    }
+
+    @Test
     fun `关电视的键不拦`() {
         lock.lock()
         assertFalse(down(KeyEvent.KEYCODE_TV_POWER))
