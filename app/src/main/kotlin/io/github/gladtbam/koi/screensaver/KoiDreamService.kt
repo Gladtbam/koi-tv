@@ -13,7 +13,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
 import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -55,7 +55,7 @@ class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner 
             setViewTreeLifecycleOwner(this@KoiDreamService)
             setViewTreeSavedStateRegistryOwner(this@KoiDreamService)
             setContent {
-                KoiTheme(style = savedKoiThemeStyle()) {
+                KoiTheme(style = savedPlayerThemeStyle()) {
                     Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
                 }
             }

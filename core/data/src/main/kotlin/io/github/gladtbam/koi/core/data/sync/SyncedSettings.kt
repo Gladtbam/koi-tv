@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.StoredJson
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
@@ -15,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 
 /** 一个账号现在用着的设置。[playback] 里哪几项会同步见 [SettingScope]。 */
@@ -23,6 +25,7 @@ internal data class SyncedSettings(
     val home: HomeLayout = HomeLayout(),
     val fonts: SubstituteRules = SubstituteRules(),
     val theme: String = "",
+    val themeSwitching: ThemeSwitching = ThemeSwitching(),
     val posterSize: PosterSize = PosterSize.MEDIUM,
     val titleDisplay: TitleDisplay = TitleDisplay.TRANSLATED,
 )
@@ -33,7 +36,10 @@ internal data class SyncedSettings(
  *
  * 以后只能加字段，不能改已有字段的意思：旧版本照样会读写这几组。真要改时换一个新的名字。
  */
-internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean) {
+internal class SyncedSettingsCodec(
+    private val isKnownTheme: (String) -> Boolean,
+    private val isKnownThemeMode: (String) -> Boolean,
+) {
 
     /** 全是默认值的一份，合并时用来补上旧版本没写的字段。 */
     val defaults: JsonObject = encode(SyncedSettings())
@@ -58,6 +64,7 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
             home = (content[HOME] as? JsonObject)?.let { decodeHome(it, onto.home) } ?: onto.home,
             fonts = (content[FONTS] as? JsonObject)?.let { decodeFonts(it, onto.fonts) } ?: onto.fonts,
             theme = appearance?.get(THEME).text()?.takeIf(isKnownTheme) ?: onto.theme,
+            themeSwitching = appearance?.let { decodeThemeSwitching(it, onto.themeSwitching) } ?: onto.themeSwitching,
             posterSize = appearance?.get(POSTER_SIZE).text()?.let { name -> PosterSize.entries.firstOrNull { it.name == name } } ?: onto.posterSize,
             titleDisplay = appearance?.get(TITLE_DISPLAY).text()?.let { name -> TitleDisplay.entries.firstOrNull { it.name == name } } ?: onto.titleDisplay,
         )
@@ -99,9 +106,23 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
     private fun encodeAppearance(settings: SyncedSettings) = JsonObject(
         mapOf(
             THEME to JsonPrimitive(settings.theme),
+            THEME_MODE to JsonPrimitive(settings.themeSwitching.mode),
+            LIGHT_THEME to JsonPrimitive(settings.themeSwitching.light),
+            DARK_THEME to JsonPrimitive(settings.themeSwitching.dark),
+            DAY_START to JsonPrimitive(settings.themeSwitching.dayStartHour),
+            DAY_END to JsonPrimitive(settings.themeSwitching.dayEndHour),
             POSTER_SIZE to JsonPrimitive(settings.posterSize.name),
             TITLE_DISPLAY to JsonPrimitive(settings.titleDisplay.name),
         ),
+    )
+
+    private fun decodeThemeSwitching(appearance: JsonObject, onto: ThemeSwitching) = ThemeSwitching(
+        mode = appearance[THEME_MODE].text()?.takeIf(isKnownThemeMode) ?: onto.mode,
+        // 空的是没单独选过
+        light = appearance[LIGHT_THEME].text()?.takeIf { it.isEmpty() || isKnownTheme(it) } ?: onto.light,
+        dark = appearance[DARK_THEME].text()?.takeIf { it.isEmpty() || isKnownTheme(it) } ?: onto.dark,
+        dayStartHour = appearance[DAY_START].hour() ?: onto.dayStartHour,
+        dayEndHour = appearance[DAY_END].hour() ?: onto.dayEndHour,
     )
 
     /** 把 [onto] 的几个字段换成 [changes]，读不懂的字段不换。 */
@@ -130,6 +151,8 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
 
     private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
+    private fun JsonElement?.hour(): Int? = (this as? JsonPrimitive)?.intOrNull?.takeIf { it in 1..23 }
+
     /** 一张键和值都是文字的表，不是文字的项跳过。 */
     private fun JsonElement?.texts(): Map<String, String>? =
         (this as? JsonObject)?.mapNotNull { (key, value) -> value.text()?.let { key to it } }?.toMap()
@@ -148,6 +171,11 @@ internal class SyncedSettingsCodec(private val isKnownTheme: (String) -> Boolean
         private const val FONT_STYLES = "styles"
         private const val FONT_NAMES = "fonts"
         private const val THEME = "theme"
+        private const val THEME_MODE = "themeMode"
+        private const val LIGHT_THEME = "lightTheme"
+        private const val DARK_THEME = "darkTheme"
+        private const val DAY_START = "dayStartHour"
+        private const val DAY_END = "dayEndHour"
         private const val POSTER_SIZE = "posterSize"
         private const val TITLE_DISPLAY = "titleDisplay"
 

@@ -40,6 +40,7 @@ data class KoiColors(
     val subtitleBackground: Color,
 )
 
+/** 浅色主题里面板要更不透明：后面是压暗了的页面，透出来会把浅色弄脏。叠在视频上的几种只在深色主题里用。 */
 internal fun koiColors(palette: ThemePalette) = KoiColors(
     videoBackground = Color.Black,
     playerScrim = Color.Black.copy(alpha = 0.65f),
@@ -47,13 +48,13 @@ internal fun koiColors(palette: ThemePalette) = KoiColors(
     playerPanel = palette.panel.copy(alpha = 0.92f),
     playerSidePanel = palette.panel.copy(alpha = 0.55f),
     osdButton = palette.panel.copy(alpha = 0.45f),
-    playerTextSecondary = KoiPalette.TextOnVideoSecondary,
-    sidePanel = palette.panel.copy(alpha = 0.85f),
-    sidePanelUndimmed = palette.panel.copy(alpha = 0.93f),
-    progressTrack = Color.White.copy(alpha = 0.20f),
+    playerTextSecondary = TextOnVideoSecondary,
+    sidePanel = palette.panel.copy(alpha = if (palette.isLight) 0.96f else 0.85f),
+    sidePanelUndimmed = palette.panel.copy(alpha = if (palette.isLight) 0.96f else 0.93f),
+    progressTrack = if (palette.isLight) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.20f),
     progressBuffered = Color.White.copy(alpha = 0.40f),
     progressPlayed = palette.primary,
-    segmentMarker = KoiPalette.Warning,
+    segmentMarker = DarkText.warning,
     subtitleText = Color.White,
     subtitleTextYellow = Color(0xFFFFE45C),
     subtitleEdge = Color.Black,

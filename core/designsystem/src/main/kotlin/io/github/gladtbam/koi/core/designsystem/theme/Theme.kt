@@ -1,26 +1,25 @@
 package io.github.gladtbam.koi.core.designsystem.theme
 
-import android.app.Activity
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.edit
-import androidx.core.graphics.drawable.toDrawable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.compositeOver
 import androidx.tv.material3.ColorScheme
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
+import androidx.tv.material3.lightColorScheme
 
-/** 设置里可选的几套主题，都是深色的。[storedValue] 是存下来的名字，导出的设置文件里也用它，不能改。 */
+/**
+ * 设置里可选的几套主题。[storedValue] 是存下来的名字，导出的设置文件里也用它，不能改。
+ *
+ * 前面几套是深色的，后面几套是浅色的，见 [isLight]。
+ */
 enum class KoiThemeStyle(val storedValue: String, internal val palette: ThemePalette) {
     BLUE("blue", BluePalette),
     KOI_RED("koi-red", KoiRedPalette),
@@ -29,34 +28,85 @@ enum class KoiThemeStyle(val storedValue: String, internal val palette: ThemePal
 
     /** 纯黑背景，适合 OLED 电视。 */
     BLACK("black", BlackPalette),
+
+    SKY("sky", SkyPalette),
+    CREAM("cream", CreamPalette),
+    MINT("mint", MintPalette),
+    SAKURA("sakura", SakuraPalette),
     ;
 
-    internal companion object {
+    val isLight: Boolean get() = palette.isLight
+
+    /** 色调相近的另一种：深色主题对应的浅色主题，浅色的对应深色的。没单独选过时用它。 */
+    internal val counterpart: KoiThemeStyle
+        get() = when (this) {
+            BLUE, BLACK -> SKY
+            KOI_RED -> CREAM
+            MATCHA -> MINT
+            LAVENDER -> SAKURA
+            SKY -> BLUE
+            CREAM -> KOI_RED
+            MINT -> MATCHA
+            SAKURA -> LAVENDER
+        }
+
+    companion object {
+        /** 夜间用的几套。 */
+        val DARK: List<KoiThemeStyle> = entries.filterNot { it.isLight }
+
+        /** 白天用的几套。 */
+        val LIGHT: List<KoiThemeStyle> = entries.filter { it.isLight }
+
         /** 没存过或者认不出的值都用默认的蓝色。 */
-        fun fromStored(value: String?): KoiThemeStyle = entries.firstOrNull { it.storedValue == value } ?: BLUE
+        internal fun fromStored(value: String?): KoiThemeStyle = entries.firstOrNull { it.storedValue == value } ?: BLUE
     }
 }
 
-internal fun colorScheme(palette: ThemePalette): ColorScheme = darkColorScheme(
+internal fun colorScheme(palette: ThemePalette): ColorScheme = if (palette.isLight) lightScheme(palette) else darkScheme(palette)
+
+private fun darkScheme(palette: ThemePalette): ColorScheme = darkColorScheme(
     primary = palette.primary,
     onPrimary = palette.onPrimary,
+    inversePrimary = palette.primaryOnFocused,
     background = palette.background,
-    onBackground = KoiPalette.TextPrimary,
+    onBackground = palette.text.primary,
     surface = palette.surface,
-    onSurface = KoiPalette.TextPrimary,
+    onSurface = palette.text.primary,
     surfaceVariant = palette.panel,
-    onSurfaceVariant = KoiPalette.TextSecondary,
+    onSurfaceVariant = palette.text.secondary,
     // 按钮、列表项获得焦点时整体反色：浅色底配深色字
-    inverseSurface = KoiPalette.TextPrimary,
+    inverseSurface = palette.text.primary,
     inverseOnSurface = palette.background,
-    error = KoiPalette.Error,
+    error = palette.text.error,
     onError = palette.background,
     border = palette.border,
     borderVariant = palette.panel,
 )
 
+private fun lightScheme(palette: ThemePalette): ColorScheme = lightColorScheme(
+    primary = palette.primary,
+    onPrimary = palette.onPrimary,
+    inversePrimary = palette.primaryOnFocused,
+    // 选中的导航项、标签：强调色淡淡地染在面板上
+    secondaryContainer = palette.primary.copy(alpha = 0.18f).compositeOver(palette.panel),
+    onSecondaryContainer = palette.text.primary,
+    background = palette.background,
+    onBackground = palette.text.primary,
+    surface = palette.surface,
+    onSurface = palette.text.primary,
+    surfaceVariant = palette.panel,
+    onSurfaceVariant = palette.text.secondary,
+    // 获得焦点时反过来：深色底配浅色字
+    inverseSurface = palette.text.primary,
+    inverseOnSurface = palette.surface,
+    error = palette.text.error,
+    onError = palette.surface,
+    border = palette.border,
+    borderVariant = palette.panel,
+)
+
 /**
- * [style] 不填是默认的蓝色，预览用；应用里的页面用 [savedKoiThemeStyle]。
+ * [style] 不填是默认的蓝色，预览用；应用里的页面用 [savedKoiThemeStyle]，叠在视频上的用 [savedPlayerThemeStyle]。
  *
  * 换主题时重新建一层 MaterialTheme：TV Material 把开关、单选圈的默认颜色缓存在第一次的配色上，
  * 只换配色的话它们还是旧的颜色。页面内容用 movableContentOf 挪到新的一层里，返回栈、滚动位置和焦点都保留。
@@ -67,7 +117,7 @@ fun KoiTheme(style: KoiThemeStyle = KoiThemeStyle.BLUE, content: @Composable () 
     val colors = remember(style) { koiColors(style.palette) }
     val currentContent by rememberUpdatedState(content)
     val movableContent = remember { movableContentOf { currentContent() } }
-    CompositionLocalProvider(LocalKoiColors provides colors) {
+    CompositionLocalProvider(LocalKoiColors provides colors, LocalKoiThemeStyle provides style) {
         key(style) {
             MaterialTheme(
                 colorScheme = colorScheme,
@@ -78,49 +128,18 @@ fun KoiTheme(style: KoiThemeStyle = KoiThemeStyle.BLUE, content: @Composable () 
     }
 }
 
-/** 设置里选的主题；在设置里换了，正在显示的页面马上跟着换。 */
-@Composable
-fun savedKoiThemeStyle(): KoiThemeStyle = KoiThemeSetting.get(LocalContext.current)
+private val LocalKoiThemeStyle = staticCompositionLocalOf { KoiThemeStyle.BLUE }
 
-/**
- * 设置里选的主题。
- *
- * 存在 SharedPreferences 里，不放进 DataStore：页面创建时就要同步读到，不然会先用默认的颜色画一帧。
- * 读到的值放在 Compose 的状态里，几个页面（主界面、播放页、屏保）读的是同一份，改了都跟着换，不用重建。
- */
-object KoiThemeSetting {
-
-    private const val PREFS = "koi_theme"
-    private const val KEY = "style"
-
-    @Volatile
-    private var state: MutableState<KoiThemeStyle>? = null
-
-    fun get(context: Context): KoiThemeStyle = state(context).value
-
-    /** 页面画出来之前的窗口背景也换成这套主题的，启动时不闪一下别的颜色。在 onCreate 里调用。 */
-    fun applyWindowBackground(activity: Activity) {
-        activity.window.setBackgroundDrawable(get(activity).palette.background.toArgb().toDrawable())
-    }
-
-    fun set(context: Context, style: KoiThemeStyle) {
-        if (get(context) == style) return
-        prefs(context).edit { putString(KEY, style.storedValue) }
-        state(context).value = style
-    }
-
-    private fun state(context: Context): MutableState<KoiThemeStyle> = state ?: synchronized(this) {
-        state ?: mutableStateOf(KoiThemeStyle.fromStored(prefs(context).getString(KEY, null))).also { state = it }
-    }
-
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-}
-
-/** 访问业务语义颜色：`KoiTheme.colors.playerScrim`。 */
+/** 访问当前的主题和业务语义颜色：`KoiTheme.colors.playerScrim`。 */
 object KoiTheme {
     val colors: KoiColors
         @Composable
         @ReadOnlyComposable
         get() = LocalKoiColors.current
+
+    /** 正在用的是哪一套。换主题时页面会重新挂上去，焦点会丢，要放回去的地方看它变没变。 */
+    val style: KoiThemeStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalKoiThemeStyle.current
 }

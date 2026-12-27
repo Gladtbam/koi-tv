@@ -23,17 +23,32 @@ class ThemeStyleTest {
     fun `每套主题的文字和强调色在电视上都看得清`() {
         KoiThemeStyle.entries.forEach { style ->
             val palette = style.palette
-            assertContrast(style, "正文/背景", KoiPalette.TextPrimary, palette.background, 12f)
-            // 获得焦点时反色：浅底配背景色的字
-            assertContrast(style, "焦点", palette.background, KoiPalette.TextPrimary, 12f)
-            assertContrast(style, "次要文字/面板", KoiPalette.TextSecondary, palette.panel, 5f)
-            assertContrast(style, "强调色/背景", palette.primary, palette.background, 7f)
+            val text = palette.text
+            assertContrast(style, "正文/背景", text.primary, palette.background, 12f)
+            // 获得焦点时反色
+            val scheme = colorScheme(palette)
+            assertContrast(style, "焦点", scheme.inverseOnSurface, scheme.inverseSurface, 12f)
+            assertContrast(style, "次要文字/面板", text.secondary, palette.panel, 5f)
+            assertContrast(style, "强调色/背景", palette.primary, palette.background, if (style.isLight) 5f else 7f)
             assertContrast(style, "强调色/面板", palette.primary, palette.panel, 5f)
-            assertContrast(style, "强调色上的字", palette.onPrimary, palette.primary, 7f)
-            // 层级之间要分得出来：面板比表面亮，表面不比背景暗（纯黑那套两个都是纯黑）
-            assertTrue("$style 层级", palette.panel.luminance() > palette.surface.luminance())
+            assertContrast(style, "强调色上的字", palette.onPrimary, palette.primary, if (style.isLight) 6f else 7f)
+            if (style.isLight) assertContrast(style, "焦点上的强调色", scheme.inversePrimary, scheme.inverseSurface, 7f)
+            assertContrast(style, "选中的一项", scheme.onSecondaryContainer, scheme.secondaryContainer, 7f)
+            listOf(text.success, text.warning, text.error).forEach { assertContrast(style, "状态/面板", it, palette.panel, 5f) }
+            // 层级之间要分得出来：深色主题的面板比表面亮，表面不比背景暗（纯黑那套两个都是纯黑）；浅色主题的面板比背景暗
+            if (style.isLight) {
+                assertTrue("$style 层级", palette.panel.luminance() < palette.background.luminance())
+            } else {
+                assertTrue("$style 层级", palette.panel.luminance() > palette.surface.luminance())
+            }
             assertTrue("$style 层级", palette.surface.luminance() >= palette.background.luminance())
         }
+    }
+
+    @Test
+    fun `浅色主题不用纯白的背景`() {
+        KoiThemeStyle.LIGHT.forEach { assertTrue("$it", it.palette.surface.luminance() < 0.93f) }
+        assertEquals(KoiThemeStyle.entries, KoiThemeStyle.DARK + KoiThemeStyle.LIGHT)
     }
 
     @Test

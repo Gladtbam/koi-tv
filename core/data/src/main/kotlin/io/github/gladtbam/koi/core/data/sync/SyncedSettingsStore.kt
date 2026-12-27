@@ -22,13 +22,17 @@ internal class SyncedSettingsStore @Inject constructor(
 ) {
     fun isKnownTheme(theme: String): Boolean = this.theme.isKnown(theme)
 
+    fun isKnownThemeMode(mode: String): Boolean = theme.isKnownMode(mode)
+
     fun settings(accountKey: String): Flow<SyncedSettings> = combine(
         playback.settings,
         homeLayouts.layout(accountKey),
         fontRules.rules,
-        combine(theme.themes, posterSize.size, titleDisplay.display, ::Triple),
-    ) { playback, home, fonts, (theme, posterSize, titleDisplay) ->
-        SyncedSettings(playback, home, fonts, theme, posterSize, titleDisplay)
+        combine(theme.themes, theme.switchings, posterSize.size, titleDisplay.display) { theme, switching, posterSize, titleDisplay ->
+            SyncedSettings(theme = theme, themeSwitching = switching, posterSize = posterSize, titleDisplay = titleDisplay)
+        },
+    ) { playback, home, fonts, appearance ->
+        appearance.copy(playback = playback, home = home, fonts = fonts)
     }
 
     suspend fun current(accountKey: String): SyncedSettings = settings(accountKey).first()
@@ -46,6 +50,9 @@ internal class SyncedSettingsStore @Inject constructor(
         if (updated.home != current.home) homeLayouts.update(accountKey) { settle(current.copy(home = it)).home }
         if (updated.fonts != current.fonts) fontRules.replace(settle(current.copy(fonts = fontRules.rules.first())).fonts)
         if (updated.theme != current.theme) theme.set(settle(current.copy(theme = theme.current())).theme)
+        if (updated.themeSwitching != current.themeSwitching) {
+            theme.setSwitching(settle(current.copy(themeSwitching = theme.currentSwitching())).themeSwitching)
+        }
         if (updated.posterSize != current.posterSize) {
             posterSize.set(settle(current.copy(posterSize = posterSize.size.value)).posterSize)
         }

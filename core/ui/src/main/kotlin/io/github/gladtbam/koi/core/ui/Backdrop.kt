@@ -19,6 +19,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import io.github.gladtbam.koi.core.designsystem.image.rememberBlurHashPainter
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import kotlinx.coroutines.delay
 
@@ -29,16 +30,19 @@ import kotlinx.coroutines.delay
 private const val BACKDROP_WIDTH_PX = 1280
 private const val BACKDROP_HEIGHT_PX = 720
 private const val CROSSFADE_MILLIS = 400
+private const val LIGHT_EXTRA_DIM = 0.5f
 
 /**
  * 铺满整个屏幕的大幅背景图，左边和下边渐隐到页面的底色（[MaterialTheme] 的 surface，和页面的 Surface 一致，
  * 不然渐隐的尽头和页面颜色对不上，会看到一条直边），压在上面的文字也看得清。换图时淡入淡出。
  *
  * [dim] 是整张图再压暗的程度：首页和媒体库的背景图后面还有一排排卡片和标题，要压暗一些。
+ * 浅色主题里是变淡，而且都要再淡一些：深色的字压在图上比浅色的字更容易看不清。
  */
 @Composable
 fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier, dim: Float = 0f) {
     val fade = MaterialTheme.colorScheme.surface
+    val cover = if (KoiTheme.style.isLight) 1f - (1f - dim) * (1f - LIGHT_EXTRA_DIM) else dim
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -54,7 +58,7 @@ fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier, dim: Float = 0f) 
                 val bottom = Brush.verticalGradient(0.45f to clear, 1f to fade)
                 onDrawWithContent {
                     drawContent()
-                    if (dim > 0f) drawRect(fade.copy(alpha = dim))
+                    if (cover > 0f) drawRect(fade.copy(alpha = cover))
                     drawRect(left)
                     drawRect(bottom)
                 }

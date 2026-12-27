@@ -18,6 +18,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleSize
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
+import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.serialization.json.Json
@@ -30,7 +31,7 @@ import org.junit.Test
 
 class SyncedSettingsCodecTest {
 
-    private val codec = SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha") })
+    private val codec = SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha", "mint") }, isKnownThemeMode = { it in setOf("fixed", "time") })
 
     /** 每一样都和默认的不同。 */
     private val customized = SyncedSettings(
@@ -62,6 +63,7 @@ class SyncedSettingsCodecTest {
         ),
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",
+        themeSwitching = ThemeSwitching("time", light = "mint", dark = "blue", dayStartHour = 8, dayEndHour = 20),
         posterSize = PosterSize.LARGE,
         titleDisplay = TitleDisplay.BOTH,
     )
@@ -109,7 +111,7 @@ class SyncedSettingsCodecTest {
              "remote":[],
              "home":{"hiddenRows":7,"mergeNextUp":true,"customRows":{"a":{"parentId":"p","name":"新的","kind":"HOLOGRAM"},"b":{"parentId":"q","name":"旧的","kind":"${BrowseKind.entries.first()}"}}},
              "fonts":{"styles":{"KAI":"楷体","NEON":"x","SANS":1},"fonts":"?"},
-             "appearance":{"theme":"rainbow","posterSize":"HUGE","titleDisplay":"LATIN"}}
+             "appearance":{"theme":"rainbow","themeMode":"moon","lightTheme":"","darkTheme":"rainbow","dayStartHour":99,"dayEndHour":21,"posterSize":"HUGE","titleDisplay":"LATIN"}}
             """,
         )
         val updated = codec.decode(content, customized)
@@ -127,6 +129,8 @@ class SyncedSettingsCodecTest {
         assertEquals(listOf("旧的"), updated.home.customRows.map { it.name })
         assertEquals(SubstituteRules(mapOf(SubtitleFontStyle.KAI to "楷体"), customized.fonts.fonts), updated.fonts)
         assertEquals("matcha", updated.theme)
+        // 空的是没单独选过，读得懂
+        assertEquals(ThemeSwitching("time", light = "", dark = "blue", dayStartHour = 8, dayEndHour = 21), updated.themeSwitching)
         assertEquals(PosterSize.LARGE, updated.posterSize)
         assertEquals(TitleDisplay.BOTH, updated.titleDisplay)
     }

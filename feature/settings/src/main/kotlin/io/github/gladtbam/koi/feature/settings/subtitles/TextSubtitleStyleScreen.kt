@@ -204,7 +204,9 @@ private fun SubtitlePreview(style: TextSubtitleStyle, modifier: Modifier = Modif
     val typeface = remember(context) { BundledFonts.notoSansCjk(context) }
     val sample = stringResource(R.string.text_subtitle_style_preview_sample)
     val cues = remember(sample) { listOf(Cue.Builder().setText(sample).build()) }
-    val backdrop = Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.inverseSurface, colors.videoBackground))
+    val scheme = MaterialTheme.colorScheme
+    val bright = if (KoiTheme.style.isLight) scheme.surface else scheme.inverseSurface
+    val backdrop = Brush.horizontalGradient(listOf(bright, colors.videoBackground))
     Box(modifier = modifier.clip(RoundedCornerShape(8.dp)).background(backdrop)) {
         AndroidView(
             factory = { SubtitleView(it) },

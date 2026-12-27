@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.data.importing
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import java.security.MessageDigest
@@ -32,17 +33,28 @@ import kotlinx.serialization.json.Json
 
 /** 界面主题的存取。主题在 core:designsystem 里，这里看不到，由设置模块提供。 */
 interface ThemeStore {
-    /** 现在的主题，换了时再发一次，见 [current]。 */
+    /** 一直用同一套时的主题，换了时再发一次，见 [current]。 */
     val themes: Flow<String>
 
-    /** 现在的主题，存在设置文件里的名字。 */
+    /** 一直用同一套时的主题，存在设置文件里的名字。 */
     fun current(): String
 
     /** 这个版本有没有这个主题。 */
     fun isKnown(theme: String): Boolean
 
+    /** 这个版本有没有这种切换方式，见 [ThemeSwitching.mode]。 */
+    fun isKnownMode(mode: String): Boolean
+
     /** 换成 [theme]；认不出这个名字时不变。 */
     fun set(theme: String)
+
+    /** 深色和浅色主题怎么换，换了时再发一次。 */
+    val switchings: Flow<ThemeSwitching>
+
+    fun currentSwitching(): ThemeSwitching
+
+    /** 换成 [switching]；这个版本认不出、不合适的几项不变。 */
+    fun setSwitching(switching: ThemeSwitching)
 }
 
 /** 导入设置文件的结果。 */
@@ -117,6 +129,7 @@ class SettingsTransfer internal constructor(
             homeLayouts = sessions.sessions.first().associate { hash(it.key) to homeLayouts.layout(it.key).first() },
             fontRules = SettingsFile.FontRules(rules.styles.mapKeys { (style, _) -> style.name }, rules.fonts),
             theme = theme.current(),
+            themeSwitching = theme.currentSwitching(),
             posterSize = posterSize.size.value.name,
             uiScale = uiScale.scale.value.name,
             titleDisplay = titleDisplay.display.value.name,
@@ -142,6 +155,7 @@ class SettingsTransfer internal constructor(
         }
         fontRules.replace(SubstituteRules(styles.toMap(), file.fontRules.fonts))
         theme.set(file.theme)
+        file.themeSwitching?.let(theme::setSwitching)
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
         UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
         TitleDisplay.entries.firstOrNull { it.name == file.titleDisplay }?.let(titleDisplay::set)
@@ -183,6 +197,7 @@ internal data class SettingsFile(
     val homeLayouts: Map<String, HomeLayout> = emptyMap(),
     val fontRules: FontRules = FontRules(),
     val theme: String = "",
+    val themeSwitching: ThemeSwitching? = null,
     val posterSize: String = "",
     val uiScale: String = "",
     val titleDisplay: String = "",

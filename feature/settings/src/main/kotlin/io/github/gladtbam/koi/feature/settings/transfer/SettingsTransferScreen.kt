@@ -23,7 +23,6 @@ import io.github.gladtbam.koi.core.data.transfer.SettingsImport
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.ui.LanAddress
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
@@ -42,7 +41,7 @@ fun SettingsTransferScreen(modifier: Modifier = Modifier, viewModel: SettingsTra
         viewModel.start()
         onStopOrDispose { viewModel.stop() }
     }
-    SettingsTransferContent(page, lastImport, savedKoiThemeStyle(), modifier)
+    SettingsTransferContent(page, lastImport, KoiTheme.style, modifier)
 }
 
 @Composable

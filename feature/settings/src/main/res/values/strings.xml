@@ -50,6 +50,17 @@
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_language">Language</string>
     <string name="settings_theme">Theme</string>
+    <string name="settings_theme_mode">Light and dark themes</string>
+    <string name="settings_theme_mode_fixed">Always the same theme</string>
+    <string name="settings_theme_mode_time">By time of day</string>
+    <string name="settings_theme_mode_time_detail">Light during the day, dark at night</string>
+    <string name="settings_theme_mode_system">Follow system</string>
+    <string name="settings_theme_mode_system_detail">Many TVs don\'t have a dark mode switch</string>
+    <string name="settings_theme_description">The player and the screensaver always use a dark theme.</string>
+    <string name="settings_theme_light">Light theme</string>
+    <string name="settings_theme_dark">Dark theme</string>
+    <string name="settings_theme_day_start">Day starts at</string>
+    <string name="settings_theme_day_end">Day ends at</string>
     <string name="settings_ui_scale">Interface size</string>
     <string name="settings_ui_scale_small">Small</string>
     <string name="settings_ui_scale_standard">Standard</string>
@@ -80,6 +91,11 @@
     <string name="theme_lavender">Lavender</string>
     <string name="theme_black">Black</string>
     <string name="theme_black_detail">Pure black background for OLED TVs. On some LCD TVs the darkest parts may lose detail</string>
+    <string name="theme_sky">Sky blue</string>
+    <string name="theme_cream">Cream</string>
+    <string name="theme_mint">Mint</string>
+    <string name="theme_sakura">Sakura</string>
+    <string name="theme_light_detail">Light</string>
     <string name="settings_language_system">Follow system</string>
     <string name="settings_language_system_detail">Simplified or Traditional Chinese when the system language is Chinese, English otherwise.</string>
     <!-- 语言名用它自己的文字写，不翻译 -->

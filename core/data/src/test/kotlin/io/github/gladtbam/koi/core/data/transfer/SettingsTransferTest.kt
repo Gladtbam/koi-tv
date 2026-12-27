@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
+import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import java.io.ByteArrayInputStream
@@ -117,6 +118,7 @@ class SettingsTransferTest {
         fonts.setFont("方正准圆_GBK", "Noto Sans CJK")
         fonts.recordMissing(xiaoming.key, listOf("华康少女"), "葬送的芙莉莲")
         theme.value = "matcha"
+        theme.switchings.value = ThemeSwitching("time", light = "mint", dayStartHour = 8)
         posters.set(PosterSize.LARGE)
         uiScale.set(UiScale.EXTRA_LARGE)
         titles.set(TitleDisplay.ORIGINAL)
@@ -151,6 +153,7 @@ class SettingsTransferTest {
             new.fonts.rules.first(),
         )
         assertEquals("matcha", new.theme.value)
+        assertEquals(ThemeSwitching("time", light = "mint", dayStartHour = 8), new.theme.switchings.value)
         assertEquals(PosterSize.LARGE, new.posters.size.value)
         assertEquals(TitleDisplay.ORIGINAL, new.titles.display.value)
         assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)

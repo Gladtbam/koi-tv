@@ -10,7 +10,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
 import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
 import io.github.gladtbam.koi.player.engine.DeviceTier
@@ -35,7 +35,7 @@ class ScreensaverPreviewActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         hideSystemBars()
         setContent {
-            KoiTheme(style = savedKoiThemeStyle()) {
+            KoiTheme(style = savedPlayerThemeStyle()) {
                 Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
             }
         }

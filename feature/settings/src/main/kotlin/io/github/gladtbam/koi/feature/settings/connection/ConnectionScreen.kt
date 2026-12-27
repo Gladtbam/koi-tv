@@ -31,7 +31,6 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.ConnectionResult
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.MediaNumbers
@@ -55,8 +54,8 @@ private fun ConnectionContent(uiState: ConnectionUiState, onRetest: () -> Unit, 
     val buttonFocus = remember { FocusRequester() }
     // 打开页面时就在测，不念“正在测速”，免得打断标题
     var retested by remember { mutableStateOf(false) }
-    // 同步来的主题可能在这时换上，页面重新挂上去，焦点会丢
-    LaunchedEffect(savedKoiThemeStyle()) {
+    // 同步来的、到点切换的主题可能在这时换上，页面重新挂上去，焦点会丢
+    LaunchedEffect(KoiTheme.style) {
         withFrameNanos { }
         buttonFocus.tryRequestFocus()
     }

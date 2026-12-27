@@ -23,7 +23,7 @@ import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
@@ -76,9 +76,9 @@ class PlayerActivity : ComponentActivity() {
         hideSystemBars()
         // 把内存留给视频。还显示在浏览页上的图片不受影响，其余的回去后从存储里重新读
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
-        KoiThemeSetting.applyWindowBackground(this)
+        KoiThemeSetting.applyPlayerWindowBackground(this)
         setContent {
-            KoiTheme(style = savedKoiThemeStyle()) {
+            KoiTheme(style = savedPlayerThemeStyle()) {
                 val viewModel = hiltViewModel<PlayerViewModel, PlayerViewModel.Factory>(
                     creationCallback = { factory -> factory.create(request) },
                 )

@@ -143,7 +143,7 @@ internal class DefaultSettingsSync(
     private val log: (String) -> Unit = { Log.i(TAG, it) },
 ) : SettingsSync {
 
-    private val rules = SyncRules(SyncedSettingsCodec(settings::isKnownTheme))
+    private val rules = SyncRules(SyncedSettingsCodec(settings::isKnownTheme, settings::isKnownThemeMode))
 
     /** 上一次没成的账号。 */
     private val failing = MutableStateFlow(emptySet<String>())

@@ -13,7 +13,7 @@ import io.github.gladtbam.koi.core.data.ActivityOverrides
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.feature.player.SoundLossWatcher
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
@@ -43,9 +43,9 @@ class CastActivity : ComponentActivity() {
         hideSystemBars()
         // 把内存留给视频，和普通播放页一样
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
-        KoiThemeSetting.applyWindowBackground(this)
+        KoiThemeSetting.applyPlayerWindowBackground(this)
         setContent {
-            KoiTheme(style = savedKoiThemeStyle()) {
+            KoiTheme(style = savedPlayerThemeStyle()) {
                 CastPlayerScreen(viewModel = viewModel, onExit = ::exit)
             }
         }

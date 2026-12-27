@@ -36,7 +36,7 @@ class SyncRulesTest {
 
     /** 一台电视：设置、记着的进度，都在关掉 Koi 后留着。 */
     private class Tv(private val server: Server, id: String, var settings: SyncedSettings = SyncedSettings(theme = "blue")) {
-        val rules = SyncRules(SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha", "black") }))
+        val rules = SyncRules(SyncedSettingsCodec(isKnownTheme = { it in setOf("blue", "matcha", "black") }, isKnownThemeMode = { it == "fixed" }))
         var progress = SyncProgress(id)
         private var read = emptyMap<String, String>()
 

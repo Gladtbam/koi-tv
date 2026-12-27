@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.data.transfer.ThemeStore
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -17,6 +18,16 @@ internal class FakeTheme(private val known: Set<String> = setOf("blue", "matcha"
 
     override fun set(theme: String) {
         if (isKnown(theme)) value = theme
+    }
+
+    override val switchings = MutableStateFlow(ThemeSwitching())
+
+    override fun currentSwitching() = switchings.value
+
+    override fun isKnownMode(mode: String) = mode in setOf("fixed", "time", "system")
+
+    override fun setSwitching(switching: ThemeSwitching) {
+        switchings.value = switching
     }
 }
 

@@ -36,10 +36,11 @@ class TextShadowTest {
     @Test
     fun `light text keeps the shadow and focused dark text drops it`() {
         // 面板上没有焦点的字、次要文字是浅色；获得焦点的一行是浅底深字
-        assertFalse(KoiPalette.TextPrimary.isDark())
-        assertFalse(KoiPalette.TextOnVideoSecondary.isDark())
-        assertFalse(KoiPalette.TextPrimary.copy(alpha = 0.8f).isDark())
-        KoiThemeStyle.entries.forEach { assertTrue(it.palette.background.isDark()) }
+        assertFalse(DarkText.primary.isDark())
+        assertFalse(TextOnVideoSecondary.isDark())
+        assertFalse(DarkText.primary.copy(alpha = 0.8f).isDark())
+        // 叠在视频上的页面总是用深色主题
+        KoiThemeStyle.DARK.forEach { assertTrue(it.palette.background.isDark()) }
         assertTrue(Color.Black.isDark())
     }
 }

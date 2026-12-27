@@ -11,8 +11,8 @@ class TitleLogoTest {
     private val black = 0xFF101010.toInt()
 
     /** 左边一半是字，右边透明。 */
-    private fun logo(width: Int = 400, height: Int = 160, text: (x: Int, y: Int) -> Int) =
-        isLogoReadable(width, height) { x, y -> if (x < width / 2) text(x, y) else clear }
+    private fun logo(width: Int = 400, height: Int = 160, onLight: Boolean = false, text: (x: Int, y: Int) -> Int) =
+        isLogoReadable(width, height, onLight) { x, y -> if (x < width / 2) text(x, y) else clear }
 
     @Test
     fun `亮色的字看得清，黑色的看不清`() {
@@ -28,9 +28,18 @@ class TitleLogoTest {
     }
 
     @Test
+    fun `浅色主题里反过来，白字看不清，黑字看得清`() {
+        assertFalse(logo(onLight = true) { _, _ -> white })
+        assertTrue(logo(onLight = true) { _, _ -> black })
+        assertTrue(logo(onLight = true) { _, _ -> 0xFFE04040.toInt() })
+        // 白字带黑边
+        assertTrue(logo(onLight = true) { x, _ -> if (x % 50 < 15) black else white })
+    }
+
+    @Test
     fun `又窄又高、整块不透明或全透明的不用`() {
         assertFalse(logo(width = 80, height = 160) { _, _ -> white })
-        assertFalse(isLogoReadable(400, 160) { _, _ -> white })
-        assertFalse(isLogoReadable(400, 160) { _, _ -> clear })
+        assertFalse(isLogoReadable(400, 160, onLight = false) { _, _ -> white })
+        assertFalse(isLogoReadable(400, 160, onLight = false) { _, _ -> clear })
     }
 }

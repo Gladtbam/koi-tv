@@ -3,26 +3,42 @@ package io.github.gladtbam.koi.core.designsystem.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-/**
- * 各套主题共用的颜色：文字和表示状态的颜色。只有深色主题。
- * 页面里不要直接引用这里的颜色，用 [KoiTheme] 提供的 ColorScheme 或 [KoiColors]。
- */
-internal object KoiPalette {
-    val TextPrimary = Color(0xFFE8EAED)
-    val TextSecondary = Color(0xFFA8AFBA)
-    /** 叠在视频画面上的次要文字，比 [TextSecondary] 浅。 */
-    val TextOnVideoSecondary = Color(0xFFC8CCD3)
+/** 叠在视频画面上的次要文字，比 [DarkText] 的次要文字浅。叠在视频上的页面总是深色的。 */
+internal val TextOnVideoSecondary = Color(0xFFC8CCD3)
 
-    val Success = Color(0xFF7BD8A0)
-    val Warning = Color(0xFFF2C46D)
-    val Error = Color(0xFFFF8A80)
-}
+/** 文字和表示状态的颜色，深色主题共用一组，浅色主题共用一组。 */
+@Immutable
+internal data class TextPalette(
+    val primary: Color,
+    val secondary: Color,
+    val success: Color,
+    val warning: Color,
+    val error: Color,
+)
+
+internal val DarkText = TextPalette(
+    primary = Color(0xFFE8EAED),
+    secondary = Color(0xFFA8AFBA),
+    success = Color(0xFF7BD8A0),
+    warning = Color(0xFFF2C46D),
+    error = Color(0xFFFF8A80),
+)
+
+internal val LightText = TextPalette(
+    primary = Color(0xFF16181D),
+    secondary = Color(0xFF474D59),
+    success = Color(0xFF17663A),
+    warning = Color(0xFF7A4E00),
+    error = Color(0xFFA8201A),
+)
 
 /**
  * 一套主题的底色和强调色，见 [KoiThemeStyle]。
+ * 页面里不要直接引用这里的颜色，用 [KoiTheme] 提供的 ColorScheme 或 [KoiColors]。
  *
- * 除了纯黑那套，背景都不用纯黑，层级之间的亮度差故意拉大：电视和盒子的色彩范围不匹配时，暗部容易被压死。
- * 每套和 [KoiPalette] 的文字搭配都要够清楚，测试里检查对比度。
+ * 除了纯黑那套，深色主题的背景都不用纯黑，层级之间的亮度差故意拉大：电视和盒子的色彩范围不匹配时，暗部容易被压死。
+ * 浅色主题的背景不用纯白，在电视上一大片很刺眼；面板比页面深一点。
+ * 每套和 [text] 的搭配都要够清楚，测试里检查对比度。
  */
 @Immutable
 internal data class ThemePalette(
@@ -33,7 +49,12 @@ internal data class ThemePalette(
     /** 强调色：进度条、开关、单选圈、选中标记。获得焦点时整行反色，不用它。 */
     val primary: Color,
     val onPrimary: Color,
-)
+    /** 获得焦点的一行反过来以后，上面的强调色。浅色主题的强调色深，在深色的一行上看不清，要换一个浅的。 */
+    val primaryOnFocused: Color = primary,
+    val text: TextPalette = DarkText,
+) {
+    val isLight: Boolean get() = text === LightText
+}
 
 internal val BluePalette = ThemePalette(
     background = Color(0xFF101216),
@@ -80,4 +101,52 @@ internal val BlackPalette = ThemePalette(
     border = Color(0xFF383C44),
     primary = Color(0xFF8AB4FF),
     onPrimary = Color(0xFF0A1A33),
+)
+
+/** 偏冷的浅灰白，和 [BluePalette] 对应。 */
+internal val SkyPalette = ThemePalette(
+    background = Color(0xFFE6EBF2),
+    surface = Color(0xFFEFF2F7),
+    panel = Color(0xFFDCE3ED),
+    border = Color(0xFFA9B4C4),
+    primary = Color(0xFF1A55B0),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryOnFocused = Color(0xFF8AB4FF),
+    text = LightText,
+)
+
+/** 偏暖的米白，和 [KoiRedPalette] 对应。 */
+internal val CreamPalette = ThemePalette(
+    background = Color(0xFFEFE6D8),
+    surface = Color(0xFFF6F0E5),
+    panel = Color(0xFFE9DFCE),
+    border = Color(0xFFBFAF96),
+    primary = Color(0xFFA5321A),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryOnFocused = Color(0xFFFF8F78),
+    text = LightText,
+)
+
+/** 很淡的青绿，和 [MatchaPalette] 对应。 */
+internal val MintPalette = ThemePalette(
+    background = Color(0xFFDEEAE4),
+    surface = Color(0xFFE9F3EE),
+    panel = Color(0xFFD3E3DB),
+    border = Color(0xFF9FB9AD),
+    primary = Color(0xFF17603F),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryOnFocused = Color(0xFF7FD6B0),
+    text = LightText,
+)
+
+/** 很淡的粉，和 [LavenderPalette] 对应。 */
+internal val SakuraPalette = ThemePalette(
+    background = Color(0xFFF0E1E6),
+    surface = Color(0xFFF7ECF0),
+    panel = Color(0xFFEBD8DF),
+    border = Color(0xFFC7A6B2),
+    primary = Color(0xFF9C2450),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryOnFocused = Color(0xFFF5A3BE),
+    text = LightText,
 )

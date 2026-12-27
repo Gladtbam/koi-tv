@@ -10,10 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -21,13 +18,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.AppLanguage
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
-import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -40,23 +34,13 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val titleDisplay by viewModel.titleDisplay.collectAsStateWithLifecycle()
     val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
-    val themeStyle = savedKoiThemeStyle()
     val context = LocalContext.current
+    val theme = KoiThemeSetting.get(context)
     // 不放进 ViewModel：Activity 创建时就要同步读到，存在 SharedPreferences 里
     var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
     var recreatePending by remember { mutableStateOf(false) }
     if (recreatePending) RecreateWhenFocused()
     val focusMemory = rememberFocusMemory()
-    // 在这里换了主题时整页重新挂到新的主题下，焦点会丢：放回“主题”这一行。同步来的主题由 RestoreFocusEffect 放回原处
-    val themeRowFocus = remember { FocusRequester() }
-    var pickedTheme by remember { mutableStateOf<KoiThemeStyle?>(null) }
-    LaunchedEffect(themeStyle) {
-        if (themeStyle != pickedTheme) return@LaunchedEffect
-        pickedTheme = null
-        withFrameNanos { }
-        themeRowFocus.tryRequestFocus()
-    }
-
     SettingsPage(stringResource(R.string.settings_interface), focusMemory, modifier) {
         item {
             OptionSettingRow(
@@ -74,20 +58,7 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
                 modifier = Modifier.settingRow(focusMemory, "language", isDefault = true),
             )
         }
-        item {
-            // 选了马上换，不用重建页面
-            OptionSettingRow(
-                title = stringResource(R.string.settings_theme),
-                options = KoiThemeStyle.entries,
-                selected = themeStyle,
-                text = ::themeText,
-                onSelect = {
-                    if (it != themeStyle) pickedTheme = it
-                    KoiThemeSetting.set(context, it)
-                },
-                modifier = Modifier.focusRequester(themeRowFocus).settingRow(focusMemory, "theme"),
-            )
-        }
+        themeRows(theme, { change -> KoiThemeSetting.update(context, change) }, focusMemory)
         item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_ui_scale),
@@ -169,15 +140,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
-}
-
-/** 主题的名称和说明。 */
-private fun themeText(style: KoiThemeStyle): Pair<Int, Int?> = when (style) {
-    KoiThemeStyle.BLUE -> R.string.theme_blue to R.string.theme_blue_detail
-    KoiThemeStyle.KOI_RED -> R.string.theme_koi_red to null
-    KoiThemeStyle.MATCHA -> R.string.theme_matcha to null
-    KoiThemeStyle.LAVENDER -> R.string.theme_lavender to null
-    KoiThemeStyle.BLACK -> R.string.theme_black to R.string.theme_black_detail
 }
 
 private fun appLanguageText(language: AppLanguage): Pair<Int, Int?> = when (language) {

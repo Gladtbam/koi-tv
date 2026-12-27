@@ -19,7 +19,7 @@ import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.requestFocus
-import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -187,7 +187,7 @@ fun RestoreFocusEffect(
         if (!memory.restore()) currentOnNotRestored()
         memory.restored = true
     }
-    val themeStyle = savedKoiThemeStyle()
+    val themeStyle = KoiTheme.style
     var shownTheme by remember { mutableStateOf(themeStyle) }
     LaunchedEffect(themeStyle) {
         if (themeStyle == shownTheme) return@LaunchedEffect
