@@ -34,6 +34,9 @@ GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Back
 browse 剧集 连载中
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&hasSubtitles=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&seriesStatus=Continuing&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
+browse 剧集 首播季度
+GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&imageTypeLimit=1&includeItemTypes=Series&limit=60&maxPremiereDate=2025-03-21T23%3A59%3A59Z&minPremiereDate=2024-12-22T00%3A00%3A00Z&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
+
 browse 所有作品
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Series&limit=60&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 

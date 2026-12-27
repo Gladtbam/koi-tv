@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
@@ -160,8 +161,19 @@ internal fun FilterPanel(
                     options = listOf(null) + options.years,
                     selected = filter.year,
                     label = { it?.toString() ?: all },
-                    onSelect = { onSelect(filter.copy(year = it)) },
+                    onSelect = { onSelect(filter.withYear(it)) },
                 )
+            }
+            if (kind == BrowseKind.TV_SHOWS && filter.year != null) {
+                item(key = "quarter") {
+                    FilterRow(
+                        title = stringResource(R.string.library_filter_quarter),
+                        options = listOf(null) + PremiereQuarter.entries,
+                        selected = filter.quarter,
+                        label = { quarter -> quarter?.let { stringResource(it.label) } ?: all },
+                        onSelect = { onSelect(filter.copy(quarter = it)) },
+                    )
+                }
             }
         }
         if (options.tags.isNotEmpty()) {
@@ -245,6 +257,15 @@ private fun <T> FilterRow(
 internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
 
 internal fun FilterOptions.studioName(id: String): String? = studios.firstOrNull { it.id == id }?.name
+
+@get:StringRes
+internal val PremiereQuarter.label: Int
+    get() = when (this) {
+        PremiereQuarter.WINTER -> R.string.library_filter_quarter_winter
+        PremiereQuarter.SPRING -> R.string.library_filter_quarter_spring
+        PremiereQuarter.SUMMER -> R.string.library_filter_quarter_summer
+        PremiereQuarter.AUTUMN -> R.string.library_filter_quarter_autumn
+    }
 
 @get:StringRes
 internal val SeriesStatus.label: Int

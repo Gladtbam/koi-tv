@@ -69,6 +69,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
+import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoicePanel
@@ -451,7 +452,10 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: Filte
         filter.genreId?.let { id ->
             add(options?.genreName(id) ?: stringResource(R.string.library_filter_genre))
         }
-        filter.year?.let { add(it.toString()) }
+        filter.year?.let { year ->
+            val quarter = filter.quarter
+            add(if (quarter == null) year.toString() else stringResource(R.string.library_filter_year_quarter, year, stringResource(quarter.label)))
+        }
         filter.tag?.let(::add)
         filter.studioId?.let { id ->
             add(options?.studioName(id) ?: stringResource(R.string.library_filter_studio))

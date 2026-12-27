@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
+import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SearchCategory
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -46,6 +47,11 @@ class JellyfinRequestsTest {
         add(
             "browse 剧集 连载中" to {
                 browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(status = SeriesStatus.CONTINUING, hasSubtitles = true), 0, 60)
+            },
+        )
+        add(
+            "browse 剧集 首播季度" to {
+                browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER), 0, 60)
             },
         )
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })

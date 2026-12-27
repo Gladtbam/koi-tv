@@ -32,6 +32,12 @@
     <string name="library_filter_ended">Ended</string>
     <string name="library_filter_genre">Genre</string>
     <string name="library_filter_year">Year</string>
+    <string name="library_filter_quarter">Premiere quarter</string>
+    <string name="library_filter_quarter_winter">Jan–Mar</string>
+    <string name="library_filter_quarter_spring">Apr–Jun</string>
+    <string name="library_filter_quarter_summer">Jul–Sep</string>
+    <string name="library_filter_quarter_autumn">Oct–Dec</string>
+    <string name="library_filter_year_quarter">%2$s %1$d</string>
     <string name="library_filter_tag">Tag</string>
     <string name="library_filter_studio">Studio</string>
     <string name="library_filter_rating">Parental rating</string>

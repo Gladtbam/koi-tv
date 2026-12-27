@@ -70,8 +70,16 @@ data class BrowseFilter(
     /** 分级，比如 PG-13，和服务器上写的一样。 */
     val officialRating: String? = null,
     val hasSubtitles: Boolean? = null,
+    /** [year] 年的哪个季度首播，只用在剧集库；没选年份时不起作用。 */
+    val quarter: PremiereQuarter? = null,
 ) {
     val isActive: Boolean get() = this != BrowseFilter()
+
+    /** 换成 [year] 年；不限年份时季度也不限。 */
+    fun withYear(year: Int?): BrowseFilter = copy(year = year, quarter = quarter.takeIf { year != null })
+
+    /** 选了年份和季度时，首播日期的范围。这时不再按年份筛选：一月开播的可能提前到上一年十二月。 */
+    val premiereDates: Pair<String, String>? get() = year?.let { quarter?.premiereDates(it) }
 }
 
 /** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */
@@ -127,9 +135,10 @@ data class FilterOptions(
      *
      * 类型以外的条件读不到时也是空的，分不清是没有还是没读到，这时先留着。
      */
-    fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.copy(
+    fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.withYear(
+        filter.year?.takeIf { years.isEmpty() || it in years },
+    ).copy(
         genreId = filter.genreId?.takeIf { id -> genres.any { it.id == id } },
-        year = filter.year?.takeIf { years.isEmpty() || it in years },
         // 只有大小写不同的，服务器只列其中一个，每次不一定是同一个
         tag = filter.tag?.takeIf { tag -> tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) } },
         studioId = filter.studioId?.takeIf { id -> studios.isEmpty() || studios.any { it.id == id } },
@@ -139,7 +148,7 @@ data class FilterOptions(
             officialRatings.isEmpty() || officialRatings.any { it.equals(rating, ignoreCase = true) }
         },
         hasSubtitles = filter.hasSubtitles?.takeIf { supportsSubtitles },
-    )
+    ).let { if (kind == BrowseKind.TV_SHOWS) it else it.copy(quarter = null) }
 }
 
 /**

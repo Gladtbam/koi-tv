@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SeriesStatus
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -118,6 +119,17 @@ class EmbyLibraryTest {
         assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
         assertEquals("CommunityRating,SortName", plain.queryParameter("SortBy"))
         for (name in listOf("Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")) assertNull(plain.queryParameter(name))
+    }
+
+    @Test
+    fun `选了首播季度时按首播日期筛选，不再按年份`() = runBlocking {
+        val filter = BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER)
+        service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.NAME, filter, startIndex = 0, limit = 60)
+
+        val request = requests.single()
+        assertNull(request.queryParameter("Years"))
+        assertEquals("2024-12-22T00:00:00Z", request.queryParameter("MinPremiereDate"))
+        assertEquals("2025-03-21T23:59:59Z", request.queryParameter("MaxPremiereDate"))
     }
 
     @Test

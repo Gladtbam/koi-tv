@@ -31,6 +31,12 @@
     <string name="library_filter_ended">已完结</string>
     <string name="library_filter_genre">类型</string>
     <string name="library_filter_year">年份</string>
+    <string name="library_filter_quarter">首播季度</string>
+    <string name="library_filter_quarter_winter">1–3 月</string>
+    <string name="library_filter_quarter_spring">4–6 月</string>
+    <string name="library_filter_quarter_summer">7–9 月</string>
+    <string name="library_filter_quarter_autumn">10–12 月</string>
+    <string name="library_filter_year_quarter">%1$d 年 %2$s</string>
     <string name="library_filter_tag">标签</string>
     <string name="library_filter_studio">制作公司</string>
     <string name="library_filter_rating">分级</string>

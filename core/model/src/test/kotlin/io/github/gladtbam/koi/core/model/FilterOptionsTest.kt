@@ -26,6 +26,7 @@ class FilterOptionsTest {
         status = SeriesStatus.CONTINUING,
         officialRating = "PG-13",
         hasSubtitles = false,
+        quarter = PremiereQuarter.AUTUMN,
     )
 
     @Test
@@ -52,5 +53,14 @@ class FilterOptionsTest {
     fun `没读到的条件先留着，类型一定读到了，没有就去掉`() {
         val unread = FilterOptions(supports4k = true, supportsSubtitles = true)
         assertEquals(filter.copy(genreId = null), unread.withoutMissing(filter, BrowseKind.TV_SHOWS))
+    }
+
+    @Test
+    fun `年份没有了季度也去掉，季度只用在剧集库`() {
+        val quarter = BrowseFilter(year = 2023, quarter = PremiereQuarter.SPRING)
+        assertEquals(BrowseFilter(), FilterOptions(years = listOf(2024)).withoutMissing(quarter, BrowseKind.TV_SHOWS))
+        assertEquals(BrowseFilter(year = 2023), FilterOptions(years = listOf(2023)).withoutMissing(quarter, BrowseKind.MOVIES))
+        assertEquals(quarter.copy(year = 2022), quarter.withYear(2022))
+        assertEquals(BrowseFilter(), quarter.withYear(null))
     }
 }
