@@ -11,6 +11,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.ResumeOnOpen
 import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.UiScaleSetting
@@ -36,6 +37,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var seriesTitles: SeriesOriginalTitles
 
+    @Inject
+    lateinit var resumeOnOpen: ResumeOnOpen
+
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase)
@@ -44,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) resumeOnOpen.onOpened()
         hideSystemBars()
         KoiThemeSetting.applyWindowBackground(this)
         setContent {

@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.feature.home
+package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType

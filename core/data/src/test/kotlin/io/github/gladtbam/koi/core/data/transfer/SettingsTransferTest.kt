@@ -111,6 +111,7 @@ class SettingsTransferTest {
                 bufferSize = BufferSize.MAX,
                 pcmChannels = PcmChannels.STEREO,
                 castReceiver = true,
+                resumeOnOpen = true,
             )
         }
         layouts.update(xiaoming.key) { HomeLayout(hiddenRows = setOf("next-up")) }

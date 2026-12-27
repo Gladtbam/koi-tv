@@ -27,7 +27,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import kotlinx.coroutines.flow.first
 
-/** “界面”：语言、主题、大小、首页和侧栏、开机自动打开、屏保。 */
+/** “界面”：语言、主题、大小、首页和侧栏、开机自动打开、打开时接着播放、屏保。 */
 @Composable
 internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,6 +110,15 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
             )
         }
         item { StartOnBootRow(Modifier.settingRow(focusMemory, "startOnBoot")) }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_resume_on_open),
+                checked = state.playback.resumeOnOpen,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(resumeOnOpen = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "resumeOnOpen"),
+                detail = stringResource(R.string.settings_resume_on_open_detail),
+            )
+        }
         item {
             // 系统屏保要在电视自己的设置里选，这里说明在哪选，按下预览
             LinkSettingRow(

@@ -193,6 +193,13 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         }
     }
 
+    ResumeOnOpenEffect(root, page = { backStack.lastOrNull() }) { request ->
+        // 在一起看的组里时不自己开始播，不然整个组都跟着换
+        if (inGroup == null) {
+            backStack.openTopLevel(null)
+            play(request)
+        }
+    }
     ExitPrompt(atRoot = backStack.size <= 1)
     NavDisplay(
         backStack = backStack,

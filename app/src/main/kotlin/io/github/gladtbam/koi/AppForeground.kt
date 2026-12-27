@@ -13,8 +13,11 @@ import android.os.Bundle
  */
 internal class AppForeground(
     private val countDream: Boolean,
-    private val onChange: (visible: Boolean) -> Unit,
+    private val onChange: (visible: Boolean, activity: Activity) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
+
+    /** 不管是哪个页面。 */
+    constructor(countDream: Boolean, onChange: (visible: Boolean) -> Unit) : this(countDream, { visible, _ -> onChange(visible) })
 
     private var started = 0
 
@@ -24,13 +27,13 @@ internal class AppForeground(
     override fun onActivityStarted(activity: Activity) {
         if (activity.isDream && !countDream) return
         started++
-        if (started == 1) onChange(true)
+        if (started == 1) onChange(true, activity)
     }
 
     override fun onActivityStopped(activity: Activity) {
         if ((activity.isDream && !countDream) || started == 0) return
         started--
-        if (started == 0) onChange(false)
+        if (started == 0) onChange(false, activity)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

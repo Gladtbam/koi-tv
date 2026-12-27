@@ -9,6 +9,7 @@ import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.ResumeOnOpen
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.TranscodePermission
@@ -80,6 +81,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     lateinit var accountGate: Lazy<AccountGate>
 
     @Inject
+    lateinit var resumeOnOpen: Lazy<ResumeOnOpen>
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
@@ -119,6 +123,11 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         // 接收手机的 DLNA 投屏：设置里打开后，Koi 在前台时才接收
         CastLauncher(this, castReceiver.get()).start(applicationScope)
         registerActivityLifecycleCallbacks(AppForeground(countDream = false, accountGate.get()::setForeground))
+        registerActivityLifecycleCallbacks(
+            AppForeground(countDream = false) { visible, activity ->
+                resumeOnOpen.get().run { if (visible) onShown(main = activity is MainActivity) else onHidden() }
+            },
+        )
         // 屏保盖着时打不开投屏的播放页，也不算在前台
         registerActivityLifecycleCallbacks(AppForeground(countDream = false, castReceiver.get()::setForeground))
         // 看到一半暂停、进了 Koi 的屏保时，手机遥控和一起看还要连着

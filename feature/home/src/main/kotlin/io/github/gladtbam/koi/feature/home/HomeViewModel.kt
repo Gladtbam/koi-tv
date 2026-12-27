@@ -14,6 +14,7 @@ import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
+import io.github.gladtbam.koi.core.data.mergeNextUp
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType

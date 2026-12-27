@@ -98,6 +98,8 @@
     <string name="theme_light_detail">浅色</string>
     <string name="settings_language_system">跟随系统</string>
     <string name="settings_language_system_detail">系统语言为中文时显示简体或繁体中文，其他语言时显示英文。</string>
+    <string name="settings_resume_on_open">打开 Koi 时接着播放</string>
+    <string name="settings_resume_on_open_detail">接着播放上次看的，看完了就播下一集，按返回键回到首页</string>
     <string name="settings_start_on_boot">开机自动打开 Koi</string>
     <string name="settings_start_on_boot_detail">电视或盒子开机后直接进入 Koi；从待机中唤醒时不会打开</string>
     <string name="settings_start_on_boot_blocked">还没有允许 Koi 显示在其他应用上层，开机时无法打开。按确认键继续设置</string>

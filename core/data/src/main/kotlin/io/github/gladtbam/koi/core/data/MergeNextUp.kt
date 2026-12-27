@@ -1,4 +1,4 @@
-package io.github.gladtbam.koi.feature.home
+package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.WatchedItem
@@ -12,7 +12,7 @@ import java.time.Instant
  *
  * “继续观看”自己的先后不变。“接下来”再按时间排一次：里面正在重看的剧（见 Rewatches）统一排在最前或最后，没有按时间排。
  */
-internal fun mergeNextUp(resume: List<MediaItem>, nextUp: List<MediaItem>, history: List<WatchedItem>): List<MediaItem> {
+fun mergeNextUp(resume: List<MediaItem>, nextUp: List<MediaItem>, history: List<WatchedItem>): List<MediaItem> {
     val resumeIds = resume.mapTo(mutableSetOf()) { it.id }
     val times = history.associate { it.item.id to it.lastPlayed }
     val seriesTimes = history
