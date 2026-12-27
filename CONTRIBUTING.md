@@ -66,6 +66,8 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 - **加一项播放引擎要用的设置**：加到 `PlaybackTuning`（开始播放时读一次）或 `PlaybackAdjustments`（播放中能改）。这两个类不给默认值，普通播放页和投屏都从 `EngineSettings` 拿，不会只有一边生效。
 - **加一个遥控器操作**（`RemoteAction`）：`CastKeys` 里每个操作都要写明投屏有没有，不写 `else`。
 - **加一项要连局域网的功能**：连接之前先问 `LocalNetworkAccess`，给手机用的网页走 `LanPageController`。Android 17 起没有用户允许时，连接要等到超时才失败。这一条没有测试提醒。
+- **加一个窗口**：对话框用 `KoiDialog`，Activity 的内容包在 `PointerRoot` 里（`PointerRootTest` 检查），不然鼠标和触摸点了没有反应；Activity 还要用 `ProvideInterfaceEffects` 把动画和背景图两个开关传下去。
+- **加动画或背景图**：自己写的动画用 `unlessDisabled()`，跟着焦点换的背景图用 `FollowingBackdrop`，用户关掉后才会停。这一条没有测试提醒。
 - **播放页的大文件**：`PlayerViewModel`、`PlayerScreen` 和 `PlayerControls` 的行数有上限（`FileSizeTest`），只往下调。新功能单独成类并写测试。
 
 ## 计划和问题
