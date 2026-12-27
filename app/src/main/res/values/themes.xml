@@ -4,4 +4,9 @@
     <style name="Theme.Koi" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">@color/koi_background</item>
     </style>
+
+    <!-- 用浅色主题时启动画面的颜色，见 MainActivity -->
+    <style name="Theme.Koi.Light">
+        <item name="android:windowBackground">@color/koi_background_light</item>
+    </style>
 </resources>

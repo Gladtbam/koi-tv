@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.designsystem.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -42,6 +43,16 @@ class ThemeStyleTest {
                 assertTrue("$style 层级", palette.panel.luminance() > palette.surface.luminance())
             }
             assertTrue("$style 层级", palette.surface.luminance() >= palette.background.luminance())
+        }
+    }
+
+    @Test
+    fun `海报上的进度条在深色和浅色的图上都看得出看到哪里`() {
+        KoiThemeStyle.LIGHT.forEach { style ->
+            listOf(Color.Black, Color.Gray, Color.White).forEach { image ->
+                val track = koiColors(style.palette).imageProgressTrack.compositeOver(image)
+                assertContrast(style, "进度条", style.palette.primary, track, 4f)
+            }
         }
     }
 

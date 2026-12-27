@@ -94,7 +94,8 @@ internal fun LoginContent(
         }
     }
 
-    LaunchedEffect(Unit) {
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    LaunchedEffect(KoiTheme.style) {
         withFrameNanos { }
         usernameFocus.tryRequestFocus()
     }

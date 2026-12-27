@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi
 
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,6 +17,7 @@ import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.ui.KoiApp
@@ -45,10 +47,20 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         KoiThemeSetting.applyWindowBackground(this)
         setContent {
-            KoiTheme(style = savedKoiThemeStyle()) {
+            val style = savedKoiThemeStyle()
+            LaunchedEffect(style) { onThemeShown(style) }
+            KoiTheme(style = style) {
                 ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) { KoiApp() }
                 RecreateOnScaleChange()
             }
+        }
+    }
+
+    /** 页面以外的颜色也跟着主题换：窗口背景，还有下次启动时系统先显示的那一屏（更早的 Android 上只能是深色的）。 */
+    private fun onThemeShown(style: KoiThemeStyle) {
+        KoiThemeSetting.applyWindowBackground(this, style)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setSplashScreenTheme(if (style.isLight) R.style.Theme_Koi_Light else R.style.Theme_Koi)
         }
     }
 

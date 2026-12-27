@@ -209,6 +209,7 @@ private fun CastContent(
         val hints = listOfNotNull(
             stringResource(R.string.player_exit_hint).takeIf { overlays.exitArmed },
             stringResource(R.string.player_no_audio).takeIf { noAudioNotice },
+            stringResource(R.string.player_headphones_disconnected).takeIf { state.headphonesLost },
             feedback?.let { keyFeedbackText(it, state) },
         )
         if (hints.isNotEmpty() && state.error == null) {

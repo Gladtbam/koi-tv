@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.View
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
@@ -129,8 +130,8 @@ class KoiPlayback internal constructor(
             secondary.setLook(value.assSizePercent / 100f, value.brightnessPercent / 100f)
         }
 
-    /** 停下来缓冲时到了哪一步，见 [BufferingState]。在主线程上读。 */
-    fun buffering(): BufferingState = bufferingMeter.state()
+    /** 停下来缓冲时到了哪一步，见 [BufferingState]；没在缓冲时为 null。在主线程上读。 */
+    fun buffering(): BufferingState? = if (player.playbackState == Player.STATE_BUFFERING) bufferingMeter.state() else null
 
     /** 换上设置里播放中也能改的几项。在主线程上调用，没变的不动。 */
     fun adjust(adjustments: PlaybackAdjustments) {

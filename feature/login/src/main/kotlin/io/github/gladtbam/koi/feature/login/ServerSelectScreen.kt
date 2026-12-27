@@ -106,7 +106,8 @@ internal fun ServerSelectContent(
         if (address.text.isBlank()) addressFocus.tryRequestFocus() else onConnect(address.text.toString())
     }
 
-    LaunchedEffect(Unit) {
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    LaunchedEffect(KoiTheme.style) {
         withFrameNanos { }
         (if (editingHeaders) headersFocus else addressFocus).tryRequestFocus()
         editingHeaders = false

@@ -69,8 +69,39 @@ class SoundLossRulesTest {
         val rules = rules()
         rules.onHdmi(plugged = true)
         rules.onHdmi(plugged = false)
-        rules.reset()
+        rules.forget()
         advanceTimeBy(60_000)
         assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
+    fun `离开播放页期间断开的 HDMI 回来后不算`() = runTest {
+        val rules = rules()
+        rules.onHdmi(plugged = true)
+        rules.forget()
+        rules.onHdmi(plugged = false)
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
+    fun `还没出过声时换刷新率，不当成耳机断开`() = runTest {
+        output = SoundOutputKind.OTHER
+        val rules = rules()
+        rules.onHdmi(plugged = true)
+        rules.onBecomingNoisy()
+        rules.onHdmi(plugged = false)
+        rules.onBecomingNoisy()
+        advanceTimeBy(3_000)
+        rules.onHdmi(plugged = true)
+        advanceTimeBy(60_000)
+        assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
+    fun `没接 HDMI 也不知道从哪里出声时，按耳机断开算`() = runTest {
+        output = SoundOutputKind.OTHER
+        rules().onBecomingNoisy()
+        assertEquals(listOf(SoundLoss.HEADPHONES), lost)
     }
 }

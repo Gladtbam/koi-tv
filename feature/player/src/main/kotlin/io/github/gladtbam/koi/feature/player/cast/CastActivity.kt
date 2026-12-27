@@ -30,7 +30,7 @@ class CastActivity : ComponentActivity() {
     lateinit var playerFactory: KoiPlayerFactory
 
     private val viewModel: CastViewModel by viewModels()
-    private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel.pause() } }
+    private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel.onSoundLost(it) } }
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {

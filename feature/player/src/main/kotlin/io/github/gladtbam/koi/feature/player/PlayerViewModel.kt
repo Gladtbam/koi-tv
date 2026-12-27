@@ -564,6 +564,8 @@ class PlayerViewModel @AssistedInject constructor(
         isScreenBlank = { holdForDisplay },
     )
 
+    private val soundLossPause = SoundLossPause(viewModelScope, ::playingPhase, ::pause, { if (group.following) group.leave() }, notices)
+
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
 
@@ -651,12 +653,7 @@ class PlayerViewModel @AssistedInject constructor(
         exoPlayer?.pause()
     }
 
-    /** 耳机断开了，或者电视关了：停在这里，和按暂停一样。 */
-    fun onSoundLost(loss: SoundLoss) {
-        if (!wantsToPlay()) return
-        pause()
-        if (loss == SoundLoss.HEADPHONES) notices.show(PlayerNotice.HEADPHONES_DISCONNECTED, NoticeBoard.LONG_NOTICE_MS)
-    }
+    fun onSoundLost(loss: SoundLoss) = soundLossPause.onLost(loss)
 
     override fun openFrameStep(): Boolean {
         if (exoPlayer == null) return false
@@ -702,6 +699,9 @@ class PlayerViewModel @AssistedInject constructor(
         if (holdForDisplay && !group.following) return !startPaused
         return player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
     }
+
+    private fun playingPhase(): PlayingPhase =
+        playingPhase(exoPlayer, wantsToPlay() || group.waiting.value, failed = (_uiState.value as? PlayerUiState.Ready)?.error != null)
 
     private fun showPlayPause() {
         val wants = wantsToPlay()
@@ -1776,7 +1776,7 @@ class PlayerViewModel @AssistedInject constructor(
         carriedFonts: List<LoadedFont> = emptyList(),
         paused: Boolean = false,
     ) {
-        startPaused = paused
+        startPaused = soundLossPause.startsPaused() || paused
         if (!paused) pausedAtMillis = null
         trackMatch = TrackMatch(emptyMap(), emptyMap())
         initialTracksApplied = false

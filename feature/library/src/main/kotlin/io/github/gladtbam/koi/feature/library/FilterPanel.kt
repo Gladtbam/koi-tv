@@ -58,7 +58,8 @@ internal fun FilterPanel(
     modifier: Modifier = Modifier,
 ) {
     val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    LaunchedEffect(KoiTheme.style) {
         withFrameNanos { }
         firstFocus.tryRequestFocus()
     }

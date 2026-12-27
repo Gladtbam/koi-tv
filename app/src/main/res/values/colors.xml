@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 与 core:designsystem 的 KoiPalette 保持一致 -->
+    <!-- 与 core:designsystem 的 BluePalette、SkyPalette 的背景保持一致 -->
     <color name="koi_background">#FF101216</color>
+    <color name="koi_background_light">#FFE6EBF2</color>
     <color name="koi_body">#FFF5F3EE</color>
     <color name="koi_red">#FFE8452C</color>
 </resources>

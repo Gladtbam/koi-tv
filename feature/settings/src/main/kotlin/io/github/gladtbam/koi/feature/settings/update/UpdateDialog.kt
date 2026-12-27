@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateChannel
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
 import io.github.gladtbam.koi.core.data.update.UpdateError
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -100,7 +101,7 @@ internal fun UpdateDialog(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                WatchProgressBar(downloadedFraction(download), Modifier.padding(vertical = 4.dp))
+                WatchProgressBar(downloadedFraction(download), Modifier.padding(vertical = 4.dp), track = KoiTheme.colors.progressTrack)
             }
             UpdateDownload.Installing -> Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.bodyMedium)
             is UpdateDownload.Failed -> {

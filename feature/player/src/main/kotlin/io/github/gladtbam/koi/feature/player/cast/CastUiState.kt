@@ -20,6 +20,8 @@ data class CastUiState(
     override val selectedSubtitle: Int? = null,
     override val nightMode: Boolean = false,
     override val error: PlayerError? = null,
+    /** 耳机断开了，刚停下来。 */
+    val headphonesLost: Boolean = false,
     /** 退出播放页。 */
     val finished: Boolean = false,
 ) : PlaybackStatus

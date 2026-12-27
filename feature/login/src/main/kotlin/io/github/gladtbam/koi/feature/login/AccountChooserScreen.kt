@@ -85,7 +85,8 @@ internal fun AccountChooserContent(
     val initialFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val initialKey = (accounts.firstOrNull { it.lastUsed } ?: accounts.firstOrNull())?.key
-    LaunchedEffect(initialKey != null) {
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    LaunchedEffect(initialKey != null, KoiTheme.style) {
         if (initialKey == null) return@LaunchedEffect
         withFrameNanos { }
         if (!initialFocus.tryRequestFocus()) {

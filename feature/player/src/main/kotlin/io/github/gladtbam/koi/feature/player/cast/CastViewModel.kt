@@ -26,14 +26,19 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.feature.player.AudioOption
+import io.github.gladtbam.koi.feature.player.NoticeBoard
 import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerError
+import io.github.gladtbam.koi.feature.player.PlayingPhase
 import io.github.gladtbam.koi.feature.player.R
+import io.github.gladtbam.koi.feature.player.SoundLoss
+import io.github.gladtbam.koi.feature.player.SoundLossPause
 import io.github.gladtbam.koi.feature.player.SubtitleOption
 import io.github.gladtbam.koi.feature.player.SystemMediaCommands
 import io.github.gladtbam.koi.feature.player.SystemMediaSession
 import io.github.gladtbam.koi.feature.player.hasOnlyUnsupportedVideo
 import io.github.gladtbam.koi.feature.player.playbackErrorKind
+import io.github.gladtbam.koi.feature.player.playingPhase
 import io.github.gladtbam.koi.feature.player.toAdjustments
 import io.github.gladtbam.koi.feature.player.toTuning
 import io.github.gladtbam.koi.player.engine.KoiPlayback
@@ -95,6 +100,10 @@ class CastViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackSettings())
 
     private val screen = receiver.attach()
+
+    private val notices = NoticeBoard(viewModelScope) { notice -> _uiState.update { it.copy(headphonesLost = notice != null) } }
+
+    private val soundLossPause = SoundLossPause(viewModelScope, ::playingPhase, ::pause, leaveGroup = {}, notices)
 
     /** 已经照着做的那一份；手机停了投屏后为 null。 */
     private var applied: CastTarget? = null
@@ -242,7 +251,7 @@ class CastViewModel @Inject constructor(
             player.addListener(listener)
             val item = Media3Item.Builder().setUri(target.media.url).setMimeType(CastFormat.mimeType(hls)).build()
             player.setMediaItem(item, startPosition ?: C.TIME_UNSET)
-            player.playWhenReady = target.playing
+            player.playWhenReady = !soundLossPause.startsPaused() && target.playing
             player.prepare()
             _playback.value = playback
             val session = mediaSession ?: newMediaSession().also { mediaSession = it }
@@ -385,6 +394,17 @@ class CastViewModel @Inject constructor(
 
     override fun pause() {
         _playback.value?.player?.pause()
+    }
+
+    fun onSoundLost(loss: SoundLoss) = soundLossPause.onLost(loss)
+
+    private fun playingPhase(): PlayingPhase {
+        val player = _playback.value?.player
+        return playingPhase(
+            player,
+            wantsToPlay = player != null && player.playWhenReady && player.playbackState != Player.STATE_ENDED,
+            failed = _uiState.value.error != null,
+        )
     }
 
     override fun togglePlay() {

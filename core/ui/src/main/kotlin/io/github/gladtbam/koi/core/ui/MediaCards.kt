@@ -276,14 +276,14 @@ private fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifi
     }
 }
 
-/** 看到哪儿的细进度条，贴在卡片或图片底边。 */
+/** 看到哪儿的细进度条，贴在卡片或图片底边。不在图片上时，[track] 用 progressTrack。 */
 @Composable
-fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier) {
+fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier, track: Color = KoiTheme.colors.imageProgressTrack) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(4.dp)
-            .background(KoiTheme.colors.progressTrack),
+            .background(track),
     ) {
         Box(
             modifier = Modifier

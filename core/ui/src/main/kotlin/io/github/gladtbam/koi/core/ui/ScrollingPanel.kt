@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import kotlinx.coroutines.launch
 
 private val PanelShape = RoundedCornerShape(12.dp)
@@ -54,7 +55,8 @@ fun ScrollingPanel(
     val focusRequester = remember { FocusRequester() }
     // 连按时动画还没走完，下一次在上一次的目标上接着加，不从当前位置算
     var target by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { focusRequester.tryRequestFocus() }
+    // 到点切换主题时页面重新挂上去，焦点会丢
+    LaunchedEffect(KoiTheme.style) { focusRequester.tryRequestFocus() }
 
     Box(
         modifier = modifier

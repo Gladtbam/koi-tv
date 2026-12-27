@@ -136,7 +136,7 @@ object KoiThemeSetting {
 
     fun get(context: Context): KoiThemeSettings = state(context).value
 
-    /** 页面画出来之前的窗口背景也换成这套主题的，启动时不闪一下别的颜色。在 onCreate 里调用。 */
+    /** 页面画出来之前的窗口背景也换成这套主题的，不闪一下别的颜色。在 onCreate 里调用。 */
     fun applyWindowBackground(activity: Activity) {
         val systemDark = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         applyWindowBackground(activity, get(activity).style(LocalTime.now().hour, systemDark))
@@ -145,7 +145,8 @@ object KoiThemeSetting {
     /** 同上，给叠在视频上的页面和屏保用。 */
     fun applyPlayerWindowBackground(activity: Activity) = applyWindowBackground(activity, get(activity).playerStyle)
 
-    private fun applyWindowBackground(activity: Activity, style: KoiThemeStyle) {
+    /** 正在显示时换了主题也要换：两个页面淡入淡出时，窗口背景会透出来。 */
+    fun applyWindowBackground(activity: Activity, style: KoiThemeStyle) {
         activity.window.setBackgroundDrawable(style.palette.background.toArgb().toDrawable())
     }
 

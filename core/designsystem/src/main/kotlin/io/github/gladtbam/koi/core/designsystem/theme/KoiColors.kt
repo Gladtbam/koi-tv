@@ -29,6 +29,8 @@ data class KoiColors(
     /** 同一个面板在后面不压暗时（如文字字幕样式页）用的背景：后面的页面是亮的，面板要更不透明，透出来的程度才和压暗时差不多。 */
     val sidePanelUndimmed: Color,
     val progressTrack: Color,
+    /** 海报和缩略图上的进度条的底：浅色主题的强调色深，直接放在图上看不出来，要垫一条浅色的。 */
+    val imageProgressTrack: Color,
     val progressBuffered: Color,
     val progressPlayed: Color,
     /** 进度条上的片头、片尾片段刻度。 */
@@ -52,6 +54,7 @@ internal fun koiColors(palette: ThemePalette) = KoiColors(
     sidePanel = palette.panel.copy(alpha = if (palette.isLight) 0.96f else 0.85f),
     sidePanelUndimmed = palette.panel.copy(alpha = if (palette.isLight) 0.96f else 0.93f),
     progressTrack = if (palette.isLight) Color.Black.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.20f),
+    imageProgressTrack = if (palette.isLight) palette.surface.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f),
     progressBuffered = Color.White.copy(alpha = 0.40f),
     progressPlayed = palette.primary,
     segmentMarker = DarkText.warning,
