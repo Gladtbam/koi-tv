@@ -151,17 +151,25 @@ internal class Scrubber(private val player: Player, private val onSeek: (positio
     var target by mutableStateOf<Long?>(null)
         private set
 
+    /** 鼠标或手指还按着，松开才跳。 */
+    private var held by mutableStateOf(false)
+
+    /** 用按键移到的位置，停下来一会儿后要自己跳过去；没有时为 null。 */
+    val settling: Long? get() = target.takeIf { !held }
+
     private val duration: Long? get() = player.duration.takeIf { it != C.TIME_UNSET }
 
     /** 快进或快退一步。[repeatCount] 是按住时的第几次重复，按住越久每步越大；这次重复不走时返回 false。 */
     fun step(forward: Boolean, repeatCount: Int, stepMillis: Long): Boolean {
         val step = SeekSteps.stepMillis(repeatCount, stepMillis) ?: return false
+        held = false
         target = SeekSteps.target(target ?: player.currentPosition, step, forward, duration)
         return true
     }
 
-    /** 用鼠标或手指拖到了 [positionMillis]。 */
+    /** 用鼠标或手指拖到了 [positionMillis]，还没松开。 */
     fun moveTo(positionMillis: Long) {
+        held = true
         target = positionMillis
     }
 

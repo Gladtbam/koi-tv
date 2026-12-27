@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.testing.unused
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -155,11 +156,23 @@ class PlayerKeysTest {
         scrubber.moveTo(SeekSteps.positionAt(x = 500f, width = 1_000, durationMillis = 1_800_000))
         assertEquals(900_000L, scrubber.target)
         assertEquals(emptyList<String>(), actions.log)
+        // 按着不动时不自己跳
+        assertNull(scrubber.settling)
+        // 拖到最右边也留一点，不然一松手就算看完了
         scrubber.moveTo(SeekSteps.positionAt(x = 1_200f, width = 1_000, durationMillis = 1_800_000))
         scrubber.commit()
-        assertEquals(listOf("seek 1800000"), actions.log)
+        assertEquals(listOf("seek 1799000"), actions.log)
         assertEquals(0L, SeekSteps.positionAt(x = -5f, width = 1_000, durationMillis = 1_800_000))
         assertEquals(0L, SeekSteps.positionAt(x = 5f, width = 0, durationMillis = 1_800_000))
+    }
+
+    @Test
+    fun `按键移动进度停下来后要跳，拖动过也一样`() {
+        scrubber.moveTo(900_000)
+        scrubber.cancel()
+        scrubber.step(forward = true, repeatCount = 0, stepMillis = 10_000)
+        assertEquals(scrubber.target, scrubber.settling)
+        assertNotNull(scrubber.settling)
     }
 
     // ---- 逐帧、截图 ----

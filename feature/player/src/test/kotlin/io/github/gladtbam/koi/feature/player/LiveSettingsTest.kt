@@ -114,6 +114,31 @@ class LiveSettingsTest {
     }
 
     @Test
+    fun `对准一处后换了字幕，要重新对准`() = runTest {
+        val live = live()
+        live.alignSubtitles(60_000)
+        live.forgetAlignment()
+        assertEquals(SubtitleAlignment.None, stage.ready?.subtitleAlignment)
+        live.updateSubtitleDelay { 40_960 }
+        live.alignSubtitles(60_000 + 1_000_000)
+        assertEquals(SubtitleAlignment.First(1_060_000), stage.ready?.subtitleAlignment)
+        assertEquals(0, stage.ready?.subtitleTiming?.driftPpm)
+    }
+
+    @Test
+    fun `校正算出的延迟超过上限时，再调一下只变一点`() = runTest {
+        val live = live()
+        live.updateSubtitleDelay { -40_000 }
+        live.alignSubtitles(3_600_000)
+        live.updateSubtitleDelay { -55_400 }
+        live.alignSubtitles(3_960_000)
+        val start = stage.ready!!.subtitleTiming.delayMillis
+        assertTrue("$start", start > LiveSettings.MAX_SUBTITLE_DELAY_MS)
+        live.updateSubtitleDelay { it - 100 }
+        assertEquals(start - 100, stage.ready?.subtitleTiming?.delayMillis)
+    }
+
+    @Test
     fun `音量、声道、画面比例改了就按剧记下，没变时不记`() = runTest {
         val live = live()
         live.setVolumeBoost(6)

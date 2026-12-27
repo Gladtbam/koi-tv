@@ -60,12 +60,15 @@ internal class ConnectionPlanner(
         since = Sample(bufferedPosition, now)
     }
 
-    /** 有一块没读到。[refused]：服务器明确拒绝。返回这次播放是不是从此只用一个连接了。 */
+    /**
+     * 有一块没读到。[refused]：服务器明确拒绝。返回这次播放是不是从此只用一个连接了。
+     * 断网时几块一起出错，第一块已经改回了一个连接，后面的不再算一次。
+     */
     @Synchronized
     fun failed(refused: Boolean): Boolean {
+        if (wanted > 1) failures++
         wanted = 1
         since = null
-        failures++
         if (refused || failures >= MAX_FAILURES) stopped = true
         return stopped
     }

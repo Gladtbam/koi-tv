@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -92,13 +93,16 @@ internal class LiveSettings(
 
     /**
      * 在当前的字幕延迟上改：正数让字幕晚出现，负数让字幕早出现，最多前后各 [MAX_SUBTITLE_DELAY_MS]。
+     * 校正越播越偏时算出的开头的延迟可能更多，这时从那里往回调，不一下子跳回上限。
      * 按住方向键时按键来得比界面刷新快，所以由这里按最新的值算，不用界面上显示的。
      * 马上生效，停下来一会儿后记下，下次播放这个文件照样用。
      */
     fun updateSubtitleDelay(transform: (Long) -> Long) {
         val playing = stage.playing ?: return
-        val value = transform(playing.subtitleTiming.delayMillis).coerceIn(-MAX_SUBTITLE_DELAY_MS, MAX_SUBTITLE_DELAY_MS)
-        if (value != playing.subtitleTiming.delayMillis) setSubtitleTiming(playing, playing.subtitleTiming.copy(delayMillis = value))
+        val delay = playing.subtitleTiming.delayMillis
+        val limit = maxOf(MAX_SUBTITLE_DELAY_MS, abs(delay))
+        val value = transform(delay).coerceIn(-limit, limit)
+        if (value != delay) setSubtitleTiming(playing, playing.subtitleTiming.copy(delayMillis = value))
     }
 
     /**
@@ -126,6 +130,14 @@ internal class LiveSettings(
         }
         setSubtitleTiming(playing, changed)
         applicationScope.launch { memory.rememberSubtitleDrift(playing.session, playing.group, changed.driftPpm) }
+    }
+
+    /** 换了字幕：前一条字幕对准的那一处不能和后一条的一起算。 */
+    fun forgetAlignment() {
+        val playing = stage.playing ?: return
+        if (playing.alignedSubtitles == null) return
+        playing.alignedSubtitles = null
+        stage.update { it.copy(subtitleAlignment = SubtitleAlignment.None) }
     }
 
     private fun setSubtitleTiming(playing: PlayingItem, timing: SubtitleTiming) {

@@ -37,6 +37,7 @@ import androidx.tv.material3.Text
 import androidx.tv.material3.rememberDrawerState
 import io.github.gladtbam.koi.R
 import io.github.gladtbam.koi.core.designsystem.blocksPointer
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
@@ -99,12 +100,12 @@ fun KoiDrawerScaffold(
                     modifier = Modifier
                         .fillMaxHeight()
                         .background(if (value == DrawerValue.Open) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .then(if (value == DrawerValue.Open) Modifier.blocksPointer() else Modifier)
                         .padding(start = DrawerPaddingStart, end = 8.dp)
                         .padding(vertical = KoiDimens.SafeAreaVertical)
                         .onFocusChanged { if (it.hasFocus) onOpen() }
                         .focusRestorer(selectedItem)
                         .focusGroup()
-                        .then(if (value == DrawerValue.Open) Modifier.blocksPointer() else Modifier)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -172,7 +173,13 @@ fun KoiDrawerScaffold(
                     .fadeStartEdge(MaterialTheme.colorScheme.surface)
                     .focusRestorer()
                     .focusGroup(),
-            ) { content() }
+            ) {
+                content()
+                // 导航展开时点页面，只收起导航
+                if (drawerState.currentValue == DrawerValue.Open) {
+                    Box(modifier = Modifier.fillMaxSize().pointerTap { focusManager.moveFocus(FocusDirection.Right) })
+                }
+            }
         }
     }
 }

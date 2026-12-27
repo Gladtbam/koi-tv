@@ -59,6 +59,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -313,6 +314,7 @@ internal fun LibraryScreenContent(
                 }
             }
             if (filterOpen) {
+                Box(modifier = Modifier.fillMaxSize().pointerTap(::closeFilter))
                 FilterPanel(
                     kind = kind,
                     filter = uiState.filter,

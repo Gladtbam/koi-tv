@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.PointerFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** 跳转栏的宽度，放在网格右边的安全边距里，不挤掉一列卡片。 */
@@ -60,7 +61,7 @@ internal fun JumpBar(
                 .fillMaxHeight()
                 .focusProperties {
                     // 不管从网格的哪一行移进来，都落在当前字母上，上下各按几下就能跳到相邻的字母
-                    onEnter = { currentLetter?.let(requesters::get)?.tryRequestFocus() }
+                    onEnter = { if (!PointerFocus.isMoving) currentLetter?.let(requesters::get)?.tryRequestFocus() }
                 }
                 .focusGroup(),
             verticalArrangement = Arrangement.Center,

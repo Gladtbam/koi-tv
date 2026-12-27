@@ -37,6 +37,9 @@ class ParallelReaderTest {
     /** 这些位置上的连接一直没有数据，直到断开。 */
     private var hangsAt: (position: Long) -> Boolean = { false }
 
+    /** 这些位置上的连接服务器一直不回应，直到断开。 */
+    private var silentAt: (position: Long) -> Boolean = { false }
+
     private inner class Connection(private val start: Long, private val length: Long?) : VideoConnection {
         private var at = start.toInt()
         private val stop = start.toInt() + (length?.toInt() ?: Int.MAX_VALUE / 2)
@@ -44,6 +47,14 @@ class ParallelReaderTest {
 
         init {
             mostActive.accumulateAndGet(active.incrementAndGet(), ::maxOf)
+        }
+
+        override fun open() {
+            opened += start to length
+            if (silentAt(start)) {
+                cancelled.await()
+                throw IOException("断开了")
+            }
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -67,18 +78,13 @@ class ParallelReaderTest {
         }
     }
 
-    private fun open(position: Long, length: Long?): VideoConnection {
-        opened += position to length
-        return Connection(position, length)
-    }
-
     private fun reader(from: Long = 0) = ParallelReader(
-        first = open(from, null),
+        first = Connection(from, null).also { it.open() },
         position = from,
         end = file.size.toLong(),
         limits = limits,
         wanted = { wanted },
-        open = ::open,
+        connect = ::Connection,
         onChunkFailed = { failures += it },
         executor = executor,
     )
@@ -177,9 +183,14 @@ class ParallelReaderTest {
     }
 
     @Test
-    fun `等数据时被中断，马上停下`() {
+    fun `等数据时被中断，马上停下`() = stopsWhenInterrupted { hangsAt = { it >= 4_000L } }
+
+    @Test
+    fun `服务器还没回应时被中断，马上停下`() = stopsWhenInterrupted { silentAt = { it >= 4_000L } }
+
+    private fun stopsWhenInterrupted(setUp: () -> Unit) {
         wanted = 4
-        hangsAt = { it >= 4_000L }
+        setUp()
         val reader = reader()
         var error: Exception? = null
         val loading = thread {
@@ -203,9 +214,28 @@ class ParallelReaderTest {
 
     @Test
     fun `低档设备分的块小，连接少`() {
-        val low = ParallelLimits.of(DeviceTier.LOW)
+        val low = ParallelLimits.of(DeviceTier.LOW, memoryClass = 96)
         assertEquals(3, low.connections)
-        assertTrue(low.maxBytes <= 5 * 1024 * 1024)
-        assertEquals(4, ParallelLimits.of(DeviceTier.HIGH).connections)
+        assertTrue(low.maxBytes <= 5 * MIB)
+        val high = ParallelLimits.of(DeviceTier.HIGH, memoryClass = 256)
+        assertEquals(4, high.connections)
+        assertEquals(4 * MIB, high.chunkBytes)
+    }
+
+    @Test
+    fun `分块、播放缓冲和留着的字体加起来，不超过应用能用的内存`() {
+        for (tier in DeviceTier.entries) {
+            for (memoryClass in listOf(48, 64, 96, 128, 192, 256, 384, 512)) {
+                val limits = ParallelLimits.of(tier, memoryClass)
+                val used = limits.maxBytes + PlaybackFonts.maxKeptBytes(memoryClass) + tier.bufferMegabytes(memoryClass) * MIB
+                // 应用自己在小内存的设备上约 14 MB，别的设备上约 30 MB
+                val rest = memoryClass * MIB.toLong() - used
+                assertTrue("$tier $memoryClass: ${rest / MIB} MB", rest >= (if (memoryClass <= 64) 16 else 32) * MIB)
+            }
+        }
+    }
+
+    private companion object {
+        const val MIB = 1024 * 1024
     }
 }

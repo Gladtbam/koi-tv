@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.MainViewModel
 import io.github.gladtbam.koi.R
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkState
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
 import io.github.gladtbam.koi.core.ui.LocalTrustedCertificates
 import io.github.gladtbam.koi.core.ui.PromptDialog
@@ -88,7 +89,7 @@ private fun WakingDialog(onSkip: () -> Unit) {
 /** 选好账号、正在找能连的服务器地址时盖住整个页面。焦点还在下面的页面上，再按一次也没有关系。 */
 @Composable
 private fun ConnectingOverlay() {
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(modifier = Modifier.fillMaxSize().blocksPointer()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(text = stringResource(R.string.app_connecting), style = MaterialTheme.typography.titleLarge)
         }

@@ -285,11 +285,11 @@ class KoiPlayerFactory(
         // 别的设备给的地址不带用户给服务器填的请求头，哪怕正好指着那台服务器
         val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
         val videoSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly)
-        val parallel = if (parallelLoading) ParallelLoading(ParallelLimits.of(deviceTier)) else null
+        val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
+        val parallel = if (parallelLoading) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
         val dataSource = (parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
-        val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         val playbackFonts = PlaybackFonts(assHandler::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
         val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
             .also { it.start() }

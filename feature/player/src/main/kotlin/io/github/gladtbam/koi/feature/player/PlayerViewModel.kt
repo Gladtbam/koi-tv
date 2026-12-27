@@ -1258,7 +1258,7 @@ class PlayerViewModel @AssistedInject constructor(
         useSource(choice)
         val chapters = detail.chapters
         val runTime = detail.item.runTimeMillis
-        val trickplay = extras.loadThumbnails(session, playing.id, version)
+        extras.loadThumbnails(session, playing.id, version)
         val displayTarget = DisplaySwitching.targetFor(version, settings, currentQuality)
         val switchDisplay = display.prepare(displayTarget)
         (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds, queue)
@@ -1287,7 +1287,7 @@ class PlayerViewModel @AssistedInject constructor(
             pauseInfo = settings.pauseInfo,
             playingClock = settings.playingClock,
             subtitlesInBlackBar = settings.subtitlesInBlackBar,
-            trickplay = trickplay,
+            trickplay = extras.trickplay,
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,
             subtitleTiming = playing.subtitleTiming,
@@ -1598,9 +1598,9 @@ class PlayerViewModel @AssistedInject constructor(
             )
         }
         val after = stage.ready
-        val selectionChanged = before?.selectedAudio != after?.selectedAudio ||
-            before?.selectedSubtitle != after?.selectedSubtitle
-        if (started && selectionChanged) report(PlaybackService::reportProgress)
+        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle
+        if (subtitleChanged) live.forgetAlignment()
+        if (started && (subtitleChanged || before?.selectedAudio != after?.selectedAudio)) report(PlaybackService::reportProgress)
     }
 
     /** 想要的音轨不能播时交给播放器自己选，总比没有声音好。 */

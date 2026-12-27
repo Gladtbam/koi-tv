@@ -38,14 +38,16 @@ internal class ParallelDataSource(
         uri = source.uri
         headers = source.responseHeaders
         val whole = dataSpec.length == C.LENGTH_UNSET.toLong() && length != C.LENGTH_UNSET.toLong()
-        reader = if (whole && source.fromServer && source.acceptsRanges) {
+        val splits = whole && source.fromServer && source.acceptsRanges
+        parallel.splits = splits
+        reader = if (splits) {
             ParallelReader(
                 first = SourceConnection(source),
                 position = dataSpec.position,
                 end = dataSpec.position + length,
                 limits = parallel.limits,
                 wanted = { parallel.connections },
-                open = { position, size -> openAt(dataSpec, position, size) },
+                connect = { position, size -> connectionAt(dataSpec, position, size) },
                 onChunkFailed = parallel::onChunkFailed,
                 executor = THREADS,
             ).also {
@@ -59,18 +61,12 @@ internal class ParallelDataSource(
         return length
     }
 
-    private fun openAt(dataSpec: DataSpec, position: Long, length: Long?): VideoConnection {
-        // 分块时服务器必须只给要的那一段：给了整个文件的话，每一块都要从头下载
-        val source = newSource(partialOnly = length != null)
-        try {
+    // 分块时服务器必须只给要的那一段：给了整个文件的话，每一块都要从头下载
+    private fun connectionAt(dataSpec: DataSpec, position: Long, length: Long?): VideoConnection =
+        SourceConnection(newSource(partialOnly = length != null)) { source ->
             source.open(dataSpec.subrange(position - dataSpec.position, length ?: C.LENGTH_UNSET.toLong()))
             if (length != null && !source.fromServer) throw IOException("分块被转到了别的主机")
-        } catch (e: IOException) {
-            source.close()
-            throw e
         }
-        return SourceConnection(source)
-    }
 
     private fun newSource(partialOnly: Boolean): ServerHttpDataSource =
         sources.createDataSource(partialOnly).also { source -> listeners.forEach(source::addTransferListener) }
@@ -97,7 +93,13 @@ internal class ParallelDataSource(
         source?.close()
     }
 
-    private class SourceConnection(private val source: ServerHttpDataSource) : VideoConnection, DataReader by source {
+    /** 第一个连接已经打开了，不用 [onOpen]。 */
+    private class SourceConnection(
+        private val source: ServerHttpDataSource,
+        private val onOpen: (ServerHttpDataSource) -> Unit = {},
+    ) : VideoConnection, DataReader by source {
+        override fun open() = onOpen(source)
+
         override fun cancel() = source.cancel()
 
         override fun close() = source.close()
@@ -131,8 +133,12 @@ internal class ParallelLoading(
     @Volatile
     private var refused = false
 
+    /** 正在读的文件能不能分块；服务器不支持，或者转到了别的主机时不能。 */
+    @Volatile
+    var splits = false
+
     /** 现在该用几个。 */
-    val connections: Int get() = planner.wanted
+    val connections: Int get() = if (splits) planner.wanted else 1
 
     fun onChunkFailed(error: IOException) {
         val code = (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode

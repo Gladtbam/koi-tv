@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.BrowseFilter
@@ -72,6 +73,7 @@ internal fun FilterPanel(
             .fillMaxHeight()
             .width(FilterPanelWidth)
             .background(KoiTheme.colors.sidePanelUndimmed)
+            .blocksPointer()
             .onPreviewKeyEvent { event ->
                 // 焦点在一组控件里时，Compose 把返回键当作“焦点移出这一组”，外面的 BackHandler 收不到，在这里接住
                 if (event.key != Key.Back) return@onPreviewKeyEvent false

@@ -75,7 +75,8 @@ class ItemExtrasTest {
     @Test
     fun `缩略图晚到时，已经换了集就不显示`() = runTest {
         val extras = extras()
-        assertNull(extras.loadThumbnails(testSession, "e1", mediaVersion()))
+        extras.loadThumbnails(testSession, "e1", mediaVersion().copy(trickplay = null))
+        assertNull(extras.trickplay)
         stage.show(PlayerUiState.Ready(item = episode("e2")))
         trickplay.complete(listOf(thumbnails))
         runCurrent()
@@ -85,9 +86,20 @@ class ItemExtrasTest {
     @Test
     fun `版本里带着缩略图时直接用，换集后清掉上一集的`() = runTest {
         val extras = extras()
-        assertEquals(thumbnails, extras.loadThumbnails(testSession, "e1", mediaVersion().copy(trickplay = listOf(thumbnails))))
-        assertNull(extras.loadThumbnails(testSession, "e2", mediaVersion().copy(trickplay = emptyList())))
+        extras.loadThumbnails(testSession, "e1", mediaVersion().copy(trickplay = listOf(thumbnails)))
+        assertEquals(thumbnails, extras.trickplay)
+        extras.loadThumbnails(testSession, "e2", mediaVersion().copy(trickplay = emptyList()))
+        assertNull(extras.trickplay)
         assertNull(extras.thumbnail(0))
+    }
+
+    @Test
+    fun `界面还没显示时就问到了的缩略图，显示时能取到`() = runTest {
+        val extras = extras()
+        extras.loadThumbnails(testSession, "e1", mediaVersion().copy(trickplay = null))
+        trickplay.complete(listOf(thumbnails))
+        runCurrent()
+        assertEquals(thumbnails, extras.trickplay)
     }
 
     @Test

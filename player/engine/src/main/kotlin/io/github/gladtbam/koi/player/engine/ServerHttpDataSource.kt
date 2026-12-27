@@ -46,9 +46,14 @@ internal class ServerHttpDataSource(
 
     private var dataSpec: DataSpec? = null
 
-    // 别的线程用 [cancel] 断开它
-    @Volatile
     private var connection: HttpURLConnection? = null
+
+    /** 正在用的连接，还没连上的也算。别的线程用 [cancel] 断开它。 */
+    @Volatile
+    private var active: HttpURLConnection? = null
+
+    @Volatile
+    private var cancelled = false
 
     /** 打开后，内容是不是 [server] 自己给的；被转到网盘、CDN 时为 false。 */
     var fromServer = false
@@ -140,6 +145,8 @@ internal class ServerHttpDataSource(
     private fun connect(dataSpec: DataSpec): ServerConnection {
         val url = URL(dataSpec.uri.toString())
         return openServerConnection(url, credentials, serverHeaders, server ?: url) { connection ->
+            active = connection
+            if (cancelled) throw InterruptedIOException()
             // 每次连接前都看，重定向和 HLS 列表里的地址也一样
             if (refusesThisDevice && pointsToThisDevice(connection.url.host)) throw IOException("地址指向这台设备自己")
             connection.connectTimeout = connectTimeoutMs
@@ -223,9 +230,10 @@ internal class ServerHttpDataSource(
         }
     }
 
-    /** 断开连接，让正在读的线程马上停下。可以在别的线程上调用，之后仍要由读的线程 [close]。 */
+    /** 断开连接，让正在连接或读的线程马上停下，以后不能再打开。可以在别的线程上调用，之后仍要由读的线程 [close]。 */
     fun cancel() {
-        connection?.disconnect()
+        cancelled = true
+        active?.disconnect()
     }
 
     override fun close() {
@@ -242,6 +250,7 @@ internal class ServerHttpDataSource(
             input = null
             connection?.disconnect()
             connection = null
+            active = null
             dataSpec = null
             if (opened) {
                 opened = false

@@ -309,7 +309,7 @@
     <string name="player_buffering">Buffering %1$d%% · %2$s</string>
     <string name="player_group_waiting">Waiting for everyone in the group…</string>
     <string name="player_subtitle_add_from_phone">Add subtitles from phone</string>
-    <string name="player_subtitle_add_from_phone_detail">Upload a file from a browser on your phone or computer</string>
+    <string name="player_subtitle_add_from_phone_detail">Upload a file from your phone or computer</string>
     <string name="player_subtitle_add_hint">ASS, SRT, VTT and SUP. Files stay on this TV and only apply to this video</string>
     <string name="player_subtitle_added">Added</string>
     <string name="player_subtitle_added_notice">Switched to the added subtitles</string>

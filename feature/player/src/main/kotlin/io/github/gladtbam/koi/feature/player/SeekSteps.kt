@@ -40,11 +40,12 @@ internal object SeekSteps {
     /** 从 [fromMillis] 前进或后退一步后的位置，限制在片子范围内。[durationMillis] 不知道时传 null。 */
     fun target(fromMillis: Long, stepMillis: Long, forward: Boolean, durationMillis: Long?): Long {
         val raw = if (forward) fromMillis + stepMillis else fromMillis - stepMillis
-        val max = durationMillis?.takeIf { it > 0 }?.let { (it - END_MARGIN_MS).coerceAtLeast(0) } ?: Long.MAX_VALUE
-        return raw.coerceIn(0, max)
+        return raw.coerceIn(0, durationMillis?.takeIf { it > 0 }?.let(::lastPosition) ?: Long.MAX_VALUE)
     }
 
     /** 进度条宽 [width]，点在 [x] 处是哪个位置。 */
     fun positionAt(x: Float, width: Int, durationMillis: Long): Long =
-        if (width <= 0) 0 else (durationMillis * (x / width).coerceIn(0f, 1f).toDouble()).toLong()
+        if (width <= 0) 0 else (durationMillis * (x / width).coerceIn(0f, 1f).toDouble()).toLong().coerceAtMost(lastPosition(durationMillis))
+
+    private fun lastPosition(durationMillis: Long): Long = (durationMillis - END_MARGIN_MS).coerceAtLeast(0)
 }

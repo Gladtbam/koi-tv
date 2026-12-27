@@ -147,8 +147,13 @@ private fun Modifier.seekBarPointer(scrubber: Scrubber, durationMillis: Long?): 
                 change.consume()
                 scrubber.moveTo(SeekSteps.positionAt(change.position.x, size.width, durationMillis))
             }
-            moveTo(down)
-            if (drag(down.id, ::moveTo)) scrubber.commit() else scrubber.cancel()
+            try {
+                moveTo(down)
+                if (drag(down.id, ::moveTo)) scrubber.commit()
+            } finally {
+                // 被打断的，包括拖着时进度条没了；跳过去了的不受影响
+                scrubber.cancel()
+            }
         }
     }
 }

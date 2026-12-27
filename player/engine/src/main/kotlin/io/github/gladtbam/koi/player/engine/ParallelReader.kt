@@ -11,7 +11,11 @@ import kotlin.concurrent.withLock
 
 /** 读视频的一个连接。 */
 internal interface VideoConnection : DataReader, Closeable {
-    /** 断开，让正在等数据的线程马上停下。可以在别的线程上调用，[close] 仍由用它的线程调。 */
+    /** 连上，等服务器回应。 */
+    @Throws(IOException::class)
+    fun open()
+
+    /** 断开，让正在连接或等数据的线程马上停下。可以在别的线程上调用，[close] 仍由用它的线程调。 */
     fun cancel()
 }
 
@@ -25,16 +29,25 @@ internal data class ParallelLimits(val connections: Int, val chunkBytes: Int) {
     companion object {
         private const val MIB = 1024 * 1024
 
-        fun of(tier: DeviceTier): ParallelLimits = when (tier) {
-            DeviceTier.HIGH -> ParallelLimits(connections = 4, chunkBytes = 4 * MIB)
-            DeviceTier.MID -> ParallelLimits(connections = 4, chunkBytes = 2 * MIB)
-            DeviceTier.LOW -> ParallelLimits(connections = 3, chunkBytes = MIB)
+        /** 分块总共最多用 Java 内存上限的几分之一。 */
+        private const val MEMORY_SHARE = 9
+
+        /** [memoryClass] 是系统给每个应用的 Java 内存上限（MB）：配置高的电视也可能只给 96，块要跟着小。 */
+        fun of(tier: DeviceTier, memoryClass: Int): ParallelLimits {
+            val (connections, megabytes) = when (tier) {
+                DeviceTier.HIGH -> 4 to 4
+                DeviceTier.MID -> 4 to 2
+                DeviceTier.LOW -> 3 to 1
+            }
+            val limits = ParallelLimits(connections, megabytes * MIB)
+            val affordable = memoryClass / MEMORY_SHARE / limits.window(connections)
+            return limits.copy(chunkBytes = minOf(megabytes, affordable).coerceAtLeast(1) * MIB)
         }
     }
 }
 
 /**
- * 按顺序读一个文件，从 [position] 到 [end]。平时只用 [first] 这一个连接；[wanted] 说要几个时，它读到下一块的开头为止，
+ * 按顺序读一个文件，从 [position] 到 [end]。平时只用 [first] 这一个已经打开的连接；[wanted] 说要几个时，它读到下一块的开头为止，
  * 后面的分块由几个连接同时读，再按顺序交出去。[wanted] 回到 1 时，把已经在读的几块用完，再用一个连接接着读。
  *
  * 哪一块读不到都不算出错：通知 [onChunkFailed]，从那里起改回一个连接。改回以后还是读不到，才按平时的出错处理。
@@ -47,8 +60,8 @@ internal class ParallelReader(
     private val end: Long,
     private val limits: ParallelLimits,
     private val wanted: () -> Int,
-    /** 从某个位置打开一个连接，读多少字节；null 是一直读到文件末尾。 */
-    private val open: (position: Long, length: Long?) -> VideoConnection,
+    /** 准备一个连接，还不打开：从哪个位置起，读多少字节；null 是一直读到文件末尾。 */
+    private val connect: (position: Long, length: Long?) -> VideoConnection,
     private val onChunkFailed: (IOException) -> Unit,
     private val executor: Executor,
 ) : DataReader, Closeable {
@@ -105,7 +118,14 @@ internal class ParallelReader(
     private fun readAlone(buffer: ByteArray, offset: Int, length: Int): Int {
         spare.clear()
         singleEnd = end
-        single = open(position, null)
+        val connection = connect(position, null)
+        try {
+            connection.open()
+        } catch (e: IOException) {
+            connection.close()
+            throw e
+        }
+        single = connection
         return read(buffer, offset, length)
     }
 
@@ -192,9 +212,10 @@ internal class ParallelReader(
 
         override fun run() {
             try {
-                if (lock.withLock { cancelled }) return
-                open(start, size.toLong()).use { opened ->
+                connect(start, size.toLong()).use { opened ->
+                    // 打开之前就记下：服务器迟迟不回应时，也能马上断开
                     if (lock.withLock { connection = opened; cancelled }) return
+                    opened.open()
                     var count = 0
                     while (count < size) {
                         val read = opened.read(bytes, count, minOf(size - count, READ_BYTES))

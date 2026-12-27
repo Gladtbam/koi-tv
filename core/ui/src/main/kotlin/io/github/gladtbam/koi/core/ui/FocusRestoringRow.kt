@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.designsystem.PointerFocus
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,7 +82,7 @@ internal class RowFocusNode(var lastKey: MutableState<String?>) : Modifier.Node(
         // 没有上次，或者那一项不在了时什么也不做，由 Compose 按方向挑一项
         focusProperties.onEnter = {
             val key = lastKey.value
-            if (key != null) {
+            if (key != null && !PointerFocus.isMoving) {
                 traverseDescendants(RowFocusItemNode::class) { item ->
                     val found = (item as RowFocusItemNode).key == key
                     if (found) item.requestFocus()

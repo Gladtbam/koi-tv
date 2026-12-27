@@ -41,18 +41,41 @@ class ResumeOnOpen internal constructor(
     /** 刚打开 Koi，还没接着播过。 */
     private var opened = false
 
+    /** 已经在问服务器接着播什么了。 */
+    private var asking = false
+
     /** Koi 什么时候没有页面显示着的；启动后还没离开过时为 null。 */
     private var leftAt: Long? = null
 
     /** 新打开了 Koi 的主页面，不是恢复原来的。 */
     fun onOpened() {
         opened = true
+        asking = false
+    }
+
+    /**
+     * 主页面是系统恢复的：Koi 崩溃了，或者在后台时被系统结束了。[leftAt] 是它上次不再显示的时间
+     * （[SystemClock.elapsedRealtime]），没有记下时为 null。离开得不久就不算重新打开。
+     */
+    fun onRestored(leftAt: Long?) {
+        if (this.leftAt == null) this.leftAt = leftAt
     }
 
     /** Koi 有页面显示了：从桌面或别的应用过来。[main] 是主页面，不是播放页。 */
     fun onShown(main: Boolean) {
-        val left = leftAt
-        if (left == null || nowMillis() - left >= DefaultAccountGate.ASK_AGAIN_AFTER_MS) opened = main
+        val away = leftAt?.let { nowMillis() - it }
+        when {
+            !main -> if (away == null || away.isLong()) opened = false
+            away != null && away.isLong() -> onOpened()
+        }
+    }
+
+    /** 重启过电视时，记下的时间比现在还晚。 */
+    private fun Long.isLong(): Boolean = this !in 0 until DefaultAccountGate.ASK_AGAIN_AFTER_MS
+
+    /** 离开了首页，去播别的或者回了桌面。已经在问服务器的就不等了，不然回到首页时又会突然开始播。 */
+    fun onLeftPage() {
+        if (asking) opened = false
     }
 
     fun onHidden() {
@@ -61,24 +84,24 @@ class ResumeOnOpen internal constructor(
 
     /**
      * 刚打开 Koi 时要接着播的，已经进了账号 [account] 的首页时调用。没打开这个设置、没有可以接着看的、
-     * 服务器太久没回应时为 null。中途取消的（离开了首页、要重新选谁在看）不算播过。
+     * 服务器没回应时为 null。中途取消的（要重新选谁在看）不算播过，离开了页面的见 [onLeftPage]。
      */
     suspend fun next(account: String): PlaybackRequest? {
         if (!opened || !gate.isOpen(account)) return null
         val session = sessions.activeSession.first()?.takeIf { it.key == account } ?: return null
+        asking = true
         val item = if (settings.settings.first().resumeOnOpen) withTimeoutOrNull(TIMEOUT_MS) { latest(session) } else null
         opened = false
         return item?.let { PlaybackRequest(itemId = it.id, startPositionMillis = it.resumePositionMillis ?: 0) }
     }
 
     private suspend fun latest(session: Session): MediaItem? = coroutineScope {
-        val resume = async { library.resumeItems(session, LIMIT).orEmpty() }
-        val nextUp = async { rewatches.nextUp(session, LIMIT).orEmpty() }
+        val resume = async { (library.resumeItems(session, LIMIT) as? ServerResult.Success)?.value }
+        val nextUp = async { (rewatches.nextUp(session, LIMIT) as? ServerResult.Success)?.value }
         val history = async { (library.watchHistory(session, 0, HISTORY_LIMIT) as? ServerResult.Success)?.value?.items.orEmpty() }
-        mergeNextUp(resume.await(), nextUp.await(), history.await()).firstOrNull()
+        // 少读到一样就可能播错，不如不播
+        mergeNextUp(resume.await() ?: return@coroutineScope null, nextUp.await() ?: return@coroutineScope null, history.await()).firstOrNull()
     }
-
-    private fun ServerResult<List<MediaItem>>.orEmpty(): List<MediaItem> = (this as? ServerResult.Success)?.value.orEmpty()
 
     internal companion object {
         /** 等了这么久还没读到就不播了：用户多半已经在首页上挑了。 */

@@ -99,6 +99,14 @@ class ConnectionPlannerTest {
     }
 
     @Test
+    fun `断网时几块一起出错只算一次`() {
+        run(8, rate = 0.5)
+        repeat(3) { assertFalse(planner.failed(refused = false)) }
+        run(5, rate = 0.5)
+        assertTrue(planner.wanted > 1)
+    }
+
+    @Test
     fun `内存放不下分块时不加`() {
         planner = ConnectionPlanner(max = 4, hasMemory = { false })
         run(30, rate = 0.5)

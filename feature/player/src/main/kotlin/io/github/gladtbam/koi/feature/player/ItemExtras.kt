@@ -30,8 +30,11 @@ internal class ItemExtras(
     private var segmentsJob: Job? = null
     private var seasonJob: Job? = null
 
-    /** 开始播放前调用：详情里带着时直接返回；没带时另外问服务器，问到了再显示。 */
-    fun loadThumbnails(session: Session, itemId: String, version: MediaVersion): TrickplayInfo? {
+    /** 这一集现在有的缩略图。开始播放前要等别的，其间可能就问到了，所以显示界面时才取。 */
+    val trickplay: TrickplayInfo? get() = thumbnails?.info
+
+    /** 开始播放前调用：详情里带着时马上就有 [trickplay]；没带时另外问服务器，问到了再显示。 */
+    fun loadThumbnails(session: Session, itemId: String, version: MediaVersion) {
         fun use(options: List<TrickplayInfo>) {
             thumbnails = TrickplayGrid.choose(options)?.let { info ->
                 TrickplayThumbnails(info, scope) { index ->
@@ -44,10 +47,9 @@ internal class ItemExtras(
         if (version.trickplay == null) {
             thumbnailsJob = scope.launch {
                 use((playbackService.trickplay(session, itemId) as? ServerResult.Success)?.value.orEmpty())
-                stage.update { if (it.item.id == itemId) it.copy(trickplay = thumbnails?.info) else it }
+                stage.update { if (it.item.id == itemId) it.copy(trickplay = trickplay) else it }
             }
         }
-        return thumbnails?.info
     }
 
     suspend fun thumbnail(index: Int): ImageBitmap? = thumbnails?.thumbnail(index)

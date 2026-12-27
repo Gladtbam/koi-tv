@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi
 
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -56,7 +58,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) resumeOnOpen.onOpened()
+        // Koi 已经开着，又从桌面打开：打开的方式和上次不同时（开机自动打开的、更新后在系统界面上打开的），
+        // 系统不回到原来的页面，而是在上面再开一个
+        if (savedInstanceState == null && !isTaskRoot && intent.action == Intent.ACTION_MAIN) {
+            finish()
+            return
+        }
+        if (savedInstanceState == null) {
+            resumeOnOpen.onOpened()
+        } else {
+            resumeOnOpen.onRestored(savedInstanceState.getLong(LEFT_AT).takeIf { it > 0 })
+        }
         hideSystemBars()
         KoiThemeSetting.applyWindowBackground(this)
         val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
@@ -70,6 +82,12 @@ class MainActivity : ComponentActivity() {
                 RecreateOnScaleChange()
             }
         }
+    }
+
+    /** Koi 被系统结束后，靠它知道离开了多久。 */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong(LEFT_AT, SystemClock.elapsedRealtime())
     }
 
     /** 页面以外的颜色也跟着主题换：窗口背景，还有下次启动时系统先显示的那一屏（更早的 Android 上只能是深色的）。 */
@@ -96,5 +114,9 @@ class MainActivity : ComponentActivity() {
             snapshotFlow { windowInfo.isWindowFocused }.first { it }
             recreate()
         }
+    }
+
+    private companion object {
+        const val LEFT_AT = "left_at"
     }
 }

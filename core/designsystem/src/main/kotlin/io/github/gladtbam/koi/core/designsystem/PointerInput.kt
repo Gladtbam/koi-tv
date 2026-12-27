@@ -122,11 +122,24 @@ private suspend fun AwaitPointerEventScope.handleTap(find: (Offset) -> Semantics
     click()
 }
 
+/** 正在把焦点放到鼠标或手指点的地方：列表“焦点进来时回到上次那一项”的规则这时不管。只在主线程上用。 */
+object PointerFocus {
+    var isMoving = false
+        internal set
+}
+
 private val SemanticsNode.isDisabled: Boolean get() = SemanticsProperties.Disabled in config
 
 /** 焦点先到点的地方，之后用遥控器就从这里开始。 */
 private fun SemanticsNode.requestFocus() {
-    generateSequence(this) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.RequestFocus)?.action }?.invoke()
+    val request = generateSequence(this) { it.parent }.firstNotNullOfOrNull { it.config.getOrNull(SemanticsActions.RequestFocus)?.action } ?: return
+    PointerFocus.isMoving = true
+    try {
+        // 焦点从外面进来时，Compose 的 focusRestorer 会把它改到上次那一项；已经在里面了就不会，所以再请求一次
+        repeat(2) { request() }
+    } finally {
+        PointerFocus.isMoving = false
+    }
 }
 
 /** [at] 处最上面、最里面的能点的控件。后画的盖在先画的上面，所以倒着找。 */

@@ -65,8 +65,8 @@ private const val NO_AUDIO_NOTICE_MS = 8_000L
 /** 过一会儿没按键就收起控制栏；拖动停下来后跳过去；按过一次返回键后过一会儿不算了。[interactions] 每次按键都变。 */
 @Composable
 internal fun HideControls(status: PlaybackStatus, overlays: PlayerOverlays, scrubber: Scrubber, interactions: Int) {
-    LaunchedEffect(scrubber.target) {
-        if (scrubber.target != null) {
+    LaunchedEffect(scrubber.settling) {
+        if (scrubber.settling != null) {
             delay(SCRUB_COMMIT_DELAY_MS)
             scrubber.commit()
         }
