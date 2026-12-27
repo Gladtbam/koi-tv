@@ -22,6 +22,12 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
+触摸、鼠标和焦点的界面测试（`src/androidTest`）要在模拟器或电视上跑，CI 只编译不运行。改了这些地方，连上一台后跑：
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
 正式版开启了代码混淆和资源压缩，相关问题只在正式版构建时出现。CI 也会构建正式版，提交前可以先在本地跑一遍：
 
 ```bash
@@ -41,6 +47,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 | `core:telemetry` | 标准版的错误报告：用 Sentry 的 SDK 发往开发者自己部署的 GlitchTip，用户同意后才收集崩溃、卡死（包括原生库）和播放问题；没同意时只在电视上记下 Java 崩溃，下次打开时问发不发；发出前去掉网址、主机名、IP、令牌和媒体路径。无遥测版的 app 不依赖这个模块 |
 | `core:testing` | 几个模块的单元测试共用的替身（账号、播放设置、播放记忆、首页布局、证书）和工具，只能用 `testImplementation` 引用。写替身时用 `by unused()`，只实现用到的方法，其余的调到就报错 |
 | `core:ui` | 各页面共用的界面：媒体卡片和卡片行（横向的一行用 `FocusRestoringRow` 记住焦点，不用 `focusRestorer`：滚出屏幕再回来时它会认错卡片；整页的列表从左侧导航回来时用 `returnFocusOnEnter`；焦点所在的控件会消失时用 `refocusWhenGone`）、背景图、代替片名的标志图（`TitleLogo`，太暗看不清的改用文字）、焦点记忆、右侧的选项面板和信息面板、码率和文件大小等数值的写法、提示和输入 PIN 的对话框、确认服务器证书的对话框、音轨和字幕的列表项与文字、按下去做一件事的行和开关行（`ActionListItem`、`SwitchListItem`）、数字盘（`NumberPad`）、局域网地址和二维码（`LanAddress`，二维码由 `QrCode` 生成）、给读屏念的内容（`Speech.kt`） |
+| `core:uitest` | 界面测试共用的工具：`KoiScreen` 把内容放进 Koi 的主题，按键、手指和鼠标都从系统那里送，和真的遥控器走同一条路，弹窗也收得到。给模块加上 `koi.android.uitest` 插件就能写 `src/androidTest`，不要在别处引用 |
 | `feature:detail` | 详情页：电影和单集的播放、版本、音轨、字幕选择；剧集的季和集；文件信息面板；类型、制作公司和标签点进去是只列这一类的媒体库页（`TitleFacet`） |
 | `feature:home` | 首页：继续观看、接下来、收藏、最近添加，以及自己加的类型、合集等行 |
 | `feature:library` | 媒体库页：分页浏览媒体库、合集和文件夹，按名称、添加时间、年份、评分或最近播放排序；按观看状态、收藏、类型、年份、标签、制作公司和分辨率筛选；按名称排序时右边有字母跳转栏，中文名按拼音首字母归类；剧集库有播出日历；观看历史（侧栏里打开，和播出日历共用按日期分组的列表）；同类作品、合集和文件夹可以加到首页 |
@@ -68,6 +75,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 - **加一项要连局域网的功能**：连接之前先问 `LocalNetworkAccess`，给手机用的网页走 `LanPageController`。Android 17 起没有用户允许时，连接要等到超时才失败。这一条没有测试提醒。
 - **加一个窗口**：对话框用 `KoiDialog`，Activity 的内容包在 `PointerRoot` 里（`PointerRootTest` 检查），不然鼠标和触摸点了没有反应；Activity 还要用 `ProvideInterfaceEffects` 把动画和背景图两个开关传下去。
 - **加动画或背景图**：自己写的动画用 `unlessDisabled()`，跟着焦点换的背景图用 `FollowingBackdrop`，用户关掉后才会停。这一条没有测试提醒。
+- **改焦点和点击的规则**（`FocusMemory`、`PointerRoot`、盖在页面上的面板）：在模拟器上跑一遍界面测试。测试名里不能有空格，Android 8.0 的安装包格式不支持。列表不要拖过头，回弹时测试库会一直等下去。
 - **播放页的大文件**：`PlayerViewModel`、`PlayerScreen` 和 `PlayerControls` 的行数有上限（`FileSizeTest`），只往下调。新功能单独成类并写测试。
 
 ## 计划和问题

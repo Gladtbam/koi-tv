@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.koi.android.library)
     alias(libs.plugins.koi.android.compose)
+    alias(libs.plugins.koi.android.uitest)
     alias(libs.plugins.koi.hilt)
 }
 
@@ -33,4 +34,5 @@ dependencies {
     testImplementation(projects.core.testing)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(projects.core.testing)
 }

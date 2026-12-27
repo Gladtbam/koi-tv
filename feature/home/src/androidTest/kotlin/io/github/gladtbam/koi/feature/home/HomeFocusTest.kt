@@ -1,0 +1,92 @@
+package io.github.gladtbam.koi.feature.home
+
+import android.view.KeyEvent.KEYCODE_DPAD_CENTER
+import android.view.KeyEvent.KEYCODE_DPAD_DOWN
+import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+import android.view.KeyEvent.KEYCODE_DPAD_UP
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.gladtbam.koi.core.model.MediaItem
+import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
+import io.github.gladtbam.koi.core.uitest.KoiScreen
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+/** 首页的焦点：移动、点击，还有焦点所在的卡片没了以后。 */
+class HomeFocusTest {
+
+    @get:Rule
+    val screen = KoiScreen()
+
+    private fun films(row: String) = List(5) { MediaItem(id = "$row$it", type = MediaType.MOVIE, name = "$row$it") }
+
+    private var rows by mutableStateOf<List<HomeRow>>(
+        listOf(
+            HomeRow.Items("next", RowTitle.NextUp, CardStyle.THUMB, films("甲")),
+            HomeRow.Items("favorites", RowTitle.Favorites, CardStyle.POSTER, films("乙")),
+        ),
+    )
+    private var elsewhere by mutableStateOf(emptyList<ElsewhereItem>())
+    private val opened = mutableListOf<String>()
+    private val taken = mutableListOf<String>()
+
+    private fun show() = screen.show {
+        HomeScreenContent(
+            uiState = HomeUiState(userName = "小明", serverName = "家里", content = HomeContent.Rows(rows)),
+            onItemClick = { opened += it.id },
+            onItemMenu = { item, _, inNextUp -> opened += "菜单${item.id}$inNextUp" },
+            onOpenRow = {},
+            onRetry = {},
+            onLogout = {},
+            elsewhere = elsewhere,
+            onTakeOver = { taken += it.sessionId },
+        )
+    }
+
+    private fun change(block: () -> Unit) {
+        screen.compose.runOnUiThread(block)
+        screen.compose.waitForIdle()
+    }
+
+    @Test
+    fun 一开始在第一张_回到一行时在原来那张() {
+        show()
+        screen.assertFocused("甲0")
+        screen.press(KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_RIGHT, KEYCODE_DPAD_DOWN, KEYCODE_DPAD_UP)
+        screen.assertFocused("甲2")
+    }
+
+    @Test
+    fun 点一下打开_按住出菜单() {
+        show()
+        screen.tap("乙1")
+        screen.longPress("甲1")
+        assertEquals(listOf("乙1", "菜单甲1true"), opened)
+    }
+
+    @Test
+    fun 有焦点的卡片没了_焦点到补上来的那张() {
+        show()
+        screen.press(KEYCODE_DPAD_RIGHT)
+        change { rows = listOf(HomeRow.Items("next", RowTitle.NextUp, CardStyle.THUMB, films("甲").drop(2)), rows[1]) }
+        screen.press(KEYCODE_DPAD_CENTER)
+        assertEquals(1, opened.size)
+        assertEquals(true, opened.single() in setOf("甲2", "甲3"))
+    }
+
+    @Test
+    fun 右上角的卡片能到_没了以后焦点回到第一行() {
+        elsewhere = listOf(ElsewhereItem(PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true), MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的")))
+        show()
+        screen.assertFocused("甲0")
+        screen.press(KEYCODE_DPAD_UP)
+        screen.assertFocused("正在看的")
+        screen.press(KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("s1"), taken)
+        change { elsewhere = emptyList() }
+        screen.assertFocused("甲0")
+    }
+}

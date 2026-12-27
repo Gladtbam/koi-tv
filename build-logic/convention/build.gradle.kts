@@ -22,6 +22,10 @@ gradlePlugin {
             id = libs.plugins.koi.android.compose.get().pluginId
             implementationClass = "KoiAndroidComposePlugin"
         }
+        register("androidUiTest") {
+            id = libs.plugins.koi.android.uitest.get().pluginId
+            implementationClass = "KoiAndroidUiTestPlugin"
+        }
         register("jvmLibrary") {
             id = libs.plugins.koi.jvm.library.get().pluginId
             implementationClass = "KoiJvmLibraryPlugin"

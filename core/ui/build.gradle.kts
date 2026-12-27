@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.koi.android.library)
     alias(libs.plugins.koi.android.compose)
+    alias(libs.plugins.koi.android.uitest)
 }
 
 android {

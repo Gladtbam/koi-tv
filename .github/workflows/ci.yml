@@ -76,8 +76,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # 界面测试要在模拟器上跑，这里只编译，免得改了界面以后测试编译不过却没人发现
       - name: 构建、单元测试与 Lint
-        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug compileDebugAndroidTestKotlin --console=plain
       - name: 留存标准版
         run: |
           mkdir -p dist/standard
