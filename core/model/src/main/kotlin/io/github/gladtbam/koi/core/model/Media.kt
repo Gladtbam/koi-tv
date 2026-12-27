@@ -64,6 +64,8 @@ data class MediaItem(
     /** 单集或季的季号；特别篇是 0。 */
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
+    /** 一个文件里有连着的几集时，最后一集的集号；只有一集时为 null。 */
+    val lastEpisodeNumber: Int? = null,
     val productionYear: Int? = null,
     val runTimeMillis: Long? = null,
     /** 简介。列表请求一般不带，只有单集列表会带上。 */
@@ -87,7 +89,10 @@ data class MediaItem(
     val logo: ItemImage? = null,
     /** 正在播的是分段影片时，这是第几段；浏览时没有。 */
     val part: PartNumber? = null,
-)
+) {
+    /** 这个文件里有哪几集，一般只有一集；没有集号时为 null。 */
+    val episodeNumbers: IntRange? get() = episodeNumber?.let { it..(lastEpisodeNumber ?: it) }
+}
 
 /** 用户可以访问的一个媒体库。 */
 data class MediaLibrary(

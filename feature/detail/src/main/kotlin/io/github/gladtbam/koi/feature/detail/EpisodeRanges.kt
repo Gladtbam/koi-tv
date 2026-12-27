@@ -21,6 +21,12 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
         playable.forEachIndexed { position, (index, _) -> numbers[index] = if (seasonNumbers != null) seasonNumbers[position] else position + 1 }
     }.toList()
 
+    /** 一个文件里有几集的，它在列表里的位置和最后一集的集号。 */
+    private val lastNumbers: Map<Int, Int> = buildMap {
+        if (seasonNumbers == null) return@buildMap
+        numbers.forEachIndexed { index, number -> if (number != null) entries[index].item.lastEpisodeNumber?.let { put(index, it) } }
+    }
+
     /** 缺失的集的集号和它在列表里的位置。按排第几来算时没有集号可用，跳不到它们。 */
     private val missingNumbers: Map<Int, Int> = buildMap {
         if (seasonNumbers == null) return@buildMap
@@ -34,13 +40,15 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
     val ranges: List<EpisodeRange> = split()
 
     /** 最大的集号有几位，输入时最多输这么多位。 */
-    val maxDigits: Int = ((numbers.filterNotNull() + missingNumbers.keys).maxOrNull() ?: 0).toString().length
+    val maxDigits: Int = ((numbers.filterNotNull() + lastNumbers.values + missingNumbers.keys).maxOrNull() ?: 0).toString().length
 
     val first: Int get() = ranges.first().first
     val last: Int get() = ranges.last().last
 
-    /** 集号是 [number] 的那一集在列表里的位置，没有时是 null。 */
-    fun indexOf(number: Int): Int? = numbers.indexOf(number).takeIf { it >= 0 } ?: missingNumbers[number]
+    /** 集号是 [number] 的那一集在列表里的位置，和别的集在同一个文件里的也算；没有时是 null。 */
+    fun indexOf(number: Int): Int? = numbers.indexOf(number).takeIf { it >= 0 }
+        ?: lastNumbers.entries.firstOrNull { (index, last) -> number in checkNotNull(numbers[index])..last }?.key
+        ?: missingNumbers[number]
 
     /** 列表里第 [index] 集在哪一段。特别篇算在它前面那一段里。 */
     fun rangeAt(index: Int): EpisodeRange? = ranges.lastOrNull { it.firstIndex <= index } ?: ranges.firstOrNull()
@@ -59,7 +67,7 @@ internal class EpisodeRanges(entries: List<EpisodeEntry>) {
             .groupBy { (_, number) -> Math.floorDiv(checkNotNull(number) - 1, size) }
             .values
             .map { group ->
-                EpisodeRange(first = checkNotNull(group.first().value), last = checkNotNull(group.last().value), firstIndex = group.first().index)
+                EpisodeRange(first = checkNotNull(group.first().value), last = group.last().let { lastNumbers[it.index] ?: checkNotNull(it.value) }, firstIndex = group.first().index)
             }
             .takeIf { it.size > 1 }
             .orEmpty()

@@ -35,6 +35,7 @@ fun mediaItem(
     seriesName: String?,
     seasonId: String?,
     indexNumber: Int?,
+    indexNumberEnd: Int?,
     parentIndexNumber: Int?,
     productionYear: Int?,
     runTimeTicks: Long?,
@@ -63,6 +64,8 @@ fun mediaItem(
             else -> null
         },
         episodeNumber = indexNumber.takeIf { isEpisode },
+        // 只有一集时服务器有的不给，有的给一样的
+        lastEpisodeNumber = indexNumberEnd?.takeIf { isEpisode && indexNumber != null && it > indexNumber },
         productionYear = productionYear,
         runTimeMillis = runTimeTicks?.div(TICKS_PER_MILLISECOND),
         overview = overview?.takeIf { it.isNotBlank() },

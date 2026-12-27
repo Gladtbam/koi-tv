@@ -20,6 +20,7 @@ class SystemMediaInfoTest {
         assertEquals("SP3 · 海岸边的少年", SystemMediaInfo.subtitle(episode.copy(seasonNumber = 0)))
         assertEquals("E3 · 海岸边的少年", SystemMediaInfo.subtitle(episode.copy(seasonNumber = null)))
         assertEquals("海岸边的少年", SystemMediaInfo.subtitle(episode.copy(episodeNumber = null)))
+        assertEquals("S1E3–4 · 海岸边的少年", SystemMediaInfo.subtitle(episode.copy(lastEpisodeNumber = 4)))
     }
 
     @Test

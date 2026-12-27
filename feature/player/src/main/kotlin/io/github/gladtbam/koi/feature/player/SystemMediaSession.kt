@@ -161,7 +161,8 @@ internal object SystemMediaInfo {
     fun subtitle(item: MediaItem): String? {
         if (item.type != MediaType.EPISODE || item.seriesName == null) return null
         val season = item.seasonNumber
-        val number = item.episodeNumber?.let { episode ->
+        val number = item.episodeNumbers?.let { numbers ->
+            val episode = listOf(numbers.first, numbers.last).distinct().joinToString("–")
             when (season) {
                 null -> "E$episode"
                 0 -> "SP$episode"

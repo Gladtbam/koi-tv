@@ -35,6 +35,12 @@ class SeasonEpisodesTest {
     }
 
     @Test
+    fun `两集合成一个文件时，后一集不算缺失`() {
+        val entries = episodeEntries(listOf(episode(1).copy(lastEpisodeNumber = 2), episode(4)), listOf(missing(2), missing(3)))
+        assertEquals(listOf("e1-1", "m1-3", "e1-4"), ids(entries))
+    }
+
+    @Test
     fun `夹在正片里的特别篇不影响位置`() {
         val entries = episodeEntries(listOf(episode(1), episode(9, season = 0), episode(3)), listOf(missing(2)))
         assertEquals(listOf("e1-1", "e0-9", "m1-2", "e1-3"), ids(entries))

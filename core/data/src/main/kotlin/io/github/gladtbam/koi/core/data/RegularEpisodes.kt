@@ -39,8 +39,8 @@ private fun MediaItem.isAfter(season: Int, episode: Int?, orItself: Boolean): Bo
     val ownSeason = seasonNumber ?: return true
     if (ownSeason != season) return ownSeason > season
     // 没有集号的不知道在前在后，跳过这一季
-    val own = episodeNumber ?: return false
-    return episode != null && (own > episode || orItself && own == episode)
+    val own = episodeNumbers ?: return false
+    return episode != null && (own.first > episode || orItself && episode in own)
 }
 
 /** 按季号一季一季找，[pick] 从一季的正片里挑，挑到为止。 */

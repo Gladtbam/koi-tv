@@ -140,6 +140,19 @@ class RewatchesTest {
     }
 
     @Test
+    fun `看完两集合成的一个文件，拆成单集后接着是第三集`() = runTest {
+        rewatches.start("a")
+        rewatches.played(testSession, episode(1, 1).copy(id = "both", lastEpisodeNumber = 2), finished = true)
+        library.series["a"] = listOf(episode(1, 1), episode(1, 2), episode(1, 3))
+        assertEquals("a-1-3", next())
+
+        // 反过来，拆开的两集合成了一个文件
+        rewatches.played(testSession, episode(1, 2), finished = false)
+        library.series["a"] = listOf(episode(1, 1).copy(id = "both", lastEpisodeNumber = 2), episode(1, 3))
+        assertEquals("both", next())
+    }
+
+    @Test
     fun `记着的那一集换了文件时按集号找，删掉了就用后面的`() = runTest {
         rewatches.start("a")
         rewatches.played(testSession, episode(1, 2), finished = false)

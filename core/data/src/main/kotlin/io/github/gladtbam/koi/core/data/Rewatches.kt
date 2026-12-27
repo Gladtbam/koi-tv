@@ -175,7 +175,8 @@ class Rewatches internal constructor(
         seriesId = seriesId,
         episodeId = part?.filmId ?: id,
         seasonNumber = seasonNumber,
-        episodeNumber = episodeNumber,
+        // 看完了一个有几集的文件，接下来是最后一集的后面
+        episodeNumber = if (finished) episodeNumbers?.last else episodeNumber,
         finished = finished,
         watchedAtMillis = watchedAtMillis,
     )

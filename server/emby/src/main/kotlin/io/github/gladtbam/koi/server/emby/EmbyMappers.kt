@@ -79,6 +79,7 @@ internal fun BaseItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     seriesName = seriesName,
     seasonId = seasonId,
     indexNumber = indexNumber,
+    indexNumberEnd = indexNumberEnd,
     parentIndexNumber = parentIndexNumber,
     productionYear = productionYear,
     runTimeTicks = runTimeTicks,

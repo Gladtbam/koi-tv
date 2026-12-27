@@ -95,4 +95,16 @@ class EpisodeRangesTest {
         assertEquals(listOf("1-30@0", "31-36@30"), labels(ranges))
         assertNull(ranges.indexOf(50))
     }
+
+    @Test
+    fun `两集合成一个文件时，后一集也跳得到，段也算到它`() {
+        val entries = episodes((1..30) + (32..60)).map { entry ->
+            if (entry.item.episodeNumber == 30) entry.copy(item = entry.item.copy(lastEpisodeNumber = 31)) else entry
+        }
+        val ranges = EpisodeRanges(entries)
+        assertEquals(29, ranges.indexOf(30))
+        assertEquals(29, ranges.indexOf(31))
+        assertEquals(30, ranges.indexOf(32))
+        assertEquals(listOf("1-31@0", "32-60@30"), labels(ranges))
+    }
 }

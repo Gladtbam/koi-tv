@@ -73,7 +73,8 @@ internal data class EpisodeEntry(val item: MediaItem, val missing: MissingEpisod
 internal fun episodeEntries(episodes: List<MediaItem>, missing: List<MissingEpisode>): List<EpisodeEntry> {
     if (missing.isEmpty()) return episodes.map { EpisodeEntry(it) }
     val ids = episodes.mapTo(mutableSetOf()) { it.id }
-    val numbers = episodes.mapNotNullTo(mutableSetOf()) { episode -> episode.episodeNumber?.let { episode.seasonNumber to it } }
+    // 一个文件里有两集时，后一集不算缺失
+    val numbers = episodes.flatMapTo(mutableSetOf()) { episode -> episode.episodeNumbers?.map { episode.seasonNumber to it }.orEmpty() }
     val waiting = ArrayDeque(
         missing
             .filter { it.item.id !in ids && (it.item.seasonNumber to it.item.episodeNumber) !in numbers }

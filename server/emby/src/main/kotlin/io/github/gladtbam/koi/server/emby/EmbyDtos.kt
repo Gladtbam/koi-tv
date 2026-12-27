@@ -140,6 +140,7 @@ internal data class BaseItemDto(
     val seasonId: String? = null,
     val seasonName: String? = null,
     val indexNumber: Int? = null,
+    val indexNumberEnd: Int? = null,
     val parentIndexNumber: Int? = null,
     val productionYear: Int? = null,
     val runTimeTicks: Long? = null,

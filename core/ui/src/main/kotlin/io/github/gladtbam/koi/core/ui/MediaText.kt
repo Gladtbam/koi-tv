@@ -11,17 +11,15 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import java.util.Locale
 
-/** 单集编号，比如“第 1 季第 3 集”；特别篇（第 0 季）是“特别篇 3”；没有集号时为 null。 */
+/** 单集编号，比如“第 1 季第 3 集”；特别篇（第 0 季）是“特别篇 3”；一个文件里有两集时是“第 1 季第 3–4 集”；没有集号时为 null。 */
 @Composable
 @ReadOnlyComposable
 fun episodeCode(item: MediaItem): String? {
     val season = item.seasonNumber
-    val episode = item.episodeNumber ?: return null
-    return when (season) {
-        null -> stringResource(R.string.ui_episode_number, episode)
-        0 -> stringResource(R.string.ui_special_number, episode)
-        else -> stringResource(R.string.ui_episode_code, season, episode)
-    }
+    val numbers = item.episodeNumbers ?: return null
+    if (season == null || season == 0) return episodeNumberText(item)
+    val number = if (numbers.first == numbers.last) "${numbers.first}" else "${numbers.first}–${numbers.last}"
+    return stringResource(R.string.ui_episode_code, season, number)
 }
 
 /**
@@ -31,11 +29,12 @@ fun episodeCode(item: MediaItem): String? {
 @Composable
 @ReadOnlyComposable
 fun episodeNumberText(item: MediaItem): String? {
-    val episode = item.episodeNumber ?: return null
-    return if (item.seasonNumber == 0) {
-        stringResource(R.string.ui_special_number, episode)
+    val numbers = item.episodeNumbers ?: return null
+    val special = item.seasonNumber == 0
+    return if (numbers.first == numbers.last) {
+        stringResource(if (special) R.string.ui_special_number else R.string.ui_episode_number, numbers.first)
     } else {
-        stringResource(R.string.ui_episode_number, episode)
+        stringResource(if (special) R.string.ui_special_numbers else R.string.ui_episode_numbers, numbers.first, numbers.last)
     }
 }
 

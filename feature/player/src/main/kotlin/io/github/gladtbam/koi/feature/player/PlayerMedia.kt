@@ -56,7 +56,13 @@ internal fun PlaybackException.isUnauthorized(): Boolean =
 internal fun uploadTitle(item: MediaItem): String {
     val series = item.seriesName ?: return item.name
     val season = item.seasonNumber
-    val episode = item.episodeNumber
-    val code = if (season != null && episode != null) String.format(Locale.ROOT, "S%02dE%02d", season, episode) else null
+    val episodes = item.episodeNumbers
+    val code = if (season != null && episodes != null) {
+        listOf(episodes.first, episodes.last).distinct().joinToString("-", prefix = String.format(Locale.ROOT, "S%02d", season)) {
+            String.format(Locale.ROOT, "E%02d", it)
+        }
+    } else {
+        null
+    }
     return listOfNotNull(series, code, item.name).joinToString(" ")
 }

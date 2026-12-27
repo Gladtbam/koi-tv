@@ -74,6 +74,7 @@ internal fun CardItemDto.toMediaItem(baseUrl: String): MediaItem = mediaItem(
     seriesName = seriesName,
     seasonId = seasonId?.toString(),
     indexNumber = indexNumber,
+    indexNumberEnd = indexNumberEnd,
     parentIndexNumber = parentIndexNumber,
     productionYear = productionYear,
     runTimeTicks = runTimeTicks,

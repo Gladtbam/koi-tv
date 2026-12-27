@@ -16,9 +16,10 @@ class ServerItemsTest {
         playedPercentage: Double? = null,
         screenshotPrimary: Boolean = type == MediaType.EPISODE,
         originalTitle: String? = null,
+        lastNumber: Int? = null,
     ): MediaItem = mediaItem(
         id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null, seasonId = "season",
-        indexNumber = 3, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, overview = " ",
+        indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
     ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
@@ -32,6 +33,14 @@ class ServerItemsTest {
         val movie = item(MediaType.MOVIE)
         assertEquals(listOf(null, null, null, null), listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount))
         assertNull(movie.overview)
+    }
+
+    @Test
+    fun `一个文件里有几集时记下最后一集`() {
+        assertEquals(3..5, item(MediaType.EPISODE, lastNumber = 5).episodeNumbers)
+        assertEquals(3..3, item(MediaType.EPISODE, lastNumber = 3).episodeNumbers)
+        assertNull(item(MediaType.EPISODE, lastNumber = 3).lastEpisodeNumber)
+        assertNull(item(MediaType.SEASON, lastNumber = 5).lastEpisodeNumber)
     }
 
     @Test
