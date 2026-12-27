@@ -62,14 +62,6 @@
     <string name="detail_episode_range">Episodes %1$d–%2$d</string>
     <string name="detail_episode_missing">There\'s no episode %1$d</string>
     <string name="detail_episode_go">Go</string>
-    <string name="detail_cast">Cast &amp; crew</string>
-    <string name="detail_person_actor">Actor</string>
-    <string name="detail_person_guest_star">Guest star</string>
-    <string name="detail_person_director">Director</string>
-    <string name="detail_person_writer">Writer</string>
-    <string name="detail_person_producer">Producer</string>
-    <string name="detail_person_composer">Composer</string>
-    <string name="detail_person_creator">Creator</string>
     <string name="person_movies">Movies</string>
     <string name="person_series">TV shows</string>
     <string name="person_episodes">Episodes</string>

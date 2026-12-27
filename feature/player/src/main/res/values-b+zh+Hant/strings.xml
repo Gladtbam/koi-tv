@@ -147,6 +147,14 @@
     <string name="player_jump_duration">片長 %1$s</string>
     <string name="player_jump_past_end">超過片長（%1$s）</string>
     <string name="player_more">更多</string>
+    <string name="player_about">簡介和演職人員</string>
+    <string name="player_about_detail">檢視簡介、演員，以及演員的其他作品</string>
+    <string name="player_about_loading">正在讀取…</string>
+    <string name="player_about_failed">讀取失敗，按確定鍵重試</string>
+    <string name="player_about_no_overview">沒有簡介</string>
+    <string name="player_about_no_people">伺服器上沒有演職人員資訊</string>
+    <string name="player_about_works">%1$s 的其他作品</string>
+    <string name="player_about_works_empty">媒體庫裡沒有其他作品</string>
     <string name="player_frame_step">逐格</string>
     <string name="player_frame_step_detail">暫停後一格一格地前進、後退</string>
     <string name="player_frame_step_hint">左右鍵逐格，確定鍵播放，返回鍵結束</string>

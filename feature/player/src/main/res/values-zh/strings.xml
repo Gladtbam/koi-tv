@@ -147,6 +147,14 @@
     <string name="player_jump_duration">片长 %1$s</string>
     <string name="player_jump_past_end">超过片长（%1$s）</string>
     <string name="player_more">更多</string>
+    <string name="player_about">简介和演职人员</string>
+    <string name="player_about_detail">查看简介、演员，以及演员的其他作品</string>
+    <string name="player_about_loading">正在读取…</string>
+    <string name="player_about_failed">读取失败，按确认键重试</string>
+    <string name="player_about_no_overview">没有简介</string>
+    <string name="player_about_no_people">服务器上没有演职人员信息</string>
+    <string name="player_about_works">%1$s 的其他作品</string>
+    <string name="player_about_works_empty">媒体库里没有其他作品</string>
     <string name="player_frame_step">逐帧</string>
     <string name="player_frame_step_detail">暂停后一帧一帧地前进、后退</string>
     <string name="player_frame_step_hint">左右键逐帧，确认键播放，返回键结束</string>

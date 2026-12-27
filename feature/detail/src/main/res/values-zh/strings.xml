@@ -61,14 +61,6 @@
     <string name="detail_episode_range">第 %1$d 到 %2$d 集</string>
     <string name="detail_episode_missing">没有第 %1$d 集</string>
     <string name="detail_episode_go">跳转</string>
-    <string name="detail_cast">演职人员</string>
-    <string name="detail_person_actor">演员</string>
-    <string name="detail_person_guest_star">客串</string>
-    <string name="detail_person_director">导演</string>
-    <string name="detail_person_writer">编剧</string>
-    <string name="detail_person_producer">制片人</string>
-    <string name="detail_person_composer">作曲</string>
-    <string name="detail_person_creator">主创</string>
     <string name="person_movies">电影</string>
     <string name="person_series">剧集</string>
     <string name="person_episodes">单集</string>

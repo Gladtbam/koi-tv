@@ -62,7 +62,6 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.MissingEpisode
-import io.github.gladtbam.koi.core.model.PersonKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SubtitleTrack
 import io.github.gladtbam.koi.core.model.TitleFacet
@@ -83,6 +82,7 @@ import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
+import io.github.gladtbam.koi.core.ui.castSubtitle
 import io.github.gladtbam.koi.core.ui.channelsLabel
 import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.dynamicRangeLabel
@@ -457,7 +457,7 @@ private fun ItemsRow(
 private fun LazyListScope.castSection(people: List<CastMember>, focusMemory: FocusMemory, onOpenPerson: (String) -> Unit) {
     if (people.isEmpty()) return
     item(key = "cast") {
-        CardRow(title = stringResource(R.string.detail_cast), modifier = Modifier.showWholeOnFocus()) {
+        CardRow(title = stringResource(UiR.string.ui_cast), modifier = Modifier.showWholeOnFocus()) {
             items(people, key = { it.personId }) { member ->
                 PersonCard(
                     name = member.name,
@@ -469,24 +469,6 @@ private fun LazyListScope.castSection(people: List<CastMember>, focusMemory: Foc
             }
         }
     }
-}
-
-/** 演员写演的角色；没写角色的和幕后人员写分工，兼任几种时都写上。 */
-@Composable
-private fun castSubtitle(member: CastMember): String? {
-    member.character?.let { return it }
-    return member.kinds.mapNotNull { kind ->
-        when (kind) {
-            PersonKind.ACTOR -> R.string.detail_person_actor
-            PersonKind.GUEST_STAR -> R.string.detail_person_guest_star
-            PersonKind.DIRECTOR -> R.string.detail_person_director
-            PersonKind.WRITER -> R.string.detail_person_writer
-            PersonKind.PRODUCER -> R.string.detail_person_producer
-            PersonKind.COMPOSER -> R.string.detail_person_composer
-            PersonKind.CREATOR -> R.string.detail_person_creator
-            PersonKind.OTHER -> null
-        }
-    }.map { stringResource(it) }.joinToString(" / ").ifEmpty { null }
 }
 
 /** 标题下面一排技术标签：分辨率、动态范围、选中的音轨，有特效字幕时标出来。 */

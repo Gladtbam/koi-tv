@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.player
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,7 +14,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.data.lan.LanPageState
-import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.feature.player.about.AboutPanel
+import io.github.gladtbam.koi.feature.player.about.PersonWorksPanel
 import io.github.gladtbam.koi.player.engine.AudioDecoding
 import io.github.gladtbam.koi.player.engine.PlaybackDiagnostics
 import kotlinx.coroutines.delay
@@ -47,8 +47,12 @@ internal fun BoxScope.PlayerPanels(
     // 在线搜索字幕时默认按界面语言搜
     val defaultLanguage = SubtitleSearchLanguages.default(LocalConfiguration.current.locales[0])
     val end = Modifier.align(Alignment.CenterEnd)
-    // 从截图那一页返回“更多”时，焦点回到打开它的那一行；面板收起后重新算
-    var openedScreenshots by remember(overlays.panel == null) { mutableStateOf(false) }
+    // 从里面一层返回时，焦点回到打开它的那一行；面板收起后重新算
+    var returningFrom by remember(overlays.panel == null) { mutableStateOf<SidePanel?>(null) }
+    fun openInner(panel: SidePanel) {
+        returningFrom = panel
+        overlays.panel = panel
+    }
     when (overlays.panel) {
         SidePanel.Subtitles -> SubtitlePanel(
             state = state,
@@ -124,14 +128,12 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.SleepTimer -> SleepTimerPanel(timer = state.sleepTimer, onSelect = actions::setSleepTimer, modifier = end)
         SidePanel.More -> MorePanel(
             screenshotCount = screenshots.count,
-            fromScreenshots = openedScreenshots,
+            from = returningFrom,
+            onOpenAbout = { openInner(SidePanel.About) },
             onFrameStep = { if (actions.openFrameStep()) overlays.openFrameStep() },
             onScreenshot = onScreenshot,
             onChildLock = actions::lockForChild,
-            onOpenScreenshots = {
-                openedScreenshots = true
-                overlays.panel = SidePanel.Screenshots
-            },
+            onOpenScreenshots = { openInner(SidePanel.Screenshots) },
             modifier = end,
         )
         SidePanel.Screenshots -> ScreenshotsPanel(
@@ -141,6 +143,14 @@ internal fun BoxScope.PlayerPanels(
             onClose = actions::closeScreenshotPage,
             modifier = end,
         )
+        SidePanel.About -> AboutPanel(
+            item = state.item,
+            overview = state.overview,
+            returning = returningFrom == SidePanel.PersonWorks,
+            onOpenPerson = { openInner(SidePanel.PersonWorks) },
+            modifier = end,
+        )
+        SidePanel.PersonWorks -> PersonWorksPanel(modifier = end)
         null -> Unit
     }
 }

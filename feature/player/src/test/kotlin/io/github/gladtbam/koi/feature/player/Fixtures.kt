@@ -53,6 +53,7 @@ internal class FakeLibrary : MediaLibraryService by unused() {
     val details = mutableMapOf<String, ServerResult<ItemDetail>>()
     val detailRequests = mutableListOf<String>()
     var nextEpisode: suspend (episodeId: String) -> ServerResult<MediaItem?> = { ServerResult.Success(null) }
+    var personItems: suspend (personId: String) -> ServerResult<List<MediaItem>> = { ServerResult.Success(emptyList()) }
     var previousEpisode: suspend (episodeId: String) -> ServerResult<MediaItem?> = { ServerResult.Success(null) }
 
     override suspend fun itemDetail(session: Session, itemId: String): ServerResult<ItemDetail> {
@@ -63,6 +64,8 @@ internal class FakeLibrary : MediaLibraryService by unused() {
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String) = nextEpisode.invoke(episodeId)
 
     override suspend fun previousEpisode(session: Session, seriesId: String, episodeId: String) = previousEpisode.invoke(episodeId)
+
+    override suspend fun personItems(session: Session, personId: String, limit: Int) = personItems.invoke(personId)
 }
 
 internal fun playing(item: MediaItem = episode("e1"), version: MediaVersion = mediaVersion()) = PlayingItem(testSession, item, version)

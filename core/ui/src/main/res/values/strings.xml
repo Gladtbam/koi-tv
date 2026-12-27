@@ -193,4 +193,13 @@
         <item quantity="one">%1$d episode left to watch</item>
         <item quantity="other">%1$d episodes left to watch</item>
     </plurals>
+    <!-- 演职人员 -->
+    <string name="ui_cast">Cast &amp; crew</string>
+    <string name="ui_person_actor">Actor</string>
+    <string name="ui_person_guest_star">Guest star</string>
+    <string name="ui_person_director">Director</string>
+    <string name="ui_person_writer">Writer</string>
+    <string name="ui_person_producer">Producer</string>
+    <string name="ui_person_composer">Composer</string>
+    <string name="ui_person_creator">Creator</string>
 </resources>

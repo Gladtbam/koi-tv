@@ -29,11 +29,12 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[fromScreenshots] 表示刚从截图那一页返回。 */
+/** 右侧的“更多”面板：不常用、不值得在控制栏上各占一个按钮的几项。[from] 是刚从哪一页返回，焦点回到打开它的那一行。 */
 @Composable
 internal fun MorePanel(
     screenshotCount: Int,
-    fromScreenshots: Boolean,
+    from: SidePanel?,
+    onOpenAbout: () -> Unit,
     onFrameStep: () -> Unit,
     onScreenshot: () -> Unit,
     onChildLock: () -> Unit,
@@ -42,12 +43,13 @@ internal fun MorePanel(
 ) {
     val initialFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus)
-    val first = if (fromScreenshots) Modifier else Modifier.focusRequester(initialFocus)
-    val screenshots = if (fromScreenshots) Modifier.focusRequester(initialFocus) else Modifier
+    val first = if (from == SidePanel.Screenshots) Modifier else Modifier.focusRequester(initialFocus)
+    val screenshots = if (from == SidePanel.Screenshots) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
     PanelColumn(title, modifier) {
         item(key = "title") { SectionTitle(title) }
-        actionItem("frame-step", R.string.player_frame_step, onFrameStep, first) { stringResource(R.string.player_frame_step_detail) }
+        actionItem("about", R.string.player_about, onOpenAbout, first) { stringResource(R.string.player_about_detail) }
+        actionItem("frame-step", R.string.player_frame_step, onFrameStep) { stringResource(R.string.player_frame_step_detail) }
         actionItem("screenshot", R.string.player_screenshot, onScreenshot) { stringResource(R.string.player_screenshot_detail) }
         actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, screenshots) { screenshotCountText(screenshotCount) }
         actionItem("child-lock", R.string.player_child_lock, onChildLock) { stringResource(R.string.player_child_lock_detail) }
