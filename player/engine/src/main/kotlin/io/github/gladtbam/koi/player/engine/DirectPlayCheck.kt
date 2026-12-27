@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.StuckPlayerException
 import androidx.media3.exoplayer.ExoPlaybackException
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -229,9 +230,11 @@ data class DecodeFailure(
 
 /**
  * 解析文件（3xxx）和解码（4xxx）出错可以靠转码绕过去，返回出错的是哪一路（看出错的渲染器在处理什么）；
- * 其余错误（网络、音频输出等）转码也没用，返回 null。
+ * 其余错误（网络、音频输出等）转码也没用，返回 null。音频和视频离得太远（[notLoading]）算文件的问题，
+ * 服务器重新封装后就排在一起了。
  */
 fun PlaybackException.decodeFailure(): DecodeFailure? {
+    if (notLoading()) return DecodeFailure(video = false, audio = false)
     val group = errorCode / 1000
     if (group != 3 && group != 4) return null
     val mimeType = (this as? ExoPlaybackException)
@@ -239,6 +242,10 @@ fun PlaybackException.decodeFailure(): DecodeFailure? {
         ?.rendererFormat?.sampleMimeType
     return DecodeFailure(video = MimeTypes.isVideo(mimeType), audio = MimeTypes.isAudio(mimeType))
 }
+
+/** 内存占满了，前面却没有能放的，见 [KoiLoadControl]。 */
+private fun PlaybackException.notLoading(): Boolean =
+    (cause as? StuckPlayerException)?.stuckType == StuckPlayerException.STUCK_BUFFERING_NOT_LOADING
 
 /** HDR 视频一律当作解不了，让服务器转成 SDR 的 H.264，见 [HdrOutput.SDR_ON_SERVER]。 */
 internal class SdrOnlyDecoderSupport(private val base: DecoderSupport) : DecoderSupport by base {

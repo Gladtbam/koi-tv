@@ -42,6 +42,13 @@ internal fun DeviceTier.totalBufferMegabytes(chosen: BufferSize, memoryClass: In
     return ahead + (maxBufferMegabytes(memoryClass) - ahead).coerceIn(0, ahead / 2)
 }
 
+/**
+ * 音频和视频在文件里离得很远、照 [totalBufferMegabytes] 放不下时，缓冲最多可以占多少 MB，见 [KoiLoadControl]。
+ * 只有这种文件才用得到，所以不看设备的档位，给别的留出 [RESERVED_MB] 就行；内存小的盒子没有富余。
+ */
+internal fun DeviceTier.overflowMegabytes(chosen: BufferSize, memoryClass: Int): Int =
+    maxOf(totalBufferMegabytes(chosen, memoryClass), minOf(memoryClass / 2, memoryClass - RESERVED_MB))
+
 /** 播放器的缓冲最多占多少 MB。上限给得很大时也不用满：整机的内存还要留给解码器和系统。 */
 private fun DeviceTier.maxBufferMegabytes(memoryClass: Int): Int {
     val cap = when (this) {

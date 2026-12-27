@@ -15,7 +15,6 @@ import androidx.media3.common.util.Util
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.fonts.BundledFonts
 import io.github.gladtbam.koi.core.fonts.CjkVariant
@@ -319,7 +318,7 @@ class KoiPlayerFactory(
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl(tuning.bufferSize, bufferBytes))
+            .setLoadControl(loadControl(tuning.bufferSize, bufferBytes, memoryClass))
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -444,31 +443,14 @@ class KoiPlayerFactory(
         return AssHandlerConfig(cacheSize = cacheMegabytes, maxRenderPixels = maxPixels)
     }
 
-    /**
-     * 直连播放的高码率片源按字节限制缓冲，避免低内存设备被大缓冲撑爆。
-     *
-     * Media3 还限制最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽，
-     * 上限和下限照 Media3 的默认设成一样：缓冲一直补满，不会先放空一截再一口气下载。
-     */
-    private fun loadControl(chosen: BufferSize, bytes: Int): DefaultLoadControl {
-        val size = chosen.takeIf { it in deviceTier.bufferSizes(context) } ?: BufferSize.AUTO
-        val builder = DefaultLoadControl.Builder()
-            .setTargetBufferBytes(bytes)
-            .setPrioritizeTimeOverSizeThresholds(false)
-        val durationMs = when (size) {
-            BufferSize.AUTO -> null
-            BufferSize.LARGE -> LARGE_BUFFER_MS
-            BufferSize.MAX -> MAX_BUFFER_MS
+    /** Media3 默认最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽。 */
+    private fun loadControl(chosen: BufferSize, bytes: Int, memoryClass: Int): KoiLoadControl {
+        val limit = deviceTier.overflowMegabytes(chosen, memoryClass) * MIB
+        return when (chosen.takeIf { it in deviceTier.bufferSizes(memoryClass) } ?: BufferSize.AUTO) {
+            BufferSize.AUTO -> KoiLoadControl(bytes, limit)
+            BufferSize.LARGE -> KoiLoadControl(bytes, limit, LARGE_BUFFER_MS)
+            BufferSize.MAX -> KoiLoadControl(bytes, limit, MAX_BUFFER_MS)
         }
-        if (durationMs != null) {
-            builder.setBufferDurationsMs(
-                durationMs,
-                durationMs,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-            )
-        }
-        return builder.build()
     }
 
     private companion object {
