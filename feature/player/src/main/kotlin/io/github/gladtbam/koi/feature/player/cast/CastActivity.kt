@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
@@ -13,7 +14,9 @@ import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
+import io.github.gladtbam.koi.feature.player.SoundLossWatcher
 import io.github.gladtbam.koi.player.engine.DeviceTier
+import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
 
 /** 播放手机投来的视频（DLNA）。播什么不在 Intent 里，见 [CastViewModel]。 */
@@ -23,7 +26,11 @@ class CastActivity : ComponentActivity() {
     @Inject
     lateinit var deviceTier: DeviceTier
 
+    @Inject
+    lateinit var playerFactory: KoiPlayerFactory
+
     private val viewModel: CastViewModel by viewModels()
+    private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel.pause() } }
 
     // 设置里选的界面语言和界面大小，在创建页面之前换上
     override fun attachBaseContext(newBase: Context) {
@@ -57,9 +64,15 @@ class CastActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    override fun onStart() {
+        super.onStart()
+        soundLoss.start()
+    }
+
     /** 离开这一页就结束播放，和普通播放页一样；手机上马上变成停止。 */
     override fun onStop() {
         super.onStop()
+        soundLoss.stop()
         if (!isChangingConfigurations) exit()
     }
 

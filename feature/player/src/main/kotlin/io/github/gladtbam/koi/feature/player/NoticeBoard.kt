@@ -1,0 +1,55 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.model.RemoteCommand
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** 画面上只显示一会儿的提示，以及手机发来的消息：到时间自己收起，后来的换掉前面的。[showNotice] 把提示放进界面状态。 */
+internal class NoticeBoard(
+    private val scope: CoroutineScope,
+    private val showNotice: (PlayerNotice?) -> Unit,
+) {
+    private val _message = MutableStateFlow<RemoteMessage?>(null)
+
+    /** 手机发来的消息；没有时为 null。 */
+    val message: StateFlow<RemoteMessage?> = _message.asStateFlow()
+
+    private var noticeJob: Job? = null
+    private var messageJob: Job? = null
+
+    fun show(notice: PlayerNotice, durationMillis: Long = NOTICE_MS) {
+        noticeJob?.cancel()
+        showNotice(notice)
+        noticeJob = scope.launch {
+            delay(durationMillis)
+            showNotice(null)
+        }
+    }
+
+    fun show(command: RemoteCommand.DisplayMessage) {
+        messageJob?.cancel()
+        val duration = (command.timeoutMillis ?: MESSAGE_MS).coerceIn(MESSAGE_MIN_MS, MESSAGE_MAX_MS)
+        _message.value = RemoteMessage(command.header?.takeIf { it.isNotBlank() }, command.text)
+        messageJob = scope.launch {
+            delay(duration)
+            _message.value = null
+        }
+    }
+
+    companion object {
+        const val NOTICE_MS = 3_000L
+
+        /** 要多看一会儿的提示。 */
+        const val LONG_NOTICE_MS = 6_000L
+
+        /** 手机发来的消息没说显示多久时用的时长，以及最短、最长。 */
+        private const val MESSAGE_MS = 5_000L
+        private const val MESSAGE_MIN_MS = 2_000L
+        private const val MESSAGE_MAX_MS = 30_000L
+    }
+}

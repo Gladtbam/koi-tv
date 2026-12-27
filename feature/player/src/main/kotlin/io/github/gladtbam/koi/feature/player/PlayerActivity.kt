@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
@@ -24,6 +25,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.savedKoiThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
 import io.github.gladtbam.koi.player.engine.DeviceTier
+import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -40,7 +42,11 @@ class PlayerActivity : ComponentActivity() {
     @Inject
     lateinit var localNetwork: LocalNetworkAccess
 
+    @Inject
+    lateinit var playerFactory: KoiPlayerFactory
+
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
+    private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel?.onSoundLost(it) } }
 
     /** 播放页显示出来后才有。 */
     private var viewModel: PlayerViewModel? = null
@@ -113,12 +119,18 @@ class PlayerActivity : ComponentActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    override fun onStart() {
+        super.onStart()
+        soundLoss.start()
+    }
+
     /**
      * 离开播放页（按主页键、切到别的应用）就结束播放。
      * 低端盒子的硬件解码器很少，留在后台会占着它；进度会照常报告给服务器。
      */
     override fun onStop() {
         super.onStop()
+        soundLoss.stop()
         if (isChangingConfigurations) return
         viewModel?.finishPlayback()
         finish()

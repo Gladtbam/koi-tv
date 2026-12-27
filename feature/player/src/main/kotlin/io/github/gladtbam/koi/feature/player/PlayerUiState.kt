@@ -375,6 +375,9 @@ enum class PlayerNotice {
 
     /** 跟着一起看的组时不能逐帧看。 */
     FRAME_STEP_IN_GROUP,
+
+    /** 耳机或音箱断开了，自动暂停。 */
+    HEADPHONES_DISCONNECTED,
     SCREENSHOT_SAVED,
 
     /** 系统不让截这个画面。 */

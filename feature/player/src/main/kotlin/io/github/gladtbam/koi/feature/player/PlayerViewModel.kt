@@ -194,11 +194,10 @@ class PlayerViewModel @AssistedInject constructor(
         .map { it.seekSeconds }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SeekSeconds())
 
-    private val _remoteMessage = MutableStateFlow<RemoteMessage?>(null)
+    private val notices = NoticeBoard(viewModelScope) { notice -> updateReady { it.copy(notice = notice) } }
 
     /** 手机发来的消息；没有时为 null。 */
-    val remoteMessage: StateFlow<RemoteMessage?> = _remoteMessage.asStateFlow()
-    private var remoteMessageJob: Job? = null
+    val remoteMessage: StateFlow<RemoteMessage?> = notices.message
 
     private val _displayModeRequest = MutableStateFlow<DisplayModeRequest?>(null)
 
@@ -225,7 +224,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 收字幕的局域网网页，只在“从手机添加字幕”面板显示时开着。 */
     val subtitlePageState: StateFlow<LanPageState> = subtitlePage.state
 
-    private val screenshots = screenshots.create(viewModelScope, notify = { showNotice(it) })
+    private val screenshots = screenshots.create(viewModelScope, notify = notices::show)
 
     /** 存着几张截图。 */
     val screenshotCount: StateFlow<Int> = this.screenshots.count
@@ -316,7 +315,7 @@ class PlayerViewModel @AssistedInject constructor(
 
             override fun load(request: PlaybackRequest) = this@PlayerViewModel.load(request)
 
-            override fun showNotice(notice: PlayerNotice) = this@PlayerViewModel.showNotice(notice)
+            override fun showNotice(notice: PlayerNotice) = notices.show(notice)
 
             override suspend fun expireSession() = this@PlayerViewModel.expireSession()
         },
@@ -325,7 +324,6 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 读这一季的每一集，给控制栏下方的“本季剧集”用。 */
     private var seasonEpisodesJob: Job? = null
-    private var noticeJob: Job? = null
 
     /** 已经向服务器报告了开始播放。没开始就失败的话，不报告结束，免得把上次的进度清掉。 */
     private var started = false
@@ -464,7 +462,7 @@ class PlayerViewModel @AssistedInject constructor(
                     report(PlaybackService::reportStart)
                     noticeWhenStarted?.let {
                         noticeWhenStarted = null
-                        showNotice(it, LONG_NOTICE_MS)
+                        notices.show(it, NoticeBoard.LONG_NOTICE_MS)
                     }
                     autoSkippedWhenStarted?.let(::showAutoSkipped)
                     autoSkippedWhenStarted = null
@@ -602,7 +600,7 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope.launch {
             // 出错时不提示：错误页自己会说
             childLock.active.drop(1).collect { locked ->
-                if (!locked && (_uiState.value as? PlayerUiState.Ready)?.error == null) showNotice(PlayerNotice.CHILD_LOCK_OFF)
+                if (!locked && (_uiState.value as? PlayerUiState.Ready)?.error == null) notices.show(PlayerNotice.CHILD_LOCK_OFF)
             }
         }
         // 播放结束到页面关掉之间还有一小会儿，这时手机、一起看的组发来的不再接：由应用另开一页来播，
@@ -652,10 +650,17 @@ class PlayerViewModel @AssistedInject constructor(
         exoPlayer?.pause()
     }
 
+    /** 耳机断开了，或者电视关了：停在这里，和按暂停一样。 */
+    fun onSoundLost(loss: SoundLoss) {
+        if (!wantsToPlay()) return
+        pause()
+        if (loss == SoundLoss.HEADPHONES) notices.show(PlayerNotice.HEADPHONES_DISCONNECTED, NoticeBoard.LONG_NOTICE_MS)
+    }
+
     override fun openFrameStep(): Boolean {
         if (exoPlayer == null) return false
         if (group.following) {
-            showNotice(PlayerNotice.FRAME_STEP_IN_GROUP)
+            notices.show(PlayerNotice.FRAME_STEP_IN_GROUP)
             return false
         }
         pause()
@@ -734,20 +739,20 @@ class PlayerViewModel @AssistedInject constructor(
                 command.index == PlaybackRequest.SUBTITLES_OFF -> if (ready != null) selectSubtitle(null)
                 ready?.subtitleOptions?.any { it.track.index == command.index } == true -> selectSubtitle(command.index)
             }
-            is RemoteCommand.DisplayMessage -> showRemoteMessage(command)
+            is RemoteCommand.DisplayMessage -> notices.show(command)
         }
     }
 
     /** 手机上点了“接下来播放”或“加到播放队列”：正在播的不动，放完它（或者放完整个队列）再放。 */
     private fun addToQueue(command: RemoteCommand.Play) {
         if (group.following) {
-            showNotice(PlayerNotice.QUEUE_LOCKED_IN_GROUP)
+            notices.show(PlayerNotice.QUEUE_LOCKED_IN_GROUP)
             return
         }
         val itemIds = command.itemIds.take(MAX_QUEUE_SIZE)
         val next = command.mode == PlayMode.NEXT
         switcher.add(itemIds, next)
-        showNotice(if (next) PlayerNotice.QUEUED_NEXT else PlayerNotice.QUEUED_LAST)
+        notices.show(if (next) PlayerNotice.QUEUED_NEXT else PlayerNotice.QUEUED_LAST)
         // 正在加载时，加载好了自然按新的队列来
         val ready = _uiState.value as? PlayerUiState.Ready ?: return
         val session = playing?.session ?: return
@@ -776,16 +781,6 @@ class PlayerViewModel @AssistedInject constructor(
             PlaystateAction.NEXT_TRACK -> playNextEpisode()
             PlaystateAction.PREVIOUS_TRACK -> playPreviousEpisode()
             PlaystateAction.STOP -> Unit
-        }
-    }
-
-    private fun showRemoteMessage(command: RemoteCommand.DisplayMessage) {
-        remoteMessageJob?.cancel()
-        val duration = (command.timeoutMillis ?: REMOTE_MESSAGE_MS).coerceIn(REMOTE_MESSAGE_MIN_MS, REMOTE_MESSAGE_MAX_MS)
-        _remoteMessage.value = RemoteMessage(command.header?.takeIf { it.isNotBlank() }, command.text)
-        remoteMessageJob = viewModelScope.launch {
-            delay(duration)
-            _remoteMessage.value = null
         }
     }
 
@@ -951,7 +946,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
     override fun setPlaybackSpeed(speed: Float) {
         if (group.following) {
-            showNotice(PlayerNotice.SPEED_LOCKED_IN_GROUP)
+            notices.show(PlayerNotice.SPEED_LOCKED_IN_GROUP)
             return
         }
         playbackSpeed = speed
@@ -1076,7 +1071,7 @@ class PlayerViewModel @AssistedInject constructor(
             onSuccess = {
                 choices.subtitle(playing, track.index)
                 remoteSubtitles.clear()
-                showNotice(PlayerNotice.SUBTITLE_DOWNLOADED)
+                notices.show(PlayerNotice.SUBTITLE_DOWNLOADED)
             },
             onFailure = { error ->
                 playing.version = old
@@ -1105,7 +1100,7 @@ class PlayerViewModel @AssistedInject constructor(
         // 同名的换成了新的一条，序号也换了
         val secondary = currentSecondary()?.takeIf { index -> !LocalSubtitles.isLocal(index) || files.files.any { it.trackIndex == index } }
         useLocalSubtitles(playing, files)
-        switchSource(audioIndex = audio, subtitle = { added.trackIndex }, secondary = { secondary }, onSuccess = { showNotice(PlayerNotice.SUBTITLE_ADDED) })
+        switchSource(audioIndex = audio, subtitle = { added.trackIndex }, secondary = { secondary }, onSuccess = { notices.show(PlayerNotice.SUBTITLE_ADDED) })
     }
 
     /** 删掉一条传来的字幕。正在用它时换成这一集自动选的字幕。 */
@@ -1155,13 +1150,13 @@ class PlayerViewModel @AssistedInject constructor(
     /** 跟着一起看的组时让组换到下一项（没有时提示），返回 true；不跟着组时返回 false。 */
     private fun groupNext(): Boolean {
         val moved = group.next() ?: return false
-        if (!moved) showNotice(PlayerNotice.NO_NEXT)
+        if (!moved) notices.show(PlayerNotice.NO_NEXT)
         return true
     }
 
     private fun groupPrevious(): Boolean {
         val moved = group.previous() ?: return false
-        if (!moved) showNotice(PlayerNotice.NO_PREVIOUS)
+        if (!moved) notices.show(PlayerNotice.NO_PREVIOUS)
         return true
     }
 
@@ -1178,15 +1173,6 @@ class PlayerViewModel @AssistedInject constructor(
             stopForSleep()
         } else {
             switcher.play(target)
-        }
-    }
-
-    private fun showNotice(notice: PlayerNotice, durationMillis: Long = NOTICE_MS) {
-        noticeJob?.cancel()
-        updateReady { it.copy(notice = notice) }
-        noticeJob = viewModelScope.launch {
-            delay(durationMillis)
-            updateReady { it.copy(notice = null) }
         }
     }
 
@@ -1612,7 +1598,7 @@ class PlayerViewModel @AssistedInject constructor(
     /** 换画质、换音轨失败：原来的播放器还在播，只提示一下，不挡住画面。 */
     private fun showTranscodeError(error: ServerError) {
         updateReady { it.copy(switchError = error) }
-        showNotice(PlayerNotice.SWITCH_FAILED)
+        notices.show(PlayerNotice.SWITCH_FAILED)
     }
 
     /** 服务器标了片段就换成服务器的；取不到时继续用章节名推断的。详情里已经带着时不再问服务器。 */
@@ -1663,7 +1649,7 @@ class PlayerViewModel @AssistedInject constructor(
             if (_playback.value !== playback) return@launch
             when {
                 target != null -> seekTo(target)
-                next -> showNotice(PlayerNotice.NO_SUBTITLE_LINE)
+                next -> notices.show(PlayerNotice.NO_SUBTITLE_LINE)
                 else -> seekTo((playback.player.currentPosition - REPLAY_FALLBACK_MS).coerceAtLeast(0))
             }
         }
@@ -1687,7 +1673,7 @@ class PlayerViewModel @AssistedInject constructor(
         autoSkippedJob?.cancel()
         updateReady { it.copy(autoSkipped = skipped) }
         autoSkippedJob = viewModelScope.launch {
-            delay(LONG_NOTICE_MS)
+            delay(NoticeBoard.LONG_NOTICE_MS)
             updateReady { it.copy(autoSkipped = null) }
         }
     }
@@ -1938,7 +1924,7 @@ class PlayerViewModel @AssistedInject constructor(
     private fun noticeSlowDecoding(playing: PlayingItem) {
         if (playing.slowDecodingNoticed) return
         playing.slowDecodingNoticed = true
-        showNotice(PlayerNotice.SLOW_DECODING, LONG_NOTICE_MS)
+        notices.show(PlayerNotice.SLOW_DECODING, NoticeBoard.LONG_NOTICE_MS)
     }
 
     /** 直接播放解码出错：从出错的位置换成转码接着播。转码也请求不到时试 FFmpeg 软解。 */
@@ -2134,17 +2120,6 @@ class PlayerViewModel @AssistedInject constructor(
 
         /** 播放页切换刷新率最多等这么久（等系统换好约 5 秒，再等电视出画面）。 */
         const val DISPLAY_MODE_TIMEOUT_MS = 8_000L
-
-        /** 顶部提示显示这么久。 */
-        const val NOTICE_MS = 3_000L
-
-        /** 字多的提示多显示一会儿。 */
-        const val LONG_NOTICE_MS = 6_000L
-
-        /** 手机发来的消息显示多久：没说时用默认的，太短太长都限制一下。 */
-        const val REMOTE_MESSAGE_MS = 5_000L
-        const val REMOTE_MESSAGE_MIN_MS = 2_000L
-        const val REMOTE_MESSAGE_MAX_MS = 30_000L
 
         /** 片段结束离片尾不到这么久时，跳过它就等于播完。 */
         const val SKIP_TO_END_TOLERANCE_MS = 5_000L
