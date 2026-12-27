@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.AccountInfo
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackReport
@@ -107,6 +108,8 @@ class BandwidthEstimatorTest {
     private var clock = 0L
     private fun estimator(network: FakeNetwork) = BandwidthEstimator(Service(), network, { clock }, {})
 
+    private fun assertAbout(expected: Long, actual: Bandwidth?) = assertAbout(expected, actual?.total)
+
     private fun assertAbout(expected: Long, actual: Long?) {
         assertTrue("$actual 和 $expected 差太多", actual != null && abs(actual - expected) <= expected / 25)
     }
@@ -175,7 +178,7 @@ class BandwidthEstimatorTest {
         val estimator = estimator(network)
         assertNull(estimator.estimate(session()))
         network.fail = false
-        assertEquals(50_000_000L, estimator.estimate(session()))
+        assertEquals(50_000_000L, estimator.estimate(session())?.total)
     }
 
     @Test
@@ -184,7 +187,7 @@ class BandwidthEstimatorTest {
         val estimator = estimator(network)
         assertNull(estimator.recent(session()))
         estimator.estimate(session())
-        assertEquals(1_000_000L, estimator.recent(session()))
+        assertEquals(1_000_000L, estimator.recent(session())?.total)
         clock += BandwidthEstimator.CACHE_MS
         assertNull(estimator.recent(session()))
         assertEquals(1, network.requested.size)
@@ -194,13 +197,13 @@ class BandwidthEstimatorTest {
     fun 有效期内用上次的结果_每台服务器分开量() = runTest {
         val network = FakeNetwork(1_000_000)
         val estimator = estimator(network)
-        assertEquals(1_000_000L, estimator.estimate(session()))
+        assertEquals(1_000_000L, estimator.estimate(session())?.total)
         network.bitsPerSecond = 2_000_000
         clock += BandwidthEstimator.CACHE_MS - 1
-        assertEquals(1_000_000L, estimator.estimate(session()))
-        assertEquals(2_000_000L, estimator.estimate(session("https://other")))
+        assertEquals(1_000_000L, estimator.estimate(session())?.total)
+        assertEquals(2_000_000L, estimator.estimate(session("https://other"))?.total)
         clock += 1
-        assertEquals(2_000_000L, estimator.estimate(session()))
+        assertEquals(2_000_000L, estimator.estimate(session())?.total)
         assertEquals(3, network.requested.size)
     }
 
@@ -212,8 +215,18 @@ class BandwidthEstimatorTest {
         val parallel = single.copy(server = single.server.copy(parallelLoading = true))
         assertAbout(20_000_000, estimator.estimate(single))
         assertAbout(20_000_000L * BandwidthEstimator.PARALLEL_PROBES, estimator.estimate(parallel))
+        // 转码的流只能用一个连接读，画质按这个选
+        assertAbout(20_000_000, estimator.recent(parallel)?.single)
         assertAbout(20_000_000, estimator.recent(single))
         network.fail = true
         assertNull(estimator.remeasure(parallel))
+    }
+
+    @Test
+    fun `一个连接就足够快时不再量几个连接的`() = runTest {
+        val network = FakeNetwork(bitsPerSecond = 400_000_000)
+        val session = session()
+        assertAbout(400_000_000, estimator(network).estimate(session.copy(server = session.server.copy(parallelLoading = true))))
+        assertEquals(1, network.requested.size)
     }
 }

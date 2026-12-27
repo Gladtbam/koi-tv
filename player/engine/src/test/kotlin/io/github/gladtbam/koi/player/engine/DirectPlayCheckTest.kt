@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import io.github.gladtbam.koi.core.model.AudioTrack
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -269,16 +270,19 @@ class DirectPlayCheckTest {
     fun `按网速选画质：只算七成，够就不降，不够选放得下的最高一档，都放不下选最低一档`() {
         val remux = version(bitrate = 30_000_000)
         // 50 Mbps 的七成是 35 Mbps，放得下原文件
-        assertNull(remux.qualityForBandwidth(50_000_000))
+        assertNull(remux.qualityForBandwidth(Bandwidth(50_000_000)))
         // 七成是 14 Mbps：20M 一档放不下，选 1080p 10M
-        assertEquals(StreamQuality.P1080_10M, remux.qualityForBandwidth(20_000_000))
-        assertEquals(StreamQuality.P720_3M, remux.qualityForBandwidth(5_000_000))
-        assertEquals(StreamQuality.P480_1M5, remux.qualityForBandwidth(1_000_000))
+        assertEquals(StreamQuality.P1080_10M, remux.qualityForBandwidth(Bandwidth(20_000_000)))
+        assertEquals(StreamQuality.P720_3M, remux.qualityForBandwidth(Bandwidth(5_000_000)))
+        assertEquals(StreamQuality.P480_1M5, remux.qualityForBandwidth(Bandwidth(1_000_000)))
+        // 几个连接加起来够读原文件时不降；不够时，转码的流只能用一个连接读
+        assertNull(remux.qualityForBandwidth(Bandwidth(total = 50_000_000, single = 5_000_000)))
+        assertEquals(StreamQuality.P720_3M, remux.qualityForBandwidth(Bandwidth(total = 20_000_000, single = 5_000_000)))
         // 720p 4 Mbps 的片子：比它高的档位不列，七成 7 Mbps 时不用降
         val small = version(width = 1280, height = 720, bitrate = 4_000_000)
-        assertNull(small.qualityForBandwidth(10_000_000))
-        assertEquals(StreamQuality.P720_3M, small.qualityForBandwidth(5_000_000))
+        assertNull(small.qualityForBandwidth(Bandwidth(10_000_000)))
+        assertEquals(StreamQuality.P720_3M, small.qualityForBandwidth(Bandwidth(5_000_000)))
         // 码率不知道时不降
-        assertNull(version(bitrate = null).qualityForBandwidth(1_000_000))
+        assertNull(version(bitrate = null).qualityForBandwidth(Bandwidth(1_000_000)))
     }
 }

@@ -32,6 +32,6 @@ internal class DefaultConnectionTest(
         val session = readySession.session.first() ?: return@flow
         val latency = estimator.latencyMillis(session) ?: return@flow
         emit(ConnectionResult(latencyMillis = latency))
-        emit(ConnectionResult(latencyMillis = latency, bitsPerSecond = estimator.remeasure(session)))
+        emit(ConnectionResult(latencyMillis = latency, bitsPerSecond = estimator.remeasure(session)?.total))
     }
 }

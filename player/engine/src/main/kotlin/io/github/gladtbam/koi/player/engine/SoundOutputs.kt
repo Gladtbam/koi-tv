@@ -44,9 +44,12 @@ internal class SoundOutputs {
     // 问系统可能要等一会儿，不在主线程上问，和 Media3 自己的做法一样
     private fun onRoutingChanged(routing: AudioRouting) = BackgroundExecutor.get().execute {
         // 停下来或者释放了的问不到，保持原来的
-        routing.routedDevice?.let { _current.value = soundOutput(it.type, it.productName?.toString(), Build.MODEL) }
+        routing.routedDevice?.let { _current.value = soundOutput(it) }
     }
 }
+
+/** 系统列出的设备 [device] 换成 Koi 记设置用的。 */
+fun soundOutput(device: AudioDeviceInfo): SoundOutput = soundOutput(device.type, device.productName?.toString(), Build.MODEL)
 
 /** [type] 是 AudioDeviceInfo 的类型。设备没有名字时系统给的 [name] 是这台电视的型号 [model]。 */
 internal fun soundOutput(type: Int, name: String?, model: String): SoundOutput {

@@ -58,6 +58,10 @@ internal class DiskBuffer(
     /** 播放器读到哪里了。 */
     private var position = 0L
 
+    /** 从 [runStart] 到 [runEnd] 都下载好了，免得每次都从头数一遍。 */
+    private var runStart = 0L
+    private var runEnd = 0L
+
     /** 播放器在 [position] 等着，那里还没下载。 */
     private var waiting = false
     private var downloader: Downloader? = null
@@ -113,14 +117,13 @@ internal class DiskBuffer(
             if (unusable || total == 0L) 0.0 else (missingFrom(position) - position) / total.toDouble()
         }
 
-    override fun close() {
-        lock.withLock {
-            closed = true
-            downloader?.cancelled = true
-            downloader = null
-            changed.signalAll()
-            closeStorageWhenIdle()
-        }
+    /** 在主线程上调用，所以不在这里关存储空间里的文件：系统这时才收回那几 GB，慢的要等一阵。 */
+    override fun close() = lock.withLock {
+        closed = true
+        downloader?.cancelled = true
+        downloader = null
+        changed.signalAll()
+        executor.execute { lock.withLock { closeStorageWhenIdle() } }
     }
 
     private fun giveUp() {
@@ -182,8 +185,11 @@ internal class DiskBuffer(
 
     /** [position] 起第一个还没下载的位置。 */
     private fun missingFrom(position: Long): Long {
-        var missing = position
-        while (true) missing = pieceAt(missing)?.end ?: return missing
+        var missing = if (position in runStart..runEnd) runEnd else position
+        if (missing == position) runStart = position
+        while (true) missing = pieceAt(missing)?.end ?: break
+        runEnd = missing
+        return missing
     }
 
     /** 从播放位置到 [until] 占着几块。 */
@@ -205,6 +211,8 @@ internal class DiskBuffer(
             .maxByOrNull { if (it.end <= position) position - it.end else it.start - position }
             ?: return null
         pieces.remove(farthest.start)
+        // 丢的可能正是数过的那一段里的
+        runEnd = runStart
         return farthest.slot
     }
 
@@ -241,6 +249,9 @@ internal class DiskBuffer(
                         e
                     } catch (e: RuntimeException) {
                         // 系统的网络库偶尔抛别的异常，不能让应用崩溃
+                        IOException(e)
+                    } catch (e: OutOfMemoryError) {
+                        // 几个连接一起读时，每个要好几 MB。这里不是播放器的加载线程，没有人替它接住
                         IOException(e)
                     }
                     if (!awaitRetry(failure, errors++)) return
@@ -285,9 +296,10 @@ internal class DiskBuffer(
                     throw StorageException(e)
                 }
                 lock.withLock {
+                    // 作废以后别的线程可能已经从这里接着下载了，写进去的不算
+                    if (cancelled) return
                     target.filled += read
                     position += read
-                    if (cancelled) return
                     changed.signalAll()
                 }
             }

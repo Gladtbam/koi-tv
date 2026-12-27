@@ -19,7 +19,9 @@ import java.util.concurrent.Executors
 /** 设置里“缓冲到存储空间”在这台设备上最多占多少字节；可用空间太少、用不了时是 0。要读存储空间的信息，不在主线程上调用。 */
 fun storageBufferBytes(context: Context): Long = BufferStorage.capacity(availableBytes(StorageBuffering.directory(context)))
 
-private fun availableBytes(directory: File): Long = StatFs(directory.path).availableBytes
+/** 播放途中清除了应用的缓存时，[directory] 已经没有了，问它上一级的：都在同一个存储空间里。 */
+private fun availableBytes(directory: File): Long =
+    generateSequence(directory, File::getParentFile).firstOrNull(File::exists)?.let { StatFs(it.path).availableBytes } ?: 0
 
 /** 一次播放的 [DiskBuffer]。只存第一个打开的地址，也就是视频文件；知道地址之后才占用存储空间。 */
 @OptIn(UnstableApi::class)
@@ -103,9 +105,16 @@ internal class DiskBufferDataSource(
     private var done = 0L
     private var remaining = 0L
 
+    /** 先整段读到这里：有的片子（TrueHD 音轨）一秒要读几千次，每次只要几十个字节。 */
+    private val chunk by lazy(LazyThreadSafetyMode.NONE) { ByteArray(CHUNK_BYTES) }
+    private var chunkFrom = 0
+    private var chunkEnd = 0
+
     override fun open(dataSpec: DataSpec): Long {
         spec = dataSpec
         done = 0
+        chunkFrom = 0
+        chunkEnd = 0
         val stored = buffering.bufferFor(dataSpec, network)
         val total = stored?.open(dataSpec.position) ?: return openDirect(dataSpec)
         buffer = stored
@@ -126,16 +135,22 @@ internal class DiskBufferDataSource(
         val stored = this.buffer ?: return checkNotNull(direct).read(buffer, offset, length)
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
-        val read = stored.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
-        if (read == null) {
-            // 存储空间出了问题，从读到的地方改为直接读
-            openDirect(checkNotNull(spec).subrange(done))
-            return checkNotNull(direct).read(buffer, offset, length)
+        if (chunkFrom == chunkEnd) {
+            val read = stored.read(chunk, 0, minOf(CHUNK_BYTES.toLong(), remaining).toInt())
+            if (read == null) {
+                // 存储空间出了问题，从读到的地方改为直接读
+                openDirect(checkNotNull(spec).subrange(done))
+                return checkNotNull(direct).read(buffer, offset, length)
+            }
+            if (read == C.RESULT_END_OF_INPUT) return read
+            chunkFrom = 0
+            chunkEnd = read
         }
-        if (read > 0) {
-            done += read
-            remaining -= read
-        }
+        val read = minOf(length, chunkEnd - chunkFrom)
+        chunk.copyInto(buffer, offset, chunkFrom, chunkFrom + read)
+        chunkFrom += read
+        done += read
+        remaining -= read
         return read
     }
 
@@ -157,5 +172,9 @@ internal class DiskBufferDataSource(
 
     class Factory(private val network: DataSource.Factory, private val buffering: StorageBuffering) : DataSource.Factory {
         override fun createDataSource(): DataSource = DiskBufferDataSource(network, buffering)
+    }
+
+    private companion object {
+        const val CHUNK_BYTES = 64 * 1024
     }
 }

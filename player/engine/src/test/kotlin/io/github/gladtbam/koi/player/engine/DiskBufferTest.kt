@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -37,6 +38,14 @@ class DiskBufferTest {
     @Volatile
     private var seekable = true
 
+    /** 网络卡住，放开以后才读得到。 */
+    @Volatile
+    private var stall: CountDownLatch? = null
+    private val stalled = AtomicInteger()
+
+    @Volatile
+    private var outOfMemory = false
+
     private inner class Download(private var position: Long) : VideoDownload {
         override fun open(): Long? {
             connections += position
@@ -44,6 +53,11 @@ class DiskBufferTest {
         }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            stall?.let {
+                stalled.incrementAndGet()
+                it.await()
+            }
+            if (outOfMemory) throw OutOfMemoryError()
             if (position >= breaksAt) throw IOException("断开了")
             val count = minOf(length, 700, file.size - position.toInt())
             if (count == 0) return C.RESULT_END_OF_INPUT
@@ -150,6 +164,39 @@ class DiskBufferTest {
         waitUntil("后面没有下载完") { buffer.bytesAhead() == file.size - 91_500 }
         buffer.check(5_000)
         assertEquals(file.size.toLong(), served)
+    }
+
+    @Test(timeout = 20_000)
+    fun `网络卡住时跳走又跳回来，原来那个连接后来读到的不占着地方`() {
+        val buffer = buffer(slots = 12)
+        buffer.check(99_000, 10)
+        repeat(10) { round ->
+            val gate = CountDownLatch(1)
+            stalled.set(0)
+            stall = gate
+            val from = round * 7_000L
+            for ((index, position) in listOf(from, from + 3_000, from).withIndex()) {
+                buffer.open(position)
+                waitUntil("没有开始下载") { stalled.get() > index }
+            }
+            stall = null
+            gate.countDown()
+            buffer.checkNext(from.toInt(), 1_000)
+        }
+        val before = connections.size
+        buffer.check(0)
+        assertTrue("连了 ${connections.size - before} 次", connections.size - before < 60)
+    }
+
+    @Test
+    fun `下载时内存不够不会让应用崩溃，当作出错重试`() {
+        val buffer = buffer()
+        buffer.check(0, 10)
+        outOfMemory = true
+        buffer.open(80_000)
+        waitUntil("没有重试") { connections.count { it >= 80_000 } > 2 }
+        outOfMemory = false
+        buffer.check(80_000)
     }
 
     @Test

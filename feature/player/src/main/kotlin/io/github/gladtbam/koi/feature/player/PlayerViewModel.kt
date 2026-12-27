@@ -48,6 +48,7 @@ import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -441,7 +442,9 @@ class PlayerViewModel @AssistedInject constructor(
                     stopForSleep()
                     return
                 }
-                if (!groupNext()) switcher.skippedToEnd(otherwise, onSwitched)
+                // 组里没有下一项时跳到片尾
+                val moved = group.next() ?: return switcher.skippedToEnd(otherwise, onSwitched)
+                if (!moved) otherwise()
             }
 
             override fun undoSkip(request: PlaybackRequest) = switcher.undoSkip(request)
@@ -1164,7 +1167,7 @@ class PlayerViewModel @AssistedInject constructor(
     }
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
-    private suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Long? {
+    private suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {
         val settings = playbackSettings.settings.first()
         if (!AutoQuality.shouldMeasure(settings, quality, qualityPicked, canTranscodeVideo)) return null
         return if (whilePlaying) bandwidthEstimator.recent(session) else bandwidthEstimator.estimate(session)
@@ -1174,7 +1177,7 @@ class PlayerViewModel @AssistedInject constructor(
         session: Session,
         detail: ItemDetail,
         target: PlaybackRequest,
-        bandwidth: Long?,
+        bandwidth: Bandwidth?,
     ) {
         val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, quality, qualityPicked))
             // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
@@ -1289,7 +1292,7 @@ class PlayerViewModel @AssistedInject constructor(
             quality = currentQuality,
             qualityOptions = qualityOptions(version),
             transcodeAllowed = !playing.serverRefused,
-            bandwidth = bandwidth,
+            bandwidth = bandwidth?.total,
             autoQuality = playing.autoQuality != null,
             frameRateSwitch = when {
                 displayTarget != null -> FrameRateSwitch.Pending

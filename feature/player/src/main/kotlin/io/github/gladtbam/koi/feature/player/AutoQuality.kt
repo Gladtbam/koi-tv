@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.measuresBandwidth
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.qualityForBandwidth
@@ -13,7 +14,7 @@ internal object AutoQuality {
     fun shouldMeasure(settings: PlaybackSettings, chosen: StreamQuality?, picked: Boolean, canTranscode: Boolean?): Boolean =
         settings.measuresBandwidth(chosen, picked, canTranscode)
 
-    /** 网速约 [bandwidth] 时自动选的画质。账号不能转码时服务器不会转，降不了，为 null。 */
-    fun choose(version: MediaVersion, bandwidth: Long?, canTranscode: Boolean?): StreamQuality? =
+    /** 网速是 [bandwidth] 时自动选的画质。账号不能转码时服务器不会转，降不了，为 null。 */
+    fun choose(version: MediaVersion, bandwidth: Bandwidth?, canTranscode: Boolean?): StreamQuality? =
         if (bandwidth == null || canTranscode == false) null else version.qualityForBandwidth(bandwidth)
 }

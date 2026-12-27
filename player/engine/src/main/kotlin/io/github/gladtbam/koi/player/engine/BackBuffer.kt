@@ -29,8 +29,8 @@ internal class BackBuffer(private val totalBytes: Int) {
         // 整个片子都读完了，留着的不会挤占别的
         if (bufferedUs == C.TIME_END_OF_SOURCE) return positionUs - MAX_KEPT_US
         loaded.onLoaded(bufferedUs, allocatedBytes)
-        // 只能从关键帧开始丢，实际留着的比算的多。内存占满了、前面又不多了，就全让出来
-        if (allocatedBytes >= totalBytes / 100 * FULL_PERCENT && bufferedUs - positionUs < ENOUGH_AHEAD_US) return positionUs
+        // 要从关键帧开始留，实际留着的比算的多。内存占满了、前面又不多了，就全让出来
+        if (isFull(allocatedBytes) && bufferedUs - positionUs < ENOUGH_AHEAD_US) return positionUs
         val playedBytes = loaded.until(positionUs)
         fun leftAfter(aheadUs: Long) = totalBytes - (loaded.until(positionUs + aheadUs) - playedBytes)
         fun keptWithin(bytes: Double) = positionUs - loaded.positionAt(playedBytes - bytes.coerceAtLeast(0.0))
@@ -41,12 +41,22 @@ internal class BackBuffer(private val totalBytes: Int) {
         return (positionUs - keptUs).also(loaded::forgetBefore)
     }
 
+    /**
+     * 占满了，前面却快放完了：关键帧隔得远、码率又高，光是最近一个关键帧到现在这一段就占满了内存。
+     * 这时连关键帧也不留，不然一点都丢不掉，前面读不进来，播放就停在这里。
+     */
+    fun isStarved(positionUs: Long, bufferedUs: Long, allocatedBytes: Int): Boolean =
+        bufferedUs != C.TIME_END_OF_SOURCE && isFull(allocatedBytes) && bufferedUs - positionUs < STARVED_AHEAD_US
+
+    private fun isFull(allocatedBytes: Int): Boolean = allocatedBytes >= totalBytes / 100 * FULL_PERCENT
+
     private companion object {
         const val AHEAD_FIRST_US = 20_000_000L
         const val KEPT_FIRST_US = 15_000_000L
         const val AHEAD_THEN_US = 30_000_000L
         const val MAX_KEPT_US = 30_000_000L
         const val ENOUGH_AHEAD_US = 10_000_000L
+        const val STARVED_AHEAD_US = 5_000_000L
         const val FULL_PERCENT = 90
     }
 }
@@ -131,10 +141,14 @@ internal class BackBufferPeriod(
         if (period.bufferedPositionUs == actualUs) backBuffer.restart(actualUs)
     }
 
-    /** 从关键帧开始留，不然退回去的第一段解不出来。 */
+    /** 从关键帧开始留，不然退回去的第一段解不出来；[BackBuffer.isStarved] 时除外。 */
     override fun discardBuffer(positionUs: Long, toKeyframe: Boolean) {
         val before = allocator.totalBytesAllocated
-        period.discardBuffer(backBuffer.discardBeforeUs(positionUs, period.bufferedPositionUs, before), true)
+        val bufferedUs = period.bufferedPositionUs
+        period.discardBuffer(
+            backBuffer.discardBeforeUs(positionUs, bufferedUs, before),
+            !backBuffer.isStarved(positionUs, bufferedUs, before),
+        )
         backBuffer.onDiscarded((before - allocator.totalBytesAllocated).coerceAtLeast(0))
     }
 }

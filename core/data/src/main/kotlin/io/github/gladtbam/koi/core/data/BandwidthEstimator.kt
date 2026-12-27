@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import android.os.SystemClock
 import android.util.Log
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.ServerHeaders
@@ -23,9 +24,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** 有效期内量过的到服务器的网速，每秒比特；没量过时为 null，不去量。 */
+/** 有效期内量过的到服务器的网速；没量过时为 null，不去量。 */
 fun interface RecentBandwidth {
-    suspend fun recent(session: Session): Long?
+    suspend fun recent(session: Session): Bandwidth?
 }
 
 /**
@@ -33,7 +34,7 @@ fun interface RecentBandwidth {
  *
  * 新连接刚开始时速度要逐步爬升，经过 CDN 时开头一秒左右可能只有稳定速度的零头，所以只算后一半时间里收到的数据。
  * 提前下完时同样只算后一半。同一台服务器 [CACHE_MS] 内不重复量：看完一集接着播下一集时不用再量。
- * 允许多连接加载的服务器（见 [ServerInfo.parallelLoading]）同时下几段，加起来算。
+ * 允许多连接加载的服务器（见 [ServerInfo.parallelLoading]）量两次：先用一个连接，再同时下几段加起来算。
  * 详情页打开时就先量好（见 [PlaybackPrefetch]），按播放时直接用。
  */
 @Singleton
@@ -52,24 +53,24 @@ class BandwidthEstimator internal constructor(
         { Log.i(TAG, it) },
     )
 
-    private class Measurement(val bitsPerSecond: Long, val atMillis: Long)
+    private class Measurement(val bandwidth: Bandwidth, val atMillis: Long)
 
     private val mutex = Mutex()
     private val measurements = HashMap<String, Measurement>()
 
-    /** 到 [session] 的服务器的网速，每秒比特；量不出来时为 null。 */
-    suspend fun estimate(session: Session): Long? = mutex.withLock { valid(session) ?: measureAndKeep(session) }
+    /** 到 [session] 的服务器的网速；量不出来时为 null。 */
+    suspend fun estimate(session: Session): Bandwidth? = mutex.withLock { valid(session) ?: measureAndKeep(session) }
 
     /** 不管有没有量过，重新量一次。之后播放时也用这次的结果。 */
-    suspend fun remeasure(session: Session): Long? = mutex.withLock { measureAndKeep(session) }
+    suspend fun remeasure(session: Session): Bandwidth? = mutex.withLock { measureAndKeep(session) }
 
-    private suspend fun measureAndKeep(session: Session): Long? =
+    private suspend fun measureAndKeep(session: Session): Bandwidth? =
         measure(session)?.also { measurements[session.server.measured] = Measurement(it, now()) }
 
-    override suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
+    override suspend fun recent(session: Session): Bandwidth? = mutex.withLock { valid(session) }
 
-    private fun valid(session: Session): Long? =
-        measurements[session.server.measured]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond
+    private fun valid(session: Session): Bandwidth? =
+        measurements[session.server.measured]?.takeIf { now() - it.atMillis < CACHE_MS }?.bandwidth
 
     /** 到服务器的延迟，毫秒：连上以后来回几次，取中间的一次。连不上时为 null。 */
     suspend fun latencyMillis(session: Session): Long? = try {
@@ -81,11 +82,12 @@ class BandwidthEstimator internal constructor(
         null
     }
 
-    private suspend fun measure(session: Session): Long? {
-        if (!session.server.parallelLoading) return measureOnce(session)
+    private suspend fun measure(session: Session): Bandwidth? {
+        val single = measureOnce(session) ?: return null
+        if (!session.server.parallelLoading || single >= FAST_ENOUGH) return Bandwidth(single)
         // 个别连接被服务器拒绝时，只算连上的
-        return coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }
-            .filterNotNull().takeIf { it.isNotEmpty() }?.sum()
+        val together = coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }.filterNotNull().sum()
+        return Bandwidth(total = maxOf(single, together), single = single)
     }
 
     private suspend fun measureOnce(session: Session): Long? {
@@ -121,6 +123,9 @@ class BandwidthEstimator internal constructor(
 
         /** 播放时最多 4 个连接，每一块都要重新请求，大约顶 3 个一直下载的。 */
         internal const val PARALLEL_PROBES = 3
+
+        /** 一个连接就有这么快时，什么片子都够了，不用再量几个连接的。 */
+        internal const val FAST_ENOUGH = 200_000_000L
 
         /** 记量过的网速用：允不允许多连接，结果不一样。 */
         private val ServerInfo.measured: String get() = if (parallelLoading) "$baseUrl 多连接" else baseUrl

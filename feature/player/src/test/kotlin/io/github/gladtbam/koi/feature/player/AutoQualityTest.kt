@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -44,10 +45,10 @@ class AutoQualityTest {
 
     @Test
     fun `不能转码的账号即使量到网速不够也不降画质`() {
-        assertEquals(StreamQuality.P720_3M, AutoQuality.choose(remux, bandwidth = 6_200_000, canTranscode = true))
+        assertEquals(StreamQuality.P720_3M, AutoQuality.choose(remux, bandwidth = Bandwidth(6_200_000), canTranscode = true))
         // 没问到权限时当作能转码，服务器拒绝了再退回直接播放
-        assertEquals(StreamQuality.P720_3M, AutoQuality.choose(remux, bandwidth = 6_200_000, canTranscode = null))
-        assertNull(AutoQuality.choose(remux, bandwidth = 6_200_000, canTranscode = false))
+        assertEquals(StreamQuality.P720_3M, AutoQuality.choose(remux, bandwidth = Bandwidth(6_200_000), canTranscode = null))
+        assertNull(AutoQuality.choose(remux, bandwidth = Bandwidth(6_200_000), canTranscode = false))
         assertNull(AutoQuality.choose(remux, bandwidth = null, canTranscode = true))
     }
 }

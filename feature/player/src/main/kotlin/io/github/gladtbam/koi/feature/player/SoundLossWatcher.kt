@@ -4,11 +4,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.SoundOutputKind
+import io.github.gladtbam.koi.player.engine.soundOutput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,6 +29,7 @@ enum class SoundLoss {
 
 /**
  * 盯着系统的两种广播：声音要从耳机换到喇叭（`ACTION_AUDIO_BECOMING_NOISY`），以及 HDMI 断开（`ACTION_HDMI_AUDIO_PLUG`）。
+ * 接着 HDMI 时，系统不发前一种（它认为声音不会从喇叭里放出来），所以还要看断开的是不是正在出声的那个设备。
  * 只在播放页显示时开着。
  *
  * 只关电视、不关盒子时，有的电视待机后 HDMI 仍然连着，盒子不知道，这里也就收不到。
@@ -33,12 +37,14 @@ enum class SoundLoss {
  */
 internal class SoundLossWatcher(
     private val context: Context,
-    scope: CoroutineScope,
-    soundOutput: StateFlow<SoundOutput>,
+    private val scope: CoroutineScope,
+    private val soundOutput: StateFlow<SoundOutput>,
     onLost: (SoundLoss) -> Unit,
 ) {
-    private val rules = SoundLossRules(scope, { soundOutput.value.kind }, onLost)
+    private val rules = SoundLossRules(scope, onLost)
+    private val audioManager get() = context.getSystemService(AudioManager::class.java)
     private var registered = false
+    private var watching: Job? = null
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -49,19 +55,22 @@ internal class SoundLossWatcher(
         }
     }
 
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+            // 同一个耳机可能有几种连接方式，断开一种时另一种还在出声
+            val left = connected().map(::soundOutput)
+            removed.map(::soundOutput).filterNot { it in left }.forEach(rules::onRemoved)
+        }
+    }
+
+    private fun connected(): Array<AudioDeviceInfo> = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+
     private fun onHdmi(intent: Intent) {
         val plugged = intent.getIntExtra(AudioManager.EXTRA_AUDIO_PLUG_STATE, 0) == 1
         rules.onHdmi(plugged = plugged && !hasArc())
     }
 
-    private fun hasArc(): Boolean = context.getSystemService(AudioManager::class.java)
-        .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        .any {
-            when (it.type) {
-                AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC -> true
-                else -> false
-            }
-        }
+    private fun hasArc(): Boolean = connected().any { soundOutput(it).kind == SoundOutputKind.ARC }
 
     fun start() {
         if (registered) return
@@ -71,12 +80,16 @@ internal class SoundLossWatcher(
         ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             ?.takeIf { it.action == AudioManager.ACTION_HDMI_AUDIO_PLUG }
             ?.let(::onHdmi)
+        watching = scope.launch { soundOutput.collect(rules::onOutput) }
+        audioManager.registerAudioDeviceCallback(devices, null)
     }
 
     fun stop() {
         if (!registered) return
         registered = false
         context.unregisterReceiver(receiver)
+        audioManager.unregisterAudioDeviceCallback(devices)
+        watching?.cancel()
         rules.forget()
     }
 }
@@ -86,15 +99,20 @@ internal class SoundLossWatcher(
  */
 internal class SoundLossRules(
     private val scope: CoroutineScope,
-    private val outputKind: () -> SoundOutputKind,
     private val onLost: (SoundLoss) -> Unit,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    /** 声音正从哪里出来，在这之前从哪里，什么时候换的。 */
+    private var output = SoundOutput.UNKNOWN
+    private var outputBefore = SoundOutput.UNKNOWN
+    private var outputChangedAt = 0L
+
     /** HDMI 接着电视。还不知道时为 null；电视机自己播放时一直是 false。 */
     private var hdmiPlugged: Boolean? = null
     private var waiting: Job? = null
 
     fun onBecomingNoisy() {
-        val fromHdmi = when (outputKind()) {
+        val fromHdmi = when (output.kind) {
             // 声音本来就从 HDMI 出，断开的就是它
             SoundOutputKind.HDMI -> true
             // 还没出过声，不知道从哪里出：接着电视的盒子多半是换刷新率时 HDMI 断了一下
@@ -102,6 +120,23 @@ internal class SoundLossRules(
             else -> false
         }
         if (fromHdmi) waitForHdmi() else onLost(SoundLoss.HEADPHONES)
+    }
+
+    fun onOutput(current: SoundOutput) {
+        if (current == output) return
+        outputBefore = output
+        outputChangedAt = now()
+        output = current
+    }
+
+    /** [removed] 断开了。声音正从它那里出来时停下；换到别的设备的通知可能先到，刚换走的也算。 */
+    fun onRemoved(removed: SoundOutput) {
+        val personal = when (removed.kind) {
+            SoundOutputKind.BLUETOOTH, SoundOutputKind.USB, SoundOutputKind.WIRED -> true
+            else -> false
+        }
+        val inUse = removed == output || (removed == outputBefore && now() - outputChangedAt < JUST_CHANGED_MS)
+        if (personal && inUse) onLost(SoundLoss.HEADPHONES)
     }
 
     fun onHdmi(plugged: Boolean) {
@@ -131,5 +166,6 @@ internal class SoundLossRules(
 
     companion object {
         const val HDMI_GRACE_MS = 8_000L
+        const val JUST_CHANGED_MS = 2_000L
     }
 }

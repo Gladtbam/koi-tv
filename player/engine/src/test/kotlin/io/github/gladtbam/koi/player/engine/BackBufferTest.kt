@@ -29,8 +29,9 @@ class BackBufferTest {
                 now++
                 repeat(perSecond) { if (megabytes(first, buffered) < total) buffered++ }
                 val held = megabytes(first, buffered)
-                val before = back.discardBeforeUs(seconds(now), seconds(buffered), mib(held)) / 1_000_000
-                first = maxOf(first, (before.toInt() / gop) * gop)
+                val before = (back.discardBeforeUs(seconds(now), seconds(buffered), mib(held)) / 1_000_000).toInt()
+                val starved = back.isStarved(seconds(now), seconds(buffered), mib(held))
+                first = maxOf(first, if (starved) before else (before / gop) * gop)
                 back.onDiscarded(mib(held - megabytes(first, buffered)))
                 check()
             }
@@ -93,6 +94,16 @@ class BackBufferTest {
     }
 
     @Test
+    fun `一个关键帧到下一个之间就比内存大时，照样能一直放下去`() {
+        // 33 Mbps、每隔 10 秒一个关键帧，32 MB 只放得下 8 秒
+        val film = Film(total = 32, gop = 10) { 4.0 }
+        film.playUntil(300) { assertTrue("前面 ${film.ahead} 秒", film.ahead >= 3) }
+        // 高到前面只放得下 1 秒的也一样
+        val huge = Film(total = 16, gop = 10) { 12.0 }
+        huge.playUntil(300) { assertTrue("前面 ${huge.ahead} 秒", huge.ahead >= 1) }
+    }
+
+    @Test
     fun `网慢时前面也少，但内存没占满，照样留着`() {
         val film = Film(total = 48) { 1.0 }
         film.playUntil(60, perSecond = 1)
@@ -134,6 +145,17 @@ class BackBufferTest {
         // 要是当成从 1005 秒重新读的，会算成每秒 1.14 MB，只留 15 秒
         wrapped.discardBuffer(seconds(1005), false)
         assertEquals(listOf("丢掉 997 秒之前，从关键帧留 true", "丢掉 987 秒之前，从关键帧留 true"), asked)
+    }
+
+    @Test
+    fun `占满了、前面又快放完时，不为了留关键帧而一点都丢不掉`() {
+        val wrapped = BackBufferPeriod(period, allocator, BackBuffer(mib(32.0)))
+        wrapped.seekToUs(0)
+        buffered = seconds(8)
+        allocated = mib(32.0)
+        wrapped.discardBuffer(seconds(2), true)
+        wrapped.discardBuffer(seconds(4), true)
+        assertEquals(listOf("丢掉 2 秒之前，从关键帧留 true", "丢掉 4 秒之前，从关键帧留 false"), asked)
     }
 
     @Test

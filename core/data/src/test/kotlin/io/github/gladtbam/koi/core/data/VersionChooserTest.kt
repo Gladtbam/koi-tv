@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.DynamicRange
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -71,7 +72,7 @@ class VersionChooserTest {
             backdrop = null, versions = listOf(large, small),
         )
         val session = Session(ServerInfo("server-1", "NAS", "12.0.0", ServerType.JELLYFIN, "http://192.168.1.10:8096"), "user-1", "小明", "token")
-        var bandwidth: Long? = null
+        var bandwidth: Bandwidth? = null
         val settings = MutableStateFlow(PlaybackSettings())
         val chooser = VersionChooser(
             playbackMemory = object : PlaybackMemoryRepository by unused() {
@@ -87,13 +88,13 @@ class VersionChooserTest {
         )
         // 没量过
         assertEquals(large, chooser.choose(session, detail))
-        bandwidth = 30_000_000
+        bandwidth = Bandwidth(30_000_000)
         assertEquals(small, chooser.choose(session, detail))
         assertEquals(large, chooser.choose(session, detail, StreamQuality.AUTO, qualityPicked = true))
-        bandwidth = 200_000_000
+        bandwidth = Bandwidth(200_000_000)
         assertEquals(large, chooser.choose(session, detail))
         // 不按网速降画质
-        bandwidth = 30_000_000
+        bandwidth = Bandwidth(30_000_000)
         settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
         assertEquals(large, chooser.choose(session, detail))
     }
