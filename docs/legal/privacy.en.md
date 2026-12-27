@@ -9,7 +9,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - The addresses of the servers you sign in to (including any extra local or remote addresses you add, and the MAC address used to wake the server), your user names, where your profile pictures are on the server, and the access tokens the servers give Koi. Koi does not store passwords.
 - Server certificates you chose to trust (usually self-signed): only the certificate's fingerprint and the server's host name and port. Deleted the next time you open Koi once no account uses that address.
 - Any PIN you set for an account: only a salted hash is stored, never the PIN itself, and it is never sent to the server.
-- Playback settings, remote key settings and subtitle timing; the audio and subtitle tracks, version, picture size, volume boost and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting and filters last used in each library.
+- Playback settings, remote key settings and subtitle timing; the audio and subtitle tracks, version, picture size, volume boost, left or right channel and video decoding remembered for each series; the home and sidebar layout of each account, and the sorting and filters last used in each library.
 - The posters and other images Koi has shown, kept as a cache. You can clear it in Settings → About → Storage.
 - Up to 10 recent searches for each account. You can clear them on the search page, and they are deleted when you sign out of the account.
 - Watch progress that could not be reported while the server was unreachable: sent and deleted automatically once it can be reached again, kept for at most 30 days, and deleted when you sign out.
@@ -25,7 +25,7 @@ Except for settings sync, described below, this data stays on your TV. It is exc
 
 ## Settings sync
 
-If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home layout, font substitution rules, theme and poster size are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
+If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, poster size and title display are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
 
 ## What Koi connects to
 

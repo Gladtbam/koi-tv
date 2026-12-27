@@ -507,7 +507,7 @@
     <string name="settings_transfer">Export and import settings</string>
     <string name="settings_transfer_detail">Save your settings to a file, then import them on a new TV or after reinstalling</string>
     <string name="transfer_title">Export and import settings</string>
-    <string name="transfer_intro">Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules, theme, poster size and interface size. Accounts, server addresses, PINs and imported font files are not included.</string>
+    <string name="transfer_intro">Includes playback settings, text subtitle style, remote keys, home and sidebar layout, font substitution rules, theme, title display, poster size and interface size. Accounts, server addresses, PINs and imported font files are not included.</string>
     <string name="transfer_hint">Download a settings file from the page, or pick one you downloaded earlier to import. Importing replaces these settings on the TV. Settings that depend on the device, such as quality, HDR and audio output, are only imported between TVs of the same model. The page closes when you leave here.</string>
     <string name="transfer_done">Settings imported.</string>
     <plurals name="transfer_done_skipped">
@@ -563,7 +563,7 @@
 
     <!-- 设备能力页 -->
     <string name="settings_sync">Sync settings</string>
-    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
+    <string name="settings_sync_detail">TVs signed in to this account share playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, title display and poster size. They are stored on \"%1$s\" under the account. Quality, picture, audio output and casting settings stay on each TV.</string>
     <string name="settings_sync_turning_on">Checking for settings on the server…</string>
     <string name="settings_sync_failing">On, but the last sync didn\'t work. Koi will keep trying.</string>
     <string name="settings_sync_unreachable">Not turned on: couldn\'t reach the server.</string>
