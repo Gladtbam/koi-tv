@@ -37,6 +37,15 @@ class ServerRoute(private val addresses: List<URL>, val headers: List<ServerHead
     /** [url] 和其中一个地址是同一台服务器，见 [isSameServer]。 */
     fun isServer(url: URL): Boolean = addresses.any { isSameServer(it, url) }
 
+    /** [url] 的协议、主机和端口和其中一个地址都一样。 */
+    internal fun isAt(url: URL): Boolean = addresses.any { it.protocol.equals(url.protocol, ignoreCase = true) && isSameServer(it, url) }
+
+    /** 没写端口的地址，连接时还会同时试默认端口上的，见 [defaultServerPort]：[url] 是那样的一个。 */
+    internal fun isDefaultPortOf(url: URL): Boolean = addresses.any {
+        it.port < 0 && it.protocol.equals(url.protocol, ignoreCase = true) && it.host.equals(url.host, ignoreCase = true) &&
+            url.port == defaultServerPort(url.protocol)
+    }
+
     /** 用户填了代理、另外还有别处的地址时，局域网地址是在家里直接连的，不走代理；只有局域网地址时，就是要通过代理才到得了。 */
     fun proxyTo(url: URL): ServerProxy? = proxy?.takeUnless { url.isLocal && addresses.any { address -> !address.isLocal } }
 
@@ -77,16 +86,30 @@ class KnownServerRoutes(
         return route?.headersTo(current).orEmpty()
     }
 
-    // 只按协议、主机和端口认，不看路径：OkHttp 建连接时不知道要请求哪个路径，几台服务器也可能共用一个连接
-    override fun proxyFor(server: URL): ServerProxy? =
-        connectingProxy?.takeIf { it.isFor(server) }?.proxy
-            ?: known.filter { it.isServer(server) }.firstNotNullOfOrNull { it.proxyTo(server) }
+    /**
+     * 只按协议、主机和端口认，不看路径。同一个主机上的几台服务器各有各的端口：地址正好对得上的优先，它没填代理就是直接连，
+     * 不用旁边那台的。
+     */
+    override fun proxyFor(server: URL): ServerProxy? {
+        connectingProxy?.takeIf { it.isFor(server) }?.let { return it.proxy }
+        val routes = known.filter { it.isAt(server) }
+            .ifEmpty { known.filter { it.isServer(server) } }
+            .ifEmpty { known.filter { it.isDefaultPortOf(server) } }
+        return routes.firstNotNullOfOrNull { it.proxyTo(server) }
+    }
 
     override val proxies: List<ServerProxy> = listOfNotNull(connectingProxy?.proxy) + known.mapNotNull { it.proxy }
 
     /** 一个主机上按路径分给几台服务器时，取路径最长的；一样长时，正在登录的刚填，比保存着的新。 */
     private fun owner(url: URL): ServerRoute? =
         (listOfNotNull(connecting) + known).filter { it.match(url) != null }.maxByOrNull { it.match(url) ?: 0 }
+}
+
+/** Jellyfin 和 Emby 默认用的端口，HTTP 是 8096，HTTPS 是 8920。 */
+fun defaultServerPort(scheme: String): Int? = when (scheme.lowercase()) {
+    "http" -> 8096
+    "https" -> 8920
+    else -> null
 }
 
 /** 局域网里的地址。只看写法，不解析域名：在请求的线程上每次都要问。 */

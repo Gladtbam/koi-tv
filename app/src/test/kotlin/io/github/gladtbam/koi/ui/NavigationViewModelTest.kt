@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
+import io.github.gladtbam.koi.core.testing.FakeServerProxies
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
@@ -66,7 +67,7 @@ class NavigationViewModelTest {
             override val checks = MutableStateFlow(0)
             override fun isChecked(server: ServerInfo) = true
         }
-        val ready = ReadySession(sessions, gate, addresses, FakeLocalNetworkAccess())
+        val ready = ReadySession(sessions, gate, addresses, FakeLocalNetworkAccess(), FakeServerProxies())
         return NavigationViewModel(
             sessions,
             mediaLibraries,

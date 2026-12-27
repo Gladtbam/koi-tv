@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.core.data
 
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,6 +99,20 @@ class ReadySessionTest {
         ready.setForeground(true)
         runCurrent()
         assertEquals(listOf(null, lan), seen.drop(before))
+    }
+
+    @Test
+    fun `换了服务器的代理时再发一次，一直开着的连接才会重新连`() = runTest {
+        val proxy = MutableStateFlow<ServerProxy?>(null)
+        val ready = readySession(active, gate, addresses, proxyOf = { proxy })
+        val seen = record(ready.whileVisible)
+        ready.setForeground(true)
+        runCurrent()
+        assertEquals(listOf(lan), seen)
+
+        proxy.value = ServerProxy(ProxyType.HTTP, "192.168.1.2", 3128)
+        runCurrent()
+        assertEquals(listOf(lan, lan), seen)
     }
 
     @Test

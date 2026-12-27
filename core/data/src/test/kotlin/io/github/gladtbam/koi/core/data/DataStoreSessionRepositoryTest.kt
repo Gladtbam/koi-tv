@@ -404,6 +404,29 @@ class DataStoreSessionRepositoryTest {
     }
 
     @Test
+    fun `几台服务器用同一个代理和用户名时，改了密码都跟着改`() = runTest {
+        val repository = repository(backgroundScope)
+        val friend = session.copy(server = session.server.copy(id = "server-2", baseUrl = "https://friend.example.com"))
+        val away = session.copy(server = session.server.copy(id = "server-3", baseUrl = "https://away.example.com"))
+        listOf(session, friend, away).forEach { repository.setActive(it) }
+        val someoneElse = proxy.copy(user = "someone")
+        repository.setProxy("server-1", proxy)
+        repository.setProxy("server-3", someoneElse)
+
+        val changed = proxy.copy(password = "changed")
+        repository.setProxy("server-2", changed)
+        assertEquals(changed, repository.proxy("server-1").first())
+        assertEquals(someoneElse, repository.proxy("server-3").first())
+
+        // 登录时填的也一样
+        headers.setProxy(proxy)
+        headers.connectTo(friend.server.baseUrl)
+        repository.signIn(friend)
+        assertEquals(proxy, repository.proxy("server-1").first())
+        assertEquals(proxy, repository.proxy("server-2").first())
+    }
+
+    @Test
     fun `在设置里改代理不影响请求头，反过来也一样`() = runTest {
         val repository = repository(backgroundScope)
         repository.signIn(session, key)

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.common
 
+import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.github.gladtbam.koi.core.model.KnownServerRoutes
 import io.github.gladtbam.koi.core.model.ProxyType
@@ -14,6 +15,8 @@ import java.net.ServerSocket
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -43,20 +46,26 @@ class ProxiedConnectionsTest {
 
     private val client = OkHttpClient.Builder().through(routes).connectTimeout(2, TimeUnit.SECONDS).build()
 
+    private val executor = Executors.newCachedThreadPool()
+
     @After
-    fun tearDown() = servers.forEach { it.stop(0) }
+    fun tearDown() {
+        servers.forEach { it.stop(0) }
+        executor.shutdownNow()
+    }
 
     /** 名叫 [name] 的服务器或代理，返回端口。[login] 不为 null 时没带对就回 407。 */
-    private fun serve(name: String, login: String? = null): Int {
+    private fun serve(name: String, login: String? = null, onRequest: (HttpExchange) -> Int = { 200 }): Int {
         val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
         server.createContext("/") { exchange ->
             val given = exchange.requestHeaders.getFirst("Proxy-Authorization")
             received += "$name ${exchange.requestURI} $given"
             val allowed = login == null || given == login
             if (!allowed) exchange.responseHeaders.add("Proxy-Authenticate", "Basic realm=\"proxy\"")
-            exchange.sendResponseHeaders(if (allowed) 200 else 407, -1)
+            exchange.sendResponseHeaders(if (allowed) onRequest(exchange) else 407, -1)
             exchange.close()
         }
+        server.executor = executor
         server.start()
         servers += server
         return server.address.port
@@ -103,6 +112,46 @@ class ProxiedConnectionsTest {
         proxy = null
         get("$nas/c")
         assertEquals(listOf("代理一 $nas/a null", "代理二 $nas/b null", "服务器 /c null"), received.toList())
+    }
+
+    @Test(timeout = 20_000)
+    fun `换代理时还有请求没收完，后面的请求也不用原来的连接`() {
+        val started = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        nas = "http://127.0.0.1:" + serve("服务器") {
+            if (it.requestURI.path == "/slow") {
+                started.countDown()
+                finish.await()
+            }
+            200
+        }
+        val slow = executor.submit { get("$nas/slow") }
+        started.await()
+        proxy = http(serve("代理"))
+        get("$nas/a")
+        finish.countDown()
+        slow.get()
+        repeat(3) { get("$nas/b") }
+        assertEquals(listOf("服务器 /slow null") + listOf("a", "b", "b", "b").map { "代理 $nas/$it null" }, received.toList())
+    }
+
+    @Test
+    fun `跳转到别的主机时也走代理，代理的密码只发给代理`() {
+        nas = "http://nas.example.com:8096"
+        val login = "Basic a29pOnNlY3JldA=="
+        val port = serve("代理", login) {
+            if (it.requestURI.host != "nas.example.com") return@serve 200
+            it.responseHeaders.add("Location", "http://cdn.example.com/video")
+            302
+        }
+        proxy = http(port, "koi", "secret")
+        assertEquals(200, get("$nas/Items"))
+        assertEquals("代理 http://cdn.example.com/video $login", received.last())
+
+        received.clear()
+        val other = "http://127.0.0.1:${serve("别的")}"
+        client.newCall(Request.Builder().url(other).header("Proxy-Authorization", login).build()).execute().close()
+        assertEquals(listOf("别的 / null"), received.toList())
     }
 
     @Test

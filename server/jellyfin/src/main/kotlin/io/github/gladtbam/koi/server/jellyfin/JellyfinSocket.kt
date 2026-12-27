@@ -1,9 +1,11 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.forServerSocket
 import java.util.concurrent.TimeUnit
@@ -56,7 +58,7 @@ internal sealed interface JellyfinSocketEvent {
 internal class JellyfinSocket @Inject constructor(
     private val clients: JellyfinClients,
     tls: ServerTls,
-    routes: ServerRoutes,
+    private val routes: ServerRoutes,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -68,8 +70,10 @@ internal class JellyfinSocket @Inject constructor(
         .pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** 换令牌、换地址都要重新连，所以键里都有。 */
-    private val connections = HashMap<Triple<String, String, String>, SharedFlow<JellyfinSocketEvent>>()
+    /** 换令牌、换地址、换代理都要重新连，所以都有。 */
+    private data class ConnectionKey(val account: String, val token: String, val address: String, val proxy: ServerProxy?)
+
+    private val connections = HashMap<ConnectionKey, SharedFlow<JellyfinSocketEvent>>()
 
     /** [session] 的连接上收到的消息（心跳除外），按收到的顺序。同一个会话的几个收集者共用一条连接。 */
     fun messages(session: Session): Flow<OutboundWebSocketMessage> =
@@ -77,10 +81,11 @@ internal class JellyfinSocket @Inject constructor(
 
     /** 同 [messages]，另外每次连上（包括断线后重连）时有一个 [JellyfinSocketEvent.Connected]。 */
     @Synchronized
-    fun events(session: Session): Flow<JellyfinSocketEvent> =
-        connections.getOrPut(Triple(session.key, session.accessToken, session.server.baseUrl)) {
-            connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS))
-        }
+    fun events(session: Session): Flow<JellyfinSocketEvent> {
+        val address = session.server.baseUrl
+        val key = ConnectionKey(session.key, session.accessToken, address, serverUrl(address)?.let(routes::proxyFor))
+        return connections.getOrPut(key) { connection(session).shareIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS)) }
+    }
 
     private fun connection(session: Session): Flow<JellyfinSocketEvent> = channelFlow {
         var retryDelay = RETRY_MIN_MS

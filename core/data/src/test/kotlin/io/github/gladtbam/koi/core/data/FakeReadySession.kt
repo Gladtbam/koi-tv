@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.certificates.certificateAt
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerProxy
 import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +35,8 @@ internal fun TestScope.readySession(
     gateState: Flow<AccountGateState> = activeSession.map { it?.let { s -> AccountGateState.Entered(s.key) } ?: AccountGateState.SignedOut },
     addresses: ServerAddresses = FakeAddresses(),
     settlingLocalNetwork: Flow<Boolean> = flowOf(false),
-) = ReadySession(activeSession, gateState, addresses, settlingLocalNetwork) { currentTime }
+    proxyOf: (String) -> Flow<ServerProxy?> = { flowOf(null) },
+) = ReadySession(activeSession, gateState, addresses, settlingLocalNetwork, proxyOf) { currentTime }
 
 /** 测试用的证书记录：[reject] 相当于连的时候没通过验证，[trusted] 是信任过的。 */
 internal class FakeCertificates : ServerCertificates {

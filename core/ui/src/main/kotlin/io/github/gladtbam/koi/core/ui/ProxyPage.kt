@@ -59,9 +59,14 @@ data class ProxyUiState(
 
 /** 用户在页面上填的内容，还没检查。 */
 class ProxyInput(val type: ProxyType, val address: String, val user: String, val password: String) {
-    /** 写得不对时为 null。没填密码、主机和用户名都没变时，沿用 [current] 的。 */
+    /**
+     * 写得不对时为 null。没填密码、主机和用户名都没变时，沿用 [current] 的。
+     * 用户名还是页面上原来就有的那个、又粘贴了带登录信息的整条地址时，用粘贴的。
+     */
     fun toProxy(current: ServerProxy?): ServerProxy? {
-        val proxy = ServerProxy.parse(type, address, user, password) ?: return null
+        val untouched = current != null && password.isEmpty() && user.trim() == current.user
+        val pasted = if (untouched) ServerProxy.parse(type, address, user = "", password = "")?.takeIf { it.user.isNotEmpty() } else null
+        val proxy = pasted ?: ServerProxy.parse(type, address, user, password) ?: return null
         val keepsPassword = proxy.password.isEmpty() && current != null &&
             proxy.user.isNotEmpty() && proxy.user == current.user && proxy.host.equals(current.host, ignoreCase = true)
         return if (keepsPassword) proxy.copy(password = current.password) else proxy
@@ -102,14 +107,16 @@ fun ProxyPage(
     val address = remember { TextFieldState() }
     val user = remember { TextFieldState() }
     val password = remember { TextFieldState() }
-    // 保存后换成实际存下的，清除后清空
-    LaunchedEffect(state.saved, state.loaded) {
-        if (!state.loaded) return@LaunchedEffect
+    fun showSaved() {
         state.saved?.let { type = it.type }
         address.setTextAndPlaceCursorAtEnd(state.saved?.address.orEmpty())
         user.setTextAndPlaceCursorAtEnd(state.saved?.user.orEmpty())
         password.clearText()
     }
+    // 保存后换成实际存下的，清除后清空
+    LaunchedEffect(state.saved, state.loaded) { if (state.loaded) showSaved() }
+    // 只换了密码时存下的看起来没有变，粘贴的地址里的密码也不能留在页面上
+    LaunchedEffect(state.result) { if (state.result?.kind == ProxyEdit.Kind.SAVED || state.result?.kind == ProxyEdit.Kind.TESTING) showSaved() }
     val save = { onSave(ProxyInput(type, address.text.toString(), user.text.toString(), password.text.toString())) }
 
     val title = stringResource(R.string.ui_proxy_title)

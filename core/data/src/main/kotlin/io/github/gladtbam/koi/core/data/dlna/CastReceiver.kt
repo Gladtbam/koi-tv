@@ -69,6 +69,9 @@ class CastReceiver internal constructor(
     private val foreground = MutableStateFlow(false)
     private val screen = MutableStateFlow<CastScreen?>(null)
 
+    /** 投屏的播放页开着。 */
+    val isPlaying: Flow<Boolean> = screen.map { it != null }.distinctUntilChanged()
+
     /** 有没有 Koi 的页面在显示。 */
     fun setForeground(visible: Boolean) {
         foreground.value = visible

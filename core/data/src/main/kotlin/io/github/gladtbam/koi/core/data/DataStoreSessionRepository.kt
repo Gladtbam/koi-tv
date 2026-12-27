@@ -68,7 +68,9 @@ internal class DataStoreSessionRepository(
                 activeKey = session.key,
                 pins = stored.pins - session.key,
                 expiredNames = stored.expiredNames - session.key,
-                requestHeaders = stored.requestHeaders.forServers(sessions) + settingsAfterLogin(session.server, stored),
+                requestHeaders = settingsAfterLogin(session.server, stored).let { settings ->
+                    stored.requestHeaders.forServers(sessions).withLogin(settings[session.server.id]?.proxy) + settings
+                },
             ).withServer(saved.server.id) { server ->
                 // 这次登录用了新的地址时，这台服务器上的其他账号也有
                 if (saved.server.addresses.isEmpty()) server else server.copy(addresses = saved.server.addresses)
@@ -227,7 +229,8 @@ internal class DataStoreSessionRepository(
 
     override suspend fun setProxy(serverId: String, proxy: ServerProxy?) {
         dataStore.updateData { stored ->
-            if (stored.sessions.none { it.server.id == serverId }) stored else stored.withSettings(serverId) { it.copy(proxy = proxy) }
+            if (stored.sessions.none { it.server.id == serverId }) return@updateData stored
+            stored.copy(requestHeaders = stored.requestHeaders.withLogin(proxy)).withSettings(serverId) { it.copy(proxy = proxy) }
         }
     }
 
@@ -281,6 +284,20 @@ private fun StoredSessions.withSettings(serverId: String, transform: (StoredHead
     val changed = transform(requestHeaders[serverId] ?: StoredHeaders())
     val others = requestHeaders - serverId
     return copy(requestHeaders = if (changed.headers.isEmpty() && changed.proxy == null) others else others + (serverId to changed))
+}
+
+/**
+ * 几台服务器用着同一个代理、同一个用户名时，密码也换成 [proxy] 的。SOCKS5 代理要求登录时，系统不说是连哪台服务器的，
+ * 见 ProxyLogins：留着旧的可能会拿它去登录。
+ */
+private fun Map<String, StoredHeaders>.withLogin(proxy: ServerProxy?): Map<String, StoredHeaders> {
+    if (proxy == null) return this
+    return mapValues { (_, settings) ->
+        val same = settings.proxy?.takeIf {
+            it.type == proxy.type && it.host.equals(proxy.host, ignoreCase = true) && it.port == proxy.port && it.user == proxy.user
+        }
+        if (same == null) settings else settings.copy(proxy = same.copy(password = proxy.password))
+    }
 }
 
 private fun <T> Map<String, T>.forServers(sessions: List<Session>): Map<String, T> =

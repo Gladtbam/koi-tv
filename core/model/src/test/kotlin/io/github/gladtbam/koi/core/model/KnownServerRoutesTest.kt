@@ -107,10 +107,28 @@ class KnownServerRoutesTest {
         val routes = KnownServerRoutes(listOf(proxied("https://nas.example.com/jellyfin"), route(emptyList(), "https://friend.example.com")))
         assertEquals(proxy, routes.proxy("https://nas.example.com/jellyfin/Items"))
         assertEquals(proxy, routes.proxy("https://nas.example.com/"))
-        assertNull(routes.proxy("https://nas.example.com:8920/"))
+        assertNull(routes.proxy("https://nas.example.com:9000/"))
         assertNull(routes.proxy("https://friend.example.com/"))
         assertNull(routes.proxy("https://github.com/"))
         assertEquals(listOf(proxy), routes.proxies)
+    }
+
+    @Test
+    fun `连接时另外试的默认端口也走代理`() {
+        val routes = KnownServerRoutes(listOf(proxied("https://nas.example.com/jellyfin")))
+        assertEquals(proxy, routes.proxy("https://nas.example.com:8920/jellyfin/System/Info/Public"))
+        assertNull(routes.proxy("http://nas.example.com:8096/"))
+        // 写明了端口的不会去试
+        assertNull(KnownServerRoutes(listOf(proxied("https://nas.example.com:443"))).proxy("https://nas.example.com:8920/"))
+    }
+
+    @Test
+    fun `同一个主机上的另一台服务器没填代理时直接连`() {
+        val both = listOf(proxied("http://nas.example.com:8096"), route(emptyList(), "https://nas.example.com:8920"))
+        for (known in listOf(both, both.reversed())) {
+            assertNull(KnownServerRoutes(known).proxy("https://nas.example.com:8920/Items"))
+            assertEquals(proxy, KnownServerRoutes(known).proxy("http://nas.example.com:8096/Items"))
+        }
     }
 
     @Test

@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.data.certificates.PinnedCertificates
 import io.github.gladtbam.koi.core.data.certificates.PreferencesPinStore
+import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.data.network.DefaultLocalNetworkAccess
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
@@ -30,6 +31,7 @@ import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import javax.inject.Singleton
 import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.flow.combine
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -79,6 +81,7 @@ internal object DataModule {
         authenticator: ServerAuthenticator,
         readySession: ReadySession,
         remoteControl: RemoteControl,
+        castReceiver: CastReceiver,
         estimator: BandwidthEstimator,
     ): AddressSpeeds = DefaultAddressSpeeds(
         sessions,
@@ -86,7 +89,7 @@ internal object DataModule {
         addresses,
         authenticator,
         readySession.whileVisible,
-        isPlaying = remoteControl.hasPlayer,
+        isPlaying = combine(remoteControl.hasPlayer, castReceiver.isPlaying) { player, cast -> player || cast },
         now = System::currentTimeMillis,
         measure = { session ->
             estimator.latencyMillis(session)?.let { latency ->

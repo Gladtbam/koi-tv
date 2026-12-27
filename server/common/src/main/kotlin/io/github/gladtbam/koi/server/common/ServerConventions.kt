@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.defaultServerPort
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -69,17 +70,10 @@ fun List<Chapter>.normalizedChapters(): List<Chapter> {
     return if (chapters.size <= 1) emptyList() else chapters
 }
 
-private const val DEFAULT_HTTP_PORT = 8096
-private const val DEFAULT_HTTPS_PORT = 8920
-
-/** 写了协议的 [address]，没写端口时再加上默认端口的那个：Jellyfin 和 Emby 默认都是 8096（HTTPS 是 8920）。 */
+/** 写了协议的 [address]，没写端口时再加上默认端口的那个，见 [defaultServerPort]。 */
 fun withDefaultPort(address: String): List<String> {
     val scheme = address.substringBefore("://", missingDelimiterValue = "").lowercase(Locale.ROOT)
-    val port = when (scheme) {
-        "http" -> DEFAULT_HTTP_PORT
-        "https" -> DEFAULT_HTTPS_PORT
-        else -> return listOf(address)
-    }
+    val port = defaultServerPort(scheme) ?: return listOf(address)
     val rest = address.substringAfter("://")
     val authority = rest.substringBefore('/')
     if (Regex(":\\d+$").containsMatchIn(authority)) return listOf(address)
