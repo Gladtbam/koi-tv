@@ -32,6 +32,9 @@ class ParallelReaderTest {
     private val active = AtomicInteger()
     private val mostActive = AtomicInteger()
 
+    /** 有一块读不到以后要几个连接，null 是不变。 */
+    private var wantedAfterFailure: Int? = null
+
     /** 分块从某个位置起读不到；返回读了多少字节以后出错。 */
     private var breakAt: (position: Long, length: Long?) -> Int? = { _, _ -> null }
 
@@ -86,7 +89,10 @@ class ParallelReaderTest {
         limits = limits,
         wanted = { wanted },
         connect = ::Connection,
-        onChunkFailed = { failures += it },
+        onChunkFailed = {
+            failures += it
+            wanted = wantedAfterFailure ?: wanted
+        },
         executor = executor,
     )
 
@@ -161,11 +167,14 @@ class ParallelReaderTest {
     fun `有一块读不到时从那里起用一个连接接着读`() {
         wanted = 4
         breakAt = { position, length -> if (position == 12_000L && length != null) 1_000 else null }
-        val bytes = reader().readAll { if (failures.isNotEmpty()) wanted = 1 }
+        wantedAfterFailure = 1
+        val bytes = reader().readAll()
         assertArrayEquals(file, bytes)
         assertEquals(1, failures.size)
-        // 出错前读到的不浪费
-        assertTrue(opened.last().first in 13_000L..16_000L)
+        // 出错前读到的不浪费。取消了的分块可能这时才走到打开那一步，所以不能看最后打开的是哪个
+        val alone = opened.toList().filter { (_, length) -> length == null }.map { it.first }
+        assertEquals(2, alone.size)
+        assertTrue(alone.last() in 13_000L..16_000L)
     }
 
     @Test

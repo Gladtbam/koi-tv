@@ -82,6 +82,9 @@ internal class ParallelReader(
     /** 下一块从哪里开始。 */
     private var nextChunk = 0L
 
+    /** 有几个分块的连接还没关，读完了、取消了的也算。拿着锁用。 */
+    private var open = 0
+
     /** 用完的块留着接着用，不每次都分配几 MB。 */
     private val spare = ArrayDeque<ByteArray>()
 
@@ -143,7 +146,7 @@ internal class ParallelReader(
             singleEnd = position + limits.chunkBytes
             nextChunk = singleEnd
         }
-        val (reading, failed) = lock.withLock { chunks.count { !it.isDone } to chunks.any { it.error != null } }
+        val (reading, failed) = lock.withLock { open to chunks.any { it.error != null } }
         if (failed) return
         var free = count - reading - if (single != null) 1 else 0
         while (free > 0 && chunks.size < limits.window(count) && nextChunk < end) {
@@ -152,6 +155,7 @@ internal class ParallelReader(
             chunks += chunk
             nextChunk += size
             free--
+            lock.withLock { open++ }
             executor.execute(chunk)
         }
     }
@@ -177,8 +181,6 @@ internal class ParallelReader(
         private var cancelled = false
         var error: IOException? = null
             private set
-
-        val isDone: Boolean get() = filled == size || error != null
 
         /** 交出去多少了。只在加载线程上用。 */
         private var taken = 0
@@ -233,18 +235,20 @@ internal class ParallelReader(
             } catch (e: RuntimeException) {
                 // 系统的网络库偶尔抛别的异常，不能让应用崩溃
                 fail(IOException(e))
+            } finally {
+                lock.withLock { open-- }
             }
         }
 
         private fun fail(e: IOException) {
-            val report = lock.withLock {
-                // 数据读全了，只是关连接时出错的不算
-                if (cancelled || filled == size) return@withLock false
+            // 数据读全了，只是关连接时出错的不算
+            if (lock.withLock { cancelled || filled == size }) return
+            // 先通知再记下：记下以后加载线程马上改回一个连接，那时就该知道不能再分块了
+            onChunkFailed(e)
+            lock.withLock {
                 error = e
                 changed.signalAll()
-                true
             }
-            if (report) onChunkFailed(e)
         }
     }
 
