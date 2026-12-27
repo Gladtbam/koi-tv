@@ -1,6 +1,8 @@
 package io.github.gladtbam.koi.core.testing
 
 import io.github.gladtbam.koi.core.data.AudioTrackTraits
+import io.github.gladtbam.koi.core.data.DroppedSeries
+import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
@@ -107,4 +109,16 @@ class FakeStoppedReports : StoppedReports by unused() {
     override suspend fun forget(session: Session, itemId: String) {
         forgotten += itemId
     }
+}
+
+/** 存在内存里的“不再追哪些剧”，按账号。 */
+class FakeDroppedSeriesRepository : DroppedSeriesRepository {
+    val accounts = MutableStateFlow<Map<String, List<DroppedSeries>>>(emptyMap())
+
+    override fun series(accountKey: String): Flow<List<DroppedSeries>> = accounts.map { it[accountKey].orEmpty() }.distinctUntilChanged()
+
+    override suspend fun update(accountKey: String, transform: (List<DroppedSeries>) -> List<DroppedSeries>) =
+        accounts.update { it + (accountKey to transform(it[accountKey].orEmpty())) }
+
+    override suspend fun clear(accountKey: String) = accounts.update { it - accountKey }
 }

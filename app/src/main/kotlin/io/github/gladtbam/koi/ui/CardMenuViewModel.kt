@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.UserDataActions
@@ -22,13 +23,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * 按住确认键打开的卡片菜单是给哪张卡片的。[inResumeRow] 表示它在“继续观看”里，可以移除。
+ * 按住确认键打开的卡片菜单是给哪张卡片的。[inResumeRow] 表示它在“继续观看”里，可以移除；
+ * [inNextUp] 表示它是“接下来”里的，可以不再列出这部剧。
  * [inHistory] 表示它在观看历史里，看了一半的也能标记为没看过，从历史里去掉。
  * [rewatching] 表示它是正在重看的剧接下来的一集，可以停止重看。
  */
 data class CardMenuTarget(
     val item: MediaItem,
     val inResumeRow: Boolean = false,
+    val inNextUp: Boolean = false,
     val inHistory: Boolean = false,
     val rewatching: Boolean = false,
 )
@@ -51,6 +54,9 @@ enum class CardAction {
     OPEN_SERIES,
     STOP_REWATCHING,
     REMOVE_FROM_RESUME,
+
+    /** “接下来”里不再列出这部剧，又看了以后自动恢复。 */
+    DROP_SERIES,
 }
 
 /** 这张卡片能做哪些操作；一个都没有时为空，长按不打开菜单。 */
@@ -77,6 +83,8 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
     if (item.type == MediaType.EPISODE && item.seriesId != null) add(CardAction.OPEN_SERIES)
     if (rewatching && item.seriesId != null) add(CardAction.STOP_REWATCHING)
     if (inResumeRow) add(CardAction.REMOVE_FROM_RESUME)
+    // 正在重看的有“停止重看”
+    if (inNextUp && !rewatching && item.seriesId != null) add(CardAction.DROP_SERIES)
 }
 
 /** 从菜单里直接播放：版本、音轨和字幕由播放页按记住的选择和设置来定。 */
@@ -91,6 +99,7 @@ class CardMenuViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val userData: UserDataActions,
     private val rewatches: Rewatches,
+    private val nextUp: NextUp,
 ) : ViewModel() {
 
     /** 正在重看的各部剧接下来的一集，它们的卡片菜单里有“停止重看”。 */
@@ -117,6 +126,7 @@ class CardMenuViewModel @Inject constructor(
             CardAction.REMOVE_FAVORITE -> userData.setFavorite(id, favorite = false, ::onFailed)
             CardAction.REMOVE_FROM_RESUME -> userData.removeFromResume(id, ::onFailed)
             CardAction.STOP_REWATCHING -> target.item.seriesId?.let(rewatches::stop)
+            CardAction.DROP_SERIES -> nextUp.drop(target.item)
             CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.OPEN_SERIES -> Unit
         }
     }

@@ -56,6 +56,8 @@
     <string name="card_menu_stop_rewatching">Stop rewatching</string>
     <string name="card_menu_remove_from_resume">Remove from Continue Watching</string>
     <string name="card_menu_remove_clears_progress">Its watch progress will be cleared</string>
+    <string name="card_menu_drop_series">Stop listing this show</string>
+    <string name="card_menu_drop_series_detail">It comes back after you watch it again</string>
     <string name="card_menu_mark_whole_series">Every episode of the show</string>
     <string name="card_menu_mark_whole_season">Every episode of the season</string>
 </resources>

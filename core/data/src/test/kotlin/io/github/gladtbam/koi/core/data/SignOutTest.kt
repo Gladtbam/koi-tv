@@ -56,6 +56,11 @@ class SignOutTest {
                 calls += "clear rewatches $accountKey"
             }
         },
+        droppedSeries = object : DroppedSeriesRepository by unused() {
+            override suspend fun clear(accountKey: String) {
+                calls += "clear dropped $accountKey"
+            }
+        },
         settingsSync = object : SettingsSync by unused() {
             override suspend fun forget(accountKey: String, isLast: Boolean) {
                 calls += "forget sync $accountKey last $isLast"
@@ -74,6 +79,7 @@ class SignOutTest {
                 "clear stops $key",
                 "clear fonts $key",
                 "clear rewatches $key",
+                "clear dropped $key",
                 "forget sync $key last false",
                 "leave $key next ${xiaogang.key}",
             ),

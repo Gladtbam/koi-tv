@@ -90,7 +90,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 @Composable
 fun HomeScreen(
     onItemClick: (MediaItem) -> Unit,
-    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean, inNextUp: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
     modifier: Modifier = Modifier,
@@ -125,7 +125,7 @@ fun HomeScreen(
 internal fun HomeScreenContent(
     uiState: HomeUiState,
     onItemClick: (MediaItem) -> Unit,
-    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean, inNextUp: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
@@ -177,7 +177,7 @@ private fun HomeRows(
     uiState: HomeUiState,
     rows: List<HomeRow>,
     onItemClick: (MediaItem) -> Unit,
-    onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
+    onItemMenu: (item: MediaItem, inResumeRow: Boolean, inNextUp: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
     elsewhere: List<ElsewhereItem>,
     onTakeOver: (PlayingElsewhere) -> Unit,
@@ -263,6 +263,7 @@ private fun HomeRows(
                         // 卡片的回调只引用这两项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
                         val rowKey = row.key
                         val resuming = row.title == RowTitle.ContinueWatching
+                        val following = resuming || row.title == RowTitle.NextUp
                         val rowState = rememberLazyListState()
                         KeepFocusedInPlace(rowState, keys = remember(row) { row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY }) }) {
                             focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
@@ -282,7 +283,8 @@ private fun HomeRows(
                                         }
                                     }
                                 // 合成一行时里面也有“接下来”的，没有进度，不能移出“继续观看”
-                                val openMenu = { onItemMenu(item, resuming && item.resumePositionMillis != null) }
+                                val started = item.resumePositionMillis != null
+                                val openMenu = { onItemMenu(item, resuming && started, following && !started) }
                                 when (row.style) {
                                     CardStyle.POSTER ->
                                         PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
@@ -515,7 +517,7 @@ private fun HomePreview() {
                 ),
             ),
             onItemClick = {},
-            onItemMenu = { _, _ -> },
+            onItemMenu = { _, _, _ -> },
             onOpenRow = {},
             onRetry = {},
             onLogout = {},

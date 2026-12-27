@@ -136,6 +136,11 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    fun droppedSeriesRepository(@ApplicationContext context: Context): DroppedSeriesRepository =
+        DataStoreDroppedSeriesRepository(MemoryFallbackDataStore(context.jsonStore("dropped_series.json", StoredDroppedSeriesSerializer)))
+
+    @Provides
+    @Singleton
     fun searchHistoryRepository(@ApplicationContext context: Context): SearchHistoryRepository =
         DataStoreSearchHistoryRepository(MemoryFallbackDataStore(context.jsonStore("search_history.json", StoredSearchHistorySerializer)))
 

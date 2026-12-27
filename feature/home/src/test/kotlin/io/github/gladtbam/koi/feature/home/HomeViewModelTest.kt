@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.Rewatches
@@ -19,6 +20,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
+import io.github.gladtbam.koi.core.testing.FakeDroppedSeriesRepository
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
@@ -57,9 +59,11 @@ class HomeViewModelTest {
     private val rewatchStore = FakeRewatchRepository()
     private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
 
+    private val nextUp = NextUp(FakeDroppedSeriesRepository(), rewatches, sessions, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
+
     private fun viewModel() = HomeViewModel(
         sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
-        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), rewatches, FakeLocalNetworkAccess(),
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }
 
     private fun HomeViewModel.rows(): List<HomeRow> =

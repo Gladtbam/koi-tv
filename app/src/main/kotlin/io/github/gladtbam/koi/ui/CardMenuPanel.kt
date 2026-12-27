@@ -53,12 +53,14 @@ internal fun CardMenuPanel(
                 CardAction.OPEN_SERIES -> stringResource(R.string.card_menu_open_series)
                 CardAction.STOP_REWATCHING -> stringResource(R.string.card_menu_stop_rewatching)
                 CardAction.REMOVE_FROM_RESUME -> stringResource(R.string.card_menu_remove_from_resume)
+                CardAction.DROP_SERIES -> stringResource(R.string.card_menu_drop_series)
             }
         },
         optionDetail = { action ->
             when (action) {
                 CardAction.REMOVE_FROM_RESUME ->
                     if (clearsProgress) stringResource(R.string.card_menu_remove_clears_progress) else null
+                CardAction.DROP_SERIES -> stringResource(R.string.card_menu_drop_series_detail)
                 CardAction.MARK_PLAYED, CardAction.MARK_UNPLAYED -> when (item.type) {
                     MediaType.SERIES -> stringResource(R.string.card_menu_mark_whole_series)
                     MediaType.SEASON -> stringResource(R.string.card_menu_mark_whole_season)

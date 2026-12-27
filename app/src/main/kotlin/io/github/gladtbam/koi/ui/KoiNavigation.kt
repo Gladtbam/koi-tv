@@ -138,9 +138,9 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
-    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false, inHistory: Boolean = false) {
+    fun openCardMenu(item: MediaItem, inResumeRow: Boolean = false, inNextUp: Boolean = false, inHistory: Boolean = false) {
         val rewatching = item.id in cardMenuViewModel.rewatchedEpisodes.value
-        cardMenu = CardMenuTarget(item, inResumeRow, inHistory, rewatching).takeIf { it.actions().isNotEmpty() }
+        cardMenu = CardMenuTarget(item, inResumeRow, inNextUp, inHistory, rewatching).takeIf { it.actions().isNotEmpty() }
     }
     // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
     fun play(request: PlaybackRequest) {

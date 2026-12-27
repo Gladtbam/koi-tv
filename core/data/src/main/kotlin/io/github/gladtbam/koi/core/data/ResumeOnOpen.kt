@@ -26,7 +26,7 @@ class ResumeOnOpen internal constructor(
     private val gate: AccountGate,
     private val settings: PlaybackSettingsRepository,
     private val library: MediaLibraryService,
-    private val rewatches: Rewatches,
+    private val nextUp: NextUp,
     private val nowMillis: () -> Long,
 ) {
     @Inject
@@ -35,8 +35,8 @@ class ResumeOnOpen internal constructor(
         gate: AccountGate,
         settings: PlaybackSettingsRepository,
         library: MediaLibraryService,
-        rewatches: Rewatches,
-    ) : this(sessions, gate, settings, library, rewatches, SystemClock::elapsedRealtime)
+        nextUp: NextUp,
+    ) : this(sessions, gate, settings, library, nextUp, SystemClock::elapsedRealtime)
 
     /** 刚打开 Koi，还没接着播过。 */
     private var opened = false
@@ -97,10 +97,10 @@ class ResumeOnOpen internal constructor(
 
     private suspend fun latest(session: Session): MediaItem? = coroutineScope {
         val resume = async { (library.resumeItems(session, LIMIT) as? ServerResult.Success)?.value }
-        val nextUp = async { (rewatches.nextUp(session, LIMIT) as? ServerResult.Success)?.value }
+        val following = async { (nextUp.get(session, LIMIT) as? ServerResult.Success)?.value }
         val history = async { (library.watchHistory(session, 0, HISTORY_LIMIT) as? ServerResult.Success)?.value?.items.orEmpty() }
         // 少读到一样就可能播错，不如不播
-        mergeNextUp(resume.await() ?: return@coroutineScope null, nextUp.await() ?: return@coroutineScope null, history.await()).firstOrNull()
+        mergeNextUp(resume.await() ?: return@coroutineScope null, following.await() ?: return@coroutineScope null, history.await()).firstOrNull()
     }
 
     internal companion object {

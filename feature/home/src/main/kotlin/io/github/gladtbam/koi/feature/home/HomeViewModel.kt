@@ -9,9 +9,9 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.RefreshCause
-import io.github.gladtbam.koi.core.data.Rewatches
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
 import io.github.gladtbam.koi.core.data.mergeNextUp
@@ -118,7 +118,7 @@ class HomeViewModel @Inject constructor(
     private val mediaLibraries: MediaLibraries,
     private val homeLayouts: HomeLayoutRepository,
     private val suggestions: HomeSuggestions,
-    private val rewatches: Rewatches,
+    private val nextUp: NextUp,
     private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
@@ -219,7 +219,7 @@ class HomeViewModel @Inject constructor(
         val librariesCall = async { mediaLibraries.get(session) }
         val resumeCall = fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.resumeItems(session, RESUME_LIMIT) }
         val merged = layout.mergeNextUp
-        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { rewatches.nextUp(session, NEXT_UP_LIMIT) }
+        val nextUpCall = fetchIf(if (merged) HomeRowKeys.CONTINUE_WATCHING else HomeRowKeys.NEXT_UP) { nextUp.get(session, NEXT_UP_LIMIT) }
         val historyCall = if (merged) fetchIf(HomeRowKeys.CONTINUE_WATCHING) { libraryService.watchHistory(session, 0, HISTORY_LIMIT) } else null
         val favoritesCall = fetchIf(HomeRowKeys.FAVORITES) { libraryService.favorites(session, FAVORITES_LIMIT) }
         val suggestionsCall = fetchIf(HomeRowKeys.SUGGESTIONS) { suggestions.get(session, keepSuggestions) }
@@ -245,13 +245,13 @@ class HomeViewModel @Inject constructor(
                 ?.let { library to it }
         }
         val resume = resumeCall?.await()
-        val nextUp = nextUpCall?.await()
+        val following = nextUpCall?.await()
         val favorites = favoritesCall?.await()
         val latest = latestCalls.map { (library, call) -> library to call.await() }
         val custom = customCalls.map { (row, call) -> row to call.await() }
 
         // 自己加的行不算：合集后来不让这个账号看了，有的服务器回的也是“没登录”，不能因此退出账号
-        val own = listOfNotNull(resume, nextUp, favorites) + latest.map { it.second }
+        val own = listOfNotNull(resume, following, favorites) + latest.map { it.second }
         if (own.any { it.isExpired }) {
             suggestionsCall?.cancel()
             sessionRepository.expire(session.key)
@@ -259,13 +259,13 @@ class HomeViewModel @Inject constructor(
         }
         val defaultKeys = layout.defaultKeys(libraries)
         val continued = if (merged) {
-            mergedRow(resume, nextUp, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
+            mergedRow(resume, following, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
         } else {
             resume
         }
         val built = buildMap {
             putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, continued, fallback)
-            if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, nextUp, fallback)
+            if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, following, fallback)
             putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
             for ((library, result) in latest) {
                 putItemsRow(HomeRowKeys.latest(library.id), RowTitle.Latest(library.name), library.type.latestStyle, result, fallback)

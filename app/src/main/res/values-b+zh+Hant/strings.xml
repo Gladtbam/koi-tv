@@ -53,6 +53,8 @@
     <string name="card_menu_stop_rewatching">停止重看</string>
     <string name="card_menu_remove_from_resume">從「繼續觀看」中移除</string>
     <string name="card_menu_remove_clears_progress">播放進度會一起清除</string>
+    <string name="card_menu_drop_series">不再列出這部影集</string>
+    <string name="card_menu_drop_series_detail">再次觀看後會重新出現</string>
     <string name="card_menu_mark_whole_series">整部影集的每一集</string>
     <string name="card_menu_mark_whole_season">這一季的每一集</string>
 </resources>
