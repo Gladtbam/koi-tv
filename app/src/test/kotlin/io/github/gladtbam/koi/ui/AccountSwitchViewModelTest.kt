@@ -33,7 +33,7 @@ class AccountSwitchViewModelTest {
     fun `列出全部账号，标出正在用的`() = runTest {
         val sessions = FakeSessionRepository(listOf(koi, guest), active = koi)
         val viewModel = AccountSwitchViewModel(sessions, FakeAccountGate(sessions))
-        assertEquals(listOf("koi" to true, "guest" to false), viewModel.accounts.value.map { it.userName to it.isActive })
+        assertEquals(listOf("koi" to true, "guest" to false), viewModel.accounts.value.map { it.name to it.isActive })
 
         viewModel.switchTo(guest.key)
 

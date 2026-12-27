@@ -48,6 +48,7 @@ class OtherAccountsTest {
         override val activeSession: Flow<Session?> = flowOf(all.first())
         override suspend fun setActive(session: Session) = error("用不到")
         override suspend fun update(key: String, transform: (Session) -> Session) = error("用不到")
+        override suspend fun move(key: String, offset: Int) = error("用不到")
         override suspend fun switchTo(key: String) = error("用不到")
         override suspend fun expire(key: String) = error("用不到")
         override suspend fun remove(key: String, next: String?) = error("用不到")

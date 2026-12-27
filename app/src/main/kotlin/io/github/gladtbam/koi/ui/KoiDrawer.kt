@@ -190,10 +190,10 @@ private fun NavigationDrawerScope.AccountItem(account: SwitchableAccount, onClic
     NavigationDrawerItem(
         selected = false,
         onClick = onClick,
-        modifier = Modifier.spokenAs(spokenList(account.userName, stringResource(R.string.nav_switch_account))),
-        leadingContent = { AccountAvatar(userName = account.userName, image = account.avatar, size = 24.dp) },
+        modifier = Modifier.spokenAs(spokenList(account.name, stringResource(R.string.nav_switch_account))),
+        leadingContent = { AccountAvatar(userName = account.name, image = account.avatar, size = 24.dp) },
     ) {
-        Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.notSpoken())
+        Text(text = account.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.notSpoken())
     }
 }
 

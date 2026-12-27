@@ -9,6 +9,7 @@ enum class SettingsCategory { ACCOUNTS, INTERFACE, PLAYBACK, AUDIO, SUBTITLES, R
 /** 从各个分类里打开的页面。 */
 enum class SettingsDestination {
     ADD_ACCOUNT,
+    ACCOUNT_NAMES,
     SERVER_ADDRESSES,
     SERVER_WAKE,
     CUSTOM_HEADERS,

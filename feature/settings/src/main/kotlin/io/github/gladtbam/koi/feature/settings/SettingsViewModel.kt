@@ -41,6 +41,9 @@ import kotlinx.coroutines.launch
 /** 设置页里的一个已保存账号。 */
 data class AccountItem(
     val key: String,
+    /** 用户起的名字，没起过时和 [userName] 一样。 */
+    val name: String,
+    /** 服务器上的用户名。 */
     val userName: String,
     val serverName: String,
     val serverAddress: String,
@@ -59,7 +62,7 @@ data class AccountItem(
 )
 
 data class SettingsUiState(
-    /** 按登录的先后，当前账号也在里面。 */
+    /** 按用户排的顺序，当前账号也在里面。 */
     val accounts: List<AccountItem> = emptyList(),
     val signingOut: Boolean = false,
     /** 有多个账号时，打开 Koi 先选谁在看。 */
@@ -130,6 +133,7 @@ class SettingsViewModel @Inject constructor(
             accounts = sessions.map { session ->
                 AccountItem(
                     key = session.key,
+                    name = session.displayName,
                     userName = session.userName,
                     serverName = session.server.name,
                     serverAddress = session.server.baseUrl,

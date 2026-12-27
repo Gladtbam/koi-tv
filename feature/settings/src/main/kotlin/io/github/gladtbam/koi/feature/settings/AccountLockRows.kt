@@ -34,20 +34,20 @@ internal fun PinLockRow(account: AccountItem, actions: AccountLockActions, modif
         onClick = { dialogOpen = true },
         modifier = modifier.widthIn(max = ContentMaxWidth),
         headlineContent = { Text(stringResource(R.string.settings_pin)) },
-        supportingContent = { Text(stringResource(R.string.settings_pin_detail, account.userName)) },
+        supportingContent = { Text(stringResource(R.string.settings_pin_detail, account.name)) },
     )
     if (!dialogOpen) return
     // 打开对话框时是哪种就是哪种，保存后账号的状态变了也不会换成另一个对话框
     val clearing = remember { account.locked }
     if (clearing) {
         EnterPinDialog(
-            userName = account.userName,
+            userName = account.name,
             onPin = { pin -> actions.onClearPin(pin).also { if (it == PinCheck.Right) dialogOpen = false } },
             onDismiss = { dialogOpen = false },
         )
     } else {
         SetPinDialog(
-            userName = account.userName,
+            userName = account.name,
             onSet = {
                 actions.onSetPin(it)
                 dialogOpen = false

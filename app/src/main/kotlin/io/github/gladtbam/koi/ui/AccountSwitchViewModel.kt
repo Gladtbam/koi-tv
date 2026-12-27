@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 /** 左侧导航里能换过去的账号。 */
 data class SwitchableAccount(
     val key: String,
-    val userName: String,
+    /** 用户起的名字，没起过时是服务器上的用户名。 */
+    val name: String,
     val serverName: String,
     val avatar: ItemImage?,
     val isActive: Boolean,
@@ -42,7 +43,7 @@ class AccountSwitchViewModel @Inject constructor(
         sessions.map { session ->
             SwitchableAccount(
                 key = session.key,
-                userName = session.userName,
+                name = session.displayName,
                 serverName = session.server.name,
                 avatar = session.avatar,
                 isActive = session.key == active?.key,

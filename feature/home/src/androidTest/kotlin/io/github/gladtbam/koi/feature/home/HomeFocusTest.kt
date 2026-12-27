@@ -50,7 +50,7 @@ class HomeFocusTest {
     @Composable
     private fun Content() {
         HomeScreenContent(
-            uiState = HomeUiState(userName = "小明", serverName = "家里", content = HomeContent.Rows(rows)),
+            uiState = HomeUiState(accountName = "小明", serverName = "家里", content = HomeContent.Rows(rows)),
             onItemClick = { opened += it.id },
             onItemMenu = { item, _, inNextUp -> opened += "菜单${item.id}$inNextUp" },
             onOpenRow = {},

@@ -62,6 +62,10 @@ data object RemoteKeysKey : NavKey
 @Serializable
 data object HomeLayoutKey : NavKey
 
+/** 设置里的“账号名称和顺序”。 */
+@Serializable
+data object AccountNamesKey : NavKey
+
 /** 设置里的“服务器地址”：当前账号所在服务器的局域网、外网地址。 */
 @Serializable
 data object ServerAddressesKey : NavKey

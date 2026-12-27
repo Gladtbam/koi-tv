@@ -9,17 +9,20 @@ interface SessionRepository {
     /** 当前使用的会话；没有登录时为 null。 */
     val activeSession: Flow<Session?>
 
-    /** 保存的所有会话，按登录的先后。 */
+    /** 保存的所有会话，按用户排的顺序（[move]），新登录的在最后。 */
     val sessions: Flow<List<Session>>
 
     /**
      * 保存会话并设为当前会话。同一服务器上同一用户的旧会话会被替换；
-     * 新会话还不知道转码权限和头像时沿用旧会话记下的。
+     * 新会话还不知道转码权限和头像时沿用旧会话记下的，用户起的名字和排的位置也不变。
      */
     suspend fun setActive(session: Session)
 
     /** 修改会话 [key] 里记下的账号信息，不改当前会话；没有这个会话时什么也不做。 */
     suspend fun update(key: String, transform: (Session) -> Session)
+
+    /** 把会话 [key] 往前（[offset] 是负数）或者往后移几位，到头为止；没有这个会话时什么也不做。 */
+    suspend fun move(key: String, offset: Int)
 
     /** 改用已保存的会话 [key]；没有这个会话时什么也不做。 */
     suspend fun switchTo(key: String)

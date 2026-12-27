@@ -187,6 +187,41 @@ class DataStoreSessionRepositoryTest {
     }
 
     @Test
+    fun `移动账号到头为止，重新登录后名字和位置不变`() = runTest {
+        val repository = repository(backgroundScope)
+        val third = session.copy(userId = "user-3", userName = "小刚")
+        listOf(session, other, third).forEach { repository.setActive(it) }
+        suspend fun order() = repository.sessions.first().map { it.userId }
+
+        repository.move(third.key, -1)
+        assertEquals(listOf("user-1", "user-3", "user-2"), order())
+        repository.move(third.key, -5)
+        assertEquals(listOf("user-3", "user-1", "user-2"), order())
+        repository.move("server-1/没有这个人", 1)
+        repository.move(other.key, 1)
+        assertEquals(listOf("user-3", "user-1", "user-2"), order())
+
+        repository.update(third.key) { it.copy(nickname = "爸妈") }
+        repository.setActive(third.copy(accessToken = "token-9"))
+        assertEquals(listOf("user-3", "user-1", "user-2"), order())
+        assertEquals("爸妈", repository.activeSession.first()?.displayName)
+    }
+
+    @Test
+    fun `令牌失效后重新登录，起的名字还在，自己退出的就没有了`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        repository.update(session.key) { it.copy(nickname = "爸妈") }
+        repository.expire(session.key)
+        repository.setActive(session)
+        assertEquals("爸妈", repository.activeSession.first()?.nickname)
+
+        repository.remove(session.key)
+        repository.setActive(session)
+        assertNull(repository.activeSession.first()?.nickname)
+    }
+
+    @Test
     fun `旧版本保存的会话没有转码权限，读出来为 null`() = runTest {
         val old = """{"sessions":[{"server":{"id":"server-1","name":"家里的服务器","version":"12.0.0",""" +
             """"type":"JELLYFIN","baseUrl":"http://192.168.1.10:8096"},"userId":"user-1","userName":"小明",""" +

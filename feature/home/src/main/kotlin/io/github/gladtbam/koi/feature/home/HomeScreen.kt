@@ -136,7 +136,7 @@ internal fun HomeScreenContent(
     val pageFocus = remember { PageFocus() }
     Surface(modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.hasFocus = it.hasFocus }.announced(stringResource(R.string.home_title))) {
         when (val content = uiState.content) {
-            HomeContent.Loading -> HomeSkeleton(userName = uiState.userName, serverName = uiState.serverName)
+            HomeContent.Loading -> HomeSkeleton(accountName = uiState.accountName, serverName = uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
             HomeContent.AllRowsHidden -> StatusMessage(text = stringResource(R.string.home_all_rows_hidden))
             HomeContent.Empty -> StatusMessage(
@@ -235,7 +235,7 @@ private fun HomeRows(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = HEADER_KEY) {
-                HomeHeader(userName = uiState.userName, serverName = uiState.serverName) {
+                HomeHeader(accountName = uiState.accountName, serverName = uiState.serverName) {
                     for (one in elsewhere) {
                         key(one.playing.sessionId) {
                             ElsewhereCard(
@@ -346,9 +346,9 @@ private const val BACKDROP_DIM = 0.45f
 
 /** 首页还在读取时的占位：和读完以后一样的排版，卡片的位置先放灰色块，换成真内容时页面不跳。 */
 @Composable
-private fun HomeSkeleton(userName: String, serverName: String) {
+private fun HomeSkeleton(accountName: String, serverName: String) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        HomeHeader(userName = userName, serverName = serverName)
+        HomeHeader(accountName = accountName, serverName = serverName)
         SkeletonRow(width = ThumbWidth, height = ThumbHeight)
         SkeletonRow(width = PosterWidth, height = PosterHeight)
         SkeletonRow(width = PosterWidth, height = PosterHeight)
@@ -427,7 +427,7 @@ private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
 private const val LAYOUT_WAIT_MS = 500L
 
 @Composable
-private fun HomeHeader(userName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
+private fun HomeHeader(accountName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
     // 换账号、退出登录在设置页
     Row(
         modifier = Modifier
@@ -440,7 +440,7 @@ private fun HomeHeader(userName: String, serverName: String, trailing: @Composab
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
             Text(
-                text = stringResource(R.string.home_user_at_server, userName, serverName),
+                text = stringResource(R.string.home_user_at_server, accountName, serverName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -512,7 +512,7 @@ private fun HomePreview() {
     KoiTheme {
         HomeScreenContent(
             uiState = HomeUiState(
-                userName = "小明",
+                accountName = "小明",
                 serverName = "家里的 NAS",
                 content = HomeContent.Rows(
                     listOf(

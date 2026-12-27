@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 /** 选账号页上的一个账号。 */
 data class ChooserAccount(
     val key: String,
-    val userName: String,
+    /** 用户起的名字，没起过时是服务器上的用户名。 */
+    val name: String,
     val serverName: String,
     val avatar: ItemImage?,
     /** 要输入 PIN 才能进。 */
@@ -42,7 +43,7 @@ class AccountChooserViewModel @Inject constructor(
         sessions.map {
             ChooserAccount(
                 key = it.key,
-                userName = it.userName,
+                name = it.displayName,
                 serverName = it.server.name,
                 avatar = it.avatar,
                 locked = it.key in lock.locked,

@@ -69,7 +69,7 @@ fun AccountChooserScreen(
     )
     unlocking?.let { account ->
         EnterPinDialog(
-            userName = account.userName,
+            userName = account.name,
             onPin = { pin -> viewModel.enter(account.key, pin).also { if (it == PinCheck.Right) unlocking = null } },
             onDismiss = { unlocking = null },
         )
@@ -147,14 +147,14 @@ private fun AccountCard(account: ChooserAccount, onClick: () -> Unit, modifier: 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            AccountAvatar(userName = account.userName, image = account.avatar, size = 56.dp)
+            AccountAvatar(userName = account.name, image = account.avatar, size = 56.dp)
             Row(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = account.userName,
+                    text = account.name,
                     modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,

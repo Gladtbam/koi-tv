@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
@@ -123,6 +124,16 @@ internal fun AccountSettingsPage(
                     enabled = uiState.askAccountOnStart,
                     onChange = lockActions.onAskOnStartChange,
                     modifier = Modifier.restorableFocus(focusMemory, key = "askOnStart"),
+                )
+            }
+        }
+        if (uiState.accounts.isNotEmpty()) {
+            item {
+                LinkSettingRow(
+                    title = stringResource(R.string.account_names_title),
+                    detail = stringResource(R.string.account_names_detail),
+                    onClick = { onOpen(SettingsDestination.ACCOUNT_NAMES) },
+                    modifier = Modifier.settingRow(focusMemory, "accountNames"),
                 )
             }
         }
@@ -233,7 +244,7 @@ internal fun AccountSettingsPage(
     }
     unlocking?.let { account ->
         EnterPinDialog(
-            userName = account.userName,
+            userName = account.name,
             onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it == PinCheck.Right) unlocking = null } },
             onDismiss = { unlocking = null },
         )
@@ -250,11 +261,14 @@ private fun AccountRow(account: AccountItem, onClick: () -> Unit, modifier: Modi
         selected = account.isActive,
         onClick = onClick,
         modifier = modifier,
-        leadingContent = { AccountAvatar(userName = account.userName, image = account.avatar, size = 32.dp) },
-        headlineContent = { Text(text = account.userName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingContent = { AccountAvatar(userName = account.name, image = account.avatar, size = 32.dp) },
+        headlineContent = { Text(text = account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(
-                text = stringResource(R.string.settings_account_server, account.serverName, account.serverAddress),
+                text = joinWithDot(
+                    // 起了名字的，还看得到是服务器上的哪个用户
+                    listOfNotNull(account.userName.takeIf { it != account.name }, account.serverName, account.serverAddress),
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

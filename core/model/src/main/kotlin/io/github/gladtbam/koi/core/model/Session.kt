@@ -20,9 +20,14 @@ data class Session(
     val syncPlay: SyncPlayAccess? = null,
     /** 是服务器的管理员，和 [permissions] 一起读；还没读到时当作不是，管理员的操作先不显示。 */
     val administrator: Boolean = false,
+    /** 用户在这台电视上给账号起的名字，没起过时为 null。不告诉服务器，也不让别人看到，界面上用 [displayName]。 */
+    val nickname: String? = null,
 ) {
     /** 同一台服务器上的同一个用户只保留一个会话。 */
     val key: String get() = "${server.id}/$userId"
+
+    /** 界面上显示的名字。批准登录这种要说清是服务器上哪个用户的，用 [userName]。 */
+    val displayName: String get() = nickname ?: userName
 
     val avatar: ItemImage? get() = avatarPath?.let { ItemImage(server.baseUrl.trimEnd('/') + it, blurHash = null) }
 

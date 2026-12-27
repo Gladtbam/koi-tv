@@ -90,7 +90,7 @@ class HomeViewModelTest {
             listOf("resume", "favorites", "suggestions", "latest-movies", "latest-shows"),
             viewModel.rows().map { it.key },
         )
-        assertEquals("小明", viewModel.uiState.value.userName)
+        assertEquals("小明", viewModel.uiState.value.accountName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
     }
 

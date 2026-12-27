@@ -58,6 +58,7 @@ import io.github.gladtbam.koi.feature.player.soundtest.SoundTestScreen
 import io.github.gladtbam.koi.feature.search.SearchScreen
 import io.github.gladtbam.koi.feature.settings.SettingsCategoryScreen
 import io.github.gladtbam.koi.feature.settings.SettingsScreen
+import io.github.gladtbam.koi.feature.settings.account.AccountNamesScreen
 import io.github.gladtbam.koi.feature.settings.connection.ConnectionScreen
 import io.github.gladtbam.koi.feature.settings.device.DeviceCapabilitiesScreen
 import io.github.gladtbam.koi.feature.settings.fonts.FontsScreen
@@ -78,6 +79,7 @@ import io.github.gladtbam.koi.feature.settings.subtitles.TextSubtitleStyleScreen
 import io.github.gladtbam.koi.feature.settings.transfer.SettingsTransferScreen
 import io.github.gladtbam.koi.feature.settings.update.MirrorScreen
 import io.github.gladtbam.koi.navigation.AccountChooserKey
+import io.github.gladtbam.koi.navigation.AccountNamesKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
@@ -400,6 +402,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<ServerWakeKey> { ServerWakeScreen() }
     entry<DownloadMirrorKey> { MirrorScreen() }
     entry<CustomHeadersKey> { CustomHeadersScreen() }
+    entry<AccountNamesKey> { AccountNamesScreen() }
     entry<ServerProxyKey> { ServerProxyScreen() }
     entry<ConnectionKey> { ConnectionScreen() }
     entry<SettingsTransferKey> { SettingsTransferScreen() }

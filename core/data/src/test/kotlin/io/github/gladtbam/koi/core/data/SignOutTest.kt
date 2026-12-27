@@ -74,7 +74,7 @@ class SignOutTest {
     )
 
     @Test
-    fun `退出后不留下搜索记录、没报成的进度、缺字体的记录和在重看的剧，改用最近登录的另一个账号`() = runTest {
+    fun `退出后不留下搜索记录、没报成的进度、缺字体的记录和在重看的剧，改用排在最前面的另一个账号`() = runTest {
         signOut(xiaohong)
         val key = xiaohong.key
         assertEquals(
@@ -87,7 +87,7 @@ class SignOutTest {
                 "clear dropped $key",
                 "clear visits $key",
                 "forget sync $key last false",
-                "leave $key next ${xiaogang.key}",
+                "leave $key next ${xiaoming.key}",
             ),
             calls,
         )

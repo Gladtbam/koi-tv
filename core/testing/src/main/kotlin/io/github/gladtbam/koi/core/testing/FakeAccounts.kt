@@ -32,7 +32,14 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
     val savedKeys: List<String> get() = state.value.first.map { it.key }
 
     override suspend fun setActive(session: Session) =
-        state.update { (list, _) -> (list.filterNot { it.key == session.key } + session) to session.key }
+        state.update { (list, _) ->
+            (if (list.none { it.key == session.key }) list + session else list.map { if (it.key == session.key) session else it }) to session.key
+        }
+
+    override suspend fun move(key: String, offset: Int) = state.update { (list, active) ->
+        val from = list.indexOfFirst { it.key == key }
+        if (from < 0) list to active else list.toMutableList().apply { add((from + offset).coerceIn(list.indices), removeAt(from)) } to active
+    }
 
     override suspend fun switchTo(key: String) =
         state.update { (list, active) -> list to (if (list.any { it.key == key }) key else active) }

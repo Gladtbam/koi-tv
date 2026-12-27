@@ -86,6 +86,7 @@ class FallbackFontsTest {
         override suspend fun switchTo(key: String) = Unit
         override suspend fun expire(key: String) = Unit
         override suspend fun update(key: String, transform: (Session) -> Session) = Unit
+        override suspend fun move(key: String, offset: Int) = Unit
 
         override suspend fun remove(key: String, next: String?) = Unit
     }

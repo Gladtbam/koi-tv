@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
+import io.github.gladtbam.koi.navigation.AccountNamesKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
@@ -97,6 +98,7 @@ internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIt
 /** 设置里的一项打开哪一页；屏保预览是单独的界面，不在返回栈里，为 null。 */
 internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
+    SettingsDestination.ACCOUNT_NAMES -> AccountNamesKey
     SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
     SettingsDestination.SERVER_WAKE -> ServerWakeKey
     SettingsDestination.CUSTOM_HEADERS -> CustomHeadersKey

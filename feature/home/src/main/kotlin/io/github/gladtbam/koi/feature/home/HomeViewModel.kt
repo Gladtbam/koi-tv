@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
-    val userName: String = "",
+    val accountName: String = "",
     val serverName: String = "",
     val content: HomeContent = HomeContent.Loading,
     val loggingOut: Boolean = false,
@@ -176,7 +176,7 @@ class HomeViewModel @Inject constructor(
             val session = sessionRepository.activeSession.first() ?: return@launch
             _uiState.update {
                 it.copy(
-                    userName = session.userName,
+                    accountName = session.displayName,
                     serverName = session.server.name,
                     // 已经有内容时刷新不清空，避免画面闪一下
                     content = if (quiet || it.content is HomeContent.Rows) it.content else HomeContent.Loading,

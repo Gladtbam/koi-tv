@@ -59,13 +59,15 @@ internal class DataStoreSessionRepository(
                 avatarPath = session.avatarPath ?: previous?.avatarPath,
                 syncPlay = session.syncPlay ?: previous?.syncPlay,
                 administrator = session.administrator || previous?.administrator == true,
+                nickname = previous?.nickname ?: stored.expiredNames[session.key],
                 server = session.server.withKnownSettings(stored.sessions),
             )
-            val sessions = stored.sessions.filterNot { it.key == session.key } + saved
+            val sessions = if (previous == null) stored.sessions + saved else stored.sessions.map { if (it.key == saved.key) saved else it }
             stored.copy(
                 sessions = sessions,
                 activeKey = session.key,
                 pins = stored.pins - session.key,
+                expiredNames = stored.expiredNames - session.key,
                 requestHeaders = stored.requestHeaders.forServers(sessions) + settingsAfterLogin(session.server, stored),
             ).withServer(saved.server.id) { server ->
                 // 这次登录用了新的地址时，这台服务器上的其他账号也有
@@ -94,20 +96,30 @@ internal class DataStoreSessionRepository(
         }
     }
 
+    override suspend fun move(key: String, offset: Int) {
+        dataStore.updateData { stored ->
+            val from = stored.sessions.indexOfFirst { it.key == key }
+            if (from < 0) return@updateData stored
+            val to = (from + offset).coerceIn(stored.sessions.indices)
+            stored.copy(sessions = stored.sessions.toMutableList().apply { add(to, removeAt(from)) })
+        }
+    }
+
     override suspend fun switchTo(key: String) {
         dataStore.updateData { stored ->
             if (stored.sessions.none { it.key == key }) stored else stored.copy(activeKey = key)
         }
     }
 
-    /** 令牌失效后多半会马上重新登录同一台服务器：它的请求头很长，留着不用再填一遍。 */
-    override suspend fun expire(key: String) = remove(key, next = null, keepHeaders = true)
+    /** 令牌失效后多半会马上重新登录：服务器的请求头很长，留着不用再填一遍；给账号起的名字也留着。 */
+    override suspend fun expire(key: String) = remove(key, next = null, expired = true)
 
-    override suspend fun remove(key: String, next: String?) = remove(key, next, keepHeaders = false)
+    override suspend fun remove(key: String, next: String?) = remove(key, next, expired = false)
 
-    private suspend fun remove(key: String, next: String?, keepHeaders: Boolean) {
+    private suspend fun remove(key: String, next: String?, expired: Boolean) {
         dataStore.updateData { stored ->
             val remaining = stored.sessions.filterNot { it.key == key }
+            val name = stored.sessions.firstOrNull { it.key == key }?.nickname?.takeIf { expired }
             val activeKey = when {
                 stored.activeKey != key -> stored.activeKey
                 remaining.any { it.key == next } -> next
@@ -117,7 +129,8 @@ internal class DataStoreSessionRepository(
                 sessions = remaining,
                 activeKey = activeKey,
                 pins = stored.pins - key,
-                requestHeaders = if (keepHeaders) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
+                expiredNames = if (name == null) stored.expiredNames else stored.expiredNames + (key to name),
+                requestHeaders = if (expired) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
                 addressSpeeds = stored.addressSpeeds.forServers(remaining),
             )
         }
@@ -245,6 +258,8 @@ internal data class StoredSessions(
      * 服务器 ID 对应用户给它填的请求头和代理。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
      */
     val requestHeaders: Map<String, StoredHeaders> = emptyMap(),
+    /** 令牌失效、还没重新登录的账号，用户给它起的名字。 */
+    val expiredNames: Map<String, String> = emptyMap(),
     /** 服务器 ID 对应它的几个地址测出来的网速。 */
     val addressSpeeds: Map<String, MeasuredAddresses> = emptyMap(),
 )

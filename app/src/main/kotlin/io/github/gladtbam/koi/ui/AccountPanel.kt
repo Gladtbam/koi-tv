@@ -21,7 +21,7 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
     val account = unlocking
     if (account != null) {
         EnterPinDialog(
-            userName = account.userName,
+            userName = account.name,
             // 进首页之前可能要等一会儿服务器，先关掉，免得像是 PIN 没输对
             onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it == PinCheck.Right) onDismiss() } },
             onDismiss = { unlocking = null },
@@ -32,7 +32,7 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
         title = stringResource(R.string.nav_switch_account),
         options = accounts,
         isSelected = { it.isActive },
-        label = { it.userName },
+        label = { it.name },
         optionDetail = { option ->
             joinWithDot(listOfNotNull(option.serverName, stringResource(R.string.account_needs_pin).takeIf { option.locked && !option.isActive }))
         },

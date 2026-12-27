@@ -15,7 +15,6 @@
     <string name="settings_about_detail">版本和更新、设备能力、存储占用、导出和导入设置、许可</string>
     <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">当前使用</string>
-    <string name="settings_account_server">%1$s·%2$s</string>
     <string name="settings_add_account">添加账号</string>
     <string name="settings_sign_out">退出当前账号</string>
     <string name="settings_sign_out_confirm">再按一次退出</string>
@@ -27,6 +26,15 @@
     <string name="settings_pin_mismatch">两次输入不一致，请重新设置</string>
     <string name="settings_ask_account">启动时选择账号</string>
     <string name="settings_ask_account_detail">打开 Koi 时先选择谁在看</string>
+    <string name="account_names_title">账号名称和顺序</string>
+    <string name="account_names_detail">给账号起自己的名字，调整排列顺序</string>
+    <string name="account_names_intro">名称和顺序只在这台电视上使用，不会更改服务器上的用户名。</string>
+    <string name="account_names_rename">改名</string>
+    <string name="account_names_restore">恢复用户名</string>
+    <string name="account_names_rename_title">给“%1$s”改名</string>
+    <string name="account_names_label">名称</string>
+    <string name="account_names_save">保存</string>
+    <string name="account_names_cancel">取消</string>
     <string name="settings_account_locked">需要 PIN</string>
     <string name="settings_quick_connect">批准快速连接</string>
     <string name="settings_quick_connect_detail">让另一台设备登录“%1$s”，不用输入密码</string>
