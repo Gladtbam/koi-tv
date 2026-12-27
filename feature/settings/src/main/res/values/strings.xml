@@ -431,7 +431,7 @@
     <string name="update_version_test">Test build %1$s · %2$s (installed: %3$s)</string>
     <string name="update_details">Released %1$s · %2$s download</string>
     <string name="update_details_size">%1$s download</string>
-    <string name="update_permission_hint">The first time you update, Android asks you to allow Koi to install apps.</string>
+    <string name="update_permission_hint">Android installs the update and closes Koi while it does. When it finishes, choose Open to return to Koi. The first time you update, Android asks you to allow Koi to install apps.</string>
     <string name="update_install">Update</string>
     <string name="update_later">Later</string>
     <string name="update_skip">Skip this version</string>

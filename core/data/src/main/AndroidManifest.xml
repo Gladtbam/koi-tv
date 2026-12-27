@@ -15,10 +15,16 @@
         android:required="false" />
 
     <application>
-        <!-- 系统安装更新的结果 -->
-        <receiver
-            android:name="io.github.gladtbam.koi.core.data.update.UpdateInstallReceiver"
-            android:exported="false" />
+        <!-- 让系统的安装界面读到下载的更新安装包 -->
+        <provider
+            android:name="io.github.gladtbam.koi.core.data.update.UpdateFileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_files" />
+        </provider>
         <!-- 在设置里打开后才启用 -->
         <receiver
             android:name="io.github.gladtbam.koi.core.data.boot.BootReceiver"

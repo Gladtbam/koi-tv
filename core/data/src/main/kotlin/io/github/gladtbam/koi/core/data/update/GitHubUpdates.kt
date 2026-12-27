@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.core.data.update
 
 import android.content.Context
-import android.content.pm.PackageInstaller
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.gladtbam.koi.core.data.ApplicationScope
@@ -46,10 +45,8 @@ class GitHubUpdates internal constructor(
     private val allocatableBytes: (File) -> Long,
     /** 核对下载的安装包，它应该是 [AvailableUpdate] 说的那一个。 */
     private val verify: (File, AvailableUpdate) -> UpdateError?,
-    /** 交给系统安装，返回安装会话的编号。 */
-    private val install: (File) -> Int,
-    /** 作废之前交给系统、已经不会再有结果的安装会话。 */
-    private val abandonSessions: () -> Unit,
+    /** 打开系统的安装界面；打不开时抛 [IOException]。 */
+    private val install: (File) -> Unit,
     private val now: () -> Long,
     private val log: (String, Throwable?) -> Unit,
 ) : AppUpdates {
@@ -71,7 +68,6 @@ class GitHubUpdates internal constructor(
         ImportedFonts.allocatableBytes(context),
         { file, update -> ApkVerifier.verify(context, file, update.versionName) },
         { ApkInstaller.install(context, it) },
-        { ApkInstaller.abandonSessions(context, keepRecent = true) },
         System::currentTimeMillis,
         { message, error -> Log.w(TAG, message, error) },
     )
@@ -103,23 +99,12 @@ class GitHubUpdates internal constructor(
     private var checkJob: Job? = null
     private var downloadJob: Job? = null
 
-    /** 下载、核对过的安装包，交给系统安装后留到安装有结果或下次打开 Koi。 */
+    /** 下载、核对过的安装包，打开系统的安装界面后留到用户关掉提示，或者下次打开 Koi。 */
     private val apkFile = File(dir, "update.apk")
 
-    /** 正在等结果的安装会话；之前作废的会话也会送来结果，不是这一个的不理。 */
-    @Volatile
-    private var installSession: Int? = null
-
     init {
-        // 上次下载的安装包和交给系统的会话：安装成功时这个进程已经是新版本，放了很久还没结果的也不会再有
-        scope.launch(io) {
-            clearDownloads()
-            try {
-                abandonSessions()
-            } catch (e: RuntimeException) {
-                log("清理之前的安装会话失败", e)
-            }
-        }
+        // 上次下载的安装包：装上后这个进程已经是新版本，没装的下次再下载
+        scope.launch(io) { clearDownloads() }
     }
 
     override fun checkIfDue() {
@@ -194,29 +179,8 @@ class GitHubUpdates internal constructor(
         if (job?.isActive == true) {
             job.cancel()
         } else {
-            installSession = null
             _download.value = UpdateDownload.None
             apkFile.delete()
-        }
-    }
-
-    /** 系统安装的结果，由 [UpdateInstallReceiver] 转来。 */
-    internal fun onInstallResult(sessionId: Int, status: Int, message: String?) {
-        if (sessionId != installSession) return
-        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) installSession = null
-        when (status) {
-            // 系统的确认界面已经打开，等用户确认
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> Unit
-            // 用户在系统界面取消了，或者没允许 Koi 安装应用
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> {
-                _download.value = UpdateDownload.None
-                apkFile.delete()
-            }
-            else -> {
-                log("系统安装更新失败：$status $message", null)
-                _download.value = UpdateDownload.Failed(UpdateError.INSTALL)
-                apkFile.delete()
-            }
         }
     }
 
@@ -356,15 +320,14 @@ class GitHubUpdates internal constructor(
     }
 
     private fun handToSystem(file: File): UpdateDownload = try {
-        // 安装时会作废之前的会话，系统随后送来它取消的结果：先清掉，那个结果就对不上了
-        installSession = null
-        installSession = install(file)
+        install(file)
         UpdateDownload.Installing
     } catch (e: IOException) {
-        log("交给系统安装失败", e)
+        log("打不开系统的安装界面", e)
         UpdateDownload.Failed(UpdateError.INSTALL)
-    } catch (e: SecurityException) {
-        log("交给系统安装失败", e)
+    } catch (e: RuntimeException) {
+        // 厂商改过的系统可能不让打开；不接住的话会一直停在“正在核对”
+        log("打不开系统的安装界面", e)
         UpdateDownload.Failed(UpdateError.INSTALL)
     }
 

@@ -1,20 +1,15 @@
 package io.github.gladtbam.koi.core.data.update
 
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
 import android.util.Log
+import androidx.core.content.FileProvider
 import androidx.core.content.edit
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
-import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.data.httpConnection
 import io.github.gladtbam.koi.core.data.openDownload
 import java.io.File
@@ -251,100 +246,42 @@ internal object ApkVerifier {
 }
 
 /**
- * 用 PackageInstaller 的安装会话把安装包交给系统。系统弹出确认界面时由 [UpdateInstallReceiver] 打开；
- * 第一次安装时，系统会先要求允许 Koi 安装应用。
+ * 打开系统自带的安装界面来装下载好的安装包。
+ *
+ * 不用 PackageInstaller 的安装会话：那样用户按下“更新”后系统的界面就关了，没有安装进度，系统接着又会结束 Koi，
+ * 看上去只是退回了桌面。系统的安装界面从头装到尾：有进度，装完能直接打开 Koi，装不上时会说明原因。
+ * 它不把结果告诉 Koi，也用不着：装上后这个进程就结束了。第一次安装时，系统会先要求允许 Koi 安装应用。
  */
 internal object ApkInstaller {
-    private const val WAITING_MS = 60L * 60 * 1000
+    private const val APK_TYPE = "application/vnd.android.package-archive"
 
-    /**
-     * 作废之前交给系统、还没有结果的会话。用户关掉系统的安装界面（比如在“不允许安装未知应用”的提示上
-     * 按了取消）时系统不会结束会话，里面暂存的安装包会占着几十 MB 空间，等系统几天后才清理。
-     *
-     * [keepRecent] 为 true 时留下最近一小时里的：Android 11 起，用户在安装界面上允许 Koi 安装应用时系统会
-     * 关掉 Koi，这时重新打开的 Koi 不能把还等着用户按“安装”的那一个作废，不然按了没反应。
-     */
-    fun abandonSessions(context: Context, keepRecent: Boolean = false) {
-        val installer = context.packageManager.packageInstaller
-        for (stale in installer.mySessions) {
-            if (keepRecent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-                System.currentTimeMillis() - stale.createdMillis in 0 until WAITING_MS
-            ) {
-                continue
-            }
-            try {
-                installer.abandonSession(stale.sessionId)
-            } catch (_: SecurityException) {
-                // 已经结束的会话
-            }
-        }
-    }
-
-    /** 返回安装会话的编号，安装结果按它对应。 */
-    fun install(context: Context, file: File): Int {
-        abandonSessions(context)
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            setSize(file.length())
-        }
-        val sessionId = installer.createSession(params)
-        try {
-            installer.openSession(sessionId).use { session ->
-                file.inputStream().use { input ->
-                    session.openWrite("koi.apk", 0, file.length()).use { output ->
-                        input.copyTo(output, 64 * 1024)
-                        session.fsync(output)
-                    }
-                }
-                // 系统要往里面填安装结果，Android 12 起必须是可变的；指向自己的接收器，别的应用拿不到
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
-                val result = PendingIntent.getBroadcast(
-                    context,
-                    sessionId,
-                    Intent(context, UpdateInstallReceiver::class.java),
-                    flags,
+    /** 打不开安装界面时抛 [IOException]。 */
+    fun install(context: Context, file: File) {
+        val uri = FileProvider.getUriForFile(context, context.packageName + UpdateFileProvider.AUTHORITY_SUFFIX, file)
+        // 先用只有安装界面认的那个；ACTION_VIEW 可能还有文件管理器之类的应用能打开，系统会让用户选一个
+        @Suppress("DEPRECATION")
+        val actions = listOf(Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW)
+        for (action in actions) {
+            val intent = Intent(action)
+                .setDataAndType(uri, APK_TYPE)
+                // 放在自己的任务里，系统结束 Koi 时安装界面还在；上次留下没关的安装界面不接着用，里面可能是旧的安装包
+                .addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
                 )
-                session.commit(result.intentSender)
+            try {
+                context.startActivity(intent)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // 换下一个
             }
-            return sessionId
-        } catch (e: IOException) {
-            installer.abandonSession(sessionId)
-            throw e
-        } catch (e: RuntimeException) {
-            installer.abandonSession(sessionId)
-            throw IOException(e)
         }
+        throw IOException("这台设备没有安装应用的界面")
     }
 }
 
-/** 接收系统安装的结果：需要用户确认时打开系统的确认界面，其他结果转给 [GitHubUpdates]。 */
-class UpdateInstallReceiver : BroadcastReceiver() {
-
-    @EntryPoint
-    @InstallIn(SingletonComponent::class)
-    internal interface UpdatesEntryPoint {
-        fun appUpdates(): GitHubUpdates
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(Intent.EXTRA_INTENT)
-            }
-            confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        }
-        EntryPointAccessors.fromApplication(context, UpdatesEntryPoint::class.java)
-            .appUpdates()
-            .onInstallResult(
-                intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
-                status,
-                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
-            )
+/** 让系统的安装界面读到下载的安装包；目录写在清单和 update_files.xml 里，只在 [ApkInstaller] 打开安装界面时允许它读。 */
+internal class UpdateFileProvider : FileProvider() {
+    companion object {
+        const val AUTHORITY_SUFFIX = ".updates"
     }
 }

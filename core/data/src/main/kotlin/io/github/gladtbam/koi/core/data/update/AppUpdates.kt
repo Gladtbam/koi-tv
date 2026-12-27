@@ -3,7 +3,7 @@ package io.github.gladtbam.koi.core.data.update
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 应用内更新：检查有没有新版本，下载、核对后交给系统安装。实现见 [GitHubUpdates]。
+ * 应用内更新：检查有没有新版本，下载、核对后打开系统的安装界面。实现见 [GitHubUpdates]。
  */
 interface AppUpdates {
     /** 这个安装包检查不检查更新（本机构建的调试版不检查）。 */
@@ -49,8 +49,8 @@ interface AppUpdates {
     fun startDownload(update: AvailableUpdate)
 
     /**
-     * 交给系统安装后，用户关掉了系统的安装界面（比如在“不允许安装未知应用”的提示上按了取消）时，系统不会告诉
-     * Koi 结果：用已经下载、核对过的安装包重新打开系统的安装界面，不用再下载一次。
+     * 用户关掉了系统的安装界面（比如在“不允许安装未知应用”的提示上按了取消）后：用已经下载、核对过的安装包
+     * 重新打开它，不用再下载一次。
      */
     fun reinstall()
 

@@ -97,7 +97,7 @@ sealed interface UpdateDownload {
     /** 下完了，正在核对 SHA-256 和签名。 */
     data object Verifying : UpdateDownload
 
-    /** 已交给系统安装，等用户在系统的安装界面确认。 */
+    /** 已打开系统的安装界面。之后由系统安装，装不装得上 Koi 都不知道；装上后 Koi 会被系统结束。 */
     data object Installing : UpdateDownload
 
     data class Failed(val error: UpdateError) : UpdateDownload

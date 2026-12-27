@@ -19,7 +19,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - The series each account is rewatching: deleted when you sign out of the account.
 - Screenshots you take during playback: deleted automatically after 7 days. You can also delete them in Settings → About → Storage.
 - The kinds of video that software decoding on this device couldn't keep up with.
-- Update settings: whether to check for updates automatically and whether to receive test builds, the time of the last check, any skipped version, and the download mirror address if you entered one. A downloaded update package is deleted once it is installed or cancelled, or the next time you open Koi.
+- Update settings: whether to check for updates automatically and whether to receive test builds, the time of the last check, any skipped version, and the download mirror address if you entered one. A downloaded update package is deleted when you cancel the update or the next time you open Koi.
 
 Except for settings sync, described below, this data stays on your TV. It is excluded from system cloud backup and never sent to the developer. It is deleted when you uninstall Koi or clear its data.
 

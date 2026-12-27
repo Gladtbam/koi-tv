@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.core.data.update
 
-import android.content.pm.PackageInstaller
 import io.github.gladtbam.koi.core.data.MirroredRequests
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -77,9 +76,8 @@ class GitHubUpdatesTest {
         apiBase: String? = api,
         free: Long = Long.MAX_VALUE,
         mirror: String? = null,
-        install: (File) -> Int = {
+        install: (File) -> Unit = {
             installed += it.copyTo(File(folder.root, "installed-${installed.size}.apk"))
-            installed.size
         },
     ) = GitHubUpdates(
         target = UpdateTarget(apiBase = apiBase, versionName = "0.8.0", commit = commit, assetSuffix = "-arm64-v8a.apk"),
@@ -92,7 +90,6 @@ class GitHubUpdatesTest {
         allocatableBytes = { free },
         verify = { _, _ -> verifyResult },
         install = install,
-        abandonSessions = {},
         now = { clock },
         log = { _, _ -> },
     )
@@ -261,7 +258,7 @@ class GitHubUpdatesTest {
     }
 
     @Test
-    fun `下载核对后交给系统安装`() = runTest {
+    fun `下载核对后打开系统的安装界面，关掉后可以重新打开`() = runTest {
         val updates = updates(this, releaseHttp())
         updates.check()
         advanceUntilIdle()
@@ -269,40 +266,18 @@ class GitHubUpdatesTest {
         advanceUntilIdle()
         assertEquals(UpdateDownload.Installing, updates.download.value)
         assertTrue(installed.single().readBytes().contentEquals(apk))
-        // 交给系统后留着核对过的安装包，系统的安装界面被关掉时不用重新下载
+        // 留着核对过的安装包，安装界面被关掉时不用重新下载
         assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
         updates.reinstall()
         advanceUntilIdle()
         assertEquals(UpdateDownload.Installing, updates.download.value)
         assertEquals(2, installed.size)
-        // 重新打开时作废了第一个会话，系统送来它取消的结果，不理
-
-        // 之前那个会话作废时送来的结果不理
-        updates.onInstallResult(1, PackageInstaller.STATUS_FAILURE_ABORTED, null)
-        assertEquals(UpdateDownload.Installing, updates.download.value)
+        assertTrue(installed.last().readBytes().contentEquals(apk))
         assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
-        // 等用户确认时，系统先送来要用户操作的结果
-        updates.onInstallResult(2, PackageInstaller.STATUS_PENDING_USER_ACTION, null)
-        assertEquals(UpdateDownload.Installing, updates.download.value)
-
-        // 用户在系统界面取消：回到没开始的样子，删掉安装包
-        updates.onInstallResult(2, PackageInstaller.STATUS_FAILURE_ABORTED, null)
-        assertEquals(UpdateDownload.None, updates.download.value)
-        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
-        // 不在等安装时不会重新打开
-        updates.reinstall()
-        advanceUntilIdle()
-        assertEquals(2, installed.size)
-
-        updates.startDownload(available(updates))
-        advanceUntilIdle()
-        updates.onInstallResult(3, PackageInstaller.STATUS_FAILURE_CONFLICT, "冲突")
-        assertEquals(UpdateDownload.Failed(UpdateError.INSTALL), updates.download.value)
-        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
     }
 
     @Test
-    fun `等系统安装时取消，删掉留着的安装包`() = runTest {
+    fun `关掉提示后删掉留着的安装包，不再重新打开安装界面`() = runTest {
         val updates = updates(this, releaseHttp())
         updates.check()
         advanceUntilIdle()
@@ -312,6 +287,9 @@ class GitHubUpdatesTest {
         updates.cancelDownload()
         assertEquals(UpdateDownload.None, updates.download.value)
         assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
+        updates.reinstall()
+        advanceUntilIdle()
+        assertEquals(1, installed.size)
     }
 
     @Test
@@ -347,15 +325,21 @@ class GitHubUpdatesTest {
     }
 
     @Test
-    fun `下载中断和交给系统失败`() = runTest {
+    fun `下载中断和打不开安装界面`() = runTest {
         val http = releaseHttp()
-        val updates = updates(this, http, install = { throw IOException("会话写不进去") })
+        val updates = updates(this, http, install = { throw IOException("没有安装界面") })
         updates.check()
         advanceUntilIdle()
         val update = available(updates)
         updates.startDownload(update)
         advanceUntilIdle()
         assertEquals(UpdateDownload.Failed(UpdateError.INSTALL), updates.download.value)
+
+        val refused = updates(this, http, install = { throw SecurityException("系统不让打开") })
+        refused.startDownload(update)
+        advanceUntilIdle()
+        assertEquals(UpdateDownload.Failed(UpdateError.INSTALL), refused.download.value)
+        assertEquals(emptyList<String>(), dir.list().orEmpty().toList())
 
         http.failing += update.apk.url
         updates.startDownload(update)

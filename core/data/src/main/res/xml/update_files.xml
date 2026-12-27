@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只给出下载的更新安装包所在的目录，见 update/UpdatePlatform.kt 的 UpdateFileProvider -->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>

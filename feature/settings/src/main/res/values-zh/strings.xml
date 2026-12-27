@@ -422,7 +422,7 @@
     <string name="update_version_test">测试版：%1$s · %2$s（当前：%3$s）</string>
     <string name="update_details">发布于 %1$s · 安装包 %2$s</string>
     <string name="update_details_size">安装包 %1$s</string>
-    <string name="update_permission_hint">第一次更新时，系统会要求允许 Koi 安装应用。</string>
+    <string name="update_permission_hint">下载后由系统安装，安装时 Koi 会关闭，完成后选择“打开”即可返回 Koi。第一次更新时，系统会要求允许 Koi 安装应用。</string>
     <string name="update_install">更新</string>
     <string name="update_later">以后再说</string>
     <string name="update_skip">跳过这个版本</string>
