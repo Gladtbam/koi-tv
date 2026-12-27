@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.PinCheck
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,5 +56,5 @@ class AccountSwitchViewModel @Inject constructor(
     }
 
     /** 换到有 PIN 的账号；[pin] 不对时返回 false。 */
-    suspend fun unlock(key: String, pin: String): Boolean = gate.enter(key, pin)
+    suspend fun unlock(key: String, pin: String): PinCheck = gate.enter(key, pin)
 }

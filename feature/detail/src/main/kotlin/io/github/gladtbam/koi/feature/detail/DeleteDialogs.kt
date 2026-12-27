@@ -20,6 +20,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
@@ -105,6 +106,7 @@ internal fun ConfirmPrompt(
     confirm: Pair<Int, () -> Unit>? = null,
     dismissText: Int? = R.string.detail_delete_cancel.takeIf { confirm != null },
 ) {
+    RefuseRemoteInput()
     PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss, maxWidth = 760.dp) { initialFocus: FocusRequester ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
         Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

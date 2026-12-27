@@ -91,7 +91,7 @@ internal class EmbyRemoteControl @Inject constructor(
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {
-                        when (val message = parseEmbySocketMessage(text)) {
+                        when (val message = parseEmbySocketMessage(text, session.userId)) {
                             is EmbySocketMessage.Received -> trySend(message.message)
                             is EmbySocketMessage.ForceKeepAlive -> {
                                 keepAlive?.cancel()
@@ -188,15 +188,15 @@ internal class EmbyRemoteControl @Inject constructor(
 
 private val socketJson = Json { ignoreUnknownKeys = true }
 
-/** 解析一条 WebSocket 消息；不认识或者 Koi 不处理的返回 null。 */
-internal fun parseEmbySocketMessage(text: String): EmbySocketMessage? {
+/** 解析一条 WebSocket 消息；不认识或者 Koi 不处理的返回 null。[userId] 是登录着的用户。 */
+internal fun parseEmbySocketMessage(text: String, userId: String): EmbySocketMessage? {
     val root = runCatching { socketJson.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
     val data = root["Data"]
     return when (root.string("MessageType")) {
         "ForceKeepAlive" -> (data as? JsonPrimitive)?.longOrNull?.let { EmbySocketMessage.ForceKeepAlive(it) }
         "Play" -> (data as? JsonObject)?.toPlayCommand()?.let(EmbySocketMessage::Received)
         "Playstate" -> (data as? JsonObject)?.toPlaystateCommand()?.let(EmbySocketMessage::Received)
-        "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand()?.let(EmbySocketMessage::Received)
+        "GeneralCommand" -> (data as? JsonObject)?.toGeneralCommand(userId)?.let(EmbySocketMessage::Received)
         "UserDataChanged" -> EmbySocketMessage.Received(ServerChange.UserDataChanged)
         "LibraryChanged" -> (data as? JsonObject)?.toLibraryChanged()?.let(EmbySocketMessage::Received)
         else -> null
@@ -244,7 +244,7 @@ private fun JsonObject.toPlaystateCommand(): RemoteCommand? {
     return RemoteCommand.Playstate(action, long("SeekPositionTicks")?.let { it / TICKS_PER_MILLISECOND })
 }
 
-private fun JsonObject.toGeneralCommand(): ServerMessage? {
+private fun JsonObject.toGeneralCommand(userId: String): ServerMessage? {
     val args = this["Arguments"] as? JsonObject ?: JsonObject(emptyMap())
     fun arg(name: String) = args.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }
         ?.value?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() }
@@ -252,7 +252,8 @@ private fun JsonObject.toGeneralCommand(): ServerMessage? {
         "SetAudioStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetAudioStream)
         "SetSubtitleStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetSubtitleStream)
         "DisplayMessage" -> arg("Text")?.let { RemoteCommand.DisplayMessage(arg("Header"), it, arg("TimeoutMs")?.toLongOrNull()) }
-        else -> InterfaceCommands.parse(name, ::arg)
+        // 发送的人由服务器填，手机改不了
+        else -> InterfaceCommands.parse(name, isOwn = string("ControllingUserId").equals(userId, ignoreCase = true), ::arg)
     }
 }
 

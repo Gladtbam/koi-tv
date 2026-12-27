@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Intent
 import android.view.KeyEvent
 import android.widget.Toast
+import io.github.gladtbam.koi.core.data.AppLanguageSetting
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.designsystem.RemoteInput
@@ -25,8 +26,11 @@ internal class RemoteControlLauncher(
     private val application: Application,
     private val remoteControl: RemoteControl,
 ) {
+    private var isVisible = false
+    private var refusal: Toast? = null
 
     fun start(scope: CoroutineScope) {
+        application.registerActivityLifecycleCallbacks(AppForeground(countDream = false) { visible -> isVisible = visible })
         remoteControl.start(scope)
         // 打开页面、弹提示都在主线程上做
         scope.launch(Dispatchers.Main) {
@@ -44,13 +48,22 @@ internal class RemoteControlLauncher(
         }
         scope.launch(Dispatchers.Main) {
             remoteControl.interfaceCommands.collect { command ->
-                when (command) {
-                    is InterfaceCommand.Press -> RemoteInput.press(command.button.keyCode, long = command.button == RemoteButton.MENU)
-                    is InterfaceCommand.EnterText -> enterText(command.text)
-                    is InterfaceCommand.Open -> open(command.page)
+                when {
+                    // 刚离开 Koi 时还连着，不能盖到别的应用上面去
+                    command is InterfaceCommand.Open -> if (isVisible) open(command.page)
+                    RemoteInput.isRefused -> showRefusal()
+                    command is InterfaceCommand.Press -> RemoteInput.press(command.button.keyCode, long = command.button == RemoteButton.MENU)
+                    command is InterfaceCommand.EnterText -> enterText(command.text)
                 }
             }
         }
+    }
+
+    /** 按了没反应会以为坏了，说明一下；连着按时不排队。 */
+    private fun showRefusal() {
+        refusal?.cancel()
+        val text = AppLanguageSetting.localized(application).getString(R.string.remote_refused)
+        refusal = Toast.makeText(application, text, Toast.LENGTH_SHORT).apply { show() }
     }
 
     /** 盖在主页面上的播放页、投屏页都关掉，和按主页键离开它们一样。 */

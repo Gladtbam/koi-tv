@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import android.os.SystemClock
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** 打开 Koi 时进哪里。 */
 sealed interface AccountGateState {
@@ -55,8 +58,8 @@ interface AccountGate {
      */
     suspend fun signIn(session: Session)
 
-    /** 改用已保存的会话 [key]。设了 PIN 而 [pin] 不对时返回 false，什么也不改。 */
-    suspend fun enter(key: String, pin: String? = null): Boolean
+    /** 改用已保存的会话 [key]。设了 PIN 而 [pin] 不对，或者会话已经不在了时，什么也不改。 */
+    suspend fun enter(key: String, pin: String? = null): PinCheck
 
     /** 删除当前会话 [key]，改用 [next]；[next] 有 PIN 时先回到选账号。 */
     suspend fun leave(key: String, next: String?)
@@ -67,8 +70,8 @@ interface AccountGate {
     /** 给会话 [key] 设 PIN。 */
     suspend fun setPin(key: String, pin: String)
 
-    /** 去掉会话 [key] 的 PIN；[pin] 不对时返回 false。 */
-    suspend fun clearPin(key: String, pin: String): Boolean
+    /** 去掉会话 [key] 的 PIN；[pin] 不对时留着。 */
+    suspend fun clearPin(key: String, pin: String): PinCheck
 
     suspend fun setAskOnStart(enabled: Boolean)
 
@@ -118,6 +121,9 @@ internal class DefaultAccountGate(
     @Volatile
     private var leftAt: Long? = null
 
+    private val attempts = PinAttempts(elapsedMillis)
+    private val checking = Mutex()
+
     override val state: Flow<AccountGateState> = flow {
         if (entered.value == null) {
             val accounts = store.accounts.first()
@@ -137,17 +143,32 @@ internal class DefaultAccountGate(
     override val settings: Flow<AccountLockSettings> = store.accounts.map { it.lock }.distinctUntilChanged()
 
     override suspend fun signIn(session: Session) {
+        attempts.forget(session.key)
         admit(session.key)
         sessions.setActive(session)
     }
 
-    override suspend fun enter(key: String, pin: String?): Boolean {
+    override suspend fun enter(key: String, pin: String?): PinCheck {
         val accounts = store.accounts.first()
-        if (key !in accounts.keys) return false
-        if (key in accounts.lock.locked && (pin == null || !store.checkPin(key, pin))) return false
+        if (key !in accounts.keys) return PinCheck.Wrong
+        if (key in accounts.lock.locked) {
+            val checked = if (pin == null) PinCheck.Wrong else check(key, pin)
+            if (checked != PinCheck.Right) return checked
+        }
         admit(key)
         sessions.switchTo(key)
-        return true
+        return PinCheck.Right
+    }
+
+    private suspend fun check(key: String, pin: String): PinCheck = checking.withLock {
+        val wait = attempts.waitMillis(key)
+        if (wait > 0) return PinCheck.Blocked(wait)
+        if (store.checkPin(key, pin)) {
+            attempts.forget(key)
+            return PinCheck.Right
+        }
+        attempts.missed(key)
+        attempts.waitMillis(key).let { if (it > 0) PinCheck.Blocked(it) else PinCheck.Wrong }
     }
 
     private suspend fun admit(key: String) {
@@ -169,10 +190,10 @@ internal class DefaultAccountGate(
 
     override suspend fun setPin(key: String, pin: String) = store.setPin(key, pin)
 
-    override suspend fun clearPin(key: String, pin: String): Boolean {
-        if (!store.checkPin(key, pin)) return false
-        store.setPin(key, null)
-        return true
+    override suspend fun clearPin(key: String, pin: String): PinCheck {
+        val checked = check(key, pin)
+        if (checked == PinCheck.Right) store.setPin(key, null)
+        return checked
     }
 
     override suspend fun setAskOnStart(enabled: Boolean) = store.setAskOnStart(enabled)

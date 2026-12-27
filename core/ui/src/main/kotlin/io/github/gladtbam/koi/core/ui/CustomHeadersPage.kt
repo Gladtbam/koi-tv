@@ -35,6 +35,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -67,6 +68,7 @@ fun CustomHeadersPage(
     onRemove: (name: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    RefuseRemoteInput()
     val names = state.names
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, names != null)

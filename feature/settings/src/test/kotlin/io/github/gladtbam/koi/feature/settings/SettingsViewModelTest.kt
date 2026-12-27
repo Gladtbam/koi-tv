@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.NoTelemetry
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.testing.FakeAccountGate
@@ -155,9 +156,9 @@ class SettingsViewModelTest {
         val repository = FakeSessionRepository(listOf(xiaoming, xiaohong), active = xiaohong)
         val viewModel = viewModel(repository, FakeAccountGate(repository, mutableMapOf(xiaoming.key to "1234")))
         assertEquals(listOf(true, false), viewModel.uiState.value.accounts.map { it.locked })
-        assertFalse(viewModel.unlock(xiaoming.key, "0000"))
+        assertEquals(PinCheck.Wrong, viewModel.unlock(xiaoming.key, "0000"))
         assertEquals(xiaohong.key, repository.activeKey)
-        assertTrue(viewModel.unlock(xiaoming.key, "1234"))
+        assertEquals(PinCheck.Right, viewModel.unlock(xiaoming.key, "1234"))
         assertEquals(xiaoming.key, repository.activeKey)
     }
 
@@ -168,8 +169,8 @@ class SettingsViewModelTest {
         val viewModel = viewModel(repository, gate)
         viewModel.setPin("1234")
         assertEquals(mapOf(xiaohong.key to "1234"), gate.pins)
-        assertFalse(viewModel.clearPin("4321"))
-        assertTrue(viewModel.clearPin("1234"))
+        assertEquals(PinCheck.Wrong, viewModel.clearPin("4321"))
+        assertEquals(PinCheck.Right, viewModel.clearPin("1234"))
         assertFalse(viewModel.uiState.value.activeAccount!!.locked)
         viewModel.setAskAccountOnStart(false)
         assertFalse(viewModel.uiState.value.askAccountOnStart)

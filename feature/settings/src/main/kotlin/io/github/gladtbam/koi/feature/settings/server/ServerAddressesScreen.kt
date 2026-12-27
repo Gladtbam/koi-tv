@@ -30,6 +30,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AddAddressResult
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerError
@@ -61,6 +62,7 @@ internal fun ServerAddressesContent(
     onAddUnverified: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    RefuseRemoteInput()
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, state.addresses.isNotEmpty())
     var editing by remember { mutableStateOf<String?>(null) }

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.quickconnect
 
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -74,10 +75,10 @@ class QuickConnectApprovalViewModelTest {
         viewModel.enterCode("123456")
         assertEquals(ApprovalStep.EnterPin(xiaohong), viewModel.step.value)
 
-        assertFalse(viewModel.enterPin("0000"))
+        assertEquals(PinCheck.Wrong, viewModel.enterPin("0000"))
         assertEquals(ApprovalStep.EnterPin(xiaohong), viewModel.step.value)
 
-        assertTrue(viewModel.enterPin("1234"))
+        assertEquals(PinCheck.Right, viewModel.enterPin("1234"))
         assertEquals(ApprovalStep.EnterCode(xiaohong), viewModel.step.value)
         assertEquals(xiaohong.key, sessions.activeKey)
     }

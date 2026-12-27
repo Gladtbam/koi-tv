@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -74,13 +75,13 @@ class QuickConnectApprovalViewModel @Inject constructor(
         }
     }
 
-    /** [pin] 不对时返回 false。 */
-    suspend fun enterPin(pin: String): Boolean {
-        val asking = _step.value as? ApprovalStep.EnterPin ?: return true
+    /** [pin] 对了才到下一步。 */
+    suspend fun enterPin(pin: String): PinCheck {
+        val asking = _step.value as? ApprovalStep.EnterPin ?: return PinCheck.Right
         // 已经在用这个账号，再进一次什么也不改，只核对 PIN
-        if (!gate.enter(asking.session.key, pin)) return false
-        _step.compareAndSet(asking, ApprovalStep.EnterCode(asking.session))
-        return true
+        val checked = gate.enter(asking.session.key, pin)
+        if (checked == PinCheck.Right) _step.compareAndSet(asking, ApprovalStep.EnterCode(asking.session))
+        return checked
     }
 
     fun enterCode(code: String) = _step.update { if (it is ApprovalStep.EnterCode) ApprovalStep.Confirm(it.session, code) else it }

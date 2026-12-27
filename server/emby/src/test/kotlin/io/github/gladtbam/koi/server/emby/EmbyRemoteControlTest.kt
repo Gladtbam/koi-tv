@@ -12,7 +12,11 @@ import org.junit.Test
 
 class EmbyRemoteControlTest {
 
-    private fun command(text: String) = (parseEmbySocketMessage(text) as EmbySocketMessage.Received).message
+    private val me = "9f0c"
+
+    private fun parse(text: String) = parseEmbySocketMessage(text, userId = me)
+
+    private fun command(text: String) = (parse(text) as EmbySocketMessage.Received).message
 
     @Test
     fun `播放指令`() {
@@ -31,7 +35,7 @@ class EmbyRemoteControlTest {
             ),
             command(text),
         )
-        assertNull(parseEmbySocketMessage("""{"MessageType":"Play","Data":{"ItemIds":[]}}"""))
+        assertNull(parse("""{"MessageType":"Play","Data":{"ItemIds":[]}}"""))
     }
 
     @Test
@@ -44,7 +48,7 @@ class EmbyRemoteControlTest {
             RemoteCommand.Playstate(PlaystateAction.STOP),
             command("""{"MessageType":"Playstate","Data":{"Command":"Stop"}}"""),
         )
-        assertNull(parseEmbySocketMessage("""{"MessageType":"Playstate","Data":{"Command":"Shuffle"}}"""))
+        assertNull(parse("""{"MessageType":"Playstate","Data":{"Command":"Shuffle"}}"""))
     }
 
     @Test
@@ -59,15 +63,21 @@ class EmbyRemoteControlTest {
         )
         assertEquals(
             InterfaceCommand.EnterText("异国日记"),
-            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SendString","Arguments":{"String":"异国日记"}}}"""),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SendString","ControllingUserId":"9F0C","Arguments":{"String":"异国日记"}}}"""),
         )
         assertEquals(
             InterfaceCommand.Press(RemoteButton.BACK),
-            command("""{"MessageType":"GeneralCommand","Data":{"Name":"Back","Arguments":{}}}"""),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"Back","ControllingUserId":"9f0c","Arguments":{}}}"""),
         )
-        assertEquals(EmbySocketMessage.ForceKeepAlive(60), parseEmbySocketMessage("""{"MessageType":"ForceKeepAlive","Data":60}"""))
-        assertNull(parseEmbySocketMessage("""{"MessageType":"SessionEnded","Data":{}}"""))
-        assertNull(parseEmbySocketMessage("不是 JSON"))
+        assertEquals(EmbySocketMessage.ForceKeepAlive(60), parse("""{"MessageType":"ForceKeepAlive","Data":60}"""))
+        assertNull(parse("""{"MessageType":"SessionEnded","Data":{}}"""))
+        assertNull(parse("不是 JSON"))
+    }
+
+    @Test
+    fun `别的账号发来的、不知道是谁发来的按键都不接受`() {
+        assertNull(parse("""{"MessageType":"GeneralCommand","Data":{"Name":"Select","ControllingUserId":"1a2b","Arguments":{}}}"""))
+        assertNull(parse("""{"MessageType":"GeneralCommand","Data":{"Name":"Select","Arguments":{}}}"""))
     }
 
     @Test

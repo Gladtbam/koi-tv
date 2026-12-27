@@ -85,10 +85,10 @@ class JellyfinRemoteControlTest {
 
         assertEquals(
             ServerChange.LibraryChanged(added = true, changedIds = setOf(a.toString(), b.toString()), libraryIds = setOf(a.toString())),
-            LibraryChangedMessage(data = update, messageId = a).toServerMessage(),
+            LibraryChangedMessage(data = update, messageId = a).toServerMessage(a.toString()),
         )
-        assertEquals(ServerChange.UserDataChanged, UserDataChangedMessage(data = null, messageId = a).toServerMessage())
-        assertNull(LibraryChangedMessage(data = null, messageId = a).toServerMessage())
+        assertEquals(ServerChange.UserDataChanged, UserDataChangedMessage(data = null, messageId = a).toServerMessage(a.toString()))
+        assertNull(LibraryChangedMessage(data = null, messageId = a).toServerMessage(a.toString()))
     }
 
     @Test
@@ -108,11 +108,11 @@ class JellyfinRemoteControlTest {
         val user = UUID.randomUUID()
         assertEquals(
             RemoteCommand.SetAudioStream(2),
-            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2")).toServerMessage(),
+            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2")).toServerMessage(a.toString()),
         )
         assertEquals(
             RemoteCommand.SetSubtitleStream(-1),
-            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1")).toServerMessage(),
+            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1")).toServerMessage(a.toString()),
         )
         assertEquals(
             RemoteCommand.DisplayMessage("提醒", "开饭了", 5_000),
@@ -120,10 +120,10 @@ class JellyfinRemoteControlTest {
                 GeneralCommandType.DISPLAY_MESSAGE,
                 user,
                 mapOf("Header" to "提醒", "Text" to "开饭了", "TimeoutMs" to "5000"),
-            ).toServerMessage(),
+            ).toServerMessage(a.toString()),
         )
-        assertNull(GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空")).toServerMessage())
-        assertNull(GeneralCommand(GeneralCommandType.VOLUME_UP, user, emptyMap()).toServerMessage())
+        assertNull(GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空")).toServerMessage(a.toString()))
+        assertNull(GeneralCommand(GeneralCommandType.VOLUME_UP, user, emptyMap()).toServerMessage(a.toString()))
     }
 
     @Test
@@ -131,11 +131,17 @@ class JellyfinRemoteControlTest {
         assertEquals(InterfaceCommands.NAMES, SUPPORTED_COMMANDS.map { it.serialName }.toSet().intersect(InterfaceCommands.NAMES))
         assertEquals(
             InterfaceCommand.Press(RemoteButton.UP),
-            GeneralCommand(GeneralCommandType.MOVE_UP, a, emptyMap()).toServerMessage(),
+            GeneralCommand(GeneralCommandType.MOVE_UP, a, emptyMap()).toServerMessage(a.toString()),
         )
         assertEquals(
             InterfaceCommand.EnterText("异国日记"),
-            GeneralCommand(GeneralCommandType.SEND_STRING, a, mapOf("String" to "异国日记")).toServerMessage(),
+            GeneralCommand(GeneralCommandType.SEND_STRING, a, mapOf("String" to "异国日记")).toServerMessage(a.toString()),
         )
+    }
+
+    @Test
+    fun `别的账号发来的按键不接受`() {
+        assertNull(GeneralCommand(GeneralCommandType.SELECT, b, emptyMap()).toServerMessage(a.toString()))
+        assertNull(GeneralCommand(GeneralCommandType.SELECT, b, emptyMap()).toServerMessage("不是 UUID"))
     }
 }

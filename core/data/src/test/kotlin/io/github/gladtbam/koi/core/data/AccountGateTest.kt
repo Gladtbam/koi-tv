@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -67,7 +68,7 @@ class AccountGateTest {
         fixture.sessions.setActive(hong)
         val gate = fixture.open(this)
         val seen = record(gate)
-        assertTrue(gate.enter(ming.key))
+        assertEquals(PinCheck.Right, gate.enter(ming.key))
         runCurrent()
         // 选的不是上次用的账号：中间不能先进上次的首页
         assertEquals(listOf(AccountGateState.Choosing, AccountGateState.Entered(ming.key)), seen)
@@ -89,10 +90,10 @@ class AccountGateTest {
         val gate = fixture.open(this)
         assertEquals(AccountGateState.Choosing, gate.state.first())
         assertFalse(gate.isOpen(ming.key))
-        assertFalse(gate.enter(ming.key))
-        assertFalse(gate.enter(ming.key, "4321"))
+        assertEquals(PinCheck.Wrong, gate.enter(ming.key))
+        assertEquals(PinCheck.Wrong, gate.enter(ming.key, "4321"))
         assertEquals(AccountGateState.Choosing, gate.state.first())
-        assertTrue(gate.enter(ming.key, "1234"))
+        assertEquals(PinCheck.Right, gate.enter(ming.key, "1234"))
         assertEquals(AccountGateState.Entered(ming.key), gate.state.first())
         assertTrue(gate.isOpen(ming.key))
         assertFalse(File(tmp.root, "sessions.json").readText().contains("1234"))
@@ -107,7 +108,7 @@ class AccountGateTest {
         gate.setPin(ming.key, "1234")
         gate.enter(ming.key, "1234")
         val seen = record(gate)
-        assertTrue(gate.enter(hong.key))
+        assertEquals(PinCheck.Right, gate.enter(hong.key))
         runCurrent()
         assertEquals(listOf(AccountGateState.Entered(ming.key), AccountGateState.Entered(hong.key)), seen)
     }
@@ -188,7 +189,34 @@ class AccountGateTest {
         fixture.sessions.setActive(ming)
         val gate = fixture.open(this)
         gate.setPin(ming.key, "1234")
-        assertFalse(gate.clearPin(ming.key, "0000"))
+        assertEquals(PinCheck.Wrong, gate.clearPin(ming.key, "0000"))
         assertEquals(setOf(ming.key), gate.settings.first().locked)
+    }
+
+    @Test
+    fun `连着输错五次后要等，期间输对了也不行，越错等得越久`() = runTest {
+        val fixture = Fixture(this)
+        fixture.sessions.setActive(ming)
+        fixture.sessions.setActive(hong)
+        val gate = fixture.open(this)
+        gate.setPin(ming.key, "1234")
+        repeat(4) { assertEquals(PinCheck.Wrong, gate.enter(ming.key, "0000")) }
+        assertEquals(PinCheck.Blocked(30_000), gate.enter(ming.key, "0000"))
+        clock += 10_000
+        assertEquals(PinCheck.Blocked(20_000), gate.enter(ming.key, "1234"))
+        // 去掉 PIN 时核对的是同一个 PIN，不能换个地方接着试
+        assertEquals(PinCheck.Blocked(20_000), gate.clearPin(ming.key, "1234"))
+        assertEquals(PinCheck.Right, gate.enter(hong.key))
+        clock += 20_000
+        assertEquals(PinCheck.Blocked(60_000), gate.enter(ming.key, "0000"))
+        repeat(20) {
+            clock += 24 * 3_600_000L
+            gate.enter(ming.key, "0000")
+        }
+        assertEquals(PinCheck.Blocked(16 * 60_000), gate.enter(ming.key, "0000"))
+
+        clock += 16 * 60_000
+        assertEquals(PinCheck.Right, gate.enter(ming.key, "1234"))
+        assertEquals(PinCheck.Wrong, gate.enter(ming.key, "0000"))
     }
 }

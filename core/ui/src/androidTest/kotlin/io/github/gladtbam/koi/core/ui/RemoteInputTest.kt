@@ -10,8 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasText
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.KoiDialog
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.RemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +81,54 @@ class RemoteInputTest {
         screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
         assertTrue(onMain { RemoteInput.enterText("新的") })
         screen.compose.onNode(hasText("新的")).assertExists()
+    }
+
+    @Test
+    fun 只让用遥控器的页面和它的弹窗_手机上按什么都不管_遥控器照常() {
+        var refusing by mutableStateOf(true)
+        var open by mutableStateOf(false)
+        screen.show {
+            if (refusing) RefuseRemoteInput()
+            Column { Item("甲"); KoiTextField(rememberTextFieldState("旧的"), label = "地址") }
+            if (open) KoiDialog(onDismissRequest = { open = false }) { Item("弹窗里的") }
+        }
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue(onMain { RemoteInput.isRefused })
+        assertFalse(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
+        assertFalse(onMain { RemoteInput.enterText("新的") })
+        screen.compose.onNode(hasText("旧的")).assertExists()
+
+        onMain { open = true }
+        screen.awaitWindow()
+        assertTrue(onMain { RemoteInput.isRefused })
+        assertFalse(onMain { RemoteInput.press(KeyEvent.KEYCODE_BACK) })
+        assertTrue(open)
+        assertEquals(emptyList<String>(), done)
+
+        onMain { open = false; refusing = false }
+        screen.awaitWindow()
+        assertFalse(onMain { RemoteInput.isRefused })
+        assertTrue(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
+        assertEquals(listOf("甲"), done)
+    }
+
+    @Test
+    fun 输入PIN时不接收手机按键_输错太多次后不接收数字() {
+        var check: PinCheck = PinCheck.Wrong
+        val tried = mutableListOf<String>()
+        screen.show { PinDialog(title = "PIN", errorText = "不对", length = 4, onPin = { tried += it; check }, onDismiss = {}) }
+        screen.awaitWindow()
+        assertFalse(onMain { RemoteInput.press(KeyEvent.KEYCODE_DPAD_CENTER) })
+        fun type() = repeat(4) { screen.press(KeyEvent.KEYCODE_7) }
+        type()
+        screen.compose.onNode(hasText("不对")).assertExists()
+        check = PinCheck.Blocked(waitMillis = 60_000)
+        type()
+        type()
+        assertEquals(listOf("7777", "7777"), tried)
+        screen.compose.mainClock.advanceTimeBy(61_000)
+        type()
+        assertEquals(3, tried.size)
     }
 
     @Composable

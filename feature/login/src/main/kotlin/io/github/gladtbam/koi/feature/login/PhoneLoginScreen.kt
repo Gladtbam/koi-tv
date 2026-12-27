@@ -23,6 +23,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.lan.LanPageState
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.CertificateDialog
@@ -59,6 +60,7 @@ fun PhoneLoginScreen(
 
 @Composable
 internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, modifier: Modifier = Modifier) {
+    RefuseRemoteInput()
     val addressFocus = remember { FocusRequester() }
     // 到点切换主题时页面重新挂上去，焦点会丢
     LaunchedEffect(KoiTheme.style) {

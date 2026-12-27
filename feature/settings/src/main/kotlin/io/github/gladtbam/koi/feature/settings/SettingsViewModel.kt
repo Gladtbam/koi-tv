@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.data.network.LocalNetworkState
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Telemetry
@@ -216,17 +217,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { gate.enter(key) }
     }
 
-    /** 换到有 PIN 的账号；[pin] 不对时返回 false。 */
-    suspend fun unlock(key: String, pin: String): Boolean = !signingOut.value && gate.enter(key, pin)
+    /** 换到有 PIN 的账号；正在退出账号时不换。 */
+    suspend fun unlock(key: String, pin: String): PinCheck = if (signingOut.value) PinCheck.Wrong else gate.enter(key, pin)
 
     /** 给当前账号设 PIN。 */
     fun setPin(pin: String) {
         viewModelScope.launch { sessionRepository.activeSession.first()?.let { gate.setPin(it.key, pin) } }
     }
 
-    /** 去掉当前账号的 PIN；[pin] 不对时返回 false。 */
-    suspend fun clearPin(pin: String): Boolean =
-        sessionRepository.activeSession.first()?.let { gate.clearPin(it.key, pin) } ?: true
+    /** 去掉当前账号的 PIN；[pin] 不对时留着。 */
+    suspend fun clearPin(pin: String): PinCheck =
+        sessionRepository.activeSession.first()?.let { gate.clearPin(it.key, pin) } ?: PinCheck.Right
 
     fun setAskAccountOnStart(enabled: Boolean) {
         viewModelScope.launch { gate.setAskOnStart(enabled) }

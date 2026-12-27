@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.R
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.joinWithDot
@@ -22,7 +23,7 @@ fun AccountPanel(viewModel: AccountSwitchViewModel, onDismiss: () -> Unit) {
         EnterPinDialog(
             userName = account.userName,
             // 进首页之前可能要等一会儿服务器，先关掉，免得像是 PIN 没输对
-            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it) onDismiss() } },
+            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it == PinCheck.Right) onDismiss() } },
             onDismiss = { unlocking = null },
         )
         return

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.PIN_LENGTH
 import io.github.gladtbam.koi.core.ui.PinDialog
@@ -16,11 +17,11 @@ import io.github.gladtbam.koi.core.ui.SwitchListItem
 
 /** 换账号、PIN 锁和启动时选账号要做的事。 */
 internal class AccountLockActions(
-    /** 用 PIN 换到某个账号；不对时返回 false。 */
-    val onUnlock: suspend (key: String, pin: String) -> Boolean = { _, _ -> true },
+    /** 用 PIN 换到某个账号。 */
+    val onUnlock: suspend (key: String, pin: String) -> PinCheck = { _, _ -> PinCheck.Right },
     val onSetPin: (pin: String) -> Unit = {},
-    /** 去掉当前账号的 PIN；不对时返回 false。 */
-    val onClearPin: suspend (pin: String) -> Boolean = { true },
+    /** 去掉当前账号的 PIN。 */
+    val onClearPin: suspend (pin: String) -> PinCheck = { PinCheck.Right },
     val onAskOnStartChange: (Boolean) -> Unit = {},
 )
 
@@ -41,7 +42,7 @@ internal fun PinLockRow(account: AccountItem, actions: AccountLockActions, modif
     if (clearing) {
         EnterPinDialog(
             userName = account.userName,
-            onPin = { pin -> actions.onClearPin(pin).also { if (it) dialogOpen = false } },
+            onPin = { pin -> actions.onClearPin(pin).also { if (it == PinCheck.Right) dialogOpen = false } },
             onDismiss = { dialogOpen = false },
         )
     } else {
@@ -81,15 +82,15 @@ private fun SetPinDialog(userName: String, onSet: (String) -> Unit, onDismiss: (
             when (first) {
                 null -> {
                     first = pin
-                    true
+                    PinCheck.Right
                 }
                 pin -> {
                     onSet(pin)
-                    true
+                    PinCheck.Right
                 }
                 else -> {
                     first = null
-                    false
+                    PinCheck.Wrong
                 }
             }
         },

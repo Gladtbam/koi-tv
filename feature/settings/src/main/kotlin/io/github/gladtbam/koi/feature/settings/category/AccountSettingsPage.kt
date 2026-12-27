@@ -27,6 +27,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -225,7 +226,7 @@ internal fun AccountSettingsPage(
     unlocking?.let { account ->
         EnterPinDialog(
             userName = account.userName,
-            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it) unlocking = null } },
+            onPin = { pin -> viewModel.unlock(account.key, pin).also { if (it == PinCheck.Right) unlocking = null } },
             onDismiss = { unlocking = null },
         )
     }

@@ -9,7 +9,8 @@ import org.junit.Test
 
 class InterfaceCommandsTest {
 
-    private fun parse(name: String?, vararg arguments: Pair<String, String>) = InterfaceCommands.parse(name, arguments.toMap()::get)
+    private fun parse(name: String?, vararg arguments: Pair<String, String>, isOwn: Boolean = true) =
+        InterfaceCommands.parse(name, isOwn, arguments.toMap()::get)
 
     @Test
     fun `声明的都认得，每个按钮和页面都有`() {
@@ -24,5 +25,16 @@ class InterfaceCommandsTest {
         assertNull(parse("VolumeUp"))
         assertNull(parse("SendString"))
         assertNull(parse(null))
+    }
+
+    @Test
+    fun `别的账号发来的一个也不接受`() {
+        InterfaceCommands.NAMES.forEach { assertNull(it, parse(it, "String" to "你好", isOwn = false)) }
+    }
+
+    @Test
+    fun `太长的文字只留前面一段`() {
+        val text = (parse("SendString", "String" to "长".repeat(1_000_000)) as InterfaceCommand.EnterText).text
+        assertEquals("长".repeat(100), text)
     }
 }

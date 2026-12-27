@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.ui
 
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
@@ -8,7 +9,6 @@ import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,10 +49,10 @@ class AccountSwitchViewModelTest {
 
         viewModel.switchTo(guest.key)
         assertEquals(koi.key, sessions.activeKey)
-        assertFalse(viewModel.unlock(guest.key, "0000"))
+        assertEquals(PinCheck.Wrong, viewModel.unlock(guest.key, "0000"))
         assertEquals(koi.key, sessions.activeKey)
 
-        assertTrue(viewModel.unlock(guest.key, "1234"))
+        assertEquals(PinCheck.Right, viewModel.unlock(guest.key, "1234"))
         assertEquals(guest.key, sessions.activeKey)
     }
 }

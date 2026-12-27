@@ -46,6 +46,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.announced
@@ -69,7 +70,7 @@ fun AccountChooserScreen(
     unlocking?.let { account ->
         EnterPinDialog(
             userName = account.userName,
-            onPin = { pin -> viewModel.enter(account.key, pin).also { if (it) unlocking = null } },
+            onPin = { pin -> viewModel.enter(account.key, pin).also { if (it == PinCheck.Right) unlocking = null } },
             onDismiss = { unlocking = null },
         )
     }

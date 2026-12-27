@@ -68,7 +68,7 @@ internal class JellyfinRemoteControl @Inject constructor(
                     declaring = launch { declare(session) }
                     send(ServerChange.Connected)
                 }
-                is JellyfinSocketEvent.Message -> event.message.toServerMessage()?.let { send(it) }
+                is JellyfinSocketEvent.Message -> event.message.toServerMessage(session.userId)?.let { send(it) }
             }
         }
     }
@@ -110,11 +110,11 @@ internal class JellyfinRemoteControl @Inject constructor(
     }
 }
 
-/** 一起看的消息等 Koi 不在这里处理的返回 null。 */
-internal fun OutboundWebSocketMessage.toServerMessage(): ServerMessage? = when (this) {
+/** 一起看的消息等 Koi 不在这里处理的返回 null。[userId] 是登录着的用户。 */
+internal fun OutboundWebSocketMessage.toServerMessage(userId: String): ServerMessage? = when (this) {
     is PlayMessage -> data?.toRemoteCommand()
     is PlaystateMessage -> data?.toRemoteCommand()
-    is GeneralCommandMessage -> data?.toServerMessage()
+    is GeneralCommandMessage -> data?.toServerMessage(userId)
     is UserDataChangedMessage -> ServerChange.UserDataChanged
     is LibraryChangedMessage -> data?.toServerChange()
     else -> null
@@ -162,7 +162,7 @@ internal fun PlaystateRequest.toRemoteCommand(): RemoteCommand = RemoteCommand.P
     seekPositionMillis = seekPositionTicks?.let { it / TICKS_PER_MILLISECOND },
 )
 
-internal fun GeneralCommand.toServerMessage(): ServerMessage? {
+internal fun GeneralCommand.toServerMessage(userId: String): ServerMessage? {
     val args = arguments.orEmpty()
     return when (name) {
         GeneralCommandType.SET_AUDIO_STREAM_INDEX -> args.intArgument("Index")?.let(RemoteCommand::SetAudioStream)
@@ -171,7 +171,8 @@ internal fun GeneralCommand.toServerMessage(): ServerMessage? {
             val text = args.argument("Text") ?: return null
             RemoteCommand.DisplayMessage(args.argument("Header"), text, args.argument("TimeoutMs")?.toLongOrNull())
         }
-        else -> InterfaceCommands.parse(name.serialName, args::argument)
+        // 发送的人由服务器填，手机改不了
+        else -> InterfaceCommands.parse(name.serialName, isOwn = controllingUserId == userId.toUUIDOrNull(), args::argument)
     }
 }
 

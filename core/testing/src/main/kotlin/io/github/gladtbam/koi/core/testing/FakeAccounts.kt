@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.AccountGateState
 import io.github.gladtbam.koi.core.data.AccountLockSettings
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.certificates.certificateAt
+import io.github.gladtbam.koi.core.model.PinCheck
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.Session
@@ -66,10 +67,10 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
         sessions.setActive(session)
     }
 
-    override suspend fun enter(key: String, pin: String?): Boolean {
-        if (pins[key] != null && pins[key] != pin) return false
+    override suspend fun enter(key: String, pin: String?): PinCheck {
+        if (pins[key] != null && pins[key] != pin) return PinCheck.Wrong
         sessions.switchTo(key)
-        return true
+        return PinCheck.Right
     }
 
     override suspend fun leave(key: String, next: String?) = sessions.remove(key, next)
@@ -81,11 +82,11 @@ class FakeAccountGate(private val sessions: SessionRepository, val pins: Mutable
         lock.value = lock.value.copy(locked = pins.keys.toSet())
     }
 
-    override suspend fun clearPin(key: String, pin: String): Boolean {
-        if (pins[key] != pin) return false
+    override suspend fun clearPin(key: String, pin: String): PinCheck {
+        if (pins[key] != pin) return PinCheck.Wrong
         pins -= key
         lock.value = lock.value.copy(locked = pins.keys.toSet())
-        return true
+        return PinCheck.Right
     }
 
     override suspend fun setAskOnStart(enabled: Boolean) {

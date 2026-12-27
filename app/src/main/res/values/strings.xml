@@ -15,6 +15,7 @@
     <string name="exit_title">Exit Koi?</string>
     <string name="exit_confirm">Exit</string>
     <string name="exit_cancel">Cancel</string>
+    <string name="remote_refused">Use the TV remote for this step.</string>
     <string name="nav_syncplay">Watch together</string>
     <string name="nav_syncplay_in_group">Watch together · %1$s</string>
     <string name="syncplay_intro">Join a group or create one. While you are in a group, pressing Play on a detail page starts it for everyone.</string>

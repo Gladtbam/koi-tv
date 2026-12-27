@@ -152,8 +152,12 @@ private fun SemanticsNode.targetAt(at: Offset): SemanticsNode? {
 
 private fun View.findWindow(): Window? {
     (parent as? DialogWindowProvider)?.let { return it.window }
-    return generateSequence(context) { (it as? ContextWrapper)?.baseContext }.firstNotNullOfOrNull { context: Context -> context as? Activity }?.window
+    return findActivity()?.window
 }
+
+/** 弹窗的是打开它的那个页面。 */
+internal fun View.findActivity(): Activity? =
+    generateSequence(context) { (it as? ContextWrapper)?.baseContext }.firstNotNullOfOrNull { context: Context -> context as? Activity }
 
 private fun Window.dragWithMouse() {
     val current = callback ?: return

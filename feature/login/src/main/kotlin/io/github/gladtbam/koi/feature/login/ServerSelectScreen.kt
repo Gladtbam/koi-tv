@@ -39,6 +39,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -94,6 +95,7 @@ internal fun ServerSelectContent(
     modifier: Modifier = Modifier,
     address: TextFieldState = rememberTextFieldState(),
 ) {
+    RefuseRemoteInput()
     val addressFocus = remember { FocusRequester() }
     val connectFocus = remember { FocusRequester() }
     val firstServerFocus = remember { FocusRequester() }

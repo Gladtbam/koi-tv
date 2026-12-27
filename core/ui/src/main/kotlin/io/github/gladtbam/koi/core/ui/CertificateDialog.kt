@@ -17,6 +17,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import java.text.DateFormat
@@ -25,6 +26,7 @@ import java.util.Date
 /** 电视验证不了服务器的证书时，给出指纹，问用户信不信任这一张。 */
 @Composable
 fun CertificateDialog(certificate: ServerCertificate, onTrust: () -> Unit, onDismiss: () -> Unit) {
+    RefuseRemoteInput()
     val changed = certificate.replacesTrusted
     val title = stringResource(if (changed) R.string.ui_certificate_changed_title else R.string.ui_certificate_title)
     val body = stringResource(if (changed) R.string.ui_certificate_changed_body else R.string.ui_certificate_body, certificate.endpoint)

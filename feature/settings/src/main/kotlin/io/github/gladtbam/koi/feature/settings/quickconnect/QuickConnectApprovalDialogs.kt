@@ -19,6 +19,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.NumberDialog
@@ -32,6 +33,7 @@ import io.github.gladtbam.koi.feature.settings.R
 internal fun QuickConnectApprovalDialogs(viewModel: QuickConnectApprovalViewModel) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     val current = step ?: return
+    RefuseRemoteInput()
     val userName = current.session.userName
     val serverName = current.session.server.name
     when (current) {
