@@ -30,8 +30,8 @@ import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
-import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
@@ -44,7 +44,6 @@ import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import java.time.LocalDate
@@ -79,7 +78,7 @@ internal fun UpcomingContent(
     var focusedBackdrop by remember { mutableStateOf<ItemImage?>(null) }
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.library_upcoming))) {
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
-            Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+            FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
             Column {
                 Column(
                     modifier = Modifier

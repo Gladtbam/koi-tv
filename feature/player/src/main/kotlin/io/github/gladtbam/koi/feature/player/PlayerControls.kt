@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import androidx.annotation.OptIn
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -88,6 +89,7 @@ import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
+import io.github.gladtbam.koi.core.ui.unlessDisabled
 import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
@@ -175,7 +177,7 @@ internal fun PlayerControls(
     var rowsFocused by remember { mutableStateOf(false) }
     // 焦点在哪一排，整个控制栏就往上移到露出那一排
     val rowBottoms = remember { mutableStateMapOf<OsdRow, Int>() }
-    val scroll by animateIntAsState(targetValue = row?.let { rowBottoms[it] } ?: 0, label = "osdRows")
+    val scroll by animateIntAsState(row?.let { rowBottoms[it] } ?: 0, spring<Int>().unlessDisabled(), label = "osdRows")
     val currentScroll by rememberUpdatedState(scroll)
     val screenReaderOn = isScreenReaderOn()
     LaunchedEffect(row) {

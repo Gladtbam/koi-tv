@@ -37,9 +37,9 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PersonDetail
-import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
@@ -53,7 +53,6 @@ import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 
 /** 人物页：头像、生卒、简介，下面按电影、剧集、单集列出他在媒体库里的作品。 */
@@ -96,7 +95,7 @@ private fun PersonContent(state: PersonUiState.Loaded, focusMemory: FocusMemory,
         ).filter { it.items.isNotEmpty() }
     }
     Box(modifier = Modifier.fillMaxSize()) {
-        Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+        FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
         DetailList(listState) {
             item(key = "header") { PersonHeader(state.person) }
             if (rows.isEmpty()) {

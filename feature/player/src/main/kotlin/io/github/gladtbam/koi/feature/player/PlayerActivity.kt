@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.SeriesOriginalTitles
 import io.github.gladtbam.koi.core.data.TitleDisplaySetting
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
@@ -27,13 +28,16 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.ui.InterfaceEffects
 import io.github.gladtbam.koi.core.ui.LocalNetworkPrompt
+import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.core.ui.ProvideShownTitles
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -55,6 +59,9 @@ class PlayerActivity : ComponentActivity() {
 
     @Inject
     lateinit var playerFactory: KoiPlayerFactory
+
+    @Inject
+    lateinit var settings: PlaybackSettingsRepository
 
     private val displayModeSwitcher by lazy { DisplayModeSwitcher(this) }
     private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel?.onSoundLost(it) } }
@@ -79,6 +86,7 @@ class PlayerActivity : ComponentActivity() {
         // 把内存留给视频。还显示在浏览页上的图片不受影响，其余的回去后从存储里重新读
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyPlayerWindowBackground(this)
+        val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
                 PointerRoot {
@@ -96,14 +104,16 @@ class PlayerActivity : ComponentActivity() {
                         onDispose { this@PlayerActivity.viewModel = null }
                     }
                     ProvideShownTitles(titleDisplay.display, seriesTitles.titles, seriesTitles::need) {
-                        PlayerScreen(
-                            viewModel = viewModel,
-                            onExit = {
-                                // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
-                                viewModel.finishPlayback()
-                                finish()
-                            },
-                        )
+                        ProvideInterfaceEffects(effects) {
+                            PlayerScreen(
+                                viewModel = viewModel,
+                                onExit = {
+                                    // 先结束再关：关掉前的一小会儿里手机投来的，由应用另开一页来播
+                                    viewModel.finishPlayback()
+                                    finish()
+                                },
+                            )
+                        }
                     }
                     // 用手机传字幕、看截图要用局域网
                     val localNetworkState by localNetwork.state.collectAsStateWithLifecycle()

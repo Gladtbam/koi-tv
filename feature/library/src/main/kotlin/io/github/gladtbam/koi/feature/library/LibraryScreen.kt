@@ -71,9 +71,9 @@ import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.TitleFacet
-import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.R as UiR
@@ -86,7 +86,6 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import kotlinx.coroutines.launch
@@ -243,7 +242,7 @@ internal fun LibraryScreenContent(
         Box(modifier = Modifier.fillMaxSize().focusMemoryContainer(focusMemory)) {
             // 背景跟着焦点所在的条目换，焦点停稳了才换
             val focusedBackdrop = (content as? LibraryContent.Items)?.items?.firstOrNull { it.id == focusedItemId }?.backdrop
-            Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+            FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
             Column {
                 LibraryHeader(
                     title = title,

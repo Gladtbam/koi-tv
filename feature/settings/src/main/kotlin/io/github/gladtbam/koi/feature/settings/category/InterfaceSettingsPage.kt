@@ -27,7 +27,7 @@ import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import kotlinx.coroutines.flow.first
 
-/** “界面”：语言、主题、大小、首页和侧栏、开机自动打开、打开时接着播放、屏保。 */
+/** “界面”：语言、主题、大小、动画和背景图、首页和侧栏、开机自动打开、打开时接着播放、屏保。 */
 @Composable
 internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -90,6 +90,24 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
                 onSelect = viewModel::setTitleDisplay,
                 modifier = Modifier.settingRow(focusMemory, "titleDisplay"),
                 panelDescription = stringResource(R.string.settings_title_display_description),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_animations),
+                checked = state.playback.animations,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(animations = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "animations"),
+                detail = stringResource(R.string.settings_animations_detail),
+            )
+        }
+        item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_backdrop),
+                checked = state.playback.backdropFollowsFocus,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(backdropFollowsFocus = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "backdrop"),
+                detail = stringResource(R.string.settings_backdrop_detail),
             )
         }
         item {

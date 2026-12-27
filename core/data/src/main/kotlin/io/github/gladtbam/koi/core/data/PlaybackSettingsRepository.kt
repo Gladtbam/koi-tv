@@ -65,6 +65,10 @@ data class PlaybackSettings(
     val autoPlayCollection: Boolean = false,
     /** 剧集的详情页列出服务器从资料里知道、但没有文件的单集。只改显示，不影响播放。 */
     val showMissingEpisodes: Boolean = false,
+    /** 换页面、打开面板、显示图片时的过渡。只改界面，不影响播放。 */
+    val animations: Boolean = true,
+    /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
+    val backdropFollowsFocus: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */
     val pauseInfo: Boolean = true,
     /** 播放时右上角的小时钟什么时候显示。 */

@@ -1,7 +1,10 @@
 package io.github.gladtbam.koi.ui
 
 import android.content.Context
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +38,7 @@ import io.github.gladtbam.koi.core.data.syncplay.SyncPlayState
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
@@ -201,6 +205,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)
+    val animations = LocalInterfaceEffects.current.animations
     NavDisplay(
         backStack = backStack,
         // 卡顿时连按的几次返回会在同一帧里处理，这时页面还没更新，会多弹一次；第一页不能弹掉，NavDisplay 会崩溃
@@ -210,8 +215,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             rememberViewModelStoreNavEntryDecorator(),
             remember { leavingPageHiddenFromScreenReader() },
         ),
-        transitionSpec = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
-        popTransitionSpec = { fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS)) },
+        transitionSpec = { pageTransition(animations) },
+        popTransitionSpec = { pageTransition(animations) },
         entryProvider = entryProvider {
             loginEntries(backStack, onSignedIn = ::leaveLogin)
             entry<HomeKey> {
@@ -376,6 +381,13 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
         LegalDocumentScreen(document = key.document)
     }
 }
+
+private fun pageTransition(animations: Boolean): ContentTransform =
+    if (animations) {
+        fadeIn(tween(TRANSITION_MILLIS)) togetherWith fadeOut(tween(TRANSITION_MILLIS))
+    } else {
+        EnterTransition.None togetherWith ExitTransition.None
+    }
 
 /**
  * 换页时新旧两页同时在屏幕上淡入淡出，旧的那页一开始离开就不给读屏看到。不然新页面的标题出现后旧页面才消失，

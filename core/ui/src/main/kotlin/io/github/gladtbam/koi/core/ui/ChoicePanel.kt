@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.ui
 
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInHorizontally
@@ -252,7 +253,7 @@ fun SidePanelDialog(title: String, onDismiss: () -> Unit, dimBehind: Boolean = t
         Box(modifier = Modifier.fillMaxSize().pointerTap(onDismiss), contentAlignment = Alignment.CenterEnd) {
             AnimatedVisibility(
                 visibleState = visible,
-                enter = slideInHorizontally { it / 3 } + fadeIn(),
+                enter = if (LocalInterfaceEffects.current.animations) slideInHorizontally { it / 3 } + fadeIn() else EnterTransition.None,
             ) {
                 Box(
                     modifier = Modifier

@@ -45,8 +45,8 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.CardRow
+import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
@@ -64,7 +64,6 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
-import io.github.gladtbam.koi.core.ui.rememberSettled
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import kotlinx.coroutines.flow.first
@@ -178,7 +177,7 @@ private fun HomeRows(
     // 内容在后台刷新时，正在看的那一行、那一张都不动
     KeepFocusedInPlace(listState, keys = remember(rows) { listOf(HEADER_KEY) + rows.map { it.key } }) { focusedCard?.rowKey }
     Box(modifier = Modifier.fillMaxSize()) {
-        Backdrop(rememberSettled(focusedBackdrop), dim = BACKDROP_DIM)
+        FollowingBackdrop(focusedBackdrop, dim = BACKDROP_DIM)
         LazyColumn(
             // 从左侧导航回来时回到原来那一行（行里再回到原来那张卡片）
             modifier = Modifier

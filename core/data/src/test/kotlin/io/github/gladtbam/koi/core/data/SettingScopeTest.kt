@@ -52,6 +52,8 @@ class SettingScopeTest {
         playingClock = PlayingClock.ALWAYS,
         castReceiver = true,
         resumeOnOpen = true,
+        animations = false,
+        backdropFollowsFocus = false,
         subtitlesInBlackBar = true,
         nightMode = true,
         dialogueBoost = DialogueBoost.entries.last { it != DialogueBoost.OFF },

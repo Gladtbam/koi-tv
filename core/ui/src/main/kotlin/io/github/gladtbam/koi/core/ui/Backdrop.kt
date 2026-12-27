@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.tv.material3.MaterialTheme
 import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
 import io.github.gladtbam.koi.core.designsystem.image.rememberBlurHashPainter
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.ItemImage
@@ -64,20 +62,25 @@ fun Backdrop(image: ItemImage?, modifier: Modifier = Modifier, dim: Float = 0f) 
                 }
             },
     ) {
-        Crossfade(targetState = image, animationSpec = tween(CROSSFADE_MILLIS), label = "backdrop") { shown ->
+        Crossfade(targetState = image, animationSpec = tween<Float>(CROSSFADE_MILLIS).unlessDisabled(), label = "backdrop") { shown ->
             if (shown != null) BackdropImage(shown)
         }
     }
 }
 
+/**
+ * 跟着焦点换的背景图：[image] 是焦点所在那一项的。设置里关掉以后不显示，也就不下载。
+ * 换得很快时等停下来再换，见 [rememberSettled]。
+ */
+@Composable
+fun FollowingBackdrop(image: ItemImage?, dim: Float) {
+    if (LocalInterfaceEffects.current.backdropFollowsFocus) Backdrop(rememberSettled(image), dim = dim)
+}
+
 @Composable
 private fun BackdropImage(image: ItemImage) {
-    val context = LocalPlatformContext.current
-    val request = remember(image, context) {
-        ImageRequest.Builder(context).data(image).size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX).build()
-    }
     AsyncImage(
-        model = request,
+        model = rememberImageRequest(image) { size(BACKDROP_WIDTH_PX, BACKDROP_HEIGHT_PX) },
         contentDescription = null,
         placeholder = rememberBlurHashPainter(image.blurHash),
         contentScale = ContentScale.Crop,

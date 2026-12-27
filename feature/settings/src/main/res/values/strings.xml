@@ -82,6 +82,10 @@
     <string name="settings_title_display_original_detail">Items without an original title keep the localized one</string>
     <string name="settings_title_display_both">Both</string>
     <string name="settings_title_display_both_detail">The original title goes on the second line of the card; episode cards show only the localized one</string>
+    <string name="settings_animations">Animations</string>
+    <string name="settings_animations_detail">When off, pages, panels and pictures appear without a transition</string>
+    <string name="settings_backdrop">Background pictures while browsing</string>
+    <string name="settings_backdrop_detail">On Home, library and similar pages, the background follows the selected title</string>
     <string name="settings_missing_episodes">Show missing episodes</string>
     <string name="settings_missing_episodes_detail">List episodes with no file, and ones that haven\'t aired, on a show\'s page</string>
     <string name="theme_blue">Blue</string>

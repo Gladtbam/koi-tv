@@ -60,6 +60,9 @@ internal enum class SettingScope(val section: String?) {
             "dialogueBoost" to DEVICE,
             // 多半用在专门看片的盒子上，别的电视不一定想这样
             "resumeOnOpen" to DEVICE,
+            // 关不关看设备快慢
+            "animations" to DEVICE,
+            "backdropFollowsFocus" to DEVICE,
             // 打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开
             "castReceiver" to THIS_TV,
         )
