@@ -84,7 +84,8 @@ class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner 
     }
 
     override fun onDestroy() {
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        // 系统来不及先停下屏保时，在这里面才调用 onDreamingStopped，那时还不能是已经销毁的状态
         super.onDestroy()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
     }
 }
