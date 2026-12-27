@@ -286,6 +286,7 @@ class KoiPlayerFactory(
         val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
         val videoSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly)
         val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
+        val bufferBytes = deviceTier.totalBufferMegabytes(tuning.bufferSize, memoryClass) * MIB
         val parallel = if (parallelLoading) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
         val dataSource = (parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
@@ -310,12 +311,13 @@ class KoiPlayerFactory(
             subtitleDelay = subtitleDelay,
             beforeSubtitleLoad = fontLoader::awaitLoaded,
             onSubtitleLoaded = secondary::onSubtitleLoaded,
+            bufferBytes = bufferBytes,
         ).setLoadErrorHandlingPolicy(networkRecovery)
 
         val player = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setTrackSelector(trackSelector)
-            .setLoadControl(loadControl(tuning.bufferSize))
+            .setLoadControl(loadControl(tuning.bufferSize, bufferBytes))
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -445,11 +447,10 @@ class KoiPlayerFactory(
      * Media3 还限制最多缓冲 50 秒，5 Mbps 的片子只要三十来 MB，缓冲再大也用不上。选了更大的缓冲时把时长一起放宽，
      * 上限和下限照 Media3 的默认设成一样：缓冲一直补满，不会先放空一截再一口气下载。
      */
-    private fun loadControl(chosen: BufferSize): DefaultLoadControl {
-        val sizes = deviceTier.bufferSizes(context)
-        val size = chosen.takeIf { it in sizes } ?: BufferSize.AUTO
+    private fun loadControl(chosen: BufferSize, bytes: Int): DefaultLoadControl {
+        val size = chosen.takeIf { it in deviceTier.bufferSizes(context) } ?: BufferSize.AUTO
         val builder = DefaultLoadControl.Builder()
-            .setTargetBufferBytes(sizes.getValue(size) * MIB)
+            .setTargetBufferBytes(bytes)
             .setPrioritizeTimeOverSizeThresholds(false)
         val durationMs = when (size) {
             BufferSize.AUTO -> null

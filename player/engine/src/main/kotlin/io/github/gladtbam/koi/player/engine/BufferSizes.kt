@@ -23,19 +23,33 @@ fun DeviceTier.bufferSizes(context: Context): Map<BufferSize, Int> =
  */
 internal fun DeviceTier.bufferSizes(memoryClass: Int): Map<BufferSize, Int> {
     val auto = bufferMegabytes(memoryClass)
-    // 上限给得很大时也不用满：整机的内存还要留给解码器和系统
-    val cap = when (this) {
-        DeviceTier.HIGH -> 192
-        DeviceTier.MID -> 128
-        DeviceTier.LOW -> 64
-    }
-    val max = rounded(minOf(cap, memoryClass / 2, memoryClass - RESERVED_MB))
+    val max = maxBufferMegabytes(memoryClass)
     val large = rounded((auto + max) / 2)
     return buildMap {
         put(BufferSize.AUTO, auto)
         if (large - auto >= WORTHWHILE_MB) put(BufferSize.LARGE, large)
         if (max - auto >= WORTHWHILE_MB) put(BufferSize.MAX, max)
     }
+}
+
+/**
+ * 选了 [chosen] 时播放器的缓冲一共占多少 MB，包括留着的播过的画面（见 [BackBuffer]）。
+ * 内存够时为播过的多给一半；内存小的盒子不多占，从缓冲里分。
+ */
+internal fun DeviceTier.totalBufferMegabytes(chosen: BufferSize, memoryClass: Int): Int {
+    val sizes = bufferSizes(memoryClass)
+    val ahead = sizes[chosen] ?: sizes.getValue(BufferSize.AUTO)
+    return ahead + (maxBufferMegabytes(memoryClass) - ahead).coerceIn(0, ahead / 2)
+}
+
+/** 播放器的缓冲最多占多少 MB。上限给得很大时也不用满：整机的内存还要留给解码器和系统。 */
+private fun DeviceTier.maxBufferMegabytes(memoryClass: Int): Int {
+    val cap = when (this) {
+        DeviceTier.HIGH -> 192
+        DeviceTier.MID -> 128
+        DeviceTier.LOW -> 64
+    }
+    return rounded(minOf(cap, memoryClass / 2, memoryClass - RESERVED_MB))
 }
 
 private fun rounded(megabytes: Int): Int = megabytes / ROUND_MB * ROUND_MB

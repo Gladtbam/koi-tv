@@ -50,6 +50,7 @@ internal class KoiMediaSourceFactory(
     private val subtitleDelay: SubtitleDelay,
     private val beforeSubtitleLoad: () -> Unit = {},
     private val onSubtitleLoaded: () -> Unit = {},
+    private val bufferBytes: Int,
 ) : MediaSource.Factory {
 
     private val delegate = DefaultMediaSourceFactory(videoDataSourceFactory, extractorsFactory)
@@ -68,7 +69,9 @@ internal class KoiMediaSourceFactory(
 
     override fun getSupportedTypes(): IntArray = delegate.supportedTypes
 
-    override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+    override fun createMediaSource(mediaItem: MediaItem): MediaSource = BackBufferSource(mergedSource(mediaItem), bufferBytes)
+
+    private fun mergedSource(mediaItem: MediaItem): MediaSource {
         val subtitles = mediaItem.localConfiguration?.subtitleConfigurations.orEmpty()
             .map { it to it.toFormat() }
         // 有不认识的字幕格式时整个交给 Media3（Koi 只给认识的格式，不会走到这里）
