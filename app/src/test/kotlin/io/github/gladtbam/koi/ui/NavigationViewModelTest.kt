@@ -8,10 +8,12 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ServerAddresses
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
+import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
@@ -64,12 +66,14 @@ class NavigationViewModelTest {
             override val checks = MutableStateFlow(0)
             override fun isChecked(server: ServerInfo) = true
         }
+        val ready = ReadySession(sessions, gate, addresses, FakeLocalNetworkAccess())
         return NavigationViewModel(
             sessions,
             mediaLibraries,
             homeLayouts,
-            ReadySession(sessions, gate, addresses, FakeLocalNetworkAccess()),
+            ready,
             playbackEvents,
+            RemoteControl(ready, object : RemoteControlService by unused() {}),
         )
     }
 

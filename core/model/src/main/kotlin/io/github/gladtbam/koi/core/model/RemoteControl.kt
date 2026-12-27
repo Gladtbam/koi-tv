@@ -34,6 +34,31 @@ sealed interface RemoteCommand : ServerMessage {
     data class DisplayMessage(val header: String?, val text: String, val timeoutMillis: Long?) : RemoteCommand
 }
 
+/** 手机上的遥控页面操作 Koi 的界面，和拿着遥控器一样，浏览和播放时都能用。 */
+sealed interface InterfaceCommand : ServerMessage {
+
+    data class Press(val button: RemoteButton) : InterfaceCommand
+
+    /** 在手机上打好的一段文字，填进输入框，换掉原来的。 */
+    data class EnterText(val text: String) : InterfaceCommand
+
+    data class Open(val page: RemotePage) : InterfaceCommand
+}
+
+enum class RemoteButton {
+    UP,
+    DOWN,
+    LEFT,
+    RIGHT,
+    SELECT,
+    BACK,
+
+    /** 按住确认键：卡片上打开菜单，播放时打开控制栏。 */
+    MENU,
+}
+
+enum class RemotePage { HOME, SEARCH, SETTINGS }
+
 enum class PlayMode {
     NOW,
 

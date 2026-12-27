@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.designsystem.ReceiveRemoteInput
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
@@ -37,6 +38,7 @@ class ScreensaverPreviewActivity : ComponentActivity() {
         hideSystemBars()
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
+                ReceiveRemoteInput()
                 Screensaver(slides = slides, animate = deviceTier != DeviceTier.LOW)
             }
         }

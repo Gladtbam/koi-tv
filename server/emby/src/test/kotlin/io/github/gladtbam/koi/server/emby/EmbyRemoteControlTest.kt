@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.InterfaceCommand
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
 import org.junit.Assert.assertEquals
@@ -54,6 +56,14 @@ class EmbyRemoteControlTest {
         assertEquals(
             RemoteCommand.DisplayMessage(null, "开饭了", null),
             command("""{"MessageType":"GeneralCommand","Data":{"Name":"DisplayMessage","Arguments":{"Text":"开饭了"}}}"""),
+        )
+        assertEquals(
+            InterfaceCommand.EnterText("异国日记"),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"SendString","Arguments":{"String":"异国日记"}}}"""),
+        )
+        assertEquals(
+            InterfaceCommand.Press(RemoteButton.BACK),
+            command("""{"MessageType":"GeneralCommand","Data":{"Name":"Back","Arguments":{}}}"""),
         )
         assertEquals(EmbySocketMessage.ForceKeepAlive(60), parseEmbySocketMessage("""{"MessageType":"ForceKeepAlive","Data":60}"""))
         assertNull(parseEmbySocketMessage("""{"MessageType":"SessionEnded","Data":{}}"""))

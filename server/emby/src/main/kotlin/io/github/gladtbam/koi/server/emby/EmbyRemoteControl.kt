@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ActiveSessions
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
+import io.github.gladtbam.koi.server.common.InterfaceCommands
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,7 +41,8 @@ import okhttp3.WebSocketListener
 private const val TAG = "EmbyRemote"
 
 /** 手机上能用的通用指令。音量由电视自己管，不声明。 */
-internal val EMBY_SUPPORTED_COMMANDS = listOf("DisplayMessage", "SetAudioStreamIndex", "SetSubtitleStreamIndex")
+internal val EMBY_SUPPORTED_COMMANDS =
+    listOf("DisplayMessage", "SetAudioStreamIndex", "SetSubtitleStreamIndex") + InterfaceCommands.NAMES
 
 /** WebSocket 上收到的一条消息里 Koi 关心的部分。 */
 internal sealed interface EmbySocketMessage {
@@ -242,15 +244,15 @@ private fun JsonObject.toPlaystateCommand(): RemoteCommand? {
     return RemoteCommand.Playstate(action, long("SeekPositionTicks")?.let { it / TICKS_PER_MILLISECOND })
 }
 
-private fun JsonObject.toGeneralCommand(): RemoteCommand? {
+private fun JsonObject.toGeneralCommand(): ServerMessage? {
     val args = this["Arguments"] as? JsonObject ?: JsonObject(emptyMap())
     fun arg(name: String) = args.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }
         ?.value?.let { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() }
-    return when (string("Name")) {
+    return when (val name = string("Name")) {
         "SetAudioStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetAudioStream)
         "SetSubtitleStreamIndex" -> arg("Index")?.trim()?.toIntOrNull()?.let(RemoteCommand::SetSubtitleStream)
         "DisplayMessage" -> arg("Text")?.let { RemoteCommand.DisplayMessage(arg("Header"), it, arg("TimeoutMs")?.toLongOrNull()) }
-        else -> null
+        else -> InterfaceCommands.parse(name, ::arg)
     }
 }
 

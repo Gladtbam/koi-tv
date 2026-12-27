@@ -1,9 +1,12 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.InterfaceCommand
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.server.common.InterfaceCommands
 import java.util.UUID
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandType
@@ -105,11 +108,11 @@ class JellyfinRemoteControlTest {
         val user = UUID.randomUUID()
         assertEquals(
             RemoteCommand.SetAudioStream(2),
-            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2")).toRemoteCommand(),
+            GeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX, user, mapOf("Index" to "2")).toServerMessage(),
         )
         assertEquals(
             RemoteCommand.SetSubtitleStream(-1),
-            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1")).toRemoteCommand(),
+            GeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX, user, mapOf("index" to "-1")).toServerMessage(),
         )
         assertEquals(
             RemoteCommand.DisplayMessage("提醒", "开饭了", 5_000),
@@ -117,9 +120,22 @@ class JellyfinRemoteControlTest {
                 GeneralCommandType.DISPLAY_MESSAGE,
                 user,
                 mapOf("Header" to "提醒", "Text" to "开饭了", "TimeoutMs" to "5000"),
-            ).toRemoteCommand(),
+            ).toServerMessage(),
         )
-        assertNull(GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空")).toRemoteCommand())
-        assertNull(GeneralCommand(GeneralCommandType.VOLUME_UP, user, emptyMap()).toRemoteCommand())
+        assertNull(GeneralCommand(GeneralCommandType.DISPLAY_MESSAGE, user, mapOf("Header" to "空")).toServerMessage())
+        assertNull(GeneralCommand(GeneralCommandType.VOLUME_UP, user, emptyMap()).toServerMessage())
+    }
+
+    @Test
+    fun `操作界面的指令都声明了`() {
+        assertEquals(InterfaceCommands.NAMES, SUPPORTED_COMMANDS.map { it.serialName }.toSet().intersect(InterfaceCommands.NAMES))
+        assertEquals(
+            InterfaceCommand.Press(RemoteButton.UP),
+            GeneralCommand(GeneralCommandType.MOVE_UP, a, emptyMap()).toServerMessage(),
+        )
+        assertEquals(
+            InterfaceCommand.EnterText("异国日记"),
+            GeneralCommand(GeneralCommandType.SEND_STRING, a, mapOf("String" to "异国日记")).toServerMessage(),
+        )
     }
 }

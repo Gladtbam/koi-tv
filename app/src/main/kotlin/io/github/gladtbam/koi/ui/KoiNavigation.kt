@@ -37,6 +37,7 @@ import io.github.gladtbam.koi.R
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlayState
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.feature.detail.DetailScreen
@@ -202,6 +203,21 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         if (inGroup == null) {
             backStack.openTopLevel(null)
             play(request)
+        }
+    }
+    // 手机上按了首页、搜索或设置。没登录时不会收到
+    LaunchedEffect(root) {
+        navigationViewModel.openRequests.collect { page ->
+            syncPlayPanelOpen = false
+            accountPanelOpen = false
+            cardMenu = null
+            backStack.openTopLevel(
+                when (page) {
+                    RemotePage.HOME -> null
+                    RemotePage.SEARCH -> SearchKey
+                    RemotePage.SETTINGS -> SettingsKey
+                },
+            )
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)

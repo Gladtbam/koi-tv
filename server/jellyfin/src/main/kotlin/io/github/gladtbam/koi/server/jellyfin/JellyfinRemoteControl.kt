@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.server.common.ActiveSessions
+import io.github.gladtbam.koi.server.common.InterfaceCommands
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +46,7 @@ internal val SUPPORTED_COMMANDS = listOf(
     GeneralCommandType.DISPLAY_MESSAGE,
     GeneralCommandType.SET_AUDIO_STREAM_INDEX,
     GeneralCommandType.SET_SUBTITLE_STREAM_INDEX,
-)
+) + GeneralCommandType.entries.filter { it.serialName in InterfaceCommands.NAMES }
 
 /**
  * 接收手机发来的遥控指令和内容变了的通知。声明了能力（可以被遥控、能播视频），服务器才会在手机上列出 Koi；
@@ -113,7 +114,7 @@ internal class JellyfinRemoteControl @Inject constructor(
 internal fun OutboundWebSocketMessage.toServerMessage(): ServerMessage? = when (this) {
     is PlayMessage -> data?.toRemoteCommand()
     is PlaystateMessage -> data?.toRemoteCommand()
-    is GeneralCommandMessage -> data?.toRemoteCommand()
+    is GeneralCommandMessage -> data?.toServerMessage()
     is UserDataChangedMessage -> ServerChange.UserDataChanged
     is LibraryChangedMessage -> data?.toServerChange()
     else -> null
@@ -161,7 +162,7 @@ internal fun PlaystateRequest.toRemoteCommand(): RemoteCommand = RemoteCommand.P
     seekPositionMillis = seekPositionTicks?.let { it / TICKS_PER_MILLISECOND },
 )
 
-internal fun GeneralCommand.toRemoteCommand(): RemoteCommand? {
+internal fun GeneralCommand.toServerMessage(): ServerMessage? {
     val args = arguments.orEmpty()
     return when (name) {
         GeneralCommandType.SET_AUDIO_STREAM_INDEX -> args.intArgument("Index")?.let(RemoteCommand::SetAudioStream)
@@ -170,7 +171,7 @@ internal fun GeneralCommand.toRemoteCommand(): RemoteCommand? {
             val text = args.argument("Text") ?: return null
             RemoteCommand.DisplayMessage(args.argument("Header"), text, args.argument("TimeoutMs")?.toLongOrNull())
         }
-        else -> null
+        else -> InterfaceCommands.parse(name.serialName, args::argument)
     }
 }
 

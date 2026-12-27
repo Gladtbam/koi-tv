@@ -57,7 +57,7 @@ fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = pointerInput(
 }
 
 /**
- * 每个窗口的最外层：让鼠标（空中飞鼠）和触摸能用。
+ * 每个窗口的最外层：让鼠标（空中飞鼠）和触摸能用，手机上按的键也送到这里（[RemoteInput]）。
  *
  * 电视上的控件（tv-material）只认按键，点了没有反应。这里找出点中的控件，执行它自己的“按下”和“长按”，
  * 和读屏软件双击时走同一条路，所以新加的按钮、卡片不用另外处理。滚动由列表自己处理：开始滚动以后就不算点击。
@@ -66,6 +66,7 @@ fun Modifier.onPointerActivity(onActivity: () -> Unit): Modifier = pointerInput(
 fun PointerRoot(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val view = LocalView.current
     LaunchedEffect(view) { view.findWindow()?.dragWithMouse() }
+    ReceiveRemoteInput()
     // 类名里的 Test 指的是测试也用它；它就是 Compose 每个窗口的根，正式版里也有
     val root = view as? RootForTest
     val position = remember { arrayOfNulls<LayoutCoordinates>(1) }

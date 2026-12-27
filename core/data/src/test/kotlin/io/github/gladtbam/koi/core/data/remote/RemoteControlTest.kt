@@ -2,8 +2,10 @@ package io.github.gladtbam.koi.core.data.remote
 
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.readySession
+import io.github.gladtbam.koi.core.model.InterfaceCommand
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaystateAction
+import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerChange
@@ -104,6 +106,26 @@ class RemoteControlTest {
         runCurrent()
         assertEquals(listOf(ServerChange.UserDataChanged), changes)
         assertEquals(listOf(PlaybackRequest(itemId = "a")), requests)
+    }
+
+    @Test
+    fun `操作界面的指令有没有播放页都交给应用`() = runTest {
+        val service = FakeService()
+        val ready = readySession(flowOf(session))
+        val control = RemoteControl(ready, service).apply { start(backgroundScope) }
+        ready.setForeground(true)
+        val pressed = mutableListOf<InterfaceCommand>()
+        val toPlayer = mutableListOf<RemoteCommand>()
+        backgroundScope.launch { control.interfaceCommands.collect { pressed += it } }
+        runCurrent()
+        service.messages.emit(InterfaceCommand.Press(RemoteButton.UP))
+        runCurrent()
+        backgroundScope.launch { control.playerCommands().collect { toPlayer += it } }
+        runCurrent()
+        service.messages.emit(InterfaceCommand.Press(RemoteButton.BACK))
+        runCurrent()
+        assertEquals(listOf(InterfaceCommand.Press(RemoteButton.UP), InterfaceCommand.Press(RemoteButton.BACK)), pressed)
+        assertEquals(emptyList<RemoteCommand>(), toPlayer)
     }
 
     @Test

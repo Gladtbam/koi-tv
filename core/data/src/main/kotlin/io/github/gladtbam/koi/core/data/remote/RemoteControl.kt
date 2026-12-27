@@ -1,9 +1,11 @@
 package io.github.gladtbam.koi.core.data.remote
 
 import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.model.InterfaceCommand
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
+import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.toPlaybackRequest
@@ -30,6 +32,8 @@ import kotlinx.coroutines.launch
  * 有播放页时，所有指令都交给它（[playerCommands]）。没有播放页时，播放指令由应用打开播放页（[playRequests]），
  * 消息由应用弹出提示（[idleMessages]），暂停、跳转这些没有东西可控制，忽略。
  *
+ * 操作界面的指令（[interfaceCommands]）和有没有播放页无关，总是由应用送到当前的窗口；要打开的页面见 [openRequests]。
+ *
  * 同一条连接上还有服务器上的内容变了的通知（[serverChanges]），由 [ServerChanges] 处理。
  */
 @Singleton
@@ -41,6 +45,8 @@ class RemoteControl @Inject constructor(
     private val toPlayer = MutableSharedFlow<RemoteCommand>(extraBufferCapacity = BUFFER)
     private val _playRequests = MutableSharedFlow<PlaybackRequest>(extraBufferCapacity = BUFFER)
     private val _idleMessages = MutableSharedFlow<RemoteCommand.DisplayMessage>(extraBufferCapacity = BUFFER)
+    private val _interfaceCommands = MutableSharedFlow<InterfaceCommand>(extraBufferCapacity = BUFFER)
+    private val _openRequests = MutableSharedFlow<RemotePage>(extraBufferCapacity = 1)
     private val _serverChanges = MutableSharedFlow<ServerChange>(extraBufferCapacity = BUFFER)
 
     /** 没有播放页时收到的播放指令，应用据此打开播放页。 */
@@ -48,6 +54,12 @@ class RemoteControl @Inject constructor(
 
     /** 没有播放页时收到的消息，应用弹出提示。 */
     val idleMessages: SharedFlow<RemoteCommand.DisplayMessage> = _idleMessages.asSharedFlow()
+
+    /** 手机上按的方向键、打的字，还有要打开的页面。 */
+    val interfaceCommands: SharedFlow<InterfaceCommand> = _interfaceCommands.asSharedFlow()
+
+    /** 要打开的页面，由主页面的导航处理。 */
+    val openRequests: SharedFlow<RemotePage> = _openRequests.asSharedFlow()
 
     /** 服务器上的内容变了的通知，原样转发。 */
     val serverChanges: SharedFlow<ServerChange> = _serverChanges.asSharedFlow()
@@ -70,8 +82,13 @@ class RemoteControl @Inject constructor(
     private fun receive(message: ServerMessage) {
         when (message) {
             is RemoteCommand -> dispatch(message)
+            is InterfaceCommand -> _interfaceCommands.tryEmit(message)
             is ServerChange -> _serverChanges.tryEmit(message)
         }
+    }
+
+    fun openPage(page: RemotePage) {
+        _openRequests.tryEmit(page)
     }
 
     internal fun dispatch(command: RemoteCommand) {

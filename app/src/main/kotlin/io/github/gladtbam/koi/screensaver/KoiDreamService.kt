@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
@@ -12,12 +13,14 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.AppLanguageSetting
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
 import io.github.gladtbam.koi.feature.screensaver.Screensaver
 import io.github.gladtbam.koi.feature.screensaver.ScreensaverSlides
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * 系统屏保：在电视的设置 → 设备偏好设置 → 屏保里选 Koi 后，电视空闲时轮流显示媒体库里的背景图。
@@ -33,6 +36,9 @@ class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner 
 
     @Inject
     lateinit var deviceTier: DeviceTier
+
+    @Inject
+    lateinit var remoteControl: RemoteControl
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -67,6 +73,8 @@ class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner 
         super.onDreamingStarted()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        // 在手机上按了什么也退出，和按遥控器一样
+        lifecycleScope.launch { remoteControl.interfaceCommands.collect { wakeUp() } }
     }
 
     override fun onDreamingStopped() {

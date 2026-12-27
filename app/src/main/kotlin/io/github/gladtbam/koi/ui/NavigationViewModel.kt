@@ -8,13 +8,16 @@ import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.remote.RemoteControl
 import io.github.gladtbam.koi.core.model.MediaLibrary
+import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.browseKind
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,7 +46,11 @@ class NavigationViewModel @Inject constructor(
     private val homeLayouts: HomeLayoutRepository,
     private val readySession: ReadySession,
     playbackEvents: PlaybackEvents,
+    remoteControl: RemoteControl,
 ) : ViewModel() {
+
+    /** 手机上按了首页、搜索或设置。 */
+    val openRequests: SharedFlow<RemotePage> = remoteControl.openRequests
 
     private val reloads = MutableStateFlow(0)
 
