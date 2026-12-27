@@ -26,4 +26,11 @@ class MediaNumbersTest {
         assertEquals("1.50 GB", MediaNumbers.size(1_610_612_736L))
         assertEquals("700.0 MB", MediaNumbers.size(734_003_200L))
     }
+
+    @Test
+    fun `下载速度`() {
+        assertEquals("3.2 MB/s", MediaNumbers.speed(3_355_443))
+        assertEquals("640 KB/s", MediaNumbers.speed(655_360))
+        assertEquals("0 KB/s", MediaNumbers.speed(0))
+    }
 }

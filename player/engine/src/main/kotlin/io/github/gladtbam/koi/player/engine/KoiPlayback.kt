@@ -42,6 +42,7 @@ class KoiPlayback internal constructor(
     dolbyDigital: DolbyDigitalOutput,
     hdrConverter: HdrConverter,
     displayHdr: DisplayHdr,
+    private val bufferingMeter: BufferingMeter,
     /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
     val reconnecting: StateFlow<Boolean>,
 ) {
@@ -126,6 +127,9 @@ class KoiPlayback internal constructor(
             field = value
             secondary.setLook(value.assSizePercent / 100f, value.brightnessPercent / 100f)
         }
+
+    /** 停下来缓冲时到了哪一步，见 [BufferingState]。在主线程上读。 */
+    fun buffering(): BufferingState = bufferingMeter.state()
 
     /** 换上设置里播放中也能改的几项。在主线程上调用，没变的不动。 */
     fun adjust(adjustments: PlaybackAdjustments) {
@@ -232,6 +236,7 @@ class KoiPlayback internal constructor(
         playbackFonts.clear()
         diagnostics.release()
         decodeWatch.release()
+        bufferingMeter.release()
         speedControl.release()
         // 释放时 Media3 会把没派发完的事件再派发一次。那时还在播的话，它的卡住检测会重新排一个延时消息，
         // 到这一集剩下的时长过完才放开播放器和整个播放页；先暂停就不会排

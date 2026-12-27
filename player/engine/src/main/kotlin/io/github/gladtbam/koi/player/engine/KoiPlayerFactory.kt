@@ -279,7 +279,8 @@ class KoiPlayerFactory(
 
         // 外层再包一层，本地文件和 content:// 地址也能播
         fun DataSource.Factory.withLocalFiles() = if (networkOnly) this else DefaultDataSource.Factory(context, this)
-        val networkRecovery = NetworkRecovery()
+        val downloadSpeed = DownloadSpeed()
+        val networkRecovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
         // 别的设备给的地址不带用户给服务器填的请求头，哪怕正好指着那台服务器
         val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
         val dataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly).withLocalFiles()
@@ -376,6 +377,7 @@ class KoiPlayerFactory(
             dolbyDigital = dolbyDigitalOutput,
             hdrConverter = hdrConverter,
             displayHdr = displayHdr,
+            bufferingMeter = BufferingMeter(player, downloadSpeed),
             reconnecting = networkRecovery.reconnecting,
         )
     }

@@ -7,10 +7,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -29,9 +31,13 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
+import io.github.gladtbam.koi.player.engine.BufferingState
+import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -48,6 +54,10 @@ private const val SCRUB_COMMIT_DELAY_MS = 700L
 
 /** 第一次按返回键后，这段时间内再按一次才退出。 */
 private const val EXIT_CONFIRM_WINDOW_MS = 2_500L
+
+/** 缓冲超过这么久才写出进度和网速，跳转后的一小会儿不写；之后每隔 [BUFFERING_DETAIL_INTERVAL_MS] 更新。 */
+private const val BUFFERING_DETAIL_DELAY_MS = 1_000L
+private const val BUFFERING_DETAIL_INTERVAL_MS = 500L
 
 /** 没有能播放的音轨时，开始播放后提示这么久。 */
 private const val NO_AUDIO_NOTICE_MS = 8_000L
@@ -95,16 +105,32 @@ internal fun showsNoAudioNotice(status: PlaybackStatus): Boolean {
     return shown
 }
 
-/** 缓冲的转圈；断网了正在重新连接时下面写上。 */
+/** 缓冲的转圈。等了一会儿还没好时下面写上缓冲到多少、下载多快；断网了写正在重新连接。 */
 @Composable
-internal fun BufferingHint(reconnecting: Boolean, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+internal fun BufferingHint(playback: KoiPlayback, reconnecting: Boolean, modifier: Modifier = Modifier) {
+    val progress by produceState<BufferingState?>(null, playback) {
+        delay(BUFFERING_DETAIL_DELAY_MS)
+        while (true) {
+            value = playback.buffering()
+            delay(BUFFERING_DETAIL_INTERVAL_MS)
+        }
+    }
+    // 文字出来时转圈不跟着挪位置
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Spinner()
-        if (reconnecting) PlayerHint(stringResource(R.string.player_reconnecting))
+        val below = Modifier.offset(y = 64.dp)
+        val shown = progress
+        if (reconnecting) {
+            PlayerHint(stringResource(R.string.player_reconnecting), below)
+        } else if (shown != null) {
+            // 每半秒变一次，不让读屏软件一直念
+            HintCard(below) {
+                Text(
+                    stringResource(R.string.player_buffering, shown.percent, MediaNumbers.speed(shown.bytesPerSecond)),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
     }
 }
 

@@ -203,7 +203,7 @@ private fun CastContent(
             DisposableEffect(Unit) { onDispose { onControlsTopChange(null) } }
         }
         if (state.isBuffering && state.error == null) {
-            BufferingHint(reconnecting, Modifier.align(Alignment.Center))
+            BufferingHint(playback, reconnecting, Modifier.align(Alignment.Center))
         }
         TrackPanels(state, overlays.panel, actions)
         val hints = listOfNotNull(

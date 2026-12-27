@@ -19,6 +19,9 @@ object MediaNumbers {
         else -> "${bitsPerSecond / 1000} kbps"
     }
 
+    /** 下载速度，比如 3.2 MB/s、640 KB/s。 */
+    fun speed(bytesPerSecond: Long): String = "${size(bytesPerSecond)}/s"
+
     fun size(bytes: Long): String = when {
         bytes >= GIB -> String.format(Locale.ROOT, "%.2f GB", bytes.toDouble() / GIB)
         bytes >= MIB -> String.format(Locale.ROOT, "%.1f MB", bytes.toDouble() / MIB)

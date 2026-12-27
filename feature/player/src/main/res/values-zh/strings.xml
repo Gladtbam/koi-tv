@@ -281,6 +281,7 @@
     <string name="player_error_unknown">播放出错。</string>
     <string name="player_error_code">错误代码：%1$s</string>
     <string name="player_reconnecting">网络已断开，正在重新连接…</string>
+    <string name="player_buffering">缓冲 %1$d%% · %2$s</string>
     <string name="player_group_waiting">正在等组里的其他人…</string>
     <string name="player_subtitle_add_from_phone">从手机添加字幕</string>
     <string name="player_subtitle_add_from_phone_detail">用手机或电脑的浏览器上传字幕文件</string>

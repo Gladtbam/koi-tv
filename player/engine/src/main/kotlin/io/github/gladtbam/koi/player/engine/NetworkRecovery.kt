@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 @OptIn(UnstableApi::class)
 internal class NetworkRecovery(
+    /** 每从网络读到一些就调用，参数是字节数。在加载线程上调用。 */
+    private val onDownloaded: (Int) -> Unit = {},
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) : DefaultLoadErrorHandlingPolicy(), TransferListener {
 
@@ -109,7 +111,9 @@ internal class NetworkRecovery(
         if (isNetwork) onConnected()
     }
 
-    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) = Unit
+    override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+        if (isNetwork) onDownloaded(bytesTransferred)
+    }
 
     override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
 
