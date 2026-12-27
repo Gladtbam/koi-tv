@@ -19,6 +19,7 @@ import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.requestFocus
+import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import kotlinx.coroutines.launch
 
@@ -30,7 +31,10 @@ import kotlinx.coroutines.launch
  * 页面的外层容器加上 [focusMemoryContainer]，内容刷新时焦点还在页面上就不去动它。
  */
 @Stable
-class FocusMemory internal constructor(internal val saved: MutableState<String?>) {
+class FocusMemory internal constructor(
+    internal val saved: MutableState<String?>,
+    private val isWindowFocused: () -> Boolean,
+) {
 
     /** 这次进入页面时要恢复的控件。进入时就定下来，之后焦点移动不改变它，免得焦点请求器在控件之间来回挂。 */
     val restoreKey: String? = saved.value
@@ -58,7 +62,8 @@ class FocusMemory internal constructor(internal val saved: MutableState<String?>
     internal fun onFocused(item: RowFocusItemNode) {
         saved.value = item.key
         lastFocused = item
-        if (!restored && !restoring) placedBeforeRestore = true
+        // Android 11 及更早的系统在窗口第一次排版时，自己把焦点放到第一个控件上，不算；这时窗口还没有焦点，收不到按键
+        if (!restored && !restoring && isWindowFocused()) placedBeforeRestore = true
     }
 
     /** 焦点放回上次的控件，那个控件不在时放到默认控件上。两个都没能放上时返回 false。 */
@@ -83,7 +88,8 @@ class FocusMemory internal constructor(internal val saved: MutableState<String?>
 @Composable
 fun rememberFocusMemory(): FocusMemory {
     val saved = rememberSaveable { mutableStateOf<String?>(null) }
-    return remember { FocusMemory(saved) }
+    val windowInfo = LocalWindowInfo.current
+    return remember { FocusMemory(saved) { windowInfo.isWindowFocused } }
 }
 
 /**

@@ -7,13 +7,13 @@ package io.github.gladtbam.koi.player.engine
  * 字幕要等字体都交进去才能开始读；重新下载时字体多就要等一两分钟，网速慢时更久。所以把交过的字体留着，
  * 换播放器时直接交给新的，只下载缺的。
  *
- * 留着的字体占内存，最多留 [MAX_KEPT_BYTES]，再多的不留，换播放器时重新下载。
+ * 留着的字体占 Java 内存，最多留多少见 [maxKeptBytes]，再多的不留，换播放器时重新下载。
  * 同一个文件名只留一份：回到文件开头时 MKV 的附件会再读一遍。
  */
 class PlaybackFonts internal constructor(
     /** 交给 libass。 */
     private val addToLibass: (fileName: String, bytes: ByteArray) -> Unit,
-    private val maxKeptBytes: Long = MAX_KEPT_BYTES,
+    private val maxKeptBytes: Long,
 ) {
     private val kept = LinkedHashMap<String, LoadedFont>()
     private var keptBytes = 0L
@@ -38,8 +38,13 @@ class PlaybackFonts internal constructor(
     }
 
     companion object {
-        /** 一般的字幕组字体是子集化的，几十个也就几 MB；整套没子集化的字体常有一二十 MB。 */
-        const val MAX_KEPT_BYTES = 32L * 1024 * 1024
+        private const val MIB = 1024L * 1024
+
+        /**
+         * 系统给每个应用的 Java 内存上限是 [memoryClass]（MB）时最多留多少。一般的字幕组字体是子集化的，几十个也就几 MB，
+         * 总是留得下；整套没子集化的常有一二十 MB，上限只有 48 MB 的盒子上和播放缓冲放在一起就满了，画面刚出来就报错。
+         */
+        internal fun maxKeptBytes(memoryClass: Int): Long = ((memoryClass - 48) / 3).coerceIn(4, 32) * MIB
     }
 }
 

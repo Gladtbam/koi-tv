@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
@@ -288,7 +289,8 @@ class KoiPlayerFactory(
         val dataSource = (parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
-        val playbackFonts = PlaybackFonts(assHandler::addFont)
+        val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
+        val playbackFonts = PlaybackFonts(assHandler::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
         val fontLoader = SubtitleFontLoader(fonts, carriedFonts, playbackFonts, SubtitleFontLoader.downloader(subtitleDataSource))
             .also { it.start() }
         // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，

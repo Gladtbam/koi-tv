@@ -4,7 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import io.github.gladtbam.koi.core.model.BufferSize
 
-/** 缓冲以外的东西最多要用这么多 Java 内存：应用自己约 30 MB、留着的字幕字体 32 MB、提前读的下一集 12 MB、解码器的输入。 */
+/** 缓冲以外的东西最多要用这么多 Java 内存：应用自己约 30 MB、留着的字幕字体最多 32 MB、提前读的下一集 12 MB、解码器的输入。 */
 private const val RESERVED_MB = 96
 
 /** 比自动多不到这么多的不单独列出来，选了也感觉不到。 */

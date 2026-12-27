@@ -17,13 +17,13 @@ import org.junit.Test
 class SubtitleFontLoaderTest {
 
     private val added: MutableList<String> = Collections.synchronizedList(mutableListOf())
-    private val playbackFonts = PlaybackFonts({ name, _ -> added += name })
+    private val playbackFonts = PlaybackFonts({ name, _ -> added += name }, maxKeptBytes = 100)
 
     private fun font(name: String) = FontAttachment(url = "https://server/$name", fileName = name)
 
     @Test
     fun `上一个播放器交过的字体直接用，只下载缺的`() {
-        val carried = PlaybackFonts({ _, _ -> }).apply {
+        val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply {
             add("a.ttf", ByteArray(3))
             add("b.ttf", ByteArray(4))
         }.snapshot()
@@ -44,7 +44,7 @@ class SubtitleFontLoaderTest {
 
     @Test
     fun `都有了就不用等`() {
-        val carried = PlaybackFonts({ _, _ -> }).apply { add("a.ttf", ByteArray(3)) }.snapshot()
+        val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply { add("a.ttf", ByteArray(3)) }.snapshot()
         val loader = SubtitleFontLoader(listOf(font("a.ttf")), carried, playbackFonts) { error("不该下载") }
 
         loader.start()
@@ -90,7 +90,7 @@ class SubtitleFontLoaderTest {
     @Test
     fun `字幕开始读时才交给 libass，之后到的直接交`() {
         val release = CountDownLatch(1)
-        val carried = PlaybackFonts({ _, _ -> }).apply { add("a.ttf", ByteArray(3)) }.snapshot()
+        val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply { add("a.ttf", ByteArray(3)) }.snapshot()
         val loader = SubtitleFontLoader(listOf(font("a.ttf"), font("slow.ttf")), carried, playbackFonts) {
             release.await(5, TimeUnit.SECONDS)
             ByteArray(1)
@@ -153,4 +153,12 @@ class SubtitleFontLoaderTest {
         assertTrue(huge.given < 300_000)
     }
 
+    @Test
+    fun `应用能用的内存越少，给换播放器留的字体越少`() {
+        val mib = 1024L * 1024
+        assertEquals(4 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 48))
+        assertEquals(16 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 96))
+        assertEquals(32 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 192))
+        assertEquals(32 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 512))
+    }
 }
