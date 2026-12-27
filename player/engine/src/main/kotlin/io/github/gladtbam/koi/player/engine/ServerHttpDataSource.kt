@@ -40,10 +40,25 @@ internal class ServerHttpDataSource(
     private val readTimeoutMs: Int,
     /** 播别的设备给的地址时为 true：不连电视自己，只给本机用的服务不该能从别的设备上碰到。 */
     private val refusesThisDevice: Boolean = false,
+    /** 要的是文件中间的一段时，服务器必须只给那一段，不能从头给、由这里跳过去。 */
+    private val partialOnly: Boolean = false,
 ) : BaseDataSource(/* isNetwork = */ true), HttpDataSource {
 
     private var dataSpec: DataSpec? = null
+
+    // 别的线程用 [cancel] 断开它
+    @Volatile
     private var connection: HttpURLConnection? = null
+
+    /** 打开后，内容是不是 [server] 自己给的；被转到网盘、CDN 时为 false。 */
+    var fromServer = false
+        private set
+
+    /** 打开后，能不能从文件中间读。 */
+    val acceptsRanges: Boolean
+        get() = responseCode == HttpURLConnection.HTTP_PARTIAL ||
+            connection?.getHeaderField("Accept-Ranges").equals("bytes", ignoreCase = true)
+
     private var input: InputStream? = null
     private var opened = false
 
@@ -68,6 +83,7 @@ internal class ServerHttpDataSource(
         }
         val connection = result.connection
         this.connection = connection
+        fromServer = result.onServer
         val code = connection.responseCode
         if (code !in 200..299) {
             if (code == RANGE_NOT_SATISFIABLE &&
@@ -79,6 +95,15 @@ internal class ServerHttpDataSource(
                 return if (dataSpec.length != LENGTH_UNSET) dataSpec.length else 0
             }
             throw statusException(result, code, dataSpec)
+        }
+
+        if (partialOnly && code != HttpURLConnection.HTTP_PARTIAL) {
+            throw HttpDataSource.HttpDataSourceException(
+                IOException("服务器没有只给要的那一段"),
+                dataSpec,
+                PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                HttpDataSource.HttpDataSourceException.TYPE_OPEN,
+            )
         }
 
         // 服务器不理会 Range 时从头返回，前面的要自己跳过
@@ -198,6 +223,11 @@ internal class ServerHttpDataSource(
         }
     }
 
+    /** 断开连接，让正在读的线程马上停下。可以在别的线程上调用，之后仍要由读的线程 [close]。 */
+    fun cancel() {
+        connection?.disconnect()
+    }
+
     override fun close() {
         try {
             input?.close()
@@ -268,8 +298,12 @@ internal class ServerHttpDataSource(
         private val server = serverUrl?.let(::URL)
         private var extraHeaders: Map<String, String> = emptyMap()
 
-        override fun createDataSource(): HttpDataSource =
-            ServerHttpDataSource(server, credentials, serverHeaders, userAgent, connectTimeoutMs, readTimeoutMs, refusesThisDevice).also { source ->
+        override fun createDataSource(): HttpDataSource = createDataSource(partialOnly = false)
+
+        fun createDataSource(partialOnly: Boolean): ServerHttpDataSource =
+            ServerHttpDataSource(
+                server, credentials, serverHeaders, userAgent, connectTimeoutMs, readTimeoutMs, refusesThisDevice, partialOnly,
+            ).also { source ->
                 extraHeaders.forEach(source::setRequestProperty)
                 listener?.let(source::addTransferListener)
             }

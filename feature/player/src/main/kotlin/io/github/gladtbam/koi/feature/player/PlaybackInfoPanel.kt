@@ -249,6 +249,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             listOfNotNull(
                 s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt()),
                 state.bandwidth?.let { s(R.string.player_info_bandwidth_value, MediaNumbers.bitrate(it)) },
+                snapshot.connections.takeIf { it > 1 }?.let { resources.getQuantityString(R.plurals.player_info_connections, it, it) },
             ).dotted(),
         ),
     )

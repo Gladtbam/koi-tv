@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.KeyBindings
+import io.github.gladtbam.koi.core.data.ParallelLoadingSetting
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackPrefetch
 import io.github.gladtbam.koi.core.data.PlaybackSettings
@@ -146,6 +147,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val versionChooser: VersionChooser,
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
+    private val parallelLoading: ParallelLoadingSetting,
     screenshots: PlayerScreenshots.Factory,
     localNetwork: LocalNetworkAccess,
     syncPlay: SyncPlay,
@@ -1584,11 +1586,17 @@ class PlayerViewModel @AssistedInject constructor(
             convertHdr = convertHdr,
             softwareVideo = softwareVideo,
             preloaded = preloadedVideo,
+            parallelLoading = playing.parallelLoading && source.method == PlayMethod.DIRECT_PLAY,
         )
         preloadedVideo = null
         live.applyTo(playback, playing)
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
+        playback.onConnectionsRefused = {
+            playing.parallelLoading = false
+            applicationScope.launch { parallelLoading.set(playing.session.server, enabled = false) }
+            notices.show(PlayerNotice.CONNECTIONS_REFUSED, NoticeBoard.LONG_NOTICE_MS)
+        }
         val player = playback.player
         player.addListener(listener)
         player.setMediaItem(source.toMedia3Item(playing.id, playing.localSubtitles.files), positionMillis)

@@ -569,6 +569,8 @@
     <string name="settings_sync_clear_refused">未清除：伺服器沒有刪除設定。</string>
     <string name="settings_connection">連線和測速</string>
     <string name="settings_connection_detail">到「%1$s」的延遲和網速，以及能否直接播放原始畫質</string>
+    <string name="settings_parallel_loading">多連線載入</string>
+    <string name="settings_parallel_loading_detail">跟不上播放時，用幾個連線同時讀取「%1$s」上的影片。公用或付費的伺服器可能因此封鎖帳號，只建議在自己的伺服器上開啟</string>
     <string name="connection_intro">從伺服器下載一段隨機資料，最多 2 秒。各部影片的位元率不同，判斷時留出 30% 的餘量。</string>
     <string name="connection_testing">正在測試…</string>
     <string name="connection_failed">無法連線至伺服器</string>

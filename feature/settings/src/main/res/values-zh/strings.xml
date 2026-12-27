@@ -569,6 +569,8 @@
     <string name="settings_sync_clear_refused">未清除：服务器没有删除设置。</string>
     <string name="settings_connection">连接和测速</string>
     <string name="settings_connection_detail">到“%1$s”的延迟和网速，以及能否直接播放原画</string>
+    <string name="settings_parallel_loading">多连接加载</string>
+    <string name="settings_parallel_loading_detail">跟不上播放时，用几个连接同时读“%1$s”上的视频。公用或付费的服务器可能因此封禁账号，只建议在自己的服务器上打开</string>
     <string name="connection_intro">从服务器下载一段随机数据，最多 2 秒。各部影片的码率不同，判断时留出 30% 的余量。</string>
     <string name="connection_testing">正在测试…</string>
     <string name="connection_failed">连接服务器失败</string>

@@ -358,6 +358,9 @@ enum class PlayerNotice {
     /** 本机软解跟不上，改由服务器转码了。 */
     SLOW_DECODING_TRANSCODED,
 
+    /** 服务器不让多开连接，改回了一个，也关掉了它的多连接加载。 */
+    CONNECTIONS_REFUSED,
+
     /** 本机软解跟不上，服务器也帮不上，接着在本机播。 */
     SLOW_DECODING,
 

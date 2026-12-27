@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.KeyBindings
+import io.github.gladtbam.koi.core.data.ParallelLoadingSetting
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PosterSizeSetting
@@ -46,6 +47,8 @@ data class AccountItem(
     val serverVersion: String,
     /** 填过服务器的 MAC 地址，打开 Koi 时会唤醒它。 */
     val wakesServer: Boolean,
+    /** 允许用几个连接同时读这台服务器的视频。 */
+    val parallelLoading: Boolean,
     val avatar: ItemImage?,
     val isActive: Boolean,
     /** 设了 PIN，换过去要输入。 */
@@ -91,7 +94,15 @@ class SettingsViewModel @Inject constructor(
     private val uiScaleSetting: UiScaleSetting,
     private val titleDisplaySetting: TitleDisplaySetting,
     private val localNetwork: LocalNetworkAccess,
+    private val parallelLoading: ParallelLoadingSetting,
 ) : ViewModel() {
+
+    /** 改当前账号的服务器的，它上面的几个账号一起变。 */
+    fun setParallelLoading(enabled: Boolean) {
+        viewModelScope.launch {
+            sessionRepository.activeSession.first()?.let { parallelLoading.set(it.server, enabled) }
+        }
+    }
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
@@ -122,6 +133,7 @@ class SettingsViewModel @Inject constructor(
                     serverName = session.server.name,
                     serverAddress = session.server.baseUrl,
                     wakesServer = session.server.macAddress != null,
+                    parallelLoading = session.server.parallelLoading,
                     serverType = session.server.type,
                     serverVersion = session.server.version,
                     avatar = session.avatar,

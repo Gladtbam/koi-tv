@@ -49,11 +49,15 @@
     <string name="player_transcode_reason_quality">依所選畫質</string>
     <string name="player_transcode_reason_bandwidth">網速不足</string>
     <string name="player_slow_decoding_transcoded">本機軟體解碼跟不上，已改由伺服器轉碼</string>
+    <string name="player_connections_refused">伺服器不允許多個連線，已改回一個，並關閉「多連線載入」</string>
     <string name="player_slow_decoding">本機解碼此影片較吃力，播放可能不順暢</string>
     <string name="player_bandwidth_lowered">網速約 %1$s，不足以直接播放原檔案，已改用 %2$s</string>
     <string name="player_quality_auto_chosen">網速約 %1$s，已自動選擇</string>
     <string name="player_quality_original_note">直接播放原檔案，不再根據網速自動降低畫質</string>
     <string name="player_info_bandwidth_value">網速約 %1$s</string>
+    <plurals name="player_info_connections">
+        <item quantity="other">%d 個連線</item>
+    </plurals>
     <string name="player_quality">畫質</string>
     <string name="player_paused">已暫停</string>
     <string name="player_picture">畫面</string>

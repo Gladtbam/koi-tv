@@ -28,6 +28,7 @@ class SettingsViewModelTest {
     private val playbackSettings = FakePlaybackSettingsRepository()
     private val updates = FakeAppUpdates(currentCommit = "dd3fc36")
     private var localNetwork = FakeLocalNetworkAccess()
+    private val parallelLoading = mutableListOf<Pair<String, Boolean>>()
 
     private fun viewModel(repository: FakeSessionRepository, gate: AccountGate = FakeAccountGate(repository)) =
         SettingsViewModel(
@@ -41,7 +42,17 @@ class SettingsViewModelTest {
             FakeUiScale(),
             FakeTitleDisplay(),
             localNetwork,
+            { server, enabled -> parallelLoading += server.id to enabled },
         )
+
+    @Test
+    fun `多连接加载改的是当前账号的服务器`() {
+        val allowed = xiaoming.copy(server = xiaoming.server.copy(parallelLoading = true))
+        val viewModel = viewModel(FakeSessionRepository(listOf(allowed), active = allowed))
+        assertEquals(true, viewModel.uiState.value.activeAccount?.parallelLoading)
+        viewModel.setParallelLoading(false)
+        assertEquals(listOf(xiaoming.server.id to false), parallelLoading)
+    }
 
     @Test
     fun `打开接收投屏时问能不能用局域网，允许后设置里不再列出`() {

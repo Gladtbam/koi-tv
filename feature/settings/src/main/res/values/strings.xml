@@ -579,6 +579,8 @@
     <string name="settings_sync_clear_refused">Not cleared: the server didn\'t delete the settings.</string>
     <string name="settings_connection">Connection and speed test</string>
     <string name="settings_connection_detail">Latency and speed to \"%1$s\", and which originals can play directly</string>
+    <string name="settings_parallel_loading">Load with several connections</string>
+    <string name="settings_parallel_loading_detail">When playback can\'t keep up, several connections read a video on \"%1$s\" at once. Public or paid servers may block your account for this, so turn it on only for your own server</string>
     <string name="connection_intro">Downloads random data from the server for up to 2 seconds. Actual bitrates vary by title, so the results allow a margin of 30%.</string>
     <string name="connection_testing">Testing…</string>
     <string name="connection_failed">Couldn\'t reach the server</string>

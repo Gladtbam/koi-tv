@@ -49,11 +49,15 @@
     <string name="player_transcode_reason_quality">按所选画质</string>
     <string name="player_transcode_reason_bandwidth">网速不足</string>
     <string name="player_slow_decoding_transcoded">本机软件解码跟不上，已改由服务器转码</string>
+    <string name="player_connections_refused">服务器不允许多个连接，已改回一个，并关闭“多连接加载”</string>
     <string name="player_slow_decoding">本机解码此视频较吃力，播放可能卡顿</string>
     <string name="player_bandwidth_lowered">网速约 %1$s，不足以直接播放原文件，已改用 %2$s</string>
     <string name="player_quality_auto_chosen">网速约 %1$s，已自动选择</string>
     <string name="player_quality_original_note">直接播放原文件，不再根据网速自动降低画质</string>
     <string name="player_info_bandwidth_value">网速约 %1$s</string>
+    <plurals name="player_info_connections">
+        <item quantity="other">%d 个连接</item>
+    </plurals>
     <string name="player_quality">画质</string>
     <string name="player_paused">已暂停</string>
     <string name="player_picture">画面</string>

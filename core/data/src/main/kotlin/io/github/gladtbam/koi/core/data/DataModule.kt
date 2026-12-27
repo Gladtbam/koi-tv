@@ -73,6 +73,10 @@ internal object DataModule {
     fun recentBandwidth(estimator: BandwidthEstimator): RecentBandwidth = estimator
 
     @Provides
+    fun parallelLoading(store: ServerAddressStore): ParallelLoadingSetting =
+        ParallelLoadingSetting { server, enabled -> store.setParallelLoading(server.id, enabled) }
+
+    @Provides
     internal fun signOut(signOut: DefaultSignOut): SignOut = signOut
 
     @Provides

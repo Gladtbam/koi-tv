@@ -49,11 +49,16 @@
     <string name="player_transcode_reason_quality">Selected quality</string>
     <string name="player_transcode_reason_bandwidth">Insufficient bandwidth</string>
     <string name="player_slow_decoding_transcoded">Software decoding couldn\'t keep up on this device. The server is now transcoding</string>
+    <string name="player_connections_refused">The server refused extra connections. Koi went back to one and turned off \"Load with several connections\".</string>
     <string name="player_slow_decoding">This device struggles to decode this video. Playback may stutter</string>
     <string name="player_bandwidth_lowered">The network is about %1$s, too slow for the original file. Switched to %2$s</string>
     <string name="player_quality_auto_chosen">Network about %1$s, chosen automatically</string>
     <string name="player_quality_original_note">Plays the original file and no longer lowers quality for slow networks</string>
     <string name="player_info_bandwidth_value">network about %1$s</string>
+    <plurals name="player_info_connections">
+        <item quantity="one">%d connection</item>
+        <item quantity="other">%d connections</item>
+    </plurals>
     <string name="player_quality">Quality</string>
     <string name="player_paused">Paused</string>
     <string name="player_picture">Picture</string>

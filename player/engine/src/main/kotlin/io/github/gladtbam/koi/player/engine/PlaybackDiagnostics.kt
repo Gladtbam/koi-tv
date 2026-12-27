@@ -24,6 +24,8 @@ data class DiagnosticsSnapshot(
     val deviceTier: DeviceTier,
     /** 系统报告的电视支持的 HDR，比如 HDR10、HLG；不支持时为空。 */
     val displayHdr: List<String>,
+    /** 正在用几个连接读视频。 */
+    val connections: Int = 1,
 )
 
 enum class DecoderKind { HARDWARE, SOFTWARE, FFMPEG }
@@ -117,6 +119,8 @@ class PlaybackDiagnostics internal constructor(
     private val dolbyDigital: DolbyDigitalOutput,
     private val hdrConverter: HdrConverter,
     private val displayHdr: DisplayHdr,
+    /** 正在用几个连接读视频。 */
+    private val connections: () -> Int,
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
     private val currentTracks: () -> Tracks,
 ) {
@@ -180,6 +184,7 @@ class PlaybackDiagnostics internal constructor(
         fontSubstitutions = fontLog?.substitutions(),
         deviceTier = deviceTier,
         displayHdr = displayHdr.types().map(DisplayHdr::label),
+        connections = connections(),
     )
 
     private fun video(format: Format): VideoDiagnostics {

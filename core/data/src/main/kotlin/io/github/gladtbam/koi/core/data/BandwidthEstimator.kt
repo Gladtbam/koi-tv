@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.ServerHeaders
+import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.openServerConnection
 import java.io.IOException
@@ -14,6 +15,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +33,7 @@ fun interface RecentBandwidth {
  *
  * 新连接刚开始时速度要逐步爬升，经过 CDN 时开头一秒左右可能只有稳定速度的零头，所以只算后一半时间里收到的数据。
  * 提前下完时同样只算后一半。同一台服务器 [CACHE_MS] 内不重复量：看完一集接着播下一集时不用再量。
+ * 允许多连接加载的服务器（见 [ServerInfo.parallelLoading]）同时下几段，加起来算。
  * 详情页打开时就先量好（见 [PlaybackPrefetch]），按播放时直接用。
  */
 @Singleton
@@ -59,12 +64,12 @@ class BandwidthEstimator internal constructor(
     suspend fun remeasure(session: Session): Long? = mutex.withLock { measureAndKeep(session) }
 
     private suspend fun measureAndKeep(session: Session): Long? =
-        measure(session)?.also { measurements[session.server.baseUrl] = Measurement(it, now()) }
+        measure(session)?.also { measurements[session.server.measured] = Measurement(it, now()) }
 
     override suspend fun recent(session: Session): Long? = mutex.withLock { valid(session) }
 
     private fun valid(session: Session): Long? =
-        measurements[session.server.baseUrl]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond
+        measurements[session.server.measured]?.takeIf { now() - it.atMillis < CACHE_MS }?.bitsPerSecond
 
     /** 到服务器的延迟，毫秒：连上以后来回几次，取中间的一次。连不上时为 null。 */
     suspend fun latencyMillis(session: Session): Long? = try {
@@ -77,6 +82,13 @@ class BandwidthEstimator internal constructor(
     }
 
     private suspend fun measure(session: Session): Long? {
+        if (!session.server.parallelLoading) return measureOnce(session)
+        // 个别连接被服务器拒绝时，只算连上的
+        return coroutineScope { List(PARALLEL_PROBES) { async { measureOnce(session) } }.awaitAll() }
+            .filterNotNull().takeIf { it.isNotEmpty() }?.sum()
+    }
+
+    private suspend fun measureOnce(session: Session): Long? {
         val progress = try {
             probe.download(playbackService.bitrateTestFile(session, TEST_SIZE), DEADLINE_MS)
         } catch (e: IOException) {
@@ -106,6 +118,12 @@ class BandwidthEstimator internal constructor(
         internal const val CACHE_MS = 30 * 60 * 1000L
 
         internal const val ROUND_TRIPS = 6
+
+        /** 播放时最多 4 个连接，每一块都要重新请求，大约顶 3 个一直下载的。 */
+        internal const val PARALLEL_PROBES = 3
+
+        /** 记量过的网速用：允不允许多连接，结果不一样。 */
+        private val ServerInfo.measured: String get() = if (parallelLoading) "$baseUrl 多连接" else baseUrl
 
         private const val BITS_PER_BYTE = 8L
         private const val NANOS_PER_SECOND = 1_000_000_000L

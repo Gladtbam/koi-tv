@@ -185,9 +185,7 @@ class KoiPlayerFactory(
         }
         val wanted = (bitrate ?: 0).toLong() / 8 * PRELOAD_SECONDS + PRELOAD_HEADER_BYTES
         val bytes = wanted.coerceIn(2L * MIB, limit.toLong()).toInt()
-        val runtime = Runtime.getRuntime()
-        val free = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())
-        if (free < bytes * 4L) return null
+        if (freeJavaMemory() < bytes * 4L) return null
         return try {
             runInterruptible(Dispatchers.IO) { videoPreloader(httpDataSource(serverUrl, httpHeaders, serverHeaders, READ_TIMEOUT_MS)).load(url, bytes) }
         } catch (e: IOException) {
@@ -217,6 +215,7 @@ class KoiPlayerFactory(
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      * [networkOnly] 为 true 时只能读 http 和 https 地址，播别的设备给的地址时用：HLS 列表里可以写任意地址，
      * 不能让它读到电视上的文件。
+     * [parallelLoading] 为 true 时，跟不上播放就用几个连接同时读视频，见 [ParallelDataSource]。
      */
     fun create(
         tuning: PlaybackTuning,
@@ -231,6 +230,7 @@ class KoiPlayerFactory(
         softwareVideo: Boolean = false,
         preloaded: PreloadedVideo? = null,
         networkOnly: Boolean = false,
+        parallelLoading: Boolean = false,
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
@@ -283,7 +283,9 @@ class KoiPlayerFactory(
         val networkRecovery = NetworkRecovery(onDownloaded = downloadSpeed::add)
         // 别的设备给的地址不带用户给服务器填的请求头，哪怕正好指着那台服务器
         val customHeaders = if (networkOnly) ServerHeaders { _, _ -> emptyList() } else serverHeaders
-        val dataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly).withLocalFiles()
+        val videoSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly)
+        val parallel = if (parallelLoading) ParallelLoading(ParallelLimits.of(deviceTier)) else null
+        val dataSource = (parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
         val playbackFonts = PlaybackFonts(assHandler::addFont)
@@ -378,6 +380,7 @@ class KoiPlayerFactory(
             hdrConverter = hdrConverter,
             displayHdr = displayHdr,
             bufferingMeter = BufferingMeter(player, downloadSpeed),
+            parallelLoading = parallel,
             reconnecting = networkRecovery.reconnecting,
         )
     }

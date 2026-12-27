@@ -55,6 +55,9 @@ internal class PlayingItem(
     /** 硬解出过错，服务器又帮不上忙：这一集改用 FFmpeg 软解。 */
     var softwareFallback = false
 
+    /** 跟不上时能不能用几个连接读视频；服务器拒绝过以后，这一集里不再试。 */
+    var parallelLoading = session.server.parallelLoading
+
     /** 已经提示过本机解码吃力。 */
     var slowDecodingNoticed = false
 

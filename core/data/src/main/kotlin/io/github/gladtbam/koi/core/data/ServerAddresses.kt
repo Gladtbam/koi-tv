@@ -102,7 +102,7 @@ interface ServerAddresses {
     val unusable: StateFlow<Set<String>>
 }
 
-/** 会话里保存的服务器地址和 MAC 地址。同一台服务器上的几个账号一起改。 */
+/** 会话里保存的服务器地址、MAC 地址，以及允不允许多连接加载。同一台服务器上的几个账号一起改。 */
 internal interface ServerAddressStore {
     suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>)
 
@@ -110,6 +110,8 @@ internal interface ServerAddressStore {
     suspend fun useAddress(serverId: String, stored: String, address: String)
 
     suspend fun setMacAddress(serverId: String, macAddress: String?)
+
+    suspend fun setParallelLoading(serverId: String, enabled: Boolean)
 }
 
 @Singleton

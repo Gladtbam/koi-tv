@@ -124,6 +124,10 @@ class ServerWakerTest {
         repository.setActive(session)
         assertEquals(listOf(MAC, MAC), repository.sessions.first().map { it.server.macAddress })
 
+        repository.setParallelLoading(server.id, enabled = true)
+        repository.setActive(session)
+        assertEquals(listOf(true, true), repository.sessions.first().map { it.server.parallelLoading })
+
         waker.setMacAddress(server, null)
         assertNull(repository.activeSession.first()?.server?.macAddress)
         waker.awaitServer(session.key)

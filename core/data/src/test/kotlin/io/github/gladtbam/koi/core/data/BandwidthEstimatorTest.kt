@@ -203,4 +203,17 @@ class BandwidthEstimatorTest {
         assertEquals(2_000_000L, estimator.estimate(session()))
         assertEquals(3, network.requested.size)
     }
+
+    @Test
+    fun `允许多连接加载的服务器同时下几段，加起来算，和只用一个连接的分开记`() = runTest {
+        val network = FakeNetwork(bitsPerSecond = 20_000_000)
+        val estimator = estimator(network)
+        val single = session()
+        val parallel = single.copy(server = single.server.copy(parallelLoading = true))
+        assertAbout(20_000_000, estimator.estimate(single))
+        assertAbout(20_000_000L * BandwidthEstimator.PARALLEL_PROBES, estimator.estimate(parallel))
+        assertAbout(20_000_000, estimator.recent(single))
+        network.fail = true
+        assertNull(estimator.remeasure(parallel))
+    }
 }

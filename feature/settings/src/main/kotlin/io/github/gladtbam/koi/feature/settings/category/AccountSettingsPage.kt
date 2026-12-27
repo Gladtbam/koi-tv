@@ -51,7 +51,7 @@ import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncViewModel
 import io.github.gladtbam.koi.feature.settings.sync.SyncStep
 import kotlinx.coroutines.delay
 
-/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
+/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址、多连接加载，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
 @Composable
 internal fun AccountSettingsPage(
     viewModel: SettingsViewModel,
@@ -172,6 +172,15 @@ internal fun AccountSettingsPage(
                     detail = stringResource(R.string.settings_connection_detail, account.serverName),
                     onClick = { onOpen(SettingsDestination.CONNECTION) },
                     modifier = Modifier.settingRow(focusMemory, "connection"),
+                )
+            }
+            item {
+                SwitchSettingRow(
+                    title = stringResource(R.string.settings_parallel_loading),
+                    checked = account.parallelLoading,
+                    onChange = viewModel::setParallelLoading,
+                    detail = stringResource(R.string.settings_parallel_loading_detail, account.serverName),
+                    modifier = Modifier.settingRow(focusMemory, "parallelLoading"),
                 )
             }
             item {

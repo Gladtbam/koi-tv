@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import android.content.Context
+import android.os.Handler
 import android.view.View
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
@@ -47,6 +48,8 @@ class KoiPlayback internal constructor(
     private val bufferingMeter: BufferingMeter,
     /** 播放中断网、正在重新连接，见 [NetworkRecovery]。画面不一定停了：缓冲够时还在播。 */
     val reconnecting: StateFlow<Boolean>,
+    /** 用户为这台服务器打开了多连接加载时才有。 */
+    private val parallelLoading: ParallelLoading? = null,
 ) {
     private val overlayStats = OverlayFrameStats()
 
@@ -56,10 +59,22 @@ class KoiPlayback internal constructor(
     /** FFmpeg 软解跟不上时调用，参数见 [SoftwareDecodeKey]，每个播放器最多一次。在主线程上调用。 */
     var onSoftwareDecodeTooSlow: ((key: String) -> Unit)? = null
 
+    /** 服务器拒绝了多开的连接，已经改回一个。在主线程上调用。 */
+    var onConnectionsRefused: (() -> Unit)? = null
+
+    private val connectionMonitor = parallelLoading?.let { loading ->
+        val handler = Handler(player.applicationLooper)
+        loading.onRefused = { handler.post { onConnectionsRefused?.invoke() } }
+        ConnectionMonitor(player, loading.planner).also { it.start() }
+    }
+
     private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
 
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
-    val diagnostics = PlaybackDiagnostics(player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr) {
+    val diagnostics = PlaybackDiagnostics(
+        player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr,
+        connections = { parallelLoading?.connections ?: 1 },
+    ) {
         primaryTracks(player.currentTracks)
     }
 
@@ -246,6 +261,7 @@ class KoiPlayback internal constructor(
         diagnostics.release()
         decodeWatch.release()
         bufferingMeter.release()
+        connectionMonitor?.release()
         speedControl.release()
         // 释放时 Media3 会把没派发完的事件再派发一次。那时还在播的话，它的卡住检测会重新排一个延时消息，
         // 到这一集剩下的时长过完才放开播放器和整个播放页；先暂停就不会排

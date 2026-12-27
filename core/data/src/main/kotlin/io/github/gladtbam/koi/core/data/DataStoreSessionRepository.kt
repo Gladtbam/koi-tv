@@ -172,6 +172,10 @@ internal class DataStoreSessionRepository(
         dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(macAddress = macAddress) } }
     }
 
+    override suspend fun setParallelLoading(serverId: String, enabled: Boolean) {
+        dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(parallelLoading = enabled) } }
+    }
+
     override fun headerNames(serverId: String): Flow<List<String>> = contents
         .map { stored -> stored.requestHeaders[serverId]?.headers.orEmpty().map { it.name } }
         .distinctUntilChanged()
@@ -196,7 +200,7 @@ internal class DataStoreSessionRepository(
 
 /**
  * 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。
- * 填过的 MAC 地址也沿用。
+ * 填过的 MAC 地址、打开过的多连接加载也沿用。
  */
 private fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
     val known = sessions.map { it.server }.filter { it.id == id }
@@ -204,6 +208,7 @@ private fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
     return copy(
         addresses = if (addresses.isEmpty() && knownAddresses != null) (knownAddresses + baseUrl).distinct() else addresses,
         macAddress = macAddress ?: known.firstNotNullOfOrNull { it.macAddress },
+        parallelLoading = parallelLoading || known.any { it.parallelLoading },
     )
 }
 

@@ -146,6 +146,7 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
         streamQualityText(state.quality),
     )
     PlayerNotice.SLOW_DECODING_TRANSCODED -> stringResource(R.string.player_slow_decoding_transcoded)
+    PlayerNotice.CONNECTIONS_REFUSED -> stringResource(R.string.player_connections_refused)
     PlayerNotice.SLOW_DECODING -> stringResource(R.string.player_slow_decoding)
     PlayerNotice.SUBTITLE_DOWNLOADED -> stringResource(R.string.player_subtitle_downloaded)
     PlayerNotice.NO_SUBTITLE_LINE -> stringResource(R.string.player_no_subtitle_line)

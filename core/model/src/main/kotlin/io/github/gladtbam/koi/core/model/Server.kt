@@ -28,6 +28,8 @@ data class ServerInfo(
     val addresses: List<String> = emptyList(),
     /** 用户给它填的网卡地址，打开 Koi 时用来把它从休眠中唤醒；没填过为 null。见 [WakeOnLan]。 */
     val macAddress: String? = null,
+    /** 用户允许跟不上播放时用几个连接同时读它的视频。服务器可能不是用户自己的，会当成滥用，所以默认不允许。 */
+    val parallelLoading: Boolean = false,
 ) {
     val allAddresses: List<String> get() = addresses.ifEmpty { listOf(baseUrl) }
 }
