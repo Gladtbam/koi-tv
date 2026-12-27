@@ -56,6 +56,7 @@ fun PhoneLoginScreen(
     }
     PhoneLoginContent(page = page, uiState = uiState, modifier = modifier)
     uiState.untrusted?.let { CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate) }
+    uiState.newAddress?.let { NewAddressDialog(it, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress) }
 }
 
 @Composable

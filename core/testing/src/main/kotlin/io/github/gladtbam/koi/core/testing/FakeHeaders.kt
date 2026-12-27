@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.testing
 import io.github.gladtbam.koi.core.data.CustomHeaders
 import io.github.gladtbam.koi.core.data.LoginHeaders
 import io.github.gladtbam.koi.core.model.ServerHeader
+import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.isSameServer
 import io.github.gladtbam.koi.core.model.serverUrl
 import io.github.gladtbam.koi.core.model.with
@@ -18,6 +19,9 @@ class FakeLoginHeaders : LoginHeaders {
     var entered = emptyList<ServerHeader>()
         private set
     val sentTo = mutableListOf<Pair<String?, List<ServerHeader>>>()
+
+    /** 保存着的服务器没有用过的地址。 */
+    val newAddresses = mutableSetOf<String>()
 
     private fun enter(headers: List<ServerHeader>) {
         entered = headers
@@ -43,6 +47,8 @@ class FakeLoginHeaders : LoginHeaders {
     override fun connectWithout() {
         sentTo += null to emptyList()
     }
+
+    override fun isNewAddress(server: ServerInfo) = server.baseUrl in newAddresses
 
     override fun clear() = enter(emptyList())
 }

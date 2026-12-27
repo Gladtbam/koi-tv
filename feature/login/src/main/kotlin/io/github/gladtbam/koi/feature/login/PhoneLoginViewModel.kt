@@ -18,7 +18,9 @@ import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificate
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerError
+import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.isSameServer
 import io.github.gladtbam.koi.core.model.serverUrl
 import kotlinx.coroutines.CompletableDeferred
@@ -38,6 +40,8 @@ data class PhoneLoginUiState(
     val untrusted: ServerCertificate? = null,
     /** 刚信任了证书，等手机重新提交。 */
     val trusted: Boolean = false,
+    /** 电视上保存过这台服务器，但没有用过手机提交的地址，正在问要不要添加。 */
+    val newAddress: ServerInfo? = null,
     /** 登录成功并保存好的会话的 key。 */
     val savedAccount: String? = null,
 )
@@ -63,6 +67,9 @@ class PhoneLoginViewModel @AssistedInject constructor(
     /** 填好的请求头是给哪个地址填的；没有填，或者是给别的服务器填的时为空。 */
     @Volatile
     private var headersAddress = if (headers.isFor(address)) address else ""
+
+    /** 已经登录、等着在电视上确认地址的会话。 */
+    private var unconfirmed: Session? = null
 
     private val lanPage = LanPageController(server, localNetwork, viewModelScope)
     val page: StateFlow<LanPageState> = lanPage.state
@@ -90,12 +97,29 @@ class PhoneLoginViewModel @AssistedInject constructor(
         _uiState.update { it.copy(untrusted = null) }
     }
 
+    /** 添加正在问的地址，接着登录。 */
+    fun addAddress() {
+        val session = unconfirmed ?: return
+        unconfirmed = null
+        _uiState.value = PhoneLoginUiState(signingIn = session.userName)
+        viewModelScope.launch {
+            val outcome = save(session) {}
+            _uiState.update { it.copy(signingIn = null, error = (outcome as? PhoneLoginResult.Failed)?.error) }
+        }
+    }
+
+    fun rejectAddress() {
+        unconfirmed = null
+        _uiState.update { it.copy(newAddress = null) }
+    }
+
     override fun onCleared() = lanPage.stop()
 
     /** 在处理网页请求的线程上调用，等登录有了结果才返回，手机上接着显示它。离开页面时取消。 */
     internal suspend fun signIn(form: PhoneLoginForm): PhoneLoginResult {
         val result = CompletableDeferred<PhoneLoginResult>()
         viewModelScope.launch {
+            unconfirmed = null
             _uiState.value = PhoneLoginUiState(signingIn = form.username)
             val address = prepareHeaders(form)
             val outcome = login(form, address) { result.complete(it) }
@@ -104,6 +128,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
                     signingIn = null,
                     error = (outcome as? PhoneLoginResult.Failed)?.error,
                     untrusted = if (outcome == PhoneLoginResult.AskingCertificate) certificates.rejectedAt(address) else null,
+                    newAddress = unconfirmed?.server,
                 )
             }
             result.complete(outcome)
@@ -142,16 +167,24 @@ class PhoneLoginViewModel @AssistedInject constructor(
             is ServerResult.Failure -> PhoneLoginResult.Failed(signedIn.error)
             is ServerResult.Success -> {
                 val session = signedIn.value
-                // 会话一存好应用就切到首页，这个 ViewModel 随之清除：存的过程不能取消，存好马上告诉手机
-                withContext(NonCancellable) {
-                    when (val saved = gate.trySignIn(session)) {
-                        is ServerResult.Failure -> PhoneLoginResult.Failed(saved.error)
-                        is ServerResult.Success -> PhoneLoginResult.SignedIn(session.userName, server.name).also { success ->
-                            onSaved(success)
-                            _uiState.update { it.copy(savedAccount = session.key) }
-                        }
-                    }
+                if (headers.isNewAddress(session.server)) {
+                    // 局域网里谁都能提交，站在电视前的人点头才算
+                    unconfirmed = session
+                    PhoneLoginResult.AskingAddress
+                } else {
+                    save(session, onSaved)
                 }
+            }
+        }
+    }
+
+    /** 会话一存好应用就切到首页，这个 ViewModel 随之清除：存的过程不能取消，存好马上告诉手机。 */
+    private suspend fun save(session: Session, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult = withContext(NonCancellable) {
+        when (val saved = gate.trySignIn(session)) {
+            is ServerResult.Failure -> PhoneLoginResult.Failed(saved.error)
+            is ServerResult.Success -> PhoneLoginResult.SignedIn(session.userName, session.server.name).also { success ->
+                onSaved(success)
+                _uiState.update { it.copy(savedAccount = session.key) }
             }
         }
     }

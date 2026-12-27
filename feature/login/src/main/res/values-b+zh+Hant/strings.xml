@@ -44,6 +44,11 @@
     <string name="login_phone_hint">密碼只用來登入，不會儲存。手機與電視之間的連線沒有加密，請只在自己的網路中使用。</string>
     <string name="login_phone_signing_in">正在用「%1$s」登入…</string>
     <string name="login_phone_trusted">已信任該憑證，請在手機上重新送出。</string>
+    <string name="login_new_address_title">要新增這個位址嗎？</string>
+    <string name="login_new_address_body">電視上已有伺服器「%1$s」，但沒有使用過手機上填寫的位址：</string>
+    <string name="login_new_address_warning">如果不是你填寫的，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊可能會傳送到此位址。</string>
+    <string name="login_new_address_add">新增並登入</string>
+    <string name="login_new_address_reject">不新增</string>
 
     <!-- 失敗原因 -->
     <string name="login_error_invalid_address">位址格式不正確，請輸入類似 192.168.1.10:8096 的位址。</string>

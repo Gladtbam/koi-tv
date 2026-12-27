@@ -31,6 +31,9 @@ sealed interface PhoneLoginResult {
     /** 服务器的证书通不过验证，电视上正在问要不要信任。 */
     data object AskingCertificate : PhoneLoginResult
 
+    /** 电视上保存过这台服务器，但没有用过这个地址，电视上正在问要不要添加；添加后由电视接着登录。 */
+    data object AskingAddress : PhoneLoginResult
+
     /** 电视已经离开登录页面。 */
     data object Closed : PhoneLoginResult
 }

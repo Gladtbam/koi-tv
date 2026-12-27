@@ -23,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,7 +38,13 @@ class PhoneLoginViewModelTest {
     private val server = PhoneLoginServer(File("unused"))
     private val gate = FakeAccountGate(sessions)
     private val headers = FakeLoginHeaders()
-    private val viewModel = viewModel("http://192.168.1.10:8096")
+    private lateinit var viewModel: PhoneLoginViewModel
+
+    /** 等 [mainDispatcher] 换好主线程再建，不然 viewModelScope 会跑到别的线程上。 */
+    @Before
+    fun setUp() {
+        viewModel = viewModel("http://192.168.1.10:8096")
+    }
 
     private fun viewModel(address: String) = PhoneLoginViewModel(address, server, authenticator, certificates, gate, headers, FakeLocalNetworkAccess())
 
@@ -93,6 +100,35 @@ class PhoneLoginViewModelTest {
         authenticator.onConnect = {}
         assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), viewModel.signIn(https))
         assertFalse(viewModel.uiState.value.trusted)
+    }
+
+    @Test
+    fun `保存着的服务器换了地址时，在电视上确认后才登录`() = runTest {
+        headers.newAddresses += testServer.baseUrl
+        assertEquals(PhoneLoginResult.AskingAddress, viewModel.signIn(form))
+        assertEquals(PhoneLoginUiState(newAddress = testServer), viewModel.uiState.value)
+        assertNull(sessions.active)
+
+        viewModel.rejectAddress()
+        assertEquals(PhoneLoginUiState(), viewModel.uiState.value)
+        viewModel.addAddress()
+        assertNull("拒绝过的不能再登录", sessions.active)
+
+        viewModel.signIn(form)
+        viewModel.addAddress()
+        assertEquals(testSession, sessions.active)
+        assertEquals(PhoneLoginUiState(savedAccount = testSession.key), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `正在问地址时又提交了别的，之前那个不算数`() = runTest {
+        headers.newAddresses += testServer.baseUrl
+        viewModel.signIn(form)
+        authenticator.connectResult = failure(ServerError.UNREACHABLE)
+        viewModel.signIn(form)
+        assertEquals(PhoneLoginUiState(error = ServerError.UNREACHABLE), viewModel.uiState.value)
+        viewModel.addAddress()
+        assertNull(sessions.active)
     }
 
     @Test

@@ -145,6 +145,15 @@ internal object PhoneLoginPage {
                 "伺服器的 HTTPS 憑證無法驗證。請在電視上選擇是否信任，然後重新提交。",
             ),
         )
+        PhoneLoginResult.AskingAddress -> LanPage.message(
+            lang,
+            title(lang),
+            lang.pick(
+                "The TV already has this server, but not at this address. Confirm on the TV whether to add it.",
+                "电视上已有这台服务器，但没有使用过此地址。请在电视上确认是否添加。",
+                "電視上已有這台伺服器，但沒有使用過此位址。請在電視上確認是否新增。",
+            ),
+        )
         PhoneLoginResult.Closed -> LanPage.message(
             lang,
             title(lang),

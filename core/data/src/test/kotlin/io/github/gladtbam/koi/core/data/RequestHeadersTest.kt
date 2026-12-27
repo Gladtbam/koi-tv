@@ -101,4 +101,16 @@ class RequestHeadersTest {
         headers.load(listOf(known("https://nas.example.com")))
         assertEquals(listOf(key), sent("https://nas.example.com"))
     }
+
+    @Test
+    fun `报的 ID 是保存着的服务器、地址却没用过时认得出来`() {
+        assertFalse(headers.isNewAddress(server("https://evil.example.com")))
+        headers.store(listOf(known("http://nas.example.com:8096", key)))
+        assertTrue(headers.isNewAddress(server("https://evil.example.com")))
+        assertTrue(headers.isNewAddress(server("http://nas.example.com:8097")))
+        assertFalse(headers.isNewAddress(server("http://nas.example.com:8096/jellyfin")))
+        // 同一个主机换成了 https
+        assertFalse(headers.isNewAddress(server("https://nas.example.com")))
+        assertFalse(headers.isNewAddress(server("https://evil.example.com").copy(id = "server-2")))
+    }
 }

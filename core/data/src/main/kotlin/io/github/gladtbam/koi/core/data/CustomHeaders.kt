@@ -53,6 +53,12 @@ interface LoginHeaders {
     /** 接下来连接的服务器不带填的请求头，比如局域网里发现的。 */
     fun connectWithout()
 
+    /**
+     * 保存着 [server] 这个 ID 的服务器，但没有用过这个地址。ID 是服务器自己报的，谁都能冒充；而登录以后，保存着的请求头、
+     * 同一台服务器上其他账号的令牌也会发到这个地址，所以地址不是在电视上填的时要先问。
+     */
+    fun isNewAddress(server: ServerInfo): Boolean
+
     /** 离开登录页或者登录成功。 */
     fun clear()
 }
@@ -101,6 +107,11 @@ internal class RequestHeaders @Inject constructor() : ServerHeaders, LoginHeader
     override fun isFor(address: String): Boolean = serverUrl(address)?.let { url -> synchronized(lock) { connecting?.isServer(url) } } ?: false
 
     override fun connectWithout() = change { connecting = null }
+
+    override fun isNewAddress(server: ServerInfo): Boolean {
+        val route = synchronized(lock) { known.orEmpty().firstOrNull { it.serverId == server.id }?.route } ?: return false
+        return serverUrl(server.baseUrl)?.let(route::isServer) != true
+    }
 
     override fun clear() {
         enter { emptyList() }

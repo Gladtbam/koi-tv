@@ -44,6 +44,11 @@
     <string name="login_phone_hint">Your password is only used to sign in and isn\'t saved. The connection between your phone and the TV isn\'t encrypted, so only do this on your own network.</string>
     <string name="login_phone_signing_in">Signing in as %1$s…</string>
     <string name="login_phone_trusted">Certificate trusted. Submit the form on your phone again.</string>
+    <string name="login_new_address_title">Add this address?</string>
+    <string name="login_new_address_body">This TV already has the server \"%1$s\", but hasn\'t used the address entered on the phone:</string>
+    <string name="login_new_address_warning">If you didn\'t enter it, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts may be sent to this address.</string>
+    <string name="login_new_address_add">Add and sign in</string>
+    <string name="login_new_address_reject">Don\'t add</string>
 
     <!-- Errors -->
     <string name="login_error_invalid_address">That address doesn\'t look right. Enter something like 192.168.1.10:8096.</string>

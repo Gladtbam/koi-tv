@@ -64,6 +64,14 @@ class PhoneLoginServerTest {
     }
 
     @Test
+    fun `要在电视上确认地址时，手机上说明，不用重新提交`() {
+        answerWith(PhoneLoginResult.AskingAddress)
+        val page = submit("address=nas&username=ming&password=secret")
+        assertTrue(page.contains("请在电视上确认是否添加"))
+        assertFalse(page.contains("<form"))
+    }
+
+    @Test
     fun `自定义请求头一行一个，和登录信息一起交出去`() {
         answerWith(PhoneLoginResult.Failed(ServerError.UNREACHABLE))
         val page = submit("address=nas&username=a&password=b&headers=X-Key%3A+k%3D1%0D%0A%0D%0ACookie%3A+c")
