@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackReport
 import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.QuickConnectState
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.RemoteFile
@@ -345,7 +346,13 @@ internal class RoutingPlaybackService @Inject constructor(
 internal class RoutingRemoteControlService @Inject constructor(
     private val servers: Map<String, @JvmSuppressWildcards Provider<RemoteControlService>>,
 ) : RemoteControlService {
-    override fun messages(session: Session): Flow<ServerMessage> = servers.of(session.server.type).messages(session)
+    private fun of(session: Session) = servers.of(session.server.type)
+
+    override fun messages(session: Session): Flow<ServerMessage> = of(session).messages(session)
+
+    override suspend fun playingElsewhere(session: Session) = of(session).playingElsewhere(session)
+
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere) = of(session).stopElsewhere(session, playing)
 }
 
 @Singleton

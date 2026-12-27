@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -20,9 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -31,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,9 +46,14 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.icons.KoiIcon
+import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
+import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
@@ -60,13 +69,22 @@ import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.ThumbHeight
 import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
+import io.github.gladtbam.koi.core.ui.seriesTitle
+import io.github.gladtbam.koi.core.ui.spokenAs
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenTime
+import io.github.gladtbam.koi.core.ui.workTitle
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -74,15 +92,29 @@ fun HomeScreen(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
+    onPlay: (PlaybackRequest) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
+    elsewhereViewModel: ElsewhereViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val elsewhere by elsewhereViewModel.items.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var takingOver by remember { mutableStateOf(false) }
     HomeScreenContent(
         uiState = uiState,
         onItemClick = onItemClick,
         onItemMenu = onItemMenu,
         onOpenRow = onOpenRow,
+        elsewhere = elsewhere,
+        onTakeOver = { playing ->
+            // 连按两下也只播一次
+            if (!takingOver) scope.launch {
+                takingOver = true
+                onPlay(elsewhereViewModel.takeOver(playing))
+                takingOver = false
+            }
+        },
         onRetry = viewModel::retry,
         onLogout = viewModel::logout,
         modifier = modifier,
@@ -98,6 +130,8 @@ internal fun HomeScreenContent(
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    elsewhere: List<ElsewhereItem> = emptyList(),
+    onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
     Surface(modifier = modifier.fillMaxSize().onFocusChanged { pageFocus.hasFocus = it.hasFocus }.announced(stringResource(R.string.home_title))) {
@@ -120,6 +154,8 @@ internal fun HomeScreenContent(
                 onItemClick = onItemClick,
                 onItemMenu = onItemMenu,
                 onOpenRow = onOpenRow,
+                elsewhere = elsewhere,
+                onTakeOver = onTakeOver,
                 takesFocus = remember { !pageFocus.leftError },
             )
         }
@@ -143,6 +179,8 @@ private fun HomeRows(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (item: MediaItem, inResumeRow: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
+    elsewhere: List<ElsewhereItem>,
+    onTakeOver: (PlayingElsewhere) -> Unit,
     /** 显示出来时要不要把焦点放到卡片上。 */
     takesFocus: Boolean,
 ) {
@@ -197,7 +235,26 @@ private fun HomeRows(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = HEADER_KEY) {
-                HomeHeader(userName = uiState.userName, serverName = uiState.serverName)
+                HomeHeader(userName = uiState.userName, serverName = uiState.serverName) {
+                    for (one in elsewhere) {
+                        key(one.playing.sessionId) {
+                            ElsewhereCard(
+                                shown = one,
+                                onClick = { onTakeOver(one.playing) },
+                                modifier = Modifier
+                                    .width(if (elsewhere.size > 1) ElsewhereCardNarrow else ElsewhereCardWide)
+                                    .restorableFocus(memory = focusMemory, key = "$HEADER_KEY/${one.playing.sessionId}")
+                                    .onFocusChanged {
+                                        if (it.isFocused) {
+                                            focusedBackdrop = one.item.backdrop
+                                            // 那台设备停了、卡片没了时，焦点放到第一行
+                                            focusedCard = FocusedCard(HEADER_KEY, 0, one.playing.sessionId, 0)
+                                        }
+                                    },
+                            )
+                        }
+                    }
+                }
             }
             // 海报行和横版行的卡片不一样，滚动时各复用各的
             itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> (row as? HomeRow.Items)?.style }) { rowIndex, row ->
@@ -363,22 +420,60 @@ private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
 private const val LAYOUT_WAIT_MS = 500L
 
 @Composable
-private fun HomeHeader(userName: String, serverName: String) {
+private fun HomeHeader(userName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
     // 换账号、退出登录在设置页
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = KoiDimens.SafeAreaHorizontal)
             .padding(top = KoiDimens.SafeAreaVertical),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = stringResource(R.string.home_user_at_server, userName, serverName),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = stringResource(R.string.home_user_at_server, userName, serverName),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        trailing()
     }
 }
+
+/** 正在别的设备上看的一部，按一下在这台电视上接着看。 */
+@Composable
+private fun ElsewhereCard(shown: ElsewhereItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val item = shown.item
+    val title = joinWithDot(listOfNotNull(seriesTitle(item) ?: workTitle(item), episodeCode(item)))
+    val position = shown.playing.positionMillis
+    val here = stringResource(R.string.home_elsewhere_continue)
+    val spoken = spokenList(title, stringResource(R.string.home_elsewhere, shown.playing.deviceName, spokenTime(position)), here)
+    ActionListItem(
+        onClick = onClick,
+        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                // 放不下时截掉的是最后的“在电视上接着看”
+                text = joinWithDot(listOf(shown.playing.deviceName, positionText(position), here)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = { KoiIcon(KoiIcons.PlayArrow, contentDescription = null, filled = true) },
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .spokenAs(spoken),
+    )
+}
+
+private val ElsewhereCardWide = 360.dp
+
+/** 两张并排时。 */
+private val ElsewhereCardNarrow = 290.dp
 
 @Composable
 private fun RowTitle.text(): String = when (this) {

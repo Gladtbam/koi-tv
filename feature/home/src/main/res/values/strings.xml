@@ -2,6 +2,9 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="home_title" translatable="false">Koi</string>
     <string name="home_user_at_server">%1$s · %2$s</string>
+    <!-- Read aloud. %1$s is a device name, %2$s a position like 12 minutes 34 seconds -->
+    <string name="home_elsewhere">On %1$s at %2$s</string>
+    <string name="home_elsewhere_continue">Continue here</string>
     <string name="home_logout">Sign out</string>
     <string name="home_logging_out">Signing out…</string>
 

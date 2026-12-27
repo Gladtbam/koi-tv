@@ -59,7 +59,7 @@ enum class PlaystateAction {
     PREVIOUS_TRACK,
 }
 
-/** 让 Koi 可以被手机遥控，同时接收服务器上内容变了的通知：两件事走同一条连接。 */
+/** 让 Koi 可以被手机遥控，同时接收服务器上内容变了的通知：两件事走同一条连接。也能看别的设备在播什么，让它停下。 */
 interface RemoteControlService {
 
     /**
@@ -67,6 +67,12 @@ interface RemoteControlService {
      * 连接断了会自己重连；令牌失效时不再连。服务器不让这个账号遥控时照样连着，内容变了的通知不需要权限。
      */
     fun messages(session: Session): Flow<ServerMessage>
+
+    /** 这个账号正在别的设备上看的，刚有动静的在前。 */
+    suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>>
+
+    /** 让 [playing] 所在的设备停止播放，看到了哪里由它报给服务器。 */
+    suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit>
 }
 
 /** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。一次发来好几个时带上整个队列。 */

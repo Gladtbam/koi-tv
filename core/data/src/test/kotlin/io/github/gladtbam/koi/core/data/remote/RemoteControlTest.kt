@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,7 +36,7 @@ class RemoteControlTest {
         accessToken = "t",
     )
 
-    private class FakeService : RemoteControlService {
+    private class FakeService : RemoteControlService by unused() {
         val messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 8)
         val connected = mutableListOf<String>()
         var open = 0

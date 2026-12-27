@@ -225,6 +225,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                         onItemClick = { backStack.openMediaItem(it) },
                         onItemMenu = ::openCardMenu,
                         onOpenRow = { backStack.openRow(it) },
+                        onPlay = ::play,
                     )
                 }
             }

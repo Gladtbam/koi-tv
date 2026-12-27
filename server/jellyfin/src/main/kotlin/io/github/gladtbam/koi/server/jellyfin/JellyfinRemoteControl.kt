@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
 import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
@@ -10,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.ActiveSessions
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
+import org.jellyfin.sdk.api.client.HttpMethod
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandMessage
@@ -67,6 +70,17 @@ internal class JellyfinRemoteControl @Inject constructor(
                 is JellyfinSocketEvent.Message -> event.message.toServerMessage()?.let { send(it) }
             }
         }
+    }
+
+    override suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>> = clients.call(session, TAG) { api ->
+        val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
+        val playing = ActiveSessions.playingElsewhere(body, session.userId, api.deviceInfo.id) { it.toUUIDOrNull()?.toString() }
+        ServerResult.Success(playing)
+    }
+
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> = clients.call(session, TAG) { api ->
+        api.sessionApi.sendPlaystateCommand(playing.sessionId, PlaystateCommand.STOP)
+        ServerResult.Success(Unit)
     }
 
     /** 声明能力，连不上时等一会儿再试；令牌失效时不再试。 */

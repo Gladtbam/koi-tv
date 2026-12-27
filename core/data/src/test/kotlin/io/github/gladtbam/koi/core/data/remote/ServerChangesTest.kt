@@ -44,7 +44,7 @@ class ServerChangesTest {
     private val other = koi.copy(userId = "u2", accessToken = "t2")
 
     private val messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 64)
-    private val service = object : RemoteControlService {
+    private val service = object : RemoteControlService by unused() {
         override fun messages(session: Session): Flow<ServerMessage> = messages
     }
 

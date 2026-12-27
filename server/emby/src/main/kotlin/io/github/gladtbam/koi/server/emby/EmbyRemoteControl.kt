@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.emby
 
 import android.util.Log
 import io.github.gladtbam.koi.core.model.PlayMode
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
@@ -10,6 +11,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerMessage
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.server.common.ActiveSessions
 import io.github.gladtbam.koi.server.common.HTTP_UNAUTHORIZED
 import io.github.gladtbam.koi.server.common.TICKS_PER_MILLISECOND
 import javax.inject.Inject
@@ -132,6 +134,16 @@ internal class EmbyRemoteControl @Inject constructor(
             delay(retryDelay)
             retryDelay = (retryDelay * 2).coerceAtMost(RETRY_MAX_MS)
         }
+    }
+
+    override suspend fun playingElsewhere(session: Session): ServerResult<List<PlayingElsewhere>> = callEmby(TAG) {
+        val body = http.get(session.server.baseUrl, ActiveSessions.PATH, session.accessToken)
+        ServerResult.Success(ActiveSessions.playingElsewhere(body, session.userId, http.info.deviceId))
+    }
+
+    override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> = callEmby(TAG) {
+        http.post(session.server.baseUrl, ActiveSessions.stopPath(playing.sessionId), session.accessToken, body = null)
+        ServerResult.Success(Unit)
     }
 
     /** 告诉服务器 Koi 能被遥控；没成时返回原因。 */
