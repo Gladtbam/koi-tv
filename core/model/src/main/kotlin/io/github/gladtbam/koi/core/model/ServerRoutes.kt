@@ -100,6 +100,9 @@ internal val URL.isLocal: Boolean
         }
     }
 
+/** [address] 的主机是局域网里的，见 [isLocal]。写得不对的不算。 */
+fun hasLocalHost(address: String): Boolean = serverUrl(address)?.isLocal == true
+
 /** 只在局域网里有的主机名，如 nas、nas.local。IP 地址不算。 */
 fun isLocalName(host: String): Boolean = ':' !in host && ('.' !in host || LOCAL_SUFFIXES.any { host.endsWith(it, ignoreCase = true) })
 

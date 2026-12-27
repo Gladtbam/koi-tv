@@ -30,6 +30,8 @@ data class ServerInfo(
     val macAddress: String? = null,
     /** 用户允许跟不上播放时用几个连接同时读它的视频。服务器可能不是用户自己的，会当成滥用，所以默认不允许。 */
     val parallelLoading: Boolean = false,
+    /** 几个地址里自动用最快的，局域网的仍然优先；false 时按 [addresses] 的先后。 */
+    val fastestAddress: Boolean = false,
 ) {
     val allAddresses: List<String> get() = addresses.ifEmpty { listOf(baseUrl) }
 }

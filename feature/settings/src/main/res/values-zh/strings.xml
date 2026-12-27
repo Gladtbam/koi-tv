@@ -524,6 +524,13 @@
     <string name="settings_server_addresses_detail">为“%1$s”设置局域网和外网地址，打开 Koi 时自动选用</string>
     <string name="server_addresses_title">服务器地址</string>
     <string name="server_addresses_intro">打开 Koi 时从上到下依次尝试“%1$s”的地址，使用第一个能连接的。局域网地址应放在最上面。</string>
+    <string name="server_addresses_intro_fastest">打开 Koi 时，如果“%1$s”的局域网地址能连接就使用它，否则使用其他地址中最快的。</string>
+    <string name="server_addresses_automatic">自动使用最快的地址</string>
+    <string name="server_addresses_automatic_detail">每天在后台测试一次，每个地址约 2 秒。局域网地址能连接时仍然优先</string>
+    <string name="server_addresses_test">测速</string>
+    <string name="server_addresses_untested">尚未测速</string>
+    <string name="server_addresses_use_first">优先使用</string>
+    <string name="server_addresses_speed">延迟 %1$d 毫秒，约 %2$s</string>
     <string name="server_addresses_current">正在使用</string>
     <string name="server_addresses_add_label">新地址</string>
     <string name="server_addresses_add_placeholder">例如 https://nas.example.com</string>

@@ -2,9 +2,12 @@ package io.github.gladtbam.koi.feature.settings.server
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -30,6 +33,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.AddAddressResult
+import io.github.gladtbam.koi.core.data.AddressSpeed
 import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -37,6 +41,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CertificateDialog
 import io.github.gladtbam.koi.core.ui.ChoicePanel
+import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -44,12 +49,21 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
+import io.github.gladtbam.koi.feature.settings.category.SwitchSettingRow
 
-/** 设置里的“服务器地址”：按下一个地址，从右侧选上移、下移或删除；下面可以添加新地址。 */
+/** 设置里的“服务器地址”：按下一个地址，从右侧选优先使用、上移、下移或删除；下面可以测速、自动选最快的和添加新地址。 */
 @Composable
 fun ServerAddressesScreen(modifier: Modifier = Modifier, viewModel: ServerAddressesViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ServerAddressesContent(state, viewModel::onAction, viewModel::add, viewModel::addUnverified, modifier)
+    ServerAddressesContent(
+        state = state,
+        onAction = viewModel::onAction,
+        onTestSpeeds = viewModel::testSpeeds,
+        onSetAutomatic = viewModel::setAutomatic,
+        onAdd = viewModel::add,
+        onAddUnverified = viewModel::addUnverified,
+        modifier = modifier,
+    )
     (state.result as? AddAddressResult.Failed)?.certificate?.let { certificate ->
         CertificateDialog(certificate, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
     }
@@ -59,6 +73,8 @@ fun ServerAddressesScreen(modifier: Modifier = Modifier, viewModel: ServerAddres
 internal fun ServerAddressesContent(
     state: ServerAddressesUiState,
     onAction: (String, AddressAction) -> Unit,
+    onTestSpeeds: () -> Unit,
+    onSetAutomatic: (Boolean) -> Unit,
     onAdd: (String) -> Unit,
     onAddUnverified: () -> Unit,
     modifier: Modifier = Modifier,
@@ -81,26 +97,51 @@ internal fun ServerAddressesContent(
 
     SettingsListPage(
         title = stringResource(R.string.server_addresses_title),
-        intro = stringResource(R.string.server_addresses_intro, state.serverName),
+        intro = stringResource(
+            if (state.automatic && state.hasSeveral) R.string.server_addresses_intro_fastest else R.string.server_addresses_intro,
+            state.serverName,
+        ),
         focusMemory = focusMemory,
         // 地址多时结果可能在屏幕外，读屏也要念，所以不放在列表里
         modifier = modifier.spokenNow(result),
     ) {
         items(state.addresses, key = { "address/$it" }) { address ->
             ActionListItem(
-                onClick = { if (state.addresses.size > 1) editing = address },
+                onClick = { if (state.hasSeveral) editing = address },
                 modifier = Modifier.restorableFocus(
                     focusMemory,
                     key = "address/$address",
                     isDefault = address == state.addresses.first(),
                 ),
                 headlineContent = { Text(address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // 没测过也占一行：测的时候行变高，上面的会被顶出屏幕
+                supportingContent = if (state.hasSeveral) {
+                    { Text(state.speeds[address]?.text() ?: stringResource(R.string.server_addresses_untested)) }
+                } else {
+                    null
+                },
                 trailingContent = if (address == state.current) {
                     { Text(stringResource(R.string.server_addresses_current)) }
                 } else {
                     null
                 },
             )
+        }
+        if (state.hasSeveral) {
+            item(key = "automatic") {
+                SwitchSettingRow(
+                    title = stringResource(R.string.server_addresses_automatic),
+                    checked = state.automatic,
+                    onChange = onSetAutomatic,
+                    detail = stringResource(R.string.server_addresses_automatic_detail),
+                    modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "automatic"),
+                )
+            }
+            item(key = "test") {
+                Button(onClick = onTestSpeeds, modifier = Modifier.restorableFocus(focusMemory, key = "test")) {
+                    Text(stringResource(if (state.testing) R.string.connection_testing else R.string.server_addresses_test))
+                }
+            }
         }
         item(key = "input") {
             KoiTextField(
@@ -114,33 +155,24 @@ internal fun ServerAddressesContent(
             )
         }
         item(key = "add") {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
-                Button(onClick = { onAdd(input.text.toString()) }, modifier = Modifier.focusRequester(addButton)) {
-                    Text(stringResource(if (state.adding) R.string.server_addresses_adding else R.string.server_addresses_add))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // 连接中也保持可以获得焦点，避免焦点所在的按钮被禁用后焦点丢失
+                    Button(onClick = { onAdd(input.text.toString()) }, modifier = Modifier.focusRequester(addButton)) {
+                        Text(stringResource(if (state.adding) R.string.server_addresses_adding else R.string.server_addresses_add))
+                    }
+                    if (canAddAnyway) {
+                        // 添加后这个按钮会消失，先把焦点交给旁边的“添加”，免得焦点丢掉
+                        Button(
+                            onClick = {
+                                addButton.tryRequestFocus()
+                                onAddUnverified()
+                            },
+                        ) { Text(stringResource(R.string.server_addresses_add_anyway)) }
+                    }
                 }
-                if (canAddAnyway) {
-                    // 添加后这个按钮会消失，先把焦点交给旁边的“添加”，免得焦点丢掉
-                    Button(
-                        onClick = {
-                            addButton.tryRequestFocus()
-                            onAddUnverified()
-                        },
-                    ) { Text(stringResource(R.string.server_addresses_add_anyway)) }
-                }
-            }
-        }
-        if (result != null) {
-            item(key = "result") {
-                Text(
-                    text = result,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (state.result == AddAddressResult.Added) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
+                // 和按钮放在同一项里：单独一项时在屏幕外，列表根本不会排它
+                if (result != null) ResultText(result, added = state.result == AddAddressResult.Added)
             }
         }
     }
@@ -148,7 +180,7 @@ internal fun ServerAddressesContent(
     editing?.let { address ->
         ChoicePanel(
             title = address,
-            options = state.addresses.actionsFor(address),
+            options = state.addresses.actionsFor(address, state.automatic),
             isSelected = { false },
             label = { stringResource(it.label()) },
             onSelect = { action ->
@@ -164,8 +196,29 @@ internal fun ServerAddressesContent(
     }
 }
 
+@Composable
+private fun ResultText(text: String, added: Boolean) {
+    val shown = remember { BringIntoViewRequester() }
+    LaunchedEffect(text) { shown.bringIntoView() }
+    Text(
+        text = text,
+        modifier = Modifier.bringIntoViewRequester(shown),
+        style = MaterialTheme.typography.bodyLarge,
+        color = if (added) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+    )
+}
+
+@Composable
+private fun AddressSpeed.text(): String = when (this) {
+    AddressSpeed.Testing -> stringResource(R.string.connection_testing)
+    AddressSpeed.Unreachable -> stringResource(R.string.server_addresses_error_unreachable)
+    is AddressSpeed.Measured ->
+        stringResource(R.string.server_addresses_speed, latencyMillis.toInt(), MediaNumbers.bitrate(bitsPerSecond))
+}
+
 @StringRes
 private fun AddressAction.label(): Int = when (this) {
+    AddressAction.USE_FIRST -> R.string.server_addresses_use_first
     AddressAction.MOVE_UP -> R.string.home_layout_action_up
     AddressAction.MOVE_DOWN -> R.string.home_layout_action_down
     AddressAction.REMOVE -> R.string.server_addresses_remove
@@ -194,9 +247,12 @@ private fun ServerAddressesPreview() {
                 serverName = "家里的 NAS",
                 addresses = listOf("http://192.168.1.10:8096", "https://nas.example.com"),
                 current = "http://192.168.1.10:8096",
+                speeds = mapOf("http://192.168.1.10:8096" to AddressSpeed.Measured(2, 640_000_000)),
                 result = AddAddressResult.Failed(ServerError.UNREACHABLE, "https://media.example.com"),
             ),
             onAction = { _, _ -> },
+            onTestSpeeds = {},
+            onSetAutomatic = {},
             onAdd = {},
             onAddUnverified = {},
         )

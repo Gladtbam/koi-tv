@@ -7,6 +7,7 @@ import coil3.SingletonImageLoader
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import io.github.gladtbam.koi.core.data.AccountGate
+import io.github.gladtbam.koi.core.data.AddressSpeeds
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.ReadySession
 import io.github.gladtbam.koi.core.data.ResumeOnOpen
@@ -98,6 +99,9 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var settingsSync: Lazy<SettingsSync>
 
+    @Inject
+    lateinit var addressSpeeds: Lazy<AddressSpeeds>
+
     override fun onCreate() {
         super.onCreate()
         // 最先做：用户同意过就开始收集错误报告，否则只在电视上记下崩溃
@@ -116,6 +120,8 @@ class KoiApplication : Application(), SingletonImageLoader.Factory {
         stoppedReports.get().start(applicationScope)
         // 开了设置同步的账号：打开 Koi 时读一次服务器上的，改了设置就写上去
         settingsSync.get().start(applicationScope)
+        // 自动用最快地址的服务器，每天重新测一次
+        addressSpeeds.get().start(applicationScope)
         // Jellyfin 服务器配置的后备字体，换账号时也同步
         fallbackFonts.get().start(applicationScope)
         // 在别的设备上看了什么、媒体库里多了什么时，页面自己刷新；在下面连服务器之前就开始听

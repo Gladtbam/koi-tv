@@ -62,7 +62,7 @@ sealed interface AddAddressResult {
 /**
  * 同一台服务器的几个地址，比如家里用局域网的、在外面用外网的。
  *
- * 打开 Koi（启动或者从后台切回来）时按顺序试，用第一个连得上的，换地址不用重新登录：令牌是服务器给的，
+ * 打开 Koi（启动或者从后台切回来）时按顺序试（自动用最快的地址时按 [addressesToTry]），用第一个连得上的，换地址不用重新登录：令牌是服务器给的，
  * 和地址无关。进首页之前先核对服务器 ID，免得在别的网络里把令牌发给碰巧用同一个局域网地址的设备；
  * 自己连服务器的后台功能要等核对完才开始，见 [ReadySession]。离开一会儿再切回来时，已经打开的页面不等核对。
  */
@@ -102,7 +102,7 @@ interface ServerAddresses {
     val unusable: StateFlow<Set<String>>
 }
 
-/** 会话里保存的服务器地址、MAC 地址，以及允不允许多连接加载。同一台服务器上的几个账号一起改。 */
+/** 会话里保存的服务器地址、MAC 地址，允不允许多连接加载、自动用最快的地址，以及各地址的网速。同一台服务器上的几个账号一起改。 */
 internal interface ServerAddressStore {
     suspend fun updateAddresses(serverId: String, transform: (List<String>) -> List<String>)
 
@@ -112,6 +112,13 @@ internal interface ServerAddressStore {
     suspend fun setMacAddress(serverId: String, macAddress: String?)
 
     suspend fun setParallelLoading(serverId: String, enabled: Boolean)
+
+    suspend fun setFastestAddress(serverId: String, enabled: Boolean)
+
+    /** 上次测的几个地址的网速，没测过时为 null。 */
+    suspend fun addressSpeeds(serverId: String): MeasuredAddresses?
+
+    suspend fun saveAddressSpeeds(serverId: String, speeds: MeasuredAddresses)
 }
 
 @Singleton
@@ -290,8 +297,9 @@ internal class DefaultServerAddresses(
             // 启动时后台和首页会一前一后来选，前一次刚等到超时，后一次不用再等一遍
             failedAt[server.id]?.let { if (elapsedMillis() - it < FAILED_RECENTLY_MILLIS) return false }
         }
-        val results = checkAll(server)
-        val (stored, address) = server.addresses.firstNotNullOfOrNull { stored ->
+        val order = server.addressesToTry(store.addressSpeeds(server.id)?.bitsPerSecond)
+        val results = checkAll(server, order)
+        val (stored, address) = order.firstNotNullOfOrNull { stored ->
             (results[stored] as? AddressCheck.Found)?.let { stored to it.address }
         } ?: run {
             log("服务器的 ${server.addresses.size} 个地址都用不了")
@@ -315,24 +323,24 @@ internal class DefaultServerAddresses(
     }
 
     /**
-     * 几个地址同时检查，有结果就返回，还没结果的不在里面。排在前面的优先，但最多等它 [PREFER_EARLIER]：
+     * [addresses] 同时检查，有结果就返回，还没结果的不在里面。排在前面的优先，但最多等它 [PREFER_EARLIER]：
      * 连不上的局域网地址要等到超时才知道。
      */
-    private suspend fun checkAll(server: ServerInfo): Map<String, AddressCheck> = coroutineScope {
+    private suspend fun checkAll(server: ServerInfo, addresses: List<String>): Map<String, AddressCheck> = coroutineScope {
         val results = MutableStateFlow(emptyMap<String, AddressCheck>())
-        val probes = server.addresses.map { address ->
+        val probes = addresses.map { address ->
             launch {
                 val result = withTimeoutOrNull(PROBE_TIMEOUT) { authenticator.checkAddress(server, address) } ?: AddressCheck.NoAnswer
                 results.update { it + (address to result) }
             }
         }
         withTimeoutOrNull(PREFER_EARLIER) {
-            server.addresses.zip(probes).forEach { (address, probe) ->
+            addresses.zip(probes).forEach { (address, probe) ->
                 probe.join()
                 if (results.value[address] is AddressCheck.Found) return@withTimeoutOrNull
             }
         }
-        val decided = results.first { found -> found.size == server.addresses.size || found.values.any { it is AddressCheck.Found } }
+        val decided = results.first { found -> found.size == addresses.size || found.values.any { it is AddressCheck.Found } }
         coroutineContext.cancelChildren()
         decided
     }

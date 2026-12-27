@@ -118,6 +118,7 @@ internal class DataStoreSessionRepository(
                 activeKey = activeKey,
                 pins = stored.pins - key,
                 requestHeaders = if (keepHeaders) stored.headersWithAddresses(key) else stored.requestHeaders.forServers(remaining),
+                addressSpeeds = stored.addressSpeeds.forServers(remaining),
             )
         }
     }
@@ -178,6 +179,18 @@ internal class DataStoreSessionRepository(
         dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(parallelLoading = enabled) } }
     }
 
+    override suspend fun setFastestAddress(serverId: String, enabled: Boolean) {
+        dataStore.updateData { stored -> stored.withServer(serverId) { it.copy(fastestAddress = enabled) } }
+    }
+
+    override suspend fun addressSpeeds(serverId: String): MeasuredAddresses? = dataStore.data.first().addressSpeeds[serverId]
+
+    override suspend fun saveAddressSpeeds(serverId: String, speeds: MeasuredAddresses) {
+        dataStore.updateData { stored ->
+            if (stored.sessions.none { it.server.id == serverId }) stored else stored.copy(addressSpeeds = stored.addressSpeeds + (serverId to speeds))
+        }
+    }
+
     override fun headerNames(serverId: String): Flow<List<String>> = contents
         .map { stored -> stored.requestHeaders[serverId]?.headers.orEmpty().map { it.name } }
         .distinctUntilChanged()
@@ -208,7 +221,7 @@ internal class DataStoreSessionRepository(
 
 /**
  * 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。
- * 填过的 MAC 地址、打开过的多连接加载也沿用。
+ * 填过的 MAC 地址、打开过的多连接加载和自动用最快的地址也沿用。
  */
 private fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
     val known = sessions.map { it.server }.filter { it.id == id }
@@ -217,6 +230,7 @@ private fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
         addresses = if (addresses.isEmpty() && knownAddresses != null) (knownAddresses + baseUrl).distinct() else addresses,
         macAddress = macAddress ?: known.firstNotNullOfOrNull { it.macAddress },
         parallelLoading = parallelLoading || known.any { it.parallelLoading },
+        fastestAddress = fastestAddress || known.any { it.fastestAddress },
     )
 }
 
@@ -231,6 +245,8 @@ internal data class StoredSessions(
      * 服务器 ID 对应用户给它填的请求头和代理。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
      */
     val requestHeaders: Map<String, StoredHeaders> = emptyMap(),
+    /** 服务器 ID 对应它的几个地址测出来的网速。 */
+    val addressSpeeds: Map<String, MeasuredAddresses> = emptyMap(),
 )
 
 /** [addresses] 只在这台服务器上已经没有账号时才有：令牌失效后还没重新登录，要靠它认出是哪台服务器。 */
@@ -248,7 +264,7 @@ private fun StoredSessions.withSettings(serverId: String, transform: (StoredHead
     return copy(requestHeaders = if (changed.headers.isEmpty() && changed.proxy == null) others else others + (serverId to changed))
 }
 
-private fun Map<String, StoredHeaders>.forServers(sessions: List<Session>): Map<String, StoredHeaders> =
+private fun <T> Map<String, T>.forServers(sessions: List<Session>): Map<String, T> =
     filterKeys { serverId -> sessions.any { it.server.id == serverId } }
 
 /** 会话 [key] 就要删掉时，把它的服务器的地址和请求头记在一起。 */

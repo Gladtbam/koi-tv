@@ -24,6 +24,7 @@ import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.GitHubUpdates
 import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.PlaybackService
+import io.github.gladtbam.koi.core.model.ServerAuthenticator
 import io.github.gladtbam.koi.core.model.ServerCertificates
 import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
@@ -68,6 +69,31 @@ internal object DataModule {
 
     @Provides
     internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses
+
+    @Provides
+    @Singleton
+    internal fun addressSpeeds(
+        sessions: SessionRepository,
+        store: ServerAddressStore,
+        addresses: ServerAddresses,
+        authenticator: ServerAuthenticator,
+        readySession: ReadySession,
+        remoteControl: RemoteControl,
+        estimator: BandwidthEstimator,
+    ): AddressSpeeds = DefaultAddressSpeeds(
+        sessions,
+        store,
+        addresses,
+        authenticator,
+        readySession.whileVisible,
+        isPlaying = remoteControl.hasPlayer,
+        now = System::currentTimeMillis,
+        measure = { session ->
+            estimator.latencyMillis(session)?.let { latency ->
+                estimator.remeasure(session)?.let { AddressSpeed.Measured(latency, it.total) }
+            }
+        },
+    )
 
     @Provides
     internal fun localNetworkAccess(access: DefaultLocalNetworkAccess): LocalNetworkAccess = access

@@ -17,8 +17,12 @@ class AddressListTest {
 
     @Test
     fun `只列出现在能做的操作`() {
-        assertEquals(listOf(AddressAction.MOVE_DOWN, AddressAction.REMOVE), addresses.actionsFor("a"))
-        assertEquals(listOf(AddressAction.MOVE_UP, AddressAction.REMOVE), addresses.actionsFor("c"))
-        assertEquals(emptyList<AddressAction>(), listOf("a").actionsFor("a"))
+        assertEquals(listOf(AddressAction.MOVE_DOWN, AddressAction.REMOVE), addresses.actionsFor("a", automatic = false))
+        assertEquals(listOf(AddressAction.USE_FIRST, AddressAction.MOVE_UP, AddressAction.REMOVE), addresses.actionsFor("c", automatic = false))
+        // 第二个上移就是优先使用，不列两遍
+        assertEquals(listOf(AddressAction.USE_FIRST, AddressAction.MOVE_DOWN, AddressAction.REMOVE), addresses.actionsFor("b", automatic = false))
+        // 自动用最快的时，顺序不起作用
+        assertEquals(listOf(AddressAction.REMOVE), addresses.actionsFor("b", automatic = true))
+        assertEquals(emptyList<AddressAction>(), listOf("a").actionsFor("a", automatic = false))
     }
 }

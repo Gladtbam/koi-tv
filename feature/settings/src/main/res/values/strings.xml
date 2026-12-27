@@ -534,6 +534,13 @@
     <string name="settings_server_addresses_detail">LAN and internet addresses for \"%1$s\", chosen automatically when Koi opens</string>
     <string name="server_addresses_title">Server addresses</string>
     <string name="server_addresses_intro">When Koi opens, it tries the addresses of \"%1$s\" from top to bottom and uses the first one that connects. Put the LAN address at the top.</string>
+    <string name="server_addresses_intro_fastest">When Koi opens, it uses the LAN address of \"%1$s\" if it connects, otherwise the fastest of the other addresses.</string>
+    <string name="server_addresses_automatic">Use the fastest address</string>
+    <string name="server_addresses_automatic_detail">Koi tests the addresses in the background once a day, for about 2 seconds each. LAN addresses still come first when they connect</string>
+    <string name="server_addresses_test">Test speed</string>
+    <string name="server_addresses_untested">Not tested yet</string>
+    <string name="server_addresses_use_first">Use first</string>
+    <string name="server_addresses_speed">%1$d ms, about %2$s</string>
     <string name="server_addresses_current">In use</string>
     <string name="server_addresses_add_label">New address</string>
     <string name="server_addresses_add_placeholder">For example https://nas.example.com</string>
