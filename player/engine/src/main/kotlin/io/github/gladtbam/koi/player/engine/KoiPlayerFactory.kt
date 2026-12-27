@@ -216,7 +216,7 @@ class KoiPlayerFactory(
      * [preloaded] 是用 [preload] 提前读好的，和要播的不是同一个视频时不起作用。
      * [networkOnly] 为 true 时只能读 http 和 https 地址，播别的设备给的地址时用：HLS 列表里可以写任意地址，
      * 不能让它读到电视上的文件。
-     * [parallelLoading] 为 true 时，跟不上播放就用几个连接同时读视频，见 [ParallelDataSource]。
+     * [loading] 是怎么从服务器读视频。
      */
     fun create(
         tuning: PlaybackTuning,
@@ -231,7 +231,7 @@ class KoiPlayerFactory(
         softwareVideo: Boolean = false,
         preloaded: PreloadedVideo? = null,
         networkOnly: Boolean = false,
-        parallelLoading: Boolean = false,
+        loading: VideoLoading = VideoLoading(),
     ): KoiPlayback {
         SubtitleFonts.ensureConfigured(
             context,
@@ -287,8 +287,10 @@ class KoiPlayerFactory(
         val videoSource = httpDataSource(serverUrl, httpHeaders, customHeaders, READ_TIMEOUT_MS, networkRecovery, networkOnly)
         val memoryClass = context.getSystemService(ActivityManager::class.java).memoryClass
         val bufferBytes = deviceTier.totalBufferMegabytes(tuning.bufferSize, memoryClass) * MIB
-        val parallel = if (parallelLoading) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
-        val dataSource = (parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource).withLocalFiles()
+        val parallel = if (loading.parallel) ParallelLoading(ParallelLimits.of(deviceTier, memoryClass)) else null
+        val storage = if (loading.toStorage) StorageBuffering(StorageBuffering.directory(context)) else null
+        val serverSource = parallel?.let { ParallelDataSource.Factory(videoSource, it) } ?: videoSource
+        val dataSource = (storage?.let { DiskBufferDataSource.Factory(serverSource, it) } ?: serverSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
         val subtitleDataSource = httpDataSource(serverUrl, httpHeaders, customHeaders, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly).withLocalFiles()
         val playbackFonts = PlaybackFonts(assHandler::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
@@ -386,6 +388,7 @@ class KoiPlayerFactory(
             displayHdr = displayHdr,
             bufferingMeter = BufferingMeter(player, downloadSpeed),
             parallelLoading = parallel,
+            storage = storage,
             reconnecting = networkRecovery.reconnecting,
         )
     }

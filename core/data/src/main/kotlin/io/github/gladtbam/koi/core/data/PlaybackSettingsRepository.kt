@@ -37,6 +37,8 @@ data class PlaybackSettings(
     val lowerQualityOnSlowNetwork: Boolean = true,
     /** 播放时提前下载多少。 */
     val bufferSize: BufferSize = BufferSize.AUTO,
+    /** 直接播放时，把视频提前下载到存储空间里，退出播放后清除。 */
+    val bufferToStorage: Boolean = false,
     /** 同时显示两条字幕时，第二条放在哪。 */
     val secondarySubtitlePosition: SecondarySubtitlePosition = SecondarySubtitlePosition.AVOID,
     /** SRT 等文字字幕的样式。 */

@@ -26,6 +26,8 @@ data class DiagnosticsSnapshot(
     val displayHdr: List<String>,
     /** 正在用几个连接读视频。 */
     val connections: Int = 1,
+    /** 存储空间里还有多长没播，不算内存里的；没有打开时是 0。 */
+    val storedMs: Long = 0,
 )
 
 enum class DecoderKind { HARDWARE, SOFTWARE, FFMPEG }
@@ -121,6 +123,7 @@ class PlaybackDiagnostics internal constructor(
     private val displayHdr: DisplayHdr,
     /** 正在用几个连接读视频。 */
     private val connections: () -> Int,
+    private val storedMillis: () -> Long,
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
     private val currentTracks: () -> Tracks,
 ) {
@@ -185,6 +188,7 @@ class PlaybackDiagnostics internal constructor(
         deviceTier = deviceTier,
         displayHdr = displayHdr.types().map(DisplayHdr::label),
         connections = connections(),
+        storedMs = storedMillis(),
     )
 
     private fun video(format: Format): VideoDiagnostics {

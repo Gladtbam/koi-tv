@@ -49,6 +49,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.MediaNumbers
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.AudioDecoding
@@ -250,6 +251,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             s(R.string.player_info_buffer),
             listOfNotNull(
                 s(R.string.player_info_seconds, (snapshot.bufferedMs / 1000).toInt()),
+                snapshot.storedMs.takeIf { it >= 1000 }?.let { s(R.string.player_info_stored, positionText(it)) },
                 state.bandwidth?.let { s(R.string.player_info_bandwidth_value, MediaNumbers.bitrate(it)) },
                 snapshot.connections.takeIf { it > 1 }?.let { resources.getQuantityString(R.plurals.player_info_connections, it, it) },
             ).dotted(),

@@ -109,6 +109,7 @@ class SettingsTransferTest {
                 slowSoftwareDecoding = setOf("vc1-1080"),
                 subtitleResolution = SubtitleResolution.P2160,
                 bufferSize = BufferSize.MAX,
+                bufferToStorage = true,
                 pcmChannels = PcmChannels.STEREO,
                 castReceiver = true,
                 resumeOnOpen = true,

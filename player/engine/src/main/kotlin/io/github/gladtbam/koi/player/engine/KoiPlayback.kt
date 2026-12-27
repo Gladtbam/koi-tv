@@ -51,11 +51,20 @@ class KoiPlayback internal constructor(
     val reconnecting: StateFlow<Boolean>,
     /** 用户为这台服务器打开了多连接加载时才有。 */
     private val parallelLoading: ParallelLoading? = null,
+    /** 提前下载到存储空间里时才有。 */
+    private val storage: StorageBuffering? = null,
 ) {
     private val overlayStats = OverlayFrameStats()
 
     /** 看到了哪里。逐帧往前走时画面比播放器的位置靠前，这时按画面上的那一帧。在主线程上读。 */
     val positionMillis: Long get() = frames.aheadMillis ?: player.currentPosition
+
+    /** 内存里缓冲好的后面，存储空间里还有多长。按整个文件的平均码率估算。在主线程上读。 */
+    val storedMillis: Long
+        get() {
+            val duration = player.duration.takeIf { it > 0 } ?: return 0
+            return storage?.millisAhead(duration) ?: 0
+        }
 
     /** FFmpeg 软解跟不上时调用，参数见 [SoftwareDecodeKey]，每个播放器最多一次。在主线程上调用。 */
     var onSoftwareDecodeTooSlow: ((key: String) -> Unit)? = null
@@ -75,6 +84,7 @@ class KoiPlayback internal constructor(
     val diagnostics = PlaybackDiagnostics(
         player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr,
         connections = { parallelLoading?.connections ?: 1 },
+        storedMillis = { storedMillis },
     ) {
         primaryTracks(player.currentTracks)
     }
@@ -274,6 +284,7 @@ class KoiPlayback internal constructor(
         player.playWhenReady = false
         // 先停播放器，字幕渲染不再收到新的时间，再释放 libass
         player.release()
+        storage?.close()
         secondary.release()
         assHandler.release()
     }

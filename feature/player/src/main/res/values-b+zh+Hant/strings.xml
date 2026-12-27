@@ -63,6 +63,7 @@
     <string name="player_bandwidth_lowered">網速約 %1$s，不足以直接播放原檔案，已改用 %2$s</string>
     <string name="player_quality_auto_chosen">網速約 %1$s，已自動選擇</string>
     <string name="player_quality_original_note">直接播放原檔案，不再根據網速自動降低畫質</string>
+    <string name="player_info_stored">儲存空間裡還有 %1$s</string>
     <string name="player_info_bandwidth_value">網速約 %1$s</string>
     <plurals name="player_info_connections">
         <item quantity="other">%d 個連線</item>

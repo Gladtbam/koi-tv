@@ -1,0 +1,161 @@
+package io.github.gladtbam.koi.player.engine
+
+import android.content.Context
+import android.net.Uri
+import android.os.StatFs
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.DataReader
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+
+/** 设置里“缓冲到存储空间”在这台设备上最多占多少字节；可用空间太少、用不了时是 0。要读存储空间的信息，不在主线程上调用。 */
+fun storageBufferBytes(context: Context): Long = BufferStorage.capacity(availableBytes(StorageBuffering.directory(context)))
+
+private fun availableBytes(directory: File): Long = StatFs(directory.path).availableBytes
+
+/** 一次播放的 [DiskBuffer]。只存第一个打开的地址，也就是视频文件；知道地址之后才占用存储空间。 */
+@OptIn(UnstableApi::class)
+internal class StorageBuffering(private val directory: File) : Closeable {
+    private var uri: Uri? = null
+    private var buffer: DiskBuffer? = null
+    private var closed = false
+
+    /** 存着 [spec] 这个地址的缓冲；用不了时返回 null。 */
+    @Synchronized
+    fun bufferFor(spec: DataSpec, network: DataSource.Factory): DiskBuffer? {
+        if (closed) return null
+        if (uri == null) {
+            uri = spec.uri
+            val slots = (BufferStorage.capacity(availableBytes(directory)) / BufferStorage.SLOT_BYTES).toInt()
+            if (slots > 0) {
+                buffer = try {
+                    DiskBuffer(BufferStorage(directory, slots) { availableBytes(directory) }, { position -> SourceDownload(network, spec, position) }, THREADS)
+                } catch (_: IOException) {
+                    null
+                }
+            }
+        }
+        return buffer.takeIf { spec.uri == uri }
+    }
+
+    /** 播放器读到的地方往后，存储空间里还连着多长。片子一共 [durationMillis]，按平均码率估算。 */
+    @Synchronized
+    fun millisAhead(durationMillis: Long): Long = buffer?.let { (it.shareAhead * durationMillis).toLong() } ?: 0
+
+    @Synchronized
+    override fun close() {
+        closed = true
+        buffer?.close()
+        buffer = null
+    }
+
+    private class SourceDownload(
+        network: DataSource.Factory,
+        private val spec: DataSpec,
+        private val position: Long,
+        private val source: DataSource = network.createDataSource(),
+    ) : VideoDownload, DataReader by source {
+        override fun open(): Long? {
+            val length = source.open(spec.buildUpon().setPosition(position).setLength(C.LENGTH_UNSET.toLong()).build())
+            val headers = source.responseHeaders
+            val seekable = headers.any { (name, values) ->
+                name.equals("Content-Range", ignoreCase = true) ||
+                    name.equals("Accept-Ranges", ignoreCase = true) && values.any { it.equals("bytes", ignoreCase = true) }
+            }
+            return if (seekable && length != C.LENGTH_UNSET.toLong()) position + length else null
+        }
+
+        override fun close() = source.close()
+    }
+
+    companion object {
+        /** 下载用的线程，闲一会儿就没了。 */
+        private val THREADS: Executor = Executors.newCachedThreadPool { task ->
+            Thread(task, "Koi:storage-buffer").apply { isDaemon = true }
+        }
+
+        fun directory(context: Context): File = File(context.cacheDir, "video").apply { mkdirs() }
+    }
+}
+
+/** 从 [StorageBuffering] 里读视频；存不了时照常直接从 [network] 读。 */
+@OptIn(UnstableApi::class)
+internal class DiskBufferDataSource(
+    private val network: DataSource.Factory,
+    private val buffering: StorageBuffering,
+) : DataSource {
+    private val listeners = mutableListOf<TransferListener>()
+    private var spec: DataSpec? = null
+    private var buffer: DiskBuffer? = null
+
+    /** 直接从服务器读时用它。 */
+    private var direct: DataSource? = null
+
+    /** 已经读了多少，还剩多少。 */
+    private var done = 0L
+    private var remaining = 0L
+
+    override fun open(dataSpec: DataSpec): Long {
+        spec = dataSpec
+        done = 0
+        val stored = buffering.bufferFor(dataSpec, network)
+        val total = stored?.open(dataSpec.position) ?: return openDirect(dataSpec)
+        buffer = stored
+        val rest = (total - dataSpec.position).coerceAtLeast(0)
+        remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) rest else minOf(dataSpec.length, rest)
+        return remaining
+    }
+
+    private fun openDirect(dataSpec: DataSpec): Long {
+        buffer = null
+        val source = network.createDataSource()
+        listeners.forEach(source::addTransferListener)
+        direct = source
+        return source.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val stored = this.buffer ?: return checkNotNull(direct).read(buffer, offset, length)
+        if (length == 0) return 0
+        if (remaining == 0L) return C.RESULT_END_OF_INPUT
+        val read = stored.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
+        if (read == null) {
+            // 存储空间出了问题，从读到的地方改为直接读
+            openDirect(checkNotNull(spec).subrange(done))
+            return checkNotNull(direct).read(buffer, offset, length)
+        }
+        if (read > 0) {
+            done += read
+            remaining -= read
+        }
+        return read
+    }
+
+    override fun getUri(): Uri? = direct?.uri ?: spec?.uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = direct?.responseHeaders ?: emptyMap()
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        listeners += transferListener
+    }
+
+    override fun close() {
+        spec = null
+        buffer = null
+        val source = direct
+        direct = null
+        source?.close()
+    }
+
+    class Factory(private val network: DataSource.Factory, private val buffering: StorageBuffering) : DataSource.Factory {
+        override fun createDataSource(): DataSource = DiskBufferDataSource(network, buffering)
+    }
+}

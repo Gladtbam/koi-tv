@@ -203,6 +203,9 @@
     <string name="settings_buffer_size">缓冲大小</string>
     <string name="settings_buffer_size_detail">播放时提前下载到内存里的视频。网速不稳时，缓冲大一些更不容易卡顿</string>
     <string name="settings_buffer_value">%1$s，%2$d MB</string>
+    <string name="settings_buffer_to_storage">缓冲到存储空间</string>
+    <string name="settings_buffer_to_storage_detail">直接播放时提前下载几分钟的视频，暂停时也继续，适合网速不稳时用。最多占 %1$s，退出播放后清除</string>
+    <string name="settings_buffer_to_storage_no_space">可用的存储空间太少，现在用不了</string>
     <string name="settings_buffer_auto">自动</string>
     <string name="settings_buffer_large">较大</string>
     <string name="settings_buffer_max">最大</string>

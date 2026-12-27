@@ -48,6 +48,7 @@ internal enum class SettingScope(val section: String?) {
             "hdrVideo" to DEVICE,
             // 性能
             "bufferSize" to DEVICE,
+            "bufferToStorage" to DEVICE,
             "subtitleResolution" to DEVICE,
             "slowSoftwareDecoding" to DEVICE,
             // 音响和房间

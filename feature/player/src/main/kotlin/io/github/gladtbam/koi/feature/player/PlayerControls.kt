@@ -152,8 +152,9 @@ internal fun PlayerControls(
     onSelectEpisode: (MediaItem) -> Unit,
     loadThumbnail: suspend (Int) -> ImageBitmap?,
     onBottomBarTop: (Float) -> Unit,
+    storedMillis: () -> Long,
 ) {
-    val progress = rememberOsdProgress(player, scrubber.target)
+    val progress = rememberOsdProgress(player, scrubber.target, storedMillis)
     val item = state.item
     val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
     // 从进度条按下键先到播放暂停

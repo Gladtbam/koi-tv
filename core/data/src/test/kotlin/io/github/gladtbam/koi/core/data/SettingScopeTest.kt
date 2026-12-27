@@ -37,6 +37,7 @@ class SettingScopeTest {
         defaultQuality = StreamQuality.entries.last(),
         lowerQualityOnSlowNetwork = false,
         bufferSize = BufferSize.MAX,
+        bufferToStorage = true,
         secondarySubtitlePosition = SecondarySubtitlePosition.entries.last { it != SecondarySubtitlePosition.AVOID },
         textSubtitleStyle = TextSubtitleStyle(size = TextSubtitleSize.LARGE),
         subtitleLook = SubtitleLook(assSizePercent = 120),

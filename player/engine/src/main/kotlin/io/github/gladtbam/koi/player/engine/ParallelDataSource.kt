@@ -13,6 +13,14 @@ import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
+/** 怎么从服务器读视频。服务器转码出来的是一段一段现做的，两样都只能用在直接播放的整个文件上。 */
+data class VideoLoading(
+    /** 跟不上播放时用几个连接同时读，见 [ParallelDataSource]。 */
+    val parallel: Boolean = false,
+    /** 提前下载到存储空间里，见 [DiskBuffer]。 */
+    val toStorage: Boolean = false,
+)
+
 /**
  * 从服务器读视频，跟不上播放时用几个连接同时读，见 [ParallelReader] 和 [ConnectionPlanner]。用户为这台服务器打开了才用它。
  *

@@ -209,6 +209,9 @@
     <string name="settings_buffer_size">Buffer size</string>
     <string name="settings_buffer_size_detail">How much video is downloaded ahead into memory during playback. A larger buffer helps when the network speed varies</string>
     <string name="settings_buffer_value">%1$s, %2$d MB</string>
+    <string name="settings_buffer_to_storage">Buffer to storage</string>
+    <string name="settings_buffer_to_storage_detail">Downloads several minutes ahead during direct play, also while paused, for networks whose speed varies. Uses up to %1$s, cleared when playback ends</string>
+    <string name="settings_buffer_to_storage_no_space">Not enough free storage to use this now</string>
     <string name="settings_buffer_auto">Automatic</string>
     <string name="settings_buffer_large">Larger</string>
     <string name="settings_buffer_max">Maximum</string>

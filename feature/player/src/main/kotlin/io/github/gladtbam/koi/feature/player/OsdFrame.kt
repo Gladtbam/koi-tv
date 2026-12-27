@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -38,6 +40,7 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.positionText
+import kotlinx.coroutines.delay
 
 // 控制栏里普通播放页（PlayerControls）和投屏（CastControls）一样的几块
 
@@ -48,11 +51,18 @@ internal class OsdProgress(val positionMillis: Long, val bufferedMillis: Long, v
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun rememberOsdProgress(player: Player, scrubTarget: Long?): OsdProgress {
+internal fun rememberOsdProgress(player: Player, scrubTarget: Long?, storedMillis: () -> Long = { 0 }): OsdProgress {
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = PROGRESS_TICK_MS)
+    // 暂停时上面的进度不更新，存储空间里的还在变多
+    val stored by produceState(0L, player) {
+        while (true) {
+            value = storedMillis()
+            delay(PROGRESS_TICK_MS)
+        }
+    }
     return OsdProgress(
         positionMillis = scrubTarget ?: progress.currentPositionMs,
-        bufferedMillis = progress.bufferedPositionMs,
+        bufferedMillis = progress.bufferedPositionMs + stored,
         durationMillis = progress.durationMs.takeIf { it > 0 },
         scrubTarget = scrubTarget,
     )

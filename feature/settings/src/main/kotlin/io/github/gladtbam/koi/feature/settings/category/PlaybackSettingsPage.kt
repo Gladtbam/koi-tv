@@ -1,9 +1,11 @@
 package io.github.gladtbam.koi.feature.settings.category
 
+import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -163,6 +165,22 @@ internal fun PlaybackSettingsPage(
                     modifier = Modifier.settingRow(focusMemory, "bufferSize"),
                 )
             }
+        }
+        item {
+            val bytes by device.storageBufferBytes.collectAsStateWithLifecycle()
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_buffer_to_storage),
+                detail = when (val size = bytes) {
+                    0L -> stringResource(R.string.settings_buffer_to_storage_no_space)
+                    else -> stringResource(
+                        R.string.settings_buffer_to_storage_detail,
+                        size?.let { Formatter.formatShortFileSize(LocalContext.current, it) } ?: "…",
+                    )
+                },
+                checked = uiState.playback.bufferToStorage,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(bufferToStorage = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "bufferToStorage"),
+            )
         }
         item {
             // 账号不能转码视频时交给服务器这一项不起作用，当作自动

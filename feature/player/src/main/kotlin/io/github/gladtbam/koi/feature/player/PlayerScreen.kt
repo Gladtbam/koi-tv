@@ -272,6 +272,7 @@ private fun PlaybackContent(
                 state = state,
                 player = player,
                 scrubber = scrubber,
+                storedMillis = { playback.storedMillis },
                 seekBarFocus = seekBarFocus,
                 onScrub = keys::scrub,
                 onSeekBarCenter = { if (scrubber.target != null) scrubber.commit() else actions.togglePlay() },

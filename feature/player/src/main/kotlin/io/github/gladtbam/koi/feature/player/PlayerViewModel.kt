@@ -1546,7 +1546,7 @@ class PlayerViewModel @AssistedInject constructor(
             convertHdr = convertHdr,
             softwareVideo = softwareVideo,
             preloaded = preloadedVideo,
-            parallelLoading = playing.parallelLoading && source.method == PlayMethod.DIRECT_PLAY,
+            loading = playing.loading(source.method, toStorage = tuning.bufferToStorage),
         )
         preloadedVideo = null
         live.applyTo(playback, playing)

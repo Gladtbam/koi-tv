@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.player.engine.PlaybackTuning
 internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     subtitleResolution = subtitleResolution,
     bufferSize = bufferSize,
+    bufferToStorage = bufferToStorage,
     pcmChannels = pcmChannels,
     passthrough = audioPassthrough,
     dolbyDigital = dolbyDigitalOutput,

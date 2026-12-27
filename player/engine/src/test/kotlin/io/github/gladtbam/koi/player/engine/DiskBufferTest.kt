@@ -1,0 +1,259 @@
+package io.github.gladtbam.koi.player.engine
+
+import androidx.media3.common.C
+import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class DiskBufferTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val threads = Executors.newCachedThreadPool()
+    private val file = Random(1).nextBytes(100_000)
+
+    /** 每次连接从哪里开始。 */
+    private val connections = CopyOnWriteArrayList<Long>()
+
+    @Volatile
+    private var served = 0L
+
+    /** 下载到这个位置时出错。 */
+    @Volatile
+    private var breaksAt = Long.MAX_VALUE
+
+    @Volatile
+    private var seekable = true
+
+    private inner class Download(private var position: Long) : VideoDownload {
+        override fun open(): Long? {
+            connections += position
+            return file.size.toLong().takeIf { seekable }
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (position >= breaksAt) throw IOException("断开了")
+            val count = minOf(length, 700, file.size - position.toInt())
+            if (count == 0) return C.RESULT_END_OF_INPUT
+            file.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+            position += count
+            served += count
+            return count
+        }
+
+        override fun close() = Unit
+    }
+
+    @Volatile
+    private var available = Long.MAX_VALUE
+    private lateinit var storage: BufferStorage
+
+    private fun buffer(slots: Int = 200, retryDelay: Long = 1): DiskBuffer {
+        storage = BufferStorage(folder.root, slots, slotBytes = 1000) { available }
+        return DiskBuffer(storage, ::Download, threads, retryDelay = { retryDelay }).also { opened += it }
+    }
+
+    private val opened = mutableListOf<DiskBuffer>()
+
+    @After
+    fun close() {
+        opened.forEach(DiskBuffer::close)
+        threads.shutdown()
+        assertTrue("下载的线程没有停", threads.awaitTermination(5, TimeUnit.SECONDS))
+    }
+
+    /** 从 [from] 读 [count] 字节，和原文件比对。 */
+    private fun DiskBuffer.check(from: Int, count: Int = file.size - from) {
+        assertEquals(file.size.toLong(), open(from.toLong()))
+        checkNext(from, count)
+    }
+
+    private fun DiskBuffer.checkNext(from: Int, count: Int) {
+        val bytes = ByteArray(count)
+        var done = 0
+        while (done < count) done += checkNotNull(read(bytes, done, count - done))
+        assertArrayEquals(file.copyOfRange(from, from + count), bytes)
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!condition()) {
+            assertTrue(what, System.nanoTime() < deadline)
+            Thread.sleep(1)
+        }
+    }
+
+    private fun DiskBuffer.bytesAhead() = Math.round(shareAhead * file.size).toInt()
+
+    @Test
+    fun `从头读到尾只连一次，内容一样`() {
+        val buffer = buffer()
+        buffer.check(0)
+        assertEquals(C.RESULT_END_OF_INPUT, buffer.read(ByteArray(10), 0, 10))
+        assertEquals(listOf(0L), connections)
+        assertEquals(0, folder.root.listFiles().orEmpty().size)
+    }
+
+    @Test
+    fun `播放器不读时也一直往后下载，读的时候不用再连`() {
+        val buffer = buffer()
+        buffer.check(0, 10)
+        waitUntil("没有下载完") { buffer.bytesAhead() == file.size - 10 }
+        breaksAt = 0
+        buffer.check(50_000)
+        assertEquals(1, connections.size)
+    }
+
+    @Test
+    fun `存满四分之三就断开，读掉一些再接着下载`() {
+        val buffer = buffer(slots = 40)
+        buffer.check(0, 10)
+        waitUntil("没有存满") { buffer.bytesAhead() >= 29_000 }
+        Thread.sleep(20)
+        assertTrue("存多了：${buffer.bytesAhead()}", buffer.bytesAhead() <= 30_000)
+        buffer.checkNext(10, 3000)
+        Thread.sleep(20)
+        assertEquals("空出一点就连了", 1, connections.size)
+        buffer.checkNext(3010, file.size - 3010)
+        assertTrue("连了 ${connections.size} 次", connections.size in 2..20)
+        assertEquals("有的重复下载了", file.size.toLong(), served)
+    }
+
+    @Test
+    fun `退回播过的地方不用重新下载`() {
+        val buffer = buffer(slots = 40)
+        buffer.check(0, 50_000)
+        waitUntil("没有存满") { buffer.bytesAhead() >= 29_000 }
+        breaksAt = 0
+        buffer.check(42_000, 20_000)
+    }
+
+    @Test
+    fun `跳到没有的地方时从那里下载，跳回来还有，中间的空缺只补一次`() {
+        val buffer = buffer()
+        breaksAt = 20_000
+        buffer.check(0, 19_000)
+        breaksAt = Long.MAX_VALUE
+        buffer.check(90_500, 1000)
+        waitUntil("后面没有下载完") { buffer.bytesAhead() == file.size - 91_500 }
+        buffer.check(5_000)
+        assertEquals(file.size.toLong(), served)
+    }
+
+    @Test
+    fun `到处乱跳，读到的都对`() {
+        val random = Random(7)
+        val buffer = buffer(slots = 12)
+        repeat(300) {
+            val from = random.nextInt(file.size)
+            buffer.check(from, random.nextInt(0, minOf(file.size - from, 6000) + 1))
+        }
+        buffer.check(0)
+    }
+
+    @Test
+    fun `读到出错的地方时把错误交给播放器，再打开时接着下载`() {
+        val buffer = buffer(retryDelay = 60_000)
+        breaksAt = 30_000
+        val error = assertThrows(IOException::class.java) { buffer.check(0) }
+        assertEquals("断开了", error.message)
+        breaksAt = Long.MAX_VALUE
+        buffer.check(25_000)
+        assertEquals(file.size.toLong(), served)
+    }
+
+    @Test
+    fun `播放器还有得读时出错，自己重试`() {
+        val buffer = buffer()
+        breaksAt = 30_000
+        buffer.check(0, 10)
+        waitUntil("没有重试") { connections.size > 3 }
+        breaksAt = Long.MAX_VALUE
+        buffer.checkNext(10, file.size - 10)
+        assertEquals(file.size.toLong(), served)
+    }
+
+    @Test
+    fun `一开始就连不上时照实报错`() {
+        breaksAt = 0
+        val buffer = buffer()
+        assertThrows(IOException::class.java) { buffer.check(0) }
+        // 打开过一次，长度已经知道了
+        breaksAt = Long.MAX_VALUE
+        buffer.check(0)
+    }
+
+    @Test
+    fun `服务器不让从中间读时不存`() {
+        seekable = false
+        assertNull(buffer().open(0))
+    }
+
+    @Test
+    fun `存储空间读写不了时让播放器自己读`() {
+        val buffer = buffer()
+        buffer.check(0, 10)
+        storage.close()
+        val bytes = ByteArray(1000)
+        waitUntil("还在从坏了的存储空间里读") { buffer.read(bytes, 0, bytes.size) == null }
+        assertNull(buffer.open(0))
+    }
+
+    @Test
+    fun `读的时候可以中断，之后还能用`() {
+        val buffer = buffer()
+        breaksAt = 5_000
+        buffer.check(0, 4_900)
+        val started = CountDownLatch(1)
+        val reader = Thread {
+            started.countDown()
+            runCatching { while (true) buffer.read(ByteArray(1000), 0, 1000) }
+        }
+        reader.start()
+        started.await()
+        reader.interrupt()
+        reader.join(5000)
+        assertTrue("没有停下来", !reader.isAlive)
+        breaksAt = Long.MAX_VALUE
+        buffer.check(4_000)
+    }
+
+    @Test
+    fun `途中存储空间不多了就不再占更多，已经占着的接着用`() {
+        val buffer = buffer()
+        buffer.check(0, 10)
+        waitUntil("没有开始存") { buffer.bytesAhead() >= 12_000 }
+        available = 0
+        buffer.checkNext(10, file.size - 10)
+        assertEquals(file.size.toLong(), served)
+    }
+
+    @Test
+    fun `一开始就没有空间时让播放器自己读`() {
+        available = 0
+        val buffer = buffer()
+        buffer.open(0)
+        assertNull(buffer.read(ByteArray(10), 0, 10))
+    }
+
+    @Test
+    fun `按可用空间定占多少`() {
+        val gib = 1024L * 1024 * 1024
+        assertEquals(4 * gib, BufferStorage.capacity(100 * gib))
+        assertEquals(gib, BufferStorage.capacity(3 * gib))
+        assertEquals(0L, BufferStorage.capacity(gib + gib / 4))
+        assertEquals(0L, BufferStorage.capacity(0))
+    }
+}

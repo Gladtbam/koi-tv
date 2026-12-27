@@ -63,6 +63,7 @@
     <string name="player_bandwidth_lowered">The network is about %1$s, too slow for the original file. Switched to %2$s</string>
     <string name="player_quality_auto_chosen">Network about %1$s, chosen automatically</string>
     <string name="player_quality_original_note">Plays the original file and no longer lowers quality for slow networks</string>
+    <string name="player_info_stored">%1$s more in storage</string>
     <string name="player_info_bandwidth_value">network about %1$s</string>
     <plurals name="player_info_connections">
         <item quantity="one">%d connection</item>
