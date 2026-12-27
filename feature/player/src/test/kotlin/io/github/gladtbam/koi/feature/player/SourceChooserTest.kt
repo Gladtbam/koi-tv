@@ -69,6 +69,15 @@ class SourceChooserTest {
     }
 
     @Test
+    fun `只有请服务器转时才用给流选的画质`() = runTest {
+        val limited = plan.copy(streamQuality = StreamQuality.P720_3M)
+        assertNull(ready(limited).reason)
+        device.reason = { quality, _ -> TranscodeReason.VIDEO.takeIf { quality == StreamQuality.AUTO } }
+        assertEquals(TranscodeReason.VIDEO, ready(limited).reason)
+        assertEquals(StreamQuality.P720_3M.maxWidth, server.requests.single().maxWidth)
+    }
+
+    @Test
     fun `软解跟不上时写明原因，不再看能不能直接播放`() = runTest {
         val slow = DecodeFailure(video = true, audio = false, tooSlow = true)
         assertEquals(TranscodeReason.SLOW_DECODING, ready(plan.copy(failure = slow)).reason)

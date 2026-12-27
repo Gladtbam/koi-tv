@@ -127,12 +127,21 @@ class PlaybackReporting internal constructor(
         skippedToEnd = true
     }
 
-    /** 这一集结束了，在放掉播放器之前调用。在应用级作用域里报告看到了哪里，页面关了也能报告完。 */
-    fun finish() {
+    /**
+     * 这一集结束了：记下看到了哪里，用 [release] 放掉播放器，再在应用级作用域里报告，页面关了也能报告完。
+     * 播放器要先放掉：服务器停掉转码以后，它要是还来取一段，服务器又会从那里重新转起来。
+     */
+    fun finish(release: () -> Unit) {
+        val report = stopReport()
+        release()
+        if (report != null) applicationScope.launch { report() }
+    }
+
+    private fun stopReport(): (suspend () -> Unit)? {
         // 没有播放器时也要清掉，不能留给下一集
         val skippedToEnd = skippedToEnd.also { skippedToEnd = false }
-        val now = position() ?: return
-        val playing = stage.playing ?: return
+        val now = position() ?: return null
+        val playing = stage.playing ?: return null
         val filmParts = stage.filmParts
         if (skippedToEnd || now.isPlaying) onMoved()
         // 播完、跳过片尾时报告片长，服务器据此标记为已看
@@ -154,18 +163,18 @@ class PlaybackReporting internal constructor(
         val unfinished = reports.finish()
         val session = playing.session
         if (wasStarted) {
-            // 报告结束时服务器也会停掉这次播放的转码
-            applicationScope.launch {
+            return {
                 // 报告完各页面就会刷新，重看到哪一集要先记下
                 item?.let { rewatched(session, it, watchedThrough) }
+                // 服务器同时会停掉这次播放的转码
                 stoppedReports.report(session, report, movedAt, parentIds, unfinished)
                 filmCompleted?.let { stoppedReports.report(session, it, movedAt) }
             }
-        } else if (stage.isServerStream) {
-            // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
-            val playSessionId = playSessionId
-            applicationScope.launch { server.stopTranscode(session, playSessionId) }
         }
+        if (!stage.isServerStream) return null
+        // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
+        val playSessionId = playSessionId
+        return { server.stopTranscode(session, playSessionId) }
     }
 
     private fun send(send: suspend PlaybackService.(Session, PlaybackReport) -> ServerResult<Unit>) {

@@ -12,6 +12,8 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.TestScope
@@ -139,7 +141,7 @@ class PlaybackReportingTest {
         expect("开始 100")
         position = at(seconds = 200)
         now = 5_000
-        reporting.finish()
+        reporting.finish {}
         expect("重看 e1 false", "结束 e1 200")
         assertEquals(setOf("season", "series"), stopped.single().parentIds)
         assertEquals(5_000, stopped.single().movedAt)
@@ -154,6 +156,30 @@ class PlaybackReportingTest {
     }
 
     @Test
+    fun `先放掉播放器再报告，免得服务器停掉转码后播放器又来取`() = runTest {
+        stage.source = streamSource
+        val reporting = PlaybackReporting(
+            stage, backgroundScope, CoroutineScope(Dispatchers.Unconfined), server, stoppedReports, { _, _, _ -> }, queue, { position }, { now },
+        )
+        reporting.finish { log += "放掉" }
+        reporting.onReady()
+        reporting.finish { log += "放掉" }
+        assertEquals(listOf("放掉", "停转码", "开始", "放掉", "结束"), log.map { it.substringBefore(" ") })
+    }
+
+    @Test
+    fun `暂停过又接着播的，结束时报告现在的时刻`() = runTest {
+        val reporting = reporting()
+        reporting.onReady()
+        now = 3_000
+        reporting.onMoved()
+        now = 9_000
+        reporting.finish {}
+        runCurrent()
+        assertEquals(9_000, stopped.single().movedAt)
+    }
+
+    @Test
     fun `停着的时候结束，报告的是停下的时刻，不带到下一集`() = runTest {
         val reporting = reporting()
         reporting.onReady()
@@ -161,9 +187,9 @@ class PlaybackReportingTest {
         now = 3_000
         reporting.onMoved()
         now = 9_000
-        reporting.finish()
+        reporting.finish {}
         reporting.onReady()
-        reporting.finish()
+        reporting.finish {}
         runCurrent()
         assertEquals(listOf(3_000L, 9_000L), stopped.map { it.movedAt })
     }
@@ -173,33 +199,33 @@ class PlaybackReportingTest {
         val reporting = reporting()
         reporting.onReady()
         position = at(seconds = 1195, isPlaying = false, ended = true)
-        reporting.finish()
+        reporting.finish {}
         expect("开始 100", "重看 e1 true", "结束 e1 1200")
 
         position = at(seconds = 900)
         reporting.onReady()
         reporting.onSkippedToEnd()
-        reporting.finish()
+        reporting.finish {}
         expect("开始 900", "重看 e1 true", "结束 e1 1200")
 
         // 播放器已经没有了，也要清掉
         reporting.onSkippedToEnd()
         position = null
-        reporting.finish()
+        reporting.finish {}
         position = at(seconds = 10)
         reporting.onReady()
-        reporting.finish()
+        reporting.finish {}
         expect("开始 10", "重看 e1 false", "结束 e1 10")
     }
 
     @Test
     fun `没开始播放就结束时不报告看到了哪里，只让服务器停掉转码`() = runTest {
         val reporting = reporting()
-        reporting.finish()
+        reporting.finish {}
         expect()
         stage.source = streamSource
         reporting.useSession(streamSource.playSessionId)
-        reporting.finish()
+        reporting.finish {}
         expect("停转码 transcode")
     }
 
@@ -224,7 +250,7 @@ class PlaybackReportingTest {
         answer = { late.await(); ServerResult.Success(Unit) }
         reporting.progress()
         runCurrent()
-        reporting.finish()
+        reporting.finish {}
         answer = { ServerResult.Success(Unit) }
         late.complete(Unit)
         runCurrent()
@@ -243,7 +269,7 @@ class PlaybackReportingTest {
         val reporting = reporting()
         reporting.onReady()
         position = at(seconds = 1200, isPlaying = false, ended = true)
-        reporting.finish()
+        reporting.finish {}
         runCurrent()
         // 后面还有一段，不能让服务器把整部片标成看过
         assertTrue(stopped.single().report.positionMillis < DURATION * 9 / 10)
@@ -253,7 +279,7 @@ class PlaybackReportingTest {
         stage.playing = playing(second)
         stage.show(PlayerUiState.Ready(item = second))
         reporting.onReady()
-        reporting.finish()
+        reporting.finish {}
         runCurrent()
         assertEquals(listOf("cd1", "cd2", "cd1"), stopped.map { it.report.itemId })
         assertEquals(setOf("cd1"), stopped[1].parentIds)
@@ -266,7 +292,7 @@ class PlaybackReportingTest {
         val reporting = reporting()
         reporting.onReady()
         reporting.progress()
-        reporting.finish()
+        reporting.finish {}
         expect()
         assertNull(stopped.firstOrNull())
     }

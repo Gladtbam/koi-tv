@@ -83,7 +83,7 @@ class PlayPlansTest {
         val plans = plans()
         playing.videoDecoding = VideoDecoding.SERVER
         playing.decodeFailure = DecodeFailure(video = true, audio = false)
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         plans.of(playing, 2).let {
             assertEquals(VideoDecoding.SERVER, it.decoding)
             assertEquals(playing.decodeFailure, it.failure)
@@ -109,5 +109,26 @@ class PlayPlansTest {
         plans.qualityPicked = true
         plans.quality = StreamQuality.P720_6M
         assertEquals(StreamQuality.P720_6M, plans.ahead(testSession, next, version).quality)
+    }
+
+    @Test
+    fun `几个连接一起才读得过来时，请服务器转的流按一个连接的网速选画质`() = runTest {
+        val playing = playing(version = mediaVersion().copy(bitrate = 15_000_000)).also { stage.playing = it }
+        val bandwidth = Bandwidth(total = 50_000_000, single = 8_000_000)
+        val plans = PlayPlans(stage, this, settings, memory, RecentBandwidth { bandwidth }, { bandwidth }, {})
+        plans.quality = StreamQuality.AUTO
+        plans.of(playing, 1).let {
+            assertEquals(StreamQuality.AUTO, it.quality)
+            assertEquals(StreamQuality.P720_3M, it.streamQuality)
+        }
+        // 已经降过、手动选过、不能转码时照原来的
+        playing.autoQuality = StreamQuality.P1080_10M
+        assertNull(plans.of(playing, 1).streamQuality)
+        playing.autoQuality = null
+        plans.qualityPicked = true
+        assertNull(plans.of(playing, 1).streamQuality)
+        plans.qualityPicked = false
+        plans.useAccount(session(PlaybackPermissions.ALL.copy(videoTranscoding = false)))
+        assertNull(plans.of(playing, 1).streamQuality)
     }
 }

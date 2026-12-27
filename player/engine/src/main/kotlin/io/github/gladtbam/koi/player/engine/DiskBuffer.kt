@@ -168,7 +168,10 @@ internal class DiskBuffer(
         keepDownloading()
     }
 
-    /** 正在下载的不是播放器接下来要的，就换一个。原来那个不等它：它可能卡在网络上，回来发现作废了会自己结束。 */
+    /**
+     * 正在下载的不是播放器接下来要的，就换一个。原来那个不等它：它可能卡在网络上，回来发现作废了会自己结束。
+     * 内存不够、开不了线程时抛 [OutOfMemoryError]。
+     */
     private fun keepDownloading() {
         if (closed || unusable) return
         val wanted = missingFrom(position)
@@ -176,8 +179,12 @@ internal class DiskBuffer(
         val current = downloader
         if (current != null && current.position == wanted) return
         current?.cancelled = true
+        downloader = null
+        val next = Downloader(wanted)
+        executor.execute(next)
+        // 开起来了才算：它一开始就要等锁，不会在这之前结束
         writers++
-        downloader = Downloader(wanted).also(executor::execute)
+        downloader = next
         changed.signalAll()
     }
 
@@ -206,15 +213,18 @@ internal class DiskBuffer(
             maxSlots = usedSlots
         }
         if (maxSlots < MIN_SLOTS) throw StorageException(IOException("存储空间不够"))
-        val farthest = pieces.values
-            .filter { it.readers == 0 && !it.writing && (it.end <= position || it.start > start) }
-            .maxByOrNull { if (it.end <= position) position - it.end else it.start - position }
-            ?: return null
+        val farthest = replaceable(start).maxByOrNull { if (it.end <= position) position - it.end else it.start - position } ?: return null
         pieces.remove(farthest.start)
         // 丢的可能正是数过的那一段里的
         runEnd = runStart
         return farthest.slot
     }
+
+    /** 下载 [start] 开始的一块时可以丢掉的：播过的，或者更靠后的。 */
+    private fun replaceable(start: Long): List<Piece> =
+        pieces.values.filter { it.readers == 0 && !it.writing && (it.end <= position || it.start > start) }
+
+    private fun hasSlot(start: Long): Boolean = freeSlots.isNotEmpty() || usedSlots < maxSlots || replaceable(start).isNotEmpty()
 
     /** 存着视频从 [start] 起的一段。 */
     private class Piece(val start: Long, val slot: Int) {
@@ -263,7 +273,11 @@ internal class DiskBuffer(
                     if (downloader === this) {
                         downloader = null
                         // 碰到已经有的那一段了，接着下载它后面的
-                        if (error == null) keepDownloading()
+                        try {
+                            if (error == null) keepDownloading()
+                        } catch (_: OutOfMemoryError) {
+                            // 这里没有人替它接住。播放器读到那里时再开，还是开不了就由播放器报错
+                        }
                     }
                     changed.signalAll()
                     closeStorageWhenIdle()
@@ -282,7 +296,10 @@ internal class DiskBuffer(
             while (true) {
                 val (target, room) = lock.withLock {
                     if (cancelled || position == length) return
-                    val target = piece?.takeIf { it.filled < storage.slotBytes } ?: newPiece() ?: throw OutOfRoom()
+                    val unfinished = piece?.takeIf { it.filled < storage.slotBytes }
+                    // 正好接上已经有的一块：跳回以前跳过的章节时，每一块都从同样的位置开始
+                    if (unfinished == null && pieceAt(position) != null) return
+                    val target = unfinished ?: newPiece() ?: throw OutOfRoom()
                     // 后面已经有了的不再下载
                     val next = pieces.higherKey(target.start) ?: Long.MAX_VALUE
                     if (position == next) return
@@ -325,7 +342,7 @@ internal class DiskBuffer(
 
         /** 存满时等播放器读掉一些；作废了返回 false。攒够几块再连，免得每读掉一块就连一次。 */
         private fun awaitRoom(): Boolean = lock.withLock {
-            while (!cancelled && !hasRoomAhead(position, minOf(RESUME_SLOTS, maxSlots / KEPT_SHARE))) awaitQuietly(null)
+            while (!cancelled && !(hasRoomAhead(position, minOf(RESUME_SLOTS, maxSlots / KEPT_SHARE)) && hasSlot(position))) awaitQuietly(null)
             !cancelled
         }
 

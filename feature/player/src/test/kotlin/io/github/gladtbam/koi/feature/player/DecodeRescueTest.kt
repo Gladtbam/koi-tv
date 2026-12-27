@@ -40,8 +40,8 @@ class DecodeRescueTest {
 
         override suspend fun softwareDecoding(version: MediaVersion) = ability.await()
 
-        override fun switchSource(audioIndex: Int?, rescue: Boolean, onFailure: () -> Unit) {
-            done += "换（音轨 $audioIndex，救场 $rescue，软解 ${playing.softwareFallback}）"
+        override fun switchSource(audioIndex: Int?, onFailure: () -> Unit) {
+            done += "换（音轨 $audioIndex，软解 ${playing.softwareFallback}）"
             failSwitch = onFailure
         }
 
@@ -61,8 +61,8 @@ class DecodeRescueTest {
 
     private val videoFailed = DecodeFailure(video = true, audio = false)
     private val audioFailed = DecodeFailure(video = false, audio = true)
-    private val askedServer = listOf("报告 DECODE_FALLBACK", "换（音轨 1，救场 true，软解 false）")
-    private val triedSoftware = "换（音轨 null，救场 true，软解 true）"
+    private val askedServer = listOf("报告 DECODE_FALLBACK", "换（音轨 1，软解 false）")
+    private val triedSoftware = "换（音轨 null，软解 true）"
 
     @Test
     fun `先请服务器转码，请求不到再软解，还不行才报错`() = runTest {
@@ -80,7 +80,7 @@ class DecodeRescueTest {
 
     @Test
     fun `服务器不给转时直接软解，软解也出错就报错`() = runTest {
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         val rescue = rescue()
         rescue.onFailure(videoFailed, 4003)
         advanceUntilIdle()
@@ -92,7 +92,7 @@ class DecodeRescueTest {
 
     @Test
     fun `只是音频解不了、或者 FFmpeg 也解不了时不软解`() = runTest {
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         rescue().onFailure(audioFailed, 5001)
         ability = CompletableDeferred(DecodingAbility.UNSUPPORTED)
         rescue().onFailure(videoFailed, 4003)
@@ -115,7 +115,7 @@ class DecodeRescueTest {
 
     @Test
     fun `查能不能软解时换了集，不再管原来那一集`() = runTest {
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         ability = CompletableDeferred<DecodingAbility>()
         val rescue = rescue()
         rescue.onFailure(videoFailed, 4003)
@@ -125,7 +125,7 @@ class DecodeRescueTest {
         advanceUntilIdle()
         assertEquals(emptyList<String>(), done)
         ability = CompletableDeferred<DecodingAbility>()
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         rescue.onFailure(videoFailed, 4003)
         rescue.cancel()
         ability.complete(DecodingAbility.OK)
@@ -139,7 +139,7 @@ class DecodeRescueTest {
         rescue.onSoftwareTooSlow("hevc-1080")
         assertEquals(PlayerNotice.SLOW_DECODING_TRANSCODED, notices.whenStarted)
         assertTrue(playing.decodeFailure!!.tooSlow)
-        assertEquals("换（音轨 1，救场 false，软解 false）", done.last())
+        assertEquals("换（音轨 1，软解 false）", done.last())
         failSwitch()
         assertNull(notices.whenStarted)
         assertNull(playing.decodeFailure)
@@ -148,5 +148,24 @@ class DecodeRescueTest {
         advanceUntilIdle()
         assertEquals(1, done.count { it == "提示 SLOW_DECODING" })
         assertEquals(setOf("hevc-1080"), settings.current.slowSoftwareDecoding)
+    }
+
+    @Test
+    fun `软解跟不上、正在换成转码时原来的播放器又出错，没换成就报错`() = runTest {
+        val rescue = rescue()
+        rescue.onSoftwareTooSlow("hevc-1080")
+        host.switching = true
+        rescue.onFailure(videoFailed, 4003)
+        assertTrue("报错 4003" !in done)
+        failSwitch()
+        advanceUntilIdle()
+        assertEquals("报错 4003", done.last())
+
+        // 之后再跟不上时，不再提上一次的错
+        host.switching = false
+        rescue.onSoftwareTooSlow("hevc-1080")
+        failSwitch()
+        advanceUntilIdle()
+        assertEquals("提示 SLOW_DECODING", done.last())
     }
 }

@@ -17,4 +17,8 @@ internal object AutoQuality {
     /** 网速是 [bandwidth] 时自动选的画质。账号不能转码时服务器不会转，降不了，为 null。 */
     fun choose(version: MediaVersion, bandwidth: Bandwidth?, canTranscode: Boolean?): StreamQuality? =
         if (bandwidth == null || canTranscode == false) null else version.qualityForBandwidth(bandwidth)
+
+    /** 原文件几个连接一起读得过来、但设备播不了，要请服务器转时用的画质：转出来的流只有一个连接。 */
+    fun chooseForStream(version: MediaVersion, bandwidth: Bandwidth?, canTranscode: Boolean?): StreamQuality? =
+        choose(version, bandwidth?.let { Bandwidth(it.single) }, canTranscode)
 }

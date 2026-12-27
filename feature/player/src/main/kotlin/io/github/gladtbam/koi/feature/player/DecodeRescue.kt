@@ -39,8 +39,8 @@ internal class DecodeRescue(
 
         suspend fun softwareDecoding(version: MediaVersion): DecodingAbility
 
-        /** 从现在的位置换一种方式接着播。[rescue]：原来的播放器已经播不下去了。 */
-        fun switchSource(audioIndex: Int?, rescue: Boolean, onFailure: () -> Unit)
+        /** 从现在的位置换一种方式接着播。 */
+        fun switchSource(audioIndex: Int?, onFailure: () -> Unit)
 
         fun showError(errorCode: Int)
 
@@ -49,6 +49,9 @@ internal class DecodeRescue(
 
     /** 正在查 FFmpeg 能不能软解。 */
     private var checkJob: Job? = null
+
+    /** 软解跟不上、正在换成服务器转码时，原来的播放器又出错了：没换成的话它也播不下去了。 */
+    private var errorWhileSwitching: Int? = null
 
     fun cancel() {
         checkJob?.cancel()
@@ -59,7 +62,7 @@ internal class DecodeRescue(
         val playing = stage.playing ?: return
         when {
             // 已经在换了
-            host.switching && (playing.decodeFailure != null || playing.softwareFallback) -> Unit
+            host.switching && (playing.decodeFailure != null || playing.softwareFallback) -> errorWhileSwitching = errorCode
             host.isServerStream -> host.showError(errorCode)
             playing.decodeFailure == null && !playing.serverRefused -> askServer(playing, failure, errorCode)
             else -> trySoftware(playing, failure, errorCode)
@@ -79,12 +82,13 @@ internal class DecodeRescue(
             return
         }
         playing.decodeFailure = DecodeFailure(video = true, audio = false, tooSlow = true)
+        errorWhileSwitching = null
         notices.whenStarted = PlayerNotice.SLOW_DECODING_TRANSCODED
-        host.switchSource(host.chosenAudio(), rescue = false) {
-            // 原来的播放器还在播，不报错
+        host.switchSource(host.chosenAudio()) {
             playing.decodeFailure = null
             notices.whenStarted = null
-            noticeSlow(playing)
+            // 原来的播放器一般还在播，不报错
+            errorWhileSwitching?.let(host::showError) ?: noticeSlow(playing)
         }
     }
 
@@ -102,7 +106,7 @@ internal class DecodeRescue(
             mapOf("failure.video" to failure.video.toString(), "failure.audio" to failure.audio.toString()),
         )
         playing.decodeFailure = failure
-        host.switchSource(host.chosenAudio(), rescue = true) { trySoftware(playing, failure, errorCode) }
+        host.switchSource(host.chosenAudio()) { trySoftware(playing, failure, errorCode) }
     }
 
     /** 服务器帮不上忙：视频是设备的解码器出错、FFmpeg 能解的，从出错的位置改用软解，否则报错。 */
@@ -120,7 +124,7 @@ internal class DecodeRescue(
                 return@launch
             }
             playing.decodeFailure = null
-            host.switchSource(host.currentAudio(), rescue = true) { host.showError(errorCode) }
+            host.switchSource(host.currentAudio()) { host.showError(errorCode) }
         }
     }
 }

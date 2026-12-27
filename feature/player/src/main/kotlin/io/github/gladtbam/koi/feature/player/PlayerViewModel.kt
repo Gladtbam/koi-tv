@@ -426,8 +426,7 @@ class PlayerViewModel @AssistedInject constructor(
 
             override suspend fun softwareDecoding(version: MediaVersion) = sources.softwareDecoding(version)
 
-            override fun switchSource(audioIndex: Int?, rescue: Boolean, onFailure: () -> Unit) =
-                sourceSwitcher.switch(audioIndex, rescue = rescue) { onFailure() }
+            override fun switchSource(audioIndex: Int?, onFailure: () -> Unit) = sourceSwitcher.switch(audioIndex) { onFailure() }
 
             override fun showError(errorCode: Int) = showPlaybackError(errorCode)
 
@@ -742,9 +741,9 @@ class PlayerViewModel @AssistedInject constructor(
         // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
         val interrupted = playbackErrorKind(lastErrorCode).let { it == PlaybackErrorKind.NETWORK || it == PlaybackErrorKind.READ }
         if (!stage.isServerStream && !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
-            playing.transcodeError = null
+            playing.forgetTranscodeError()
             stage.update { it.copy(error = null, isBuffering = true) }
-            sourceSwitcher.switch(currentAudio(), rescue = true) { showPlaybackError(lastErrorCode) }
+            sourceSwitcher.switch(currentAudio()) { showPlaybackError(lastErrorCode) }
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
@@ -1038,7 +1037,7 @@ class PlayerViewModel @AssistedInject constructor(
                 // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
                 else -> {
                     if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) plans.transcodeDenied(session)
-                    playing.transcodeError = result.error
+                    playing.transcodeFailed(result)
                     playing.autoQuality = null
                     sources.directAnyway(session, playing.id, plan)
                 }
@@ -1433,11 +1432,12 @@ class PlayerViewModel @AssistedInject constructor(
         playback.release()
     }
 
-    /** 结束这一集：报告看到了哪里，放掉播放器。 */
+    /** 结束这一集：放掉播放器，报告看到了哪里。 */
     private fun releaseCurrent() {
-        reporting.finish()
-        stage.playback.value?.let(::dispose)
-        stage.playback.value = null
+        reporting.finish {
+            stage.playback.value?.let(::dispose)
+            stage.playback.value = null
+        }
     }
 
     private companion object {

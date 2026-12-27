@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.RecentBandwidth
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.StreamQuality
@@ -216,7 +217,7 @@ class SourceSwitcherTest {
     @Test
     fun `服务器拒绝过的不再请求`() = runTest {
         val switcher = switcher()
-        playing.transcodeError = ServerError.TRANSCODE_NOT_ALLOWED
+        playing.transcodeFailed(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED))
         switcher.selectAudio(3)
         expect()
         assertTrue(server.requests.isEmpty())
@@ -280,17 +281,108 @@ class SourceSwitcherTest {
     // ---- 播不下去了 ----
 
     @Test
-    fun `救场时又换了音轨，换不成还是要走救场的下一步`() = runTest {
+    fun `救场时又换了别的，换不成还是要走救场的下一步，只走一次`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        for (change in listOf<SourceSwitcher.() -> Unit>({ selectAudio(2) }, { selectQuality(StreamQuality.P720_3M) }, { switch(1) {} })) {
+            server.result = ServerResult.Success(streamSource)
+            val gate = hold()
+            val switcher = switcher()
+            switcher.switch(1) { log += "救场失败 $it" }
+            runCurrent()
+            switcher.change()
+            runCurrent()
+            refuse(ServerError.UNREACHABLE)
+            gate.complete(Unit)
+            expect("救场失败 UNREACHABLE")
+        }
+    }
+
+    @Test
+    fun `正在换上刚下载的字幕时又换解码方式，字幕照样换上`() = runTest {
         device.reason = { _, _ -> TranscodeReason.VIDEO }
         val gate = hold()
         val switcher = switcher()
-        switcher.switch(1, rescue = true) { log += "救场失败 $it" }
+        switcher.switch(1, subtitle = { 9 }, onSuccess = { log += "字幕换上了" }, onFailure = { log += "字幕没换上" })
         runCurrent()
-        switcher.selectAudio(2)
+        switcher.selectDecoding(VideoDecoding.SERVER)
+        runCurrent()
+        gate.complete(Unit)
+        expect("换成转码 音轨 1 字幕 9 画质 AUTO", "字幕换上了")
+
+        refuse(ServerError.UNREACHABLE)
+        switcher.switch(1, subtitle = { 9 }, onFailure = { log += "字幕没换上" })
+        switcher.selectDecoding(VideoDecoding.AUTO)
+        expect("提示 SWITCH_FAILED", "字幕没换上")
+        assertEquals(VideoDecoding.SERVER, playing.videoDecoding)
+    }
+
+    @Test
+    fun `连着换两次解码方式都没换成，退回最开始的`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        val gate = hold()
+        val switcher = switcher()
+        switcher.selectDecoding(VideoDecoding.SOFTWARE)
+        runCurrent()
+        switcher.selectDecoding(VideoDecoding.SERVER)
         runCurrent()
         refuse(ServerError.UNREACHABLE)
         gate.complete(Unit)
-        expect("救场失败 UNREACHABLE")
+        runCurrent()
+        assertEquals(VideoDecoding.AUTO, playing.videoDecoding)
+        assertEquals(VideoDecoding.AUTO, ready.videoDecoding)
+
+        // 换成了就记最后选的
+        server.result = ServerResult.Success(streamSource)
+        switcher.selectDecoding(VideoDecoding.SOFTWARE)
+        switcher.selectDecoding(VideoDecoding.SERVER)
+        runCurrent()
+        assertEquals(VideoDecoding.SERVER, memory.videoDecoding(testSession, playing.group))
+    }
+
+    @Test
+    fun `正在换解码方式时原来的画面又解码出错，没换成就退回原来的方式，再走救场的下一步`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        for (rescueFirst in listOf(true, false)) {
+            server.result = ServerResult.Success(streamSource)
+            val gate = hold()
+            val switcher = switcher()
+            val rescue = {
+                playing.decodeFailure = DecodeFailure(video = true, audio = false)
+                switcher.switch(1) {
+                    assertEquals(VideoDecoding.AUTO, playing.videoDecoding)
+                    playing.softwareFallback = true
+                }
+            }
+            if (rescueFirst) rescue()
+            switcher.selectDecoding(VideoDecoding.SERVER)
+            if (!rescueFirst) rescue()
+            runCurrent()
+            refuse(ServerError.UNREACHABLE)
+            gate.complete(Unit)
+            runCurrent()
+            assertTrue("改用软解不能被冲掉", playing.softwareFallback)
+            assertEquals(VideoDecoding.AUTO, ready.videoDecoding)
+            playing.softwareFallback = false
+            playing.decodeFailure = null
+        }
+    }
+
+    @Test
+    fun `按账号权限自己判断转不了视频时，要服务器转的音轨还能选`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        device.reencodes = true
+        val switcher = switcher()
+        plans.useAccount(testSession.copy(permissions = PlaybackPermissions.ALL.copy(videoTranscoding = false)))
+        switcher.switch(1) { log += "救场失败 $it" }
+        expect("救场失败 TRANSCODE_NOT_ALLOWED")
+        assertTrue(server.requests.isEmpty())
+        assertEquals(ServerError.TRANSCODE_NOT_ALLOWED, playing.transcodeError)
+        assertTrue(plans.canSwitchViaServer)
+        device.reencodes = false
+        switcher.selectAudio(3)
+        expect("换成转码 音轨 3 字幕 5 画质 AUTO")
+        // 转成了，之前的原因不再提
+        assertNull(playing.transcodeError)
     }
 
     @Test

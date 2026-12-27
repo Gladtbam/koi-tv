@@ -73,15 +73,56 @@ internal class PlayingItem(
 
     /** 上一次请服务器转码失败的原因，直接播放出错时一起提示。 */
     var transcodeError: ServerError? = null
+        private set
 
-    /** 服务器明确不给转这个片子，不再请求。网络断了、超时这类一时的问题不算，下次照样请求。 */
-    val serverRefused: Boolean get() = transcodeError?.isTemporary == false
+    /**
+     * 服务器明确不给转这个片子，不再请求。网络断了、超时这类一时的问题不算，下次照样请求；
+     * Koi 按账号权限自己判断的也不算：视频不能重新编码，只要原样复制的还可以请求。
+     */
+    var serverRefused = false
+        private set
+
+    fun transcodeFailed(failure: SourceChoice.Failed) {
+        transcodeError = failure.error
+        serverRefused = failure.fromServer && !failure.error.isTemporary
+    }
+
+    /** 请求到了，或者要重新请求一次。 */
+    fun forgetTranscodeError() {
+        transcodeError = null
+        serverRefused = false
+    }
 
     /** 网速不够播放原文件时按网速选的画质，代替原画；网速够或者没量时为 null。 */
     var autoQuality: StreamQuality? = null
 
     /** 换画质还没换好之前的画质：没换成，或者没换好又去换别的时，退回到它。 */
     var qualityBeforeSwitch: QualityChoice? = null
+
+    /** 选了新的解码方式、还没换好时，真正在用的那种；没换成时用 [restoreDecoding] 退回去。 */
+    private var decodingBeforeSwitch: DecodingState? = null
+
+    private class DecodingState(val decoding: VideoDecoding, val failure: DecodeFailure?, val softwareFallback: Boolean)
+
+    /** 改用 [decoding]，重新试一次：之前解码出错、软解跟不上的不算了。连着换几次时，要退回的还是最开始那种。 */
+    fun changeDecoding(decoding: VideoDecoding) {
+        if (decodingBeforeSwitch == null) decodingBeforeSwitch = DecodingState(videoDecoding, decodeFailure, softwareFallback)
+        videoDecoding = decoding
+        decodeFailure = null
+        softwareFallback = false
+    }
+
+    fun decodingChanged() {
+        decodingBeforeSwitch = null
+    }
+
+    fun restoreDecoding() {
+        val before = decodingBeforeSwitch ?: return
+        decodingBeforeSwitch = null
+        videoDecoding = before.decoding
+        decodeFailure = before.failure
+        softwareFallback = before.softwareFallback
+    }
 
     /** 传来的字幕多了或少了，[version] 里的跟着变。 */
     fun useLocalSubtitles(subtitles: ItemSubtitles) {

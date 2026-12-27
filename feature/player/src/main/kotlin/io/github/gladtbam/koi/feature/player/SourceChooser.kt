@@ -27,6 +27,8 @@ internal data class PlayPlan(
     /** 要听的音轨。 */
     val audioIndex: Int?,
     val quality: StreamQuality,
+    /** 要请服务器转时改用的画质，见 [AutoQuality.chooseForStream]；null 表示还是用 [quality]。能直接播放时不看它。 */
+    val streamQuality: StreamQuality? = null,
     /** [quality] 是按网速降下来的，不是用户选的。 */
     val loweredForBandwidth: Boolean = false,
     /** 用户选的解码方式，这个视频用不了时按自动。 */
@@ -73,8 +75,9 @@ internal class SourceChooser(
         val failedVideo = plan.failure?.video == true
         val check = withContext(background) { check(plan) }
         if (check.reason == null) return direct(session, itemId, version, check)
+        val quality = plan.streamQuality ?: plan.quality
         val reencodeVideo = withContext(background) {
-            device.reencodesVideo(version, failedVideo, plan.quality, check.options)
+            device.reencodesVideo(version, failedVideo, quality, check.options)
         }
         // 账号的权限不够时不去请求：比如只能转封装的账号要重新编码视频，服务器会给地址，取流时才失败
         if (!plan.permissions.allowsServerStream(reencodeVideo)) {
@@ -86,7 +89,7 @@ internal class SourceChooser(
                 plan.audioIndex,
                 failedVideo = failedVideo,
                 failedAudio = plan.failure?.audio == true,
-                quality = plan.quality,
+                quality = quality,
                 options = check.options,
             )
         }

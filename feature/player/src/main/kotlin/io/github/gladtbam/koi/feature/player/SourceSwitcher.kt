@@ -54,15 +54,13 @@ internal class SourceSwitcher(
         suspend fun expireSession()
     }
 
-    /** 传给 [switch] 的内容。[onlyQuality]：只是为了换画质，没有别的要换。 */
+    /** 正在换的那一次。[onlyQuality]：只是为了换画质，没有别的要换。 */
     private class Request(
         val audioIndex: Int?,
         val subtitle: () -> Int?,
         val secondary: () -> Int?,
         val onSuccess: () -> Unit,
         val onFailure: (ServerError) -> Unit,
-        /** 原来的播放器已经出错、播不下去了：换不成时要走 [onFailure]，不能只是接着用原来的。 */
-        val rescue: Boolean,
         var onlyQuality: Boolean = false,
     )
 
@@ -86,35 +84,52 @@ internal class SourceSwitcher(
      * 重新判断能不能直接播放，不能就请服务器转码。拿到新地址再换播放器，调用 [onSuccess]；
      * 请求失败时旧的播放器不动，画质退回原来的，调用 [onFailure]。
      * 请求要等一会儿，这期间旧的播放器还在播、字幕也可能换了，位置和字幕都在换的那一刻才取。
+     *
+     * 上一次还没换好的，这次一起换：换好、换不成时要做的也接着做。比如刚下载的字幕、刚选的解码方式不会丢下不管；
+     * 解码出错后正在改由服务器转码的，换不成时照样要改用软解或者报错，不会停在出错的播放器上。
      */
     fun switch(
         audioIndex: Int?,
         subtitle: () -> Int? = host::currentSubtitle,
         secondary: () -> Int? = host::currentSecondary,
         onSuccess: () -> Unit = {},
-        rescue: Boolean = false,
         onFailure: (ServerError) -> Unit = ::showError,
     ) {
+        val replaced = pending?.takeIf { !onlyAudio }
+        val request = Request(
+            audioIndex,
+            subtitle,
+            secondary,
+            onSuccess = {
+                replaced?.onSuccess?.invoke()
+                onSuccess()
+            },
+            onFailure = {
+                onFailure(it)
+                replaced?.onFailure?.invoke(it)
+            },
+        )
+        start(request)
+    }
+
+    private fun start(next: Request) {
         val playing = stage.playing ?: return
-        // 解码出错后正在改由服务器转码时又换了别的：换不成时照样要改用软解或者报错，不然停在出错的播放器上
-        val rescued = request?.takeIf { it.rescue && isSwitching }
-        val failed: (ServerError) -> Unit = { error ->
-            onFailure(error)
-            if (rescued != null && rescued.onFailure !== onFailure) rescued.onFailure(error)
-        }
         stage.update { it.copy(isBuffering = true) }
         qualityJob?.cancel()
         job?.cancel()
         onlyAudio = false
-        request = Request(audioIndex, subtitle, secondary, onSuccess, failed, rescue || rescued != null)
+        request = next
+        val audioIndex = next.audioIndex.forServer()
         job = scope.launch {
-            when (val choice = sources.choose(playing.session, playing.id, plans.of(playing, audioIndex.forServer()))) {
+            when (val choice = sources.choose(playing.session, playing.id, plans.of(playing, audioIndex))) {
                 is SourceChoice.Ready -> {
-                    host.replacePlayer(choice, audioIndex.forServer(), subtitle, secondary)
+                    host.replacePlayer(choice, audioIndex, next.subtitle, next.secondary)
                     playing.qualityBeforeSwitch = null
-                    if (choice.reason != null) playing.transcodeError = null
+                    playing.decodingChanged()
+                    if (choice.reason != null) playing.forgetTranscodeError()
                     stage.update { it.copy(error = null, serverStream = choice.serverStream) }
-                    onSuccess()
+                    request = null
+                    next.onSuccess()
                 }
                 is SourceChoice.Failed -> {
                     request = null
@@ -122,25 +137,27 @@ internal class SourceSwitcher(
                         host.expireSession()
                     } else {
                         fallBack(playing, choice)
-                        failed(choice.error)
+                        next.onFailure(choice.error)
                     }
                 }
             }
         }
     }
 
-    /** 没换成：画质退回原来的，服务器转不了的音轨、画质不再给选。 */
+    /** 没换成：画质、解码方式退回原来的，服务器转不了的音轨、画质不再给选。 */
     private fun fallBack(playing: PlayingItem, choice: SourceChoice.Failed) {
-        playing.transcodeError = choice.error
+        playing.transcodeFailed(choice)
         if (choice.error == ServerError.TRANSCODE_NOT_ALLOWED && choice.fromServer) plans.transcodeDenied(playing.session)
         playing.qualityBeforeSwitch?.let { before ->
             plans.quality = before.quality
             playing.autoQuality = before.auto
         }
         playing.qualityBeforeSwitch = null
+        playing.restoreDecoding()
         stage.update {
             it.copy(
                 isBuffering = isBuffering,
+                videoDecoding = playing.videoDecoding,
                 quality = plans.currentQuality,
                 autoQuality = playing.autoQuality != null,
                 audioOptions = audioOptions(playing.version, host.trackMatch, stage.isServerStream, plans.canSwitchViaServer),
@@ -232,24 +249,16 @@ internal class SourceSwitcher(
     fun selectDecoding(decoding: VideoDecoding) {
         val playing = stage.playing ?: return
         if (decoding == playing.videoDecoding) return
-        val previous = playing.videoDecoding
-        val previousFailure = playing.decodeFailure
-        val previousFallback = playing.softwareFallback
-        playing.videoDecoding = decoding
-        playing.decodeFailure = null
-        playing.softwareFallback = false
+        val pending = pending
+        playing.changeDecoding(decoding)
         notices.whenStarted = null
         stage.update { it.copy(videoDecoding = decoding) }
         switch(
-            host.currentAudio(),
-            onSuccess = { applicationScope.launch { memory.rememberVideoDecoding(playing.session, playing.group, decoding) } },
-            onFailure = { error ->
-                playing.videoDecoding = previous
-                playing.decodeFailure = previousFailure
-                playing.softwareFallback = previousFallback
-                stage.update { it.copy(videoDecoding = previous) }
-                showError(error)
-            },
+            if (pending != null) pending.audioIndex else host.currentAudio(),
+            pending?.subtitle ?: host::currentSubtitle,
+            pending?.secondary ?: host::currentSecondary,
+            // 连着换了几次的，记最后选的那个
+            onSuccess = { applicationScope.launch { memory.rememberVideoDecoding(playing.session, playing.group, playing.videoDecoding) } },
         )
     }
 
@@ -261,7 +270,7 @@ internal class SourceSwitcher(
 
     /** 还没换好的 [request] 重新换一次，音轨改成 [audioIndex]。 */
     private fun again(request: Request, audioIndex: Int?) =
-        switch(audioIndex, request.subtitle, request.secondary, request.onSuccess, request.rescue, request.onFailure)
+        start(Request(audioIndex, request.subtitle, request.secondary, request.onSuccess, request.onFailure))
 
     private val isBuffering: Boolean get() = stage.player?.playbackState == Player.STATE_BUFFERING
 }

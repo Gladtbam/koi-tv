@@ -168,6 +168,30 @@ class DiskBufferTest {
     }
 
     @Test(timeout = 20_000)
+    fun `跳走又跳回同一个地方，碰到还留着的就接着用，不重复下载，也不会不停重连`() {
+        for (elsewhere in listOf(8, 12, 17, 20, 25)) {
+            breaksAt = Long.MAX_VALUE
+            val buffer = buffer(slots = 40, retryDelay = 60_000)
+            buffer.check(0, 10)
+            waitUntil("没有存满") { buffer.bytesAhead() >= 29_900 }
+            // 在别处存这么多块：空着的 10 格不够时丢掉前面的，出错的那一块也先占过一格
+            breaksAt = 60_000L + elsewhere * 1000
+            buffer.open(60_000)
+            waitUntil("别处没有下载") { buffer.bytesAhead() == elsewhere * 1000 }
+            connections.clear()
+            served = 0
+            buffer.check(0, 10)
+            waitUntil("没有再存满：${buffer.bytesAhead()}") { buffer.bytesAhead() >= 29_900 }
+            Thread.sleep(20)
+            assertTrue("$elsewhere 块：连了 ${connections.size} 次", connections.size <= 1)
+            assertEquals("$elsewhere 块", maxOf(0, elsewhere + 1 - 10) * 1000L, served)
+            breaksAt = Long.MAX_VALUE
+            buffer.check(0)
+            buffer.close()
+        }
+    }
+
+    @Test(timeout = 20_000)
     fun `网络卡住时跳走又跳回来，原来那个连接后来读到的不占着地方`() {
         val buffer = buffer(slots = 12)
         buffer.check(99_000, 10)

@@ -15,7 +15,13 @@ class SoundLossRulesTest {
     private val headphones = SoundOutput(SoundOutputKind.BLUETOOTH, "WH-1000XM5")
     private val lost = mutableListOf<SoundLoss>()
 
-    private fun TestScope.rules(output: SoundOutput = headphones) = SoundLossRules(this, lost::add) { currentTime }.apply { onOutput(output) }
+    /** 还接着别的耳机、音箱。 */
+    private var others = false
+
+    private fun TestScope.rules(output: SoundOutput = headphones) =
+        SoundLossRules(this, lost::add, hasPersonal = { others }) { currentTime }.apply { onOutput(output) }
+
+    private fun TestScope.settle() = advanceTimeBy(SoundLossRules.SWITCH_GRACE_MS + 1)
 
     @Test
     fun `耳机断开时马上停`() = runTest {
@@ -107,6 +113,7 @@ class SoundLossRulesTest {
         val rules = rules()
         rules.onHdmi(plugged = true)
         rules.onRemoved(headphones)
+        settle()
         assertEquals(listOf(SoundLoss.HEADPHONES), lost)
     }
 
@@ -116,6 +123,7 @@ class SoundLossRulesTest {
         rules.onOutput(SoundOutput(SoundOutputKind.HDMI))
         advanceTimeBy(500)
         rules.onRemoved(headphones)
+        settle()
         assertEquals(listOf(SoundLoss.HEADPHONES), lost)
 
         lost.clear()
@@ -123,6 +131,7 @@ class SoundLossRulesTest {
         rules.onOutput(SoundOutput(SoundOutputKind.HDMI))
         advanceTimeBy(SoundLossRules.JUST_CHANGED_MS)
         rules.onRemoved(headphones)
+        settle()
         assertEquals(emptyList<SoundLoss>(), lost)
     }
 
@@ -131,6 +140,32 @@ class SoundLossRulesTest {
         rules().onRemoved(SoundOutput(SoundOutputKind.BLUETOOTH, "手柄"))
         rules(SoundOutput(SoundOutputKind.ARC)).onRemoved(SoundOutput(SoundOutputKind.ARC))
         rules(SoundOutput(SoundOutputKind.HDMI)).onRemoved(SoundOutput(SoundOutputKind.HDMI))
+        settle()
         assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
+    fun `从一个蓝牙耳机换到另一个时不停`() = runTest {
+        val rules = rules()
+        // 系统先断开前一个，再接上后一个
+        rules.onRemoved(headphones)
+        advanceTimeBy(200)
+        others = true
+        settle()
+        assertEquals(emptyList<SoundLoss>(), lost)
+    }
+
+    @Test
+    fun `两种通知都来时只停一次，离开播放页后不再停`() = runTest {
+        val rules = rules()
+        rules.onRemoved(headphones)
+        rules.onBecomingNoisy()
+        settle()
+        assertEquals(listOf(SoundLoss.HEADPHONES), lost)
+
+        rules.onRemoved(headphones)
+        rules.forget()
+        settle()
+        assertEquals(1, lost.size)
     }
 }

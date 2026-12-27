@@ -97,6 +97,11 @@ class PlayPlans internal constructor(
         version = playing.version,
         audioIndex = audioIndex,
         quality = currentQuality,
+        streamQuality = if (currentQuality != StreamQuality.AUTO) {
+            null
+        } else {
+            AutoQuality.chooseForStream(playing.version, measureBandwidth(playing.session, whilePlaying = true), canTranscodeVideo)
+        },
         loweredForBandwidth = playing.autoQuality != null,
         decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
         hdrMode = settings.settings.first().hdrVideo,

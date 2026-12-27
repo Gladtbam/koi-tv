@@ -41,7 +41,7 @@ internal class SoundLossWatcher(
     private val soundOutput: StateFlow<SoundOutput>,
     onLost: (SoundLoss) -> Unit,
 ) {
-    private val rules = SoundLossRules(scope, onLost)
+    private val rules = SoundLossRules(scope, onLost, hasPersonal = { connected().any { soundOutput(it).isPersonal } })
     private val audioManager get() = context.getSystemService(AudioManager::class.java)
     private var registered = false
     private var watching: Job? = null
@@ -94,12 +94,22 @@ internal class SoundLossWatcher(
     }
 }
 
+/** 耳机、音箱这类断开后不该接着从电视里放出来的。 */
+private val SoundOutput.isPersonal: Boolean
+    get() = when (kind) {
+        SoundOutputKind.BLUETOOTH, SoundOutputKind.USB, SoundOutputKind.WIRED -> true
+        else -> false
+    }
+
 /**
- * 耳机断开时马上停。HDMI 断开时先等 [HDMI_GRACE_MS]：换刷新率、功放切换输入时 HDMI 也会断一下再连上，那不是关电视。
+ * 系统说声音要换到喇叭时马上停。只知道耳机断开了时先等 [SWITCH_GRACE_MS]：从一个蓝牙耳机换到另一个时，系统先断开前一个
+ * 再接上后一个；还接着别的耳机、音箱（[hasPersonal]）就不停，和系统的规则一样。
+ * HDMI 断开时先等 [HDMI_GRACE_MS]：换刷新率、功放切换输入时 HDMI 也会断一下再连上，那不是关电视。
  */
 internal class SoundLossRules(
     private val scope: CoroutineScope,
     private val onLost: (SoundLoss) -> Unit,
+    private val hasPersonal: () -> Boolean,
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
     /** 声音正从哪里出来，在这之前从哪里，什么时候换的。 */
@@ -110,6 +120,7 @@ internal class SoundLossRules(
     /** HDMI 接着电视。还不知道时为 null；电视机自己播放时一直是 false。 */
     private var hdmiPlugged: Boolean? = null
     private var waiting: Job? = null
+    private var leaving: Job? = null
 
     fun onBecomingNoisy() {
         val fromHdmi = when (output.kind) {
@@ -119,7 +130,9 @@ internal class SoundLossRules(
             SoundOutputKind.OTHER -> hdmiPlugged == true || waiting?.isActive == true
             else -> false
         }
-        if (fromHdmi) waitForHdmi() else onLost(SoundLoss.HEADPHONES)
+        if (fromHdmi) return waitForHdmi()
+        leaving?.cancel()
+        onLost(SoundLoss.HEADPHONES)
     }
 
     fun onOutput(current: SoundOutput) {
@@ -131,12 +144,13 @@ internal class SoundLossRules(
 
     /** [removed] 断开了。声音正从它那里出来时停下；换到别的设备的通知可能先到，刚换走的也算。 */
     fun onRemoved(removed: SoundOutput) {
-        val personal = when (removed.kind) {
-            SoundOutputKind.BLUETOOTH, SoundOutputKind.USB, SoundOutputKind.WIRED -> true
-            else -> false
-        }
         val inUse = removed == output || (removed == outputBefore && now() - outputChangedAt < JUST_CHANGED_MS)
-        if (personal && inUse) onLost(SoundLoss.HEADPHONES)
+        if (!removed.isPersonal || !inUse) return
+        leaving?.cancel()
+        leaving = scope.launch {
+            delay(SWITCH_GRACE_MS)
+            if (!hasPersonal()) onLost(SoundLoss.HEADPHONES)
+        }
     }
 
     fun onHdmi(plugged: Boolean) {
@@ -148,6 +162,7 @@ internal class SoundLossRules(
     /** 离开播放页后可能换过设备，回来时重新认。 */
     fun forget() {
         stopWaiting()
+        leaving?.cancel()
         hdmiPlugged = null
     }
 
@@ -167,5 +182,6 @@ internal class SoundLossRules(
     companion object {
         const val HDMI_GRACE_MS = 8_000L
         const val JUST_CHANGED_MS = 2_000L
+        const val SWITCH_GRACE_MS = 500L
     }
 }
