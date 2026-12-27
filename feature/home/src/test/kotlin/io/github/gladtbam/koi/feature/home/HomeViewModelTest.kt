@@ -4,11 +4,14 @@ import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
+import io.github.gladtbam.koi.core.data.LibraryVisit
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.NewItems
 import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.Rewatches
+import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -22,6 +25,7 @@ import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import io.github.gladtbam.koi.core.model.WatchedItem
 import io.github.gladtbam.koi.core.testing.FakeDroppedSeriesRepository
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
+import io.github.gladtbam.koi.core.testing.FakeLibraryVisitRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
 import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
@@ -61,9 +65,11 @@ class HomeViewModelTest {
 
     private val nextUp = NextUp(FakeDroppedSeriesRepository(), rewatches, sessions, playbackEvents, CoroutineScope(Dispatchers.Unconfined))
 
+    private val visits = FakeLibraryVisitRepository()
+
     private fun viewModel() = HomeViewModel(
         sessions, service, { signedOut += it }, playbackEvents, mediaLibraries, homeLayouts,
-        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, FakeLocalNetworkAccess(),
+        HomeSuggestions(service, CoroutineScope(Dispatchers.Unconfined)), nextUp, NewItems(service, visits), FakeLocalNetworkAccess(),
     ).also { showing(it.uiState) }
 
     private fun HomeViewModel.rows(): List<HomeRow> =
@@ -86,6 +92,20 @@ class HomeViewModelTest {
         )
         assertEquals("小明", viewModel.uiState.value.userName)
         assertEquals("家里的 NAS", viewModel.uiState.value.serverName)
+    }
+
+    @Test
+    fun `上次打开以后入库的标出来，这次没读到时原来标着的不变`() = runTest {
+        val hourAgo = Instant.now().minusSeconds(3600)
+        visits.accounts[testSession.key] = listOf(LibraryVisit(hourAgo.toEpochMilli(), hourAgo.toEpochMilli()))
+        service.latest[shows.id] = ServerResult.Success(listOf(item("s1", MediaType.SERIES)))
+        service.added = ServerResult.Success(listOf(AddedItem(item("e1", MediaType.EPISODE).copy(seriesId = "s1"), Instant.now())))
+        val viewModel = viewModel()
+        assertEquals(setOf("e1", "s1"), viewModel.uiState.value.newItems)
+
+        service.added = ServerResult.Failure(ServerError.UNREACHABLE)
+        viewModel.refresh()
+        assertEquals(setOf("e1", "s1"), viewModel.uiState.value.newItems)
     }
 
     @Test

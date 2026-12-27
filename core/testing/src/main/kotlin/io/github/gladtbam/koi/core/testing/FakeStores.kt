@@ -5,6 +5,8 @@ import io.github.gladtbam.koi.core.data.DroppedSeries
 import io.github.gladtbam.koi.core.data.DroppedSeriesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.LibraryVisit
+import io.github.gladtbam.koi.core.data.LibraryVisitRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
@@ -115,6 +117,18 @@ class FakeStoppedReports : StoppedReports by unused() {
 
     override suspend fun forget(session: Session, itemId: String) {
         forgotten += itemId
+    }
+}
+
+/** 存在内存里的“最近几次打开”，按账号。 */
+class FakeLibraryVisitRepository : LibraryVisitRepository {
+    val accounts = mutableMapOf<String, List<LibraryVisit>>()
+
+    override suspend fun update(accountKey: String, transform: (List<LibraryVisit>) -> List<LibraryVisit>): List<LibraryVisit> =
+        transform(accounts[accountKey].orEmpty()).also { accounts[accountKey] = it }
+
+    override suspend fun clear(accountKey: String) {
+        accounts -= accountKey
     }
 }
 

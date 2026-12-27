@@ -14,7 +14,7 @@ fun interface SignOut {
 /**
  * 先让服务器作废令牌，再删掉会话。服务器连不上也照样退出，[ServerAuthenticator.logout] 自己有超时。
  *
- * 不留下搜过什么、在重看和不再追哪些剧、没报成的进度、哪些片子缺字体，也不再同步设置；进度和收藏在服务器上，其他按账号记的设置重新登录后还能用。
+ * 不留下搜过什么、在重看和不再追哪些剧、最近几次打开的时间、没报成的进度、哪些片子缺字体，也不再同步设置；进度和收藏在服务器上，其他按账号记的设置重新登录后还能用。
  * 还有别的账号时改用最近登录的那个（有 PIN 时先回到选账号），没有就回到登录流程。
  */
 internal class DefaultSignOut @Inject constructor(
@@ -26,6 +26,7 @@ internal class DefaultSignOut @Inject constructor(
     private val fontRules: FontRulesRepository,
     private val rewatches: RewatchRepository,
     private val droppedSeries: DroppedSeriesRepository,
+    private val libraryVisits: LibraryVisitRepository,
     private val settingsSync: SettingsSync,
 ) : SignOut {
 
@@ -36,6 +37,7 @@ internal class DefaultSignOut @Inject constructor(
         fontRules.clearMissing(session.key)
         rewatches.clear(session.key)
         droppedSeries.clear(session.key)
+        libraryVisits.clear(session.key)
         val next = sessions.sessions.first().lastOrNull { it.key != session.key }?.key
         settingsSync.forget(session.key, isLast = next == null)
         // 会话一删，退出按钮所在的页面马上关闭，协程也随之取消，所以放在最后

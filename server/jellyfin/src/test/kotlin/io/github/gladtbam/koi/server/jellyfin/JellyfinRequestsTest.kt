@@ -61,6 +61,7 @@ class JellyfinRequestsTest {
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
         add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
         add("watchHistory" to { watchHistory(session, 50, 50) })
+        add("recentlyAdded" to { recentlyAdded(session, 200) })
         add("latestItems" to { latestItems(session, library, 16) })
         add("seasons" to { seasons(session, id(4)) })
         add("episodes" to { episodes(session, id(4), id(5)) })

@@ -76,6 +76,9 @@ interface MediaLibraryService {
     /** 某个媒体库最近添加的内容，同一部剧的多集合并成一项。 */
     suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>>
 
+    /** 所有媒体库里最近入库、还没看完的电影、单集和视频，最近的在前，最多 [limit] 项。只用来知道有哪些，不带图片。 */
+    suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>>
+
     /** 看过和看了一半的电影、单集和视频，最近看的在前，从第 [startIndex] 项起请求 [limit] 项。一页里可能不到 [limit] 项，见 [WatchHistoryPage]。 */
     suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage>
 

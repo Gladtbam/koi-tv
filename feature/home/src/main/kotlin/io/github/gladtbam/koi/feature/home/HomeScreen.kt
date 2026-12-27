@@ -260,10 +260,11 @@ private fun HomeRows(
             itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> (row as? HomeRow.Items)?.style }) { rowIndex, row ->
                 when (row) {
                     is HomeRow.Items -> {
-                        // 卡片的回调只引用这两项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
+                        // 卡片的回调只引用这几项，不引用整行：行里有一部变了时，其他卡片不用跟着重组
                         val rowKey = row.key
                         val resuming = row.title == RowTitle.ContinueWatching
                         val following = resuming || row.title == RowTitle.NextUp
+                        val marksNew = row.marksNew
                         val rowState = rememberLazyListState()
                         KeepFocusedInPlace(rowState, keys = remember(row) { row.items.map { it.id } + listOfNotNull(row.more?.let { MORE_KEY }) }) {
                             focusedCard?.takeIf { it.rowKey == rowKey }?.itemId
@@ -285,11 +286,12 @@ private fun HomeRows(
                                 // 合成一行时里面也有“接下来”的，没有进度，不能移出“继续观看”
                                 val started = item.resumePositionMillis != null
                                 val openMenu = { onItemMenu(item, resuming && started, following && !started) }
+                                val isNew = marksNew && item.id in uiState.newItems
                                 when (row.style) {
                                     CardStyle.POSTER ->
-                                        PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
+                                        PosterCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, isNew = isNew, onLongClick = openMenu)
                                     CardStyle.THUMB ->
-                                        ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, onLongClick = openMenu)
+                                        ThumbCard(item, onClick = { onItemClick(item) }, modifier = cardModifier, isNew = isNew, onLongClick = openMenu)
                                 }
                             }
                             row.more?.let { more ->

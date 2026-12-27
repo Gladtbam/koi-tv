@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.jellyfin
 
+import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -356,6 +357,33 @@ internal class JellyfinLibraryService @Inject constructor(
             item.toMediaItem(session.server.baseUrl) to item.userData?.lastPlayedDate?.atZone(ZoneId.systemDefault())?.toInstant()
         }
         ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
+    }
+
+    override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> = call(session) { api ->
+        val result = api.cards(
+            session,
+            "/Items",
+            mapOf(
+                "recursive" to true,
+                "includeItemTypes" to listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO),
+                "filters" to listOf(ItemFilter.IS_UNPLAYED),
+                // 服务器按剧集资料补出来、没有文件的不算入库
+                "isMissing" to false,
+                "sortBy" to listOf(ItemSortBy.DATE_CREATED),
+                "sortOrder" to listOf(SortOrder.DESCENDING),
+                "limit" to limit,
+                "fields" to listOf(ItemFields.DATE_CREATED),
+                "enableUserData" to true,
+                "enableImages" to false,
+                "collapseBoxSetItems" to false,
+                "enableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            result.items.filterNot { it.locationType == LocationType.VIRTUAL }.mapNotNull { item ->
+                item.dateCreated?.let { AddedItem(item.toMediaItem(session.server.baseUrl), it.atZone(ZoneId.systemDefault()).toInstant()) }
+            },
+        )
     }
 
     override suspend fun latestItems(

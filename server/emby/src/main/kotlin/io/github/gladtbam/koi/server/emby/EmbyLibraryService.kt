@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
@@ -331,6 +332,31 @@ internal class EmbyLibraryService @Inject constructor(
         )
         val items = result.items.map { it.toMediaItem(session.server.baseUrl) to instant(it.userData?.lastPlayedDate) }
         ServerResult.Success(WatchHistoryPage.of(items, startIndex, limit))
+    }
+
+    override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> = call(session) {
+        val result = items(
+            session,
+            "/Users/${urlEncode(session.userId)}/Items",
+            mapOf(
+                "Recursive" to true,
+                "IncludeItemTypes" to "Movie,Episode,Video",
+                "Filters" to "IsUnplayed",
+                "SortBy" to "DateCreated",
+                "SortOrder" to "Descending",
+                "Limit" to limit,
+                "Fields" to "DateCreated",
+                "EnableUserData" to true,
+                "EnableImages" to false,
+                "EnableTotalRecordCount" to false,
+            ),
+        )
+        ServerResult.Success(
+            // 服务器按剧集资料补出来、没有文件的不算入库
+            result.items.filterNot { it.isVirtual }.mapNotNull { item ->
+                instant(item.dateCreated)?.let { AddedItem(item.toMediaItem(session.server.baseUrl), it) }
+            },
+        )
     }
 
     override suspend fun latestItems(

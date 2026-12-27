@@ -58,7 +58,7 @@ private const val MISSING_IMAGE_ALPHA = 0.35f
  * 竖版海报卡片：电影、剧集。
  *
  * [fillWidth] 为 true 时宽度占满所在的格子、高度按比例算，媒体库网格按屏宽排列时用；否则是固定的 [PosterWidth]。
- * [onLongClick] 在按住确认键时调用，用来打开卡片菜单。
+ * [isNew] 为 true 时在左上角标“新”。[onLongClick] 在按住确认键时调用，用来打开卡片菜单。
  */
 @Composable
 fun PosterCard(
@@ -66,6 +66,7 @@ fun PosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    isNew: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     CardWithCaption(
@@ -74,12 +75,16 @@ fun PosterCard(
         fillWidth = fillWidth,
         title = workTitle(item),
         subtitle = item.cardSubtitle(includeEpisodeName = false),
-        state = item.unplayedCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
+        state = spokenList(
+            if (isNew) stringResource(R.string.ui_spoken_new) else null,
+            item.unplayedCount?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.ui_spoken_unplayed, it, it) } ?: progressText(item),
+        ),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
     ) {
         MediaImage(image = item.poster, fallbackText = workTitle(item))
+        if (isNew) NewBadge()
         item.unplayedCount?.takeIf { it > 0 }?.let { count ->
             Badge(text = count.toString(), modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
@@ -87,13 +92,14 @@ fun PosterCard(
     }
 }
 
-/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth]、[onLongClick] 同 [PosterCard]。 */
+/** 横版卡片：继续观看、接下来、家庭视频。[fillWidth]、[isNew]、[onLongClick] 同 [PosterCard]。 */
 @Composable
 fun ThumbCard(
     item: MediaItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    isNew: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     CardWithCaption(
@@ -102,12 +108,13 @@ fun ThumbCard(
         fillWidth = fillWidth,
         title = workTitle(item),
         subtitle = item.cardSubtitle(includeEpisodeName = true),
-        state = progressText(item),
+        state = if (isNew) stringResource(R.string.ui_spoken_new) else progressText(item),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
     ) {
         MediaImage(image = item.thumb, fallbackText = workTitle(item))
+        if (isNew) NewBadge()
         item.progress?.let { WatchProgressBar(progress = it, modifier = Modifier.align(Alignment.BottomCenter)) }
     }
 }
@@ -292,6 +299,11 @@ fun WatchProgressBar(progress: Float, modifier: Modifier = Modifier, track: Colo
                 .background(KoiTheme.colors.progressPlayed),
         )
     }
+}
+
+@Composable
+private fun BoxScope.NewBadge() {
+    Badge(text = stringResource(R.string.ui_new), modifier = Modifier.align(Alignment.TopStart).padding(6.dp))
 }
 
 @Composable

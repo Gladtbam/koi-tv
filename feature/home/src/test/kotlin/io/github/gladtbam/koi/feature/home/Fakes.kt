@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.home
 
+import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
@@ -43,6 +44,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         return suggestions
     }
     override suspend fun libraries(session: Session) = libraries
+
+    var added: ServerResult<List<AddedItem>> = ServerResult.Success(emptyList())
+    override suspend fun recentlyAdded(session: Session, limit: Int) = added
+
     override suspend fun resumeItems(session: Session, limit: Int) = resume
     override suspend fun nextUp(session: Session, limit: Int) = nextUp
 

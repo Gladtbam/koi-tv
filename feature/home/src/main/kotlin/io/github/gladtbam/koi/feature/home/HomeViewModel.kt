@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
 import io.github.gladtbam.koi.core.data.HomeSuggestions
 import io.github.gladtbam.koi.core.data.MediaLibraries
+import io.github.gladtbam.koi.core.data.NewItems
 import io.github.gladtbam.koi.core.data.NextUp
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.RefreshCause
@@ -46,6 +47,8 @@ data class HomeUiState(
     val serverName: String = "",
     val content: HomeContent = HomeContent.Loading,
     val loggingOut: Boolean = false,
+    /** 新入库的，只在 [HomeRow.Items.marksNew] 的行里标出来，见 [NewItems]。 */
+    val newItems: Set<String> = emptySet(),
 )
 
 sealed interface HomeContent {
@@ -78,7 +81,10 @@ sealed interface HomeRow {
         val items: List<MediaItem>,
         /** 自己加的行没列完时是这一行，最后放一张“查看全部”。 */
         val more: CustomHomeRow? = null,
-    ) : HomeRow
+    ) : HomeRow {
+        /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */
+        val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp || title is RowTitle.Latest
+    }
 }
 
 sealed interface RowTitle {
@@ -118,6 +124,7 @@ class HomeViewModel @Inject constructor(
     private val homeLayouts: HomeLayoutRepository,
     private val suggestions: HomeSuggestions,
     private val nextUp: NextUp,
+    private val newItems: NewItems,
     private val localNetwork: LocalNetworkAccess,
 ) : ViewModel() {
 
@@ -175,10 +182,16 @@ class HomeViewModel @Inject constructor(
                     content = if (quiet || it.content is HomeContent.Rows) it.content else HomeContent.Loading,
                 )
             }
+            var marked = false
             load(session, keepFailedRows = quiet, keepSuggestions) { loaded ->
                 _uiState.update {
                     val keep = quiet && loaded is HomeContent.Error && it.content != HomeContent.Loading
                     if (keep) it else it.copy(content = loaded)
+                }
+                // 各行都出来了再问哪些是新的，不和它们抢；没读到时原来标着的不变
+                if (!marked && loaded is HomeContent.Rows && loaded.rows.any { it is HomeRow.Items && it.marksNew }) {
+                    marked = true
+                    launch { newItems.get(session)?.let { ids -> _uiState.update { it.copy(newItems = ids) } } }
                 }
             }
         }

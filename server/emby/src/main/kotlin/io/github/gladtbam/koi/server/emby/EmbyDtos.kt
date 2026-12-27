@@ -170,6 +170,8 @@ internal data class BaseItemDto(
     val genreItems: List<NamedIdDto>? = null,
     val studios: List<NamedIdDto>? = null,
     val tagItems: List<NamedIdDto>? = null,
+    /** 入库时间，ISO 8601。列表里要用 Fields 请求 DateCreated 才有。 */
+    val dateCreated: String? = null,
     /** 人物的生日，ISO 8601 时间。 */
     val premiereDate: String? = null,
     /** 人物的出生地。 */

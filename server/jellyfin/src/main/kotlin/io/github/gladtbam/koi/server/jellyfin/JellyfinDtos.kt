@@ -44,6 +44,8 @@ internal data class CardItemDto(
     @SerialName("ParentIndexNumber") val parentIndexNumber: Int? = null,
     @SerialName("ProductionYear") val productionYear: Int? = null,
     @SerialName("PremiereDate") val premiereDate: LocalDateTime? = null,
+    /** 入库时间，请求里要带 fields=DateCreated 才有。 */
+    @SerialName("DateCreated") val dateCreated: LocalDateTime? = null,
     @SerialName("LocationType") val locationType: LocationType? = null,
     @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
     @SerialName("UserData") val userData: CardUserDataDto? = null,
@@ -101,6 +103,7 @@ internal fun BaseItemDto.toCard(): CardItemDto = CardItemDto(
     parentIndexNumber = parentIndexNumber,
     productionYear = productionYear,
     premiereDate = premiereDate,
+    dateCreated = dateCreated,
     locationType = locationType,
     runTimeTicks = runTimeTicks,
     userData = userData?.toCard(),

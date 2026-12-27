@@ -60,6 +60,9 @@ GET /Shows/Upcoming enableImageTypes=Primary&enableImageTypes=Thumb&enableImageT
 watchHistory
 GET /Items collapseBoxSetItems=false&enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=false&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&includeItemTypes=MusicVideo&limit=50&recursive=true&sortBy=DatePlayed&sortOrder=Descending&startIndex=50&userId=00000000-0000-0000-0000-000000000099
 
+recentlyAdded
+GET /Items collapseBoxSetItems=false&enableImages=false&enableTotalRecordCount=false&enableUserData=true&fields=DateCreated&filters=IsUnplayed&includeItemTypes=Movie&includeItemTypes=Episode&includeItemTypes=Video&isMissing=false&limit=200&recursive=true&sortBy=DateCreated&sortOrder=Descending&userId=00000000-0000-0000-0000-000000000099
+
 latestItems
 GET /Items/Latest enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&groupItems=true&imageTypeLimit=1&limit=16&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 

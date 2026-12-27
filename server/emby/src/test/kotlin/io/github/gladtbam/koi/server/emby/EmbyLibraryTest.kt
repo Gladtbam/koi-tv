@@ -62,7 +62,11 @@ class EmbyLibraryTest {
                         "Upcoming" -> UPCOMING
                         "Persons" -> PERSONS
                         "Episodes", "Missing" -> EPISODES
-                        "Items" -> if (url.queryParameter("SortBy") == "DatePlayed") HISTORY else ITEMS
+                        "Items" -> when (url.queryParameter("SortBy")) {
+                            "DatePlayed" -> HISTORY
+                            "DateCreated" -> ADDED
+                            else -> ITEMS
+                        }
                         else -> ITEMS
                     }
                     Response.Builder()
@@ -210,6 +214,16 @@ class EmbyLibraryTest {
     }
 
     @Test
+    fun `最近入库的带入库时间，没有文件的和没有时间的不算`() = runBlocking {
+        val added = (service.recentlyAdded(session, limit = 200) as ServerResult.Success).value
+
+        assertEquals("IsUnplayed", requests.single().queryParameter("Filters"))
+        assertEquals("DateCreated", requests.single().queryParameter("Fields"))
+        assertEquals(listOf("a1" to Instant.parse("2026-12-22T21:33:55Z")), added.map { it.item.id to it.addedAt })
+        assertEquals("s1", added.single().item.seriesId)
+    }
+
+    @Test
     fun `缺失的单集分播过的和还没播的两处问，没有 ID 的也分得开`() = runBlocking {
         val missing = (service.missingEpisodes(session, "s1") as ServerResult.Success).value
 
@@ -261,6 +275,10 @@ class EmbyLibraryTest {
         const val HISTORY = """{"Items":[{"Id":"h1","Name":"某一集","Type":"Episode",""" +
             """"UserData":{"PlaybackPositionTicks":0,"Played":true,"LastPlayedDate":"2026-12-22T15:08:56.0000000Z"}},""" +
             """{"Id":"h2","Name":"没放过","Type":"Episode","UserData":{"PlaybackPositionTicks":0,"Played":false}}]}"""
+
+        const val ADDED = """{"Items":[{"Id":"a1","Name":"某一集","Type":"Episode","SeriesId":"s1","DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
+            """{"Id":"a2","Name":"没有文件","Type":"Episode","LocationType":"Virtual","DateCreated":"2026-12-22T21:33:55.0000000Z"},""" +
+            """{"Id":"a3","Name":"没有时间","Type":"Movie"}]}"""
 
         const val PERSONS = """{"Items":[{"Id":"p1","Name":"某演员","Type":"Person","ImageTags":{"Primary":"t1"}},""" +
             """{"Id":"p2","Name":"某导演","Type":"Person"},{"Id":"p3","Type":"Person"}],"TotalRecordCount":0}"""

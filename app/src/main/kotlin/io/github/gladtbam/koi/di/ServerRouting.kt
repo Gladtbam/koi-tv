@@ -5,6 +5,7 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import io.github.gladtbam.koi.core.model.AccountInfo
+import io.github.gladtbam.koi.core.model.AddedItem
 import io.github.gladtbam.koi.core.model.AddressCheck
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -200,6 +201,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun watchHistory(session: Session, startIndex: Int, limit: Int): ServerResult<WatchHistoryPage> =
         of(session).watchHistory(session, startIndex, limit)
+
+    override suspend fun recentlyAdded(session: Session, limit: Int): ServerResult<List<AddedItem>> =
+        of(session).recentlyAdded(session, limit)
 
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =
         of(session).latestItems(session, library, limit)
