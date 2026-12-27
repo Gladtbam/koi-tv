@@ -222,7 +222,7 @@ private fun HomeRows(
                 .focusMemoryContainer(focusMemory)
                 .refocusWhenGone(
                     memory = focusMemory,
-                    replacement = { focusedCard?.replacementIn(rows)?.let { (row, item) -> "$row/$item" } },
+                    replacement = { focusedCard?.replacementIn(rows, elsewhere)?.let { (row, item) -> "$row/$item" } },
                     // 整行没了时，顶上来的那一行可能在屏幕外面
                     scrollTo = { key ->
                         val index = rows.indexOfFirst { key.startsWith("${it.key}/") } + 1
@@ -314,7 +314,7 @@ private fun HomeRows(
     }
 }
 
-private const val HEADER_KEY = "header"
+internal const val HEADER_KEY = "header"
 
 /** 一行最后“查看全部”那张卡片的 key，不会和条目 ID 重复。 */
 internal const val MORE_KEY = "more"
@@ -322,8 +322,11 @@ internal const val MORE_KEY = "more"
 /** 焦点所在的卡片：在哪一行、第几张。“查看全部”那张的 [itemId] 是 [MORE_KEY]。 */
 internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemId: String, val itemIndex: Int) {
 
-    /** 内容换成 [rows] 后焦点该放到哪张卡片（行的 key 和条目 ID）；原来那张还在时返回 null，不用动。 */
-    fun replacementIn(rows: List<HomeRow>): Pair<String, String>? {
+    /**
+     * 内容换成 [rows]、右上角换成 [elsewhere] 后焦点该放到哪张卡片（行的 key 和条目 ID）；原来那张还在时返回 null，不用动。
+     */
+    fun replacementIn(rows: List<HomeRow>, elsewhere: List<ElsewhereItem> = emptyList()): Pair<String, String>? {
+        if (rowKey == HEADER_KEY && elsewhere.any { it.playing.sessionId == itemId }) return null
         val lists = rows.filterIsInstance<HomeRow.Items>()
         val same = lists.firstOrNull { it.key == rowKey }
         if (same != null) {

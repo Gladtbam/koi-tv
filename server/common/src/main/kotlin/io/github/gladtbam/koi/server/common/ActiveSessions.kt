@@ -46,9 +46,12 @@ object ActiveSessions {
             deviceName = string("DeviceName") ?: string("Client") ?: return null,
             itemId = item.string("Id")?.let(convertId) ?: return null,
             positionMillis = (state?.get("PositionTicks") as? JsonPrimitive)?.longOrNull?.div(TICKS_PER_MILLISECOND) ?: 0,
-            canStop = (this["SupportsRemoteControl"] as? JsonPrimitive)?.booleanOrNull == true,
+            canStop = isTrue("SupportsRemoteControl"),
+            isPaused = state?.isTrue("IsPaused") == true,
         )
     }
+
+    private fun JsonObject.isTrue(name: String): Boolean = (this[name] as? JsonPrimitive)?.booleanOrNull == true
 
     private fun JsonObject.string(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 

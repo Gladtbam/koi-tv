@@ -1,7 +1,8 @@
 package io.github.gladtbam.koi.feature.home
 
-import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -17,6 +18,14 @@ class FocusedCardTest {
     @Test
     fun `卡片还在时不动焦点`() {
         assertNull(FocusedCard("resume", 0, "b", 1).replacementIn(listOf(row("resume", "b", "a", "c"), latest)))
+    }
+
+    @Test
+    fun `右上角别的设备的卡片还在时不动焦点，没了给第一行`() {
+        val phone = FocusedCard(HEADER_KEY, 0, "phone", 0)
+        val elsewhere = listOf(ElsewhereItem(PlayingElsewhere("phone", "Pixel 9", "x", 0, canStop = true), item("x")))
+        assertNull(phone.replacementIn(listOf(resume, latest), elsewhere))
+        assertEquals("resume" to "a", phone.replacementIn(listOf(resume, latest), emptyList()))
     }
 
     @Test

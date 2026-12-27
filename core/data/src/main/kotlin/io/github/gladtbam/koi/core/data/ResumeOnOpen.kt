@@ -4,6 +4,7 @@ import android.os.SystemClock
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import javax.inject.Inject
@@ -15,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 打开 Koi 时接着上次看的播放（[PlaybackSettings.resumeOnOpen]）：看了一半的从停下的地方接着，看完了的播下一集，
- * 哪个最近看过就播哪个。
+ * 哪个最近看过就播哪个。同一个账号正在别的设备上看着它时不播，首页上有那台设备的卡片可以按。
  *
  * 启动、按返回键退出后又打开、离开半小时以上再回来，都算打开了 Koi，每次只接着播一次；回来时停在播放页的不算。
  * 都在主线程上用。
@@ -27,6 +28,7 @@ class ResumeOnOpen internal constructor(
     private val settings: PlaybackSettingsRepository,
     private val library: MediaLibraryService,
     private val nextUp: NextUp,
+    private val remote: RemoteControlService,
     private val nowMillis: () -> Long,
 ) {
     @Inject
@@ -36,7 +38,8 @@ class ResumeOnOpen internal constructor(
         settings: PlaybackSettingsRepository,
         library: MediaLibraryService,
         nextUp: NextUp,
-    ) : this(sessions, gate, settings, library, nextUp, SystemClock::elapsedRealtime)
+        remote: RemoteControlService,
+    ) : this(sessions, gate, settings, library, nextUp, remote, SystemClock::elapsedRealtime)
 
     /** 刚打开 Koi，还没接着播过。 */
     private var opened = false
@@ -98,9 +101,22 @@ class ResumeOnOpen internal constructor(
     private suspend fun latest(session: Session): MediaItem? = coroutineScope {
         val resume = async { (library.resumeItems(session, LIMIT) as? ServerResult.Success)?.value }
         val following = async { (nextUp.get(session, LIMIT) as? ServerResult.Success)?.value }
-        val history = async { (library.watchHistory(session, 0, HISTORY_LIMIT) as? ServerResult.Success)?.value?.items.orEmpty() }
+        val history = async { (library.watchHistory(session, 0, HISTORY_LIMIT) as? ServerResult.Success)?.value?.items }
+        val elsewhere = async { remote.playingElsewhere(session) }
         // 少读到一样就可能播错，不如不播
-        mergeNextUp(resume.await() ?: return@coroutineScope null, following.await() ?: return@coroutineScope null, history.await()).firstOrNull()
+        nextUp.merge(
+            session,
+            resume.await() ?: return@coroutineScope null,
+            following.await() ?: return@coroutineScope null,
+            history.await() ?: return@coroutineScope null,
+        ).firstOrNull()?.takeIf { item ->
+            // 在那边暂停了，多半是换到电视上来看
+            when (val playing = elsewhere.await()) {
+                is ServerResult.Success -> playing.value.none { it.itemId == item.id && !it.isPaused }
+                // 有的服务器不让看别的设备，那就一直问不到
+                is ServerResult.Failure -> !playing.error.isTemporary
+            }
+        }
     }
 
     internal companion object {

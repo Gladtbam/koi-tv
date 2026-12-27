@@ -61,16 +61,16 @@ class ElsewhereViewModel @Inject constructor(
     }
 
     /**
-     * 让那台设备停下，返回在这台电视上接着看的请求。位置重新问一次：显示着的可能是十几秒以前的。
-     * 服务器回得慢时不等，先播放。
+     * 让那台设备停下，返回在这台电视上接着看的请求。重新问一次它在播什么：[shown] 可能是十几秒以前的，
+     * 之后它也许已经接着放下一集了，那就从下一集接着看。服务器回得慢时不等，按显示着的播放。
      */
     suspend fun takeOver(shown: PlayingElsewhere): PlaybackRequest {
         val session = sessionRepository.activeSession.first()
         val latest = session?.let { withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.playingElsewhere(it) } }
-        val playing = (latest as? ServerResult.Success)?.value
-            ?.firstOrNull { it.sessionId == shown.sessionId && it.itemId == shown.itemId }
-            ?: shown
-        if (session != null && playing.canStop) withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.stopElsewhere(session, playing) }
+        val now = if (latest is ServerResult.Success) latest.value.firstOrNull { it.sessionId == shown.sessionId } else shown
+        // 已经自己停了的不用再让它停
+        if (session != null && now?.canStop == true) withTimeoutOrNull(TAKE_OVER_WAIT_MS) { remote.stopElsewhere(session, now) }
+        val playing = now ?: shown
         // 版本由 Koi 按这台电视能播的选，不跟着手机
         return PlaybackRequest(playing.itemId, startPositionMillis = playing.positionMillis)
     }

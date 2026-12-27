@@ -120,7 +120,7 @@ collectionItemIds
 GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&parentId=00000000-0000-0000-0000-000000000010&sortBy=ProductionYear&sortBy=PremiereDate&sortBy=SortName&sortOrder=Ascending&sortOrder=Ascending&sortOrder=Ascending&userId=00000000-0000-0000-0000-000000000099
 
 similarItems
-GET /Items/00000000-0000-0000-0000-000000000006/Similar limit=16&userId=00000000-0000-0000-0000-000000000099
+GET /Items/00000000-0000-0000-0000-000000000006/Similar fields=OriginalTitle&limit=16&userId=00000000-0000-0000-0000-000000000099
 
 extras
 GET /Items/00000000-0000-0000-0000-000000000006/LocalTrailers userId=00000000-0000-0000-0000-000000000099

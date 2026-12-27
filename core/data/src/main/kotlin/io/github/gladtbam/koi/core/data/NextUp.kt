@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.core.data
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.WatchedItem
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,10 @@ class NextUp @Inject constructor(
             }
         }
     }
+
+    /** 把“继续观看”[resume] 和“接下来”[nextUp] 合成一行，最近看的在前，见 [mergeNextUp]。 */
+    suspend fun merge(session: Session, resume: List<MediaItem>, nextUp: List<MediaItem>, history: List<WatchedItem>): List<MediaItem> =
+        mergeNextUp(resume, nextUp, history, rewatches.watchedAt(session))
 
     /** 不再列出 [episode] 所在的剧。在应用级作用域里存，按完马上离开页面也能存上。 */
     fun drop(episode: MediaItem) {

@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -124,6 +125,10 @@ class Rewatches internal constructor(
             }
         }
     }
+
+    /** 正在重看的各部剧最近是什么时候看的，按剧的 ID。 */
+    suspend fun watchedAt(session: Session): Map<String, Instant> =
+        store.rewatches(session.key).first().associate { it.seriesId to Instant.ofEpochMilli(it.watchedAtMillis) }
 
     /** 各部剧接下来的一集，按剧的 ID。读不到的、已经看完的没有。 */
     private suspend fun nextEpisodes(session: Session, all: List<Rewatch>): Map<String, MediaItem> = coroutineScope {

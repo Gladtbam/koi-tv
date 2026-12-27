@@ -15,8 +15,12 @@ class MergeNextUpTest {
 
     private fun MediaItem.at(hour: Int) = WatchedItem(this, Instant.parse("2026-12-25T00:00:00Z").plusSeconds(hour * 3600L))
 
-    private fun merge(resume: List<MediaItem>, nextUp: List<MediaItem>, vararg history: WatchedItem) =
-        mergeNextUp(resume, nextUp, history.toList()).map { it.id }
+    private fun merge(
+        resume: List<MediaItem>,
+        nextUp: List<MediaItem>,
+        vararg history: WatchedItem,
+        rewatched: Map<String, Instant> = emptyMap(),
+    ) = mergeNextUp(resume, nextUp, history.toList(), rewatched).map { it.id }
 
     @Test
     fun `看了一半的和该看下一集的按最近看的时间排在一起`() {
@@ -50,6 +54,22 @@ class MergeNextUpTest {
         // 历史读不到：看了一半的在前
         assertEquals(listOf("a3", "film", "b5"), merge(listOf(half, film), listOf(episode("b5", "b"))))
         assertEquals(listOf("b5"), merge(emptyList(), listOf(episode("b5", "b"))))
+    }
+
+    @Test
+    fun `正在重看的剧看得早、历史里已经没有了时，不当成最近看的`() {
+        val half = episode("a3", "a")
+        val rewatched = mapOf("r" to episode("r1", "r").at(-72).lastPlayed)
+        val nextUp = listOf(episode("r2", "r"), episode("b5", "b"))
+        assertEquals(
+            listOf("b5", "a3", "r2"),
+            merge(listOf(half), nextUp, episode("b4", "b").at(9), half.at(8), rewatched = rewatched),
+        )
+        // 历史里有的以服务器的时间为准
+        assertEquals(
+            listOf("r2", "b5", "a3"),
+            merge(listOf(half), nextUp, episode("r1", "r").at(10), episode("b4", "b").at(9), half.at(8), rewatched = rewatched),
+        )
     }
 
     @Test

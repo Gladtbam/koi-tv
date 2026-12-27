@@ -170,6 +170,13 @@ class HomeViewModelTest {
         fun shown() = viewModel.rows().associate { row -> row.key to (row as HomeRow.Items).items.map { it.id } }
         assertEquals(mapOf("resume" to listOf("b5", "a3")), shown())
 
+        val history = service.history
+        service.history = ServerResult.Failure(ServerError.UNREACHABLE)
+        playbackEvents.onUserDataChanged("a3")
+        advanceUntilIdle()
+        assertEquals("没有历史排不出先后", mapOf("resume" to listOf("b5", "a3")), shown())
+
+        service.history = history
         service.nextUp = ServerResult.Failure(ServerError.UNREACHABLE)
         playbackEvents.onUserDataChanged("a3")
         advanceUntilIdle()

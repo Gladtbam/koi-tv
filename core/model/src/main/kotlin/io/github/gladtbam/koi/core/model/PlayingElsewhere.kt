@@ -10,4 +10,5 @@ data class PlayingElsewhere(
     val positionMillis: Long,
     /** 那台设备能被遥控，Koi 接着播时可以让它停下。 */
     val canStop: Boolean,
+    val isPaused: Boolean = false,
 )

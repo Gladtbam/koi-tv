@@ -1,12 +1,24 @@
 package io.github.gladtbam.koi.feature.home
 
+import android.os.SystemClock
 import android.view.KeyEvent.KEYCODE_DPAD_CENTER
 import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
@@ -33,7 +45,10 @@ class HomeFocusTest {
     private val opened = mutableListOf<String>()
     private val taken = mutableListOf<String>()
 
-    private fun show() = screen.show {
+    private fun show() = screen.show { Content() }
+
+    @Composable
+    private fun Content() {
         HomeScreenContent(
             uiState = HomeUiState(userName = "小明", serverName = "家里", content = HomeContent.Rows(rows)),
             onItemClick = { opened += it.id },
@@ -88,5 +103,24 @@ class HomeFocusTest {
         assertEquals(listOf("s1"), taken)
         change { elsewhere = emptyList() }
         screen.assertFocused("甲0")
+    }
+
+    @Test
+    fun 从右上角的卡片移到侧栏_焦点留在侧栏() {
+        elsewhere = listOf(ElsewhereItem(PlayingElsewhere("s1", "手机", "丙", 60_000, canStop = true), MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的")))
+        val sidebar = FocusRequester()
+        screen.show {
+            Row {
+                Box(Modifier.size(80.dp).focusRequester(sidebar).focusable().semantics { contentDescription = "侧栏" })
+                Content()
+            }
+        }
+        screen.press(KEYCODE_DPAD_UP)
+        screen.assertFocused("正在看的")
+        change { sidebar.requestFocus() }
+        // 被拉回去要等几帧
+        SystemClock.sleep(300)
+        screen.compose.waitForIdle()
+        screen.assertFocused("侧栏")
     }
 }

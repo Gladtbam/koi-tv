@@ -14,7 +14,6 @@ import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.RefreshCause
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.SignOut
-import io.github.gladtbam.koi.core.data.mergeNextUp
 import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.LibraryType
@@ -259,7 +258,7 @@ class HomeViewModel @Inject constructor(
         }
         val defaultKeys = layout.defaultKeys(libraries)
         val continued = if (merged) {
-            mergedRow(resume, following, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
+            mergedRow(session, resume, following, historyCall?.await(), hasOld = HomeRowKeys.CONTINUE_WATCHING in fallback)
         } else {
             resume
         }
@@ -295,21 +294,23 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * “继续观看”和“接下来”合成的一行。有一边没读到时，原来有这一行（[hasOld]）就留着原来的，
-     * 没有就先显示读到的那一边。
+     * “继续观看”和“接下来”合成的一行。有一边、或者观看历史没读到时，原来有这一行（[hasOld]）就留着原来的，
+     * 没有就先显示读到的。
      */
-    private fun mergedRow(
+    private suspend fun mergedRow(
+        session: Session,
         resume: ServerResult<List<MediaItem>>?,
-        nextUp: ServerResult<List<MediaItem>>?,
+        following: ServerResult<List<MediaItem>>?,
         history: ServerResult<WatchHistoryPage>?,
         hasOld: Boolean,
     ): ServerResult<List<MediaItem>>? {
-        val failed = listOf(resume, nextUp).firstOrNull { it.failedForNow }
+        val failed = listOf(resume, following, history).filterIsInstance<ServerResult.Failure>().firstOrNull { it.failedForNow }
         if (resume == null || (failed != null && hasOld)) return failed
         return ServerResult.Success(
-            mergeNextUp(
+            nextUp.merge(
+                session = session,
                 resume = (resume as? ServerResult.Success)?.value.orEmpty(),
-                nextUp = (nextUp as? ServerResult.Success)?.value.orEmpty(),
+                nextUp = (following as? ServerResult.Success)?.value.orEmpty(),
                 history = (history as? ServerResult.Success)?.value?.items.orEmpty(),
             ),
         )

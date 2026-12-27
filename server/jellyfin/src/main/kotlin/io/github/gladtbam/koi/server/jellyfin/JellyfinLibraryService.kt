@@ -618,7 +618,7 @@ internal class JellyfinLibraryService @Inject constructor(
 
     override suspend fun similarItems(session: Session, itemId: String, limit: Int): ServerResult<List<MediaItem>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
-            val result = api.cards(session, "/Items/$itemId/Similar", mapOf("limit" to limit))
+            val result = api.cards(session, "/Items/$itemId/Similar", mapOf("limit" to limit, "fields" to listOf(ItemFields.ORIGINAL_TITLE)))
             ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
         }
 

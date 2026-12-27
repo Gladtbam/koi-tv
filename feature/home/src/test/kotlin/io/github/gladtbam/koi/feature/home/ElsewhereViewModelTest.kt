@@ -111,8 +111,16 @@ class ElsewhereViewModelTest {
     }
 
     @Test
-    fun `那台设备换了片子或者不能遥控时，播显示着的那一部，不让它停`() = runTest {
-        playing(phone(item = "e2", position = 5_000))
+    fun `那台设备已经接着放下一集时，从下一集接着看`() = runTest {
+        playing(phone(item = "e2", position = 5_000), phone(item = "e1", session = "web"))
+        assertEquals(PlaybackRequest("e2", startPositionMillis = 5_000), viewModel.takeOver(phone()))
+        assertEquals(listOf(phone(item = "e2", position = 5_000)), remote.stopped)
+    }
+
+    @Test
+    fun `那台设备已经停了或者不能遥控时，不让它停`() = runTest {
+        assertEquals(PlaybackRequest("e1", startPositionMillis = 60_000), viewModel.takeOver(phone()))
+        playing(phone(canStop = false))
         assertEquals(PlaybackRequest("e1", startPositionMillis = 60_000), viewModel.takeOver(phone(canStop = false)))
         assertTrue(remote.stopped.isEmpty())
     }
@@ -120,7 +128,8 @@ class ElsewhereViewModelTest {
     @Test
     fun `服务器不回应时不一直等`() = runTest {
         remote.hangs = true
-        assertEquals("e1", viewModel.takeOver(phone(canStop = false)).itemId)
+        assertEquals("e1", viewModel.takeOver(phone()).itemId)
+        assertEquals(listOf(phone()), remote.stopped)
         assertEquals(2_000L, currentTime)
     }
 }
