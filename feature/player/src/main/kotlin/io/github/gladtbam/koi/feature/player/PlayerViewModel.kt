@@ -1413,10 +1413,10 @@ class PlayerViewModel @AssistedInject constructor(
         mediaSession?.release()
     }
 
-    /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。要在放掉播放器之前取。 */
+    /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。不记录的播放不记：片名会留在那里。要在放掉播放器之前取。 */
     private fun recordMissingFonts(playback: KoiPlayback) {
         val account = playing?.session?.key ?: return
-        val item = stage.readyForCurrentItem?.item ?: return
+        val item = stage.readyForCurrentItem?.takeIf { it.recorded }?.item ?: return
         val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
         if (names.isEmpty()) return
         // 和界面语言无关的写法：记下来以后，换了界面语言也照样显示

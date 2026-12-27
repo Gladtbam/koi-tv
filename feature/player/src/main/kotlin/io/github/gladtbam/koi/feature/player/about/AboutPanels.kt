@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.castSubtitle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.feature.player.FocusOnOpen
 import io.github.gladtbam.koi.feature.player.PanelColumn
@@ -85,7 +86,10 @@ internal fun AboutPanel(
             )
         }
         item(key = "cast") { SectionTitle(stringResource(UiR.string.ui_cast)) }
-        statusItem(state.people, empty = R.string.player_about_no_people, onRetry = { viewModel.show(item) })
+        statusItem(state.people, empty = R.string.player_about_no_people, onRetry = {
+            focus.tryRequestFocus()
+            viewModel.show(item)
+        })
         items(people.size, key = { "person/${people[it].personId}" }) { index ->
             val member = people[index]
             PersonItem(
@@ -114,14 +118,17 @@ internal fun PersonWorksPanel(modifier: Modifier = Modifier, viewModel: AboutVie
             PersonItem(person, onClick = {}, modifier = Modifier.focusRequester(focus))
         }
         item(key = "title") { SectionTitle(title) }
-        statusItem(state.works, empty = R.string.player_about_works_empty, onRetry = { viewModel.openPerson(person) })
+        statusItem(state.works, empty = R.string.player_about_works_empty, onRetry = {
+            focus.tryRequestFocus()
+            viewModel.openPerson(person)
+        })
         items(works, key = { "work/${it.id}" }) { work ->
             WorkItem(work, state.openWork?.takeIf { it.id == work.id }?.overview, onClick = { viewModel.toggleWork(work) })
         }
     }
 }
 
-/** 正在读、没读到、读到了但是空的。没读到时按下重试。 */
+/** 正在读、没读到、读到了但是空的。没读到时按下重试，那一项随即消失，[onRetry] 要先把焦点交给别的。 */
 private fun LazyListScope.statusItem(content: Loadable<List<*>>, empty: Int, onRetry: () -> Unit) {
     if (content == Loadable.Failed) {
         item(key = "failed") {

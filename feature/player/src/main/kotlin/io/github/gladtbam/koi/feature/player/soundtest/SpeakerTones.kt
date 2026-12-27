@@ -43,6 +43,7 @@ internal object SpeakerTones {
     private const val SAMPLE_RATE = 48_000
     private const val SOUND_MS = 1_200
     private const val SILENCE_MS = 300
+    private const val LEAD_IN_MS = 700
     private const val FADE_MS = 40
     private const val HEADER_BYTES = 44
     private const val BYTES_PER_SAMPLE = 2
@@ -52,10 +53,12 @@ internal object SpeakerTones {
     private const val BASS_GAIN = 0.5
     private const val BASS_HZ = 50
 
-    fun wav(speaker: Speaker, channels: Int): ByteArray {
+    /** [leadIn] 是在前面加一段静音：功放刚收到新的格式时要切换一下，会吞掉开头。 */
+    fun wav(speaker: Speaker, channels: Int, leadIn: Boolean = false): ByteArray {
         val channel = requireNotNull(channelsOf(channels)[speaker]) { "$channels 个声道里没有 $speaker" }
         val sounding = SAMPLE_RATE * SOUND_MS / 1000
-        val frames = sounding + SAMPLE_RATE * SILENCE_MS / 1000
+        val lead = if (leadIn) SAMPLE_RATE * LEAD_IN_MS / 1000 else 0
+        val frames = lead + sounding + SAMPLE_RATE * SILENCE_MS / 1000
         val frameBytes = channels * BYTES_PER_SAMPLE
         val dataBytes = frames * frameBytes
         val buffer = ByteBuffer.allocate(HEADER_BYTES + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -68,7 +71,7 @@ internal object SpeakerTones {
         for (frame in 0 until sounding) {
             val sample = if (speaker == Speaker.SUBWOOFER) bass(frame) else noise.next()
             val value = (sample * fade(frame, sounding)).coerceIn(-1.0, 1.0)
-            buffer.putShort(HEADER_BYTES + frame * frameBytes + channel * BYTES_PER_SAMPLE, (value * Short.MAX_VALUE).toInt().toShort())
+            buffer.putShort(HEADER_BYTES + (lead + frame) * frameBytes + channel * BYTES_PER_SAMPLE, (value * Short.MAX_VALUE).toInt().toShort())
         }
         return buffer.array()
     }

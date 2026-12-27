@@ -19,7 +19,7 @@ data class SpeakerOutput(
         /** 要问系统的音频服务，不要在主线程调用。 */
         fun of(context: Context, tuning: PlaybackTuning): SpeakerOutput {
             val capabilities = AudioCapabilities.getCapabilities(context, AudioAttributes.DEFAULT, null)
-            return of(tuning, capabilities.maxChannelCount, capabilities.supportsEncoding(C.ENCODING_AC3))
+            return of(tuning, maxPcmChannels(context), capabilities.supportsEncoding(C.ENCODING_AC3))
         }
 
         internal fun of(tuning: PlaybackTuning, reportedChannels: Int, supportsAc3: Boolean): SpeakerOutput {

@@ -55,6 +55,15 @@ class SpeakerTonesTest {
     }
 
     @Test
+    fun `第一个声音前面留一段静音，免得开头被功放吞掉`() {
+        val plain = samples(SpeakerTones.wav(Speaker.LEFT, 2), 2).first()
+        val first = samples(SpeakerTones.wav(Speaker.LEFT, 2, leadIn = true), 2).first()
+        assertEquals(48 * 700, first.size - plain.size)
+        assertTrue(first.take(48 * 700).all { it == 0.toShort() })
+        assertEquals(plain, first.drop(48 * 700))
+    }
+
+    @Test
     fun `文件头写的长度和格式与内容一致`() {
         val wav = SpeakerTones.wav(Speaker.CENTER, 6)
         val header = ByteBuffer.wrap(wav).order(ByteOrder.LITTLE_ENDIAN)

@@ -71,6 +71,8 @@ class KoiDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner 
 
     override fun onDreamingStarted() {
         super.onDreamingStarted()
+        // 刚要显示就退出时，可能已经销毁了
+        if (lifecycleRegistry.currentState == Lifecycle.State.DESTROYED) return
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         // 在手机上按了什么也退出，和按遥控器一样

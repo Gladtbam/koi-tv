@@ -31,6 +31,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,6 +101,11 @@ class SoundTestViewModel @Inject constructor(
             if (playbackState == Player.STATE_ENDED) stop()
         }
 
+        /** 别的应用要放声音，或者耳机断开了：播放器自己停了下来，页面上也要跟着停。 */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) stop()
+        }
+
         override fun onPlayerError(error: PlaybackException) = fail()
     }
 
@@ -117,7 +123,12 @@ class SoundTestViewModel @Inject constructor(
     internal fun play(speakers: List<Speaker>) {
         val channels = _uiState.value.speakerOutput?.channels ?: return
         start(SoundTest.Speakers(speakers)) {
-            withContext(Dispatchers.IO) { speakers.map { MediaItem.fromUri(Uri.fromFile(tone(it, channels))) } }
+            withContext(Dispatchers.IO) {
+                speakers.mapIndexed { index, speaker ->
+                    ensureActive()
+                    MediaItem.fromUri(Uri.fromFile(tone(speaker, channels, first = index == 0)))
+                }
+            }
         }
     }
 
@@ -169,10 +180,14 @@ class SoundTestViewModel @Inject constructor(
         audioDelays = delays,
     )
 
-    private fun tone(speaker: Speaker, channels: Int): File {
+    /** 内容总是一样的，写过就不再写：上一次的播放器可能还在读它。 */
+    private fun tone(speaker: Speaker, channels: Int, first: Boolean): File {
         val folder = File(context.cacheDir, TONES).apply { mkdirs() }
-        val file = File(folder, "$channels-${speaker.name}.wav")
-        file.writeBytes(SpeakerTones.wav(speaker, channels))
+        val file = File(folder, "$channels-${speaker.name}${if (first) "-first" else ""}.wav")
+        if (file.exists()) return file
+        val temp = File.createTempFile("tone", null, folder)
+        temp.writeBytes(SpeakerTones.wav(speaker, channels, leadIn = first))
+        if (!temp.renameTo(file)) throw IOException("写不了测试声音")
         return file
     }
 

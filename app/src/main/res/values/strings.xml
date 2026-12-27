@@ -18,7 +18,7 @@
     <string name="remote_refused">Use the TV remote for this step.</string>
     <string name="nav_syncplay">Watch together</string>
     <string name="nav_syncplay_in_group">Watch together · %1$s</string>
-    <string name="syncplay_always_recorded">Progress is always saved while you are in a group.</string>
+    <string name="syncplay_always_recorded">Progress is always saved while you are in a group. Leave the group first.</string>
     <string name="syncplay_intro">Join a group or create one. While you are in a group, pressing Play on a detail page starts it for everyone.</string>
     <string name="syncplay_loading">Loading groups…</string>
     <string name="syncplay_load_failed">Couldn\'t load the groups on the server.</string>
