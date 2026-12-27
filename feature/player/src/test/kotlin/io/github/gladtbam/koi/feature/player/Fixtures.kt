@@ -53,3 +53,9 @@ internal class FakeLibrary : MediaLibraryService by unused() {
 }
 
 internal fun playing(item: MediaItem = episode("e1"), version: MediaVersion = mediaVersion()) = PlayingItem(testSession, item, version)
+
+/** 正在播 e1 的播放页。 */
+internal fun stage(ready: PlayerUiState.Ready = PlayerUiState.Ready(item = episode("e1"))) = PlayerStage().apply {
+    playing = playing()
+    show(ready)
+}

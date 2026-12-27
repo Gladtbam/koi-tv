@@ -1,0 +1,41 @@
+package io.github.gladtbam.koi.feature.player
+
+import androidx.media3.exoplayer.ExoPlayer
+import io.github.gladtbam.koi.player.engine.KoiPlayback
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** 播放页现在的情况，由播放页的各个部分共用：界面状态、正在用的播放器、正在播的条目。只在主线程上用。 */
+internal class PlayerStage {
+    val ui = MutableStateFlow<PlayerUiState>(PlayerUiState.Loading)
+
+    /** 开始播放前为 null。 */
+    val playback = MutableStateFlow<KoiPlayback?>(null)
+
+    /** 正在播的条目；还没开始播放时为 null。换一集时加载好了才整个换掉，加载期间还是上一集的。 */
+    var playing: PlayingItem? = null
+
+    /**
+     * 最近一次播放中的界面状态。一集播完时界面先变成 [PlayerUiState.Finished]，之后才放掉播放器、报告播放结束，
+     * 那时还要知道放的是哪一集、用的哪条音轨和字幕。
+     */
+    private var lastReady: PlayerUiState.Ready? = null
+
+    val player: ExoPlayer? get() = playback.value?.player
+
+    val ready: PlayerUiState.Ready? get() = ui.value as? PlayerUiState.Ready
+
+    /** 正在播放的这一集的界面状态；已经变成 Finished 时用播完前的那个。 */
+    val readyForCurrentItem: PlayerUiState.Ready? get() = ready ?: lastReady?.takeIf { it.item.id == playing?.id }
+
+    fun show(state: PlayerUiState.Ready) {
+        ui.value = state
+        lastReady = state
+    }
+
+    /** 正在加载、已经结束时不改。 */
+    fun update(transform: (PlayerUiState.Ready) -> PlayerUiState.Ready) {
+        ui.update { if (it is PlayerUiState.Ready) transform(it) else it }
+        ready?.let { lastReady = it }
+    }
+}
