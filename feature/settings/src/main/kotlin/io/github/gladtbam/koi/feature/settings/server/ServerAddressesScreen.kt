@@ -40,6 +40,7 @@ import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
@@ -71,12 +72,19 @@ internal fun ServerAddressesContent(
     val input = rememberTextFieldState()
     val canAddAnyway = (state.result as? AddAddressResult.Failed)?.unverifiedAddress != null
     LaunchedEffect(state.result) { if (state.result == AddAddressResult.Added) input.clearText() }
+    val result = resultText(state.result)?.let { text ->
+        listOfNotNull(
+            stringResource(text),
+            stringResource(R.string.server_addresses_add_anyway_hint).takeIf { canAddAnyway },
+        ).joinToString("\n")
+    }
 
     SettingsListPage(
         title = stringResource(R.string.server_addresses_title),
         intro = stringResource(R.string.server_addresses_intro, state.serverName),
         focusMemory = focusMemory,
-        modifier = modifier,
+        // 地址多时结果可能在屏幕外，读屏也要念，所以不放在列表里
+        modifier = modifier.spokenNow(result),
     ) {
         items(state.addresses, key = { "address/$it" }) { address ->
             ActionListItem(
@@ -122,14 +130,10 @@ internal fun ServerAddressesContent(
                 }
             }
         }
-        resultText(state.result)?.let { text ->
+        if (result != null) {
             item(key = "result") {
-                val lines = listOfNotNull(
-                    stringResource(text),
-                    stringResource(R.string.server_addresses_add_anyway_hint).takeIf { canAddAnyway },
-                )
                 Text(
-                    text = lines.joinToString("\n"),
+                    text = result,
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (state.result == AddAddressResult.Added) {
                         MaterialTheme.colorScheme.onSurfaceVariant

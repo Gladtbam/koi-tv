@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.C
+import io.github.gladtbam.koi.core.model.BufferSize
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -227,7 +228,7 @@ class ParallelReaderTest {
         for (tier in DeviceTier.entries) {
             for (memoryClass in listOf(48, 64, 96, 128, 192, 256, 384, 512)) {
                 val limits = ParallelLimits.of(tier, memoryClass)
-                val used = limits.maxBytes + PlaybackFonts.maxKeptBytes(memoryClass) + tier.bufferMegabytes(memoryClass) * MIB
+                val used = limits.maxBytes + PlaybackFonts.maxKeptBytes(memoryClass) + tier.totalBufferMegabytes(BufferSize.AUTO, memoryClass) * MIB
                 // 应用自己在小内存的设备上约 14 MB，别的设备上约 30 MB
                 val rest = memoryClass * MIB.toLong() - used
                 assertTrue("$tier $memoryClass: ${rest / MIB} MB", rest >= (if (memoryClass <= 64) 16 else 32) * MIB)

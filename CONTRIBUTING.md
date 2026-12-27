@@ -253,7 +253,7 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 
 最低支持 Android 8.0，很多盒子用的是平板系统，留给每个应用的内存也很少（1 GB 的盒子一般是 96 MB，有的只有 48 MB）。写新代码时：
 
-- 直接用 `Dialog` 时，内容里先放一个 `HideSystemBarsInDialog()`；新的 Activity 在 `onCreate` 和窗口拿到焦点时调 `hideSystemBars()`。不然平板系统的状态栏会盖在画面上。`SidePanelDialog`、`PromptDialog`、`NumberDialog` 已经处理好。
+- 弹窗用 `KoiDialog`，不直接用 `Dialog`；新的 Activity 在 `onCreate` 和窗口拿到焦点时调 `hideSystemBars()`。不然平板系统的状态栏会盖在画面上。
 - 显示时间用 `core:ui` 的 `clockFormat`，不用 `DateFormat.getTimeFormat`：后者在旧系统上按系统语言写上午、下午，不管 Koi 选的界面语言。
 - `ByteBuffer.allocateDirect` 占的也是 Java 内存。视频帧这样的大块数据用原生内存（见 `FfmpegVideoOutputBuffer`），缓冲大小按 `ActivityManager.memoryClass` 算。
 - 列表里的卡片在内容没变时不该重组，盒子慢时移动焦点会卡：

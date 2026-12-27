@@ -15,7 +15,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 ## 结构
 
-- `build-logic/`：约定插件（`koi.android.application`、`koi.android.library`、`koi.android.compose`、`koi.jvm.library`、`koi.hilt`）。SDK 版本等公共配置都在 `KoiBuild.kt`，模块的 `build.gradle.kts` 只写自己特有的部分。
+- `build-logic/`：约定插件（`koi.android.application`、`koi.android.library`、`koi.android.compose`、`koi.android.uitest`、`koi.jvm.library`、`koi.hilt`）。SDK 版本等公共配置都在 `KoiBuild.kt`，模块的 `build.gradle.kts` 只写自己特有的部分。
 - 依赖版本只在 `gradle/libs.versions.toml` 里声明。
 - AGP 9 内置了 Kotlin 支持：不要应用 `org.jetbrains.kotlin.android` 插件，也不要使用 `kotlinOptions`。
 - 页面里不直接写颜色值，用 `KoiTheme` 提供的 ColorScheme 和 `KoiTheme.colors`。

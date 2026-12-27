@@ -338,7 +338,7 @@ class DetailViewModel @AssistedInject constructor(
     fun extraPlayRequest(extra: MediaItem): PlaybackRequest =
         PlaybackRequest(itemId = extra.id, startPositionMillis = extra.resumePositionMillis ?: 0)
 
-    /** 剧集主按钮：播放接下来该看的一集，看过一半的从上次的位置继续。音轨和字幕用服务器的默认选择。 */
+    /** 剧集主按钮：播放接下来该看的一集，看过一半的从上次的位置继续。音轨和字幕由播放页选。 */
     fun seriesPlayRequest(): PlaybackRequest? {
         val target = (_uiState.value as? DetailUiState.Series)?.mainEpisode ?: return null
         return PlaybackRequest(itemId = target.id, startPositionMillis = target.resumePositionMillis ?: 0)

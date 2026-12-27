@@ -18,7 +18,6 @@ import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.data.importing
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
-import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
@@ -146,11 +145,7 @@ class SettingsTransfer internal constructor(
         if (!hasSpace()) return SettingsImport.Failed
 
         playbackSettings.update { current ->
-            val settings = current.importing(file.playback, sameModel = file.device == device)
-            settings.copy(
-                subtitleLook = settings.subtitleLook.coerced(),
-                pictureBrightnessPercent = PictureBrightness.coerced(settings.pictureBrightnessPercent),
-            ).withAudioDelays(settings.audioDelays.coerced())
+            current.importing(file.playback, sameModel = file.device == device).coerced()
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
         for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }

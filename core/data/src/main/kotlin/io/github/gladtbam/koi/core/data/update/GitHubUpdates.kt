@@ -22,6 +22,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -97,7 +98,9 @@ class GitHubUpdates internal constructor(
     override val prompt: StateFlow<AvailableUpdate?> = _prompt.asStateFlow()
 
     private var checkJob: Job? = null
+    /** 正在下载，或者正在打开系统的安装界面。取消以后马上换成 null，见 [ifCurrent]。 */
     private var downloadJob: Job? = null
+    private var downloads = 0
 
     /** 下载、核对过的安装包，打开系统的安装界面后留到用户关掉提示，或者下次打开 Koi。 */
     private val apkFile = File(dir, "update.apk")
@@ -147,38 +150,40 @@ class GitHubUpdates internal constructor(
         synchronized(this) {
             if (downloadJob?.isActive == true) return
             _download.value = UpdateDownload.Downloading(0, update.apk.sizeBytes)
-            val job = scope.launch(io) {
-                _download.value = try {
-                    fetchAndInstall(update)
+            val temp = File(dir, "update-${downloads++}.apk.part")
+            downloadJob = scope.launch(io) {
+                val job = coroutineContext.job
+                val result = try {
+                    fetchAndInstall(update, temp, job)
                 } catch (e: IOException) {
                     log("下载更新 ${update.apk.name} 失败", e)
                     UpdateDownload.Failed(UpdateError.NETWORK)
                 }
+                ifCurrent(job) { _download.value = result }
             }
-            job.invokeOnCompletion { cause ->
-                if (cause is CancellationException) {
-                    _download.value = UpdateDownload.None
-                    clearDownloads()
-                }
-            }
-            downloadJob = job
         }
     }
+
+    /**
+     * [job] 没有取消时才做 [block]。取消以后它可能还卡在网络上，要过一会儿才结束，这时用户也许又开始下载了：
+     * 不能动新的那次的文件和进度。
+     */
+    private inline fun <T> ifCurrent(job: Job, block: () -> T): T? = synchronized(this) { if (downloadJob === job) block() else null }
 
     override fun reinstall() {
         synchronized(this) {
             if (downloadJob?.isActive == true || _download.value != UpdateDownload.Installing) return
             downloadJob = scope.launch(io) {
-                _download.value = if (apkFile.isFile) handToSystem(apkFile) else UpdateDownload.Failed(UpdateError.INSTALL)
+                val result = if (apkFile.isFile) handToSystem(apkFile) else UpdateDownload.Failed(UpdateError.INSTALL)
+                ifCurrent(coroutineContext.job) { _download.value = result }
             }
         }
     }
 
     override fun cancelDownload() {
-        val job = synchronized(this) { downloadJob.also { downloadJob = null } }
-        if (job?.isActive == true) {
-            job.cancel()
-        } else {
+        synchronized(this) {
+            downloadJob?.cancel()
+            downloadJob = null
             _download.value = UpdateDownload.None
             apkFile.delete()
         }
@@ -287,17 +292,16 @@ class GitHubUpdates internal constructor(
             }
         }
 
-    private suspend fun fetchAndInstall(update: AvailableUpdate): UpdateDownload {
+    /** 先下载到 [temp]，[job] 是这次下载。 */
+    private suspend fun fetchAndInstall(update: AvailableUpdate, temp: File, job: Job): UpdateDownload {
         val apk = update.apk
         dir.mkdirs()
         // 系统安装时还要再复制一份
         if (allocatableBytes(dir) < apk.sizeBytes * 2 + RESERVE_BYTES) return UpdateDownload.Failed(UpdateError.NO_SPACE)
-        val temp = File(dir, "update.apk.part")
-        val file = apkFile
         var handedToSystem = false
         try {
             val check = requests.download(apk.url, http::open, temp, apk.sizeBytes, apk.sha256) { received ->
-                _download.value = UpdateDownload.Downloading(received, apk.sizeBytes)
+                ifCurrent(job) { _download.value = UpdateDownload.Downloading(received, apk.sizeBytes) }
             }
             when (check) {
                 DownloadCheck.OK -> Unit
@@ -307,15 +311,18 @@ class GitHubUpdates internal constructor(
                     return UpdateDownload.Failed(UpdateError.CHECKSUM)
                 }
             }
-            if (!temp.renameTo(file)) return UpdateDownload.Failed(UpdateError.NO_SPACE)
-            _download.value = UpdateDownload.Verifying
-            verify(file, update)?.let { return UpdateDownload.Failed(it) }
+            val renamed = ifCurrent(job) {
+                _download.value = UpdateDownload.Verifying
+                temp.renameTo(apkFile)
+            } ?: throw CancellationException("已经取消")
+            if (!renamed) return UpdateDownload.Failed(UpdateError.NO_SPACE)
+            verify(apkFile, update)?.let { return UpdateDownload.Failed(it) }
             currentCoroutineContext().ensureActive()
-            return handToSystem(file).also { handedToSystem = it == UpdateDownload.Installing }
+            return handToSystem(apkFile).also { handedToSystem = it == UpdateDownload.Installing }
         } finally {
             temp.delete()
             // 交给系统后先留着：系统的安装界面被关掉时可以重新打开，见 reinstall；下次打开 Koi 时删掉
-            if (!handedToSystem) file.delete()
+            if (!handedToSystem) ifCurrent(job) { apkFile.delete() }
         }
     }
 
@@ -332,8 +339,9 @@ class GitHubUpdates internal constructor(
     }
 
     private fun clearDownloads() {
-        if (downloadJob?.isActive == true) return
-        dir.listFiles()?.forEach { it.delete() }
+        synchronized(this) {
+            if (downloadJob?.isActive != true) dir.listFiles()?.forEach { it.delete() }
+        }
     }
 
     companion object {

@@ -6,8 +6,12 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -69,13 +73,14 @@ class GitHubUpdatesTest {
     private var verifyResult: UpdateError? = null
 
     private fun updates(
-        scope: TestScope,
+        scope: CoroutineScope,
         http: FakeHttp,
         prefs: FakePrefs = FakePrefs(),
         commit: String? = null,
         apiBase: String? = api,
         free: Long = Long.MAX_VALUE,
         mirror: String? = null,
+        io: CoroutineContext = EmptyCoroutineContext,
         install: (File) -> Unit = {
             installed += it.copyTo(File(folder.root, "installed-${installed.size}.apk"))
         },
@@ -83,7 +88,7 @@ class GitHubUpdatesTest {
         target = UpdateTarget(apiBase = apiBase, versionName = "0.8.0", commit = commit, assetSuffix = "-arm64-v8a.apk"),
         prefs = prefs,
         scope = scope,
-        io = EmptyCoroutineContext,
+        io = io,
         http = http,
         requests = MirroredRequests({ mirror }, { _, _ -> }),
         dir = dir,
@@ -290,6 +295,56 @@ class GitHubUpdatesTest {
         updates.reinstall()
         advanceUntilIdle()
         assertEquals(1, installed.size)
+    }
+
+    @Test(timeout = 20_000)
+    fun `取消后马上重新下载，原来那次卡住了后来才结束，不影响新的`() {
+        val scope = CoroutineScope(Dispatchers.IO)
+        try {
+            val http = releaseHttp()
+            val updates = updates(scope, http, io = Dispatchers.IO)
+            updates.check()
+            waitUntil { updates.status.value is UpdateStatus.Available }
+            val update = available(updates)
+
+            val reading = CountDownLatch(1)
+            val stalled = CountDownLatch(1)
+            val closed = CountDownLatch(1)
+            http.download = {
+                object : ByteArrayInputStream(apk) {
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        reading.countDown()
+                        stalled.await()
+                        return super.read(b, off, len)
+                    }
+
+                    override fun close() = closed.countDown()
+                }
+            }
+            updates.startDownload(update)
+            reading.await()
+            http.download = { ByteArrayInputStream(apk) }
+            updates.cancelDownload()
+            assertEquals("不等原来那次结束", UpdateDownload.None, updates.download.value)
+            updates.cancelDownload()
+            updates.startDownload(update)
+            waitUntil { updates.download.value == UpdateDownload.Installing }
+
+            stalled.countDown()
+            closed.await()
+            waitUntil { dir.list().orEmpty().toList() == listOf("update.apk") }
+            Thread.sleep(100)
+            assertEquals(UpdateDownload.Installing, updates.download.value)
+            assertEquals(listOf("update.apk"), dir.list().orEmpty().toList())
+            assertTrue(File(dir, "update.apk").readBytes().contentEquals(apk))
+            assertEquals(1, installed.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    private fun waitUntil(condition: () -> Boolean) {
+        while (!condition()) Thread.sleep(5)
     }
 
     @Test

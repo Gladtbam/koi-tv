@@ -10,15 +10,19 @@ import androidx.lifecycle.lifecycleScope
 import coil3.SingletonImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.gladtbam.koi.core.data.ActivityOverrides
+import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.hideSystemBars
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.designsystem.theme.savedPlayerThemeStyle
+import io.github.gladtbam.koi.core.ui.InterfaceEffects
+import io.github.gladtbam.koi.core.ui.ProvideInterfaceEffects
 import io.github.gladtbam.koi.feature.player.SoundLossWatcher
 import io.github.gladtbam.koi.player.engine.DeviceTier
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import javax.inject.Inject
+import kotlinx.coroutines.flow.map
 
 /** 播放手机投来的视频（DLNA）。播什么不在 Intent 里，见 [CastViewModel]。 */
 @AndroidEntryPoint
@@ -29,6 +33,9 @@ class CastActivity : ComponentActivity() {
 
     @Inject
     lateinit var playerFactory: KoiPlayerFactory
+
+    @Inject
+    lateinit var settings: PlaybackSettingsRepository
 
     private val viewModel: CastViewModel by viewModels()
     private val soundLoss by lazy { SoundLossWatcher(this, lifecycleScope, playerFactory.soundOutput) { viewModel.onSoundLost(it) } }
@@ -45,9 +52,12 @@ class CastActivity : ComponentActivity() {
         // 把内存留给视频，和普通播放页一样
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyPlayerWindowBackground(this)
+        val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
-                PointerRoot { CastPlayerScreen(viewModel = viewModel, onExit = ::exit) }
+                PointerRoot {
+                    ProvideInterfaceEffects(effects) { CastPlayerScreen(viewModel = viewModel, onExit = ::exit) }
+                }
             }
         }
     }

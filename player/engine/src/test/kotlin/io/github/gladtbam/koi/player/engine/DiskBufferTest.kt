@@ -59,7 +59,7 @@ class DiskBufferTest {
             }
             if (outOfMemory) throw OutOfMemoryError()
             if (position >= breaksAt) throw IOException("断开了")
-            val count = minOf(length, 700, file.size - position.toInt())
+            val count = minOf(length, MAX_READ, file.size - position.toInt())
             if (count == 0) return C.RESULT_END_OF_INPUT
             file.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
             position += count
@@ -163,7 +163,8 @@ class DiskBufferTest {
         buffer.check(90_500, 1000)
         waitUntil("后面没有下载完") { buffer.bytesAhead() == file.size - 91_500 }
         buffer.check(5_000)
-        assertEquals(file.size.toLong(), served)
+        // 跳走时正读着的那一点不要了，跳了两次
+        assertTrue("下载了 $served 字节", served - file.size in 0..2 * MAX_READ)
     }
 
     @Test(timeout = 20_000)
@@ -302,5 +303,9 @@ class DiskBufferTest {
         assertEquals(gib, BufferStorage.capacity(3 * gib))
         assertEquals(0L, BufferStorage.capacity(gib + gib / 4))
         assertEquals(0L, BufferStorage.capacity(0))
+    }
+
+    private companion object {
+        const val MAX_READ = 700
     }
 }

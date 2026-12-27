@@ -112,6 +112,12 @@ data class PlaybackSettings(
 
     fun withAudioDelays(delays: AudioDelays) = copy(audioDelayByOutput = delays.byOutput, audioDelayMillis = delays.otherwise)
 
+    /** 从文件或服务器读来的，超出范围的数值改到范围里。 */
+    internal fun coerced() = copy(
+        subtitleLook = subtitleLook.coerced(),
+        pictureBrightnessPercent = PictureBrightness.coerced(pictureBrightnessPercent),
+    ).withAudioDelays(audioDelays.coerced())
+
     /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */
     fun withRemoteKeyAction(keys: Collection<Int>, action: RemoteAction) =
         copy(remoteKeyBindings = RemoteKeyBindings.withAction(remoteKeyBindings, keys, action))

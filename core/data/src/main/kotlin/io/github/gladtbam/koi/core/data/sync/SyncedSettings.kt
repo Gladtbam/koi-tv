@@ -74,7 +74,7 @@ internal class SyncedSettingsCodec(
         val changes = PLAYBACK_SECTIONS.entries.fold(emptyMap<String, JsonElement>()) { all, (section, fields) ->
             all + (content[section] as? JsonObject).orEmpty().filterKeys { it in fields }
         }
-        return decodeFields(PlaybackSettings.serializer(), onto, changes).let { it.copy(subtitleLook = it.subtitleLook.coerced()) }
+        return decodeFields(PlaybackSettings.serializer(), onto, changes).coerced()
     }
 
     /** 自己加的行按键存成一张表：两台电视各加一行时两行都在，这个版本读不懂的行也留得下来。 */

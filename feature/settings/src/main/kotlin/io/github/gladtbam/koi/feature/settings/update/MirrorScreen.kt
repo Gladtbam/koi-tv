@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
@@ -63,7 +64,7 @@ internal fun MirrorContent(
         title = stringResource(R.string.settings_mirror),
         intro = stringResource(R.string.mirror_intro),
         focusMemory = focusMemory,
-        modifier = modifier,
+        modifier = modifier.spokenNow(result?.let { stringResource(it.text()) }),
     ) {
         item(key = "input") {
             KoiTextField(
