@@ -30,7 +30,7 @@ internal class RemoteControlLauncher(
     private var refusal: Toast? = null
 
     fun start(scope: CoroutineScope) {
-        application.registerActivityLifecycleCallbacks(AppForeground(countDream = false) { visible -> isVisible = visible })
+        application.registerActivityLifecycleCallbacks(AppForeground(countDream = true) { visible -> isVisible = visible })
         remoteControl.start(scope)
         // 打开页面、弹提示都在主线程上做
         scope.launch(Dispatchers.Main) {
@@ -49,7 +49,7 @@ internal class RemoteControlLauncher(
         scope.launch(Dispatchers.Main) {
             remoteControl.interfaceCommands.collect { command ->
                 when {
-                    // 刚离开 Koi 时还连着，不能盖到别的应用上面去
+                    // 刚离开 Koi 时还连着，不能盖到别的应用上面去。Koi 的屏保显示着时可以
                     command is InterfaceCommand.Open -> if (isVisible) open(command.page)
                     RemoteInput.isRefused -> showRefusal()
                     command is InterfaceCommand.Press -> RemoteInput.press(command.button.keyCode, long = command.button == RemoteButton.MENU)

@@ -86,4 +86,17 @@ class MergeNextUpTest {
             merge(listOf(half), listOf(stale, episode("b5", "b")), episode("r1", "r").at(10), episode("b4", "b").at(9), half.at(8)),
         )
     }
+
+    @Test
+    fun `看了一半的那集早得历史里已经没有了时，照样列下一集`() {
+        val half = episode("a5", "a")
+        val next = listOf(episode("a26", "a"))
+        assertEquals(listOf("a26", "a5"), merge(listOf(half), next, episode("a25", "a").at(9)))
+        // 重看的剧只有 Koi 自己记着时间，也一样
+        assertEquals(listOf("a26", "a5"), merge(listOf(half), next, rewatched = mapOf("a" to half.at(9).lastPlayed)))
+        // 重看到一半的那集比记的时间新，下一集还不该列
+        assertEquals(listOf("a5"), merge(listOf(half), next, half.at(10), rewatched = mapOf("a" to half.at(9).lastPlayed)))
+        // 两边都不知道什么时候看的：接着看一半的
+        assertEquals(listOf("a5"), merge(listOf(half), next, episode("b1", "b").at(9)))
+    }
 }

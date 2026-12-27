@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.data.network.LocalNetworkAccess
 import io.github.gladtbam.koi.core.data.normalizeMirrorAddress
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,7 +31,13 @@ class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror, pr
         testing?.cancel()
         val address = normalizeMirrorAddress(text)
         if (address == null) {
-            _result.value = MirrorResult.INVALID
+            val again = _result.value == MirrorResult.INVALID
+            if (again) _result.value = null
+            testing = viewModelScope.launch {
+                // 又填错一次：说明先消失一下再出来，看得出、读屏也听得出刚才那次也不对
+                if (again) delay(REPEATED_RESULT_DELAY_MS)
+                _result.value = MirrorResult.INVALID
+            }
             return
         }
         mirror.set(address)
@@ -46,5 +53,9 @@ class MirrorViewModel @Inject constructor(private val mirror: DownloadMirror, pr
         testing?.cancel()
         mirror.set(null)
         _result.value = MirrorResult.REMOVED
+    }
+
+    private companion object {
+        const val REPEATED_RESULT_DELAY_MS = 150L
     }
 }
