@@ -232,8 +232,8 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** 按当前选择播放；[fromStart] 为 false 时从上次的位置继续。 */
-    fun playRequest(fromStart: Boolean): PlaybackRequest? {
+    /** 按当前选择播放；[fromStart] 为 false 时从上次的位置继续，[recorded] 为 false 时不记录这次观看。 */
+    fun playRequest(fromStart: Boolean, recorded: Boolean = true): PlaybackRequest? {
         val state = _uiState.value as? DetailUiState.Playable ?: return null
         val version = state.version ?: return null
         val resume = state.detail.item.resumePositionMillis.takeUnless { fromStart } ?: 0
@@ -243,6 +243,7 @@ class DetailViewModel @AssistedInject constructor(
             startPositionMillis = resume,
             audioStreamIndex = state.audioIndex,
             subtitleStreamIndex = state.subtitleIndex ?: PlaybackRequest.SUBTITLES_OFF,
+            recorded = recorded,
         )
     }
 

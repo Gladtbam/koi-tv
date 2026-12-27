@@ -17,6 +17,7 @@ class CardMenuTest {
             listOf(
                 CardAction.RESUME,
                 CardAction.PLAY_FROM_START,
+                CardAction.PLAY_UNRECORDED,
                 CardAction.MARK_PLAYED,
                 CardAction.ADD_FAVORITE,
                 CardAction.OPEN_SERIES,
@@ -64,7 +65,7 @@ class CardMenuTest {
     @Test
     fun `没开始看的电影、看过又收藏了的剧`() {
         assertEquals(
-            listOf(CardAction.PLAY, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),
+            listOf(CardAction.PLAY, CardAction.PLAY_UNRECORDED, CardAction.MARK_PLAYED, CardAction.ADD_FAVORITE),
             CardMenuTarget(item(MediaType.MOVIE)).actions(),
         )
         assertEquals(

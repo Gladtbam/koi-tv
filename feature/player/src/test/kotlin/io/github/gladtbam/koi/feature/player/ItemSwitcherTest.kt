@@ -28,6 +28,7 @@ class ItemSwitcherTest {
 
     /** 发生过的事：放掉、加载、提示。 */
     private val log = mutableListOf<String>()
+    private val loaded = mutableListOf<PlaybackRequest>()
     private var parts: FilmParts? = null
     private var inGroup = false
     private lateinit var switcher: ItemSwitcher
@@ -47,6 +48,7 @@ class ItemSwitcherTest {
         override fun load(request: PlaybackRequest) {
             switcher.onLoading()
             log += "load ${request.itemId}"
+            loaded += request
         }
 
         override fun showNotice(notice: PlayerNotice) {
@@ -59,11 +61,11 @@ class ItemSwitcherTest {
     }
 
     /** 开始播 [ids] 的第一个；有好几个时是手机发来的队列。 */
-    private fun TestScope.start(vararg ids: String, item: MediaItem = episode(ids.first())) {
+    private fun TestScope.start(vararg ids: String, item: MediaItem = episode(ids.first()), recorded: Boolean = true) {
         val settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = autoPlay))
         val upNext = UpNext(backgroundScope, library, settings) { _, _ -> ServerResult.Success(null) }
         val queue = ids.toList().takeIf { it.size > 1 }.orEmpty()
-        switcher = ItemSwitcher(PlaybackRequest(itemId = ids.first(), queue = queue), backgroundScope, library, upNext, host)
+        switcher = ItemSwitcher(PlaybackRequest(itemId = ids.first(), queue = queue, recorded = recorded), backgroundScope, library, upNext, host)
         started(item)
     }
 
@@ -223,6 +225,33 @@ class ItemSwitcherTest {
         expect("release b", "load a")
         assertEquals("a", switcher.queue.current.itemId)
         assertEquals(listOf("a", "b", "c", "x"), queued)
+    }
+
+    @Test
+    fun `不记录时接着放的也不记录、从头放，另外发来的照常`() = runTest {
+        val started = episode("e2").copy(resumePositionMillis = 60_000)
+        library.nextEpisode = { ServerResult.Success(started) }
+        start("e1", recorded = false)
+        switcher.next()
+        runCurrent()
+        assertEquals(PlaybackRequest(itemId = "e2", recorded = false), loaded.last())
+        started(started)
+        // 撤销跳过要回到原来的位置
+        switcher.undoSkip(PlaybackRequest(itemId = "e1", startPositionMillis = 5_000, exactPosition = true))
+        assertEquals(PlaybackRequest(itemId = "e1", startPositionMillis = 5_000, exactPosition = true, recorded = false), loaded.last())
+        switcher.play(PlaybackRequest(itemId = "film", startPositionMillis = 7_000))
+        assertEquals(PlaybackRequest(itemId = "film", startPositionMillis = 7_000), loaded.last())
+        started(episode("film"))
+        switcher.play(started)
+        assertEquals(PlaybackRequest(itemId = "e2", startPositionMillis = 60_000), loaded.last())
+    }
+
+    @Test
+    fun `不记录时放队列里的，也不接着上次看到的地方`() = runTest {
+        start("a", "b", recorded = false)
+        switcher.next()
+        runCurrent()
+        assertEquals(PlaybackRequest(itemId = "b", recorded = false), loaded.last())
     }
 
     @Test

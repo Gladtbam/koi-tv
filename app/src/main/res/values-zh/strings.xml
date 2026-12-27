@@ -16,6 +16,7 @@
     <string name="remote_refused">这一步请用电视遥控器操作</string>
     <string name="nav_syncplay">一起看</string>
     <string name="nav_syncplay_in_group">一起看 · %1$s</string>
+    <string name="syncplay_always_recorded">一起看时会照常记录，请先离开组。</string>
     <string name="syncplay_intro">加入一个组，或者新建一个。在组里时，在详情页按“播放”会让组里的人一起播。</string>
     <string name="syncplay_loading">正在读取服务器上的组…</string>
     <string name="syncplay_load_failed">读不到服务器上的组。</string>
@@ -45,6 +46,8 @@
     <string name="card_menu_resume">从 %1$s 继续</string>
     <string name="card_menu_play">播放</string>
     <string name="card_menu_play_from_start">从头播放</string>
+    <string name="card_menu_play_unrecorded">播放但不记录</string>
+    <string name="card_menu_play_unrecorded_detail">从头开始，进度和已看标记都不保存</string>
     <string name="card_menu_mark_played">标记为已看</string>
     <string name="card_menu_mark_unplayed">标记为未看</string>
     <string name="card_menu_mark_played_up_to">这一集和之前的都标记为已看</string>

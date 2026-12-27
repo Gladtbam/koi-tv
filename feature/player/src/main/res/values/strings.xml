@@ -71,6 +71,7 @@
     </plurals>
     <string name="player_quality">Quality</string>
     <string name="player_paused">Paused</string>
+    <string name="player_not_recorded">Progress isn\'t saved</string>
     <string name="player_picture">Picture</string>
     <string name="player_picture_size">Picture size</string>
     <string name="player_picture_size_original">Original</string>

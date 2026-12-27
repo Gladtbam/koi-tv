@@ -44,6 +44,8 @@ sealed interface PlayerUiState {
 
     data class Ready(
         val item: MediaItem,
+        /** 为 false 时这次观看不记录，控制栏上写着。 */
+        val recorded: Boolean = true,
         /** 简介；单集是这一集的。 */
         val overview: String? = null,
         override val isPlaying: Boolean = false,

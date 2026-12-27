@@ -230,6 +230,28 @@ class PlaybackReportingTest {
     }
 
     @Test
+    fun `不记录时什么都不报告，转码照样停掉`() = runTest {
+        val reporting = reporting()
+        reporting.recorded = false
+        assertTrue(reporting.onReady())
+        reporting.progress()
+        reporting.onSkippedToEnd()
+        reporting.finish { log += "放掉" }
+        expect("放掉")
+        stage.source = streamSource
+        reporting.useSession(streamSource.playSessionId)
+        reporting.onReady()
+        reporting.finish {}
+        expect("停转码 transcode")
+        // 下一个照常记录
+        stage.source = originalSource
+        reporting.recorded = true
+        reporting.onReady()
+        reporting.finish {}
+        expect("开始 100", "重看 e1 false", "结束 e1 100")
+    }
+
+    @Test
     fun `播放队列报成了才不再带，每次开始都重新带上`() = runTest {
         val reporting = reporting()
         answer = { ServerResult.Failure(ServerError.UNREACHABLE) }

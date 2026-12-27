@@ -69,6 +69,9 @@ class PlaybackReporting internal constructor(
             PlaybackReporting(stage, scope, applicationScope, server, stoppedReports, rewatches::played, queue, position)
     }
 
+    /** 为 false 时什么都不报告，见 [PlaybackRequest.recorded][io.github.gladtbam.koi.core.model.PlaybackRequest.recorded]。 */
+    var recorded = true
+
     private val reports = ProgressReports(applicationScope)
     private var progressJob: Job? = null
 
@@ -156,13 +159,13 @@ class PlaybackReporting internal constructor(
         val movedAt = movedAtMillis ?: nowMillis()
         movedAtMillis = null
 
-        val wasStarted = started
+        val reportsStop = started && recorded
         started = false
         play = Any()
         queue.forgetReported()
         val unfinished = reports.finish()
         val session = playing.session
-        if (wasStarted) {
+        if (reportsStop) {
             return {
                 // 报告完各页面就会刷新，重看到哪一集要先记下
                 item?.let { rewatched(session, it, watchedThrough) }
@@ -172,12 +175,13 @@ class PlaybackReporting internal constructor(
             }
         }
         if (!stage.isServerStream) return null
-        // 还没开始播放就退出或换掉了，服务器不知道这次播放结束，单独让它停掉转码
+        // 还没开始播放就退出或换掉了，或者不记录：服务器不知道这次播放结束，单独让它停掉转码
         val playSessionId = playSessionId
         return { server.stopTranscode(session, playSessionId) }
     }
 
     private fun send(send: suspend PlaybackService.(Session, PlaybackReport) -> ServerResult<Unit>) {
+        if (!recorded) return
         val now = position() ?: return
         val playing = stage.playing ?: return
         // 等着发的那条可能被更新的进度顶掉，报成了才算服务器知道了队列

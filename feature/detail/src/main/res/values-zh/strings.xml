@@ -10,6 +10,7 @@
         <item quantity="other">共 %1$d 段</item>
     </plurals>
     <string name="detail_restart">从头播放</string>
+    <string name="detail_play_unrecorded">播放但不记录</string>
     <string name="detail_go_to_series">前往剧集</string>
     <string name="detail_favorite">收藏</string>
     <string name="detail_unfavorite">取消收藏</string>

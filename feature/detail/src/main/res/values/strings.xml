@@ -11,6 +11,7 @@
         <item quantity="other">%1$d parts</item>
     </plurals>
     <string name="detail_restart">Play from start</string>
+    <string name="detail_play_unrecorded">Play without saving progress</string>
     <string name="detail_go_to_series">Go to show</string>
     <string name="detail_favorite">Favorite</string>
     <string name="detail_unfavorite">Remove favorite</string>

@@ -20,6 +20,8 @@ data class PlaybackRequest(
     /** 手机一次发来好几个时，按顺序放的全部条目，[itemId] 是其中的第 [queueIndex] 个；只放这一个时是空的。 */
     val queue: List<String> = emptyList(),
     val queueIndex: Int = 0,
+    /** 为 false 时什么都不告诉服务器：进度、已看标记和观看历史都不变。接着自动播放的几集也一样，都从头放。 */
+    val recorded: Boolean = true,
 ) {
     companion object {
         /** 和 Jellyfin 的约定一致：-1 表示不显示字幕。 */

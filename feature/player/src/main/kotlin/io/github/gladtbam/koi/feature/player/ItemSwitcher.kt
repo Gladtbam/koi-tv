@@ -59,6 +59,8 @@ internal class ItemSwitcher(
     override var queue = PlayQueue.of(request)
         private set
 
+    private var recorded = request.recorded
+
     /** 自动跳过片尾换到了下一项之前的队列，撤销时换回来。 */
     private var queueBeforeSkip: PlayQueue? = null
 
@@ -114,13 +116,19 @@ internal class ItemSwitcher(
 
     // ---- 换 ----
 
+    /** 换成播另外发来的 [request]，记不记录也按它的。 */
+    fun play(request: PlaybackRequest) {
+        recorded = request.recorded
+        play(request, PlayQueue.of(request))
+    }
+
     /** 换成播 [request]，它是 [queue] 里正在播的那一个。[watched]：正在播的算看完了。 */
-    fun play(request: PlaybackRequest, queue: PlayQueue = PlayQueue.of(request), watched: Boolean = false) {
+    private fun play(request: PlaybackRequest, queue: PlayQueue, watched: Boolean = false) {
         cancel()
         host.release(watched)
         // 上一个的结束报告里要的还是原来的队列，放掉以后再换
         this.queue = queue
-        host.load(request)
+        host.load(request.continued())
     }
 
     /** 在电视上另外选了 [item]，从它上次看到的地方开始。有播放队列时，放完它队列接着放。 */
@@ -232,7 +240,7 @@ internal class ItemSwitcher(
     fun skipUnplayable(): Boolean {
         val next = queue.skip() ?: return false
         queue = next
-        host.load(next.request)
+        host.load(next.request.continued())
         return true
     }
 
@@ -278,6 +286,13 @@ internal class ItemSwitcher(
         job?.cancel()
         this.reason = reason
         job = scope.launch { block() }
+    }
+
+    /** 不记录时，接着放的也不记录，不管上次看到了哪里都从头放。 */
+    private fun PlaybackRequest.continued() = when {
+        recorded == this@ItemSwitcher.recorded -> this
+        exactPosition -> copy(recorded = false)
+        else -> copy(recorded = false, startPositionMillis = 0, resume = false)
     }
 
     private fun MediaItem.toRequest() = PlaybackRequest(itemId = id, startPositionMillis = resumePositionMillis ?: 0)

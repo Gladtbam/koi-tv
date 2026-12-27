@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.ui
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -143,8 +144,13 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         val rewatching = item.id in cardMenuViewModel.rewatchedEpisodes.value
         cardMenu = CardMenuTarget(item, inResumeRow, inNextUp, inHistory, rewatching).takeIf { it.actions().isNotEmpty() }
     }
-    // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页
+    // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页。组里各人的进度都要报给服务器，不能不记录
+    val recordedInGroup = stringResource(R.string.syncplay_always_recorded)
     fun play(request: PlaybackRequest) {
+        if (!request.recorded && inGroup != null) {
+            Toast.makeText(context, recordedInGroup, Toast.LENGTH_LONG).show()
+            return
+        }
         if (!syncPlayViewModel.playInGroup(request)) context.startActivity(PlayerActivity.intent(context, request))
     }
     val syncPlayLabel = when {
@@ -312,7 +318,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     CardMenuPanel(
         target = cardMenu,
         viewModel = cardMenuViewModel,
-        onPlay = { target, fromStart -> play(target.playRequest(fromStart)) },
+        onPlay = ::play,
         onOpenSeries = { backStack.openItem(it) },
         onDismiss = { cardMenu = null },
     )

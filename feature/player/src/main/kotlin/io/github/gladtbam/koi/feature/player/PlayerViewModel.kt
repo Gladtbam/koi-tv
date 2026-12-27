@@ -883,6 +883,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     private fun load(target: PlaybackRequest) {
         this.target = target
+        reporting.recorded = target.recorded
         switcher.onLoading()
         // 一起看时大家都按正常速度播
         if (group.beginLoad(target.itemId)) live.resetSpeed()
@@ -1060,6 +1061,7 @@ class PlayerViewModel @AssistedInject constructor(
         startPlayer(playing, choice.source, startPosition)
         val ready = PlayerUiState.Ready(
             item = detail.item,
+            recorded = target.recorded,
             overview = detail.overview?.trim()?.ifEmpty { null },
             wantsToPlay = wantsToPlay(),
             audioOptions = audioOptions(version, trackMatch, stage.isServerStream, plans.canSwitchViaServer),

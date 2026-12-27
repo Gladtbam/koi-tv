@@ -156,6 +156,7 @@ fun DetailScreen(
                     state = state,
                     focusMemory = focusMemory,
                     onPlay = { fromStart -> viewModel.playRequest(fromStart)?.let(onPlay) },
+                    onPlayUnrecorded = { viewModel.playRequest(fromStart = true, recorded = false)?.let(onPlay) },
                     onOpenItem = onOpenItem,
                     onOpenPerson = onOpenPerson,
                     onOpenFacet = onOpenFacet,
@@ -216,6 +217,7 @@ private fun PlayableContent(
     state: DetailUiState.Playable,
     focusMemory: FocusMemory,
     onPlay: (fromStart: Boolean) -> Unit,
+    onPlayUnrecorded: () -> Unit,
     onOpenItem: (String) -> Unit,
     onOpenPerson: (String) -> Unit,
     onOpenFacet: (TitleFacet) -> Unit,
@@ -286,6 +288,12 @@ private fun PlayableContent(
                         isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
                     )
                     PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
+                    if (version != null) {
+                        Button(
+                            onClick = onPlayUnrecorded,
+                            modifier = Modifier.restorableFocus(focusMemory, "unrecorded"),
+                        ) { Text(stringResource(R.string.detail_play_unrecorded)) }
+                    }
                     RefreshMetadataButton(item, Modifier.restorableFocus(focusMemory, "refresh"))
                     DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
                 }

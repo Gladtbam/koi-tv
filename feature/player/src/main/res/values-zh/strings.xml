@@ -70,6 +70,7 @@
     </plurals>
     <string name="player_quality">画质</string>
     <string name="player_paused">已暂停</string>
+    <string name="player_not_recorded">不记录这次观看</string>
     <string name="player_picture">画面</string>
     <string name="player_picture_size">画面比例</string>
     <string name="player_picture_size_original">原比例</string>

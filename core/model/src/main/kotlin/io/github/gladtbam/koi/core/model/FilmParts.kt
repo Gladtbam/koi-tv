@@ -63,7 +63,7 @@ class FilmParts(private val film: ItemDetail, private val others: List<FilmPart>
         val latest = others.filter { it.lastPlayed != null }.maxByOrNull { it.lastPlayed ?: Instant.MIN } ?: return request
         if (film.lastPlayed != null && latest.lastPlayed?.isAfter(film.lastPlayed) != true) return request
         // 音轨和字幕的序号是第一段这个文件的，别的段不一定对得上，照记住的偏好选
-        return PlaybackRequest(itemId = latest.id, startPositionMillis = latest.resumePositionMillis ?: 0)
+        return PlaybackRequest(itemId = latest.id, startPositionMillis = latest.resumePositionMillis ?: 0, recorded = request.recorded)
     }
 
     /** 放到第 [positionMillis] 时该向服务器报告哪个位置。 */

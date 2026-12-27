@@ -44,6 +44,9 @@ enum class CardAction {
     /** 没有进度时的播放。 */
     PLAY,
     PLAY_FROM_START,
+
+    /** 从头播放，不记录这次观看。 */
+    PLAY_UNRECORDED,
     MARK_PLAYED,
     MARK_UNPLAYED,
 
@@ -70,6 +73,7 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
         } else {
             add(CardAction.PLAY)
         }
+        add(CardAction.PLAY_UNRECORDED)
     }
     val mark = (if (item.played) CardAction.MARK_UNPLAYED else CardAction.MARK_PLAYED).takeIf { playable || wholeSeries }
     val favorite = if (item.favorite) CardAction.REMOVE_FAVORITE else CardAction.ADD_FAVORITE
@@ -88,9 +92,10 @@ fun CardMenuTarget.actions(): List<CardAction> = buildList {
 }
 
 /** 从菜单里直接播放：版本、音轨和字幕由播放页按记住的选择和设置来定。 */
-fun CardMenuTarget.playRequest(fromStart: Boolean) = PlaybackRequest(
+fun CardMenuTarget.playRequest(fromStart: Boolean, recorded: Boolean = true) = PlaybackRequest(
     itemId = item.id,
     startPositionMillis = item.resumePositionMillis.takeUnless { fromStart } ?: 0,
+    recorded = recorded,
 )
 
 /** 执行卡片菜单里要存下来的操作。 */
@@ -127,7 +132,7 @@ class CardMenuViewModel @Inject constructor(
             CardAction.REMOVE_FROM_RESUME -> userData.removeFromResume(id, ::onFailed)
             CardAction.STOP_REWATCHING -> target.item.seriesId?.let(rewatches::stop)
             CardAction.DROP_SERIES -> nextUp.drop(target.item)
-            CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.OPEN_SERIES -> Unit
+            CardAction.RESUME, CardAction.PLAY, CardAction.PLAY_FROM_START, CardAction.PLAY_UNRECORDED, CardAction.OPEN_SERIES -> Unit
         }
     }
 

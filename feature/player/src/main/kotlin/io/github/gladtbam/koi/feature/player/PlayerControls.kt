@@ -75,13 +75,11 @@ import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.Chapter
 import io.github.gladtbam.koi.core.model.MediaItem
-import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.clockFormat
-import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.notSpoken
@@ -90,8 +88,6 @@ import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.unlessDisabled
-import io.github.gladtbam.koi.core.ui.workTitle
-import io.github.gladtbam.koi.player.engine.TranscodeReason
 import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -156,7 +152,6 @@ internal fun PlayerControls(
 ) {
     val progress = rememberOsdProgress(player, scrubber.target, storedMillis)
     val item = state.item
-    val isEpisode = item.type == MediaType.EPISODE && item.seriesName != null
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     val buttonsFocus = remember { FocusRequester() }
@@ -198,15 +193,7 @@ internal fun PlayerControls(
         content = {
             OsdFrame(
                 clock = { Clock(progress.remainingMillis, speed = state.playbackSpeed, sleepTimer = state.sleepTimer) },
-                title = {
-                    OsdTitle(workTitle(item), MaterialTheme.typography.headlineMedium)
-                    val episodeText = if (isEpisode) listOfNotNull(episodeCode(item), item.name).joinToString("·") else null
-                    val subtitle = listOfNotNull(episodeText, filmPartText(item)).joinToString("·")
-                    if (subtitle.isNotEmpty()) OsdTitle(subtitle, MaterialTheme.typography.titleMedium, secondary = true)
-                    state.serverStream?.let {
-                        OsdTitle(serverStreamText(it), MaterialTheme.typography.labelLarge, secondary = true, modifier = Modifier.padding(top = 4.dp))
-                    }
-                },
+                title = { PlayerTitles(state) },
                 bottom = {
                     OsdSeekBar(
                         player = player,
@@ -553,28 +540,3 @@ internal fun SegmentType.skippedLabelRes(): Int = when (this) {
     SegmentType.PREVIEW -> R.string.player_skipped_preview
     SegmentType.COMMERCIAL -> R.string.player_skipped_commercial
 }
-
-/** 比如“服务器转码·设备解不了这个视频”。 */
-@Composable
-private fun serverStreamText(info: ServerStreamInfo): String {
-    val method = stringResource(
-        if (info.remux) R.string.player_server_remux else R.string.player_server_transcode,
-    )
-    return "$method·${stringResource(info.reason.textRes())}"
-}
-
-/** 为什么要服务器转码。 */
-@StringRes
-internal fun TranscodeReason.textRes(): Int = when (this) {
-    TranscodeReason.CONTAINER -> R.string.player_transcode_reason_container
-    TranscodeReason.VIDEO -> R.string.player_transcode_reason_video
-    TranscodeReason.AUDIO -> R.string.player_transcode_reason_audio
-    TranscodeReason.EXTERNAL_AUDIO -> R.string.player_transcode_reason_external_audio
-    TranscodeReason.PLAYBACK_FAILED -> R.string.player_transcode_reason_playback_failed
-    TranscodeReason.SLOW_DECODING -> R.string.player_transcode_reason_slow_decoding
-    TranscodeReason.HDR_TO_SDR -> R.string.player_transcode_reason_hdr_to_sdr
-    TranscodeReason.DECODING_CHOICE -> R.string.player_transcode_reason_decoding_choice
-    TranscodeReason.QUALITY -> R.string.player_transcode_reason_quality
-    TranscodeReason.BANDWIDTH -> R.string.player_transcode_reason_bandwidth
-}
-
