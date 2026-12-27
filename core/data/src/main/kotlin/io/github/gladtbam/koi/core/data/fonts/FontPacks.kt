@@ -94,7 +94,7 @@ class FontPacks internal constructor(
     private val jobs = HashMap<FontPack, Job>()
 
     /** 开始下载；已经在下载时什么都不做。 */
-    fun download(pack: FontPack) = synchronized(jobs) {
+    fun download(pack: FontPack): Unit = synchronized(jobs) {
         if (jobs[pack]?.isActive == true) return
         set(pack, FontPackState.Downloading(0, file(pack).sizeBytes))
         val job = scope.launch(io) {

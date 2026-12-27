@@ -22,7 +22,7 @@
 | `mpl-2.0.txt` | OkHttp 附带的公共后缀列表 | mozilla.org/media/MPL/2.0/index.txt |
 | `apache-2.0.txt` | Apache-2.0 的各个库、Material Symbols | Guava 33.4.0 jar 里的 `META-INF/LICENSE`，即 apache.org 的 LICENSE-2.0.txt |
 | `checker-qual.txt` | Checker Framework qualifiers | checker-qual 3.43.0 jar 里的 `META-INF/LICENSE.txt` |
-| `sentry-java.txt` | Sentry Java SDK（只在标准版中） | getsentry/sentry-java `LICENSE`，`8.69.0` |
+| `sentry-java.txt` | Sentry Java SDK（只在标准版中） | getsentry/sentry-java `LICENSE`，`8.69.1` |
 | `sentry-native.txt` | Sentry Native SDK（只在标准版中，`libsentry.so`） | getsentry/sentry-native `LICENSE`，`0.17.8` |
 | `mpack.txt` | MPack（编译在 `libsentry.so` 里） | getsentry/sentry-native `0.17.8` 的 `vendor/mpack.h` 开头的许可声明，只去掉了注释符号 |
 

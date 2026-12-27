@@ -1,6 +1,6 @@
 # 把 build-ffmpeg.sh 编出的 FFmpeg 静态库、Media3 的 JNI 胶水代码（音频）和 Koi 的视频解码、AC-3 编码代码
 # 链接成 libffmpegJNI.so。
-# 改写自 Media3 1.11.1 libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt（Apache-2.0）。
+# 改写自 Media3 1.11.2 libraries/decoder_ffmpeg/src/main/jni/CMakeLists.txt（Apache-2.0）。
 cmake_minimum_required(VERSION 3.21.0 FATAL_ERROR)
 
 set(CMAKE_CXX_STANDARD 11)

@@ -15,7 +15,7 @@
 
 ## Media3 的 FFmpeg 音频解码器
 
-取自 [androidx/media](https://github.com/androidx/media) 的 `1.11.1` 标签（提交 `915b73c`），
+取自 [androidx/media](https://github.com/androidx/media) 的 `1.11.2` 标签（提交 `c2ad13e`），
 目录 `libraries/decoder_ffmpeg`，Apache-2.0。除了 `ffmpeg_jni.cc`，下面这些文件都原样复制，和 git 里的哈希一致，没有改动：
 
 | 本模块里的文件 | 原文件 |
@@ -39,7 +39,7 @@
 Media3 不在 Maven 上发布这个模块，只给源码，要自己编 FFmpeg，所以收进了 Koi。
 包名保持 `androidx.media3.decoder.ffmpeg` 不变，因为 `ffmpeg_jni.cc` 按这个类名注册原生方法。
 `FfmpegLibrary.java` 的注释里提到的 `ExperimentalFfmpegVideoRenderer` 没有收进来：
-Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Koi 自己写的（见下一节）。
+Media3 1.11.2 里它还只是个空壳，不能解码，所以视频软解是 Koi 自己写的（见下一节）。
 
 升级 Media3 时，按新版本的标签重新复制这些文件，核对和 git 里的一致，再更新上面的版本和提交；
 `ffmpeg_jni.cc` 要把上面的改动重新加上，上游已经修好的话就不用了。
@@ -58,7 +58,7 @@ Media3 1.11.1 里它还只是个空壳，不能解码，所以视频软解是 Ko
 HDR 视频不软解：画面按 8 位 SDR 输出，颜色会不对。
 
 它们用到 Media3 的 `DecoderVideoRenderer`、`VideoFrameReleaseHelper` 等接口，升级 Media3 时要对照这些类的变化，
-尤其是 `DecoderVideoRenderer` 交出帧的时机（1.11.1 是离上屏 30 毫秒，`FfmpegVideoRenderer` 按这个数提前交帧）。
+尤其是 `DecoderVideoRenderer` 交出帧的时机（1.11.2 是离上屏 30 毫秒，`FfmpegVideoRenderer` 按这个数提前交帧）。
 
 ## Koi 自己的 AC-3 编码
 

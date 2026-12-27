@@ -32,7 +32,7 @@ import io.github.peerless2012.ass.media.AssHandler
  * - .sup：用 [SupExtractor]，服务器上本来就是 .sup 的外挂字幕也走这里；
  * - 都不是：和 Media3 一样按字幕文本解析。
  *
- * 其余做法和 Media3 1.11.1 的 DefaultMediaSourceFactory 一样：外挂字幕选中后才下载，和视频合并成一个媒体源，
+ * 其余做法和 Media3 1.11.2 的 DefaultMediaSourceFactory 一样：外挂字幕选中后才下载，和视频合并成一个媒体源，
  * 视频在第一个，字幕按配置的顺序排在后面。合并后字幕不能拖累视频：下载得慢时视频不等它
  * （见 [SubtitleTolerantLoaders]），失败后重新下载时视频不跟着跳（见 [ExternalSubtitleSource]）。
  *
