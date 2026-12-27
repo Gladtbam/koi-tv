@@ -26,6 +26,7 @@ internal fun BoxScope.PlayerPanels(
     state: PlayerUiState.Ready,
     player: Player,
     diagnostics: PlaybackDiagnostics,
+    blackBars: BlackBarState,
     actions: PlayerActions,
     overlays: PlayerOverlays,
     scrubber: Scrubber,
@@ -113,6 +114,7 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Quality -> QualityPanel(state = state, onSelect = actions::selectQuality, modifier = end)
         SidePanel.Picture -> PicturePanel(
             state = state,
+            blackBars = blackBars,
             onSelectSize = actions::setPictureSize,
             onSelectDecoding = actions::selectVideoDecoding,
             modifier = end,

@@ -15,9 +15,17 @@ import kotlin.math.roundToInt
  * - [visible] 是画面在屏幕上看得见的部分，libass 字幕按它排版；
  * - [fit] 是按原比例完整显示时画面的大小。Media3 画的字幕（SRT、图形字幕）一直放在这里，
  *   画面怎么放大、拉伸，它们都不会被裁掉，也不会变形；
- * - [bottomBar] 是对白可以用的下方黑边的高度，不用黑边时为 0。两种字幕的层都往下伸出这么多，见 [libassLayer]、[cueLayer]。
+ * - [bottomBar] 是对白可以用的下方黑边的高度，不用黑边时为 0。两种字幕的层都往下伸出这么多，见 [libassLayer]、[cueLayer]；
+ * - [barInPicture] 是下方的黑边做进了画面里，字幕的层已经盖住了它，只要让 Media3 画的对白贴着底边放。
+ *   ASS 的对白按作者定的底边距，本来就落在这种黑边里。
  */
-internal data class PictureLayout(val picture: IntSize, val visible: IntSize, val fit: IntSize, val bottomBar: Int = 0) {
+internal data class PictureLayout(
+    val picture: IntSize,
+    val visible: IntSize,
+    val fit: IntSize,
+    val bottomBar: Int = 0,
+    val barInPicture: Boolean = false,
+) {
 
     /** libass 字幕层的高度：画面看得见的部分，加上下方的黑边。 */
     val libassLayer: IntSize get() = IntSize(visible.width, visible.height + bottomBar)
@@ -53,21 +61,47 @@ internal data class PictureLayout(val picture: IntSize, val visible: IntSize, va
 
         /**
          * [aspect] 是画面的宽高比，还不知道时为 null，先铺满屏幕。[useBottomBar] 为 true 时，
-         * 上下有黑边的画面把对白放进下方的黑边；黑边太窄、放不下一行字时不放。
+         * 上下有黑边的画面把对白放进下方的黑边；黑边太窄、放不下一行字时不放。[bars] 是量出来的、做进了画面里的黑边。
          */
-        fun of(screen: IntSize, aspect: Float?, size: PictureSize, useBottomBar: Boolean = false): PictureLayout {
+        fun of(
+            screen: IntSize,
+            aspect: Float?,
+            size: PictureSize,
+            useBottomBar: Boolean = false,
+            bars: BlackBars = BlackBars.NONE,
+        ): PictureLayout {
             if (aspect == null || aspect <= 0f || screen.width <= 0 || screen.height <= 0) return PictureLayout(screen, screen, screen)
             val wider = aspect * screen.height >= screen.width
             val fit = if (wider) byWidth(screen.width, aspect) else byHeight(screen.height, aspect)
             val picture = when (size) {
                 PictureSize.ORIGINAL -> fit
-                PictureSize.FILL -> if (wider) byHeight(screen.height, aspect) else byWidth(screen.width, aspect)
+                PictureSize.TRIM -> bars.around(screen, aspect, fill = false)
+                PictureSize.FILL -> bars.around(screen, aspect, fill = true)
                 PictureSize.ZOOM -> IntSize((fit.width * ZOOM).roundToInt(), (fit.height * ZOOM).roundToInt())
                 PictureSize.STRETCH -> screen
             }
             val visible = IntSize(minOf(picture.width, screen.width), minOf(picture.height, screen.height))
             val bar = screen.height - centeredTop(screen.height, visible.height) - visible.height
-            return PictureLayout(picture, visible, fit, bottomBar = if (useBottomBar && bar >= screen.height * MIN_BAR) bar else 0)
+            val minBar = screen.height * MIN_BAR
+            // 画面里的内容到哪里为止，再往下都是黑的
+            val black = screen.height - (screen.height + picture.height * (1 - 2 * bars.vertical)) / 2
+            return PictureLayout(
+                picture = picture,
+                visible = visible,
+                fit = fit,
+                bottomBar = if (useBottomBar && bar >= minBar) bar else 0,
+                barInPicture = useBottomBar && bar < minBar && black >= minBar,
+            )
+        }
+
+        /** 去掉黑边以后的内容完整放进屏幕，或者铺满屏幕（[fill]）时，连同黑边的整个画面有多大。 */
+        private fun BlackBars.around(screen: IntSize, aspect: Float, fill: Boolean): IntSize {
+            val width = 1 - 2 * side
+            val height = 1 - 2 * vertical
+            val content = aspect * width / height
+            val fitsWidth = content * screen.height >= screen.width
+            val size = if (fitsWidth != fill) byWidth(screen.width, content) else byHeight(screen.height, content)
+            return if (this == BlackBars.NONE) size else IntSize((size.width / width).roundToInt(), (size.height / height).roundToInt())
         }
 
         private fun byWidth(width: Int, aspect: Float) = IntSize(width, (width / aspect).roundToInt())

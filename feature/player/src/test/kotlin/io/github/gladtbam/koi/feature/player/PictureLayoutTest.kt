@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.IntSize
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.player.engine.PictureCrop
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -100,5 +101,52 @@ class PictureLayoutTest {
         assertEquals(1f, layout.crop.height, 0f)
         assertEquals(1080, centeredTop(1080, layout.visible.height) + layout.libassLayer.height)
         assertEquals(1080f, (centeredTop(1080, layout.fit.height) + layout.cueLayer.height).toFloat(), 1f)
+    }
+
+    private fun trimmed(aspect: Float, size: PictureSize, bars: BlackBars, useBottomBar: Boolean = false) =
+        PictureLayout.of(screen, aspect, size, useBottomBar, bars)
+
+    @Test
+    fun `做进画面里的上下黑边，铺满时裁掉它和左右`() {
+        // 1920×1080 里的 2.4:1，内容高 800
+        val bars = BlackBars(vertical = 140f / 1080)
+        val filled = trimmed(16f / 9, PictureSize.FILL, bars)
+        assertEquals(IntSize(2592, 1458), filled.picture)
+        assertEquals(screen, filled.visible)
+        // 去掉黑边、画面完整显示：左右已经到头了，没有变化
+        assertEquals(screen, trimmed(16f / 9, PictureSize.TRIM, bars).picture)
+        assertEquals(screen, trimmed(16f / 9, PictureSize.ORIGINAL, bars).picture)
+    }
+
+    @Test
+    fun `做进画面里的左右黑边，去掉以后和 4 比 3 的一样`() {
+        val bars = BlackBars(side = 240f / 1920)
+        assertEquals(screen, trimmed(16f / 9, PictureSize.TRIM, bars).picture)
+        assertEquals(IntSize(2560, 1440), trimmed(16f / 9, PictureSize.FILL, bars).picture)
+    }
+
+    @Test
+    fun `四边都有黑边时去掉黑边，画面放大到顶着屏幕`() {
+        // 4:3 里的 16:9，原比例时四边都黑
+        val bars = BlackBars(vertical = 0.125f)
+        val layout = trimmed(4f / 3, PictureSize.TRIM, bars)
+        assertEquals(IntSize(1920, 1440), layout.picture)
+        assertEquals(screen, layout.visible)
+        assertEquals(IntSize(1440, 1080), layout.fit)
+    }
+
+    @Test
+    fun `黑边做进了画面里时，对白贴着底边放，不用把字幕层加高`() {
+        val bars = BlackBars(vertical = 140f / 1080)
+        val layout = trimmed(16f / 9, PictureSize.ORIGINAL, bars, useBottomBar = true)
+        assertTrue(layout.barInPicture)
+        assertEquals(0, layout.bottomBar)
+        assertEquals(PictureCrop.NONE, layout.crop)
+        // 没打开、黑边太窄、铺满以后没有黑边时都不动
+        assertFalse(trimmed(16f / 9, PictureSize.ORIGINAL, bars).barInPicture)
+        assertFalse(trimmed(16f / 9, PictureSize.ORIGINAL, BlackBars(vertical = 0.03f), useBottomBar = true).barInPicture)
+        assertFalse(trimmed(16f / 9, PictureSize.FILL, bars, useBottomBar = true).barInPicture)
+        // 画面外面本来就有黑边的，照原来的做法
+        assertFalse(trimmed(2.4f, PictureSize.ORIGINAL, BlackBars.NONE, useBottomBar = true).barInPicture)
     }
 }

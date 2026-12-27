@@ -4,20 +4,18 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
-import android.view.ViewGroup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.get
 import androidx.core.graphics.withScale
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +48,9 @@ internal class VideoViews {
 
     /** 现在有铺在整个屏幕上的图形字幕，可能落在黑边里。 */
     var subtitlesOnWholeScreen = false
+
+    /** 做进了画面里的黑边，用得着时才量，见 [MeasureBlackBars]。 */
+    var blackBars by mutableStateOf<BlackBarState>(BlackBarState.Measuring)
 }
 
 /**
@@ -113,7 +114,7 @@ internal class FrameCapture(
 
     private suspend fun copy(maxPixels: Int): Captured? {
         val libass = views.libass as? SurfaceView
-        val video = root.surfaceViews().firstOrNull { it !== libass } ?: return null
+        val video = root.videoSurface(views) ?: return null
         val videoBounds = video.bounds()
         val libassBounds = libass?.bounds()
         val screen = IntSize(root.width, root.height)
@@ -184,31 +185,6 @@ internal class FrameCapture(
         }
     }
 
-    /** 整个 Surface 缩放到和 [target] 一样大。系统不给复制、里面什么都没有时返回 false。 */
-    private suspend fun SurfaceView.copyInto(target: Bitmap): Boolean {
-        val result = withContext(Dispatchers.IO) {
-            // 复制时会一直占着调用的线程，不能在主线程上。不能中途取消：还在往 [target] 里写，外面就把它放掉了
-            suspendCoroutine { continuation ->
-                try {
-                    PixelCopy.request(this@copyInto, target, { continuation.resume(it) }, Handler(Looper.getMainLooper()))
-                } catch (e: IllegalArgumentException) {
-                    // Surface 刚好不在了
-                    Log.w(TAG, "复制不了 Surface", e)
-                    continuation.resume(PixelCopy.ERROR_SOURCE_INVALID)
-                }
-            }
-        }
-        if (result != PixelCopy.SUCCESS) Log.i(TAG, "PixelCopy 返回 $result")
-        return result == PixelCopy.SUCCESS
-    }
-
-    /** 有的设备截不到视频时不报错，给一张全透明的，同样返回 false。 */
-    private suspend fun SurfaceView.copyVideoInto(target: Bitmap): Boolean = copyInto(target) && !target.isBlank()
-
-    private fun Bitmap.isBlank(): Boolean = (0 until BLANK_CHECK_GRID).all { row ->
-        (0 until BLANK_CHECK_GRID).all { column -> this[width * column / BLANK_CHECK_GRID, height * row / BLANK_CHECK_GRID] == 0 }
-    }
-
     private fun createBitmap(size: IntSize): Bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
 
     private fun View.bounds(): IntRect {
@@ -219,16 +195,8 @@ internal class FrameCapture(
 
     private fun IntRect.toAndroid() = Rect(left, top, right, bottom)
 
-    private fun View.surfaceViews(): Sequence<SurfaceView> = sequence {
-        if (this@surfaceViews is SurfaceView) yield(this@surfaceViews)
-        if (this@surfaceViews is ViewGroup) for (index in 0 until childCount) yieldAll(getChildAt(index).surfaceViews())
-    }
-
     private companion object {
         const val TAG = "KoiFrameCapture"
-
-        /** 横竖各看这么多个点，都是透明的就当作没有画面。 */
-        const val BLANK_CHECK_GRID = 24
         val SMOOTH = Paint(Paint.FILTER_BITMAP_FLAG)
     }
 }

@@ -34,7 +34,6 @@ import io.github.gladtbam.koi.core.data.cjkVariant
 import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.spokenAs
@@ -59,6 +58,7 @@ import io.github.gladtbam.koi.feature.player.SingleChoicePanel
 import io.github.gladtbam.koi.feature.player.Spinner
 import io.github.gladtbam.koi.feature.player.SubtitleOption
 import io.github.gladtbam.koi.feature.player.VideoLayer
+import io.github.gladtbam.koi.feature.player.VideoLook
 import io.github.gladtbam.koi.feature.player.VideoViews
 import io.github.gladtbam.koi.feature.player.keyFeedbackText
 import io.github.gladtbam.koi.feature.player.showsNoAudioNotice
@@ -93,10 +93,11 @@ internal fun CastPlayerScreen(viewModel: CastViewModel, onExit: () -> Unit) {
                     playback = current,
                     views = videoViews,
                     subtitleVariant = state.subtitleOptions.firstOrNull { it.track.index == state.selectedSubtitle }?.track?.cjkVariant(),
-                    textStyle = settings.textSubtitleStyle,
-                    brightnessPercent = settings.subtitleLook.brightnessPercent,
-                    pictureSize = PictureSize.ORIGINAL,
-                    subtitlesInBlackBar = settings.subtitlesInBlackBar,
+                    look = VideoLook(
+                        textStyle = settings.textSubtitleStyle,
+                        brightnessPercent = settings.subtitleLook.brightnessPercent,
+                        subtitlesInBlackBar = settings.subtitlesInBlackBar,
+                    ),
                     controlsTop = controlsTop,
                 )
                 // 换了播放器，界面状态跟着重来

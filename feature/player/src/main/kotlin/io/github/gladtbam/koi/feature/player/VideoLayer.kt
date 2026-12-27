@@ -4,7 +4,6 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.view.KeyEvent as AndroidKeyEvent
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -46,23 +46,45 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
-import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.SubtitleLayouts
 import io.github.gladtbam.koi.player.engine.SubtitlePlacement
 
+/** 画面和字幕怎么显示。 */
+@Immutable
+internal data class VideoLook(
+    /** SRT 等文字字幕的样式。 */
+    val textStyle: TextSubtitleStyle = TextSubtitleStyle(),
+    /** 字幕调暗到百分之几。 */
+    val brightnessPercent: Int = SubtitleLook.DEFAULT_PERCENT,
+    val pictureSize: PictureSize = PictureSize.ORIGINAL,
+    /** 上下有黑边时，对白放到下方的黑边里。 */
+    val subtitlesInBlackBar: Boolean = false,
+) {
+    /** 要不要知道做进了画面里的黑边有多宽。 */
+    val needsBlackBars: Boolean
+        get() = subtitlesInBlackBar || pictureSize == PictureSize.TRIM || pictureSize == PictureSize.FILL
+}
+
+internal fun PlayerUiState.Ready.videoLook() = VideoLook(
+    textStyle = textSubtitleStyle,
+    brightnessPercent = subtitleLook.brightnessPercent,
+    pictureSize = pictureSize,
+    subtitlesInBlackBar = subtitlesInBlackBar,
+)
+
 /**
- * 视频和字幕，大小按 [pictureSize] 算，见 [PictureLayout]。libass 字幕层和画面看得见的部分一样大，
+ * 视频和字幕怎么放按 [look] 来，大小见 [PictureLayout]。libass 字幕层和画面看得见的部分一样大，
  * 字幕的位置才和画面对得上；Media3 画的字幕一直按原比例的画面放，只有 16:9 高清画布的图形字幕铺在整个屏幕上，
  * 见 [BitmapSubtitleLayout]。
  *
- * [subtitlesInBlackBar] 为 true、画面上下有黑边时，两种字幕的层都往下伸到屏幕底边，没有定位的对白落到黑边里，
+ * 对白放进黑边、画面上下有黑边时，两种字幕的层都往下伸到屏幕底边，没有定位的对白落到黑边里，
  * 带定位的还在画面上原来的地方。
  *
  * 有第二条字幕时，两条按设置摆开，见 [SubtitlePlacement]：这里挪 Media3 画的，libass 画的在字幕层里挪。
  * 控制栏打开时（[controlsTop] 不为 null），下半的字幕移到控制栏上方，同样两边各挪各的。
- * 文字字幕按 [textStyle] 画，估算它们的范围时也按这个字号和底边距。Media3 画的字幕调暗到 [brightnessPercent]，
+ * 文字字幕按设置的样式画，估算它们的范围时也按这个字号和底边距。Media3 画的字幕在这里调暗，
  * libass 画的在字幕层里调。各个 View 登记在 [views] 里，截图时用。
  */
 @OptIn(UnstableApi::class)
@@ -71,13 +93,12 @@ internal fun BoxScope.VideoLayer(
     playback: KoiPlayback,
     views: VideoViews,
     subtitleVariant: CjkVariant?,
-    textStyle: TextSubtitleStyle,
-    brightnessPercent: Int,
-    pictureSize: PictureSize,
-    subtitlesInBlackBar: Boolean,
+    look: VideoLook,
     controlsTop: Float?,
 ) {
     val player = playback.player
+    MeasureBlackBars(player, views, enabled = look.needsBlackBars)
+    val bars = if (look.needsBlackBars) views.blackBars.bars else BlackBars.NONE
     val presentationState = rememberPresentationState(player)
     val cues by rememberCues(player)
     val secondaryCues by playback.secondarySubtitleCues.collectAsState()
@@ -93,10 +114,11 @@ internal fun BoxScope.VideoLayer(
         BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant())
     }
     val aspect = presentationState.videoSizeDp?.let { if (it.height > 0) it.width / it.height else null }
-    fun layoutOn(screen: IntSize) = PictureLayout.of(screen, aspect, pictureSize, subtitlesInBlackBar)
-    val picture = remember(screenSize, aspect, pictureSize, subtitlesInBlackBar) { layoutOn(screenSize) }
-    val metrics = remember(textStyle, typeface, picture.cueScale) {
-        TextCueMetrics.of(textStyle).withFont(typeface).onTallerLayer(picture.cueScale)
+    fun layoutOn(screen: IntSize) = PictureLayout.of(screen, aspect, look.pictureSize, look.subtitlesInBlackBar, bars)
+    val picture = remember(screenSize, aspect, look, bars) { layoutOn(screenSize) }
+    val metrics = remember(look.textStyle, typeface, picture) {
+        val metrics = TextCueMetrics.of(look.textStyle).withFont(typeface)
+        if (picture.barInPicture) metrics.atBottom() else metrics.onTallerLayer(picture.cueScale)
     }
     val libassTop = centeredTop(screenSize.height, picture.visible.height).toFloat()
     val bottomLimit = subtitleBottomLimit(controlsTop, screenSize.height, picture.libassLayer.height, libassTop)
@@ -123,12 +145,12 @@ internal fun BoxScope.VideoLayer(
         cues = placed.video,
         views = views,
         typeface = typeface,
-        textStyle = textStyle,
-        brightnessPercent = brightnessPercent,
+        textStyle = look.textStyle,
+        brightnessPercent = look.brightnessPercent,
         metrics = metrics,
         modifier = Modifier.centered(alignTo = { layoutOn(it).fit }) { layoutOn(it).cueLayer },
     )
-    FullFrameBitmapSubtitles(placed.fullFrame, views, brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
+    FullFrameBitmapSubtitles(placed.fullFrame, views, look.brightnessPercent, Modifier.fillMaxSize().onSizeChanged { screenSize = it })
 }
 
 /**

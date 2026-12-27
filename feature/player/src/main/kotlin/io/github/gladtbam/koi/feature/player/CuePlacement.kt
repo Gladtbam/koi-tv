@@ -127,6 +127,9 @@ internal data class TextCueMetrics(
     fun onTallerLayer(scale: Float) =
         if (scale == 1f) this else copy(textSize = textSize * scale, bottomPadding = BLACK_BAR_PADDING * scale)
 
+    /** 下方的黑边做进了画面里：层不用加高，贴着底边放就在黑边里。 */
+    fun atBottom() = copy(bottomPadding = BLACK_BAR_PADDING)
+
     companion object {
         /** 内置 Noto Sans CJK 不算留白时的行高。 */
         private const val DEFAULT_LINE_HEIGHT = 1.45f

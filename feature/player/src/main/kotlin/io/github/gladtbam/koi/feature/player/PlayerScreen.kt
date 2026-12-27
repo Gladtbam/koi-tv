@@ -45,10 +45,7 @@ import io.github.gladtbam.koi.core.designsystem.onPointerActivity
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.MediaType
-import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.SeekSeconds
-import io.github.gladtbam.koi.core.model.SubtitleLook
-import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
 import io.github.gladtbam.koi.core.ui.seriesTitle
@@ -113,10 +110,7 @@ fun PlayerScreen(
                     playback = it,
                     views = videoViews,
                     subtitleVariant = ready?.subtitleVariant(),
-                    textStyle = lastReady.state?.textSubtitleStyle ?: TextSubtitleStyle(),
-                    brightnessPercent = lastReady.state?.subtitleLook?.brightnessPercent ?: SubtitleLook.DEFAULT_PERCENT,
-                    pictureSize = lastReady.state?.pictureSize ?: PictureSize.ORIGINAL,
-                    subtitlesInBlackBar = lastReady.state?.subtitlesInBlackBar == true,
+                    look = lastReady.state?.videoLook() ?: VideoLook(),
                     controlsTop = controlsTop,
                 )
             }
@@ -306,6 +300,7 @@ private fun PlaybackContent(
             state = state,
             player = player,
             diagnostics = playback.diagnostics,
+            blackBars = videoViews.blackBars,
             actions = actions,
             overlays = overlays,
             scrubber = scrubber,

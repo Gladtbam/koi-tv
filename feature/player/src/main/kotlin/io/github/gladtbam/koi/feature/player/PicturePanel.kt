@@ -15,11 +15,13 @@ import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.player.engine.DecodingAbility
+import kotlin.math.roundToInt
 
 /** 右侧的画面面板：画面比例和视频解码方式，都按剧记住。换比例时面板不收起；换解码方式要从当前位置重新加载，面板跟着收起。 */
 @Composable
 internal fun PicturePanel(
     state: PlayerUiState.Ready,
+    blackBars: BlackBarState,
     onSelectSize: (PictureSize) -> Unit,
     onSelectDecoding: (VideoDecoding) -> Unit,
     modifier: Modifier = Modifier,
@@ -32,7 +34,7 @@ internal fun PicturePanel(
             val selected = size == state.pictureSize
             TrackListItem(
                 headline = stringResource(size.label()),
-                supporting = stringResource(size.detail()),
+                supporting = if (size == PictureSize.TRIM && selected) blackBars.text() else stringResource(size.detail()),
                 selected = selected,
                 onClick = { onSelectSize(size) },
                 modifier = if (selected) Modifier.focusRequester(selectedFocus) else Modifier,
@@ -61,13 +63,30 @@ internal fun PicturePanel(
 
 internal fun PictureSize.label(): Int = when (this) {
     PictureSize.ORIGINAL -> R.string.player_picture_size_original
+    PictureSize.TRIM -> R.string.player_picture_size_trim
     PictureSize.FILL -> R.string.player_picture_size_fill
     PictureSize.ZOOM -> R.string.player_picture_size_zoom
     PictureSize.STRETCH -> R.string.player_picture_size_stretch
 }
 
+/** 选了“去掉黑边”时，告诉用户量出来的结果。 */
+@Composable
+private fun BlackBarState.text(): String {
+    val side = (bars.side * 100).roundToInt()
+    val vertical = (bars.vertical * 100).roundToInt()
+    return when {
+        this == BlackBarState.Measuring -> stringResource(R.string.player_black_bars_measuring)
+        this == BlackBarState.Unavailable -> stringResource(R.string.player_black_bars_unavailable)
+        bars == BlackBars.NONE -> stringResource(R.string.player_black_bars_none)
+        side == 0 -> stringResource(R.string.player_black_bars_vertical, vertical)
+        vertical == 0 -> stringResource(R.string.player_black_bars_side, side)
+        else -> stringResource(R.string.player_black_bars_both, vertical, side)
+    }
+}
+
 private fun PictureSize.detail(): Int = when (this) {
     PictureSize.ORIGINAL -> R.string.player_picture_size_original_detail
+    PictureSize.TRIM -> R.string.player_picture_size_trim_detail
     PictureSize.FILL -> R.string.player_picture_size_fill_detail
     PictureSize.ZOOM -> R.string.player_picture_size_zoom_detail
     PictureSize.STRETCH -> R.string.player_picture_size_stretch_detail
