@@ -24,6 +24,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.licenses.ScrollingTextPanel
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ fun LegalDocumentScreen(document: LegalDocument, modifier: Modifier = Modifier) 
             }.getOrNull()?.let(::parseLegalDocument)
         }
     }
-    Surface(modifier = modifier.fillMaxSize()) {
+    Surface(modifier = modifier.fillMaxSize().announced(parsed?.title)) {
         Column(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -36,6 +36,7 @@ import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.castSubtitle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.feature.player.FocusOnOpen
@@ -172,6 +173,7 @@ private fun WorkItem(work: MediaItem, overview: Loadable<String>?, onClick: () -
     val supporting = listOfNotNull(joinWithDot(about).ifEmpty { null }, expanded).joinToString("\n")
     ActionListItem(
         onClick = onClick,
+        modifier = Modifier.spokenWhenChanged(expanded),
         leadingContent = { SmallPoster(work.poster) },
         headlineContent = { PanelText(workTitle(work), maxLines = 2) },
         supportingContent = supporting.ifEmpty { null }?.let { { PanelText(it) } },

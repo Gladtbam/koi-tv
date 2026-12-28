@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.WatchProgressBar
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.spokenProgress
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.fonts.megabytes
@@ -88,22 +89,20 @@ internal fun UpdateDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             is UpdateDownload.Downloading, UpdateDownload.Verifying -> {
-                Text(
-                    if (download is UpdateDownload.Downloading) {
-                        stringResource(
-                            R.string.update_downloading,
-                            (downloadedFraction(download) * 100).toInt(),
-                            megabytes(download.bytes),
-                            megabytes(download.total),
-                        )
-                    } else {
-                        stringResource(R.string.update_verifying)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                val percent = (downloadedFraction(download) * 100).toInt()
+                val status = if (download is UpdateDownload.Downloading) {
+                    stringResource(R.string.update_downloading, percent, megabytes(download.bytes), megabytes(download.total))
+                } else {
+                    stringResource(R.string.update_verifying)
+                }
+                // 按下“更新”以后焦点不动，读屏自己不会念到了哪一步
+                Text(status, Modifier.spokenNow(spokenProgress(download::class, percent, status)), style = MaterialTheme.typography.bodyMedium)
                 WatchProgressBar(downloadedFraction(download), Modifier.padding(vertical = 4.dp), track = KoiTheme.colors.progressTrack)
             }
-            UpdateDownload.Installing -> Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.bodyMedium)
+            UpdateDownload.Installing -> {
+                val installing = stringResource(R.string.update_installing)
+                Text(installing, Modifier.spokenNow(installing), style = MaterialTheme.typography.bodyMedium)
+            }
             is UpdateDownload.Failed -> {
                 val failed = stringResource(R.string.update_failed, stringResource(updateErrorText(download.error)))
                 Text(

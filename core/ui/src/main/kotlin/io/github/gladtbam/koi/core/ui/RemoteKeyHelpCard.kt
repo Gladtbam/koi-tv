@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
  */
 @Composable
 fun RemoteKeyHelpCard(rows: List<RemoteKeyHelp>, seekSeconds: SeekSeconds, hint: String, modifier: Modifier = Modifier) {
+    StopSpeakingWhenGone()
     // 不在 Surface 里，文字颜色要自己给
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         val secondary = MaterialTheme.colorScheme.onSurfaceVariant

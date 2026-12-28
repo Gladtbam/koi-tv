@@ -244,7 +244,8 @@ adb shell run-as io.github.gladtbam.koi.debug rm files/debug/video-decode-extra-
 - 只有图片或图标的控件用 `spokenAs` 写明念什么；角标、进度条这些看得见的信息也要写进去。`core:ui` 的媒体卡片已经处理好。
 - 页面、面板和对话框的标题用 `announced`，打开时会念。一个窗口里只放一个，出现后也不要变，几个一起变时 TalkBack 只念最后的。`SidePanelDialog`、`PromptDialog`、`PanelColumn` 有对应的参数。
 - 打开之后才出现的状态、出错、结果、“再按一次确认”和过一会儿就消失的提示用 `spokenNow`。它可能打断正在念的内容，打开时就有的不要用它，接在标题后面。
-- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念；按确认键切换的（收藏、看过）用 `spokenToggle`，TalkBack 不念按下以后的变化。
+- 开关用 `SwitchListItem`。焦点不动、按键就改内容的控件（左右键调数值）用 `spokenState` 写明现在的值，变了会念；按确认键切换的（收藏、看过、列表视图）用 `spokenToggle`，TalkBack 不念按下以后的变化。按下以后控件上的文字变了（展开简介、移到了第几行），用 `spokenWhenChanged`。
+- 一直在变的内容不能每次都念：进度用 `spokenProgress`，每过四分之一念一次；倒数只在几个时刻念。很长的说明关掉时要停下来，用 `StopSpeakingWhenGone`。
 - 按下去做一件事的行用 `ActionListItem`，不用 `ListItem`：后者每一行都会先念“未选择”。
 - 焦点不要给还在屏幕外的控件，TalkBack 不理会；整个画面这类大块的控件上面盖着别的内容时不能有文字，否则 TalkBack 会把焦点拉回去。
 - 改完在模拟器上打开 TalkBack 走一遍。在 TalkBack 设置的 Advanced settings → Developer settings 里打开“Display speech output”，念的内容会显示在屏幕上；测完两个都关掉。

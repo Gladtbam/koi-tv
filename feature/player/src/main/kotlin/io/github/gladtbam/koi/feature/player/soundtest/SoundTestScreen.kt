@@ -43,6 +43,8 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.ui.announced
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.player.AdjustItem
 import io.github.gladtbam.koi.feature.player.R
@@ -83,7 +85,11 @@ private fun SoundTestContent(
         withFrameNanos { }
         firstFocus.tryRequestFocus()
     }
-    Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.sound_test_title))) {
+    val title = stringResource(R.string.sound_test_title)
+    val output = state.speakerOutput?.let { outputText(state.output, it) }
+    // 打开时连同输出方式一起念；测试时输出方式可能会变，标题不能跟着变
+    val spoken = remember(output != null) { output }
+    Surface(modifier = modifier.fillMaxSize().announced(spoken?.let { spokenList(title, it) })) {
         Row(
             modifier = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical),
             horizontalArrangement = Arrangement.spacedBy(32.dp),
@@ -93,14 +99,15 @@ private fun SoundTestContent(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(text = stringResource(R.string.sound_test_title), style = MaterialTheme.typography.headlineMedium)
-                state.speakerOutput?.let { output ->
-                    SecondaryText(outputText(state.output, output))
-                    SpeakerButtons(output.channels, state.test as? SoundTest.Speakers, onPlay, onStop, firstFocus)
-                    if (output.channels == 2) SecondaryText(stringResource(R.string.sound_test_stereo_only))
+                Text(text = title, style = MaterialTheme.typography.headlineMedium)
+                state.speakerOutput?.let { speakers ->
+                    SecondaryText(output.orEmpty())
+                    SpeakerButtons(speakers.channels, state.test as? SoundTest.Speakers, onPlay, onStop, firstFocus)
+                    if (speakers.channels == 2) SecondaryText(stringResource(R.string.sound_test_stereo_only))
                 }
                 if (state.failed) {
-                    Text(stringResource(R.string.sound_test_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    val failed = stringResource(R.string.sound_test_failed)
+                    Text(failed, Modifier.spokenNow(failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
                 SyncControls(state, onStartSync, onStop, onDelayChange)
             }

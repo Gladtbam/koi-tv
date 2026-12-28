@@ -35,12 +35,15 @@ import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
+import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.remoteActionDetail
 import io.github.gladtbam.koi.core.ui.remoteActionText
 import io.github.gladtbam.koi.core.ui.remoteKeyName
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
@@ -201,6 +204,9 @@ internal fun RemoteKeysContent(
 private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
     var pressed by remember { mutableStateOf<Int?>(null) }
     var reserved by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.remote_keys_capture_title)
+    val hint = stringResource(R.string.remote_keys_capture_hint)
+    val notAllowed = stringResource(R.string.remote_keys_capture_reserved)
     KoiDialog(onDismissRequest = onDismiss) {
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) {
@@ -209,6 +215,8 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
         }
         Column(
             modifier = Modifier
+                .announced(spokenList(title, hint))
+                .spokenNow(notAllowed.takeIf { reserved })
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                 .padding(horizontal = 40.dp, vertical = 32.dp)
                 .focusRequester(focus)
@@ -236,9 +244,9 @@ private fun KeyCaptureDialog(onCaptured: (Int) -> Unit, onDismiss: () -> Unit) {
                 .focusable(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.remote_keys_capture_title), style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             Text(
-                text = stringResource(if (reserved) R.string.remote_keys_capture_reserved else R.string.remote_keys_capture_hint),
+                text = if (reserved) notAllowed else hint,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

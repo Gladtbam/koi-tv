@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -71,6 +73,7 @@ internal fun RemoteMessageCard(message: RemoteMessage, modifier: Modifier = Modi
     Column(
         modifier = modifier
             .widthIn(max = 640.dp)
+            .spokenNow(spokenList(message.header, message.text))
             .background(KoiTheme.colors.playerPanel, RoundedCornerShape(8.dp))
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,6 +175,21 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
 internal fun PlayerHint(text: String, modifier: Modifier = Modifier) = HintCard(modifier.spokenNow(text)) {
     Text(text = text, style = MaterialTheme.typography.bodyLarge)
 }
+
+/** 睡眠定时到时间前的倒数。每秒变一次，读屏只在出现时和剩 30 秒、10 秒时念。 */
+@Composable
+internal fun SleepPrompt(seconds: Int, modifier: Modifier = Modifier) {
+    val first = remember { seconds }
+    val spoken = spokenCountdown(first, seconds)
+    HintCard(modifier.spokenNow(pluralStringResource(R.plurals.player_sleep_prompt, spoken, spoken))) {
+        Text(pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** 从 [first] 秒倒数到 [now] 秒时，读屏最近一次该念的秒数。 */
+internal fun spokenCountdown(first: Int, now: Int): Int = SPOKEN_SECONDS.lastOrNull { it in now..<first } ?: first
+
+private val SPOKEN_SECONDS = listOf(30, 10)
 
 /** 提示的底色和边距。 */
 @Composable

@@ -107,7 +107,7 @@ private fun ConfirmReset(scope: ResetScope, onConfirm: () -> Unit, onDismiss: ()
     }
     val body = stringResource(scope.detail)
     val note = stringResource(R.string.settings_reset_note)
-    PromptDialog(spoken = spokenList(title, body), onDismiss = onDismiss) { initialFocus ->
+    PromptDialog(spoken = spokenList(title, body, note), onDismiss = onDismiss) { initialFocus ->
         Text(text = title, style = MaterialTheme.typography.titleLarge)
         Text(text = body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text = note, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

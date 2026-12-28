@@ -26,6 +26,8 @@ import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.spokenProgress
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
@@ -76,24 +78,19 @@ private fun PackRow(
     }
     val confirm = if (confirming) stringResource(R.string.fonts_delete_confirm) else null
     val size = megabytes(pack.sizeBytes)
+    // 按下以后焦点不动，读屏自己不会念开始下载、下到哪了、下好了还是出错
+    val percent = if (state is FontPackState.Downloading) (state.bytes * 100 / state.total.coerceAtLeast(1)).toInt() else 0
+    val status = when (state) {
+        FontPackState.Missing -> null
+        is FontPackState.Downloading -> stringResource(R.string.fonts_pack_downloading, percent, megabytes(state.bytes), size)
+        is FontPackState.Failed -> packError(state.error)
+        FontPackState.Installed -> stringResource(R.string.fonts_pack_installed)
+    }
     val detail = buildList {
         add(stringResource(packDetail(pack), size))
         if (inSystem) add(stringResource(R.string.fonts_pack_in_system))
-        when (state) {
-            is FontPackState.Downloading -> add(
-                stringResource(
-                    R.string.fonts_pack_downloading,
-                    (state.bytes * 100 / state.total.coerceAtLeast(1)).toInt(),
-                    megabytes(state.bytes),
-                    size,
-                ),
-            )
-            is FontPackState.Failed -> {
-                add(packError(state.error))
-                add(stringResource(R.string.fonts_pack_manual, pack.fileName, pack.url))
-            }
-            else -> Unit
-        }
+        if (state !is FontPackState.Installed) status?.let(::add)
+        if (state is FontPackState.Failed) add(stringResource(R.string.fonts_pack_manual, pack.fileName, pack.url))
     }.joinToString("\n")
     ActionListItem(
         onClick = {
@@ -106,7 +103,8 @@ private fun PackRow(
         modifier = modifier
             .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
-            .spokenNow(confirm),
+            .spokenNow(confirm)
+            .spokenWhenChanged(status?.let { spokenProgress(state::class, percent, it) }),
         headlineContent = { Text(stringResource(packName(pack)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail) },
         trailingContent = {

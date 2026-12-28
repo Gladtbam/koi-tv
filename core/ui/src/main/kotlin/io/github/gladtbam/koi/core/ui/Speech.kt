@@ -5,6 +5,7 @@ import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -66,7 +67,27 @@ const val LOADING_SPEECH_DELAY_MS = 2_000L
 fun Modifier.spokenState(text: String): Modifier = semantics { stateDescription = text }
 
 /** 按确认键切换的状态（收藏、看过），同 [spokenState]。TalkBack 不念按下以后状态的变化，变了在这里念。 */
-fun Modifier.spokenToggle(text: String): Modifier = spokenState(text) then SpokenNowElement(text, delayMillis = 300, onlyChanges = true)
+fun Modifier.spokenToggle(text: String): Modifier = spokenState(text).spokenWhenChanged(text)
+
+/** [text] 变了才念，出现时不念：按下以后控件上的文字变了，焦点没动，TalkBack 自己不会念。为 null 时不念。 */
+fun Modifier.spokenWhenChanged(text: String?): Modifier = this then SpokenNowElement(text, delayMillis = 300, onlyChanges = true)
+
+/** 进度在变时读屏念的内容，配合 [spokenNow]、[spokenWhenChanged]：[stage] 变了，或者 [percent] 每过四分之一才换成现在的 [text]，不一直念。 */
+@Composable
+fun spokenProgress(stage: Any, percent: Int, text: String): String = remember(stage, percent / 25) { text }
+
+/** 所在的内容消失时，正在念的停下来：长的说明关掉以后，不再接着念完剩下的几句。 */
+@Composable
+fun StopSpeakingWhenGone() {
+    val context = LocalContext.current
+    DisposableEffect(context) {
+        val manager = context.getSystemService(AccessibilityManager::class.java)
+        onDispose {
+            // 刚好在这时关掉读屏会抛异常
+            if (manager?.isEnabled == true) runCatching { manager.interrupt() }
+        }
+    }
+}
 
 /** 把几段内容连成一句，念的时候中间有停顿；空的跳过。 */
 @Composable

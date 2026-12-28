@@ -39,8 +39,11 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenToggle
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 
 /** 筛选按钮上最多写出几个条件。 */
 private const val MAX_SUMMARY_PARTS = 2
@@ -118,16 +121,19 @@ internal fun LibraryHeader(
                 ) { Text(stringResource(R.string.library_facets)) }
             }
             if (onHome != null) {
+                val label = stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)
                 FilterChip(
                     selected = onHome,
                     onClick = onToggleHomeRow,
-                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row"),
-                ) { Text(stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)) }
+                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row").spokenWhenChanged(label),
+                ) { Text(label) }
             }
             FilterChip(
                 selected = layout == LibraryLayout.LIST,
                 onClick = { onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST) },
-                modifier = Modifier.restorableFocus(memory = focusMemory, key = "layout"),
+                modifier = Modifier
+                    .restorableFocus(memory = focusMemory, key = "layout")
+                    .spokenToggle(stringResource(if (layout == LibraryLayout.LIST) UiR.string.ui_switch_on else UiR.string.ui_switch_off)),
             ) { Text(stringResource(R.string.library_list_view)) }
             var sortOpen by remember { mutableStateOf(false) }
             // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”

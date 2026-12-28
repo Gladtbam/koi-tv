@@ -32,7 +32,6 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -328,10 +327,7 @@ private fun PlaybackContent(
         // 睡眠定时快到了：面板、控制栏开着时也提示，放在画面中间。锁着时按键取消不了定时，不提示，到时间照样停
         state.sleepPromptSeconds?.let { seconds ->
             if (state.error == null && !overlays.locked) {
-                PlayerHint(
-                    text = pluralStringResource(R.plurals.player_sleep_prompt, seconds, seconds),
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                SleepPrompt(seconds, Modifier.align(Alignment.Center))
             }
         }
         SkipPrompts(state, overlays, onTap = keys::onSkipPromptTap)

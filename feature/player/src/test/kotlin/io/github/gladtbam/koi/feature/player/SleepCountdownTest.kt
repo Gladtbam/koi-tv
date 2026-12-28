@@ -115,4 +115,12 @@ class SleepCountdownTest {
         sleep.set(SleepTimerOption.OFF)
         assertFalse(sleep.endsWithEpisode)
     }
+
+    @Test
+    fun `倒数时读屏只在出现时和剩 30 秒、10 秒时念`() {
+        assertEquals(listOf(60, 30, 10), (60 downTo 1).map { spokenCountdown(60, it) }.distinct())
+        assertEquals(listOf(20, 10), (20 downTo 1).map { spokenCountdown(20, it) }.distinct())
+        // 刚出现就在这两个数上时不念两遍
+        assertEquals(listOf(30, 10), (30 downTo 1).map { spokenCountdown(30, it) }.distinct())
+    }
 }
