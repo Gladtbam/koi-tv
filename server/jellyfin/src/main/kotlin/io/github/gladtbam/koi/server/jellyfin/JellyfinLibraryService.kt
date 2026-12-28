@@ -277,6 +277,8 @@ internal class JellyfinLibraryService @Inject constructor(
                 "recursive" to true,
                 "includeItemTypes" to kind.itemTypes(),
                 "fields" to listOf(ItemFields.GENRES, ItemFields.STUDIOS),
+                // 服务器开了“把电影归进合集”时，不然几部电影会合成一个合集，数就少了
+                "collapseBoxSetItems" to false,
                 "sortBy" to listOf(ItemSortBy.SORT_NAME),
                 "limit" to FACET_PAGE_SIZE,
             )

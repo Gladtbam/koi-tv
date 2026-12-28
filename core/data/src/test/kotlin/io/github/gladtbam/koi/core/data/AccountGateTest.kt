@@ -132,6 +132,22 @@ class AccountGateTest {
     }
 
     @Test
+    fun `退出要等服务器，等的时候换到了别的账号就留在那里`() = runTest {
+        val fixture = Fixture(this)
+        fixture.sessions.setActive(ming)
+        fixture.sessions.setActive(hong)
+        val gate = fixture.open(this)
+        gate.setPin(ming.key, "1234")
+        gate.enter(hong.key)
+        val seen = record(gate)
+        gate.enter(ming.key, "1234")
+        runCurrent()
+        gate.leave(hong.key, next = ming.key)
+        runCurrent()
+        assertEquals(listOf(AccountGateState.Entered(hong.key), AccountGateState.Entered(ming.key)), seen)
+    }
+
+    @Test
     fun `重新登录会去掉忘记的 PIN，登录失效时也回到选账号`() = runTest {
         val fixture = Fixture(this)
         fixture.sessions.setActive(ming)

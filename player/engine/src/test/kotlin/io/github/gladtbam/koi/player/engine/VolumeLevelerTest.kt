@@ -129,6 +129,21 @@ class VolumeLevelerTest {
     }
 
     @Test
+    fun `很响的片子改由服务器转码、换音轨时，音量不会突然变大`() {
+        val first = leveler().also { it.feed(5, -12f) }
+        assertTrue("${first.gain}", first.gain < -9f)
+        val transcoded = leveler(known = first.current!!.unsure())
+        transcoded.feed(stereo(0.1f, -12f))
+        assertEquals(first.gain, transcoded.gain, 0.2f)
+        transcoded.feed(1, -12f)
+        assertEquals(first.gain, transcoded.gain, 1f)
+
+        first.startOver()
+        first.feed(1, -12f)
+        assertEquals(transcoded.gain, first.gain, 1f)
+    }
+
+    @Test
     fun `刚开始就换了音轨，以前记住的照样算`() {
         val leveler = leveler(known = Loudness(-17f, 300f))
         leveler.feed(stereo(0.5f, -17f))

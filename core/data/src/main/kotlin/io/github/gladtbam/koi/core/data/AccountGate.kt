@@ -59,7 +59,7 @@ interface AccountGate {
     /** 改用已保存的会话 [key]。设了 PIN 而 [pin] 不对，或者会话已经不在了时，什么也不改。 */
     suspend fun enter(key: String, pin: String? = null): PinCheck
 
-    /** 删除当前会话 [key]，改用 [next]；[next] 有 PIN 时先回到选账号。 */
+    /** 删除会话 [key]，它是当前会话时改用 [next]；[next] 有 PIN 时先回到选账号。 */
     suspend fun leave(key: String, next: String?)
 
     /** 能不能显示会话 [key] 的内容：没有 PIN，或者已经输过、没有离开 Koi 太久。 */
@@ -165,8 +165,9 @@ internal class DefaultAccountGate(
     }
 
     override suspend fun leave(key: String, next: String?) {
-        val locked = store.accounts.first().lock.locked
-        entered.value = setOfNotNull(key, next.takeUnless { it in locked })
+        val accounts = store.accounts.first()
+        // 等服务器答复时已经换到了别的账号：留在那里
+        if (accounts.activeKey == key) entered.value = setOfNotNull(key, next.takeUnless { it in accounts.lock.locked })
         sessions.remove(key, next = next)
     }
 

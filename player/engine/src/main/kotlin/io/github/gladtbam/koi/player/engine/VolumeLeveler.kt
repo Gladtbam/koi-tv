@@ -40,6 +40,9 @@ internal class VolumeLeveler {
     private var start: Float? = null
     private var startWeight = 0f
 
+    /** 开始时的估计已经可信，见 [Loudness.settled]。 */
+    private var startSettled = false
+
     private var gainDb = 0f
 
     /** 到现在为止认为有多响，还不知道时为 null。 */
@@ -76,31 +79,34 @@ internal class VolumeLeveler {
         }
         if (!begun) {
             begun = true
-            known?.let { begin(it.lufs, min(it.seconds, KNOWN_WEIGHT)) }
+            known?.let { begin(it.lufs, min(it.seconds, KNOWN_WEIGHT), it.settled) }
         }
         if (startOver.getAndSet(false)) {
             // 刚开始播放时先选上默认的音轨，再换成要听的：还没量到什么，以前记住的照样算
-            if (meter.seconds < SETTLED_SECONDS) begin(start, startWeight) else begin(estimate(), Loudness.UNSURE_SECONDS)
+            if (meter.seconds < STARTED_SECONDS) begin(start, startWeight, startSettled) else begin(estimate(), Loudness.UNSURE_SECONDS, isSettled())
         }
         meter.measure(samples, length)
         val wanted = wantedDb()
         val elapsed = length.toFloat() / channels / sampleRate
         gainDb = when {
             // 刚开始或者刚打开：知道有多响时马上调好
-            !running -> if (start != null || meter.seconds >= SETTLED_SECONDS) wanted else 0f
+            !running -> if (start != null || meter.seconds >= STARTED_SECONDS) wanted else 0f
             wanted > gainDb -> min(wanted, gainDb + RAISE_PER_SECOND * elapsed)
             else -> max(wanted, gainDb - LOWER_PER_SECOND * elapsed)
         }
         running = true
         adjustDb = gainDb + foldLossDb
-        current = estimate()?.let { Loudness(it, weight() + meter.seconds) }
+        current = estimate()?.let { Loudness(it, weight() + meter.seconds, isSettled()) }
     }
 
-    private fun begin(loudness: Float?, weight: Float) {
+    private fun begin(loudness: Float?, weight: Float, settled: Boolean) {
         meter.clear()
         start = loudness
         startWeight = weight
+        startSettled = settled
     }
+
+    private fun isSettled(): Boolean = startSettled || weight() + meter.seconds >= Loudness.SETTLED_SECONDS
 
     /** 开始时的估计和量到的按各自的时长平均。 */
     private fun estimate(): Float? {
@@ -117,7 +123,7 @@ internal class VolumeLeveler {
 
     private fun wantedDb(): Float {
         val loudness = estimate() ?: return 0f
-        val lowest = if (weight() + meter.seconds < SURE_SECONDS) EARLY_LOWER else MAX_LOWER
+        val lowest = if (isSettled()) MAX_LOWER else EARLY_LOWER
         return (TARGET - loudness).coerceIn(-lowest, MAX_RAISE)
     }
 
@@ -136,12 +142,11 @@ internal class VolumeLeveler {
         private const val LOUD_WEIGHT = 20f
         private const val QUIET_WEIGHT = 45f
 
-        /** 连同开始时的估计还没有 [SURE_SECONDS] 时，最多压低这么多。 */
+        /** 连同开始时的估计还没有 [Loudness.SETTLED_SECONDS] 时，最多压低这么多。 */
         const val EARLY_LOWER = 6f
-        private const val SURE_SECONDS = 80f
 
         /** 量了不到这么久，当作还没开始。 */
-        private const val SETTLED_SECONDS = 5f
+        private const val STARTED_SECONDS = 5f
     }
 }
 
