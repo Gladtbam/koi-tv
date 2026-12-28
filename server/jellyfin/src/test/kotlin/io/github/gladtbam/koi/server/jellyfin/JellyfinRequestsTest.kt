@@ -32,7 +32,7 @@ class JellyfinRequestsTest {
     )
     private val library = MediaLibrary(id = id(1), name = "电影", type = LibraryType.MOVIES, image = null)
     private val everything = BrowseFilter(
-        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreId = id(2), year = 2019, tag = "百合", studioId = id(3), only4k = true,
+        played = PlayedFilter.UNPLAYED, favoritesOnly = true, genreIds = setOf(id(2), id(12)), year = 2019, tags = setOf("百合"), studioIds = setOf(id(3)), only4k = true,
         officialRating = "PG-13", hasSubtitles = false,
     )
 

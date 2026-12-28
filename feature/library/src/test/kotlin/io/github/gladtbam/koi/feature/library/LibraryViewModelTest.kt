@@ -168,7 +168,7 @@ class LibraryViewModelTest {
         viewModel.loadMore()
         viewModel.selectFilter(BrowseFilter())
 
-        val base = BrowseFilter(studioId = "7")
+        val base = BrowseFilter(studioIds = setOf("7"))
         val narrowed = base.copy(played = PlayedFilter.UNPLAYED)
         assertEquals(listOf(base, narrowed, narrowed, base), service.requests.map { it.filter })
         assertEquals(listOf(base, narrowed, base), service.nameRequests.map { it.second })
@@ -366,8 +366,8 @@ class LibraryViewModelTest {
         viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
         assertEquals(3, service.requests.size)
 
-        viewModel.selectFilter(unplayed.copy(genreId = "g1", year = 2023))
-        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, "g1", year = 2023), service.requests.last().filter)
+        viewModel.selectFilter(unplayed.copy(genreIds = setOf("g1"), year = 2023))
+        assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, setOf("g1"), year = 2023), service.requests.last().filter)
 
         viewModel.selectFilter(BrowseFilter())
         assertEquals(BrowseFilter(), service.requests.last().filter)

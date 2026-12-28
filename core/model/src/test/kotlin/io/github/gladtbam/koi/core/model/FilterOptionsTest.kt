@@ -17,11 +17,11 @@ class FilterOptionsTest {
 
     private val filter = BrowseFilter(
         played = PlayedFilter.UNPLAYED,
-        genreId = "g1",
+        genreIds = setOf("g1"),
         favoritesOnly = true,
         year = 2023,
-        tag = "治愈",
-        studioId = "s1",
+        tags = setOf("治愈"),
+        studioIds = setOf("s1"),
         only4k = true,
         status = SeriesStatus.CONTINUING,
         officialRating = "PG-13",
@@ -52,7 +52,7 @@ class FilterOptionsTest {
     @Test
     fun `没读到的条件先留着，类型一定读到了，没有就去掉`() {
         val unread = FilterOptions(supports4k = true, supportsSubtitles = true)
-        assertEquals(filter.copy(genreId = null), unread.withoutMissing(filter, BrowseKind.TV_SHOWS))
+        assertEquals(filter.copy(genreIds = emptySet()), unread.withoutMissing(filter, BrowseKind.TV_SHOWS))
     }
 
     @Test

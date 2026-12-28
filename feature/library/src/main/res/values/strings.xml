@@ -51,6 +51,12 @@
     <string name="library_filter_failed">Couldn\'t load more filters</string>
     <string name="library_filter_retry">Press OK to try again</string>
     <string name="library_filter_count">Filters: %1$d</string>
+    <string name="library_filter_several">%1$s (%2$d)</string>
+    <plurals name="library_filter_chosen">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="library_filter_any_of">Pick any number. Titles that match any one of them are listed.</string>
     <string name="library_filter_empty">Nothing matches these filters.</string>
     <string name="library_filter_clear">Clear filters</string>
 

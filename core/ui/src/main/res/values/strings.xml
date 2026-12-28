@@ -213,6 +213,8 @@
     <string name="ui_spoken_separator">", "</string>
     <string name="ui_switch_on">On</string>
     <string name="ui_switch_off">Off</string>
+    <string name="ui_checked">Checked</string>
+    <string name="ui_unchecked">Not checked</string>
     <string name="ui_spoken_new">New</string>
     <string name="ui_spoken_progress">Watched %1$d%%</string>
     <plurals name="ui_spoken_unplayed">

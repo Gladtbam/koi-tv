@@ -209,6 +209,8 @@
     <string name="ui_spoken_separator">，</string>
     <string name="ui_switch_on">已开启</string>
     <string name="ui_switch_off">已关闭</string>
+    <string name="ui_checked">已选中</string>
+    <string name="ui_unchecked">未选中</string>
     <string name="ui_spoken_new">新入库</string>
     <string name="ui_spoken_progress">已看 %1$d%%</string>
     <plurals name="ui_spoken_unplayed">

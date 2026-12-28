@@ -210,9 +210,9 @@ class JellyfinDetailMappersTest {
         val filters = series.facets.map { it.narrow(BrowseFilter(favoritesOnly = true)) }
         assertEquals(
             listOf(
-                BrowseFilter(favoritesOnly = true, genreId = genre.toString()),
-                BrowseFilter(favoritesOnly = true, studioId = studio.toString()),
-                BrowseFilter(favoritesOnly = true, tag = "治愈"),
+                BrowseFilter(favoritesOnly = true, genreIds = setOf(genre.toString())),
+                BrowseFilter(favoritesOnly = true, studioIds = setOf(studio.toString())),
+                BrowseFilter(favoritesOnly = true, tags = setOf("治愈")),
             ),
             filters,
         )

@@ -22,6 +22,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -151,13 +152,7 @@ internal fun FilterPanel(
         }
         if (options.genres.isNotEmpty() && fixed != TitleFacet.Kind.GENRE) {
             item(key = "genre") {
-                FilterRow(
-                    title = stringResource(R.string.library_filter_genre),
-                    options = listOf(null) + options.genres.map { it.id },
-                    selected = filter.genreId,
-                    label = { id -> id?.let { options.genreName(it) } ?: all },
-                    onSelect = { onSelect(filter.copy(genreId = it)) },
-                )
+                AnyOfRow(R.string.library_filter_genre, options.genres.map { it.id }, filter.genreIds, label = { options.genreName(it) }, onSelect = { onSelect(filter.copy(genreIds = it)) })
             }
         }
         if (options.years.isNotEmpty()) {
@@ -184,24 +179,12 @@ internal fun FilterPanel(
         }
         if (options.tags.isNotEmpty() && fixed != TitleFacet.Kind.TAG) {
             item(key = "tag") {
-                FilterRow(
-                    title = stringResource(R.string.library_filter_tag),
-                    options = listOf(null) + options.tags,
-                    selected = filter.tag,
-                    label = { it ?: all },
-                    onSelect = { onSelect(filter.copy(tag = it)) },
-                )
+                AnyOfRow(R.string.library_filter_tag, options.tags, filter.tags, label = { it }, onSelect = { onSelect(filter.copy(tags = it)) })
             }
         }
         if (options.studios.isNotEmpty() && fixed != TitleFacet.Kind.STUDIO) {
             item(key = "studio") {
-                FilterRow(
-                    title = stringResource(R.string.library_filter_studio),
-                    options = listOf(null) + options.studios.map { it.id },
-                    selected = filter.studioId,
-                    label = { id -> id?.let { options.studioName(it) } ?: all },
-                    onSelect = { onSelect(filter.copy(studioId = it)) },
-                )
+                AnyOfRow(R.string.library_filter_studio, options.studios.map { it.id }, filter.studioIds, label = { options.studioName(it) }, onSelect = { onSelect(filter.copy(studioIds = it)) })
             }
         }
         if (options.officialRatings.isNotEmpty()) {
@@ -259,6 +242,34 @@ private fun <T> FilterRow(
         modifier = modifier,
     )
 }
+
+/** 可以选几个的条件：第一项是“全部”，选了它就都不选；选一个面板不收起，接着选别的。 */
+@Composable
+private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set<String>, label: (String) -> String?, onSelect: (Set<String>) -> Unit) {
+    val all = stringResource(R.string.library_filter_all)
+    ChoiceSettingRow(
+        title = stringResource(title),
+        value = if (selected.isEmpty()) all else chosenNames(selected, label) ?: pluralStringResource(R.plurals.library_filter_chosen, selected.size, selected.size),
+        options = listOf(null) + options,
+        isSelected = { if (it == null) selected.isEmpty() else it in selected },
+        label = { it?.let(label) ?: all },
+        onSelect = { onSelect(if (it == null) emptySet() else if (it in selected) selected - it else selected + it) },
+        panelDescription = stringResource(R.string.library_filter_any_of),
+        closeOnSelect = false,
+        multiple = true,
+    )
+}
+
+/** 选了一两个时写出名字，比如“悬疑/推理”；再多就写有几个，比如“类型（3）”。[title] 是这个条件的名字。 */
+@Composable
+internal fun anyOfLabel(@StringRes title: Int, selected: Set<String>, label: (String) -> String?): String =
+    chosenNames(selected, label) ?: stringResource(R.string.library_filter_several, stringResource(title), selected.size)
+
+/** 选得多、写不下，或者还没读到名字时为 null。 */
+private fun chosenNames(selected: Set<String>, label: (String) -> String?): String? =
+    selected.mapNotNull(label).takeIf { it.size == selected.size && it.size <= MAX_NAMES }?.joinToString("/")
+
+private const val MAX_NAMES = 2
 
 internal fun FilterOptions.genreName(id: String): String? = genres.firstOrNull { it.id == id }?.name
 

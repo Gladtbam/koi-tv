@@ -50,6 +50,11 @@
     <string name="library_filter_failed">无法读取更多筛选条件</string>
     <string name="library_filter_retry">按确认键重试</string>
     <string name="library_filter_count">筛选：%1$d 项</string>
+    <string name="library_filter_several">%1$s（%2$d）</string>
+    <plurals name="library_filter_chosen">
+        <item quantity="other">已选 %1$d 个</item>
+    </plurals>
+    <string name="library_filter_any_of">可以选几个，列出符合其中任意一个的</string>
     <string name="library_filter_empty">没有符合筛选条件的内容。</string>
     <string name="library_filter_clear">清除筛选</string>
 

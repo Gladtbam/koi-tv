@@ -1,6 +1,12 @@
 package io.github.gladtbam.koi.core.model
 
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** 媒体库页列出哪些内容。 */
 @Serializable
@@ -55,15 +61,24 @@ enum class SeriesStatus {
     ENDED,
 }
 
-/** 媒体库页的筛选条件，几项同时满足的才列出来；为 null 的不按它筛选。 */
+/**
+ * 媒体库页的筛选条件，几项同时满足的才列出来；为 null、空的不按它筛选。
+ * 类型、标签、制作公司可以选几个，符合其中任意一个就算（两种服务器都只支持这样）。
+ */
 @Serializable
 data class BrowseFilter(
     val played: PlayedFilter = PlayedFilter.ALL,
-    val genreId: String? = null,
+    @SerialName("genreId")
+    @Serializable(with = AnyOfSerializer::class)
+    val genreIds: Set<String> = emptySet(),
     val favoritesOnly: Boolean = false,
     val year: Int? = null,
-    val tag: String? = null,
-    val studioId: String? = null,
+    @SerialName("tag")
+    @Serializable(with = AnyOfSerializer::class)
+    val tags: Set<String> = emptySet(),
+    @SerialName("studioId")
+    @Serializable(with = AnyOfSerializer::class)
+    val studioIds: Set<String> = emptySet(),
     val only4k: Boolean = false,
     /** 只用在剧集库。 */
     val status: SeriesStatus? = null,
@@ -80,6 +95,20 @@ data class BrowseFilter(
 
     /** 选了年份和季度时，首播日期的范围。这时不再按年份筛选：一月开播的可能提前到上一年十二月。 */
     val premiereDates: Pair<String, String>? get() = year?.let { quarter?.premiereDates(it) }
+}
+
+/**
+ * 选了的几个写成一个字符串，用竖线隔开。以前只能选一个，存的就是它自己，照样读得出来。
+ * 服务器也用竖线隔开几个标签，标签里不会有它。
+ */
+internal object AnyOfSerializer : KSerializer<Set<String>> {
+    private const val SEPARATOR = '|'
+
+    override val descriptor = PrimitiveSerialDescriptor("io.github.gladtbam.koi.AnyOf", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: Set<String>) = encoder.encodeString(value.joinToString(SEPARATOR.toString()))
+
+    override fun deserialize(decoder: Decoder): Set<String> = decoder.decodeString().split(SEPARATOR).filterTo(LinkedHashSet()) { it.isNotEmpty() }
 }
 
 /** 媒体库里出现过的一种类型（服务器上叫 Genre），比如“喜剧”。 */
@@ -99,9 +128,9 @@ data class TitleFacet(val kind: Kind, val id: String, val name: String) {
 
     /** 在 [filter] 上再加上这一类。 */
     fun narrow(filter: BrowseFilter): BrowseFilter = when (kind) {
-        Kind.GENRE -> filter.copy(genreId = id)
-        Kind.STUDIO -> filter.copy(studioId = id)
-        Kind.TAG -> filter.copy(tag = id)
+        Kind.GENRE -> filter.copy(genreIds = setOf(id))
+        Kind.STUDIO -> filter.copy(studioIds = setOf(id))
+        Kind.TAG -> filter.copy(tags = setOf(id))
     }
 
     companion object {
@@ -141,10 +170,10 @@ data class FilterOptions(
     fun withoutMissing(filter: BrowseFilter, kind: BrowseKind): BrowseFilter = filter.withYear(
         filter.year?.takeIf { years.isEmpty() || it in years },
     ).copy(
-        genreId = filter.genreId?.takeIf { id -> genres.any { it.id == id } },
+        genreIds = filter.genreIds.filterTo(LinkedHashSet()) { id -> genres.any { it.id == id } },
         // 只有大小写不同的，服务器只列其中一个，每次不一定是同一个
-        tag = filter.tag?.takeIf { tag -> tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) } },
-        studioId = filter.studioId?.takeIf { id -> studios.isEmpty() || studios.any { it.id == id } },
+        tags = filter.tags.filterTo(LinkedHashSet()) { tag -> tags.isEmpty() || tags.any { it.equals(tag, ignoreCase = true) } },
+        studioIds = filter.studioIds.filterTo(LinkedHashSet()) { id -> studios.isEmpty() || studios.any { it.id == id } },
         only4k = filter.only4k && supports4k,
         status = filter.status?.takeIf { kind == BrowseKind.TV_SHOWS },
         officialRating = filter.officialRating?.takeIf { rating ->

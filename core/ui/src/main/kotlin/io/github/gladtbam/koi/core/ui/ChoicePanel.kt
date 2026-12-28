@@ -65,7 +65,7 @@ private const val PAGE_ROWS = 10
  *
  * [detail] 是行里名字下面的一行说明；[panelDescription] 是面板里选项上方的说明，长的说明放这里。
  * 文字字幕样式这类要边选边看预览的，[closeOnSelect] 设为 false、[dimBehind] 设为 false，
- * 选了面板不收起，后面的页面也不变暗。
+ * 选了面板不收起，后面的页面也不变暗。可以选几项时 [multiple] 设为 true。
  */
 @Composable
 fun <T> ChoiceSettingRow(
@@ -82,6 +82,7 @@ fun <T> ChoiceSettingRow(
     closeOnSelect: Boolean = true,
     dimBehind: Boolean = true,
     enabled: Boolean = true,
+    multiple: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     ActionListItem(
@@ -104,16 +105,18 @@ fun <T> ChoiceSettingRow(
             optionDetail = optionDetail,
             closeOnSelect = closeOnSelect,
             dimBehind = dimBehind,
+            multiple = multiple,
         )
     }
 }
 
 /**
- * 从右侧弹出的单选面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
+ * 从右侧弹出的选择面板，盖在整个界面上：焦点只在面板里移动，打开时落在选中的那一项。
  * 返回键收起，焦点回到打开它的那一行。选项很多时（比如几百家制作公司）左右键一次跳过十项。
  *
  * 按住确认键打开时（卡片菜单），松开那一下会落在面板上，不算选中：要先重新按下才算。
  *
+ * 可以选几项时 [multiple] 设为 true，前面画方框，按一下选中、再按一下取消。
  * 列的是要执行的几个操作（不是在几项里选一项）时，[showSelection] 设为 false，不画单选圆圈。
  */
 @Composable
@@ -129,6 +132,7 @@ fun <T> ChoicePanel(
     closeOnSelect: Boolean = true,
     dimBehind: Boolean = true,
     showSelection: Boolean = true,
+    multiple: Boolean = false,
 ) {
     SidePanelDialog(title = title, onDismiss = onDismiss, dimBehind = dimBehind) {
         val firstFocus = remember { FocusRequester() }
@@ -202,6 +206,7 @@ fun <T> ChoicePanel(
                             .then(if (index == pageTarget) Modifier.focusRequester(pageFocus) else Modifier)
                             .onFocusChanged { if (it.isFocused) focusedIndex = index },
                         showRadio = showSelection,
+                        multiple = multiple,
                     )
                 }
             }

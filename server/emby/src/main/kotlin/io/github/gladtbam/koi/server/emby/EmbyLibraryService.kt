@@ -287,12 +287,12 @@ internal class EmbyLibraryService @Inject constructor(
                 },
                 "IsFavorite".takeIf { filter.favoritesOnly },
             ).joinToString(",").ifEmpty { null },
-            "GenreIds" to filter.genreId,
+            "GenreIds" to filter.genreIds.anyOf(),
             "Years" to filter.year?.takeIf { filter.premiereDates == null },
             "MinPremiereDate" to filter.premiereDates?.first,
             "MaxPremiereDate" to filter.premiereDates?.second,
-            "Tags" to filter.tag,
-            "StudioIds" to filter.studioId,
+            "Tags" to filter.tags.anyOf(),
+            "StudioIds" to filter.studioIds.anyOf(),
             "Is4K" to true.takeIf { filter.only4k },
             "SeriesStatus" to when (filter.status) {
                 null -> null
@@ -305,6 +305,9 @@ internal class EmbyLibraryService @Inject constructor(
             "SortOrder" to sortOrder,
         )
     }
+
+    /** 符合其中任意一个的都列出来。用竖线隔开：标签里可能有逗号。 */
+    private fun Set<String>.anyOf(): String? = joinToString("|").ifEmpty { null }
 
     private fun BrowseKind.itemTypes(): String? = when (this) {
         BrowseKind.MOVIES -> "Movie"

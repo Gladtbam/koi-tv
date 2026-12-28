@@ -42,7 +42,6 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.filterApi
 import org.jellyfin.sdk.api.client.extensions.get
 import org.jellyfin.sdk.api.client.extensions.libraryApi
-import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.extensions.userDataApi
 import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -308,12 +307,12 @@ internal class JellyfinLibraryService @Inject constructor(
                 },
                 ItemFilter.IS_FAVORITE.takeIf { filter.favoritesOnly },
             ).ifEmpty { null },
-            "genreIds" to filter.genreId?.let(::listOf),
+            "genreIds" to filter.genreIds.toList().ifEmpty { null },
             "years" to filter.year?.takeIf { filter.premiereDates == null }?.let(::listOf),
             "minPremiereDate" to filter.premiereDates?.first,
             "maxPremiereDate" to filter.premiereDates?.second,
-            "tags" to filter.tag?.let(::listOf),
-            "studioIds" to filter.studioId?.let(::listOf),
+            "tags" to filter.tags.toList().ifEmpty { null },
+            "studioIds" to filter.studioIds.toList().ifEmpty { null },
             "is4K" to true.takeIf { filter.only4k },
             "seriesStatus" to when (filter.status) {
                 null -> null

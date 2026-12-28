@@ -167,7 +167,7 @@ class HomeViewModelTest {
             ),
             rows,
         )
-        assertEquals(Triple("", BrowseSort.DATE_ADDED, BrowseFilter(genreId = "7")), service.browsed.first())
+        assertEquals(Triple("", BrowseSort.DATE_ADDED, BrowseFilter(genreIds = setOf("7"))), service.browsed.first())
         assertEquals(Triple("box", BrowseSort.NAME, BrowseFilter()), service.browsed[1])
     }
 

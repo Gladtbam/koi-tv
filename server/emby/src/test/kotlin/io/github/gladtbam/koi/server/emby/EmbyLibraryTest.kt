@@ -112,14 +112,14 @@ class EmbyLibraryTest {
     @Test
     fun `筛选条件和排序写进请求`() = runBlocking {
         val filter = BrowseFilter(
-            year = 2023, tag = "治愈", studioId = "7", only4k = true, status = SeriesStatus.ENDED, officialRating = "TV-14", hasSubtitles = false,
+            year = 2023, tags = setOf("治愈", "日常"), studioIds = setOf("7"), only4k = true, status = SeriesStatus.ENDED, officialRating = "TV-14", hasSubtitles = false,
         )
         service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
         service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
 
         val (filtered, plain) = requests
         assertEquals(
-            listOf("2023", "治愈", "7", "true", "Ended", "TV-14", "false"),
+            listOf("2023", "治愈|日常", "7", "true", "Ended", "TV-14", "false"),
             listOf("Years", "Tags", "StudioIds", "Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles").map(filtered::queryParameter),
         )
         assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
@@ -153,7 +153,7 @@ class EmbyLibraryTest {
 
     @Test
     fun `看同类时列出整个服务器上的电影和剧集`() = runBlocking {
-        service.browse(session, "", BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(genreId = "4186"), startIndex = 0, limit = 60)
+        service.browse(session, "", BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(genreIds = setOf("4186")), startIndex = 0, limit = 60)
 
         val request = requests.single()
         assertNull(request.queryParameter("ParentId"))

@@ -201,17 +201,13 @@ private fun filterSummary(kind: BrowseKind, filter: BrowseFilter, options: Filte
         if (filter.played != PlayedFilter.ALL) add(stringResource(filter.played.label(kind)))
         if (filter.favoritesOnly) add(stringResource(R.string.library_filter_favorites))
         filter.status?.let { add(stringResource(it.label)) }
-        filter.genreId?.let { id ->
-            add(options?.genreName(id) ?: stringResource(R.string.library_filter_genre))
-        }
+        if (filter.genreIds.isNotEmpty()) add(anyOfLabel(R.string.library_filter_genre, filter.genreIds) { options?.genreName(it) })
         filter.year?.let { year ->
             val quarter = filter.quarter
             add(if (quarter == null) year.toString() else stringResource(R.string.library_filter_year_quarter, year, stringResource(quarter.label)))
         }
-        filter.tag?.let(::add)
-        filter.studioId?.let { id ->
-            add(options?.studioName(id) ?: stringResource(R.string.library_filter_studio))
-        }
+        if (filter.tags.isNotEmpty()) add(anyOfLabel(R.string.library_filter_tag, filter.tags) { it })
+        if (filter.studioIds.isNotEmpty()) add(anyOfLabel(R.string.library_filter_studio, filter.studioIds) { options?.studioName(it) })
         filter.officialRating?.let(::add)
         filter.hasSubtitles?.let { add(stringResource(subtitlesLabel(it))) }
         if (filter.only4k) add(stringResource(R.string.library_filter_4k))
