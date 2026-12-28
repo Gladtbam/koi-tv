@@ -142,11 +142,11 @@ internal fun InterfaceSettingsPage(
             )
         }
         item {
-            // 系统屏保要在电视自己的设置里选，这里说明在哪选，按下预览
+            // 系统屏保要在电视自己的设置里选，这里说明在哪选
             LinkSettingRow(
                 title = stringResource(R.string.settings_screensaver),
                 detail = stringResource(R.string.settings_screensaver_detail),
-                onClick = { onOpen(SettingsDestination.SCREENSAVER_PREVIEW) },
+                onClick = { onOpen(SettingsDestination.SCREENSAVER) },
                 modifier = Modifier.settingRow(focusMemory, "screensaver"),
             )
         }

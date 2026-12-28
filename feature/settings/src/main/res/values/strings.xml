@@ -139,7 +139,7 @@
     <string name="settings_start_on_boot_cancel">Cancel</string>
     <string name="settings_start_on_boot_close">Close</string>
     <string name="settings_screensaver">Screen saver</string>
-    <string name="settings_screensaver_detail">Shows backdrops from your libraries when the TV is idle. Choose Koi under the TV\'s Settings → Device Preferences → Screen saver. Press OK to preview</string>
+    <string name="settings_screensaver_detail">Shows backdrops from your libraries when the TV is idle. Choose Koi under the TV\'s Settings → Device Preferences → Screen saver.</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_auto_frame_rate">Match screen refresh rate</string>
     <string name="settings_auto_frame_rate_detail">Switches to the video\'s frame rate before playback starts, so 24 fps movies and animation play more smoothly. The TV may go black for a second or two while switching</string>
@@ -499,7 +499,7 @@
     <string name="settings_reset_all">Everything</string>
     <string name="settings_reset_confirm">Restore the defaults for \"%1$s\"?</string>
     <string name="settings_reset_confirm_all">Restore all default settings?</string>
-    <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, start at boot, and this account\'s home rows and sidebar.</string>
+    <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, screen saver, start at boot, and this account\'s home rows and sidebar.</string>
     <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR and casting.</string>
     <string name="settings_reset_audio">Preferred audio language, passthrough, output channels, dialogue boost, night mode and audio sync.</string>
     <string name="settings_reset_subtitles">Preferred subtitle language, position, size, text style, resolution and font substitution rules.</string>
@@ -735,4 +735,21 @@
     <string name="storage_screenshots_detail">Taken while watching. Deleted automatically after 7 days</string>
     <string name="storage_confirm">Press OK again to clear</string>
     <string name="storage_clearing">Clearing…</string>
+
+    <string name="screensaver_settings_preview">Preview</string>
+    <string name="screensaver_settings_preview_detail">Press any key to close it</string>
+    <string name="screensaver_settings_interval">Change the picture every</string>
+    <string name="screensaver_settings_title">Show the title</string>
+    <string name="screensaver_settings_title_detail">Title or logo, year and type</string>
+    <string name="screensaver_settings_clock">Show the clock</string>
+    <string name="screensaver_settings_clock_detail">Always shown while there is no picture</string>
+    <string name="screensaver_settings_libraries">Libraries to take pictures from</string>
+    <plurals name="screensaver_settings_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="screensaver_settings_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
 </resources>

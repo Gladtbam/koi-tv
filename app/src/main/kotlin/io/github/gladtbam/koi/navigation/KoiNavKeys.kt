@@ -67,6 +67,10 @@ data object RemoteKeysKey : NavKey
 @Serializable
 data object HomeLayoutKey : NavKey
 
+/** 屏保：预览，选用哪些媒体库的图、多久换一张。 */
+@Serializable
+data object ScreensaverSettingsKey : NavKey
+
 /** 设置里的“账号名称和顺序”。 */
 @Serializable
 data object AccountNamesKey : NavKey

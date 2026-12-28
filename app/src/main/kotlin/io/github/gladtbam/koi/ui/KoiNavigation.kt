@@ -71,6 +71,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.screensaver.ScreensaverSettingsScreen
 import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
@@ -103,6 +104,7 @@ import io.github.gladtbam.koi.navigation.LoginProxyKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.PhoneLoginKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
+import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
 import io.github.gladtbam.koi.navigation.SearchKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerProxyKey
@@ -414,10 +416,7 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
         SettingsCategoryScreen(
             category = key.category,
             row = key.row,
-            onOpen = { destination ->
-                val key = destination.navKey()
-                if (key != null) backStack.openOnce(key) else context.startActivity(ScreensaverPreviewActivity.intent(context))
-            },
+            onOpen = { backStack.openOnce(it.navKey()) },
         )
     }
     entry<SettingsSearchKey> {
@@ -427,6 +426,9 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<FontsKey> { FontsScreen() }
     entry<RemoteKeysKey> { RemoteKeysScreen() }
     entry<HomeLayoutKey> { HomeLayoutScreen() }
+    entry<ScreensaverSettingsKey> {
+        ScreensaverSettingsScreen(onPreview = { context.startActivity(ScreensaverPreviewActivity.intent(context)) })
+    }
     entry<ServerAddressesKey> { ServerAddressesScreen() }
     entry<ServerWakeKey> { ServerWakeScreen() }
     entry<DownloadMirrorKey> { MirrorScreen() }

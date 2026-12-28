@@ -105,8 +105,11 @@ class EmbyLibraryTest {
     fun `屏保的随机背景图也带年份`() = runBlocking {
         service.randomBackdrops(session, limit = 30)
 
-        assertEquals("ProductionYear,OriginalTitle", requests.single().queryParameter("Fields"))
-        assertEquals("Random", requests.single().queryParameter("SortBy"))
+        service.randomBackdrops(session, limit = 10, libraryId = "7")
+
+        assertEquals("ProductionYear,OriginalTitle", requests.first().queryParameter("Fields"))
+        assertEquals("Random", requests.first().queryParameter("SortBy"))
+        assertEquals(listOf(null, "7"), requests.map { it.queryParameter("ParentId") })
     }
 
     @Test

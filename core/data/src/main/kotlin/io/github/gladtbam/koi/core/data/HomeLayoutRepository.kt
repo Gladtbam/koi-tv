@@ -40,6 +40,8 @@ data class HomeLayout(
     val customRows: List<CustomHomeRow> = emptyList(),
     /** “接下来”合到“继续观看”那一行里，不单独成行。 */
     val mergeNextUp: Boolean = false,
+    /** 屏保不用哪些媒体库的图。记不用的，后来新加的媒体库默认就用上。 */
+    val screensaverExcluded: Set<String> = emptySet(),
 ) {
 
     /** 首页上有哪些行，按默认顺序。 */
@@ -90,8 +92,8 @@ data class HomeLayout(
     fun withoutCustomRow(key: String): HomeLayout =
         copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
 
-    /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行留着。 */
-    fun reset(): HomeLayout = HomeLayout(customRows = customRows)
+    /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行和屏保的留着。 */
+    fun reset(): HomeLayout = HomeLayout(customRows = customRows, screensaverExcluded = screensaverExcluded)
 
     /** 导入的文件可能被改过：去掉重复的行，自己加的行最多 50 个。 */
     fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))

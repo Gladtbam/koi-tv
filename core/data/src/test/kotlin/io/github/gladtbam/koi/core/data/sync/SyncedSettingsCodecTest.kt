@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.data.ScreensaverSettings
 import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
@@ -55,6 +56,7 @@ class SyncedSettingsCodecTest {
             seekSeconds = SeekSeconds(back = 5),
             resumeRewindSeconds = 10,
             showMissingEpisodes = true,
+            screensaver = ScreensaverSettings(slideSeconds = 60, showClock = false),
         ),
         home = HomeLayout(
             rowOrder = listOf("next-up", "resume"),
@@ -66,6 +68,7 @@ class SyncedSettingsCodecTest {
                 unseen,
             ),
             mergeNextUp = true,
+            screensaverExcluded = setOf("lib-3", "lib-1"),
         ),
         fonts = SubstituteRules(mapOf(SubtitleFontStyle.KAI to "霞鹜文楷"), mapOf("方正准圆_GBK" to "Noto Sans CJK")),
         theme = "matcha",
@@ -102,7 +105,7 @@ class SyncedSettingsCodecTest {
     fun `集合的先后不同不算不同`() {
         val other = customized.copy(
             playback = customized.playback.copy(languages = customized.playback.languages.copy(understood = setOf("en", "zh"))),
-            home = customized.home.copy(hiddenRows = setOf("favorites", "suggestions"), hiddenLibraries = setOf("lib-1", "lib-2")),
+            home = customized.home.copy(hiddenRows = setOf("favorites", "suggestions"), hiddenLibraries = setOf("lib-1", "lib-2"), screensaverExcluded = setOf("lib-1", "lib-3")),
         )
         assertEquals(codec.encode(customized), codec.encode(other))
     }

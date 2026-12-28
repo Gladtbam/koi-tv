@@ -69,10 +69,8 @@ class KoiBackStackTest {
     }
 
     @Test
-    fun `设置里除了屏保预览，每一项都有自己的页面`() {
-        val without = SettingsDestination.entries.filter { it.navKey() == null }
-        assertEquals(listOf(SettingsDestination.SCREENSAVER_PREVIEW), without)
-        val keys = SettingsDestination.entries.mapNotNull { it.navKey() }
+    fun `设置里每一项都有自己的页面`() {
+        val keys = SettingsDestination.entries.map { it.navKey() }
         assertEquals(keys.size, keys.toSet().size)
     }
 }

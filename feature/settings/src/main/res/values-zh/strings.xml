@@ -134,7 +134,7 @@
     <string name="settings_start_on_boot_cancel">取消</string>
     <string name="settings_start_on_boot_close">关闭</string>
     <string name="settings_screensaver">屏保</string>
-    <string name="settings_screensaver_detail">电视空闲时轮流显示媒体库里的背景图。在电视的设置 → 设备偏好设置 → 屏保里选择 Koi。按确认键预览</string>
+    <string name="settings_screensaver_detail">电视空闲时轮流显示媒体库里的背景图。在电视的设置 → 设备偏好设置 → 屏保里选择 Koi。</string>
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自动切换屏幕刷新率</string>
     <string name="settings_auto_frame_rate_detail">开始播放前按片源帧率切换屏幕刷新率，使 24 帧的电影和动画播放更流畅。切换时屏幕可能黑屏一两秒</string>
@@ -489,7 +489,7 @@
     <string name="settings_reset_all">全部</string>
     <string name="settings_reset_confirm">将“%1$s”恢复为默认设置？</string>
     <string name="settings_reset_confirm_all">将全部设置恢复为默认？</string>
-    <string name="settings_reset_interface">包括主题、界面和海报大小、片名、动画、开机自动打开，以及当前账号的首页和侧栏。</string>
+    <string name="settings_reset_interface">包括主题、界面和海报大小、片名、动画、屏保、开机自动打开，以及当前账号的首页和侧栏。</string>
     <string name="settings_reset_playback">包括帧率、自动播放、跳过片头片尾、画质、缓冲、HDR 和投屏。</string>
     <string name="settings_reset_audio">包括首选音轨语言、直通、输出声道、对白增强、夜间模式和音画同步。</string>
     <string name="settings_reset_subtitles">包括首选字幕语言、位置、大小、文字字幕样式、渲染分辨率和字体替代规则。</string>
@@ -724,4 +724,19 @@
     <string name="storage_screenshots_detail">播放时截取的画面，保留 7 天后自动删除</string>
     <string name="storage_confirm">再按一次确认键清除</string>
     <string name="storage_clearing">正在清除…</string>
+
+    <string name="screensaver_settings_preview">预览</string>
+    <string name="screensaver_settings_preview_detail">按任意键退出</string>
+    <string name="screensaver_settings_interval">多久换一张</string>
+    <string name="screensaver_settings_title">显示片名</string>
+    <string name="screensaver_settings_title_detail">片名或标志图、年份和类型</string>
+    <string name="screensaver_settings_clock">显示时钟</string>
+    <string name="screensaver_settings_clock_detail">没有图可放时始终显示</string>
+    <string name="screensaver_settings_libraries">使用哪些媒体库的图</string>
+    <plurals name="screensaver_settings_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <plurals name="screensaver_settings_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
 </resources>

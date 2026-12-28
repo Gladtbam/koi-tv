@@ -42,6 +42,7 @@ class JellyfinRequestsTest {
         add("favorites" to { favorites(session, 24) })
         add("suggestions" to { suggestions(session, 20) })
         add("randomBackdrops" to { randomBackdrops(session, 20) })
+        add("randomBackdrops 一个媒体库" to { randomBackdrops(session, 20, id(1)) })
         BrowseSort.entries.forEach { sort ->
             add("browse 剧集 $sort" to { browse(session, id(1), BrowseKind.TV_SHOWS, sort, BrowseFilter(), 60, 60) })
         }

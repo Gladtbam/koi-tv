@@ -82,6 +82,7 @@ data class PlaybackSettings(
     val castReceiver: Boolean = false,
     /** 打开 Koi 时接着上次看的播放，见 [ResumeOnOpen]。 */
     val resumeOnOpen: Boolean = false,
+    val screensaver: ScreensaverSettings = ScreensaverSettings(),
     /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */
     val subtitlesInBlackBar: Boolean = false,
     /** 外挂字幕和片子里的字幕时间对不上时提示调整。 */
@@ -127,6 +128,7 @@ data class PlaybackSettings(
         subtitleLook = subtitleLook.coerced(),
         pictureBrightnessPercent = PictureBrightness.coerced(pictureBrightnessPercent),
         nightSchedule = nightSchedule.coerced(),
+        screensaver = screensaver.coerced(),
     ).withAudioDelays(audioDelays.coerced())
 
     /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */

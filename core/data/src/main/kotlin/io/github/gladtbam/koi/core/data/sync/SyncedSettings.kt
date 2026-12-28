@@ -79,7 +79,11 @@ internal class SyncedSettingsCodec(
 
     /** 自己加的行按键存成一张表：两台电视各加一行时两行都在，这个版本读不懂的行也留得下来。 */
     private fun encodeHome(layout: HomeLayout): JsonObject {
-        val sorted = layout.copy(hiddenRows = layout.hiddenRows.toSortedSet(), hiddenLibraries = layout.hiddenLibraries.toSortedSet())
+        val sorted = layout.copy(
+            hiddenRows = layout.hiddenRows.toSortedSet(),
+            hiddenLibraries = layout.hiddenLibraries.toSortedSet(),
+            screensaverExcluded = layout.screensaverExcluded.toSortedSet(),
+        )
         val rows = layout.customRows.associate { row ->
             val written = SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), row)
             // 带筛选的多包一层：旧版本不认识筛选，读得懂的话会当成整个媒体库的一行，再把筛选弄丢

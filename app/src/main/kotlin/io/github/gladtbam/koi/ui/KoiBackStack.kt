@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.navigation.LibraryKey
 import io.github.gladtbam.koi.navigation.LicensesKey
 import io.github.gladtbam.koi.navigation.PersonKey
 import io.github.gladtbam.koi.navigation.RemoteKeysKey
+import io.github.gladtbam.koi.navigation.ScreensaverSettingsKey
 import io.github.gladtbam.koi.navigation.ServerAddressesKey
 import io.github.gladtbam.koi.navigation.ServerProxyKey
 import io.github.gladtbam.koi.navigation.ServerSelectKey
@@ -100,8 +101,8 @@ internal fun MutableList<NavKey>.openLibraryItem(from: LibraryKey, item: MediaIt
     }
 }
 
-/** 设置里的一项打开哪一页；屏保预览是单独的界面，不在返回栈里，为 null。 */
-internal fun SettingsDestination.navKey(): NavKey? = when (this) {
+/** 设置里的一项打开哪一页。 */
+internal fun SettingsDestination.navKey(): NavKey = when (this) {
     SettingsDestination.ADD_ACCOUNT -> ServerSelectKey
     SettingsDestination.ACCOUNT_NAMES -> AccountNamesKey
     SettingsDestination.SERVER_ADDRESSES -> ServerAddressesKey
@@ -110,7 +111,7 @@ internal fun SettingsDestination.navKey(): NavKey? = when (this) {
     SettingsDestination.SERVER_PROXY -> ServerProxyKey
     SettingsDestination.CONNECTION -> ConnectionKey
     SettingsDestination.HOME_LAYOUT -> HomeLayoutKey
-    SettingsDestination.SCREENSAVER_PREVIEW -> null
+    SettingsDestination.SCREENSAVER -> ScreensaverSettingsKey
     SettingsDestination.SOUND_TEST -> SoundTestKey
     SettingsDestination.TEXT_SUBTITLE_STYLE -> TextSubtitleStyleKey
     SettingsDestination.FONTS -> FontsKey

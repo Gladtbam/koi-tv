@@ -163,8 +163,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
     override suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).suggestions(session, limit)
 
-    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> =
-        of(session).randomBackdrops(session, limit)
+    override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> =
+        of(session).randomBackdrops(session, limit, libraryId)
 
     override suspend fun favorites(session: Session, limit: Int): ServerResult<List<MediaItem>> =
         of(session).favorites(session, limit)

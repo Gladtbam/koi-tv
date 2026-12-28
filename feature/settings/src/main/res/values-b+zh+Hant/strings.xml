@@ -134,7 +134,7 @@
     <string name="settings_start_on_boot_cancel">取消</string>
     <string name="settings_start_on_boot_close">關閉</string>
     <string name="settings_screensaver">螢幕保護程式</string>
-    <string name="settings_screensaver_detail">電視空閒時輪流顯示媒體庫裡的背景圖。在電視的設定 → 裝置偏好設定 → 螢幕保護程式裡選擇 Koi。按確定鍵預覽</string>
+    <string name="settings_screensaver_detail">電視空閒時輪流顯示媒體庫裡的背景圖。在電視的設定 → 裝置偏好設定 → 螢幕保護程式裡選擇 Koi。</string>
     <string name="settings_playback">播放</string>
     <string name="settings_auto_frame_rate">自動切換螢幕更新率</string>
     <string name="settings_auto_frame_rate_detail">開始播放前依片源影格率切換螢幕更新率，讓每秒 24 影格的電影和動畫播放更流暢。切換時畫面可能會黑一兩秒</string>
@@ -489,7 +489,7 @@
     <string name="settings_reset_all">全部</string>
     <string name="settings_reset_confirm">將「%1$s」恢復為預設設定？</string>
     <string name="settings_reset_confirm_all">將全部設定恢復為預設？</string>
-    <string name="settings_reset_interface">包括主題、介面和海報大小、片名、動畫、開機自動開啟，以及目前帳號的首頁和側邊欄。</string>
+    <string name="settings_reset_interface">包括主題、介面和海報大小、片名、動畫、螢幕保護程式、開機自動開啟，以及目前帳號的首頁和側邊欄。</string>
     <string name="settings_reset_playback">包括影格率、自動播放、跳過片頭片尾、畫質、緩衝、HDR 和投放。</string>
     <string name="settings_reset_audio">包括慣用音軌語言、直通、輸出聲道、對白增強、夜間模式和影音同步。</string>
     <string name="settings_reset_subtitles">包括慣用字幕語言、位置、大小、文字字幕樣式、算繪解析度和字型替代規則。</string>
@@ -724,4 +724,19 @@
     <string name="storage_screenshots_detail">播放時擷取的畫面，保留 7 天後自動刪除</string>
     <string name="storage_confirm">再按一次確定鍵清除</string>
     <string name="storage_clearing">正在清除…</string>
+
+    <string name="screensaver_settings_preview">預覽</string>
+    <string name="screensaver_settings_preview_detail">按任意鍵結束</string>
+    <string name="screensaver_settings_interval">多久換一張</string>
+    <string name="screensaver_settings_title">顯示片名</string>
+    <string name="screensaver_settings_title_detail">片名或標誌圖、年份和類型</string>
+    <string name="screensaver_settings_clock">顯示時鐘</string>
+    <string name="screensaver_settings_clock_detail">沒有圖可播放時一律顯示</string>
+    <string name="screensaver_settings_libraries">使用哪些媒體庫的圖</string>
+    <plurals name="screensaver_settings_seconds">
+        <item quantity="other">%1$d 秒</item>
+    </plurals>
+    <plurals name="screensaver_settings_minutes">
+        <item quantity="other">%1$d 分鐘</item>
+    </plurals>
 </resources>

@@ -13,6 +13,9 @@ GET /Items/Suggestions enableTotalRecordCount=false&limit=20&type=Movie&type=Ser
 randomBackdrops
 GET /Items enableImageTypes=Backdrop&enableImageTypes=Logo&enableImages=true&enableTotalRecordCount=false&enableUserData=false&imageTypeLimit=1&imageTypes=Backdrop&includeItemTypes=Movie&includeItemTypes=Series&limit=20&recursive=true&sortBy=Random&userId=00000000-0000-0000-0000-000000000099
 
+randomBackdrops 一个媒体库
+GET /Items enableImageTypes=Backdrop&enableImageTypes=Logo&enableImages=true&enableTotalRecordCount=false&enableUserData=false&imageTypeLimit=1&imageTypes=Backdrop&includeItemTypes=Movie&includeItemTypes=Series&limit=20&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=Random&userId=00000000-0000-0000-0000-000000000099
+
 browse 剧集 NAME
 GET /Items enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableImages=true&enableTotalRecordCount=true&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&includeItemTypes=Series&limit=60&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&sortOrder=Ascending&startIndex=60&userId=00000000-0000-0000-0000-000000000099
 

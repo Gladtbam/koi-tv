@@ -122,11 +122,12 @@ internal class JellyfinLibraryService @Inject constructor(
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
-    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) { api ->
+    override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> = call(session) { api ->
         val result = api.cards(
             session,
             "/Items",
             mapOf(
+                "parentId" to libraryId?.let(UUID::fromString),
                 "recursive" to true,
                 "includeItemTypes" to BACKDROP_TYPES,
                 "imageTypes" to listOf(ImageType.BACKDROP),

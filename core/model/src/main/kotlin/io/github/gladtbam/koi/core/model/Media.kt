@@ -33,6 +33,10 @@ enum class LibraryType {
     val isVideo: Boolean
         get() = this == MOVIES || this == TV_SHOWS || this == HOME_VIDEOS || this == MUSIC_VIDEOS || this == MIXED
 
+    /** 里面有没有电影和剧集：屏保只放它们的背景图。 */
+    val hasBackdrops: Boolean
+        get() = this == MOVIES || this == TV_SHOWS || this == MIXED
+
     /** 家庭视频、音乐视频一般没有海报，卡片用横版。 */
     val prefersLandscapeCards: Boolean
         get() = this == HOME_VIDEOS || this == MUSIC_VIDEOS

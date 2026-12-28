@@ -16,7 +16,7 @@ enum class SettingsDestination {
     SERVER_PROXY,
     CONNECTION,
     HOME_LAYOUT,
-    SCREENSAVER_PREVIEW,
+    SCREENSAVER,
     SOUND_TEST,
     TEXT_SUBTITLE_STYLE,
     FONTS,

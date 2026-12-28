@@ -39,6 +39,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import io.github.gladtbam.koi.core.data.ScreensaverSettings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.OnVideoTextShadow
@@ -78,6 +79,7 @@ fun Screensaver(slides: ScreensaverSlides, animate: Boolean, modifier: Modifier 
         slides.slides { image -> loader.execute(backdropRequest(context, image, width, height)) is SuccessResult }
     }
     val slide by flow.collectAsStateWithLifecycle(initialValue = null)
+    val settings by slides.settings.collectAsStateWithLifecycle(initialValue = null)
 
     Box(modifier = modifier.fillMaxSize().background(KoiTheme.colors.videoBackground)) {
         Crossfade(
@@ -85,13 +87,16 @@ fun Screensaver(slides: ScreensaverSlides, animate: Boolean, modifier: Modifier 
             animationSpec = if (animate) tween(CROSSFADE_MILLIS) else snap(),
             label = "screensaver",
         ) { shown ->
+            val current = settings
             when {
-                shown == null -> Unit
+                // 设置还没读出来时先不画，免得关掉的片名闪一下
+                shown == null || current == null -> Unit
                 shown.item == null -> ClockOnly(index = shown.index)
                 else -> Slide(
                     item = shown.item,
                     index = shown.index,
                     request = backdropRequest(context, shown.item.backdrop, width, height),
+                    settings = current,
                 )
             }
         }
@@ -103,7 +108,7 @@ private fun backdropRequest(context: PlatformContext, image: Any?, width: Int, h
     ImageRequest.Builder(context).data(image).size(width, height).build()
 
 @Composable
-private fun Slide(item: MediaItem, index: Int, request: ImageRequest) {
+private fun Slide(item: MediaItem, index: Int, request: ImageRequest, settings: ScreensaverSettings) {
     val scrim = KoiTheme.colors.playerScrim
     // 偶数页片名在左下、时钟在右上，奇数页反过来
     val onLeft = index % 2 == 0
@@ -111,14 +116,14 @@ private fun Slide(item: MediaItem, index: Int, request: ImageRequest) {
         modifier = Modifier
             .fillMaxSize()
             .drawWithCache {
-                // 下边和上边压暗，很亮的图上叠的字也看得清；中间保持原样
+                // 有字的下边和上边压暗，很亮的图上叠的字也看得清；中间保持原样
                 val clear = scrim.copy(alpha = 0f)
                 val bottom = Brush.verticalGradient(0.5f to clear, 1f to scrim)
                 val top = Brush.verticalGradient(0f to scrim, 0.3f to clear)
                 onDrawWithContent {
                     drawContent()
-                    drawRect(bottom)
-                    drawRect(top)
+                    if (settings.showTitle) drawRect(bottom)
+                    if (settings.showClock) drawRect(top)
                 }
             },
     ) {
@@ -131,17 +136,21 @@ private fun Slide(item: MediaItem, index: Int, request: ImageRequest) {
     }
     val padding = Modifier.padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = KoiDimens.SafeAreaVertical)
     Box(modifier = Modifier.fillMaxSize().then(padding)) {
-        Clock(
-            alignment = if (onLeft) Alignment.End else Alignment.Start,
-            modifier = Modifier.align(if (onLeft) Alignment.TopEnd else Alignment.TopStart),
-        )
-        ItemInfo(
-            item = item,
-            alignment = if (onLeft) Alignment.Start else Alignment.End,
-            modifier = Modifier
-                .align(if (onLeft) Alignment.BottomStart else Alignment.BottomEnd)
-                .fillMaxWidth(INFO_WIDTH_FRACTION),
-        )
+        if (settings.showClock) {
+            Clock(
+                alignment = if (onLeft) Alignment.End else Alignment.Start,
+                modifier = Modifier.align(if (onLeft) Alignment.TopEnd else Alignment.TopStart),
+            )
+        }
+        if (settings.showTitle) {
+            ItemInfo(
+                item = item,
+                alignment = if (onLeft) Alignment.Start else Alignment.End,
+                modifier = Modifier
+                    .align(if (onLeft) Alignment.BottomStart else Alignment.BottomEnd)
+                    .fillMaxWidth(INFO_WIDTH_FRACTION),
+            )
+        }
     }
 }
 

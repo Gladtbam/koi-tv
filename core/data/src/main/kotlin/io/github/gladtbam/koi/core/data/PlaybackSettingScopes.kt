@@ -33,6 +33,7 @@ internal enum class SettingScope(val section: String?) {
             "seekSeconds" to PLAYBACK,
             "resumeRewindSeconds" to PLAYBACK,
             "showMissingEpisodes" to PLAYBACK,
+            "screensaver" to PLAYBACK,
             "secondarySubtitlePosition" to SUBTITLES,
             "textSubtitleStyle" to SUBTITLES,
             "subtitleLook" to SUBTITLES,

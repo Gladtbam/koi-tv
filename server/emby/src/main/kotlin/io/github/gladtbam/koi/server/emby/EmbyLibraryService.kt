@@ -98,11 +98,12 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(result.items.toMediaItems(session.server.baseUrl))
     }
 
-    override suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>> = call(session) {
+    override suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String?): ServerResult<List<MediaItem>> = call(session) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
             mapOf(
+                "ParentId" to libraryId,
                 "Recursive" to true,
                 "IncludeItemTypes" to "Movie,Series",
                 "ImageTypes" to "Backdrop",

@@ -24,7 +24,7 @@ interface MediaLibraryService {
     suspend fun suggestions(session: Session, limit: Int): ServerResult<List<MediaItem>>
 
     /** 所有媒体库里有背景大图的电影和剧集，随机顺序，最多 [limit] 项；屏保用。 */
-    suspend fun randomBackdrops(session: Session, limit: Int): ServerResult<List<MediaItem>>
+    suspend fun randomBackdrops(session: Session, limit: Int, libraryId: String? = null): ServerResult<List<MediaItem>>
 
     /** 收藏或取消收藏一个条目。条目不存在时返回 [ServerError.ITEM_NOT_FOUND]。 */
     suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit>
