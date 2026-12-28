@@ -12,11 +12,12 @@ class SettingsMatcherTest {
         setting("字幕字体", "ZMZT", null),
         setting("提示对齐外挂字幕", "TSDQWGZM", "片子里也有字幕时比较两者的时间"),
         setting("对白放进下方黑边", "DBFJXFHB", "不挡画面，SRT 等文字字幕也能放"),
+        setting("声音测试", "SYCS", "逐个测试音箱，校准音画同步", detailInitials = "ZGCSYXJZYHTB"),
         setting("Night mode", "NM", "Makes loud sounds quieter"),
     )
 
-    private fun setting(title: String, initials: String, detail: String?, words: String? = null) =
-        IndexedSetting(SettingEntry(SettingsCategory.AUDIO, title, 0, words = words), title, detail, initials)
+    private fun setting(title: String, initials: String, detail: String?, words: String? = null, detailInitials: String = "") =
+        IndexedSetting(SettingEntry(SettingsCategory.AUDIO, title, 0, words = words), title, detail, initials, detailInitials)
 
     private fun find(query: String) = SettingsMatcher.match(index, query).map { it.title }
 
@@ -38,6 +39,9 @@ class SettingsMatcherTest {
         assertEquals(listOf("夜间模式"), find("yjms"))
         assertEquals(listOf("字幕字体", "提示对齐外挂字幕"), find("zm"))
         assertEquals(listOf("音频直通", "夜间模式"), find("y"))
+        // 说明里的词也能按首字母找，太短的不算
+        assertEquals(listOf("声音测试"), find("yhtb"))
+        assertEquals(emptyList<String>(), find("yh"))
     }
 
     @Test
