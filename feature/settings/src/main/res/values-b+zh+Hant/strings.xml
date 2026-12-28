@@ -193,6 +193,12 @@
     <string name="settings_pcm_channels_reported">裝置回報的聲道數：%1$d</string>
     <string name="settings_pcm_channels_stereo">立體聲</string>
     <string name="settings_pcm_channels_stereo_detail">不影響直通和轉為杜比數位的音訊</string>
+    <string name="settings_leading_silence">開頭先送靜音</string>
+    <string name="settings_leading_silence_detail">開始播放或快進快退後，擴大機或聲霸聽不到開頭的聲音時，先送一段靜音再出聲。直通 DTS、TrueHD 時不起作用</string>
+    <string name="settings_leading_silence_off">關閉</string>
+    <string name="settings_leading_silence_half">0.5 秒</string>
+    <string name="settings_leading_silence_one">1 秒</string>
+    <string name="settings_leading_silence_two">2 秒</string>
     <string name="settings_default_quality">預設畫質</string>
     <string name="settings_hdr_video">HDR 影片</string>
     <string name="settings_hdr_video_detail">由系統把 HDR 轉為 SDR 時，部分裝置畫面發灰，可以改為在本機或伺服器上轉換。解碼器無法轉換時交給伺服器，帳號沒有影片轉碼權限則原樣播放</string>

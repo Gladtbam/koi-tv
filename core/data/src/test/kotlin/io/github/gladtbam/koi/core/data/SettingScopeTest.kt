@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -64,6 +65,7 @@ class SettingScopeTest {
         audioPassthrough = AudioPassthrough(ac3 = false),
         dolbyDigitalOutput = true,
         pcmChannels = PcmChannels.STEREO,
+        leadingSilence = LeadingSilence.ONE_SECOND,
         audioDelayMillis = 150,
         audioDelayByOutput = mapOf("ARC" to -50L),
         languages = LanguagePreference(audio = "ja"),

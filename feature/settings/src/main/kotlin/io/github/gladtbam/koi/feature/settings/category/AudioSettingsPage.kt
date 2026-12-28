@@ -11,6 +11,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PassthroughFormat
 import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PcmChannels
@@ -101,6 +102,18 @@ internal fun AudioSettingsPage(
         }
         item {
             ChoiceSettingRow(
+                title = stringResource(R.string.settings_leading_silence),
+                value = leadingSilenceText(uiState.playback.leadingSilence),
+                options = LeadingSilence.entries,
+                isSelected = { it == uiState.playback.leadingSilence },
+                label = { leadingSilenceText(it) },
+                onSelect = { silence -> viewModel.updatePlayback { it.copy(leadingSilence = silence) } },
+                panelDescription = stringResource(R.string.settings_leading_silence_detail),
+                modifier = Modifier.settingRow(focusMemory, "leadingSilence"),
+            )
+        }
+        item {
+            ChoiceSettingRow(
                 title = stringResource(R.string.settings_dialogue_boost),
                 value = dialogueBoostText(uiState.playback.dialogueBoost),
                 options = DialogueBoost.entries,
@@ -151,6 +164,14 @@ private fun pcmChannelsText(channels: PcmChannels): String = when (channels) {
     PcmChannels.AUTO -> stringResource(R.string.settings_pcm_channels_auto)
     PcmChannels.STEREO -> stringResource(R.string.settings_pcm_channels_stereo)
     PcmChannels.SURROUND_5_1 -> "5.1"
+}
+
+@Composable
+private fun leadingSilenceText(silence: LeadingSilence): String = when (silence) {
+    LeadingSilence.OFF -> stringResource(R.string.settings_leading_silence_off)
+    LeadingSilence.HALF_SECOND -> stringResource(R.string.settings_leading_silence_half)
+    LeadingSilence.ONE_SECOND -> stringResource(R.string.settings_leading_silence_one)
+    LeadingSilence.TWO_SECONDS -> stringResource(R.string.settings_leading_silence_two)
 }
 
 /** DTS 和 TrueHD 是技术名词，不翻译。 */

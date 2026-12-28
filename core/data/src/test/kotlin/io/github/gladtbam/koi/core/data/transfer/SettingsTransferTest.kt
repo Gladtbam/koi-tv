@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerHeader
@@ -112,6 +113,7 @@ class SettingsTransferTest {
                 bufferToStorage = true,
                 pictureBrightnessPercent = 60,
                 pcmChannels = PcmChannels.STEREO,
+                leadingSilence = LeadingSilence.ONE_SECOND,
                 castReceiver = true,
                 resumeOnOpen = true,
                 animations = false,

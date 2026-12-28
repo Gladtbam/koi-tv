@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PlayingClock
@@ -98,6 +99,8 @@ data class PlaybackSettings(
     val dolbyDigitalOutput: Boolean = false,
     /** 解码后的声音最多输出几个声道，直通和编成 AC-3 的不受影响。 */
     val pcmChannels: PcmChannels = PcmChannels.AUTO,
+    /** 开始播放、跳转后先送多久静音再出声。 */
+    val leadingSilence: LeadingSilence = LeadingSilence.OFF,
     /** 从前不分输出设备时调的音画同步，没单独调过的设备还用它，见 [audioDelays]。现在只读不写。 */
     val audioDelayMillis: Long = 0,
     /** 按输出设备记的音画同步，见 [audioDelays]。 */

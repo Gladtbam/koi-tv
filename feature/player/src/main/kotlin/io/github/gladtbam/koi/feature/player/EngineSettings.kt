@@ -13,6 +13,7 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     pcmChannels = pcmChannels,
     passthrough = audioPassthrough,
     dolbyDigital = dolbyDigitalOutput,
+    leadingSilence = leadingSilence,
 )
 
 internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(

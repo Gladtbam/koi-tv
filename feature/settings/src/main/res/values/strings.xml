@@ -197,6 +197,12 @@
     <string name="settings_pcm_channels_reported">Channels reported by the device: %1$d</string>
     <string name="settings_pcm_channels_stereo">Stereo</string>
     <string name="settings_pcm_channels_stereo_detail">Doesn\'t affect passthrough or Dolby Digital output</string>
+    <string name="settings_leading_silence">Silence before sound starts</string>
+    <string name="settings_leading_silence_detail">For receivers and soundbars that miss the first moment of sound when playback starts or after seeking: sends silence first. Has no effect with DTS or TrueHD passthrough</string>
+    <string name="settings_leading_silence_off">Off</string>
+    <string name="settings_leading_silence_half">0.5 seconds</string>
+    <string name="settings_leading_silence_one">1 second</string>
+    <string name="settings_leading_silence_two">2 seconds</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can\'t convert it, the server does; without permission to transcode video, it plays as is</string>

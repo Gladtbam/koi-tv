@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
@@ -23,6 +24,8 @@ data class PlaybackTuning(
     val passthrough: AudioPassthrough,
     /** 把不能直通的多声道音轨转成杜比数字输出，设备不支持时不起作用。 */
     val dolbyDigital: Boolean,
+    /** 开始播放、跳转后先送多久静音，见 [LeadingSilenceAudioSink]。 */
+    val leadingSilence: LeadingSilence,
 )
 
 /** 设置里播放中也能改的几项，创建播放器后换上，改了马上生效，见 [KoiPlayback.adjust]。 */

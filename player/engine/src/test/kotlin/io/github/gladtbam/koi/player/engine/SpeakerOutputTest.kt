@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import io.github.gladtbam.koi.core.model.AudioPassthrough
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.SoundOutputKind
@@ -17,7 +18,7 @@ class SpeakerOutputTest {
         passthrough: AudioPassthrough = AudioPassthrough(),
         dolbyDigital: Boolean = false,
     ) = SpeakerOutput.of(
-        PlaybackTuning(SubtitleResolution.entries.first(), BufferSize.entries.first(), bufferToStorage = false, channels, passthrough, dolbyDigital),
+        PlaybackTuning(SubtitleResolution.entries.first(), BufferSize.entries.first(), bufferToStorage = false, channels, passthrough, dolbyDigital, LeadingSilence.OFF),
         reported,
         supportsAc3,
     )

@@ -265,6 +265,7 @@ class KoiPlayerFactory(
             effects = audioEffects,
             dolbyDigital = dolbyDigitalOutput,
             audioDelay = audioDelay,
+            leadingSilenceMillis = tuning.leadingSilence.millis,
             soundOutputs = soundOutputs,
             hdrConverter = hdrConverter,
             frameAdvancer = frameAdvancer,

@@ -57,6 +57,7 @@ internal enum class SettingScope(val section: String?) {
             "audioPassthrough" to DEVICE,
             "dolbyDigitalOutput" to DEVICE,
             "pcmChannels" to DEVICE,
+            "leadingSilence" to DEVICE,
             "audioDelayMillis" to DEVICE,
             "audioDelayByOutput" to DEVICE,
             "volumeLeveling" to DEVICE,

@@ -35,7 +35,7 @@ import io.github.gladtbam.koi.player.ffmpeg.FfmpegVideoRenderer
  * [passthroughAllowed] 返回 false 的压缩音频不直通，改用 FFmpeg 解码：在设置里关掉了，或者在变速播放（见 [KoiPlayback.playbackSpeed]）。
  *
  * 解码出来的 PCM 在送去输出前经过 [effects]（对白增强、夜间模式、按设置混掉多出来的声道、音量增强）。
- * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面；[soundOutputs] 从这里得知声音用的是哪个设备。
+ * 音频输出外面套一层 [DelayedAudioSink]，按 [audioDelay] 错开声音和画面；[leadingSilenceMillis] 大于 0 时里面再套一层 [LeadingSilenceAudioSink]；[soundOutputs] 从这里得知声音用的是哪个设备。
  *
  * Media3 的字幕渲染器套一层 [DelayedTextRenderer]，按 [subtitleDelay] 错开显示时间。
  * 视频渲染器套一层 [FrameAdvancingRenderer]，暂停时能一帧一帧地走，字幕渲染器跟着它走到的那一帧。
@@ -50,6 +50,7 @@ internal class KoiRenderersFactory(
     private val effects: AudioEffects,
     private val dolbyDigital: DolbyDigitalOutput,
     private val audioDelay: AudioDelay,
+    private val leadingSilenceMillis: Int,
     private val soundOutputs: SoundOutputs,
     private val hdrConverter: HdrConverter,
     /** 暂停时一帧一帧地走。 */
@@ -98,20 +99,21 @@ internal class KoiRenderersFactory(
         renderers.mapTo(out) { FrameAdvancingRenderer(it, frameAdvancer) }
     }
 
-    // 和父类一样建 DefaultAudioSink，再加上音效处理和音画同步
+    // 和父类一样建 DefaultAudioSink，再加上音效处理、开头的静音和音画同步
     override fun buildAudioSink(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParameters: Boolean,
-    ): AudioSink = DelayedAudioSink(
-        DefaultAudioSink.Builder(context)
+    ): AudioSink {
+        val output = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
             .setAudioProcessors(effects.pcm.processors.toTypedArray())
             .setAudioOutputProvider(soundOutputs.watching(AudioTrackAudioOutputProvider.Builder(context).build()))
-            .build(),
-        audioDelay,
-    )
+            .build()
+        val silenced = if (leadingSilenceMillis > 0) LeadingSilenceAudioSink(output, leadingSilenceMillis) { it.read(context) } else output
+        return DelayedAudioSink(silenced, audioDelay)
+    }
 
     override fun buildAudioRenderers(
         context: Context,
