@@ -76,7 +76,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 - **加一个窗口**：对话框用 `KoiDialog`，Activity 的内容包在 `PointerRoot` 里（`PointerRootTest` 检查），不然鼠标、触摸和手机应用的遥控页面都没有反应；Activity 还要用 `ProvideInterfaceEffects` 把动画和背景图两个开关传下去。
 - **加动画或背景图**：自己写的动画用 `unlessDisabled()`，跟着焦点换的背景图用 `FollowingBackdrop`，用户关掉后才会停。这一条没有测试提醒。
 - **改焦点和点击的规则**（`FocusMemory`、`PointerRoot`、盖在页面上的面板）：在模拟器上跑一遍界面测试。测试名里不能有空格，Android 8.0 的安装包格式不支持。列表不要拖过头，回弹时测试库会一直等下去。
-- **播放页的大文件**：`PlayerViewModel`、`PlayerScreen` 和 `PlayerControls` 的行数有上限（`FileSizeTest`），只往下调。新功能单独成类并写测试。
+- **播放页的大文件**：`PlayerViewModel`、`PlayerScreen` 和 `PlayerControls` 的行数有上限（`FileSizeTest`），只往下调。新功能单独成类并写测试。`feature:detail` 和 `feature:library` 的每个文件也都有上限，界面按内容分文件（比如详情页的 `PlayableContent`、`SeriesContent`、`InfoSection`、`RelatedSections`，媒体库的 `LibraryHeader`、`ItemGrid`）。
 
 ## 计划和问题
 
