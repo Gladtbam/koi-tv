@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.jellyfin
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -15,6 +16,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -59,6 +61,7 @@ class JellyfinRequestsTest {
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })
         add("browseNames 所有作品" to { browseNames(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter()) })
         add("filterOptions" to { filterOptions(session, id(1), BrowseKind.TV_SHOWS) })
+        add("facetCounts" to { facetCounts(session, id(1), BrowseKind.TV_SHOWS) })
         add("upcomingEpisodes" to { upcomingEpisodes(session, id(1), 100) })
         add("watchHistory" to { watchHistory(session, 50, 50) })
         add("recentlyAdded" to { recentlyAdded(session, 200) })
@@ -108,6 +111,23 @@ class JellyfinRequestsTest {
     }
 
     @Test
+    fun `每一类有多少部按媒体库的种类取，没有的不列`() {
+        val api = FakeJellyfinApi { path ->
+            if (path.endsWith("/Genres")) {
+                """{"Items":[{"Id":"${id(1)}","Name":"喜剧","SeriesCount":3,"MovieCount":2},{"Id":"${id(2)}","Name":"动作","SeriesCount":0,"MovieCount":5}]}"""
+            } else {
+                """{"Items":[{"Id":"${id(3)}","Name":"某公司","SeriesCount":1},{"Id":"${id(4)}","Name":" ","SeriesCount":4},{"Id":"${id(5)}"}]}"""
+            }
+        }
+        val service = JellyfinLibraryService(api.clients)
+        fun counts(kind: BrowseKind) = (runBlocking { service.facetCounts(session, id(9), kind) } as ServerResult.Success).value
+
+        val comedy = TitleFacet(TitleFacet.Kind.GENRE, id(1), "喜剧")
+        assertEquals(listOf(FacetCount(comedy, 3), FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, id(3), "某公司"), 1)), counts(BrowseKind.TV_SHOWS))
+        assertEquals(listOf(FacetCount(comedy, 2), FacetCount(TitleFacet(TitleFacet.Kind.GENRE, id(2), "动作"), 5)), counts(BrowseKind.MOVIES))
+    }
+
+    @Test
     fun `按 ID 读很多条目时分几次读，顺序不变`() {
         val api = FakeJellyfinApi { "{\"Items\":[{\"Id\":\"${id(7)}\",\"Type\":\"Movie\"},{\"Id\":\"${id(150)}\",\"Type\":\"Movie\"}],\"TotalRecordCount\":2,\"StartIndex\":0}" }
         val ids = (250 downTo 1).map(::id)
@@ -119,6 +139,6 @@ class JellyfinRequestsTest {
     private companion object {
         /** 直接返回数组的接口。 */
         val ARRAYS = listOf("/Latest", "/LocalTrailers", "/SpecialFeatures")
-        val PARALLEL = setOf("filterOptions", "extras", "missingEpisodes")
+        val PARALLEL = setOf("filterOptions", "facetCounts", "extras", "missingEpisodes")
     }
 }

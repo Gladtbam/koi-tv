@@ -59,6 +59,16 @@
     <string name="library_empty">Nothing here yet.</string>
     <string name="library_load_more_failed">Couldn\'t load more items.</string>
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
+    <!-- 类型和制作公司总览 -->
+    <string name="library_facets">Categories</string>
+    <string name="library_facets_title">Genres and studios</string>
+    <string name="library_facets_genres">Genres</string>
+    <string name="library_facets_studios">Studios</string>
+    <string name="library_facets_sort_count">Number of titles</string>
+    <plurals name="library_facets_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
     <string name="library_upcoming">Upcoming</string>
     <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
     <string name="library_add_to_home">Add to home</string>

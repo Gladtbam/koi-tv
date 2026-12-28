@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
@@ -24,6 +25,7 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import java.time.ZoneId
@@ -37,6 +39,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.filterApi
+import org.jellyfin.sdk.api.client.extensions.get
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.api.client.extensions.userDataApi
@@ -264,6 +267,37 @@ internal class JellyfinLibraryService @Inject constructor(
             val result = api.cards(session, "/Studios", NAMES_QUERY + mapOf("parentId" to parentId, "includeItemTypes" to kind.itemTypes()))
             ServerResult.Success(result.items.mapNotNull { studio -> studio.name?.let { Studio(studio.id.toString(), it) } })
         }
+
+    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
+        coroutineScope {
+            val genres = async { counts(session, "/Genres", TitleFacet.Kind.GENRE, parentId, kind) }
+            val studios = async { counts(session, "/Studios", TitleFacet.Kind.STUDIO, parentId, kind) }
+            when (val result = genres.await()) {
+                is ServerResult.Failure -> result
+                is ServerResult.Success -> when (val more = studios.await()) {
+                    is ServerResult.Failure -> more
+                    is ServerResult.Success -> ServerResult.Success(result.value + more.value)
+                }
+            }
+        }
+
+    private suspend fun counts(
+        session: Session,
+        path: String,
+        facet: TitleFacet.Kind,
+        parentId: String,
+        kind: BrowseKind,
+    ): ServerResult<List<FacetCount>> = call(session, notFound = ServerError.ITEM_NOT_FOUND) { api ->
+        val query = NAMES_QUERY + mapOf("parentId" to parentId, "includeItemTypes" to kind.itemTypes(), "fields" to listOf(ItemFields.ITEM_COUNTS))
+        val page = api.get<CountedPageDto>(path, queryParameters = query + ("userId" to session.userId)).content
+        ServerResult.Success(
+            page.items.mapNotNull { item ->
+                val count = (if (kind == BrowseKind.MOVIES) item.movieCount else item.seriesCount) ?: 0
+                val name = item.name?.ifBlank { null }
+                if (name == null || count == 0) null else FacetCount(TitleFacet(facet, item.id.toString(), name), count)
+            },
+        )
+    }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
     private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {

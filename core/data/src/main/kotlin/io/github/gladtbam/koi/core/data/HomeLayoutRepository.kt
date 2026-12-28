@@ -102,7 +102,8 @@ data class HomeLayout(
 private const val MAX_CUSTOM_ROWS = 50
 
 /**
- * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上的一类（[facet]），或者合集、文件夹 [parentId] 里的内容。
+ * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上或者媒体库 [parentId] 里的一类（[facet]），
+ * 或者合集、文件夹 [parentId] 里的内容。
  * 各项的意思和媒体库页的一样，[name] 是加入时的标题。
  */
 @Serializable
@@ -134,8 +135,12 @@ object HomeRowKeys {
     fun latest(libraryId: String): String = LATEST_PREFIX + libraryId
 
     /** 自己加的行，见 [CustomHomeRow]。 */
-    fun custom(parentId: String, facet: TitleFacet?): String =
-        CUSTOM_PREFIX + (facet?.let { "${it.kind.name.lowercase()}-${it.id}" } ?: parentId)
+    fun custom(parentId: String, facet: TitleFacet?): String {
+        if (facet == null) return CUSTOM_PREFIX + parentId
+        // 整个服务器上的一类没有 [parentId]，和某个媒体库里的同一类是两行
+        val library = if (parentId.isEmpty()) "" else "@$parentId"
+        return "$CUSTOM_PREFIX${facet.kind.name.lowercase()}-${facet.id}$library"
+    }
 
     /** 默认顺序：继续观看、接下来、收藏、推荐，然后按服务器的顺序列出每个视频库最近添加的内容，最后是自己加的行。 */
     fun defaults(libraries: List<MediaLibrary>, customRows: List<CustomHomeRow>): List<String> =

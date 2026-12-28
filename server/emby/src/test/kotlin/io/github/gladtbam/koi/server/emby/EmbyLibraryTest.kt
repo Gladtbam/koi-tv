@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.server.emby
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PremiereQuarter
@@ -13,6 +14,7 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
+import io.github.gladtbam.koi.core.model.TitleFacet
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
@@ -65,7 +67,7 @@ class EmbyLibraryTest {
                         "Items" -> when (url.queryParameter("SortBy")) {
                             "DatePlayed" -> HISTORY
                             "DateCreated" -> ADDED
-                            else -> ITEMS
+                            else -> if ("Genres" in url.queryParameter("Fields").orEmpty()) TAGGED else ITEMS
                         }
                         else -> ITEMS
                     }
@@ -163,6 +165,22 @@ class EmbyLibraryTest {
         val movies = (service.filterOptions(session, "lib", BrowseKind.MOVIES) as ServerResult.Success).value
         assertTrue(movies.supports4k)
         assertTrue(movies.supportsSubtitles)
+    }
+
+    @Test
+    fun `每一类有多少部由库里的作品数出来，一部作品里重复写的只算一次`() = runBlocking {
+        val counts = (service.facetCounts(session, "lib", BrowseKind.TV_SHOWS) as ServerResult.Success).value
+
+        assertEquals(
+            setOf(
+                FacetCount(TitleFacet(TitleFacet.Kind.GENRE, "1", "喜剧"), 2),
+                FacetCount(TitleFacet(TitleFacet.Kind.GENRE, "2", "动作"), 1),
+                FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, "1", "某公司"), 1),
+            ),
+            counts.toSet(),
+        )
+        val request = requests.single()
+        assertEquals(listOf("lib", "Series", "true"), listOf("ParentId", "IncludeItemTypes", "Recursive").map(request::queryParameter))
     }
 
     @Test
@@ -287,6 +305,11 @@ class EmbyLibraryTest {
             """{"Id":"e2","Name":"TBA","Type":"Episode","LocationType":"Virtual","PremiereDate":"2027-01-10T00:00:00.0000000Z"},""" +
             """{"Id":"e3","Name":"TBA","Type":"Episode","LocationType":"Virtual"},""" +
             """{"Id":"e1","Name":"某一集","Type":"Episode","LocationType":"FileSystem","PremiereDate":"2026-12-27T16:00:00.0000000Z"}]}"""
+
+        /** 两部剧的类型和制作公司；第一部里“喜剧”写了两遍。 */
+        const val TAGGED = """{"Items":[{"Id":"s1","Name":"甲","Type":"Series",""" +
+            """"GenreItems":[{"Name":"喜剧","Id":1},{"Name":"喜剧","Id":1},{"Name":"动作","Id":2}],"Studios":[{"Name":"某公司","Id":1}]},""" +
+            """{"Id":"s2","Name":"乙","Type":"Series","GenreItems":[{"Name":"喜剧","Id":1}],"Studios":[]}]}"""
 
         const val ITEMS = """{"Items":[{"Id":"m1","Name":"某部电影","Type":"Movie","ProductionYear":2019,""" +
             """"BackdropImageTags":["b1"],"ImageTags":{"Primary":"p1"}}],"TotalRecordCount":1}"""

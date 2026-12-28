@@ -88,6 +88,8 @@ class HomeLayoutTest {
         assertEquals(listOf("resume", "next-up", "favorites", "suggestions", "custom-genre-7", "custom-box"), keys)
         // 类型和标签的 ID 可能一样，不算同一行
         assertEquals("custom-tag-7", HomeRowKeys.custom("", TitleFacet(TitleFacet.Kind.TAG, "7", "7")))
+        // 同一类，一行列整个服务器的，一行只列一个媒体库里的
+        assertEquals("custom-tag-7@lib", HomeRowKeys.custom("lib", TitleFacet(TitleFacet.Kind.TAG, "7", "7")))
 
         val moved = added.withRowMoved("custom-box", keys, 0).withRowShown("custom-genre-7", false)
         assertEquals("custom-box", moved.order(keys).first())

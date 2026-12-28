@@ -6,7 +6,9 @@ import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
 import io.github.gladtbam.koi.navigation.LibraryKey
@@ -46,6 +48,14 @@ class KoiBackStackTest {
         stack.openTopLevel(SettingsKey)
         stack.openTopLevel(null)
         assertEquals(listOf<NavKey>(home), stack)
+    }
+
+    @Test
+    fun `从总览里选一类只列这个媒体库里的`() {
+        val overview = FacetsKey("lib", "动画", BrowseKind.TV_SHOWS)
+        val comedy = TitleFacet(TitleFacet.Kind.GENRE, "1", "喜剧")
+        stack.openLibraryFacet(overview, comedy)
+        assertEquals(LibraryKey("lib", "喜剧", BrowseKind.TV_SHOWS, facet = comedy), stack.last())
     }
 
     @Test

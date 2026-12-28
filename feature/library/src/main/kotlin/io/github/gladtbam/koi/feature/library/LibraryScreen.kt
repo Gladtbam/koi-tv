@@ -109,6 +109,7 @@ internal class LibraryActions(
     val onItemClick: (MediaItem) -> Unit,
     val onItemMenu: (MediaItem) -> Unit,
     val onOpenUpcoming: () -> Unit,
+    val onOpenFacets: () -> Unit,
     val onToggleHomeRow: () -> Unit,
     val onSelectSort: (BrowseSort) -> Unit,
     val onSelectFilter: (BrowseFilter) -> Unit,
@@ -125,7 +126,7 @@ internal class LibraryActions(
 )
 
 /**
- * 媒体库页。顶部是标题、数量、排序和筛选（剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
+ * 媒体库页。顶部是标题、数量、排序和筛选（电影库和剧集库还有类型和制作公司总览，剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
  * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。[facet] 不为 null 时只列这一类。
@@ -140,6 +141,7 @@ fun LibraryScreen(
     onItemClick: (MediaItem) -> Unit,
     onItemMenu: (MediaItem) -> Unit,
     onOpenUpcoming: () -> Unit,
+    onOpenFacets: () -> Unit,
     modifier: Modifier = Modifier,
     facet: TitleFacet? = null,
     canAddToHome: Boolean = false,
@@ -150,11 +152,12 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, title, landscape) {
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets, title, landscape) {
         LibraryActions(
             onItemClick = onItemClick,
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
+            onOpenFacets = onOpenFacets,
             onToggleHomeRow = { viewModel.toggleHomeRow(title, landscape) },
             onSelectSort = viewModel::selectSort,
             onSelectFilter = viewModel::selectFilter,
@@ -178,6 +181,7 @@ fun LibraryScreen(
         modifier = modifier,
         posterSize = posterSize,
         onHome = onHome.takeIf { canAddToHome },
+        wholeLibrary = facet == null,
     )
 }
 
@@ -192,6 +196,8 @@ internal fun LibraryScreenContent(
     posterSize: PosterSize = PosterSize.MEDIUM,
     /** 这一页在不在首页上；null 表示不能加到首页，没有这个按钮。 */
     onHome: Boolean? = null,
+    /** 列的是整个媒体库，不是其中一类：才有播出日历和类型总览。 */
+    wholeLibrary: Boolean = true,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -250,6 +256,7 @@ internal fun LibraryScreenContent(
                     acceptsFocus = everLoaded,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
+                    wholeLibrary = wholeLibrary,
                     sort = uiState.sort,
                     filter = uiState.filter,
                     filterOptions = uiState.filterOptions,
@@ -258,6 +265,7 @@ internal fun LibraryScreenContent(
                     focusMemory = focusMemory,
                     filterChipFocus = filterChipFocus,
                     onOpenUpcoming = actions.onOpenUpcoming,
+                    onOpenFacets = actions.onOpenFacets,
                     onHome = onHome,
                     onToggleHomeRow = actions.onToggleHomeRow,
                     onSelectSort = actions.onSelectSort,
@@ -337,6 +345,7 @@ private fun LibraryHeader(
     acceptsFocus: Boolean,
     totalCount: Int?,
     kind: BrowseKind,
+    wholeLibrary: Boolean,
     sort: BrowseSort,
     filter: BrowseFilter,
     filterOptions: FilterOptions?,
@@ -344,6 +353,7 @@ private fun LibraryHeader(
     focusMemory: FocusMemory,
     filterChipFocus: FocusRequester,
     onOpenUpcoming: () -> Unit,
+    onOpenFacets: () -> Unit,
     onHome: Boolean?,
     onToggleHomeRow: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
@@ -383,11 +393,17 @@ private fun LibraryHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // 播出日历只有剧集才有
-            if (kind == BrowseKind.TV_SHOWS) {
+            if (wholeLibrary && kind == BrowseKind.TV_SHOWS) {
                 AssistChip(
                     onClick = onOpenUpcoming,
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "upcoming"),
                 ) { Text(stringResource(R.string.library_upcoming)) }
+            }
+            if (wholeLibrary && kind.hasFilterOptions) {
+                AssistChip(
+                    onClick = onOpenFacets,
+                    modifier = Modifier.restorableFocus(memory = focusMemory, key = "facets"),
+                ) { Text(stringResource(R.string.library_facets)) }
             }
             if (onHome != null) {
                 FilterChip(
@@ -739,7 +755,8 @@ private fun LibraryPreview() {
                 onItemClick = {},
                 onItemMenu = {},
                 onOpenUpcoming = {},
-            onToggleHomeRow = {},
+                onOpenFacets = {},
+                onToggleHomeRow = {},
                 onSelectSort = {},
                 onSelectFilter = {},
                 onLoadFilterOptions = {},

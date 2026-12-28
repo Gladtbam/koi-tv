@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
+import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
@@ -44,6 +45,10 @@ internal fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonK
 
 internal fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
     openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
+
+/** 从总览 [from] 里选了一类：只列这个媒体库里的。 */
+internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleFacet) =
+    openOnce(LibraryKey(from.libraryId, facet.name, from.kind, facet = facet))
 
 /** 首页上自己加的行：打开它的完整列表。 */
 internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) =

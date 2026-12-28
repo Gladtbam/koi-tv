@@ -44,6 +44,7 @@ import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
+import io.github.gladtbam.koi.feature.library.FacetsScreen
 import io.github.gladtbam.koi.feature.library.LibraryScreen
 import io.github.gladtbam.koi.feature.library.UpcomingScreen
 import io.github.gladtbam.koi.feature.library.WatchHistoryScreen
@@ -84,6 +85,7 @@ import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
 import io.github.gladtbam.koi.navigation.DownloadMirrorKey
+import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.FontsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.HomeLayoutKey
@@ -273,9 +275,18 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onItemMenu = { openCardMenu(it) },
                         onOpenUpcoming = { backStack.openOnce(UpcomingKey(key.parentId, key.name)) },
+                        onOpenFacets = { backStack.openOnce(FacetsKey(key.parentId, key.name, key.kind)) },
                     )
                 }
                 if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
+            }
+            entry<FacetsKey> { key ->
+                FacetsScreen(
+                    libraryId = key.libraryId,
+                    libraryName = key.libraryName,
+                    kind = key.kind,
+                    onOpenFacet = { backStack.openLibraryFacet(key, it) },
+                )
             }
             entry<UpcomingKey> { key ->
                 UpcomingScreen(

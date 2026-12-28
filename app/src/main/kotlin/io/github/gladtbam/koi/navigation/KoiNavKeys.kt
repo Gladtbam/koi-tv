@@ -131,7 +131,7 @@ data class PersonKey(val personId: String) : NavKey
 /**
  * 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。
  * [topLevel] 为 true 的是媒体库本身，页面左边有导航；合集、文件夹里面的下一层没有。
- * [facet] 不为 null 时列出整个服务器上的这一类，[parentId] 为空。
+ * [facet] 不为 null 时只列这一类；[parentId] 为空时列出整个服务器上的。
  */
 @Serializable
 data class LibraryKey(
@@ -146,6 +146,10 @@ data class LibraryKey(
 /** 观看历史。 */
 @Serializable
 data object WatchHistoryKey : NavKey
+
+/** 类型和制作公司总览：媒体库 [libraryId] 里有哪些，各有多少部。 */
+@Serializable
+data class FacetsKey(val libraryId: String, val libraryName: String, val kind: BrowseKind) : NavKey
 
 /** 播出日历：剧集库 [libraryId] 里接下来播出的单集。 */
 @Serializable

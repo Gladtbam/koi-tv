@@ -58,6 +58,15 @@
     <string name="library_empty">沒有內容。</string>
     <string name="library_load_more_failed">後續內容載入失敗。</string>
     <string name="library_load_earlier_failed">前面的內容載入失敗。</string>
+    <!-- 类型和制作公司总览 -->
+    <string name="library_facets">分類</string>
+    <string name="library_facets_title">類型和製作公司</string>
+    <string name="library_facets_genres">類型</string>
+    <string name="library_facets_studios">製作公司</string>
+    <string name="library_facets_sort_count">數量</string>
+    <plurals name="library_facets_count">
+        <item quantity="other">%1$d 部</item>
+    </plurals>
     <string name="library_upcoming">播出日曆</string>
     <!-- 合集、文件夹和同类页右上角的按钮，按下加到首页成为一行，再按去掉 -->
     <string name="library_add_to_home">加到首頁</string>

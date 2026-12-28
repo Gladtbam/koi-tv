@@ -70,6 +70,9 @@ interface MediaLibraryService {
     /** 媒体库 [parentId] 里按 [kind] 列出的条目可以按哪些条件筛选。类型以外的读不到时当作没有。 */
     suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions>
 
+    /** 媒体库 [parentId] 里按 [kind] 列出的条目有哪些类型和制作公司，各有多少部，不分先后。只用于电影库和剧集库。 */
+    suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>>
+
     /** 剧集库 [libraryId] 里还没播出和刚播出的单集，按首播日期从早到晚，最多 [limit] 集。没有首播日期的不算。 */
     suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>>
 

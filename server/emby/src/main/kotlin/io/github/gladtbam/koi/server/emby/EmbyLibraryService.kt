@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.Genre
@@ -239,6 +240,26 @@ internal class EmbyLibraryService @Inject constructor(
         val values = EmbyJson.decodeFromString<NamedValuesDto>(body).items
         ServerResult.Success(values.mapNotNull { value -> value.name?.ifBlank { null }?.let { value.id?.content.orEmpty() to it } })
     }
+
+    /** Emby 列类型和制作公司时不说各有多少部，把库里作品的类型和公司都读来自己数。 */
+    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
+        call(session, notFound = ServerError.ITEM_NOT_FOUND) {
+            val result = items(
+                session,
+                "/Users/${urlEncode(session.userId)}/Items",
+                mapOf(
+                    "ParentId" to parentId,
+                    "Recursive" to true,
+                    "IncludeItemTypes" to kind.itemTypes(),
+                    "Fields" to "Genres,Studios",
+                    "EnableImages" to false,
+                    "EnableUserData" to false,
+                    "EnableTotalRecordCount" to false,
+                ),
+            )
+            val same = result.items.flatMap { it.countedFacets() }.groupBy { it.kind to it.id }
+            ServerResult.Success(same.values.map { FacetCount(it.first(), it.size) })
+        }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */
     private fun browseQuery(parentId: String, kind: BrowseKind, sort: BrowseSort, filter: BrowseFilter): Map<String, Any?> {

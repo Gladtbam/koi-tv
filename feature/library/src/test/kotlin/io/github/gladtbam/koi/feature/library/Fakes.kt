@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.BrowseName
 import io.github.gladtbam.koi.core.model.BrowseSort
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemPage
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -98,6 +99,10 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         optionFailures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         return ServerResult.Success(options)
     }
+
+    var facets: ServerResult<List<FacetCount>> = ServerResult.Success(emptyList())
+
+    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind) = facets
 
     /** 观看历史，按从第几项开始取；没有的当作空的一页。 */
     val history = mutableMapOf<Int, ServerResult<WatchHistoryPage>>()

@@ -15,6 +15,7 @@ import io.github.gladtbam.koi.core.model.ClientSettings
 import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.DiscoveredServer
 import io.github.gladtbam.koi.core.model.FilmPart
+import io.github.gladtbam.koi.core.model.FacetCount
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -195,6 +196,9 @@ internal class RoutingMediaLibraryService @Inject constructor(
 
     override suspend fun filterOptions(session: Session, parentId: String, kind: BrowseKind): ServerResult<FilterOptions> =
         of(session).filterOptions(session, parentId, kind)
+
+    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
+        of(session).facetCounts(session, parentId, kind)
 
     override suspend fun upcomingEpisodes(session: Session, libraryId: String, limit: Int): ServerResult<List<UpcomingEpisode>> =
         of(session).upcomingEpisodes(session, libraryId, limit)

@@ -115,6 +115,9 @@ data class TitleFacet(val kind: Kind, val id: String, val name: String) {
     }
 }
 
+/** 媒体库里的一种类型或一家制作公司，和它有多少部作品。 */
+data class FacetCount(val facet: TitleFacet, val count: Int)
+
 /** 一个媒体库可以按哪些条件筛选，只列库里出现过的。 */
 data class FilterOptions(
     /** 按名称排好。 */

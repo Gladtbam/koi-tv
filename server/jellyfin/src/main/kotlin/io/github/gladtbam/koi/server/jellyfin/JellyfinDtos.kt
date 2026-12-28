@@ -69,6 +69,18 @@ internal data class CardUserDataDto(
     @SerialName("LastPlayedDate") val lastPlayedDate: LocalDateTime? = null,
 )
 
+/** 一种类型或一家制作公司，和它在媒体库里有多少部。 */
+@Serializable
+internal data class CountedItemDto(
+    @SerialName("Id") val id: UUID,
+    @SerialName("Name") val name: String? = null,
+    @SerialName("MovieCount") val movieCount: Int? = null,
+    @SerialName("SeriesCount") val seriesCount: Int? = null,
+)
+
+@Serializable
+internal data class CountedPageDto(@SerialName("Items") val items: List<CountedItemDto> = emptyList())
+
 @Serializable
 internal data class CardPageDto(
     @SerialName("Items") val items: List<CardItemDto> = emptyList(),
