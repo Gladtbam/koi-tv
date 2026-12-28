@@ -20,6 +20,7 @@ class DolbyDigitalAudioSinkTest {
     private var configured: Format? = null
     private var ended = 0
     private val written = mutableListOf<Written>()
+    private val volumes = mutableListOf<Float>()
 
     /** 音频输出：前 [refuse] 次不收，其余全收。 */
     private val target = Proxy.newProxyInstance(
@@ -45,6 +46,10 @@ class DolbyDigitalAudioSinkTest {
                 null
             }
             "isEnded" -> true
+            "setVolume" -> {
+                volumes += args[0] as Float
+                null
+            }
             else -> null
         }
     } as AudioSink
@@ -79,9 +84,13 @@ class DolbyDigitalAudioSinkTest {
     private var allowed = true
     private val output = DolbyDigitalOutput(enabled = true)
     private val volumeBoost = VolumeBoostAudioProcessor(VolumeLeveler())
-    private val sink = DolbyDigitalAudioSink(target, output, { allowed }, listOf(volumeBoost)) { rate, channels ->
-        FakeEncoder(rate, channels).also(encoders::add)
-    }
+    private val sink = DolbyDigitalAudioSink(
+        target,
+        output,
+        { allowed },
+        listOf(volumeBoost),
+        onVolume = { volumeBoost.volume = it },
+    ) { rate, channels -> FakeEncoder(rate, channels).also(encoders::add) }
 
     private fun pcm(channels: Int, sampleRate: Int = 48_000, encoding: Int = C.ENCODING_PCM_16BIT): Format = Format.Builder()
         .setSampleMimeType(MimeTypes.AUDIO_RAW)
@@ -123,6 +132,13 @@ class DolbyDigitalAudioSinkTest {
             assertEquals((10_000_000L + index * 32_000L - priming).toDouble(), frame.timeUs.toDouble(), 100.0)
         }
         assertEquals(2560, written.first().size)
+    }
+
+    @Test
+    fun `播放器的音量在编之前调，不用编码时由音频输出调`() {
+        sink.setVolume(0.25f)
+        assertEquals(0.25f, volumeBoost.volume)
+        assertEquals(listOf(0.25f), volumes)
     }
 
     @Test

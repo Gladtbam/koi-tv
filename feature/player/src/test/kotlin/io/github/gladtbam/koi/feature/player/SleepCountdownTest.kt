@@ -17,24 +17,26 @@ import org.junit.Test
 class SleepCountdownTest {
     private val prompts = mutableListOf<Int?>()
     private var timeUp = 0
+    private val volumes = mutableListOf<Float>()
 
     private fun TestScope.countdown() = SleepCountdown(
         this,
         onChange = { _, seconds -> prompts += seconds },
+        setVolume = { volumes += it },
         onTimeUp = { timeUp++ },
         now = { currentTime },
     )
 
     @Test
-    fun `到时间前 30 秒开始提示，没人按键就停止`() = runTest {
+    fun `到时间前 60 秒开始提示，没人按键就停止`() = runTest {
         val sleep = countdown()
         sleep.set(SleepTimerOption.MIN_15)
         assertEquals(SleepTimer.At(15, 15 * 60_000L), sleep.timer)
-        advanceTimeBy(15 * 60_000L - 30_000)
+        advanceTimeBy(15 * 60_000L - 60_000)
         assertEquals(listOf<Int?>(null), prompts)
         runCurrent()
-        assertEquals(30, prompts.last())
-        advanceTimeBy(29_001)
+        assertEquals(60, prompts.last())
+        advanceTimeBy(59_001)
         assertEquals(1, prompts.last())
         assertEquals(0, timeUp)
         advanceUntilIdle()
@@ -57,6 +59,37 @@ class SleepCountdownTest {
         assertNull(prompts.last())
         advanceUntilIdle()
         assertEquals(0, timeUp)
+    }
+
+    @Test
+    fun `提示时声音每秒小一点，停止时不调回去`() = runTest {
+        countdown().set(SleepTimerOption.MIN_15)
+        advanceTimeBy(15 * 60_000L - 60_000)
+        assertEquals("还没提示时不动音量", emptyList<Float>(), volumes)
+        advanceUntilIdle()
+        assertEquals(60, volumes.size)
+        assertEquals(1f, volumes.first())
+        assertEquals(volumes.sortedDescending(), volumes)
+        assertEquals("一半的时候小 20 分贝", 0.1f, volumes[30], 0.001f)
+        assertTrue("最后几乎听不见", volumes.last() < 0.011f)
+    }
+
+    @Test
+    fun `取消或者重新选了时间，音量回到原来的`() = runTest {
+        val sleep = countdown()
+        sleep.set(SleepTimerOption.MIN_15)
+        advanceTimeBy(15 * 60_000L - 10_000)
+        assertTrue(volumes.last() < 0.05f)
+        sleep.dismissPrompt()
+        assertEquals(1f, volumes.last())
+        val count = volumes.size
+        advanceUntilIdle()
+        assertEquals(count, volumes.size)
+
+        sleep.set(SleepTimerOption.MIN_15)
+        advanceTimeBy(15 * 60_000L - 10_000)
+        sleep.set(SleepTimerOption.MIN_30)
+        assertEquals(1f, volumes.last())
     }
 
     @Test

@@ -221,6 +221,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val sleep = SleepCountdown(
         viewModelScope,
         onChange = { timer, seconds -> stage.update { it.copy(sleepTimer = timer, sleepPromptSeconds = seconds) } },
+        setVolume = { stage.player?.volume = it },
         onTimeUp = ::stopForSleep,
     )
 

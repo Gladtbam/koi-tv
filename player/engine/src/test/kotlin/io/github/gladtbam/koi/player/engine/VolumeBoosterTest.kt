@@ -49,6 +49,18 @@ class VolumeBoosterTest {
     }
 
     @Test
+    fun `播放器的音量也一起乘上，调回来就是原样`() {
+        val booster = booster(6)
+        booster.volume = 0.1f
+        booster.reset()
+        assertEquals(0.5f * 1.995f * 0.1f, peak(booster.run(sine(0.5f) { 0.5f })), 0.002f)
+        booster.boostDb = 0
+        booster.volume = 1f
+        val input = sine(0.5f) { 0.5f }
+        assertEquals(0.5f, peak(booster.run(input), from = 0.5f), 0.002f)
+    }
+
+    @Test
     fun `突然变响时压住，不超过上限`() {
         // 前 0.5 秒很轻，后面到满幅的 80%：直接提高 12 dB 会削波
         val output = booster(12).run(sine(1f) { if (it < 0.5f) 0.05f else 0.8f })

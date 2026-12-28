@@ -44,6 +44,8 @@ internal class DolbyDigitalAudioSink(
     private val output: DolbyDigitalOutput,
     private val allowed: () -> Boolean,
     processors: List<AudioProcessor>,
+    /** 播放器的音量变了，由 [processors] 里的调，见 [setVolume]。 */
+    private val onVolume: (Float) -> Unit = {},
     private val createEncoder: (sampleRate: Int, channelCount: Int) -> SurroundEncoder = ::FfmpegAc3Encoder,
 ) : ForwardingAudioSink(sink) {
     private val pipeline = AudioProcessingPipeline(ImmutableList.copyOf(processors))
@@ -151,6 +153,12 @@ internal class DolbyDigitalAudioSink(
     }
 
     override fun isEnded(): Boolean = !pending && super.isEnded()
+
+    /** 编好的 AC-3 系统调不了音量，在编之前调；不用编码时由系统调。 */
+    override fun setVolume(volume: Float) {
+        onVolume(volume)
+        super.setVolume(volume)
+    }
 
     override fun flush() {
         discard()

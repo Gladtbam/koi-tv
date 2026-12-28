@@ -138,7 +138,13 @@ internal class KoiRenderersFactory(
             passthroughAllowed,
         )
         val encodingSink = if (dolbyDigital.enabled) {
-            DolbyDigitalAudioSink(audioSink, dolbyDigital, { passthroughAllowed(MimeTypes.AUDIO_AC3) }, effects.dolbyDigital.processors)
+            DolbyDigitalAudioSink(
+                audioSink,
+                dolbyDigital,
+                allowed = { passthroughAllowed(MimeTypes.AUDIO_AC3) },
+                processors = effects.dolbyDigital.processors,
+                onVolume = { effects.dolbyDigital.volumeBoost.volume = it },
+            )
         } else {
             null
         }

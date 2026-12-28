@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,8 +36,14 @@ enum class SleepTimerOption(val minutes: Int?) {
 }
 
 internal object SleepTimers {
-    /** 到时间前先提示这么多秒，没人按键才停止。 */
-    const val PROMPT_SECONDS = 30
+    /** 到时间前先提示这么多秒，声音同时慢慢变小，没人按键才停止。 */
+    const val PROMPT_SECONDS = 60
+
+    /** 停止前变小到这么多分贝，几乎听不见。 */
+    private const val QUIETEST_DB = -40f
+
+    /** 还有 [seconds] 秒停止时的音量，1 是原来的。按分贝均匀变小，听起来才均匀，每秒变一次听不出一级一级的。 */
+    fun volume(seconds: Int): Float = 10f.pow(QUIETEST_DB * (PROMPT_SECONDS - seconds) / PROMPT_SECONDS / 20f)
 
     /** 还剩几分钟，不足一分钟算一分钟，到了是 0。 */
     fun minutesLeft(endsAtMillis: Long, nowMillis: Long): Int {
@@ -52,13 +59,16 @@ internal object SleepTimers {
 }
 
 /**
- * 睡眠定时的倒计时：到时间前 [SleepTimers.PROMPT_SECONDS] 秒开始提示，没人按键就停止播放。
+ * 睡眠定时的倒计时：到时间前 [SleepTimers.PROMPT_SECONDS] 秒开始提示，声音慢慢变小，没人按键就停止播放。
+ * 突然安静下来会把人弄醒。直通给功放的声音调不了音量，仍是直接停。
  * 用的是实际经过的时间，暂停时也在走。“本集结束”由播放页在播完时看 [timer]。
  */
 internal class SleepCountdown(
     private val scope: CoroutineScope,
     /** 定时变了，或者提示的秒数变了；不在提示时秒数为 null。 */
     private val onChange: (timer: SleepTimer?, promptSeconds: Int?) -> Unit,
+    /** 播放器的音量，1 是原来的。每秒设一次，中途换了播放器也跟得上。 */
+    private val setVolume: (Float) -> Unit,
     /** 到时间了，没人取消。 */
     private val onTimeUp: () -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
@@ -71,6 +81,7 @@ internal class SleepCountdown(
     fun set(option: SleepTimerOption) {
         job?.cancel()
         job = null
+        if (prompting) setVolume(1f)
         prompting = false
         val minutes = option.minutes
         timer = when {
@@ -85,8 +96,10 @@ internal class SleepCountdown(
             prompting = true
             for (seconds in SleepTimers.PROMPT_SECONDS downTo 1) {
                 onChange(timer, seconds)
+                setVolume(SleepTimers.volume(seconds))
                 delay(1_000)
             }
+            // 马上就要停了，不把音量调回去
             prompting = false
             timer = null
             job = null

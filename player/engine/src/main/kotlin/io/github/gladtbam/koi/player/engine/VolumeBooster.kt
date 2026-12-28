@@ -20,6 +20,10 @@ internal class VolumeBooster {
     /** 另外再调高（正）或调低（负）几分贝，见 [VolumeLeveler]。 */
     var levelingDb: Float = 0f
 
+    /** 播放器的音量，1 是原样。编成 AC-3 时系统调不了音量，在编之前乘上，见 [DolbyDigitalAudioSink]。 */
+    @Volatile
+    var volume: Float = 1f
+
     private var channels = 0
     private var blockFrames = 1
     private var release = 1f
@@ -77,7 +81,7 @@ internal class VolumeBooster {
         }
     }
 
-    private fun target(): Float = 10f.pow((boostDb + levelingDb) / 20f)
+    private fun target(): Float = 10f.pow((boostDb + levelingDb) / 20f) * volume
 
     /** 这一段最多乘几倍不超过上限。 */
     private fun allowedGain(samples: ShortArray, start: Int, end: Int): Float {
@@ -117,6 +121,9 @@ internal class VolumeBoostAudioProcessor(private val leveler: VolumeLeveler) : P
         set(value) {
             booster.boostDb = value
         }
+
+    /** 见 [VolumeBooster.volume]。 */
+    var volume: Float by booster::volume
 
     override fun supports(channelCount: Int): Boolean = true
 
