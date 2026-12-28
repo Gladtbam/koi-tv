@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.player.engine
 
+import android.os.Build
 import androidx.media3.common.audio.AudioProcessor
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.StereoSide
 
 /**
@@ -12,30 +14,33 @@ import io.github.gladtbam.koi.core.model.StereoSide
  *
  * 限制了 PCM 的声道数（[maxPcmChannels]）时，直接输出 PCM 的那一路把多出来的声道混掉；
  * 编成 AC-3 的那一路固定是 5.1，由功放分给各个喇叭，不受限制。
+ *
+ * 响度两组合起来量（[leveler]）：同时只有一组在用，播放中换组时接着量。
  */
-internal class AudioEffects(maxPcmChannels: Int? = null) {
-    val pcm = Chain(maxPcmChannels)
-    val dolbyDigital = Chain()
+internal class AudioEffects(
+    maxPcmChannels: Int? = null,
+    /** 设备能分开输出几个声道，见 [io.github.gladtbam.koi.player.engine.maxPcmChannels]。在播放线程上问。 */
+    outputChannels: () -> Int = { Int.MAX_VALUE },
+) {
+    private val leveler = VolumeLeveler()
+    val pcm = Chain(leveler, maxPcmChannels) { foldLossDb(it, maxPcmChannels, Build.VERSION.SDK_INT, outputChannels) }
+    val dolbyDigital = Chain(leveler)
     private val chains = listOf(pcm, dolbyDigital)
-    private val levelers = chains.map { it.volumeBoost.leveler }
 
     var stereoSide: StereoSide = StereoSide.BOTH
         set(value) {
-            if (field != value) relevel()
             field = value
             chains.forEach { it.stereoSide.side = value }
         }
 
     var dialogueBoost: DialogueBoost = DialogueBoost.OFF
         set(value) {
-            if (field != value) relevel()
             field = value
             chains.forEach { it.dialogueBoost.level = value }
         }
 
     var nightMode: Boolean = false
         set(value) {
-            if (field != value) relevel()
             field = value
             chains.forEach { it.nightMode.enabled = value }
         }
@@ -47,36 +52,29 @@ internal class AudioEffects(maxPcmChannels: Int? = null) {
         }
 
     /** 见 [VolumeLeveler]。 */
-    var volumeLeveling: Boolean = false
-        set(value) {
-            field = value
-            levelers.forEach { it.enabled = value }
-        }
+    var volumeLeveling: Boolean by leveler::enabled
 
     /** 以前量到的响度，开始播放之前设。 */
-    var knownLoudness: Float? = null
-        set(value) {
-            field = value
-            levelers.forEach { it.known = value }
-        }
+    var knownLoudness: Loudness? by leveler::known
 
-    /** 这次量到的响度，见 [VolumeLeveler.measured]。 */
-    val measuredLoudness: Float? get() = levelers.firstNotNullOfOrNull { it.measured }
+    /** 到现在为止认为有多响，见 [VolumeLeveler.current]。 */
+    val measuredLoudness: Loudness? get() = leveler.current
 
     /** 为了统一音量调了几分贝，没有起作用时为 null。 */
-    val leveledDb: Float? get() = levelers.firstOrNull { it.active }?.gainDb
+    val leveledDb: Float? get() = leveler.adjustDb
 
-    /** 换了音轨、改了会影响响度的设置：重新量。 */
-    fun relevel() = levelers.forEach { it.startOver() }
+    /** 换了音轨：重新量。 */
+    fun relevel() = leveler.startOver()
 
-    class Chain(maxChannels: Int? = null) {
+    class Chain(leveler: VolumeLeveler, maxChannels: Int? = null, foldLoss: (channels: Int) -> Float = { 0f }) {
+        private val loudness = LoudnessAudioProcessor(leveler, foldLoss)
         internal val stereoSide = StereoSideAudioProcessor()
         internal val dialogueBoost = DialogueBoostAudioProcessor()
         internal val nightMode = NightModeAudioProcessor()
-        internal val volumeBoost = VolumeBoostAudioProcessor()
+        internal val volumeBoost = VolumeBoostAudioProcessor(leveler)
 
-        // 对白增强和夜间模式要抬高中置声道，在混之前做；统一音量和音量增强看混完的声音，在最后
+        // 响度量的是片源本来的声音，在最前；对白增强和夜间模式要抬高中置声道，在混之前做；调音量要压住混完以后的峰值，在最后
         val processors: List<AudioProcessor> =
-            listOfNotNull(stereoSide, dialogueBoost, nightMode, maxChannels?.let(::DownmixAudioProcessor), volumeBoost)
+            listOfNotNull(loudness, stereoSide, dialogueBoost, nightMode, maxChannels?.let(::DownmixAudioProcessor), volumeBoost)
     }
 }

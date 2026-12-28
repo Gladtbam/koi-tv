@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.VersionTraits
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
@@ -58,7 +59,7 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     val versions = mutableMapOf<String, VersionTraits>()
 
-    val loudness = mutableMapOf<String, Float>()
+    val loudness = mutableMapOf<String, Loudness>()
 
     override suspend fun version(session: Session, group: String) = versions["${session.key}/$group"]
 
@@ -78,9 +79,12 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
 
-    override suspend fun loudness(session: Session, group: String): Float? = loudness["${session.key}/$group"]
-    override suspend fun rememberLoudness(session: Session, group: String, lufs: Float) {
-        loudness["${session.key}/$group"] = lufs
+    override suspend fun loudness(session: Session, group: String): Loudness? = loudness["${session.key}/$group"]
+    override suspend fun rememberLoudness(session: Session, group: String, loudness: Loudness) {
+        this.loudness["${session.key}/$group"] = loudness
+    }
+    override suspend fun clearLoudness(accountKey: String) {
+        loudness.keys.removeAll { it.startsWith("$accountKey/") }
     }
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int = 0

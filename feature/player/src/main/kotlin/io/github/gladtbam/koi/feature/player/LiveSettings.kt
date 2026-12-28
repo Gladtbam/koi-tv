@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PictureSize
+import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
@@ -44,14 +45,14 @@ internal class LiveSettings(
 
     private val audioSync = AudioSync(settings, applicationScope)
 
-    /** 给新建的 [playback] 都设上。 */
-    fun applyTo(playback: KoiPlayback, playing: PlayingItem) {
+    /** 给新建的 [playback] 都设上，它要放音轨 [audio]、按 [method] 播放。 */
+    fun applyTo(playback: KoiPlayback, playing: PlayingItem, audio: Int?, method: PlayMethod) {
         playback.subtitleTiming = playing.subtitleTiming
         playback.playbackSpeed = playbackSpeed
         playback.adjust(adjustments)
         playback.stereoSide = playing.stereoSide
         playback.volumeBoostDb = playing.volumeBoostDb
-        playback.knownLoudness = playing.loudness
+        playback.knownLoudness = playing.loudnessFor(audio, method)
     }
 
     /** 开始跟着一起看的组：大家都按正常速度播。 */

@@ -103,12 +103,11 @@ internal class VolumeBooster {
 }
 
 /**
- * 把 [VolumeLeveler] 和 [VolumeBooster] 接进 Media3 的音频输出，放在最后：先量响度，再把两样要调的一起乘上。
+ * 把 [VolumeBooster] 接进 Media3 的音频输出，放在最后：音量增强和 [VolumeLeveler] 要调的一起乘上。
  * 只处理解码出来的 PCM，直通给功放的杜比、DTS 不经过这里。
  */
-internal class VolumeBoostAudioProcessor : Pcm16AudioProcessor() {
+internal class VolumeBoostAudioProcessor(private val leveler: VolumeLeveler) : Pcm16AudioProcessor() {
     private val booster = VolumeBooster()
-    val leveler = VolumeLeveler()
 
     /** 已经出过声音。 */
     private var started = false
@@ -121,22 +120,15 @@ internal class VolumeBoostAudioProcessor : Pcm16AudioProcessor() {
 
     override fun supports(channelCount: Int): Boolean = true
 
-    override fun configure(sampleRate: Int, channelCount: Int) {
-        leveler.configure(sampleRate, channelCount)
-        booster.configure(sampleRate, channelCount)
-    }
+    override fun configure(sampleRate: Int, channelCount: Int) = booster.configure(sampleRate, channelCount)
 
     override fun process(samples: ShortArray, length: Int) {
-        leveler.process(samples, length)
-        booster.levelingDb = leveler.gainDb
+        booster.levelingDb = leveler.adjustDb ?: 0f
         // 按记住的响度开始时，第一下就是调好的音量，不从原来的音量渐变过去
         if (!started) booster.reset()
         started = true
         booster.process(samples, length)
     }
 
-    override fun restart() {
-        leveler.onDiscontinuity()
-        booster.reset()
-    }
+    override fun restart() = booster.reset()
 }

@@ -1256,7 +1256,7 @@ class PlayerViewModel @AssistedInject constructor(
             loading = playing.loading(source.method, toStorage = tuning.bufferToStorage),
         )
         preloadedVideo = null
-        live.applyTo(playback, playing)
+        live.applyTo(playback, playing, wantedAudio, source.method)
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
         playback.onConnectionsRefused = {

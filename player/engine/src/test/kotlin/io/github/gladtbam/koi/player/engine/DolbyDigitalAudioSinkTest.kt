@@ -78,7 +78,7 @@ class DolbyDigitalAudioSinkTest {
     private val encoders = mutableListOf<FakeEncoder>()
     private var allowed = true
     private val output = DolbyDigitalOutput(enabled = true)
-    private val volumeBoost = VolumeBoostAudioProcessor()
+    private val volumeBoost = VolumeBoostAudioProcessor(VolumeLeveler())
     private val sink = DolbyDigitalAudioSink(target, output, { allowed }, listOf(volumeBoost)) { rate, channels ->
         FakeEncoder(rate, channels).also(encoders::add)
     }

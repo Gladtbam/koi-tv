@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
@@ -140,15 +141,19 @@ class DataStorePlaybackMemoryRepositoryTest {
     }
 
     @Test
-    fun `量到的响度按用户和剧分别记`() = runTest {
+    fun `量到的响度按用户和剧分别记，退出账号时删掉`() = runTest {
         val job = Job()
         val repository = repository(job)
         assertNull(repository.loudness(session(), "series"))
-        repository.rememberLoudness(session(), "series", -18.5f)
-        repository.rememberLoudness(session(), "series", -19f)
-        assertEquals(-19f, repository.loudness(session(), "series"))
+        repository.rememberLoudness(session(), "series", Loudness(-18.5f, 200f))
+        repository.rememberLoudness(session(), "series", Loudness(-19f, 700f))
+        assertEquals(Loudness(-19f, 700f), repository.loudness(session(), "series"))
         assertNull(repository.loudness(session(), "other"))
         assertNull(repository.loudness(session(user = "u2"), "series"))
+        repository.rememberLoudness(session(user = "u2"), "series", Loudness(-20f, 700f))
+        repository.clearLoudness(session().key)
+        assertNull(repository.loudness(session(), "series"))
+        assertEquals(Loudness(-20f, 700f), repository.loudness(session(user = "u2"), "series"))
         job.cancelAndJoin()
     }
 

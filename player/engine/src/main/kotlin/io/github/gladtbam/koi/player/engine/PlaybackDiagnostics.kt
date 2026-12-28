@@ -241,7 +241,7 @@ class PlaybackDiagnostics internal constructor(
             sampleRate = format.sampleRate.takeIf { it > 0 },
             decoding = decoding,
             output = output,
-            leveledDb = leveledDb(),
+            leveledDb = leveledDb().takeUnless { output?.passthrough == true },
         )
     }
 

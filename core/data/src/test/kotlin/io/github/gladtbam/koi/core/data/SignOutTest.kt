@@ -6,8 +6,11 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.unused
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,6 +23,7 @@ class SignOutTest {
     private val xiaogang = Session(server, userId = "user-3", userName = "小刚", accessToken = "token-3")
 
     private val calls = mutableListOf<String>()
+    private var logoutAnswer = CompletableDeferred(Unit)
     private val saved = MutableStateFlow(listOf(xiaoming, xiaohong, xiaogang))
 
     private val signOut = DefaultSignOut(
@@ -34,6 +38,7 @@ class SignOutTest {
         authenticator = object : ServerAuthenticator by unused() {
             override suspend fun logout(session: Session) {
                 calls += "logout ${session.accessToken}"
+                logoutAnswer.await()
             }
         },
         searchHistory = object : SearchHistoryRepository by unused() {
@@ -66,6 +71,11 @@ class SignOutTest {
                 calls += "clear visits $accountKey"
             }
         },
+        playbackMemory = object : PlaybackMemoryRepository by unused() {
+            override suspend fun clearLoudness(accountKey: String) {
+                calls += "clear loudness $accountKey"
+            }
+        },
         settingsSync = object : SettingsSync by unused() {
             override suspend fun forget(accountKey: String, isLast: Boolean) {
                 calls += "forget sync $accountKey last $isLast"
@@ -86,6 +96,7 @@ class SignOutTest {
                 "clear rewatches $key",
                 "clear dropped $key",
                 "clear visits $key",
+                "clear loudness $key",
                 "forget sync $key last false",
                 "leave $key next ${xiaoming.key}",
             ),
@@ -98,5 +109,17 @@ class SignOutTest {
         saved.value = listOf(xiaoming)
         signOut(xiaoming)
         assertEquals(listOf("forget sync ${xiaoming.key} last true", "leave ${xiaoming.key} next null"), calls.takeLast(2))
+    }
+
+    @Test
+    fun `等服务器时离开了那一页，也做完`() = runTest {
+        val answer = CompletableDeferred<Unit>()
+        logoutAnswer = answer
+        val job = launch { signOut(xiaohong) }
+        runCurrent()
+        job.cancel()
+        answer.complete(Unit)
+        job.join()
+        assertEquals("leave ${xiaohong.key} next ${xiaoming.key}", calls.last())
     }
 }

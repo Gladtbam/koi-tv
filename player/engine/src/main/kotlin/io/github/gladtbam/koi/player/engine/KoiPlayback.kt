@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.view.View
 import androidx.media3.common.C
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.text.Cue
@@ -12,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.gladtbam.koi.core.model.AudioDelays
 import io.github.gladtbam.koi.core.model.DialogueBoost
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
@@ -267,15 +267,15 @@ class KoiPlayback internal constructor(
             audioEffects.volumeLeveling = value
         }
 
-    /** 这部片子或这部剧以前量到的响度（LUFS），没量过为 null。在开始播放前设，一开始就按它调。 */
-    var knownLoudness: Float?
+    /** 这部片子或这部剧以前量到的响度，没量过为 null。在开始播放前设，一开始就按它调。 */
+    var knownLoudness: Loudness?
         get() = audioEffects.knownLoudness
         set(value) {
             audioEffects.knownLoudness = value
         }
 
-    /** 这次量到的响度（LUFS）；没打开统一音量、直通、或者量得不够久时为 null。要在 [release] 之前取。 */
-    val measuredLoudness: Float? get() = audioEffects.measuredLoudness
+    /** 到现在为止认为有多响；没打开统一音量、直通时为 null。要在 [release] 之前取。 */
+    val measuredLoudness: Loudness? get() = audioEffects.measuredLoudness
 
     /**
      * 音画同步，按声音正在用的设备取值，直通给功放的音频也有效。

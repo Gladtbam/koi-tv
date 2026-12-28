@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.data.subtitles.ItemSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PictureSize
@@ -38,8 +39,8 @@ internal class PlayingItem(
     var stereoSide: StereoSide = StereoSide.BOTH,
     /** 音量增强的分贝数，按剧记住。 */
     var volumeBoostDb: Int = 0,
-    /** 量到的响度，按剧记住，换播放器时接着用，见 [KoiPlayback.knownLoudness]。没量过为 null。 */
-    var loudness: Float? = null,
+    /** 量到的响度，按剧记住，换播放器时接着用，见 [loudnessFor]。没量过为 null。 */
+    var loudness: Loudness? = null,
     /** 字幕错开多少：延迟按文件记住，快慢按剧记住。换播放器（转码、换音轨）时照样设上。 */
     var subtitleTiming: SubtitleTiming = SubtitleTiming(),
 ) {
@@ -50,6 +51,17 @@ internal class PlayingItem(
 
     var localSubtitles: ItemSubtitles = localSubtitles
         private set
+
+    /** 上一个播放器放的是哪条音轨、怎么播的。 */
+    private var heard: Pair<Int?, PlayMethod>? = null
+
+    /** 新的播放器放音轨 [audio]、按 [method] 播放，声音大概有多响。和上一个播放器放的不一样时，量到的只作参考。 */
+    fun loudnessFor(audio: Int?, method: PlayMethod): Loudness? {
+        val now = audio to method
+        if (heard != null && heard != now) loudness = loudness?.unsure()
+        heard = now
+        return loudness
+    }
 
     /** 校正越播越偏的字幕时，已经对准的第一处。 */
     var alignedSubtitles: SubtitleTiming.Aligned? = null

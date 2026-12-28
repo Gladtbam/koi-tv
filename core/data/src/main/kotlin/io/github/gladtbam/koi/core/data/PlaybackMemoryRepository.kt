@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
@@ -14,6 +15,7 @@ import kotlinx.serialization.Serializable
  * 播放时记下的选择：每部剧（电影各算一部）选的音轨、字幕、版本、画面比例和解码方式，每个文件调过的字幕延迟。
  *
  * 只记用户自己选的，服务器默认给的不记：某一集没有记下的语言、用了服务器的默认选择时，不会把记下的覆盖掉。
+ * 只有响度是播放时自动记的，退出账号时删掉（[clearLoudness]），免得留下看过什么。
  */
 interface PlaybackMemoryRepository {
 
@@ -34,11 +36,14 @@ interface PlaybackMemoryRepository {
     /** 记下画面比例；选回原比例就删掉这条。 */
     suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize)
 
-    /** [group] 以前量到的响度（LUFS），没量过为 null。 */
-    suspend fun loudness(session: Session, group: String): Float?
+    /** [group] 以前量到的响度，没量过为 null。 */
+    suspend fun loudness(session: Session, group: String): Loudness?
 
     /** 记下量到的响度，下次一开始就按它调音量。 */
-    suspend fun rememberLoudness(session: Session, group: String, lufs: Float)
+    suspend fun rememberLoudness(session: Session, group: String, loudness: Loudness)
+
+    /** 删掉账号 [accountKey]（会话的 key）的全部响度。 */
+    suspend fun clearLoudness(accountKey: String)
 
     /** [group] 上调过的音量增强（分贝，见 [VolumeBoost]），没调过是 0。 */
     suspend fun volumeBoostDb(session: Session, group: String): Int
@@ -113,7 +118,7 @@ internal data class RememberedPictureSize(
 internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
 
 @Serializable
-internal data class RememberedLoudness(val lufs: Float, val updatedAt: Long)
+internal data class RememberedLoudness(val lufs: Float, val seconds: Float, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedStereoSide(val side: StereoSide = StereoSide.BOTH, val updatedAt: Long)
@@ -179,12 +184,16 @@ internal class DataStorePlaybackMemoryRepository(
         }
     }
 
-    override suspend fun loudness(session: Session, group: String): Float? =
-        dataStore.data.first().loudness[trackKey(session, group)]?.lufs
+    override suspend fun loudness(session: Session, group: String): Loudness? =
+        dataStore.data.first().loudness[trackKey(session, group)]?.let { Loudness(it.lufs, it.seconds) }
 
-    override suspend fun rememberLoudness(session: Session, group: String, lufs: Float) {
-        val entry = trackKey(session, group) to RememberedLoudness(lufs, now())
+    override suspend fun rememberLoudness(session: Session, group: String, loudness: Loudness) {
+        val entry = trackKey(session, group) to RememberedLoudness(loudness.lufs, loudness.seconds, now())
         dataStore.updateData { memory -> memory.copy(loudness = (memory.loudness + entry).newest(maxEntries) { it.updatedAt }) }
+    }
+
+    override suspend fun clearLoudness(accountKey: String) {
+        dataStore.updateData { memory -> memory.copy(loudness = memory.loudness.filterKeys { !it.startsWith("$accountKey/") }) }
     }
 
     override suspend fun stereoSide(session: Session, group: String): StereoSide =

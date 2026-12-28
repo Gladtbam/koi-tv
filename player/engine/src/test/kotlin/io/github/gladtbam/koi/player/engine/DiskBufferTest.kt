@@ -149,7 +149,8 @@ class DiskBufferTest {
     fun `退回播过的地方不用重新下载`() {
         val buffer = buffer(slots = 40)
         buffer.check(0, 50_000)
-        waitUntil("没有存满") { buffer.bytesAhead() >= 29_000 }
+        // 存满断开以后，空出 8 格才接着下载：停在这里时往后的可能还差几格才满
+        waitUntil("后面没有存多少") { buffer.bytesAhead() >= 20_000 }
         breaksAt = 0
         buffer.check(42_000, 20_000)
     }
