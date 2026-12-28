@@ -33,7 +33,6 @@ import io.github.gladtbam.koi.core.ui.EnterPinDialog
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.joinWithDot
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.AccountItem
@@ -58,6 +57,7 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun AccountSettingsPage(
     viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     quickConnect: QuickConnectApprovalViewModel = hiltViewModel(),
@@ -78,7 +78,6 @@ internal fun AccountSettingsPage(
     var localNetworkShown by rememberSaveable { mutableStateOf(false) }
     if (localNetworkBlocked) localNetworkShown = true
     val quickConnectAvailable by quickConnect.available.collectAsStateWithLifecycle()
-    val focusMemory = rememberFocusMemory()
     var unlocking by remember { mutableStateOf<AccountItem?>(null) }
     // 第一次进来焦点在当前账号上；从添加账号返回时回到原来的按钮
     SettingsPage(

@@ -16,9 +16,9 @@ import io.github.gladtbam.koi.core.model.PassthroughFormat
 import io.github.gladtbam.koi.core.model.PassthroughMode
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.languageDisplayName
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -28,6 +28,7 @@ import io.github.gladtbam.koi.player.engine.pcmChannelChoices
 @Composable
 internal fun AudioSettingsPage(
     viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     device: DeviceOptionsViewModel = hiltViewModel(),
@@ -35,7 +36,6 @@ internal fun AudioSettingsPage(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reportedChannels by device.maxPcmChannels.collectAsStateWithLifecycle()
     val passthrough = uiState.playback.audioPassthrough
-    val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_audio), focusMemory, modifier) {
         item {
             ChoiceSettingRow(

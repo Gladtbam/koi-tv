@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">设置</string>
+    <string name="settings_search">搜索设置</string>
+    <string name="settings_search_detail">输入几个字或拼音首字母，直接到那一项</string>
+    <string name="settings_search_placeholder">如 夜间模式、yjms</string>
+    <string name="settings_search_hint">输入设置的名称、说明里的几个字，或名称的拼音首字母，对得上的设置列在这里。</string>
+    <string name="settings_search_none">没有找到“%1$s”相关的设置</string>
+    <plurals name="settings_search_found">
+        <item quantity="other">找到 %1$d 项设置</item>
+    </plurals>
     <string name="settings_accounts">账号</string>
     <string name="settings_accounts_detail">切换账号、PIN 锁、服务器地址、同步设置</string>
     <string name="settings_interface">界面</string>

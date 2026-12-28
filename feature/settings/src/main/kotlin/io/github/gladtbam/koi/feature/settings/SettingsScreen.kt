@@ -33,9 +33,11 @@ import io.github.gladtbam.koi.feature.settings.category.AboutSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.AccountSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.AudioSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.InterfaceSettingsPage
+import io.github.gladtbam.koi.feature.settings.category.LinkSettingRow
 import io.github.gladtbam.koi.feature.settings.category.PlaybackSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.RemoteSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.SubtitleSettingsPage
+import io.github.gladtbam.koi.feature.settings.category.settingRow
 import kotlinx.coroutines.flow.first
 
 /** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
@@ -45,17 +47,23 @@ internal val ContentMaxWidth = 720.dp
 @Composable
 fun SettingsScreen(
     onOpenCategory: (SettingsCategory) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val update by viewModel.updateState.collectAsStateWithLifecycle()
     val newVersion = (update.status as? UpdateStatus.Available)?.update?.versionName
-    SettingsCategories(onOpenCategory, modifier, newVersion)
+    SettingsCategories(onOpenCategory, onSearch, modifier, newVersion)
 }
 
 /** [newVersion] 是找到的新版本，写在“关于”那一行。 */
 @Composable
-private fun SettingsCategories(onOpen: (SettingsCategory) -> Unit, modifier: Modifier = Modifier, newVersion: String? = null) {
+private fun SettingsCategories(
+    onOpen: (SettingsCategory) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    newVersion: String? = null,
+) {
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_title))) {
@@ -72,6 +80,14 @@ private fun SettingsCategories(onOpen: (SettingsCategory) -> Unit, modifier: Mod
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.padding(bottom = 16.dp),
+                )
+            }
+            item(key = "search") {
+                LinkSettingRow(
+                    title = stringResource(R.string.settings_search),
+                    detail = stringResource(R.string.settings_search_detail),
+                    onClick = onSearch,
+                    modifier = Modifier.settingRow(focusMemory, "search"),
                 )
             }
             items(SettingsCategory.entries, key = { it.name }) { category ->
@@ -97,6 +113,8 @@ private fun SettingsCategories(onOpen: (SettingsCategory) -> Unit, modifier: Mod
     }
 }
 
+internal val SettingsCategory.titleRes: Int get() = categoryText(this).first
+
 private fun categoryText(category: SettingsCategory): Pair<Int, Int> = when (category) {
     SettingsCategory.ACCOUNTS -> R.string.settings_accounts to R.string.settings_accounts_detail
     SettingsCategory.INTERFACE -> R.string.settings_interface to R.string.settings_interface_detail
@@ -113,15 +131,20 @@ fun SettingsCategoryScreen(
     category: SettingsCategory,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
+    /** 打开时焦点放在哪一行，从搜索设置打开时用；为 null 时放在第一行。 */
+    row: String? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
-) = when (category) {
-    SettingsCategory.ACCOUNTS -> AccountSettingsPage(viewModel, onOpen, modifier)
-    SettingsCategory.INTERFACE -> InterfaceSettingsPage(viewModel, onOpen, modifier)
-    SettingsCategory.PLAYBACK -> PlaybackSettingsPage(viewModel, modifier)
-    SettingsCategory.AUDIO -> AudioSettingsPage(viewModel, onOpen, modifier)
-    SettingsCategory.SUBTITLES -> SubtitleSettingsPage(viewModel, onOpen, modifier)
-    SettingsCategory.REMOTE -> RemoteSettingsPage(viewModel, onOpen, modifier)
-    SettingsCategory.ABOUT -> AboutSettingsPage(viewModel, onOpen, modifier)
+) {
+    val focusMemory = rememberFocusMemory(row)
+    when (category) {
+        SettingsCategory.ACCOUNTS -> AccountSettingsPage(viewModel, focusMemory, onOpen, modifier)
+        SettingsCategory.INTERFACE -> InterfaceSettingsPage(viewModel, focusMemory, onOpen, modifier)
+        SettingsCategory.PLAYBACK -> PlaybackSettingsPage(viewModel, focusMemory, modifier)
+        SettingsCategory.AUDIO -> AudioSettingsPage(viewModel, focusMemory, onOpen, modifier)
+        SettingsCategory.SUBTITLES -> SubtitleSettingsPage(viewModel, focusMemory, onOpen, modifier)
+        SettingsCategory.REMOTE -> RemoteSettingsPage(viewModel, focusMemory, onOpen, modifier)
+        SettingsCategory.ABOUT -> AboutSettingsPage(viewModel, focusMemory, onOpen, modifier)
+    }
 }
 
 /** 一节的标题，下面是一组设置。 */
@@ -138,5 +161,5 @@ internal fun SectionTitle(text: String) {
 @Preview(device = "id:tv_1080p")
 @Composable
 private fun SettingsPreview() {
-    KoiTheme { SettingsCategories(onOpen = {}, newVersion = "0.18.0") }
+    KoiTheme { SettingsCategories(onOpen = {}, onSearch = {}, newVersion = "0.18.0") }
 }

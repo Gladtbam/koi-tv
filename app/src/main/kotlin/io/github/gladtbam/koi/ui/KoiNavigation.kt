@@ -71,6 +71,7 @@ import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocumentScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicenseTextScreen
 import io.github.gladtbam.koi.feature.settings.licenses.LicensesScreen
+import io.github.gladtbam.koi.feature.settings.search.SettingsSearchScreen
 import io.github.gladtbam.koi.feature.settings.server.CertificatePrompt
 import io.github.gladtbam.koi.feature.settings.server.CustomHeadersScreen
 import io.github.gladtbam.koi.feature.settings.server.ServerAddressesScreen
@@ -109,6 +110,7 @@ import io.github.gladtbam.koi.navigation.ServerSelectKey
 import io.github.gladtbam.koi.navigation.ServerWakeKey
 import io.github.gladtbam.koi.navigation.SettingsCategoryKey
 import io.github.gladtbam.koi.navigation.SettingsKey
+import io.github.gladtbam.koi.navigation.SettingsSearchKey
 import io.github.gladtbam.koi.navigation.SettingsTransferKey
 import io.github.gladtbam.koi.navigation.SoundTestKey
 import io.github.gladtbam.koi.navigation.StorageKey
@@ -319,7 +321,10 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             }
             entry<SettingsKey> {
                 WithDrawer(TopLevel.Settings) {
-                    SettingsScreen(onOpenCategory = { backStack.openOnce(SettingsCategoryKey(it)) })
+                    SettingsScreen(
+                        onOpenCategory = { backStack.openOnce(SettingsCategoryKey(it)) },
+                        onSearch = { backStack.openOnce(SettingsSearchKey) },
+                    )
                 }
             }
             entry<ItemDetailKey> { key ->
@@ -407,11 +412,15 @@ private fun EntryProviderScope<NavKey>.settingsEntries(backStack: MutableList<Na
     entry<SettingsCategoryKey> { key ->
         SettingsCategoryScreen(
             category = key.category,
+            row = key.row,
             onOpen = { destination ->
                 val key = destination.navKey()
                 if (key != null) backStack.openOnce(key) else context.startActivity(ScreensaverPreviewActivity.intent(context))
             },
         )
+    }
+    entry<SettingsSearchKey> {
+        SettingsSearchScreen(onOpen = { category, row -> backStack.openOnce(SettingsCategoryKey(category, row)) })
     }
     entry<TextSubtitleStyleKey> { TextSubtitleStyleScreen() }
     entry<FontsKey> { FontsScreen() }

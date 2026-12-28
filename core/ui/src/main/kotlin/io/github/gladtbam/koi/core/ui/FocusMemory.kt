@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -40,6 +41,9 @@ class FocusMemory internal constructor(
     val restoreKey: String? = saved.value
     internal val restoreRequester = FocusRequester()
     internal val defaultRequester = FocusRequester()
+
+    /** [restoreKey] 的控件现在排出来了，能拿到焦点。 */
+    internal var restoreAttached = false
 
     /** 这次进入页面后已经恢复过一次焦点。 */
     internal var restored = false
@@ -84,10 +88,10 @@ class FocusMemory internal constructor(
     }
 }
 
-/** 页面级的焦点记忆，跟着页面的状态保存，返回这个页面时还在。 */
+/** 页面级的焦点记忆，跟着页面的状态保存，返回这个页面时还在。第一次进入时焦点放到 [startKey] 上，为 null 时放到默认控件上。 */
 @Composable
-fun rememberFocusMemory(): FocusMemory {
-    val saved = rememberSaveable { mutableStateOf<String?>(null) }
+fun rememberFocusMemory(startKey: String? = null): FocusMemory {
+    val saved = rememberSaveable { mutableStateOf(startKey) }
     val windowInfo = LocalWindowInfo.current
     return remember { FocusMemory(saved) { windowInfo.isWindowFocused } }
 }
@@ -102,6 +106,24 @@ fun Modifier.restorableFocus(memory: FocusMemory, key: String, isDefault: Boolea
         .then(if (key == memory.restoreKey) Modifier.focusRequester(memory.restoreRequester) else Modifier)
         .then(if (isDefault) Modifier.focusRequester(memory.defaultRequester) else Modifier)
         .then(RowFocusItemElement(key, memory))
+
+/**
+ * 要恢复焦点的控件在列表里、但不知道是第几项时，一屏一屏往下滚到它排出来为止；已经排出来了就不滚。
+ * 找不到时回到顶上，返回 false。
+ */
+suspend fun LazyListState.scrollToRestored(memory: FocusMemory): Boolean {
+    var last = -1
+    while (true) {
+        withFrameNanos { }
+        if (memory.restoreAttached) return true
+        val next = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false
+        if (next <= last) break
+        last = next
+        scrollToItem(next)
+    }
+    scrollToItem(0)
+    return false
+}
 
 /** 标出页面的外层容器，让 [RestoreFocusEffect] 知道焦点是否还在页面上。 */
 fun Modifier.focusMemoryContainer(memory: FocusMemory): Modifier = onFocusChanged(memory.onContainerFocusChanged)

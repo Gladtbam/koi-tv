@@ -13,8 +13,8 @@ import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.MultiChoicePanel
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -24,13 +24,13 @@ import io.github.gladtbam.koi.feature.settings.subtitles.textSubtitleStyleSummar
 @Composable
 internal fun SubtitleSettingsPage(
     viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     device: DeviceOptionsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val languages = uiState.playback.languages
-    val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_subtitles), focusMemory, modifier) {
         item {
             ChoiceSettingRow(

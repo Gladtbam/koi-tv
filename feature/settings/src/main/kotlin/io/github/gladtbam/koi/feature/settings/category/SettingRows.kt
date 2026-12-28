@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.scrollToRestored
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
@@ -54,7 +55,11 @@ internal fun SettingsPage(
 ) {
     val listState = rememberLazyListState()
     RestoreFocusEffect(focusMemory, focusKey) {
-        if (focusMemory.restoreKey != null) return@RestoreFocusEffect
+        // 从下一页返回时列表还在原来的位置，那一行已经排出来了；从搜索设置打开时要找一找
+        if (focusMemory.restoreKey != null) {
+            listState.scrollToRestored(focusMemory)
+            return@RestoreFocusEffect
+        }
         withFrameNanos { }
         // 第 0 项是标题
         if (listState.layoutInfo.visibleItemsInfo.none { it.index == defaultRow + 1 }) listState.scrollToItem(defaultRow + 1)

@@ -223,4 +223,7 @@
     <string name="ui_person_producer">Producer</string>
     <string name="ui_person_composer">Composer</string>
     <string name="ui_person_creator">Creator</string>
+    <string name="ui_key_space">Space</string>
+    <string name="ui_key_delete">Delete</string>
+    <string name="ui_key_clear">Clear</string>
 </resources>

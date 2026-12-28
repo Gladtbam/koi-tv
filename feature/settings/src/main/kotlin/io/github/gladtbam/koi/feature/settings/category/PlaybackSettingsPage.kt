@@ -16,7 +16,7 @@ import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.streamQualityText
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -25,11 +25,11 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 @Composable
 internal fun PlaybackSettingsPage(
     viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
     modifier: Modifier = Modifier,
     device: DeviceOptionsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_playback), focusMemory, modifier) {
         item {
             SwitchSettingRow(

@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -69,6 +71,24 @@ class FocusTest {
         screen.compose.runOnUiThread { next = false }
         screen.compose.waitForIdle()
         screen.assertFocused("首页2")
+    }
+
+    @Test
+    fun 指定焦点从哪一项开始时_不知道它在第几行也滚过去() {
+        var start by mutableStateOf("第45项")
+        screen.show {
+            key(start) {
+                val memory = rememberFocusMemory(start)
+                val listState = rememberLazyListState()
+                RestoreFocusEffect(memory, Unit) { listState.scrollToRestored(memory) }
+                LazyColumn(state = listState) { repeat(60) { item { Card(memory, "第${it}项", isDefault = it == 0) } } }
+            }
+        }
+        screen.assertFocused("第45项")
+        // 没有这一项时回到顶上，焦点在默认的那一项
+        screen.compose.runOnUiThread { start = "没有这一项" }
+        screen.compose.waitForIdle()
+        screen.assertFocused("第0项")
     }
 
     @Test

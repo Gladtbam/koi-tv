@@ -21,7 +21,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSetting
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -29,7 +29,12 @@ import kotlinx.coroutines.flow.first
 
 /** “界面”：语言、主题、大小、动画和背景图、首页和侧栏、开机自动打开、打开时接着播放、屏保。 */
 @Composable
-internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+internal fun InterfaceSettingsPage(
+    viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
+    onOpen: (SettingsDestination) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val titleDisplay by viewModel.titleDisplay.collectAsStateWithLifecycle()
@@ -40,7 +45,6 @@ internal fun InterfaceSettingsPage(viewModel: SettingsViewModel, onOpen: (Settin
     var appLanguage by remember { mutableStateOf(AppLanguageSetting.get(context)) }
     var recreatePending by remember { mutableStateOf(false) }
     if (recreatePending) RecreateWhenFocused()
-    val focusMemory = rememberFocusMemory()
     SettingsPage(stringResource(R.string.settings_interface), focusMemory, modifier) {
         item {
             OptionSettingRow(

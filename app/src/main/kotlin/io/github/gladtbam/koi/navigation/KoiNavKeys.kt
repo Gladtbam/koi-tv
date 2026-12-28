@@ -48,7 +48,11 @@ data object SettingsKey : NavKey
 
 /** 设置里的一个分类。 */
 @Serializable
-data class SettingsCategoryKey(val category: SettingsCategory) : NavKey
+data class SettingsCategoryKey(val category: SettingsCategory, val row: String? = null) : NavKey
+
+/** 搜索设置。 */
+@Serializable
+data object SettingsSearchKey : NavKey
 
 /** 文字字幕样式：SRT 等字幕的字号、位置、描边和颜色，从设置页打开。 */
 @Serializable

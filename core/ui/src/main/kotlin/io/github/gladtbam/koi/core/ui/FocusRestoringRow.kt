@@ -128,6 +128,14 @@ internal class RowFocusItemNode(var key: String, var memory: FocusMemory) :
     private var settleJob: Job? = null
     private var lastState: FocusState? = null
 
+    override fun onAttach() {
+        if (key == memory.restoreKey) memory.restoreAttached = true
+    }
+
+    override fun onDetach() {
+        if (key == memory.restoreKey) memory.restoreAttached = false
+    }
+
     override fun onFocusEvent(focusState: FocusState) {
         // 焦点没变时也会收到事件（比如滚动时重新挂上），整页的记忆只在变了时记
         val changed = focusState != lastState

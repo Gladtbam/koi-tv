@@ -219,4 +219,7 @@
     <string name="ui_person_producer">制片人</string>
     <string name="ui_person_composer">作曲</string>
     <string name="ui_person_creator">主创</string>
+    <string name="ui_key_space">空格</string>
+    <string name="ui_key_delete">删除</string>
+    <string name="ui_key_clear">清空</string>
 </resources>

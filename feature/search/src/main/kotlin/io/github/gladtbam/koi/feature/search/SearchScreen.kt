@@ -69,6 +69,7 @@ import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.LanUrls
+import io.github.gladtbam.koi.core.ui.LetterKeyboard
 import io.github.gladtbam.koi.core.ui.OtherServerTitles
 import io.github.gladtbam.koi.core.ui.PersonCard
 import io.github.gladtbam.koi.core.ui.PosterCard
@@ -77,7 +78,10 @@ import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.joinWithDot
+import io.github.gladtbam.koi.core.ui.letterKeyOf
+import io.github.gladtbam.koi.core.ui.letterKeyboardWidth
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.press
 import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -91,7 +95,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /**
- * 搜索页：左边是输入框和 Koi 自己的键盘（[SearchKeyboard]），右边每一类结果一行，边输入边出。
+ * 搜索页：左边是输入框和 Koi 自己的键盘（[LetterKeyboard]），右边每一类结果一行，边输入边出。
  *
  * 进入页面时焦点在键盘的第一个键上。要输入汉字时移到输入框上按确认键，打开系统的输入法。
  * 从详情页返回时焦点回到原来那张卡片，输入的文字和结果都还在。
@@ -238,7 +242,7 @@ internal fun SearchContent(
             .returnFocusOnEnter(focusMemory)
             .focusGroup()
             .onKeyEvent { event ->
-                val key = searchKeyOf(event) ?: return@onKeyEvent false
+                val key = letterKeyOf(event) ?: return@onKeyEvent false
                 // 焦点在结果上时，文字一变结果就换掉了
                 if (inResults) fromInputArea { textState.press(key) } else textState.press(key)
                 true
@@ -247,7 +251,7 @@ internal fun SearchContent(
         Column(
             modifier = Modifier
                 .padding(start = KoiDimens.SafeAreaHorizontal, top = KoiDimens.SafeAreaVertical)
-                .width(searchKeyboardWidth())
+                .width(letterKeyboardWidth())
                 .focusRequester(inputArea)
                 // 从结果回来时焦点在上次按的键上
                 .returnFocusToLast(),
@@ -272,7 +276,7 @@ internal fun SearchContent(
                     VoiceButton(onClick = onVoiceSearch, modifier = Modifier.restorableFocus(focusMemory, key = VOICE_KEY))
                 }
             }
-            SearchKeyboard(onKey = textState::press, focusMemory = focusMemory)
+            LetterKeyboard(onKey = textState::press, focusMemory = focusMemory)
             SpokenQuery(textState)
         }
         LazyColumn(

@@ -14,8 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -29,6 +29,7 @@ import io.github.gladtbam.koi.feature.settings.update.updateItems
 @Composable
 internal fun AboutSettingsPage(
     viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
     onOpen: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     mirrorViewModel: MirrorViewModel = hiltViewModel(),
@@ -49,7 +50,6 @@ internal fun AboutSettingsPage(
     }
     var updateDialog by remember { mutableStateOf<AvailableUpdate?>(null) }
     var updateCheck by remember { mutableStateOf(UpdateCheckRequest.NONE) }
-    val focusMemory = rememberFocusMemory()
     val version = stringResource(R.string.settings_app_version) to rememberAppVersionText()
     val server = uiState.activeAccount?.let {
         stringResource(R.string.settings_server) to
@@ -117,9 +117,9 @@ internal fun AboutSettingsPage(
     )
 }
 
-private class AboutLink(val destination: SettingsDestination, val title: Int, val detail: Int)
+internal class AboutLink(val destination: SettingsDestination, val title: Int, val detail: Int)
 
-private val ABOUT_LINKS = listOf(
+internal val ABOUT_LINKS = listOf(
     AboutLink(SettingsDestination.DEVICE, R.string.settings_device, R.string.settings_device_detail),
     AboutLink(SettingsDestination.STORAGE, R.string.settings_storage, R.string.settings_storage_detail),
     AboutLink(SettingsDestination.TRANSFER, R.string.settings_transfer, R.string.settings_transfer_detail),

@@ -22,9 +22,9 @@ import io.github.gladtbam.koi.core.designsystem.KoiDialog
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
+import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
 import io.github.gladtbam.koi.core.ui.announced
-import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.remoteKeyHelpSpeech
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
@@ -33,10 +33,14 @@ import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 
 /** “遥控器”：按键对应的操作，快进快退一次走几秒。 */
 @Composable
-internal fun RemoteSettingsPage(viewModel: SettingsViewModel, onOpen: (SettingsDestination) -> Unit, modifier: Modifier = Modifier) {
+internal fun RemoteSettingsPage(
+    viewModel: SettingsViewModel,
+    focusMemory: FocusMemory,
+    onOpen: (SettingsDestination) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val seekSeconds = uiState.playback.seekSeconds
-    val focusMemory = rememberFocusMemory()
     var helpOpen by remember { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_remote), focusMemory, modifier) {
         item {

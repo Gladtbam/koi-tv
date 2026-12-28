@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">設定</string>
+    <string name="settings_search">搜尋設定</string>
+    <string name="settings_search_detail">輸入幾個字或拼音首字母，直接到那一項</string>
+    <string name="settings_search_placeholder">如 夜間模式、yjms</string>
+    <string name="settings_search_hint">輸入設定的名稱、說明裡的幾個字，或名稱的拼音首字母，對得上的設定列在這裡。</string>
+    <string name="settings_search_none">找不到「%1$s」相關的設定</string>
+    <plurals name="settings_search_found">
+        <item quantity="other">找到 %1$d 項設定</item>
+    </plurals>
     <string name="settings_accounts">帳號</string>
     <string name="settings_accounts_detail">切換帳號、PIN 鎖、伺服器位址、同步設定</string>
     <string name="settings_interface">介面</string>
