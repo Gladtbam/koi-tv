@@ -105,6 +105,23 @@ internal class SourceChooser(
         }
     }
 
+    /**
+     * 刚开始播放 [playing]、音轨用 [audioIndex] 时怎么播。服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；
+     * 真解不了时出错再提示。登录失效时返回 null。
+     */
+    suspend fun start(playing: PlayingItem, audioIndex: Int?, plans: PlayPlans): SourceChoice.Ready? {
+        val plan = plans.of(playing, audioIndex)
+        val failed = when (val result = choose(playing.session, playing.id, plan)) {
+            is SourceChoice.Ready -> return result
+            is SourceChoice.Failed -> result
+        }
+        if (failed.error == ServerError.SESSION_EXPIRED) return null
+        if (failed.error == ServerError.TRANSCODE_NOT_ALLOWED && failed.fromServer) plans.transcodeDenied(playing.session)
+        playing.transcodeFailed(failed)
+        playing.autoQuality = null
+        return directAnyway(playing.session, playing.id, plan)
+    }
+
     /** 按 [plan] 会不会直接播放原文件，和 [choose] 是同一套规则，不请求服务器。 */
     suspend fun playsDirectly(plan: PlayPlan): Boolean = withContext(background) { check(plan).reason == null }
 

@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,9 +38,7 @@ import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleUploadServer
-import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
 import io.github.gladtbam.koi.core.data.syncplay.SyncPlay
-import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.Bandwidth
 import io.github.gladtbam.koi.core.model.FilmParts
@@ -50,7 +47,6 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
-import io.github.gladtbam.koi.core.model.PlaybackIssue
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.PlaybackService
@@ -62,7 +58,6 @@ import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.Telemetry
-import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.qualityOptions
 import io.github.gladtbam.koi.player.engine.DecodeFailure
@@ -70,10 +65,8 @@ import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.KoiPlayerFactory
 import io.github.gladtbam.koi.player.engine.LoadedFont
+import io.github.gladtbam.koi.player.engine.PlayerTrack
 import io.github.gladtbam.koi.player.engine.PreloadedVideo
-import io.github.gladtbam.koi.player.engine.TrackLayout
-import io.github.gladtbam.koi.player.engine.TrackMatch
-import io.github.gladtbam.koi.player.engine.TrackMatcher
 import io.github.gladtbam.koi.player.engine.decodeFailure
 import io.github.gladtbam.koi.player.engine.selectAudioTrack
 import io.github.gladtbam.koi.player.engine.selectSubtitleTrack
@@ -106,7 +99,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel(assistedFactory = PlayerViewModel.Factory::class)
 class PlayerViewModel @AssistedInject constructor(
     @Assisted private val request: PlaybackRequest,
-    @param:ApplicationContext private val context: Context,
+    @ApplicationContext context: Context,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     private val playbackService: PlaybackService,
@@ -118,8 +111,9 @@ class PlayerViewModel @AssistedInject constructor(
     private val fontRules: FontRulesRepository,
     private val localSubtitles: LocalSubtitles,
     private val subtitleUploads: SubtitleUploadServer,
-    private val telemetry: Telemetry,
+    telemetry: Telemetry,
     private val versionChooser: VersionChooser,
+    private val itemPreparer: ItemPreparer,
     private val collectionIndex: CollectionIndex,
     private val keyHelp: PlayerKeyHelp,
     private val parallelLoading: ParallelLoadingSetting,
@@ -274,22 +268,11 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val reporting: PlaybackReporting = playbackReporting.create(stage, viewModelScope, switcher, ::playbackPosition)
 
-    private var trackMatch = TrackMatch(emptyMap(), emptyMap())
-    private var initialTracksApplied = false
-    private var wantedAudio: Int? = null
-    private var wantedSubtitle: Int? = null
-
-    /** 想要的第二条字幕，和 [wantedSubtitle] 一样等文件头读出来后再设上。 */
-    private var wantedSecondary: Int? = null
-
     /** 第二条字幕放在哪，开始播放时从设置里读。 */
     private var secondaryPosition = PlaybackSettings().secondarySubtitlePosition
 
     /** 缺字体时的替代规则，每一集开始播放前读一次，创建播放器时交给 libass。 */
     private var substituteRules = SubstituteRules()
-
-    /** 上一次播放出错的错误代码，重试时又没换成转码就还是显示它。 */
-    private var lastErrorCode = PlaybackException.ERROR_CODE_UNSPECIFIED
 
     /**
      * 正在读条目、选播放方式。新的加载开始时取消旧的：两次加载都走到建播放器那一步时，
@@ -302,6 +285,39 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val choices = TrackChoices(playbackMemory, localSubtitles, applicationScope)
     private val records = PlaybackRecords(fontRules, playbackMemory, applicationScope)
+
+    private val tracks: SelectedTracks = SelectedTracks(
+        stage,
+        choices,
+        object : SelectedTracks.Engine {
+            override fun selectAudio(track: PlayerTrack?) {
+                exoPlayer?.selectAudioTrack(track)
+            }
+
+            override fun selectSubtitle(track: PlayerTrack?) {
+                exoPlayer?.selectSubtitleTrack(track)
+            }
+
+            override fun selectSecondary(track: PlayerTrack?): Boolean {
+                stage.playback.value?.selectSecondarySubtitle(track) ?: return false
+                return true
+            }
+        },
+        canSwitchViaServer = plans::canSwitchViaServer,
+        onChanged = { subtitleChanged ->
+            if (subtitleChanged) live.subtitles.onSubtitleChanged()
+            reporting.progress()
+        },
+    )
+
+    private val problems = PlaybackProblems(
+        stage,
+        viewModelScope,
+        playbackService,
+        telemetry,
+        stopPlayer = { exoPlayer?.takeIf { it.playbackState != Player.STATE_IDLE }?.stop() },
+        expireSession = ::expireSession,
+    )
 
     private val remoteSubtitles = RemoteSubtitleFetcher(
         viewModelScope,
@@ -321,21 +337,15 @@ class PlayerViewModel @AssistedInject constructor(
         choices,
         notices,
         object : SubtitleFiles.Host {
-            override fun currentAudio() = this@PlayerViewModel.currentAudio()
+            override fun currentAudio() = tracks.audio
 
-            override fun currentSubtitle() = this@PlayerViewModel.currentSubtitle()
+            override fun currentSubtitle() = tracks.subtitle
 
-            override fun currentSecondary() = this@PlayerViewModel.currentSecondary()
+            override fun currentSecondary() = tracks.secondary
 
-            override fun selectNow(subtitle: Int?) {
-                wantedSubtitle = subtitle
-                applySubtitle(subtitle)
-            }
+            override fun selectNow(subtitle: Int?) = tracks.showSubtitle(subtitle)
 
-            override fun closeSecondary() {
-                wantedSecondary = null
-                applySecondary(null)
-            }
+            override fun closeSecondary() = tracks.closeSecondary()
 
             override fun rematchTracks() {
                 exoPlayer?.let { onTracks(it.currentTracks) }
@@ -357,17 +367,17 @@ class PlayerViewModel @AssistedInject constructor(
         choices,
         notices,
         object : SourceSwitcher.Host {
-            override val trackMatch get() = this@PlayerViewModel.trackMatch
+            override val trackMatch get() = tracks.match
 
-            override fun currentAudio() = this@PlayerViewModel.currentAudio()
+            override fun currentAudio() = tracks.audio
 
-            override fun chosenAudio() = this@PlayerViewModel.chosenAudio()
+            override fun chosenAudio() = tracks.chosenAudio
 
-            override fun currentSubtitle() = this@PlayerViewModel.currentSubtitle()
+            override fun currentSubtitle() = tracks.subtitle
 
-            override fun currentSecondary() = this@PlayerViewModel.currentSecondary()
+            override fun currentSecondary() = tracks.secondary
 
-            override fun applyAudio(index: Int?) = this@PlayerViewModel.applyAudio(index)
+            override fun applyAudio(index: Int?) = tracks.applyAudio(index)
 
             override suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) =
                 this@PlayerViewModel.replacePlayer(choice, audioIndex, subtitle, secondary)
@@ -423,17 +433,18 @@ class PlayerViewModel @AssistedInject constructor(
             override val switching get() = sourceSwitcher.isSwitching
             override val canTranscodeVideo get() = plans.canTranscodeVideo
 
-            override fun currentAudio() = this@PlayerViewModel.currentAudio()
+            override fun currentAudio() = tracks.audio
 
-            override fun chosenAudio() = this@PlayerViewModel.chosenAudio()
+            override fun chosenAudio() = tracks.chosenAudio
 
             override suspend fun softwareDecoding(version: MediaVersion) = sources.softwareDecoding(version)
 
             override fun switchSource(audioIndex: Int?, onFailure: () -> Unit) = sourceSwitcher.switch(audioIndex) { onFailure() }
 
-            override fun showError(errorCode: Int) = showPlaybackError(errorCode)
+            override fun showError(errorCode: Int) = problems.show(errorCode)
 
-            override fun report(kind: PlaybackIssueKind, errorCode: Int?, extra: Map<String, String>) = reportIssue(kind, errorCode, extra)
+            override fun report(kind: PlaybackIssueKind, errorCode: Int?, extra: Map<String, String>) =
+                problems.report(kind, errorCode, extra)
         },
     )
 
@@ -472,7 +483,7 @@ class PlayerViewModel @AssistedInject constructor(
                 Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
             }
-            showPlayPause()
+            playPause.show()
         }
 
         // 音轨只能直通时播放器会把速度改回 1，界面按实际的速度显示
@@ -480,10 +491,7 @@ class PlayerViewModel @AssistedInject constructor(
             stage.update { it.copy(playbackSpeed = playbackParameters.speed) }
         }
 
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            pausedAtMillis = if (playWhenReady) null else SystemClock.elapsedRealtime()
-            showPlayPause()
-        }
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = playPause.onPlayWhenReadyChanged(playWhenReady)
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             stage.update { it.copy(isPlaying = isPlaying) }
@@ -497,57 +505,23 @@ class PlayerViewModel @AssistedInject constructor(
             reason: Int,
         ) {
             if (reason == Player.DISCONTINUITY_REASON_SEEK && !frameSteps.active) reporting.progress()
-            // 暂停时自己挑了位置，继续时就从那里开始
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-                pausedAtMillis = null
+                playPause.onSeek()
                 reporting.onMoved()
             }
         }
 
-        override fun onPlayerError(error: PlaybackException) = onPlaybackError(error)
-    }
-
-    /** 什么时候暂停的（开机后的毫秒数）；没暂停，或者暂停后自己跳转过时为 null。 */
-    private var pausedAtMillis: Long? = null
-
-    /** 换播放方式之前是暂停的，换好以后也停着，不自己播起来。 */
-    private var startPaused = false
-
-    /** 续播时往回退几秒，每次开始播放时从设置里读。 */
-    private var resumeRewindSeconds = 0
-
-    /** 告诉系统正在播什么，第一次开始播放时才登记；系统发来的操作和播放页上的走同样的路。 */
-    private var mediaSession: SystemMediaSession? = null
-
-    private fun newMediaSession() = SystemMediaSession(
-        context,
-        object : SystemMediaCommands {
-            override fun play() = attended { this@PlayerViewModel.play() }
-
-            override fun pause() = attended { this@PlayerViewModel.pause() }
-
-            override fun seekTo(positionMillis: Long) = attended { this@PlayerViewModel.seekTo(positionMillis) }
-
-            override fun nextEpisode() = attended { playNextEpisode() }
-
-            override fun previousEpisode() = attended { playPreviousEpisode() }
-
-            override fun stop() = attended { finishPlayback() }
-        },
-    )
-
-    /**
-     * 耳机上的键、语音也说明还有人在看：睡眠定时正在提示的话取消掉，再照常执行。童锁开着时不执行：
-     * 遥控器上的媒体键、语音键也可能从这里来。手机遥控走 [remoteCommands]，拿着手机的是大人，照常能用。
-     */
-    private inline fun attended(action: () -> Unit) {
-        if (childLock.active.value) {
-            childLock.hint()
-            return
+        override fun onPlayerError(error: PlaybackException) {
+            val failure = error.decodeFailure()
+            when {
+                error.isUnauthorized() -> problems.onUnauthorized(error.errorCode)
+                failure != null -> rescue.onFailure(failure, error.errorCode)
+                else -> problems.show(error.errorCode)
+            }
         }
-        dismissSleepPrompt()
-        action()
     }
+
+    private val mediaSession = PlayerMediaSession(context, AttendedCommands(childLock, this, ::finishPlayback))
 
     /** 一起看：在组里、播的是组的那一项时跟着组播放。 */
     private val group = GroupFollower(
@@ -559,7 +533,9 @@ class PlayerViewModel @AssistedInject constructor(
         isScreenBlank = { display.holding },
     )
 
-    private val soundLossPause = SoundLossPause(viewModelScope, ::playingPhase, ::pause, { if (group.following) group.leave() }, notices)
+    private val playPause = PlayPause(stage, { exoPlayer }, group, display::holding)
+
+    private val soundLossPause = SoundLossPause(viewModelScope, playPause::phase, ::pause, { if (group.following) group.leave() }, notices)
 
     /** 跟着一起看的组、组在等有人缓冲好时为 true。 */
     val groupWaiting: StateFlow<Boolean> = group.waiting
@@ -621,32 +597,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     // ---- 播放、暂停、跳转：跟着一起看的组时交给组 ----
 
-    override fun play() {
-        if (group.play()) return
-        val player = exoPlayer ?: return
-        closeFrameStep()
-        if (display.holding) {
-            startPaused = false
-            showPlayPause()
-            return
-        }
-        pausedAtMillis?.takeIf { !player.playWhenReady }?.let { pausedAt ->
-            ResumeRewind.afterPause(player.currentPosition, SystemClock.elapsedRealtime() - pausedAt, resumeRewindSeconds)
-                ?.let(player::seekTo)
-        }
-        player.play()
-    }
+    override fun play() = playPause.play(beforeResuming = ::closeFrameStep)
 
-    override fun pause() {
-        if (group.pause()) return
-        if (display.holding) {
-            // 正在切换屏幕的显示模式，还没开始播放：记下来，换好以后也停着
-            startPaused = true
-            showPlayPause()
-            return
-        }
-        exoPlayer?.pause()
-    }
+    override fun pause() = playPause.pause()
 
     fun onSoundLost(loss: SoundLoss) = soundLossPause.onLost(loss)
 
@@ -679,28 +632,13 @@ class PlayerViewModel @AssistedInject constructor(
         if (stage.ready?.error != null) return
         childLock.lock()
         // 暂停着锁上的话，解锁之前谁也播不了。一起看时不带着整个组播放
-        if (!group.following && !wantsToPlay()) play()
+        if (!group.following && !playPause.wantsToPlay) play()
     }
 
     /** 缓冲、断网重连时画面虽然停着，按一下也是暂停：不然缓冲好了会自己播起来。 */
     override fun togglePlay() {
         if (exoPlayer == null) return
-        if (wantsToPlay()) pause() else play()
-    }
-
-    /** 现在是播放（包括正在缓冲，好了就会播）还是暂停。 */
-    private fun wantsToPlay(): Boolean {
-        val player = exoPlayer ?: return false
-        if (display.holding && !group.following) return !startPaused
-        return player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED
-    }
-
-    private fun playingPhase(): PlayingPhase =
-        playingPhase(exoPlayer, wantsToPlay() || group.waiting.value, failed = stage.ready?.error != null)
-
-    private fun showPlayPause() {
-        val wants = wantsToPlay()
-        stage.update { it.copy(wantsToPlay = wants) }
+        if (playPause.wantsToPlay) pause() else play()
     }
 
     override fun seekTo(positionMillis: Long) {
@@ -727,7 +665,7 @@ class PlayerViewModel @AssistedInject constructor(
         val ready = stage.ready ?: return
         val session = playing?.session ?: return
         stage.update { it.copy(queuedPrevious = queue.hasPrevious, queuedNext = queue.hasNext) }
-        mediaSession?.show(ready.item, seekSeconds.value, queue)
+        mediaSession.show(ready.item, seekSeconds.value, queue)
         nextItemPreparer.watch(session)
         reporting.progress()
     }
@@ -742,23 +680,16 @@ class PlayerViewModel @AssistedInject constructor(
         }
         // 设备解不了、服务器当时又请求不到的，重试时再请求一次，不然只会重复同样的错误。
         // 直接播放本来能放、只是断了网或读取出错的，照原样接着播
-        val interrupted = playbackErrorKind(lastErrorCode).let { it == PlaybackErrorKind.NETWORK || it == PlaybackErrorKind.READ }
-        if (!stage.isServerStream && !interrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
+        if (!stage.isServerStream && !problems.wasInterrupted && (playing.decodeFailure != null || playing.transcodeError != null)) {
             playing.forgetTranscodeError()
             stage.update { it.copy(error = null, isBuffering = true) }
-            sourceSwitcher.switch(currentAudio()) { showPlaybackError(lastErrorCode) }
+            sourceSwitcher.switch(tracks.audio) { problems.show(problems.lastErrorCode) }
             return
         }
         // 不在原来的播放器上重新准备：那样会把整个文件头重读一遍，libass 里的字幕轨道和片源字体
         // 会再加载一份，旧的不释放。换一个新的播放器，从出错的位置接着播
         val position = old.positionMillis
-        if (initialTracksApplied) {
-            stage.ready?.let {
-                wantedAudio = it.selectedAudio
-                wantedSubtitle = it.selectedSubtitle
-                wantedSecondary = it.selectedSecondarySubtitle
-            }
-        }
+        tracks.wantCurrent()
         // 已经下载好的片源字体交给新的播放器，不用再下载一遍
         val carriedFonts = old.loadedFonts()
         if (old.player.isPlaying) reporting.onMoved()
@@ -773,19 +704,9 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun selectVideoDecoding(decoding: VideoDecoding) = sourceSwitcher.selectDecoding(decoding)
 
-    /** [index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
-    override fun selectSubtitle(index: Int?) {
-        playing?.let { choices.subtitle(it, index) }
-        applySubtitle(index)
-        val secondary = stage.ready?.selectedSecondarySubtitle
-        if (secondary != null && (index == null || index == secondary)) selectSecondarySubtitle(null)
-    }
+    override fun selectSubtitle(index: Int?) = tracks.selectSubtitle(index)
 
-    /** 同时显示的第二条字幕，[index] 为 null 时只显示一条。按剧记下。 */
-    override fun selectSecondarySubtitle(index: Int?) {
-        playing?.let { choices.secondarySubtitle(it, index) }
-        applySecondary(index)
-    }
+    override fun selectSecondarySubtitle(index: Int?) = tracks.selectSecondary(index)
 
     /**
      * 设睡眠定时：几分钟后停止播放、退出播放页，或者这一集播完后停止。到时间前先提示，按任意键（[dismissSleepPrompt]）取消。
@@ -839,20 +760,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun deleteLocalSubtitle(subtitle: LocalSubtitle) = subtitleFiles.delete(subtitle)
 
-    /** 把诊断报告（纯文本）传到服务器的日志里。正在上传时再按不重复上传。 */
-    override fun uploadDiagnostics(report: String) {
-        val session = playing?.session ?: return
-        val ready = stage.ready ?: return
-        if (ready.diagnosticsUpload == DiagnosticsUpload.Uploading) return
-        stage.update { it.copy(diagnosticsUpload = DiagnosticsUpload.Uploading) }
-        viewModelScope.launch {
-            val upload = when (val result = playbackService.uploadDiagnostics(session, report)) {
-                is ServerResult.Success -> DiagnosticsUpload.Done(result.value)
-                is ServerResult.Failure -> DiagnosticsUpload.Failed(result.error)
-            }
-            stage.update { it.copy(diagnosticsUpload = upload) }
-        }
-    }
+    override fun uploadDiagnostics(report: String) = problems.uploadDiagnostics(report)
 
     /** 跟着一起看的组时让组换到下一项（没有时提示），返回 true；不跟着组时返回 false。 */
     private fun groupNext(): Boolean {
@@ -917,7 +825,7 @@ class PlayerViewModel @AssistedInject constructor(
                     } else {
                         target
                     }
-                    val resumed = findParts(session, result.value, request)
+                    val resumed = itemPreparer.findParts(stage, session, result.value, request, inGroup = group.following)
                     if (resumed != request) {
                         measuring.cancel()
                         // 这次的加载到此为止，换成加载那一段
@@ -949,25 +857,6 @@ class PlayerViewModel @AssistedInject constructor(
         stage.ui.value = PlayerUiState.Failed(error)
     }
 
-    /**
-     * 要播的 [detail] 是分段影片时读好它的每一段。返回实际该播的：接着上次看时，上次可能看到了后面的某一段。
-     * 读不到时只放第一段。一起看时照组的播放列表放，不管分段。
-     */
-    private suspend fun findParts(session: Session, detail: ItemDetail, target: PlaybackRequest): PlaybackRequest {
-        if (group.following) {
-            filmParts = null
-            return target
-        }
-        if (filmParts?.contains(detail.item.id) == true) return target
-        filmParts = null
-        if (detail.partCount <= 1) return target
-        val others = (libraryService.additionalParts(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
-        if (others.isEmpty()) return target
-        val parts = FilmParts(detail, others)
-        filmParts = parts
-        return parts.resume(target)
-    }
-
     /** 下一项 [detail] 能直接播放时，提前读它的视频开头。 */
     private suspend fun preloadVideo(session: Session, detail: ItemDetail): PreloadedVideo? {
         val version = versionChooser.choose(session, detail, plans.quality, plans.qualityPicked) ?: return null
@@ -982,126 +871,67 @@ class PlayerViewModel @AssistedInject constructor(
         target: PlaybackRequest,
         bandwidth: Bandwidth?,
     ) {
-        val fileVersion = (detail.versions.firstOrNull { it.id == target.mediaSourceId } ?: versionChooser.choose(session, detail, plans.quality, plans.qualityPicked))
-            // 详情页带过来的已经加上了传来的字幕，先去掉：下面按服务器的字幕选
-            ?.withLocalSubtitles(emptyList())
-        if (fileVersion == null) {
+        // 从这时起手机传来的字幕加给这一集
+        subtitleUploads.target = SubtitleUploadServer.Target(SubtitleItem(session.server.id, detail.item.id), uploadTitle(detail.item))
+        val prepared = itemPreparer.prepare(session, detail, target, plans, choices, previous = playing)
+        if (prepared == null) {
             onLoadFailed(PlayerError.NoMedia)
             return
         }
-        val subtitleItem = SubtitleItem(session.server.id, detail.item.id)
-        val uploaded = localSubtitles.load(subtitleItem)
-        subtitleUploads.target = SubtitleUploadServer.Target(subtitleItem, uploadTitle(detail.item))
-        val version = fileVersion.withLocalSubtitles(uploaded.files)
-        substituteRules = fontRules.rules.first()
-        // 刚选的轨道要等存好
-        choices.awaitSaved()
-        val group = detail.item.trackPreferenceGroup
-        val remembered = playbackMemory.trackPreference(session, group)
-        val settings = playbackSettings.settings.first()
-        val tracks = StartingTracks.choose(target, version, uploaded.selected?.trackIndex, remembered, settings.languages)
-        // 同一部剧里换集时，按剧记的这几项照上一集的，不用重新读：刚选的可能还没存完
-        val previous = playing?.takeIf { it.group == group }
-        val playing = PlayingItem(
-            session = session,
-            item = detail.item,
-            version = version,
-            localSubtitles = uploaded,
-            automaticSubtitle = tracks.fileSubtitle,
-            pictureSize = previous?.pictureSize ?: playbackMemory.pictureSize(session, group),
-            videoDecoding = previous?.videoDecoding ?: playbackMemory.videoDecoding(session, group),
-            stereoSide = previous?.stereoSide ?: playbackMemory.stereoSide(session, group),
-            volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
-            loudness = previous?.loudness ?: playbackMemory.loudness(session, group),
-            subtitleTimings = playbackMemory.subtitleTimings(session, detail.item, version, previous, tracks.subtitle),
-        )
+        val playing = prepared.playing
+        val picked = prepared.tracks
+        val version = playing.version
+        val settings = prepared.settings
         this.playing = playing
-        wantedAudio = tracks.audio
-        wantedSubtitle = tracks.subtitle
-        wantedSecondary = tracks.secondary
-        if (tracks.audioPicked) tracks.audio?.let { choices.audio(playing, it) }
-        if (tracks.subtitlePicked) choices.subtitle(playing, tracks.subtitle)
+        substituteRules = prepared.substituteRules
+        tracks.want(picked.audio, picked.subtitle, picked.secondary)
+        if (picked.audioPicked) picked.audio?.let { choices.audio(playing, it) }
+        if (picked.subtitlePicked) choices.subtitle(playing, picked.subtitle)
 
         if (plans.quality == null) plans.quality = settings.defaultQuality
         live.adjust(settings.toAdjustments())
         playing.autoQuality = AutoQuality.choose(version, bandwidth, plans.canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
         tuning = settings.toTuning()
-        val plan = plans.of(playing, wantedAudio)
-        val choice = when (val result = sources.choose(session, playing.id, plan)) {
-            is SourceChoice.Ready -> result
-            is SourceChoice.Failed -> when (result.error) {
-                ServerError.SESSION_EXPIRED -> {
-                    expireSession()
-                    return
-                }
-                // 服务器不肯转码时还是试试直接播放，设备的解码器可能比判断的强；真解不了时出错再提示
-                else -> {
-                    if (result.error == ServerError.TRANSCODE_NOT_ALLOWED && result.fromServer) plans.transcodeDenied(session)
-                    playing.transcodeFailed(result)
-                    playing.autoQuality = null
-                    sources.directAnyway(session, playing.id, plan)
-                }
-            }
+        val choice = sources.start(playing, picked.audio, plans)
+        if (choice == null) {
+            expireSession()
+            return
         }
         useSource(choice)
-        val chapters = detail.chapters
-        val runTime = detail.item.runTimeMillis
         extras.loadThumbnails(session, playing.id, version)
         val displayTarget = DisplaySwitching.targetFor(version, settings, plans.currentQuality)
         val switchDisplay = display.prepare(displayTarget)
-        (mediaSession ?: newMediaSession().also { mediaSession = it }).show(detail.item, settings.seekSeconds, queue)
+        mediaSession.show(detail.item, settings.seekSeconds, queue)
         val startPosition = if (target.exactPosition) {
             target.startPositionMillis
         } else {
             ResumeRewind.startPosition(target.startPositionMillis, settings.resumeRewindSeconds)
         }
-        resumeRewindSeconds = settings.resumeRewindSeconds
+        playPause.resumeRewindSeconds = settings.resumeRewindSeconds
         val softwareDecoding = sources.softwareDecoding(version)
         startPlayer(playing, choice.source, startPosition)
-        val ready = PlayerUiState.Ready(
-            item = detail.item,
-            recorded = target.recorded,
-            overview = detail.overview?.trim()?.ifEmpty { null },
-            wantsToPlay = wantsToPlay(),
-            audioOptions = audioOptions(version, trackMatch, stage.isServerStream, plans.canSwitchViaServer),
-            subtitleOptions = subtitleOptions(version, trackMatch),
+        val ready = prepared.startingState(detail, target).copy(
+            wantsToPlay = playPause.wantsToPlay,
+            audioOptions = tracks.audioOptions(version),
+            subtitleOptions = subtitleOptions(version, tracks.match),
             serverStream = choice.serverStream,
             contentFrameRate = displayTarget?.frameRate,
-            version = version,
-            chapters = chapters,
-            localSubtitles = uploaded.files,
-            // 先按章节名推断，服务器的片段到了再换
-            skipSegments = SkipSegments.resolve(emptyList(), chapters, runTime),
-            skipPreferences = settings.skipPreferences,
-            pauseInfo = settings.pauseInfo,
-            playingClock = settings.playingClock,
-            subtitlesInBlackBar = settings.subtitlesInBlackBar,
-            pictureBrightnessPercent = settings.pictureBrightnessPercent,
             trickplay = extras.trickplay,
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,
-            subtitleTiming = playing.subtitleTiming,
             playbackSpeed = live.playbackSpeed,
-            pictureSize = playing.pictureSize,
-            videoDecoding = playing.videoDecoding,
             softwareDecoding = softwareDecoding,
-            stereoSide = playing.stereoSide,
-            volumeBoostDb = playing.volumeBoostDb,
             soundOutput = playerFactory.soundOutput.value,
             sleepTimer = sleep.timer,
-            textSubtitleStyle = settings.textSubtitleStyle,
             quality = plans.currentQuality,
             qualityOptions = plans.qualityOptions(version),
-            transcodeAllowed = !playing.serverRefused,
             bandwidth = bandwidth?.total,
-            autoQuality = playing.autoQuality != null,
             frameRateSwitch = when {
                 displayTarget != null -> FrameRateSwitch.Pending
                 settings.autoFrameRate -> FrameRateSwitch.UnknownFrameRate
                 else -> FrameRateSwitch.Disabled
             },
-            remoteSubtitlesAllowed = session.permissions?.remoteSubtitles == true,
         )
         stage.show(ready.withAdjustments(live.adjustments))
         if (switchDisplay) display.begin(displayTarget)
@@ -1118,13 +948,11 @@ class PlayerViewModel @AssistedInject constructor(
         reporting.keepReporting()
     }
 
-    /** 屏幕换好了（或者不用换、换不了），可以开始播放。 */
     private fun onDisplaySettled(result: FrameRateSwitch?) {
-        showPlayPause()
+        playPause.show()
         if (exoPlayer?.playbackState == Player.STATE_READY) group.onReady()
         if (result != null) stage.update { it.copy(frameRateSwitch = result) }
-        // 跟着一起看的组时等组让大家一起开始
-        if (!group.following && !startPaused) exoPlayer?.playWhenReady = true
+        playPause.onDisplaySettled()
     }
 
     /** 换成 [choice]。旧的播放器要先放掉，这次播放的标识跟着换：转码时用服务器给的，服务器靠它找到转码任务。 */
@@ -1135,25 +963,12 @@ class PlayerViewModel @AssistedInject constructor(
         reporting.useSession(choice.source.playSessionId)
     }
 
-    /** 现在显示的字幕；播放器还没读出文件里的轨道时是想要的那条。 */
-    private fun currentSubtitle(): Int? =
-        if (initialTracksApplied) stage.ready?.selectedSubtitle else wantedSubtitle
-
-    /** 现在播的音轨，同上。 */
-    private fun currentAudio(): Int? =
-        if (initialTracksApplied) stage.ready?.selectedAudio else wantedAudio
-
-    private fun currentSecondary(): Int? =
-        if (initialTracksApplied) stage.ready?.selectedSecondarySubtitle else wantedSecondary
-
-    private fun chosenAudio(): Int? = stage.ready?.selectedAudio ?: wantedAudio
-
     /** 见 [SourceSwitcher.Host.replacePlayer]。 */
     private suspend fun replacePlayer(choice: SourceChoice.Ready, audioIndex: Int?, subtitle: () -> Int?, secondary: () -> Int?) {
         val playing = playing ?: return
         // 换了画质，视频大小可能跟着变
         val displayTarget = DisplaySwitching.targetFor(playing.version, playbackSettings.settings.first(), plans.currentQuality)
-        val paused = !group.following && if (display.holding) startPaused else exoPlayer?.playWhenReady == false
+        val paused = playPause.staysPaused
         val position = stage.playback.value?.positionMillis ?: target.startPositionMillis
         // 同一个片子，字体不变：交给新的播放器，不用再下载（重新下载时字体多就要等一两分钟才有字幕）
         val carriedFonts = stage.playback.value?.loadedFonts().orEmpty()
@@ -1161,9 +976,7 @@ class PlayerViewModel @AssistedInject constructor(
         val newSecondary = secondary()
         releaseCurrent()
         val switchDisplay = display.prepareChange(displayTarget)
-        wantedAudio = audioIndex
-        wantedSubtitle = newSubtitle
-        wantedSecondary = newSecondary
+        tracks.want(audioIndex, newSubtitle, newSecondary)
         useSource(choice)
         startPlayer(playing, choice.source, position, carriedFonts, paused)
         if (switchDisplay) display.begin(displayTarget)
@@ -1225,7 +1038,7 @@ class PlayerViewModel @AssistedInject constructor(
         switcher.ended { stage.ui.value = PlayerUiState.Finished }
     }
 
-    /** 新建播放器并开始加载。轨道要等文件头读出来后在 [onTracks] 里按 [wantedAudio] 和 [wantedSubtitle] 选。 */
+    /** 新建播放器并开始加载，见 [SelectedTracks.want]。 */
     private fun startPlayer(
         playing: PlayingItem,
         source: PlaybackSource,
@@ -1233,12 +1046,10 @@ class PlayerViewModel @AssistedInject constructor(
         carriedFonts: List<LoadedFont> = emptyList(),
         paused: Boolean = false,
     ) {
-        startPaused = soundLossPause.startsPaused() || paused
-        if (!paused) pausedAtMillis = null
-        trackMatch = TrackMatch(emptyMap(), emptyMap())
-        initialTracksApplied = false
+        playPause.onNewPlayer(paused, soundLost = soundLossPause.startsPaused())
+        tracks.onNewPlayer()
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
-        val subtitleVariant = playing.version.subtitleTracks.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
+        val subtitleVariant = playing.version.subtitleTracks.firstOrNull { it.index == tracks.subtitle }?.cjkVariant()
         val playback = playerFactory.create(
             tuning = tuning.inGroup(group.following),
             serverUrl = playing.session.server.baseUrl,
@@ -1254,7 +1065,7 @@ class PlayerViewModel @AssistedInject constructor(
             loading = playing.loading(source.method, toStorage = tuning.bufferToStorage),
         )
         preloadedVideo = null
-        live.applyTo(playback, playing, wantedAudio, source.method)
+        live.applyTo(playback, playing, tracks.audio, source.method)
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
         playback.onConnectionsRefused = {
@@ -1267,16 +1078,14 @@ class PlayerViewModel @AssistedInject constructor(
         player.setMediaItem(source.toMedia3Item(playing.id, playing.localSubtitles.files), positionMillis)
         player.prepare()
         group.onPlayerCreated()
-        // 跟着一起看的组时先不播放，缓冲好了等组让大家一起开始
-        player.playWhenReady = !display.holding && !group.following && !startPaused
+        player.playWhenReady = playPause.startsRightAway
         stage.playback.value = playback
         offers.start()
-        showPlayPause()
-        mediaSession?.player = player
+        playPause.show()
+        mediaSession.player = player
     }
 
     private fun onTracks(tracks: Tracks) {
-        val version = playing?.version ?: return
         // 还没读出文件里的轨道
         if (tracks.groups.isEmpty()) return
         // 设备说解不了文件里的视频：判断时没发现，换成转码；转不了时报错，不能只放声音、没有画面
@@ -1284,96 +1093,9 @@ class PlayerViewModel @AssistedInject constructor(
             rescue.onFailure(DecodeFailure(video = true, audio = false), PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
             return
         }
-        val layout = if (stage.isServerStream) TrackLayout.ServerStream(source?.audioIndex) else TrackLayout.OriginalFile
         // 第二条字幕也被播放器标成选中，认第一条时去掉它
-        val primaryTracks = stage.playback.value?.primaryTracks(tracks) ?: tracks
-        trackMatch = TrackMatcher.match(version, primaryTracks.toPlayerTracks(), layout)
-        if (!initialTracksApplied) {
-            initialTracksApplied = true
-            applyAudio(wantedAudio)
-            applySubtitle(wantedSubtitle)
-            applySecondary(wantedSecondary)
-        }
-        val before = stage.ready
-        stage.update {
-            it.copy(
-                audioOptions = audioOptions(version, trackMatch, stage.isServerStream, plans.canSwitchViaServer),
-                subtitleOptions = subtitleOptions(version, trackMatch),
-                selectedAudio = selectedAudio(trackMatch),
-                selectedSubtitle = selectedSubtitle(trackMatch),
-            )
-        }
-        val after = stage.ready
-        val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle
-        if (subtitleChanged) live.subtitles.onSubtitleChanged()
-        if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) reporting.progress()
-    }
-
-    /** 想要的音轨不能播时交给播放器自己选，总比没有声音好。 */
-    private fun applyAudio(index: Int?) {
-        val player = exoPlayer ?: return
-        player.selectAudioTrack(index?.let { trackMatch.audio[it] }?.takeIf { it.supported })
-    }
-
-    /** 想要的字幕不能显示时关掉字幕，不让播放器换成别的语言。 */
-    private fun applySubtitle(index: Int?) {
-        val player = exoPlayer ?: return
-        player.selectSubtitleTrack(index?.let { trackMatch.subtitles[it] }?.takeIf { it.supported })
-    }
-
-    /** 第二条字幕不能显示时就不显示。 */
-    private fun applySecondary(index: Int?) {
-        val playback = stage.playback.value ?: return
-        val track = index?.let { trackMatch.subtitles[it] }?.takeIf { it.supported }
-        playback.selectSecondarySubtitle(track)
-        stage.update { it.copy(selectedSecondarySubtitle = if (track != null) index else null, subtitleOffer = null) }
-    }
-
-    private fun onPlaybackError(error: PlaybackException) {
-        if (error.isUnauthorized()) {
-            onUnauthorized(error.errorCode)
-            return
-        }
-        val failure = error.decodeFailure()
-        if (failure != null) rescue.onFailure(failure, error.errorCode) else showPlaybackError(error.errorCode)
-    }
-
-    private fun showPlaybackError(errorCode: Int) {
-        lastErrorCode = errorCode
-        // 解不了视频时声音可能还在播
-        exoPlayer?.takeIf { it.playbackState != Player.STATE_IDLE }?.stop()
-        // 网络和读取出错多半是网络或服务器的问题，不报告
-        val kind = playbackErrorKind(errorCode)
-        if (kind != PlaybackErrorKind.NETWORK && kind != PlaybackErrorKind.READ) {
-            reportIssue(PlaybackIssueKind.PLAYBACK_ERROR, errorCode)
-        }
-        stage.update {
-            it.copy(
-                isBuffering = false,
-                error = PlayerError.Playback(
-                    kind = playbackErrorKind(errorCode),
-                    codeName = PlaybackException.getErrorCodeName(errorCode),
-                    transcodeError = playing?.transcodeError,
-                ),
-            )
-        }
-    }
-
-    /**
-     * 视频地址返回 401：令牌可能失效了，也可能只是这个地址不让看，或者服务器前面的代理不放行。
-     * 再问一次服务器，确实失效才退出账号，否则当作普通的播放错误。
-     */
-    private fun onUnauthorized(errorCode: Int) {
-        val session = playing?.session
-        val playback = stage.playback.value
-        viewModelScope.launch {
-            val account = session?.let { playbackService.account(it) }
-            when {
-                (account as? ServerResult.Failure)?.error == ServerError.SESSION_EXPIRED -> expireSession(session)
-                // 问的这会儿已经换了集或者重试了，出错的那个播放器不在了
-                stage.playback.value === playback -> showPlaybackError(errorCode)
-            }
-        }
+        val primary = stage.playback.value?.primaryTracks(tracks) ?: tracks
+        this.tracks.onTracks(primary.toPlayerTracks())
     }
 
     /** 登录失效：删掉会话后退出播放，主页面会回到登录。 */
@@ -1392,37 +1114,23 @@ class PlayerViewModel @AssistedInject constructor(
         )
     }
 
-    /** 用户开了错误报告时报告一次播放问题，带上格式和解码情况。在主线程上调用，要在放掉播放器之前。 */
-    private fun reportIssue(kind: PlaybackIssueKind, errorCode: Int? = null, extra: Map<String, String> = emptyMap()) {
-        if (telemetry.consent.value != TelemetryConsent.ENABLED) return
-        val snapshot = stage.playback.value?.diagnostics?.snapshot()
-        telemetry.reportPlaybackIssue(
-            PlaybackIssue(
-                kind = kind,
-                method = source.issueMethod(),
-                errorCode = errorCode?.let(PlaybackException::getErrorCodeName),
-                details = playbackIssueDetails(snapshot, playing?.version) + extra,
-            ),
-        )
-    }
-
     override fun onCleared() {
         group.onClosed()
         subtitlePage.stop()
         screenshots.closePage()
         releaseCurrent()
-        mediaSession?.release()
+        mediaSession.release()
     }
 
     /** 放掉 [playback]，先记下它播放中发现的事（见 [PlaybackRecords]）、字幕有没有降级。 */
     private fun dispose(playback: KoiPlayback) {
         frameSteps.reset()
         playback.player.removeListener(listener)
-        mediaSession?.player = null
+        mediaSession.player = null
         stage.readyForCurrentItem?.let { ready ->
             playing?.let { records.keep(it, ready.recorded, playback.fontSubstitutions(), playback.measuredLoudness) }
         }
-        if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
+        if (playback.diagnostics.snapshot().subtitleStruggled()) problems.report(PlaybackIssueKind.SUBTITLE_DEGRADED)
         playback.release()
     }
 

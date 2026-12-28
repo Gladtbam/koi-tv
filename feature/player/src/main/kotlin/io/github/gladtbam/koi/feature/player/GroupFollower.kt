@@ -88,7 +88,7 @@ internal class GroupFollower(
     /** 屏幕正在换显示模式，黑着：这时还不算准备好，不然组一开始，这台电视上看不到开头。换好后要再调一次 [onReady]。 */
     private val isScreenBlank: () -> Boolean = { false },
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
-) {
+) : GroupControl {
     /** 正在播的组的那一项；不跟着组时为 null。放在 StateFlow 里，不跟着组了 [waiting] 也马上跟着变。 */
     private val followed = MutableStateFlow<SyncPlayQueueItem?>(null)
     private var item: SyncPlayQueueItem?
@@ -108,10 +108,10 @@ internal class GroupFollower(
     private var reportedBuffering = false
     private var lastCorrectionAt = Long.MIN_VALUE / 2
 
-    val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
+    override val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
 
     /** 跟着组、组正在等有人缓冲好时为 true，播放页提示一下，免得以为卡住了。 */
-    val waiting: StateFlow<Boolean> = combine(syncPlay.state, followed) { state, current ->
+    override val waiting: StateFlow<Boolean> = combine(syncPlay.state, followed) { state, current ->
         current != null && state is SyncPlayState.InGroup && state.group.state == SyncPlayGroupState.WAITING
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -189,21 +189,21 @@ internal class GroupFollower(
 
     // ---- 用户的操作：跟着组时交给组 ----
 
-    fun play(): Boolean {
+    override fun play(): Boolean {
         if (!following) return false
         syncPlay.unpause()
         return true
     }
 
     /** 暂停在本地立即生效，按下去马上有反应。 */
-    fun pause(): Boolean {
+    override fun pause(): Boolean {
         if (!following) return false
         player()?.pause()
         syncPlay.pause()
         return true
     }
 
-    fun seekTo(positionMillis: Long): Boolean {
+    override fun seekTo(positionMillis: Long): Boolean {
         if (!following) return false
         syncPlay.seek(positionMillis)
         return true

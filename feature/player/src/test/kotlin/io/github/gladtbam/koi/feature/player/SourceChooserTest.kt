@@ -1,17 +1,24 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.RecentBandwidth
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
+import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.DecodeOptions
 import io.github.gladtbam.koi.player.engine.HdrOutput
 import io.github.gladtbam.koi.player.engine.TranscodeReason
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SourceChooserTest {
 
     private val device = FakePlaybackDevice()
@@ -154,5 +162,41 @@ class SourceChooserTest {
         server.result = ServerResult.Failure(ServerError.TRANSCODE_NOT_ALLOWED)
         assertEquals(SourceChoice.Failed(ServerError.TRANSCODE_NOT_ALLOWED, fromServer = true), choose(plan))
         assertEquals(originalSource, chooser.directAnyway(testSession, "item", plan).source)
+    }
+
+    // ---- 刚开始播放时 ----
+
+    private val stage = stage()
+    private val denied = mutableListOf<Session>()
+
+    private fun TestScope.plans() = PlayPlans(
+        stage, this, FakePlaybackSettingsRepository(), FakePlaybackMemoryRepository(), RecentBandwidth { null }, { null }, { denied += it },
+    )
+
+    @Test
+    fun `服务器不肯转码时直接播放，记下这个账号不能转`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        server.result = ServerResult.Failure(ServerError.TRANSCODE_NOT_ALLOWED)
+        val playing = stage.playing!!.apply { autoQuality = StreamQuality.P720_3M }
+        val plans = plans()
+        assertEquals(originalSource, chooser.start(playing, 1, plans)?.source)
+        assertTrue(playing.serverRefused)
+        assertNull(playing.autoQuality)
+        assertFalse(plans.canSwitchViaServer)
+        runCurrent()
+        assertEquals(listOf(testSession), denied)
+    }
+
+    @Test
+    fun `一时请求不到服务器时先直接播放，以后还可以再请求；登录失效时不播放`() = runTest {
+        device.reason = { _, _ -> TranscodeReason.VIDEO }
+        server.result = ServerResult.Failure(ServerError.UNREACHABLE)
+        val playing = stage.playing!!
+        assertEquals(originalSource, chooser.start(playing, 1, plans())?.source)
+        assertEquals(ServerError.UNREACHABLE, playing.transcodeError)
+        assertFalse(playing.serverRefused)
+        server.result = ServerResult.Failure(ServerError.SESSION_EXPIRED)
+        assertNull(chooser.start(playing, 1, plans()))
+        assertTrue(denied.isEmpty())
     }
 }
