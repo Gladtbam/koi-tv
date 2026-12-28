@@ -1,13 +1,26 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.InterfaceCommand
+import io.github.gladtbam.koi.core.model.KnownServerRoutes
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerTls
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.testing.unused
 import io.github.gladtbam.koi.server.common.InterfaceCommands
+import java.security.cert.X509Certificate
 import java.util.UUID
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
+import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.model.api.GeneralCommand
 import org.jellyfin.sdk.model.api.GeneralCommandType
 import org.jellyfin.sdk.model.api.LibraryChangedMessage
@@ -143,5 +156,32 @@ class JellyfinRemoteControlTest {
     fun `别的账号发来的按键不接受`() {
         assertNull(GeneralCommand(GeneralCommandType.SELECT, b, emptyMap()).toServerMessage(a.toString()))
         assertNull(GeneralCommand(GeneralCommandType.SELECT, b, emptyMap()).toServerMessage("不是 UUID"))
+    }
+
+    @Test
+    fun `让别的设备播放时，位置、版本和轨道都写在地址里`() {
+        val api = FakeJellyfinApi { "" }
+        val trust = object : X509TrustManager by unused() {
+            override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
+        }
+        val tls = object : ServerTls {
+            override val socketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
+            override val trustManager = trust
+            override val hostnameVerifier = HostnameVerifier { _, _ -> false }
+        }
+        val socket = JellyfinSocket(api.clients, tls, KnownServerRoutes(emptyList()))
+        val session = Session(ServerInfo("server", "家里", "12.4.0", ServerType.JELLYFIN, "http://nas"), UUID.randomUUID().toString(), "koi", "token")
+        val play = RemoteCommand.Play(
+            itemIds = listOf(a.toString(), "认不出的", b.toString()),
+            startPositionMillis = 754_000,
+            mediaSourceId = "src",
+            audioStreamIndex = 1,
+            subtitleStreamIndex = -1,
+        )
+        val result = runBlocking { JellyfinRemoteControl(api.clients, socket).playOn(session, OtherDevice("phone", "Pixel 9", null), play) }
+        assertEquals(ServerResult.Success(Unit), result)
+        val query = "audioStreamIndex=1&itemIds=$a&itemIds=$b&mediaSourceId=src&playCommand=PlayNow&startIndex=0" +
+            "&startPositionTicks=7540000000&subtitleStreamIndex=-1"
+        assertEquals(listOf("POST /Sessions/phone/Playing $query"), api.requests.toList())
     }
 }

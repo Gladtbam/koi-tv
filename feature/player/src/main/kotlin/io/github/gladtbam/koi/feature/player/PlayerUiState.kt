@@ -412,6 +412,12 @@ enum class PlayerNotice {
     /** 跟着一起看的组时不能逐帧看。 */
     FRAME_STEP_IN_GROUP,
 
+    /** 跟着一起看的组时不能转到其他设备。 */
+    HANDOVER_IN_GROUP,
+
+    /** 选的那台设备没有播起来，在这里接着放。 */
+    HANDOVER_FAILED,
+
     /** 耳机或音箱断开了，自动暂停。 */
     HEADPHONES_DISCONNECTED,
     SCREENSHOT_SAVED,

@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.PlaystateAction
@@ -145,6 +146,25 @@ internal class EmbyRemoteControl @Inject constructor(
 
     override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit> = callEmby(TAG) {
         http.post(session.server.baseUrl, ActiveSessions.stopPath(playing.sessionId), session.accessToken, body = null)
+        ServerResult.Success(Unit)
+    }
+
+    override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> = callEmby(TAG) {
+        val body = http.get(session.server.baseUrl, ActiveSessions.PATH, session.accessToken)
+        ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, http.info.deviceId))
+    }
+
+    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> = callEmby(TAG) {
+        val query = mapOf(
+            "PlayCommand" to "PlayNow",
+            "ItemIds" to play.itemIds.joinToString(","),
+            "StartIndex" to play.startIndex,
+            "StartPositionTicks" to play.startPositionMillis?.times(TICKS_PER_MILLISECOND),
+            "MediaSourceId" to play.mediaSourceId,
+            "AudioStreamIndex" to play.audioStreamIndex,
+            "SubtitleStreamIndex" to play.subtitleStreamIndex,
+        )
+        http.post(session.server.baseUrl, ActiveSessions.playPath(device.sessionId), session.accessToken, body = null, query = query)
         ServerResult.Success(Unit)
     }
 

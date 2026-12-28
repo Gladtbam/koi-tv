@@ -14,8 +14,8 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.ClientSettings
 import io.github.gladtbam.koi.core.model.ClientSettingsService
 import io.github.gladtbam.koi.core.model.DiscoveredServer
-import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FacetCount
+import io.github.gladtbam.koi.core.model.FilmPart
 import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.ItemPage
@@ -25,6 +25,7 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.MissingEpisode
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.Person
 import io.github.gladtbam.koi.core.model.PersonDetail
 import io.github.gladtbam.koi.core.model.PlaybackReport
@@ -32,6 +33,7 @@ import io.github.gladtbam.koi.core.model.PlaybackService
 import io.github.gladtbam.koi.core.model.PlaybackSource
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.QuickConnectState
+import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.RemoteControlService
 import io.github.gladtbam.koi.core.model.RemoteFile
 import io.github.gladtbam.koi.core.model.RemoteFont
@@ -362,6 +364,10 @@ internal class RoutingRemoteControlService @Inject constructor(
     override suspend fun playingElsewhere(session: Session) = of(session).playingElsewhere(session)
 
     override suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere) = of(session).stopElsewhere(session, playing)
+
+    override suspend fun otherDevices(session: Session) = of(session).otherDevices(session)
+
+    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play) = of(session).playOn(session, device, play)
 }
 
 @Singleton

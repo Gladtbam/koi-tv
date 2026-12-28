@@ -84,7 +84,7 @@ enum class PlaystateAction {
     PREVIOUS_TRACK,
 }
 
-/** 让 Koi 可以被手机遥控，同时接收服务器上内容变了的通知：两件事走同一条连接。也能看别的设备在播什么，让它停下。 */
+/** 让 Koi 可以被手机遥控，同时接收服务器上内容变了的通知：两件事走同一条连接。也能看别的设备在播什么，让它停下、让它播放。 */
 interface RemoteControlService {
 
     /**
@@ -98,6 +98,12 @@ interface RemoteControlService {
 
     /** 让 [playing] 所在的设备停止播放，看到了哪里由它报给服务器。 */
     suspend fun stopElsewhere(session: Session, playing: PlayingElsewhere): ServerResult<Unit>
+
+    /** 这个账号开着的、能让它播放视频的其他设备，刚有动静的在前。 */
+    suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>>
+
+    /** 让 [device] 马上播放 [play]，不看 [RemoteCommand.Play.mode]。成功只表示服务器转达了，那台设备不一定播得起来。 */
+    suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit>
 }
 
 /** 要播放的那一个，从遥控端给的位置开始；没给位置时从头播放。一次发来好几个时带上整个队列。 */

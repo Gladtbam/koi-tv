@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.common
 
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -21,11 +22,21 @@ object ActiveSessions {
     /** 让一台设备停止播放。 */
     fun stopPath(sessionId: String): String = "/Sessions/${urlEncode(sessionId)}/Playing/Stop"
 
+    /** 让一台设备播放。 */
+    fun playPath(sessionId: String): String = "/Sessions/${urlEncode(sessionId)}/Playing"
+
     /**
      * 账号 [userId] 在别的设备上看的视频，刚有动静的在前。[deviceId] 是 Koi 自己。读不懂时是空的。
      * 管理员能看到所有人的，只留自己的。[itemId] 把里面的条目编号换成 Koi 用的写法，认不出时为 null。
      */
-    fun playingElsewhere(body: String, userId: String, deviceId: String, itemId: (String) -> String? = { it }): List<PlayingElsewhere> {
+    fun playingElsewhere(body: String, userId: String, deviceId: String, itemId: (String) -> String? = { it }): List<PlayingElsewhere> =
+        others(body, userId, deviceId).mapNotNull { it.toPlayingElsewhere(itemId) }
+
+    /** 账号 [userId] 开着的、能让它播放视频的其他设备，刚有动静的在前。读不懂时是空的。 */
+    fun otherDevices(body: String, userId: String, deviceId: String): List<OtherDevice> =
+        others(body, userId, deviceId).mapNotNull { it.toOtherDevice() }
+
+    private fun others(body: String, userId: String, deviceId: String): List<JsonObject> {
         val sessions = try {
             Json.parseToJsonElement(body) as? JsonArray
         } catch (_: SerializationException) {
@@ -34,7 +45,19 @@ object ActiveSessions {
         return sessions.orEmpty().filterIsInstance<JsonObject>()
             .filter { sameId(it.string("UserId"), userId) && it.string("DeviceId") != deviceId }
             .sortedByDescending { it.string("LastActivityDate").orEmpty() }
-            .mapNotNull { it.toPlayingElsewhere(itemId) }
+    }
+
+    private fun JsonObject.toOtherDevice(): OtherDevice? {
+        val playsVideo = (this["PlayableMediaTypes"] as? JsonArray).orEmpty().any { (it as? JsonPrimitive)?.contentOrNull == "Video" }
+        if (!playsVideo || !isTrue("SupportsRemoteControl")) return null
+        val app = string("Client")
+        val name = string("DeviceName") ?: app ?: return null
+        return OtherDevice(
+            sessionId = string("Id") ?: return null,
+            name = name,
+            app = app?.takeIf { it != name },
+            isPlaying = this["NowPlayingItem"] is JsonObject,
+        )
     }
 
     private fun JsonObject.toPlayingElsewhere(convertId: (String) -> String?): PlayingElsewhere? {

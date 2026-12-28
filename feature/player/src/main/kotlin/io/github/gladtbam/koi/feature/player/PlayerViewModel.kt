@@ -119,6 +119,7 @@ class PlayerViewModel @AssistedInject constructor(
     playPlans: PlayPlans.Factory,
     playbackReporting: PlaybackReporting.Factory,
     screenshots: PlayerScreenshots.Factory,
+    handovers: Handover.Factory,
     localNetwork: LocalNetworkAccess,
     syncPlay: SyncPlay,
     castReceiver: CastReceiver,
@@ -536,6 +537,15 @@ class PlayerViewModel @AssistedInject constructor(
     )
 
     private val playPause = PlayPause(stage, { exoPlayer }, group, display::holding)
+
+    override val handover: HandoverActions = handovers.create(
+        stage, viewModelScope, playPause,
+        inGroup = { group.following },
+        upcoming = { switcher.queue.upcoming },
+        positionMillis = { playbackPosition()?.millis },
+        notify = { notices.show(it, NoticeBoard.LONG_NOTICE_MS) },
+        onMoved = ::finishPlayback,
+    )
 
     private val soundLossPause = SoundLossPause(viewModelScope, playPause::phase, ::pause, { if (group.following) group.leave() }, notices)
 

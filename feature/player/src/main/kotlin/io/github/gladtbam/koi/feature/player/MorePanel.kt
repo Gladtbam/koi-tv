@@ -35,6 +35,7 @@ internal fun MorePanel(
     screenshotCount: Int,
     from: SidePanel?,
     onOpenAbout: () -> Unit,
+    onOpenHandover: () -> Unit,
     onFrameStep: () -> Unit,
     onScreenshot: () -> Unit,
     onChildLock: () -> Unit,
@@ -43,15 +44,22 @@ internal fun MorePanel(
 ) {
     val initialFocus = remember { FocusRequester() }
     FocusOnOpen(initialFocus)
-    val first = if (from == SidePanel.Screenshots) Modifier else Modifier.focusRequester(initialFocus)
-    val screenshots = if (from == SidePanel.Screenshots) Modifier.focusRequester(initialFocus) else Modifier
+    val opener = from?.takeIf { it == SidePanel.Screenshots || it == SidePanel.Handover } ?: SidePanel.About
+    fun focusedAfter(panel: SidePanel) = if (panel == opener) Modifier.focusRequester(initialFocus) else Modifier
     val title = stringResource(R.string.player_more)
     PanelColumn(title, modifier) {
         item(key = "title") { SectionTitle(title) }
-        actionItem("about", R.string.player_about, onOpenAbout, first) { stringResource(R.string.player_about_detail) }
+        actionItem("about", R.string.player_about, onOpenAbout, focusedAfter(SidePanel.About)) {
+            stringResource(R.string.player_about_detail)
+        }
+        actionItem("handover", R.string.player_handover, onOpenHandover, focusedAfter(SidePanel.Handover)) {
+            stringResource(R.string.player_handover_detail)
+        }
         actionItem("frame-step", R.string.player_frame_step, onFrameStep) { stringResource(R.string.player_frame_step_detail) }
         actionItem("screenshot", R.string.player_screenshot, onScreenshot) { stringResource(R.string.player_screenshot_detail) }
-        actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, screenshots) { screenshotCountText(screenshotCount) }
+        actionItem("screenshots", R.string.player_screenshots, onOpenScreenshots, focusedAfter(SidePanel.Screenshots)) {
+            screenshotCountText(screenshotCount)
+        }
         actionItem("child-lock", R.string.player_child_lock, onChildLock) { stringResource(R.string.player_child_lock_detail) }
     }
 }

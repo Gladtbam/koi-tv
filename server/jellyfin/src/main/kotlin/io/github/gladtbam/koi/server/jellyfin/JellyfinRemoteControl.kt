@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import android.util.Log
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.PlaystateAction
@@ -83,6 +84,26 @@ internal class JellyfinRemoteControl @Inject constructor(
         api.sessionApi.sendPlaystateCommand(playing.sessionId, PlaystateCommand.STOP)
         ServerResult.Success(Unit)
     }
+
+    override suspend fun otherDevices(session: Session): ServerResult<List<OtherDevice>> = clients.call(session, TAG) { api ->
+        val body = api.request(HttpMethod.GET, ActiveSessions.PATH).body.decodeToString()
+        ServerResult.Success(ActiveSessions.otherDevices(body, session.userId, api.deviceInfo.id))
+    }
+
+    override suspend fun playOn(session: Session, device: OtherDevice, play: RemoteCommand.Play): ServerResult<Unit> =
+        clients.call(session, TAG) { api ->
+            api.sessionApi.play(
+                sessionId = device.sessionId,
+                playCommand = PlayCommand.PLAY_NOW,
+                itemIds = play.itemIds.mapNotNull { it.toUUIDOrNull() },
+                startPositionTicks = play.startPositionMillis?.times(TICKS_PER_MILLISECOND),
+                mediaSourceId = play.mediaSourceId,
+                audioStreamIndex = play.audioStreamIndex,
+                subtitleStreamIndex = play.subtitleStreamIndex,
+                startIndex = play.startIndex,
+            )
+            ServerResult.Success(Unit)
+        }
 
     /** 声明能力，连不上时等一会儿再试；令牌失效时不再试。 */
     private suspend fun declare(session: Session) {

@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.server.common
 
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -70,5 +71,26 @@ class ActiveSessionsTest {
     @Test
     fun `停下的地址里会话编号要转义`() {
         assertEquals("/Sessions/ab%2Fc/Playing/Stop", ActiveSessions.stopPath("ab/c"))
+        assertEquals("/Sessions/ab%2Fc/Playing", ActiveSessions.playPath("ab/c"))
+    }
+
+    @Test
+    fun `能接着播的设备：同一个账号、能遥控、能播视频，没在播的也算`() {
+        val video = ""","PlayableMediaTypes":["Audio","Video"]"""
+        val all = ActiveSessions.otherDevices(
+            listOf(
+                session("a", more = video),
+                session("b", item = "null", activity = "2026-12-27T08:00:00Z", more = video).replace("Pixel 9", "Jellyfin Android"),
+                session("music", more = ""","PlayableMediaTypes":["Audio"]"""),
+                session("unknown"),
+                session("closed", more = video).replace(""""SupportsRemoteControl":true""", """"SupportsRemoteControl":false"""),
+                session("other", userId = "1234", more = video),
+                session("self", device = "koi-tv", more = video),
+            ).joinToString(",", "[", "]"),
+            user,
+            "koi-tv",
+        )
+        val expected = listOf(OtherDevice("b", "Jellyfin Android", app = null), OtherDevice("a", "Pixel 9", "Jellyfin Android", isPlaying = true))
+        assertEquals(expected, all)
     }
 }

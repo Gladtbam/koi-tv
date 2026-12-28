@@ -55,6 +55,8 @@ interface PlayerActions : PlaybackActions {
 
     val subtitleOffers: SubtitleOfferActions
 
+    val handover: HandoverActions
+
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)
 

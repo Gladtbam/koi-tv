@@ -29,7 +29,7 @@ internal enum class SidePanel {
     /** 在线字幕的搜索语言。 */
     SubtitleLanguages,
 
-    /** 不常用的几项：简介和演职人员、逐帧、截图、童锁。 */
+    /** 不常用的几项：简介和演职人员、转到其他设备、逐帧、截图、童锁。 */
     More,
 
     /** 在手机上查看截图，从“更多”进入。 */
@@ -40,13 +40,16 @@ internal enum class SidePanel {
 
     /** 一个人的其他作品，从 [About] 进入。 */
     PersonWorks,
+
+    /** 在其他设备上继续看，从“更多”进入。 */
+    Handover,
     ;
 
     val parent: SidePanel?
         get() = when (this) {
             LocalSubtitles, SubtitleSearch -> Subtitles
             SubtitleLanguages -> SubtitleSearch
-            Screenshots, About -> More
+            Screenshots, About, Handover -> More
             PersonWorks -> About
             else -> null
         }

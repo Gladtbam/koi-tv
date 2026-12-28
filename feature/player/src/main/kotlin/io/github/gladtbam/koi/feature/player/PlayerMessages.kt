@@ -157,6 +157,8 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
     PlayerNotice.SPEED_LOCKED_IN_GROUP -> stringResource(R.string.player_speed_locked)
     PlayerNotice.CHILD_LOCK_OFF -> stringResource(R.string.player_child_lock_off)
     PlayerNotice.FRAME_STEP_IN_GROUP -> stringResource(R.string.player_frame_step_locked)
+    PlayerNotice.HANDOVER_IN_GROUP -> stringResource(R.string.player_handover_in_group)
+    PlayerNotice.HANDOVER_FAILED -> stringResource(R.string.player_handover_failed)
     PlayerNotice.HEADPHONES_DISCONNECTED -> stringResource(R.string.player_headphones_disconnected)
     PlayerNotice.NIGHT_BEGAN -> stringResource(R.string.player_night_began)
     PlayerNotice.NIGHT_ENDED -> stringResource(R.string.player_night_ended)

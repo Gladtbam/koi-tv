@@ -131,12 +131,14 @@ internal fun BoxScope.PlayerPanels(
             screenshotCount = screenshots.count,
             from = returningFrom,
             onOpenAbout = { openInner(SidePanel.About) },
+            onOpenHandover = { if (actions.handover.open()) openInner(SidePanel.Handover) },
             onFrameStep = { if (actions.openFrameStep()) overlays.openFrameStep() },
             onScreenshot = onScreenshot,
             onChildLock = actions::lockForChild,
             onOpenScreenshots = { openInner(SidePanel.Screenshots) },
             modifier = end,
         )
+        SidePanel.Handover -> HandoverPanel(actions.handover, recorded = state.recorded, modifier = end)
         SidePanel.Screenshots -> ScreenshotsPanel(
             page = screenshots.page,
             count = screenshots.count,

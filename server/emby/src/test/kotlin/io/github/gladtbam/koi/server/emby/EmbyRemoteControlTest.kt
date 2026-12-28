@@ -1,11 +1,22 @@
 package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.InterfaceCommand
+import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.model.PlayMode
 import io.github.gladtbam.koi.core.model.PlaystateAction
 import io.github.gladtbam.koi.core.model.RemoteButton
 import io.github.gladtbam.koi.core.model.RemoteCommand
 import io.github.gladtbam.koi.core.model.ServerChange
+import io.github.gladtbam.koi.core.model.ServerInfo
+import io.github.gladtbam.koi.core.model.ServerResult
+import io.github.gladtbam.koi.core.model.ServerType
+import io.github.gladtbam.koi.core.model.Session
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -97,6 +108,29 @@ class EmbyRemoteControlTest {
         assertEquals(
             ServerChange.LibraryChanged(added = false, changedIds = setOf("102"), libraryIds = emptySet()),
             command("""{"MessageType":"LibraryChanged","Data":{"ItemsUpdated":["102"]}}"""),
+        )
+    }
+
+    @Test
+    fun `让别的设备播放时，位置、版本和轨道都写在地址里，没选的不写`() {
+        val urls = mutableListOf<HttpUrl>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            urls += chain.request().url
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(204).message("").body("".toResponseBody()).build()
+        }.build()
+        val remote = EmbyRemoteControl(EmbyHttp(client, EmbyClientInfo("Koi", "0.1.0", "dev1", "TV")))
+        val session = Session(ServerInfo("server", "家里", "4.10", ServerType.EMBY, "http://nas/emby"), me, "koi", "token")
+        val play = RemoteCommand.Play(listOf("101", "102"), startPositionMillis = 754_000, mediaSourceId = "mediasource_101", subtitleStreamIndex = 3)
+        assertEquals(ServerResult.Success(Unit), runBlocking { remote.playOn(session, OtherDevice("a/b", "Chrome", null), play) })
+        val url = urls.single()
+        assertEquals("/emby/Sessions/a%2Fb/Playing", url.encodedPath)
+        val query = url.queryParameterNames.filter { !it.startsWith("X-Emby") }.associateWith { url.queryParameter(it) }
+        assertEquals(
+            mapOf(
+                "PlayCommand" to "PlayNow", "ItemIds" to "101,102", "StartIndex" to "0", "StartPositionTicks" to "7540000000",
+                "MediaSourceId" to "mediasource_101", "SubtitleStreamIndex" to "3",
+            ),
+            query,
         )
     }
 }
