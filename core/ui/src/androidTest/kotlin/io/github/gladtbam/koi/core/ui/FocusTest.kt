@@ -85,6 +85,12 @@ class FocusTest {
             }
         }
         screen.assertFocused("第45项")
+        // 一屏的边上、下一屏和最后一项
+        for (item in listOf("第10项", "第11项", "第21项", "第59项")) {
+            screen.compose.runOnUiThread { start = item }
+            screen.compose.waitForIdle()
+            screen.assertFocused(item)
+        }
         // 没有这一项时回到顶上，焦点在默认的那一项
         screen.compose.runOnUiThread { start = "没有这一项" }
         screen.compose.waitForIdle()

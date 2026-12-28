@@ -106,9 +106,7 @@ internal data class RowFocusItemElement(
     override fun create() = RowFocusItemNode(key, memory)
 
     override fun update(node: RowFocusItemNode) {
-        // 卡片被复用去显示另一项
-        node.key = key
-        node.memory = memory
+        node.reuse(key, memory)
     }
 
     override fun InspectorInfo.inspectableProperties() {
@@ -117,23 +115,31 @@ internal data class RowFocusItemElement(
     }
 }
 
-internal class RowFocusItemNode(var key: String, var memory: FocusMemory) :
+internal class RowFocusItemNode(key: String, memory: FocusMemory) :
     Modifier.Node(),
     TraversableNode,
     FocusEventModifierNode,
     FocusRequesterModifierNode {
+
+    var key: String = key
+        private set
+    private var memory: FocusMemory = memory
 
     override val traverseKey: Any get() = RowFocusItemNode::class
 
     private var settleJob: Job? = null
     private var lastState: FocusState? = null
 
-    override fun onAttach() {
-        if (key == memory.restoreKey) memory.restoreAttached = true
-    }
+    override fun onAttach() = memory.onAttached(this)
 
-    override fun onDetach() {
-        if (key == memory.restoreKey) memory.restoreAttached = false
+    override fun onDetach() = memory.onDetached(this)
+
+    /** 卡片被复用去显示另一项（滚动列表重复使用滚出去的一行），换 [key] 时不会再收到 [onAttach]。 */
+    fun reuse(key: String, memory: FocusMemory) {
+        this.memory.onDetached(this)
+        this.key = key
+        this.memory = memory
+        if (isAttached) memory.onAttached(this)
     }
 
     override fun onFocusEvent(focusState: FocusState) {

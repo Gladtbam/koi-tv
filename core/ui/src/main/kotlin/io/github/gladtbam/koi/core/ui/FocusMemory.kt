@@ -42,8 +42,19 @@ class FocusMemory internal constructor(
     internal val restoreRequester = FocusRequester()
     internal val defaultRequester = FocusRequester()
 
+    /** [restoreKey] 的控件，排出来了才有。 */
+    private var restoreItem: RowFocusItemNode? = null
+
     /** [restoreKey] 的控件现在排出来了，能拿到焦点。 */
-    internal var restoreAttached = false
+    internal val restoreAttached: Boolean get() = restoreItem != null
+
+    internal fun onAttached(item: RowFocusItemNode) {
+        if (item.key == restoreKey) restoreItem = item
+    }
+
+    internal fun onDetached(item: RowFocusItemNode) {
+        if (restoreItem === item) restoreItem = null
+    }
 
     /** 这次进入页面后已经恢复过一次焦点。 */
     internal var restored = false
