@@ -55,7 +55,13 @@ internal fun PicturePanel(
             val current by rememberUpdatedState(percent)
             AdjustItem(
                 title = stringResource(R.string.player_picture_brightness_dim),
-                hint = stringResource(if (dimmed) R.string.player_picture_brightness_hint_reset else R.string.player_picture_brightness_hint),
+                hint = stringResource(
+                    when {
+                        state.nightAdjusted -> R.string.player_night_hint
+                        dimmed -> R.string.player_picture_brightness_hint_reset
+                        else -> R.string.player_picture_brightness_hint
+                    },
+                ),
                 value = stringResource(R.string.player_percent_value, percent),
                 onAdjust = { direction, _ -> onBrightnessChange(PictureBrightness.stepped(current, direction)) },
                 onReset = { onBrightnessChange(PictureBrightness.DEFAULT_PERCENT) },

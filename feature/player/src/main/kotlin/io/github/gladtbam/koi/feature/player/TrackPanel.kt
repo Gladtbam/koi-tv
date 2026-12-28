@@ -327,7 +327,13 @@ internal fun AudioPanel(
             AudioSwitchItem(
                 checked = state.nightMode,
                 title = stringResource(R.string.player_night_mode),
-                hint = stringResource(if (passthrough) R.string.player_night_mode_passthrough else R.string.player_night_mode_hint),
+                hint = stringResource(
+                    when {
+                        passthrough -> R.string.player_night_mode_passthrough
+                        state.nightAdjusted -> R.string.player_night_hint
+                        else -> R.string.player_night_mode_hint
+                    },
+                ),
                 onChange = onNightModeChange,
             )
         }

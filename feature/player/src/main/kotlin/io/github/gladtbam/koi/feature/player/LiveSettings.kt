@@ -27,7 +27,10 @@ internal class LiveSettings(
     private val applicationScope: CoroutineScope,
     private val settings: PlaybackSettingsRepository,
     private val memory: PlaybackMemoryRepository,
+    private val night: NightTime,
     private val soundOutput: () -> SoundOutput,
+    /** 播放中到了（true）或过了夜里那段时间，画面或声音跟着变了。 */
+    private val onNightChanged: (began: Boolean) -> Unit = {},
 ) : LiveAdjustments {
     /**
      * 播放速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。
@@ -39,6 +42,13 @@ internal class LiveSettings(
     /** 夜间模式、对白增强这些跟着设置走：面板里切换时改的也是设置，改了马上生效，见 [adjust]。 */
     var adjustments = PlaybackSettings().toAdjustments()
         private set
+
+    /** 画面的亮度。连着调时存得比改得慢，以这里的为准，不跟着设置变；到了、过了夜里那段时间才重新来。 */
+    var pictureBrightnessPercent = PictureBrightness.DEFAULT_PERCENT
+        private set
+
+    /** 上次 [follow] 时是不是夜里那段时间；还没有过时为 null。 */
+    private var followedNight: Boolean? = null
 
     private val audioSync = AudioSync(settings, applicationScope)
 
@@ -66,8 +76,21 @@ internal class LiveSettings(
         stage.update { it.copy(playbackSpeed = speed) }
     }
 
+    /** 换成 [now]，是 [NightTime] 给的：设置变了，或者到了、过了夜里那段时间。 */
+    fun follow(now: PlaybackSettings) {
+        val before = followedNight
+        if (before != night.active) {
+            followedNight = night.active
+            val changed = now.pictureBrightnessPercent != pictureBrightnessPercent || now.nightMode != adjustments.nightMode
+            pictureBrightnessPercent = now.pictureBrightnessPercent
+            stage.update { it.copy(pictureBrightnessPercent = pictureBrightnessPercent, nightAdjusted = night.active) }
+            if (before != null && changed) onNightChanged(night.active)
+        }
+        adjust(now.toAdjustments())
+    }
+
     /** 换成 [saved]。音画同步正在连着调、还没存好时以调的为准。 */
-    fun adjust(saved: PlaybackAdjustments) {
+    private fun adjust(saved: PlaybackAdjustments) {
         val changed = saved.copy(audioDelays = audioSync.current(saved.audioDelays))
         adjustments = changed
         stage.playback.value?.adjust(changed)
@@ -89,8 +112,9 @@ internal class LiveSettings(
         scope.launch { settings.update { it.copy(volumeLeveling = enabled) } }
     }
 
-    /** 开关夜间模式，记进设置，以后播放都按它。 */
+    /** 开关夜间模式，记进设置，以后播放都按它；夜里那段时间里改的只在这次有效。 */
     fun setNightMode(enabled: Boolean) {
+        if (night.setNightMode(enabled)) return
         scope.launch { settings.update { it.copy(nightMode = enabled) } }
     }
 
@@ -108,10 +132,12 @@ internal class LiveSettings(
         applicationScope.launch { memory.rememberPictureSize(playing.session, playing.group, size) }
     }
 
-    /** 改画面的亮度，记进设置，以后播放都按它。界面上马上变，不等存好。 */
+    /** 改画面的亮度，记进设置，以后播放都按它；夜里那段时间里改的只在这次有效。界面上马上变，不等存好。 */
     override fun setPictureBrightness(percent: Int) {
         val value = PictureBrightness.coerced(percent)
+        pictureBrightnessPercent = value
         stage.update { it.copy(pictureBrightnessPercent = value) }
+        if (night.setBrightness(value)) return
         scope.launch { settings.update { it.copy(pictureBrightnessPercent = value) } }
     }
 

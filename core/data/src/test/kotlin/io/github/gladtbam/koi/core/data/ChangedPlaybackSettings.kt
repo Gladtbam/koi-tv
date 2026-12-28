@@ -5,6 +5,7 @@ import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
+import io.github.gladtbam.koi.core.model.NightSchedule
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
@@ -32,6 +33,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     slowSoftwareDecoding = setOf("vc1-1080"),
     hdrVideo = HdrVideoMode.entries.last { it != HdrVideoMode.AUTO },
     pictureBrightnessPercent = 60,
+    nightSchedule = NightSchedule(enabled = true, startHour = 23),
     remoteKeyBindings = mapOf(183 to "STOP"),
     remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
     autoPlayNext = false,

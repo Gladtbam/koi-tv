@@ -180,6 +180,14 @@
     <string name="settings_playing_clock_hour_detail">For 10 seconds in the top right corner, every hour</string>
     <string name="settings_playing_clock_always">Always</string>
     <string name="settings_playing_clock_always_detail">A small translucent clock in the top right corner</string>
+    <string name="settings_night_schedule">Adjust automatically at night</string>
+    <string name="settings_night_schedule_detail">During the hours you choose, dims the picture and turns on night mode while playing, then returns to your usual settings. Changes made during playback apply to that viewing only</string>
+    <string name="settings_night_start">Night starts at</string>
+    <string name="settings_night_end">Night ends at</string>
+    <string name="settings_night_brightness">Picture brightness at night</string>
+    <string name="settings_night_brightness_off">No dimming</string>
+    <string name="settings_night_sound">Soften loud sounds at night</string>
+    <string name="settings_night_sound_detail">Turns on night mode, which quiets loud sounds and raises quiet ones. Audio passed through to a receiver is not affected</string>
     <string name="settings_volume_leveling">Volume leveling</string>
     <string name="settings_volume_leveling_detail">Measures loudness during playback and gradually brings different titles to a similar volume, keeping the contrast within each title. Doesn\'t affect Dolby or DTS audio sent straight to a receiver</string>
     <string name="settings_night_mode">Night mode</string>

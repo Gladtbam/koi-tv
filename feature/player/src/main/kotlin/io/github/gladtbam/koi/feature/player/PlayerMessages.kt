@@ -158,6 +158,8 @@ internal fun noticeText(notice: PlayerNotice, state: PlayerUiState.Ready): Strin
     PlayerNotice.CHILD_LOCK_OFF -> stringResource(R.string.player_child_lock_off)
     PlayerNotice.FRAME_STEP_IN_GROUP -> stringResource(R.string.player_frame_step_locked)
     PlayerNotice.HEADPHONES_DISCONNECTED -> stringResource(R.string.player_headphones_disconnected)
+    PlayerNotice.NIGHT_BEGAN -> stringResource(R.string.player_night_began)
+    PlayerNotice.NIGHT_ENDED -> stringResource(R.string.player_night_ended)
     PlayerNotice.SCREENSHOT_SAVED -> stringResource(R.string.player_screenshot_saved)
     PlayerNotice.SCREENSHOT_REFUSED -> stringResource(R.string.player_screenshot_refused)
     PlayerNotice.SCREENSHOT_FAILED -> stringResource(R.string.player_screenshot_failed)

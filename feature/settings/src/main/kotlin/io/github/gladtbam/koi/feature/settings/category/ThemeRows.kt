@@ -1,21 +1,13 @@
 package io.github.gladtbam.koi.feature.settings.category
 
-import android.content.Context
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeMode
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeSettings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
-import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
-import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.feature.settings.R
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Date
 
 /**
  * 主题的几行：要不要切换，用哪一套，会切换时浅色和深色各用哪一套、白天从几点到几点。
@@ -76,7 +68,7 @@ internal fun LazyListScope.themeRows(
     item(key = "dayStart") {
         HourSettingRow(
             title = stringResource(R.string.settings_theme_day_start),
-            hours = KoiThemeSettings.DAY_STARTS,
+            hours = KoiThemeSettings.DAY_STARTS.toList(),
             selected = theme.dayStartHour,
             onSelect = { hour -> onChange { it.copy(dayStartHour = hour) } },
             modifier = Modifier.settingRow(focusMemory, "dayStart"),
@@ -85,31 +77,13 @@ internal fun LazyListScope.themeRows(
     item(key = "dayEnd") {
         HourSettingRow(
             title = stringResource(R.string.settings_theme_day_end),
-            hours = KoiThemeSettings.DAY_ENDS,
+            hours = KoiThemeSettings.DAY_ENDS.toList(),
             selected = theme.dayEndHour,
             onSelect = { hour -> onChange { it.copy(dayEndHour = hour) } },
             modifier = Modifier.settingRow(focusMemory, "dayEnd"),
         )
     }
 }
-
-@Composable
-private fun HourSettingRow(title: String, hours: IntRange, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    ChoiceSettingRow(
-        title = title,
-        value = hourText(context, selected),
-        options = hours.toList(),
-        isSelected = { it == selected },
-        label = { hourText(context, it) },
-        onSelect = onSelect,
-        modifier = modifier,
-    )
-}
-
-/** 按系统的 12 或 24 小时制写，如“7:00”。 */
-private fun hourText(context: Context, hour: Int): String =
-    clockFormat(context).format(Date.from(LocalDate.now().atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant()))
 
 private fun themeModeText(mode: KoiThemeMode): Pair<Int, Int?> = when (mode) {
     KoiThemeMode.FIXED -> R.string.settings_theme_mode_fixed to null

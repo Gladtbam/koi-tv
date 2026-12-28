@@ -17,7 +17,6 @@ internal fun StartingItem.startingState(detail: ItemDetail, request: PlaybackReq
     pauseInfo = settings.pauseInfo,
     playingClock = settings.playingClock,
     subtitlesInBlackBar = settings.subtitlesInBlackBar,
-    pictureBrightnessPercent = settings.pictureBrightnessPercent,
     textSubtitleStyle = settings.textSubtitleStyle,
     subtitleTiming = playing.subtitleTiming,
     pictureSize = playing.pictureSize,

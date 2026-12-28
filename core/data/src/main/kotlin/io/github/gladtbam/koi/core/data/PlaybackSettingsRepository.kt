@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.DialogueBoost
 import io.github.gladtbam.koi.core.model.HdrVideoMode
 import io.github.gladtbam.koi.core.model.LeadingSilence
+import io.github.gladtbam.koi.core.model.NightSchedule
 import io.github.gladtbam.koi.core.model.PcmChannels
 import io.github.gladtbam.koi.core.model.PictureBrightness
 import io.github.gladtbam.koi.core.model.PlayingClock
@@ -87,6 +88,8 @@ data class PlaybackSettings(
     val alignSubtitles: Boolean = true,
     /** 画面调暗到百分之几，字幕和控制栏一起，见 [PictureBrightness]。 */
     val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
+    /** 夜里播放时自动调暗画面、打开夜间模式。 */
+    val nightSchedule: NightSchedule = NightSchedule(),
     /** 统一各片音量：边播边量响度，把不同影片慢慢调到相近的音量。只对本机解码的音频有效。 */
     val volumeLeveling: Boolean = false,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
@@ -123,6 +126,7 @@ data class PlaybackSettings(
     internal fun coerced() = copy(
         subtitleLook = subtitleLook.coerced(),
         pictureBrightnessPercent = PictureBrightness.coerced(pictureBrightnessPercent),
+        nightSchedule = nightSchedule.coerced(),
     ).withAudioDelays(audioDelays.coerced())
 
     /** 把 [keys] 按一下都设成 [action]，见 [RemoteKeyBindings.withAction]。 */

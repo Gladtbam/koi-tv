@@ -66,6 +66,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "hdrVideo" to SettingsGroup.PLAYBACK,
     "castReceiver" to SettingsGroup.PLAYBACK,
     "pictureBrightnessPercent" to SettingsGroup.PLAYBACK,
+    "nightSchedule" to SettingsGroup.PLAYBACK,
     "audioPassthrough" to SettingsGroup.AUDIO,
     "dolbyDigitalOutput" to SettingsGroup.AUDIO,
     "pcmChannels" to SettingsGroup.AUDIO,

@@ -25,7 +25,7 @@ class SettingEntriesTest {
         val pages = mapOf(
             SettingsCategory.ACCOUNTS to rowsIn("category/AccountSettingsPage.kt"),
             SettingsCategory.INTERFACE to rowsIn("category/InterfaceSettingsPage.kt", "category/ThemeRows.kt"),
-            SettingsCategory.PLAYBACK to rowsIn("category/PlaybackSettingsPage.kt"),
+            SettingsCategory.PLAYBACK to rowsIn("category/PlaybackSettingsPage.kt", "category/NightRows.kt"),
             SettingsCategory.AUDIO to rowsIn("category/AudioSettingsPage.kt"),
             SettingsCategory.SUBTITLES to rowsIn("category/SubtitleSettingsPage.kt"),
             SettingsCategory.REMOTE to rowsIn("category/RemoteSettingsPage.kt"),

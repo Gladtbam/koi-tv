@@ -143,6 +143,9 @@
     <string name="player_night_mode_passthrough">这条音轨直接交给功放，夜间模式不起作用，请在功放上开启</string>
     <string name="player_key_night_mode_on">夜间模式：开</string>
     <string name="player_key_night_mode_off">夜间模式：关</string>
+    <string name="player_night_hint">夜间时段，只对这次观看有效</string>
+    <string name="player_night_began">已进入夜间时段，画面和声音已调整</string>
+    <string name="player_night_ended">夜间时段已结束，画面和声音已恢复</string>
     <string name="player_seek_bar">进度条</string>
     <string name="player_seek_bar_position">%1$s，共 %2$s</string>
     <string name="player_jump_to_time">跳到指定时间</string>

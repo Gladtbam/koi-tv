@@ -128,6 +128,11 @@ internal fun PlaybackSettingsPage(
                 modifier = Modifier.settingRow(focusMemory, "playingClock"),
             )
         }
+        nightRows(
+            uiState.playback.nightSchedule,
+            onChange = { change -> viewModel.updatePlayback { it.copy(nightSchedule = change(it.nightSchedule)) } },
+            focusMemory,
+        )
         item {
             ChoiceSettingRow(
                 title = stringResource(R.string.settings_default_quality),

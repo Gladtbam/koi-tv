@@ -78,7 +78,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -202,10 +201,13 @@ class PlayerViewModel @AssistedInject constructor(
     /** 开始播放时从设置读，播放中不变。 */
     private var tuning = PlaybackSettings().toTuning()
 
+    private val night = NightTime(playbackSettings)
+
     /** 播放中能改、马上生效的：字幕时间、声音、速度、画面比例。 */
     private val live = LiveSettings(
-        stage, viewModelScope, applicationScope, playbackSettings, playbackMemory,
+        stage, viewModelScope, applicationScope, playbackSettings, playbackMemory, night,
         soundOutput = { playerFactory.soundOutput.value },
+        onNightChanged = { began -> notices.show(if (began) PlayerNotice.NIGHT_BEGAN else PlayerNotice.NIGHT_ENDED, NoticeBoard.LONG_NOTICE_MS) },
     )
     override val adjust: LiveAdjustments get() = live
     private val offers = SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
@@ -560,9 +562,7 @@ class PlayerViewModel @AssistedInject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
     init {
-        viewModelScope.launch {
-            playbackSettings.settings.map { it.toAdjustments() }.distinctUntilChanged().collect(live::adjust)
-        }
+        viewModelScope.launch { night.settings.collect(live::follow) }
         viewModelScope.launch { playerFactory.soundOutput.collect { output -> stage.update { it.copy(soundOutput = output) } } }
         viewModelScope.launch {
             // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
@@ -889,7 +889,7 @@ class PlayerViewModel @AssistedInject constructor(
         if (picked.subtitlePicked) choices.subtitle(playing, picked.subtitle)
 
         if (plans.quality == null) plans.quality = settings.defaultQuality
-        live.adjust(settings.toAdjustments())
+        live.follow(night.applied(settings))
         playing.autoQuality = AutoQuality.choose(version, bandwidth, plans.canTranscodeVideo)
         secondaryPosition = settings.secondarySubtitlePosition
         tuning = settings.toTuning()
@@ -921,6 +921,8 @@ class PlayerViewModel @AssistedInject constructor(
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,
             playbackSpeed = live.playbackSpeed,
+            pictureBrightnessPercent = live.pictureBrightnessPercent,
+            nightAdjusted = night.active,
             softwareDecoding = softwareDecoding,
             soundOutput = playerFactory.soundOutput.value,
             sleepTimer = sleep.timer,

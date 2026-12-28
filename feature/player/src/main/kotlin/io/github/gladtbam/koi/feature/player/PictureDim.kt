@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,7 +16,11 @@ import io.github.gladtbam.koi.core.model.PictureBrightness
  */
 @Composable
 internal fun PictureDim(percent: Int) {
-    if (percent >= PictureBrightness.DEFAULT_PERCENT) return
-    val black = KoiTheme.colors.videoBackground.copy(alpha = 1 - percent / 100f)
-    Spacer(modifier = Modifier.fillMaxSize().drawBehind { drawRect(black) })
+    // 慢一点变：到了夜里那段时间自己调暗时，突然暗一大截会以为出了问题
+    val alpha = animateFloatAsState(1 - percent / 100f, tween(DIM_MILLIS))
+    if (percent >= PictureBrightness.DEFAULT_PERCENT && alpha.value == 0f) return
+    val black = KoiTheme.colors.videoBackground
+    Spacer(modifier = Modifier.fillMaxSize().drawBehind { drawRect(black, alpha = alpha.value) })
 }
+
+private const val DIM_MILLIS = 400

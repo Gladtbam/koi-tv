@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.feature.player.AudioOption
+import io.github.gladtbam.koi.feature.player.NightTime
 import io.github.gladtbam.koi.feature.player.NoticeBoard
 import io.github.gladtbam.koi.feature.player.PlaybackActions
 import io.github.gladtbam.koi.feature.player.PlayerError
@@ -96,7 +97,9 @@ class CastViewModel @Inject constructor(
         .flatMapLatest { it?.reconnecting ?: flowOf(false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), false)
 
-    val settings: StateFlow<PlaybackSettings> = playbackSettings.settings
+    private val night = NightTime(playbackSettings)
+
+    val settings: StateFlow<PlaybackSettings> = night.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, PlaybackSettings())
 
     private val screen = receiver.attach()
@@ -154,7 +157,7 @@ class CastViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            playbackSettings.settings.map { it.toAdjustments() }.distinctUntilChanged().collect { adjustments ->
+            night.settings.map { it.toAdjustments() }.distinctUntilChanged().collect { adjustments ->
                 _playback.value?.adjust(adjustments)
                 _uiState.update { it.copy(nightMode = adjustments.nightMode) }
             }
@@ -231,7 +234,7 @@ class CastViewModel @Inject constructor(
     private fun start() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val settings = playbackSettings.settings.first()
+            val settings = night.applied(playbackSettings.settings.first())
             val substituteRules = fontRules.rules.first()
             val target = applied ?: return@launch
             languages = settings.languages
@@ -427,6 +430,7 @@ class CastViewModel @Inject constructor(
     }
 
     override fun setNightMode(enabled: Boolean) {
+        if (night.setNightMode(enabled)) return
         viewModelScope.launch { playbackSettings.update { it.copy(nightMode = enabled) } }
     }
 

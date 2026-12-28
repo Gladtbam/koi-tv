@@ -175,6 +175,14 @@
     <string name="settings_playing_clock_hour_detail">每到整點，在右上角顯示 10 秒</string>
     <string name="settings_playing_clock_always">一直顯示</string>
     <string name="settings_playing_clock_always_detail">右上角半透明的小時鐘</string>
+    <string name="settings_night_schedule">夜間自動調整</string>
+    <string name="settings_night_schedule_detail">在設定的時段播放時，自動調暗畫面、開啟夜間模式，之後恢復平時的設定。播放中手動修改的，只對這次觀看有效</string>
+    <string name="settings_night_start">夜間開始時間</string>
+    <string name="settings_night_end">夜間結束時間</string>
+    <string name="settings_night_brightness">夜間畫面亮度</string>
+    <string name="settings_night_brightness_off">不調暗</string>
+    <string name="settings_night_sound">夜間壓低響聲</string>
+    <string name="settings_night_sound_detail">開啟夜間模式，壓低響的、抬高輕的。直接交給擴大機的音訊不受影響</string>
     <string name="settings_volume_leveling">統一各片音量</string>
     <string name="settings_volume_leveling_detail">邊播放邊測量響度，把不同影片慢慢調到相近的音量，片內的強弱對比不變。直接交給擴大機的杜比、DTS 音訊不受影響</string>
     <string name="settings_night_mode">夜間模式</string>

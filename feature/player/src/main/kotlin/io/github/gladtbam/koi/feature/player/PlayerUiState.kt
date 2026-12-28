@@ -116,6 +116,8 @@ sealed interface PlayerUiState {
         val subtitlesInBlackBar: Boolean = false,
         /** 画面调暗到百分之几，见 [PictureBrightness]。 */
         val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
+        /** 正按“夜间自动调整”来，见 [NightTime]：亮度和夜间模式改了只在这次有效。 */
+        val nightAdjusted: Boolean = false,
         /** 统一各片音量开着，见设置里的同名开关。 */
         val volumeLeveling: Boolean = false,
         /** 夜间模式开着，见设置里的同名开关。 */
@@ -419,6 +421,10 @@ enum class PlayerNotice {
 
     /** 内存或者存储空间不够。 */
     SCREENSHOT_FAILED,
+
+    /** 播放中到了、过了“夜间自动调整”的那段时间，画面或声音跟着变了。 */
+    NIGHT_BEGAN,
+    NIGHT_ENDED,
 
     /** 换画质或换音轨时服务器不肯给新的流，原来的接着播；原因在 [PlayerUiState.Ready.switchError]。 */
     SWITCH_FAILED,
