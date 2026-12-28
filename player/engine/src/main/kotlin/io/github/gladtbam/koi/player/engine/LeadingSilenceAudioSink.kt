@@ -10,6 +10,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * 开始播放、跳转后先送 [silenceMillis] 静音，见 [io.github.gladtbam.koi.core.model.LeadingSilence]。
@@ -103,7 +104,8 @@ internal class LeadingSilenceAudioSink(
         val pieceUs = frames * C.MICROS_PER_SECOND / format.sampleRate
         // 不够一帧的算一帧
         val pieces = ((silenceMillis * 1_000L + pieceUs - 1) / pieceUs).toInt()
-        val buffer = ByteBuffer.allocateDirect(bytes.size).put(bytes)
+        // 音频输出只收小端的，ByteBuffer 默认是大端
+        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.LITTLE_ENDIAN).put(bytes)
         return Silence(buffer, pieceUs, pieces, timeUs - pieces * pieceUs)
     }
 

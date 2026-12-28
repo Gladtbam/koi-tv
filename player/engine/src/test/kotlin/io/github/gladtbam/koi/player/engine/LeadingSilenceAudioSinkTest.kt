@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.audio.AudioSink
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,8 @@ class LeadingSilenceAudioSinkTest {
         when (method.name) {
             "handleBuffer" -> {
                 val buffer = args[0] as ByteBuffer
+                // 真的音频输出收到别的会抛出异常，整部片子都放不了
+                assertEquals(ByteOrder.LITTLE_ENDIAN, buffer.order())
                 if (refuse > 0) {
                     refuse--
                     buffer.position(buffer.position() + buffer.remaining() / 2)
@@ -55,7 +58,7 @@ class LeadingSilenceAudioSinkTest {
 
     private fun pcm(channels: Int = 2, sampleRate: Int = 48_000) = format(MimeTypes.AUDIO_RAW, channels, sampleRate, C.ENCODING_PCM_16BIT)
 
-    private fun sound(bytes: Int = 4_096): ByteBuffer = ByteBuffer.allocateDirect(bytes).apply {
+    private fun sound(bytes: Int = 4_096): ByteBuffer = ByteBuffer.allocateDirect(bytes).order(ByteOrder.LITTLE_ENDIAN).apply {
         repeat(bytes) { put(1) }
         rewind()
     }
