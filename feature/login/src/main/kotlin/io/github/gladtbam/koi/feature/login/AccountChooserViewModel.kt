@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.SessionRepository
+import io.github.gladtbam.koi.core.data.SettingsLock
 import io.github.gladtbam.koi.core.model.ItemImage
 import io.github.gladtbam.koi.core.model.PinCheck
 import javax.inject.Inject
@@ -32,7 +33,11 @@ data class ChooserAccount(
 class AccountChooserViewModel @Inject constructor(
     sessionRepository: SessionRepository,
     private val gate: AccountGate,
+    settingsLock: SettingsLock,
 ) : ViewModel() {
+
+    /** 添加账号之前要输入设置锁的 PIN。 */
+    val settingsLocked: StateFlow<Boolean> = settingsLock.enabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** null 表示还没读到。 */
     val accounts: StateFlow<List<ChooserAccount>?> = combine(

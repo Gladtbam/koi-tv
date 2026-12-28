@@ -14,11 +14,13 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.TitleFacet
+import java.text.CollationKey
 import java.text.Collator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -58,7 +60,12 @@ class FacetsViewModel @AssistedInject constructor(
     init {
         load()
         viewModelScope.launch {
-            playbackEvents.refreshOnChange(_uiState) { if (loadJob?.isActive != true) load(quiet = true) }
+            // 在别的页面上看过、收藏了什么也会来问，但数量多半没变：等这一页显示出来再读，隔着几次变化也只读一次
+            playbackEvents.refreshes.collectLatest {
+                _uiState.subscriptionCount.first { it > 0 }
+                loadJob?.join()
+                load(quiet = true)
+            }
         }
     }
 
@@ -87,9 +94,12 @@ class FacetsViewModel @AssistedInject constructor(
 
 /** 按 [sort] 排好。数量一样的按名称排；[collator] 按界面语言，中文名按拼音。 */
 internal fun List<FacetCount>.sortedFor(sort: FacetSort, collator: Collator): List<FacetCount> {
-    val byName = Comparator<FacetCount> { a, b -> collator.compare(a.facet.name, b.facet.name) }
-    return when (sort) {
-        FacetSort.NAME -> sortedWith(byName)
-        FacetSort.COUNT -> sortedWith(compareByDescending<FacetCount> { it.count }.then(byName))
+    // 每个名字的排序键只算一次：有几百家公司，比较时反复算，弱设备上换个排序要卡一下
+    val keyed = map { it to collator.getCollationKey(it.facet.name) }
+    val byName = compareBy<Pair<FacetCount, CollationKey>> { it.second }
+    val sorted = when (sort) {
+        FacetSort.NAME -> keyed.sortedWith(byName)
+        FacetSort.COUNT -> keyed.sortedWith(compareByDescending<Pair<FacetCount, CollationKey>> { it.first.count }.then(byName))
     }
+    return sorted.map { it.first }
 }

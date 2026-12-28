@@ -156,11 +156,9 @@ internal fun BaseItemDto.toFilmPart(baseUrl: String): FilmPart {
 private fun <T> List<NamedIdDto>?.named(create: (id: String, name: String) -> T): List<T> =
     orEmpty().mapNotNull { create(it.id?.content ?: return@mapNotNull null, it.name ?: return@mapNotNull null) }
 
-/** 这部作品的类型和制作公司，算总数用，每一种只算一次。 */
-internal fun BaseItemDto.countedFacets(): List<TitleFacet> = (
+internal fun FacetedItemDto.facets(): List<TitleFacet> =
     genreItems.named { id, name -> TitleFacet(TitleFacet.Kind.GENRE, id, name) } +
         studios.named { id, name -> TitleFacet(TitleFacet.Kind.STUDIO, id, name) }
-    ).filter { it.name.isNotBlank() }.distinctBy { it.kind to it.id }
 
 /** 条目的章节，包括片头片尾标记。有些版本的 Emby 只在版本（媒体源）上给章节，这时取第一个版本的。 */
 internal val BaseItemDto.markerChapters: List<ChapterDto>

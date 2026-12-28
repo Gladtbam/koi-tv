@@ -116,12 +116,12 @@ fun Modifier.returnFocusOnEnter(memory: FocusMemory): Modifier = then(RowFocusEl
 /**
  * 页面里的一块（比如搜索页左边的键盘）自己记住上次停留的控件，焦点从旁边回来时放回去。
  * 里面的控件照样用整页的 [restorableFocus]。
+ *
+ * [lastKey] 是上次停留的控件，要改变焦点回来时放到哪里（比如那一项没了）时传进来。
  */
 @Composable
-fun Modifier.returnFocusToLast(): Modifier {
-    val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
-    return then(RowFocusElement(lastKey)).focusGroup()
-}
+fun Modifier.returnFocusToLast(lastKey: MutableState<String?> = rememberSaveable { mutableStateOf(null) }): Modifier =
+    then(RowFocusElement(lastKey)).focusGroup()
 
 /**
  * 焦点所在的那一项没了（标记为看过、取消收藏、移出“继续观看”）时，把焦点放到 [replacement] 给出的那一项上。

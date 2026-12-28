@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -41,6 +42,7 @@ import io.github.gladtbam.koi.core.model.PlaybackRequest
 import io.github.gladtbam.koi.core.model.RemotePage
 import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.feature.detail.DetailScreen
 import io.github.gladtbam.koi.feature.detail.PersonScreen
 import io.github.gladtbam.koi.feature.home.HomeScreen
@@ -135,7 +137,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             }
         }
     }
-    val settingsGuard = rememberSettingsGuard(backStack)
+    val settingsGuard = rememberSettingsGuard(root, backStack)
     // 导航里的媒体库整个应用共用一份，不跟着页面走
     val navigationViewModel: NavigationViewModel = hiltViewModel()
     val libraries by navigationViewModel.libraries.collectAsStateWithLifecycle()
@@ -260,6 +262,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                         onItemMenu = ::openCardMenu,
                         onOpenRow = { backStack.openRow(it) },
                         onPlay = ::play,
+                        guardSignOut = settingsGuard::open,
                     )
                 }
             }
@@ -281,11 +284,12 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                 if (key.topLevel) WithDrawer(TopLevel.Library(key.parentId), screen) else screen()
             }
             entry<FacetsKey> { key ->
+                val resources = LocalResources.current
                 FacetsScreen(
                     libraryId = key.libraryId,
                     libraryName = key.libraryName,
                     kind = key.kind,
-                    onOpenFacet = { backStack.openLibraryFacet(key, it) },
+                    onOpenFacet = { backStack.openLibraryFacet(key, it, resources.joinWithDot(listOf(it.name, key.libraryName))) },
                 )
             }
             entry<UpcomingKey> { key ->

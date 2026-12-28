@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.server.emby
 
 import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
+import io.github.gladtbam.koi.server.common.countFacets
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -185,6 +186,13 @@ internal data class NamedIdDto(val name: String? = null, val id: JsonPrimitive? 
 /** 媒体库里出现过的类型、年份、分级等，一种一个接口。分级这种没有自己页面的，[NamedIdDto.id] 不一定有。 */
 @Serializable
 internal data class NamedValuesDto(val items: List<NamedIdDto> = emptyList())
+
+/** 只有类型和制作公司的一部作品，算各有多少部用，见 [countFacets]。 */
+@Serializable
+internal data class FacetedItemDto(val genreItems: List<NamedIdDto>? = null, val studios: List<NamedIdDto>? = null)
+
+@Serializable
+internal data class FacetedPageDto(val items: List<FacetedItemDto> = emptyList())
 
 /** 条目里的一位演职人员。[type] 是 Actor、Director、Writer、Producer、GuestStar、Composer 等。 */
 @Serializable

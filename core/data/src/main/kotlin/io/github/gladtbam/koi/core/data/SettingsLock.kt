@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /**
  * 给设置上的锁：打开以后，进设置、添加和退出账号都要先输入 PIN，免得孩子改设置。所有账号共用一个 PIN，和各账号自己的分开。
  *
- * 输过 PIN 只记在内存里：离开设置就重新锁上（[relock]），离开 Koi 很久再回来也是。
+ * 输过 PIN 只记在内存里：离开设置就重新锁上（[relock]），离开 Koi、或者设置被播放页盖住很久再回来也是。
  */
 interface SettingsLock {
     /** 设了 PIN。 */
@@ -31,7 +31,7 @@ interface SettingsLock {
     /** 去掉 PIN；[pin] 不对时留着。 */
     suspend fun clearPin(pin: String): PinCheck
 
-    /** 应用有没有页面显示着。 */
+    /** 设置所在的页面有没有显示着；播放页盖在上面时没有。 */
     fun setForeground(visible: Boolean)
 }
 

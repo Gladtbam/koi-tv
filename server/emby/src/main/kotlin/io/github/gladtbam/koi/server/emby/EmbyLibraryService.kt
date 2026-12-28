@@ -28,6 +28,8 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.Studio
 import io.github.gladtbam.koi.core.model.UpcomingEpisode
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
+import io.github.gladtbam.koi.server.common.FACET_PAGE_SIZE
+import io.github.gladtbam.koi.server.common.countFacets
 import io.github.gladtbam.koi.server.common.urlEncode
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -241,24 +243,26 @@ internal class EmbyLibraryService @Inject constructor(
         ServerResult.Success(values.mapNotNull { value -> value.name?.ifBlank { null }?.let { value.id?.content.orEmpty() to it } })
     }
 
-    /** Emby 列类型和制作公司时不说各有多少部，把库里作品的类型和公司都读来自己数。 */
     override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> =
         call(session, notFound = ServerError.ITEM_NOT_FOUND) {
-            val result = items(
-                session,
-                "/Users/${urlEncode(session.userId)}/Items",
-                mapOf(
-                    "ParentId" to parentId,
-                    "Recursive" to true,
-                    "IncludeItemTypes" to kind.itemTypes(),
-                    "Fields" to "Genres,Studios",
-                    "EnableImages" to false,
-                    "EnableUserData" to false,
-                    "EnableTotalRecordCount" to false,
-                ),
+            val query = mapOf(
+                "ParentId" to parentId,
+                "Recursive" to true,
+                "IncludeItemTypes" to kind.itemTypes(),
+                "Fields" to "Genres,Studios",
+                "SortBy" to "SortName",
+                "EnableImages" to false,
+                "EnableUserData" to false,
+                "EnableTotalRecordCount" to false,
+                "Limit" to FACET_PAGE_SIZE,
             )
-            val same = result.items.flatMap { it.countedFacets() }.groupBy { it.kind to it.id }
-            ServerResult.Success(same.values.map { FacetCount(it.first(), it.size) })
+            val path = "/Users/${urlEncode(session.userId)}/Items"
+            ServerResult.Success(
+                countFacets { start ->
+                    val body = http.get(session.server.baseUrl, path, session.accessToken, query + ("StartIndex" to start))
+                    EmbyJson.decodeFromString<FacetedPageDto>(body).items.map { it.facets() }
+                },
+            )
         }
 
     /** [browse] 和 [browseNames] 共用的查询条件，两者的顺序才一致。 */

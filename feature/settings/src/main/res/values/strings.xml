@@ -28,7 +28,7 @@
     <string name="settings_lock">Settings lock</string>
     <string name="settings_lock_detail">Ask for a 4-digit PIN before opening settings, or adding or signing out an account</string>
     <string name="settings_lock_new">Enter a new 4-digit PIN</string>
-    <string name="settings_lock_forgot">Shared by all accounts on this TV.\nIf you forget it, clear Koi\'s data and sign in again.</string>
+    <string name="settings_lock_forgot">Separate from account PINs, shared by all accounts.\nIf you forget it, clear Koi\'s data and sign in again.</string>
     <string name="settings_ask_account">Choose account at startup</string>
     <string name="settings_ask_account_detail">Ask who\'s watching when Koi opens</string>
     <string name="account_names_title">Account names and order</string>

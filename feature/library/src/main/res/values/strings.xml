@@ -61,10 +61,10 @@
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
     <!-- 类型和制作公司总览 -->
     <string name="library_facets">Categories</string>
-    <string name="library_facets_title">Genres and studios</string>
+    <string name="library_facets_title">Categories</string>
     <string name="library_facets_genres">Genres</string>
     <string name="library_facets_studios">Studios</string>
-    <string name="library_facets_sort_count">Number of titles</string>
+    <string name="library_facets_sort_count">Count</string>
     <plurals name="library_facets_count">
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>

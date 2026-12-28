@@ -1,8 +1,10 @@
 package io.github.gladtbam.koi.core.data
 
+import io.github.gladtbam.koi.core.model.PlaybackPermissions
 import io.github.gladtbam.koi.core.model.ProxyType
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerProxy
+import io.github.gladtbam.koi.core.model.SyncPlayAccess
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -20,7 +22,9 @@ class StoredSessionsFormatTest {
               "addresses": ["http://nas:8096", "https://nas.example"], "macAddress": "001122334455",
               "parallelLoading": true, "fastestAddress": true
             },
-            "userId": "u1", "userName": "小明", "accessToken": "t1", "nickname": "家里"
+            "userId": "u1", "userName": "小明", "accessToken": "t1", "nickname": "家里",
+            "permissions": {"remux": true, "videoTranscoding": false, "audioTranscoding": true, "remoteSubtitles": true},
+            "avatarPath": "/avatar", "syncPlay": "JOIN", "administrator": true
           }],
           "activeKey": "s1/u1",
           "pins": {"s1/u1": {"salt": "ab", "hash": "cd"}},
@@ -33,7 +37,8 @@ class StoredSessionsFormatTest {
             },
             "s2": {"headers": [{"name": "X-Old", "value": "w"}], "addresses": ["http://old"]}
           },
-          "expiredNames": {"s2/u2": "爸妈"}
+          "expiredNames": {"s2/u2": "爸妈"},
+          "addressSpeeds": {"s1": {"atMillis": 5, "bitsPerSecond": {"http://nas:8096": 900000000}}}
         }
     """.trimIndent()
 
@@ -44,6 +49,9 @@ class StoredSessionsFormatTest {
         assertEquals(session.key, stored.activeKey)
         assertEquals(listOf("家里", "001122334455"), listOf(session.nickname, session.server.macAddress))
         assertTrue(session.server.parallelLoading && session.server.fastestAddress && !stored.askOnStart)
+        assertEquals(PlaybackPermissions(remux = true, videoTranscoding = false, audioTranscoding = true, remoteSubtitles = true), session.permissions)
+        assertEquals(listOf("/avatar", SyncPlayAccess.JOIN, true), listOf(session.avatarPath, session.syncPlay, session.administrator))
+        assertEquals(mapOf("s1" to MeasuredAddresses(5, mapOf("http://nas:8096" to 900_000_000L))), stored.addressSpeeds)
         assertEquals(StoredPin("ab", "cd"), stored.pins[session.key])
         assertEquals(StoredPin("ef", "01"), stored.settingsPin)
         assertEquals(

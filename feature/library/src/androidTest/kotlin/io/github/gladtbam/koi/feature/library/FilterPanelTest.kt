@@ -40,6 +40,7 @@ class FilterPanelTest {
                     filter = BrowseFilter(),
                     options = FilterOptions(),
                     failed = false,
+                    fixed = null,
                     onRetry = {},
                     onSelect = {},
                     onClose = { open = false },

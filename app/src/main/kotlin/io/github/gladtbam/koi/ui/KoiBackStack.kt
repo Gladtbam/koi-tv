@@ -46,9 +46,9 @@ internal fun MutableList<NavKey>.openPerson(personId: String) = openOnce(PersonK
 internal fun MutableList<NavKey>.openFacet(facet: TitleFacet) =
     openOnce(LibraryKey(parentId = "", name = facet.name, kind = BrowseKind.ALL_TITLES, facet = facet))
 
-/** 从总览 [from] 里选了一类：只列这个媒体库里的。 */
-internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleFacet) =
-    openOnce(LibraryKey(from.libraryId, facet.name, from.kind, facet = facet))
+/** 从总览 [from] 里选了一类：只列这个媒体库里的。[title] 要带上媒体库的名字，加到首页后才分得清是哪个库的。 */
+internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleFacet, title: String) =
+    openOnce(LibraryKey(from.libraryId, title, from.kind, facet = facet))
 
 /** 首页上自己加的行：打开它的完整列表。 */
 internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) =

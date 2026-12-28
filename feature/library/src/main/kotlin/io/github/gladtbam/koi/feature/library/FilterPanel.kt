@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.model.FilterOptions
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.SeriesStatus
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -53,6 +54,8 @@ internal fun FilterPanel(
     options: FilterOptions?,
     /** 没读到 [options]，可以重试。 */
     failed: Boolean,
+    /** 这一页只列某一类时是哪一种，不能再按它筛选。 */
+    fixed: TitleFacet.Kind?,
     onRetry: () -> Unit,
     onSelect: (BrowseFilter) -> Unit,
     onClose: () -> Unit,
@@ -146,7 +149,7 @@ internal fun FilterPanel(
             }
             return@LazyColumn
         }
-        if (options.genres.isNotEmpty()) {
+        if (options.genres.isNotEmpty() && fixed != TitleFacet.Kind.GENRE) {
             item(key = "genre") {
                 FilterRow(
                     title = stringResource(R.string.library_filter_genre),
@@ -179,7 +182,7 @@ internal fun FilterPanel(
                 }
             }
         }
-        if (options.tags.isNotEmpty()) {
+        if (options.tags.isNotEmpty() && fixed != TitleFacet.Kind.TAG) {
             item(key = "tag") {
                 FilterRow(
                     title = stringResource(R.string.library_filter_tag),
@@ -190,7 +193,7 @@ internal fun FilterPanel(
                 )
             }
         }
-        if (options.studios.isNotEmpty()) {
+        if (options.studios.isNotEmpty() && fixed != TitleFacet.Kind.STUDIO) {
             item(key = "studio") {
                 FilterRow(
                     title = stringResource(R.string.library_filter_studio),

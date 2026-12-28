@@ -54,8 +54,8 @@ class KoiBackStackTest {
     fun `从总览里选一类只列这个媒体库里的`() {
         val overview = FacetsKey("lib", "动画", BrowseKind.TV_SHOWS)
         val comedy = TitleFacet(TitleFacet.Kind.GENRE, "1", "喜剧")
-        stack.openLibraryFacet(overview, comedy)
-        assertEquals(LibraryKey("lib", "喜剧", BrowseKind.TV_SHOWS, facet = comedy), stack.last())
+        stack.openLibraryFacet(overview, comedy, "喜剧 · 动画")
+        assertEquals(LibraryKey("lib", "喜剧 · 动画", BrowseKind.TV_SHOWS, facet = comedy), stack.last())
     }
 
     @Test

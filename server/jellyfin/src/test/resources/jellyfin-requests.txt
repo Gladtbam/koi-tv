@@ -55,8 +55,7 @@ GET /Items/Filters includeItemTypes=Series&parentId=00000000-0000-0000-0000-0000
 GET /Studios enableImages=false&enableTotalRecordCount=false&enableUserData=false&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
 
 facetCounts
-GET /Genres enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=ItemCounts&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
-GET /Studios enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=ItemCounts&includeItemTypes=Series&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099
+GET /Items enableImages=false&enableTotalRecordCount=false&enableUserData=false&fields=Genres&fields=Studios&includeItemTypes=Series&limit=1000&parentId=00000000-0000-0000-0000-000000000001&recursive=true&sortBy=SortName&startIndex=0&userId=00000000-0000-0000-0000-000000000099
 
 upcomingEpisodes
 GET /Shows/Upcoming enableImageTypes=Primary&enableImageTypes=Thumb&enableImageTypes=Backdrop&enableUserData=true&fields=OriginalTitle&imageTypeLimit=1&limit=100&parentId=00000000-0000-0000-0000-000000000001&userId=00000000-0000-0000-0000-000000000099

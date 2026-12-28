@@ -41,6 +41,7 @@ fun StartupPrompt(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val download by viewModel.updateDownload.collectAsStateWithLifecycle()
+    val canAlwaysSend by viewModel.canAlwaysSend.collectAsStateWithLifecycle()
     // 放在 suppressed 判断之前：去看隐私政策再回来，开关保持原样
     var errorReportsOn by rememberSaveable { mutableStateOf(false) }
     if (suppressed) return
@@ -59,7 +60,7 @@ fun StartupPrompt(
             crash = current.crash,
             onSend = viewModel::sendCrash,
             onDiscard = viewModel::discardCrash,
-            onAlwaysSend = viewModel::alwaysSend,
+            onAlwaysSend = viewModel::alwaysSend.takeIf { canAlwaysSend },
         )
         is StartupPromptState.Update -> UpdateDialog(
             update = current.update,
@@ -115,7 +116,7 @@ private fun NoticeDialog(
 }
 
 @Composable
-private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -> Unit, onAlwaysSend: () -> Unit) {
+private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -> Unit, onAlwaysSend: (() -> Unit)?) {
     PromptDialog(
         spoken = spokenList(stringResource(R.string.telemetry_crash_title), stringResource(R.string.telemetry_crash_body)),
         onDismiss = onDiscard,
@@ -135,7 +136,7 @@ private fun CrashDialog(crash: PendingCrash, onSend: () -> Unit, onDiscard: () -
                 Text(stringResource(R.string.telemetry_crash_send))
             }
             Button(onClick = onDiscard) { Text(stringResource(R.string.telemetry_crash_discard)) }
-            OutlinedButton(onClick = onAlwaysSend) { Text(stringResource(R.string.telemetry_crash_always)) }
+            if (onAlwaysSend != null) OutlinedButton(onClick = onAlwaysSend) { Text(stringResource(R.string.telemetry_crash_always)) }
         }
     }
 }

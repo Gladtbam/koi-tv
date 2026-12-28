@@ -93,6 +93,8 @@ fun HomeScreen(
     onItemMenu: (item: MediaItem, inResumeRow: Boolean, inNextUp: Boolean) -> Unit,
     onOpenRow: (CustomHomeRow) -> Unit,
     onPlay: (PlaybackRequest) -> Unit,
+    /** 退出账号之前要经过的一步：设置上了锁时先输入 PIN。 */
+    guardSignOut: (signOut: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
     elsewhereViewModel: ElsewhereViewModel = hiltViewModel(),
@@ -116,7 +118,7 @@ fun HomeScreen(
             }
         },
         onRetry = viewModel::retry,
-        onLogout = viewModel::logout,
+        onLogout = { guardSignOut(viewModel::logout) },
         modifier = modifier,
     )
 }

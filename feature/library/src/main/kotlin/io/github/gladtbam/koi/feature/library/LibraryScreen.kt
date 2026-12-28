@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.library
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -44,6 +46,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +73,6 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
-import io.github.gladtbam.koi.core.model.PremiereQuarter
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.FocusMemory
@@ -181,7 +183,7 @@ fun LibraryScreen(
         modifier = modifier,
         posterSize = posterSize,
         onHome = onHome.takeIf { canAddToHome },
-        wholeLibrary = facet == null,
+        facet = facet?.kind,
     )
 }
 
@@ -196,8 +198,8 @@ internal fun LibraryScreenContent(
     posterSize: PosterSize = PosterSize.MEDIUM,
     /** 这一页在不在首页上；null 表示不能加到首页，没有这个按钮。 */
     onHome: Boolean? = null,
-    /** 列的是整个媒体库，不是其中一类：才有播出日历和类型总览。 */
-    wholeLibrary: Boolean = true,
+    /** 只列某一类时是哪一种；null 表示列的是整个媒体库，才有播出日历和类型总览。 */
+    facet: TitleFacet.Kind? = null,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -256,7 +258,7 @@ internal fun LibraryScreenContent(
                     acceptsFocus = everLoaded,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
-                    wholeLibrary = wholeLibrary,
+                    wholeLibrary = facet == null,
                     sort = uiState.sort,
                     filter = uiState.filter,
                     filterOptions = uiState.filterOptions,
@@ -328,6 +330,7 @@ internal fun LibraryScreenContent(
                     filter = uiState.filter,
                     options = uiState.filterOptions,
                     failed = uiState.filterOptionsFailed,
+                    fixed = facet,
                     onRetry = actions.onLoadFilterOptions,
                     onSelect = actions.onSelectFilter,
                     onClose = ::closeFilter,
@@ -363,7 +366,7 @@ private fun LibraryHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = KoiDimens.SafeAreaHorizontal)
+            .padding(start = KoiDimens.SafeAreaHorizontal, end = KoiDimens.SafeAreaHorizontal - HeaderFocusRoom)
             .padding(top = KoiDimens.SafeAreaVertical, bottom = 8.dp)
             .focusProperties { onEnter = { if (!acceptsFocus) cancelFocusChange() } }
             .focusGroup(),
@@ -387,6 +390,9 @@ private fun LibraryHeader(
         // 从网格按上键回到这一排时，回到上次选的那个按钮
         Row(
             modifier = Modifier
+                .leaveRoomFor(TitleMinWidth)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = HeaderFocusRoom)
                 .focusRestorer()
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -453,6 +459,18 @@ private fun LibraryHeader(
             }
         }
     }
+}
+
+/** 按钮多、字又大时，标题至少留这么宽，按钮放不下的左右滚动。 */
+private val TitleMinWidth = 160.dp
+
+/** 按钮获得焦点时会放大，两边留出空间，不会被裁掉。 */
+private val HeaderFocusRoom = 8.dp
+
+/** 放在 Row 里：给另一边的内容至少留出 [width]。 */
+private fun Modifier.leaveRoomFor(width: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(maxWidth = (constraints.maxWidth - width.roundToPx()).coerceAtLeast(constraints.minWidth)))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** 标题栏这一行的最后一个按钮，按右键不往下跑到跳转栏。 */

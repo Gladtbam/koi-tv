@@ -102,7 +102,12 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     var facets: ServerResult<List<FacetCount>> = ServerResult.Success(emptyList())
 
-    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind) = facets
+    var facetRequests = 0
+
+    override suspend fun facetCounts(session: Session, parentId: String, kind: BrowseKind): ServerResult<List<FacetCount>> {
+        facetRequests++
+        return facets
+    }
 
     /** 观看历史，按从第几项开始取；没有的当作空的一页。 */
     val history = mutableMapOf<Int, ServerResult<WatchHistoryPage>>()

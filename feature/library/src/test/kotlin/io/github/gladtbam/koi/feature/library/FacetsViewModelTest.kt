@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.showing
 import java.text.Collator
 import java.util.Locale
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,8 +24,10 @@ class FacetsViewModelTest {
 
     private val service = FakeMediaLibraryService()
 
-    private fun viewModel() =
-        FacetsViewModel("lib-1", BrowseKind.TV_SHOWS, FakeSessionRepository(), service, PlaybackEvents()).also { showing(it.uiState) }
+    private val events = PlaybackEvents()
+
+    private fun viewModel(shown: Boolean = true) =
+        FacetsViewModel("lib-1", BrowseKind.TV_SHOWS, FakeSessionRepository(), service, events).also { if (shown) showing(it.uiState) }
 
     private fun genre(name: String, count: Int) = FacetCount(TitleFacet(TitleFacet.Kind.GENRE, name, name), count)
     private fun studio(name: String, count: Int) = FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, name, name), count)
@@ -43,6 +46,21 @@ class FacetsViewModelTest {
         service.facets = ServerResult.Success(emptyList())
         viewModel.retry()
         assertEquals(FacetsUiState.Loaded(emptyList(), emptyList()), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `盖在下面时变了几次，显示出来只读一次`() = runTest {
+        val viewModel = viewModel(shown = false)
+        val before = service.facetRequests
+        service.facets = ServerResult.Success(listOf(genre("喜剧", 1)))
+        repeat(3) { events.onUserDataChanged("e$it") }
+        events.onServerChanged()
+        advanceUntilIdle()
+        assertEquals(before, service.facetRequests)
+        showing(viewModel.uiState)
+        advanceUntilIdle()
+        assertEquals(before + 1, service.facetRequests)
+        assertEquals(FacetsUiState.Loaded(listOf(genre("喜剧", 1)), emptyList()), viewModel.uiState.value)
     }
 
     @Test

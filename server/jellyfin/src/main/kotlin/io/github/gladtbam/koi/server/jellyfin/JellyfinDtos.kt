@@ -3,6 +3,8 @@
 package io.github.gladtbam.koi.server.jellyfin
 
 import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.TitleFacet
+import io.github.gladtbam.koi.server.common.countFacets
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.serialization.SerialName
@@ -69,17 +71,22 @@ internal data class CardUserDataDto(
     @SerialName("LastPlayedDate") val lastPlayedDate: LocalDateTime? = null,
 )
 
-/** 一种类型或一家制作公司，和它在媒体库里有多少部。 */
+/** 只有类型和制作公司的一部作品，算各有多少部用，见 [countFacets]。 */
 @Serializable
-internal data class CountedItemDto(
-    @SerialName("Id") val id: UUID,
-    @SerialName("Name") val name: String? = null,
-    @SerialName("MovieCount") val movieCount: Int? = null,
-    @SerialName("SeriesCount") val seriesCount: Int? = null,
-)
+internal data class FacetedItemDto(
+    @SerialName("GenreItems") val genres: List<NamedItemDto>? = null,
+    @SerialName("Studios") val studios: List<NamedItemDto>? = null,
+) {
+    fun facets(): List<TitleFacet> =
+        genres.orEmpty().map { TitleFacet(TitleFacet.Kind.GENRE, it.id.toString(), it.name.orEmpty()) } +
+            studios.orEmpty().map { TitleFacet(TitleFacet.Kind.STUDIO, it.id.toString(), it.name.orEmpty()) }
+}
 
 @Serializable
-internal data class CountedPageDto(@SerialName("Items") val items: List<CountedItemDto> = emptyList())
+internal data class NamedItemDto(@SerialName("Id") val id: UUID, @SerialName("Name") val name: String? = null)
+
+@Serializable
+internal data class FacetedPageDto(@SerialName("Items") val items: List<FacetedItemDto> = emptyList())
 
 @Serializable
 internal data class CardPageDto(

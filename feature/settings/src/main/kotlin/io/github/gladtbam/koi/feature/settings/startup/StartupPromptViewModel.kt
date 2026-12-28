@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.FirstRunNotice
+import io.github.gladtbam.koi.core.data.SettingsLock
 import io.github.gladtbam.koi.core.data.update.AppUpdates
 import io.github.gladtbam.koi.core.data.update.AvailableUpdate
 import io.github.gladtbam.koi.core.data.update.UpdateDownload
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,7 +58,11 @@ class StartupPromptViewModel @Inject constructor(
     private val notice: FirstRunNotice,
     private val telemetry: Telemetry,
     private val updates: AppUpdates,
+    settingsLock: SettingsLock,
 ) : ViewModel() {
+
+    /** 设置上了锁时不能在提示里打开错误报告，那是设置里的一项。 */
+    val canAlwaysSend: StateFlow<Boolean> = settingsLock.enabled.map { !it }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val state: StateFlow<StartupPromptState> = combine(
         notice.acknowledged,

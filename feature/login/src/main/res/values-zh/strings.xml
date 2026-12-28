@@ -5,6 +5,7 @@
     <string name="login_choose_add">添加账号</string>
     <string name="login_choose_locked">需要 PIN</string>
     <string name="login_choose_forgot">忘记 PIN 时，选“添加账号”重新登录该账号即可清除。</string>
+    <string name="login_choose_forgot_locked">忘记 PIN 时，选“添加账号”，输入设置锁的 PIN 后重新登录该账号即可清除。</string>
 
     <!-- 选择服务器 -->
     <string name="login_server_title">连接服务器</string>

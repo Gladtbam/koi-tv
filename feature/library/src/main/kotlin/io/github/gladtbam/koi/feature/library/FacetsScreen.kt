@@ -22,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -59,6 +61,7 @@ import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusToLast
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.text.Collator
 
 /** 一格的最小宽度：1080p 电视上（约 960dp 宽）一行 4 格。 */
@@ -122,10 +125,10 @@ internal fun FacetsContent(
                 )
                 is FacetsUiState.Loaded -> {
                     val facets = uiState.of(shown)
-                    RestoreFocusEffect(focusMemory, Unit)
                     // 每种排法各记各的滚动位置：换了从头开始，从列表页返回时回到原来的位置
                     key(shown, sort) {
                         if (facets.isEmpty()) {
+                            RestoreFocusEffect(focusMemory, Unit)
                             StatusMessage(text = stringResource(R.string.library_empty))
                         } else {
                             FacetGrid(facets, sort, focusMemory, onOpenFacet)
@@ -192,12 +195,26 @@ private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: Fo
     val gridState = rememberLazyGridState()
     var focusedKey by remember { mutableStateOf<String?>(null) }
     var focusedIndex by remember { mutableIntStateOf(0) }
+    val lastKey = rememberSaveable { mutableStateOf<String?>(null) }
+    val gridFocus = remember { FocusRequester() }
+    suspend fun show(key: String) {
+        val index = keys.indexOf(key)
+        if (index >= 0 && gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
+    }
     KeepFocusedInPlace(gridState, keys) { focusedKey }
+    RestoreFocusEffect(
+        memory = focusMemory,
+        key = Unit,
+        // 记住的那一类没有了，第一类又滚出了屏幕：放到屏幕上的第一类
+        onNotRestored = { gridFocus.tryRequestFocus() },
+        beforeRestore = { focusMemory.restoreKey?.let { show(it) } },
+    )
     LazyVerticalGrid(
         columns = GridCells.Adaptive(CellMinWidth),
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
+            .focusRequester(gridFocus)
             // 在后台刷新后焦点所在的那一类没有了：放到现在这个位置上的那一类
             .refocusWhenGone(
                 memory = focusMemory,
@@ -205,8 +222,12 @@ private fun FacetGrid(facets: List<FacetCount>, sort: FacetSort, focusMemory: Fo
                     // 移到上面的按钮上时也会问，那不是没有了
                     if (gone in keys || !gone.startsWith(FACET_PREFIX)) null else keys.getOrNull(focusedIndex.coerceAtMost(keys.lastIndex))
                 },
+                scrollTo = { next ->
+                    lastKey.value = next
+                    show(next)
+                },
             )
-            .returnFocusToLast(),
+            .returnFocusToLast(lastKey),
         contentPadding = PaddingValues(
             start = KoiDimens.SafeAreaHorizontal - RowInset,
             end = KoiDimens.SafeAreaHorizontal - RowInset,

@@ -10,28 +10,34 @@ import android.os.Bundle
  *
  * Android 11 起系统把屏保放在应用里的一个页面（DreamActivity）中显示。[countDream] 为 false 时 Koi 的屏保不算打开了
  * Koi：不然选了 Koi 屏保的电视放着不管，永远算不上离开，账号不会重新上锁。
+ *
+ * [only] 不为 null 时只看这一种页面，别的页面盖住它也算离开。
  */
 internal class AppForeground(
     private val countDream: Boolean,
+    private val only: Class<out Activity>? = null,
     private val onChange: (visible: Boolean, activity: Activity) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
 
     /** 不管是哪个页面。 */
-    constructor(countDream: Boolean, onChange: (visible: Boolean) -> Unit) : this(countDream, { visible, _ -> onChange(visible) })
+    constructor(countDream: Boolean, only: Class<out Activity>? = null, onChange: (visible: Boolean) -> Unit) :
+        this(countDream, only, { visible, _ -> onChange(visible) })
 
     private var started = 0
 
     /** 系统的隐藏类，只能按名字认。 */
     private val Activity.isDream: Boolean get() = javaClass.name.startsWith("android.service.dreams.")
 
+    private fun isIgnored(activity: Activity): Boolean = (activity.isDream && !countDream) || (only != null && !only.isInstance(activity))
+
     override fun onActivityStarted(activity: Activity) {
-        if (activity.isDream && !countDream) return
+        if (isIgnored(activity)) return
         started++
         if (started == 1) onChange(true, activity)
     }
 
     override fun onActivityStopped(activity: Activity) {
-        if ((activity.isDream && !countDream) || started == 0) return
+        if (isIgnored(activity) || started == 0) return
         started--
         if (started == 0) onChange(false, activity)
     }

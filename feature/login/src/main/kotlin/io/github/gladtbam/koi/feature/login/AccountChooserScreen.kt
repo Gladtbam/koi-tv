@@ -60,11 +60,13 @@ fun AccountChooserScreen(
     viewModel: AccountChooserViewModel = hiltViewModel(),
 ) {
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val settingsLocked by viewModel.settingsLocked.collectAsStateWithLifecycle()
     var unlocking by remember { mutableStateOf<ChooserAccount?>(null) }
     AccountChooserContent(
         accounts = accounts.orEmpty(),
         onChoose = { if (it.locked) unlocking = it else viewModel.enter(it.key) },
         onAddAccount = onAddAccount,
+        settingsLocked = settingsLocked,
         modifier = modifier,
     )
     unlocking?.let { account ->
@@ -82,6 +84,7 @@ internal fun AccountChooserContent(
     onChoose: (ChooserAccount) -> Unit,
     onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    settingsLocked: Boolean = false,
 ) {
     val initialFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -122,7 +125,11 @@ internal fun AccountChooserContent(
             Spacer(Modifier.height(16.dp))
             Button(onClick = onAddAccount) { Text(stringResource(R.string.login_choose_add)) }
             Text(
-                text = if (accounts.any { it.locked }) stringResource(R.string.login_choose_forgot) else "",
+                text = when {
+                    accounts.none { it.locked } -> ""
+                    settingsLocked -> stringResource(R.string.login_choose_forgot_locked)
+                    else -> stringResource(R.string.login_choose_forgot)
+                },
                 modifier = Modifier.padding(top = 16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

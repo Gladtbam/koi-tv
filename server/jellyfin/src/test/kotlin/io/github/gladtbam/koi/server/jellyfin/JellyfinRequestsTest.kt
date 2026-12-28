@@ -111,20 +111,20 @@ class JellyfinRequestsTest {
     }
 
     @Test
-    fun `每一类有多少部按媒体库的种类取，没有的不列`() {
-        val api = FakeJellyfinApi { path ->
-            if (path.endsWith("/Genres")) {
-                """{"Items":[{"Id":"${id(1)}","Name":"喜剧","SeriesCount":3,"MovieCount":2},{"Id":"${id(2)}","Name":"动作","SeriesCount":0,"MovieCount":5}]}"""
-            } else {
-                """{"Items":[{"Id":"${id(3)}","Name":"某公司","SeriesCount":1},{"Id":"${id(4)}","Name":" ","SeriesCount":4},{"Id":"${id(5)}"}]}"""
-            }
+    fun `每一类有多少部由库里的作品数出来，ID 和详情页上的一样`() {
+        val api = FakeJellyfinApi {
+            """{"Items":[{"GenreItems":[{"Id":"${id(1)}","Name":"喜剧"}],"Studios":[{"Id":"${id(3)}","Name":"某公司"}]},""" +
+                """{"GenreItems":[{"Id":"${id(1)}","Name":"喜剧"},{"Id":"${id(2)}","Name":"动作"}],"Studios":[]},{}]}"""
         }
-        val service = JellyfinLibraryService(api.clients)
-        fun counts(kind: BrowseKind) = (runBlocking { service.facetCounts(session, id(9), kind) } as ServerResult.Success).value
-
-        val comedy = TitleFacet(TitleFacet.Kind.GENRE, id(1), "喜剧")
-        assertEquals(listOf(FacetCount(comedy, 3), FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, id(3), "某公司"), 1)), counts(BrowseKind.TV_SHOWS))
-        assertEquals(listOf(FacetCount(comedy, 2), FacetCount(TitleFacet(TitleFacet.Kind.GENRE, id(2), "动作"), 5)), counts(BrowseKind.MOVIES))
+        val counts = runBlocking { JellyfinLibraryService(api.clients).facetCounts(session, id(9), BrowseKind.MOVIES) }
+        assertEquals(
+            listOf(
+                FacetCount(TitleFacet(TitleFacet.Kind.GENRE, id(1), "喜剧"), 2),
+                FacetCount(TitleFacet(TitleFacet.Kind.STUDIO, id(3), "某公司"), 1),
+                FacetCount(TitleFacet(TitleFacet.Kind.GENRE, id(2), "动作"), 1),
+            ),
+            (counts as ServerResult.Success).value,
+        )
     }
 
     @Test
@@ -139,6 +139,6 @@ class JellyfinRequestsTest {
     private companion object {
         /** 直接返回数组的接口。 */
         val ARRAYS = listOf("/Latest", "/LocalTrailers", "/SpecialFeatures")
-        val PARALLEL = setOf("filterOptions", "facetCounts", "extras", "missingEpisodes")
+        val PARALLEL = setOf("filterOptions", "extras", "missingEpisodes")
     }
 }
