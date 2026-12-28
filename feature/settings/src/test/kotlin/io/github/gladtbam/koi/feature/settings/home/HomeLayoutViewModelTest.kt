@@ -113,6 +113,13 @@ class HomeLayoutViewModelTest {
         assertEquals(HomeRowItem("custom-box", HomeRowKind.CUSTOM, "变形金刚（系列）"), viewModel.ready().rows.last())
         assertEquals(HomeRowAction.entries, viewModel.ready().rows.last().actions)
         assertFalse(HomeRowAction.REMOVE in viewModel.ready().rows.first().actions)
+        assertFalse(HomeRowAction.RENAME in viewModel.ready().rows.first().actions)
+
+        viewModel.rename("custom-box", "  变形金刚  ")
+        assertEquals("变形金刚", viewModel.ready().rows.last().name)
+        // 清空了就当没改
+        viewModel.rename("custom-box", " ")
+        assertEquals("变形金刚", viewModel.ready().rows.last().name)
 
         viewModel.onRowAction("custom-box", HomeRowAction.MOVE_TOP)
         viewModel.reset()

@@ -80,12 +80,18 @@ internal class SyncedSettingsCodec(
     /** 自己加的行按键存成一张表：两台电视各加一行时两行都在，这个版本读不懂的行也留得下来。 */
     private fun encodeHome(layout: HomeLayout): JsonObject {
         val sorted = layout.copy(hiddenRows = layout.hiddenRows.toSortedSet(), hiddenLibraries = layout.hiddenLibraries.toSortedSet())
-        val rows = layout.customRows.associate { it.key to SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), it) }
+        val rows = layout.customRows.associate { row ->
+            val written = SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), row)
+            // 带筛选的多包一层：旧版本不认识筛选，读得懂的话会当成整个媒体库的一行，再把筛选弄丢
+            row.key to if (row.view == null) written else JsonObject(mapOf(FILTERED_ROW to written))
+        }
         return JsonObject(SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject + (CUSTOM_ROWS to JsonObject(rows)))
     }
 
     private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
-        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.values?.mapNotNull { decodeOrNull(CustomHomeRow.serializer(), it) }
+        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.values?.mapNotNull {
+            decodeOrNull(CustomHomeRow.serializer(), (it as? JsonObject)?.get(FILTERED_ROW) ?: it)
+        }
         return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(customRows = rows ?: onto.customRows).coerced()
     }
 
@@ -167,6 +173,7 @@ internal class SyncedSettingsCodec(
 
         val SECTIONS: Set<String> = PLAYBACK_SECTIONS.keys + setOf(HOME, FONTS, APPEARANCE)
 
+        private const val FILTERED_ROW = "filtered"
         private const val CUSTOM_ROWS = "customRows"
         private const val FONT_STYLES = "styles"
         private const val FONT_NAMES = "fonts"

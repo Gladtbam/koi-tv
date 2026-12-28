@@ -52,7 +52,7 @@ internal fun MutableList<NavKey>.openLibraryFacet(from: FacetsKey, facet: TitleF
 
 /** 首页上自己加的行：打开它的完整列表。 */
 internal fun MutableList<NavKey>.openRow(row: CustomHomeRow) =
-    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet))
+    openOnce(LibraryKey(row.parentId, row.name, row.kind, row.landscape, facet = row.facet, opened = row.view))
 
 /** 打开 [key]；已经打开过就退回到那一页。连按两次确认键时第二次不会又叠上一层。 */
 internal fun MutableList<NavKey>.openOnce(key: NavKey) {

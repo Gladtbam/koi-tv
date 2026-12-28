@@ -6,9 +6,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
-import io.github.gladtbam.koi.core.data.HomeRowKeys
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
@@ -32,21 +31,14 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.TitleFacet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class LibraryUiState(
     val view: LibraryView = LibraryView(),
@@ -116,19 +108,23 @@ class LibraryViewModel @AssistedInject constructor(
     @Assisted private val parentId: String,
     @Assisted private val kind: BrowseKind,
     @Assisted private val facet: TitleFacet?,
+    @Assisted opened: HomeRowView?,
     private val sessionRepository: SessionRepository,
     private val libraryService: MediaLibraryService,
     playbackEvents: PlaybackEvents,
     private val jumpIndexBuilder: JumpIndexBuilder,
-    private val homeLayouts: HomeLayoutRepository,
-    private val libraryViews: LibraryViewRepository,
+    homeLayouts: HomeLayoutRepository,
+    libraryViews: LibraryViewRepository,
     posterSizeSetting: PosterSizeSetting,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        /** [facet] 不为 null 时只列这一类，用户另外选的筛选条件加在它上面。 */
-        fun create(parentId: String, kind: BrowseKind, facet: TitleFacet?): LibraryViewModel
+        /**
+         * [facet] 不为 null 时只列这一类，用户另外选的筛选条件加在它上面。
+         * [opened] 是从首页的一行打开时，那一行的排序和筛选。
+         */
+        fun create(parentId: String, kind: BrowseKind, facet: TitleFacet?, opened: HomeRowView?): LibraryViewModel
     }
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -136,13 +132,11 @@ class LibraryViewModel @AssistedInject constructor(
 
     val posterSize: StateFlow<PosterSize> = posterSizeSetting.size
 
-    /** 这一页在不在首页上，见 [toggleHomeRow]。 */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val onHome: StateFlow<Boolean> = sessionRepository.activeSession
-        .flatMapLatest { session ->
-            if (session == null) flowOf(false) else homeLayouts.layout(session.key).map { it.hasCustomRow(HomeRowKeys.custom(parentId, facet)) }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val homeRow = LibraryHomeRow(viewModelScope, sessionRepository, homeLayouts, parentId, kind, facet, _uiState.map { it.view })
+    private val viewMemory = LibraryViewMemory(sessionRepository, libraryViews, parentId, facet, opened)
+
+    /** 现在列的这些在不在首页上，见 [toggleHomeRow]。 */
+    val onHome: StateFlow<Boolean> get() = homeRow.onHome
 
     /** 同一时间只读一段内容：换排序、换筛选或跳转会取消正在读的那一页。 */
     private var loadJob: Job? = null
@@ -164,7 +158,8 @@ class LibraryViewModel @AssistedInject constructor(
 
     init {
         restoring = viewModelScope.launch {
-            restoreView()
+            val view = viewMemory.restore()
+            _uiState.update { it.copy(view = view) }
             load()
         }
         loadFilterOptions()
@@ -175,14 +170,8 @@ class LibraryViewModel @AssistedInject constructor(
 
     fun retry() = load()
 
-    /** 把这一页加到首页成为一行，或者从首页去掉。[title] 是行的标题；选的排序和筛选不带过去。 */
-    fun toggleHomeRow(title: String, landscape: Boolean) {
-        viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            val row = CustomHomeRow(parentId, title, kind, landscape, facet)
-            homeLayouts.update(session.key) { if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row) }
-        }
-    }
+    /** 把现在列的这些加到首页成为一行，或者从首页去掉。[name] 是行的标题。 */
+    fun toggleHomeRow(name: String, landscape: Boolean) = homeRow.toggle(name, landscape, _uiState.value.view)
 
     fun selectSort(sort: BrowseSort) = select(_uiState.value.view.copy(sort = sort))
 
@@ -194,24 +183,8 @@ class LibraryViewModel @AssistedInject constructor(
     private fun select(view: LibraryView) {
         if (view == _uiState.value.view) return
         _uiState.update { it.copy(view = view) }
-        remember(view)
+        viewModelScope.launch { viewMemory.remember(view) }
         load()
-    }
-
-    /** 用这个媒体库上次选的。看同类的页面（[facet]）布局跟着所在的媒体库，排序和筛选每次都从默认的开始。 */
-    private suspend fun restoreView() {
-        val session = sessionRepository.activeSession.first() ?: return
-        val view = libraryViews.view(session.key, parentId)
-        _uiState.update { it.copy(view = if (facet == null) view else LibraryView(layout = view.layout)) }
-    }
-
-    /** 看媒体库里某一类时不记；全部媒体库里的某一类（[parentId] 是空的）没有媒体库可跟，单独记布局。选完马上离开页面也要存上。 */
-    private fun remember(chosen: LibraryView) {
-        if (facet != null && parentId.isNotEmpty()) return
-        viewModelScope.launch {
-            val session = sessionRepository.activeSession.first() ?: return@launch
-            withContext(NonCancellable) { libraryViews.remember(session.key, parentId, if (facet == null) chosen else LibraryView(layout = chosen.layout)) }
-        }
     }
 
     /** 快滚到底时调用。正在读、已经读完或者上次读失败时不动。 */

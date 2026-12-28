@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.ItemImage
+import io.github.gladtbam.koi.feature.settings.cleanName
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,12 +53,9 @@ class AccountNamesViewModel @Inject constructor(private val sessions: SessionRep
 
     /** 空的、和用户名一样的，就是不起名字。 */
     fun rename(key: String, name: String) {
-        val nickname = name.trim().cutTo(MAX_LENGTH).trim()
+        val nickname = cleanName(name, MAX_LENGTH)
         viewModelScope.launch { sessions.update(key) { it.copy(nickname = nickname.takeUnless { new -> new.isEmpty() || new == it.userName }) } }
     }
-
-    /** 不把一个表情从中间切开。 */
-    private fun String.cutTo(length: Int): String = take(length).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
 
     fun restore(key: String) = rename(key, "")
 

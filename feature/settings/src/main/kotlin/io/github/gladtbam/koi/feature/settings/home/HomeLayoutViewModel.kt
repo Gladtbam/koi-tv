@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.browseKind
+import io.github.gladtbam.koi.feature.settings.cleanName
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,11 +42,11 @@ internal enum class HomeRowKind { CONTINUE_WATCHING, NEXT_UP, FAVORITES, SUGGEST
 /** 左侧导航里的一个媒体库。 */
 internal data class SidebarLibraryItem(val id: String, val name: String, val shown: Boolean)
 
-/** 在设置里对首页一行能做的事。[REMOVE] 只有自己加的行才有。 */
-internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, REMOVE }
+/** 在设置里对首页一行能做的事。[RENAME]、[REMOVE] 只有自己加的行才有。 */
+internal enum class HomeRowAction { TOGGLE, MOVE_UP, MOVE_DOWN, MOVE_TOP, MOVE_BOTTOM, RENAME, REMOVE }
 
 internal val HomeRowItem.actions: List<HomeRowAction>
-    get() = if (kind == HomeRowKind.CUSTOM) HomeRowAction.entries else HomeRowAction.entries - HomeRowAction.REMOVE
+    get() = if (kind == HomeRowKind.CUSTOM) HomeRowAction.entries else HomeRowAction.entries - HomeRowAction.RENAME - HomeRowAction.REMOVE
 
 internal sealed interface HomeLayoutUiState {
     data object Loading : HomeLayoutUiState
@@ -107,8 +108,17 @@ class HomeLayoutViewModel @Inject constructor(
                 HomeRowAction.MOVE_TOP -> layout.withRowMoved(key, ready.defaultKeys, 0)
                 HomeRowAction.MOVE_BOTTOM -> layout.withRowMoved(key, ready.defaultKeys, Int.MAX_VALUE)
                 HomeRowAction.REMOVE -> layout.withoutCustomRow(key)
+                // 要先输入名字，见 [rename]
+                HomeRowAction.RENAME -> layout
             }
         }
+    }
+
+    /** 清空了就当没改。 */
+    internal fun rename(key: String, name: String) {
+        val ready = uiState.value as? HomeLayoutUiState.Ready ?: return
+        val cleaned = cleanName(name, MAX_ROW_NAME).ifEmpty { return }
+        update(ready.accountKey) { it.withCustomRowNamed(key, cleaned) }
     }
 
     internal fun setNextUpMerged(merged: Boolean) {
@@ -152,5 +162,10 @@ class HomeLayoutViewModel @Inject constructor(
             SidebarLibraryItem(it.id, it.name, layout.isLibraryShown(it.id))
         }
         return HomeLayoutUiState.Ready(rows, sidebar, accountKey, defaultKeys, layout.mergeNextUp)
+    }
+
+    private companion object {
+        /** 首页上一行标题放得下的长度。 */
+        const val MAX_ROW_NAME = 40
     }
 }

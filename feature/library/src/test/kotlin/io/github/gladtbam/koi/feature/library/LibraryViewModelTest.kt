@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.library
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
@@ -64,8 +65,8 @@ class LibraryViewModelTest {
         }
     }
 
-    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null, parentId: String = "lib-1") =
-        LibraryViewModel(parentId, kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
+    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null, parentId: String = "lib-1", opened: HomeRowView? = null) =
+        LibraryViewModel(parentId, kind, facet, opened, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
             .also { showing(it.uiState) }
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
@@ -140,6 +141,32 @@ class LibraryViewModelTest {
         first.selectLayout(LibraryLayout.LIST)
         assertEquals(LibraryView(layout = LibraryLayout.LIST), viewModel(BrowseKind.ALL_TITLES, facet, parentId = "").uiState.value.view)
         assertEquals(LibraryLayout.POSTERS, viewModel().uiState.value.view.layout)
+    }
+
+    @Test
+    fun `选了筛选再加到首页，筛选也带过去，换一种筛选是另一行`() = runTest {
+        val viewModel = viewModel(BrowseKind.TV_SHOWS)
+        viewModel.selectFilter(BrowseFilter(genreIds = setOf("g1", "g2")))
+        viewModel.toggleHomeRow("悬疑或推理", landscape = false)
+        assertTrue(viewModel.onHome.value)
+        assertEquals(HomeRowView(filter = BrowseFilter(genreIds = setOf("g1", "g2"))), homeLayout.value.customRows.single().view)
+
+        viewModel.selectSort(BrowseSort.RATING)
+        assertFalse(viewModel.onHome.value)
+        viewModel.toggleHomeRow("按评分", landscape = false)
+        assertEquals(listOf("悬疑或推理", "按评分"), homeLayout.value.customRows.map { it.name })
+    }
+
+    @Test
+    fun `从首页的一行打开，照那一行列，改了也不影响媒体库上次选的`() = runTest {
+        viewModel(BrowseKind.TV_SHOWS).selectSort(BrowseSort.YEAR)
+        val before = views.toMap()
+        val row = HomeRowView(BrowseSort.RATING, BrowseFilter(PlayedFilter.UNPLAYED))
+        val viewModel = viewModel(BrowseKind.TV_SHOWS, opened = row)
+        assertEquals(LibraryView(row.sort, row.filter), viewModel.uiState.value.view)
+        assertEquals(row.sort to row.filter, service.requests.last().let { it.sort to it.filter })
+        viewModel.selectSort(BrowseSort.NAME)
+        assertEquals(before, views)
     }
 
     @Test

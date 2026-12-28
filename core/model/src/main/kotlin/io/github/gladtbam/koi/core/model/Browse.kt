@@ -99,14 +99,14 @@ data class BrowseFilter(
 
 /**
  * 选了的几个写成一个字符串，用竖线隔开。以前只能选一个，存的就是它自己，照样读得出来。
- * 服务器也用竖线隔开几个标签，标签里不会有它。
+ * 服务器也用竖线隔开几个标签，标签里不会有它。和选的先后无关，排好序再写。
  */
 internal object AnyOfSerializer : KSerializer<Set<String>> {
     private const val SEPARATOR = '|'
 
     override val descriptor = PrimitiveSerialDescriptor("io.github.gladtbam.koi.AnyOf", PrimitiveKind.STRING)
 
-    override fun serialize(encoder: Encoder, value: Set<String>) = encoder.encodeString(value.joinToString(SEPARATOR.toString()))
+    override fun serialize(encoder: Encoder, value: Set<String>) = encoder.encodeString(value.sorted().joinToString(SEPARATOR.toString()))
 
     override fun deserialize(decoder: Decoder): Set<String> = decoder.decodeString().split(SEPARATOR).filterTo(LinkedHashSet()) { it.isNotEmpty() }
 }

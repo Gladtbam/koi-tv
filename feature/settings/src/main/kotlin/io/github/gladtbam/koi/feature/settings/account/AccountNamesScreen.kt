@@ -1,43 +1,29 @@
 package io.github.gladtbam.koi.feature.settings.account
 
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.component.KoiTextField
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.AccountAvatar
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.ChoicePanel
-import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.RenameDialog
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
 /** 设置里的“账号名称和顺序”：按下一个账号，从右侧选改名或上下移动；面板不收起，可以连续移动。 */
@@ -112,37 +98,14 @@ internal fun AccountNamesContent(
     }
     renaming?.let { account ->
         RenameDialog(
-            account = account,
+            name = account.name,
+            placeholder = account.userName,
             onSave = {
                 onRename(account.key, it)
                 renaming = null
             },
             onDismiss = { renaming = null },
         )
-    }
-}
-
-@Composable
-private fun RenameDialog(account: NamedAccount, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    val input = rememberTextFieldState(account.name)
-    val title = stringResource(R.string.account_names_rename_title, account.name)
-    val save = remember { FocusRequester() }
-    PromptDialog(spoken = title, onDismiss = onDismiss) { initialFocus ->
-        Text(text = title, style = MaterialTheme.typography.headlineSmall)
-        KoiTextField(
-            state = input,
-            label = stringResource(R.string.account_names_label),
-            placeholder = account.userName,
-            imeAction = ImeAction.Done,
-            onImeAction = { onSave(input.text.toString()) },
-            modifier = Modifier.focusRequester(initialFocus),
-        )
-        Spacer(Modifier.height(8.dp))
-        // 从输入框按下键先到“保存”，不然会落到离输入框中间更近的“取消”上
-        Row(modifier = Modifier.focusRestorer(save).focusGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onSave(input.text.toString()) }, modifier = Modifier.focusRequester(save)) { Text(stringResource(R.string.account_names_save)) }
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.account_names_cancel)) }
-        }
     }
 }
 

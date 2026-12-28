@@ -2,13 +2,17 @@ package io.github.gladtbam.koi.core.data.sync
 
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.LanguagePreference
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.SettingScope
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.BufferSize
+import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SeekSeconds
@@ -59,6 +63,7 @@ class SyncedSettingsCodecTest {
             customRows = listOf(
                 CustomHomeRow("", "动画", BrowseKind.entries.last(), facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画")),
                 CustomHomeRow("box-1", "合集", BrowseKind.entries.first(), landscape = true),
+                unseen,
             ),
             mergeNextUp = true,
         ),
@@ -68,6 +73,17 @@ class SyncedSettingsCodecTest {
         posterSize = PosterSize.LARGE,
         titleDisplay = TitleDisplay.BOTH,
     )
+
+    /** 一行带筛选的。 */
+    private val unseen
+        get() = CustomHomeRow("lib-1", "没看过的", BrowseKind.TV_SHOWS, view = HomeRowView(BrowseSort.RATING, BrowseFilter(played = PlayedFilter.UNPLAYED)))
+
+    @Test
+    fun `带筛选的行旧版本读不懂，不会把筛选弄丢`() {
+        val home = codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(unseen)))).getValue("home").jsonObject
+        val written = home.getValue("customRows").jsonObject.getValue(unseen.key).jsonObject
+        assertEquals(setOf("filtered"), written.keys)
+    }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 

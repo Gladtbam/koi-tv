@@ -33,6 +33,7 @@ import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
+import io.github.gladtbam.koi.feature.settings.RenameDialog
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
 
@@ -46,6 +47,7 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
     HomeLayoutContent(
         state = state,
         onRowAction = viewModel::onRowAction,
+        onRenameRow = viewModel::rename,
         onNextUpMergedChange = viewModel::setNextUpMerged,
         onLibraryShownChange = viewModel::setLibraryShown,
         onReset = viewModel::reset,
@@ -58,6 +60,7 @@ fun HomeLayoutScreen(modifier: Modifier = Modifier, viewModel: HomeLayoutViewMod
 internal fun HomeLayoutContent(
     state: HomeLayoutUiState,
     onRowAction: (String, HomeRowAction) -> Unit,
+    onRenameRow: (key: String, name: String) -> Unit,
     onNextUpMergedChange: (Boolean) -> Unit,
     onLibraryShownChange: (String, Boolean) -> Unit,
     onReset: () -> Unit,
@@ -68,6 +71,7 @@ internal fun HomeLayoutContent(
     // 读不到时焦点要放到“重试”上，按下重试后它又会消失
     RestoreFocusEffect(focusMemory, state::class)
     var editing by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<HomeRowItem?>(null) }
     val listState = rememberLazyListState()
     val order = (state as? HomeLayoutUiState.Ready)?.rows?.map { it.key }
     var focusAfterRemoval by remember { mutableStateOf<String?>(null) }
@@ -140,7 +144,12 @@ internal fun HomeLayoutContent(
             onSelect = {
                 // 这一行没了以后，焦点交给顶上它位置的那一行
                 if (it == HomeRowAction.REMOVE) focusAfterRemoval = (ready.rows.getOrNull(editingIndex + 1) ?: ready.rows[editingIndex - 1]).key
-                onRowAction(row.key, it)
+                if (it == HomeRowAction.RENAME) {
+                    editing = null
+                    renaming = row
+                } else {
+                    onRowAction(row.key, it)
+                }
             },
             onDismiss = { editing = null },
             description = joinWithDot(
@@ -153,6 +162,17 @@ internal fun HomeLayoutContent(
             closeOnSelect = false,
             dimBehind = false,
             showSelection = false,
+        )
+    }
+    renaming?.let { row ->
+        RenameDialog(
+            name = row.name.orEmpty(),
+            placeholder = row.name.orEmpty(),
+            onSave = {
+                onRenameRow(row.key, it)
+                renaming = null
+            },
+            onDismiss = { renaming = null },
         )
     }
 }
@@ -229,6 +249,7 @@ private fun actionLabel(action: HomeRowAction, shown: Boolean): String = stringR
         HomeRowAction.MOVE_DOWN -> R.string.home_layout_action_down
         HomeRowAction.MOVE_TOP -> R.string.home_layout_action_top
         HomeRowAction.MOVE_BOTTOM -> R.string.home_layout_action_bottom
+        HomeRowAction.RENAME -> R.string.account_names_rename
         HomeRowAction.REMOVE -> R.string.home_layout_action_remove
     },
 )
@@ -254,6 +275,7 @@ private fun HomeLayoutPreview() {
                 defaultKeys = emptyList(),
             ),
             onRowAction = { _, _ -> },
+            onRenameRow = { _, _ -> },
             onNextUpMergedChange = {},
             onLibraryShownChange = { _, _ -> },
             onReset = {},

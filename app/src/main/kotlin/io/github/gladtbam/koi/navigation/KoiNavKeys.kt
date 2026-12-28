@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.navigation
 
 import androidx.navigation3.runtime.NavKey
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.TitleFacet
@@ -145,6 +146,8 @@ data class LibraryKey(
     val landscape: Boolean = false,
     val topLevel: Boolean = false,
     val facet: TitleFacet? = null,
+    /** 从首页的一行打开时，那一行的排序和筛选。 */
+    val opened: HomeRowView? = null,
 ) : NavKey
 
 /** 观看历史。 */

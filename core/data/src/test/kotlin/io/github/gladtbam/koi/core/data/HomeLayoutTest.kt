@@ -1,7 +1,9 @@
 package io.github.gladtbam.koi.core.data
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.TitleFacet
@@ -106,6 +108,33 @@ class HomeLayoutTest {
         // 恢复默认只管顺序和显示，自己加的行还在
         assertEquals(added, moved.reset().copy(customRows = added.customRows))
         assertEquals(2, moved.reset().customRows.size)
+    }
+
+    @Test
+    fun `同一个媒体库用不同的筛选能加好几行，照各自的筛选列，可以改名`() {
+        fun row(name: String, vararg genres: String, sort: BrowseSort = BrowseSort.NAME) =
+            CustomHomeRow("lib", name, BrowseKind.TV_SHOWS, view = HomeRowView(sort, BrowseFilter(genreIds = genres.toSet())))
+        val mystery = row("悬疑", "1", "2")
+        val layout = HomeLayout().withCustomRow(mystery).withCustomRow(row("评分", "1", "2", sort = BrowseSort.RATING)).withCustomRow(row("治愈", "3"))
+        assertEquals(3, layout.customRows.map { it.key }.distinct().size)
+        // 选的先后不同还是同一行
+        assertTrue(layout.hasCustomRow(row("", "2", "1").key))
+        assertFalse(layout.hasCustomRow(HomeRowKeys.custom("lib", null)))
+        assertEquals(BrowseSort.RATING to setOf("1", "2"), layout.customRows[1].let { it.sort to it.filter.genreIds })
+        // 列某一类时，另外选的加在这一类上
+        val studio = CustomHomeRow("lib", "", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.STUDIO, "9", "9"), view = HomeRowView(filter = BrowseFilter(genreIds = setOf("1"))))
+        assertEquals(BrowseFilter(genreIds = setOf("1"), studioIds = setOf("9")), studio.filter)
+        assertEquals(BrowseSort.NAME, studio.sort)
+
+        val renamed = layout.withCustomRowNamed(mystery.key, "推理和悬疑")
+        assertEquals(listOf("推理和悬疑", "评分", "治愈"), renamed.customRows.map { it.name })
+        assertTrue(renamed.hasCustomRow(mystery.key))
+    }
+
+    @Test
+    fun `键不能变，不然加过的行就认不出了`() {
+        val view = HomeRowView(BrowseSort.RATING, BrowseFilter(genreIds = setOf("2", "1"), year = 2026))
+        assertEquals("custom-lib~52ece621", HomeRowKeys.custom("lib", null, view))
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Surface
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
@@ -57,7 +58,7 @@ private val JumpBarEndPadding = 16.dp
  * 合集和文件夹点进去是下一层媒体库页。
  *
  * [landscape] 为 true 时用横版卡片，给一般没有海报的家庭视频、音乐视频用。[facet] 不为 null 时只列这一类。
- * [canAddToHome] 为 true 时可以把这一页加到首页：媒体库本身在侧栏里，不用再加。
+ * [canAddToHome] 为 true 时可以把这一页加到首页：媒体库本身在侧栏里，选了排序或筛选才用得着加。
  */
 @Composable
 fun LibraryScreen(
@@ -71,21 +72,25 @@ fun LibraryScreen(
     onOpenFacets: () -> Unit,
     modifier: Modifier = Modifier,
     facet: TitleFacet? = null,
+    /** 从首页的一行打开时，那一行的排序和筛选。 */
+    opened: HomeRowView? = null,
     canAddToHome: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
-        creationCallback = { factory -> factory.create(parentId, kind, facet) },
+        creationCallback = { factory -> factory.create(parentId, kind, facet, opened) },
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets, title, landscape) {
+    // 从首页的一行打开的，标题里已经写了筛选
+    val rowName = if (opened != null) title else homeRowName(title, kind, uiState.view, uiState.filterOptions)
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets, rowName, landscape) {
         LibraryActions(
             onItemClick = onItemClick,
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
             onOpenFacets = onOpenFacets,
-            onToggleHomeRow = { viewModel.toggleHomeRow(title, landscape) },
+            onToggleHomeRow = { viewModel.toggleHomeRow(rowName, landscape) },
             onSelectSort = viewModel::selectSort,
             onSelectLayout = viewModel::selectLayout,
             onSelectFilter = viewModel::selectFilter,
@@ -108,8 +113,9 @@ fun LibraryScreen(
         actions = actions,
         modifier = modifier,
         posterSize = posterSize,
-        onHome = onHome.takeIf { canAddToHome },
+        onHome = onHome.takeIf { canAddToHome || uiState.view.forHome != null },
         facet = facet?.kind,
+        wholeLibrary = facet == null && opened == null,
     )
 }
 
@@ -124,8 +130,10 @@ internal fun LibraryScreenContent(
     posterSize: PosterSize = PosterSize.MEDIUM,
     /** 这一页在不在首页上；null 表示不能加到首页，没有这个按钮。 */
     onHome: Boolean? = null,
-    /** 只列某一类时是哪一种；null 表示列的是整个媒体库，才有播出日历和类型总览。 */
+    /** 只列某一类时是哪一种。 */
     facet: TitleFacet.Kind? = null,
+    /** 列的是整个媒体库，才有播出日历和类型总览；从首页的一行打开的不算。 */
+    wholeLibrary: Boolean = facet == null,
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
@@ -184,7 +192,7 @@ internal fun LibraryScreenContent(
                     acceptsFocus = everLoaded,
                     totalCount = (content as? LibraryContent.Items)?.totalCount,
                     kind = kind,
-                    wholeLibrary = facet == null,
+                    wholeLibrary = wholeLibrary,
                     sort = uiState.sort,
                     filter = uiState.filter,
                     filterOptions = uiState.filterOptions,

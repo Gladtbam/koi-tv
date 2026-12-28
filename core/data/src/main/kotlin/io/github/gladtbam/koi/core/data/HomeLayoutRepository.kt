@@ -82,6 +82,10 @@ data class HomeLayout(
     fun withCustomRow(row: CustomHomeRow): HomeLayout =
         copy(customRows = customRows.filter { it.key != row.key } + row).withRowShown(row.key, true)
 
+    /** 给自己加的行 [key] 换个标题。 */
+    fun withCustomRowNamed(key: String, name: String): HomeLayout =
+        copy(customRows = customRows.map { if (it.key == key) it.copy(name = name) else it })
+
     /** 去掉自己加的行，它的顺序和显示设置也不留。 */
     fun withoutCustomRow(key: String): HomeLayout =
         copy(customRows = customRows.filter { it.key != key }, rowOrder = rowOrder - key, hiddenRows = hiddenRows - key)
@@ -101,10 +105,14 @@ data class HomeLayout(
 /** 每一行打开首页时都要请求一次服务器。 */
 private const val MAX_CUSTOM_ROWS = 50
 
+/** 在媒体库页上选好的排序和筛选，加到首页的行照着它列。 */
+@Serializable
+data class HomeRowView(val sort: BrowseSort = BrowseSort.NAME, val filter: BrowseFilter = BrowseFilter())
+
 /**
  * 自己加到首页的一行，列出一个媒体库页里的前几项：整个服务器上或者媒体库 [parentId] 里的一类（[facet]），
- * 或者合集、文件夹 [parentId] 里的内容。
- * 各项的意思和媒体库页的一样，[name] 是加入时的标题。
+ * 或者媒体库、合集、文件夹 [parentId] 里的内容。选过排序和筛选的，按 [view] 列；没选过的为 null。
+ * 各项的意思和媒体库页的一样，[name] 是标题，可以改。
  */
 @Serializable
 data class CustomHomeRow(
@@ -113,13 +121,14 @@ data class CustomHomeRow(
     val kind: BrowseKind,
     val landscape: Boolean = false,
     val facet: TitleFacet? = null,
+    val view: HomeRowView? = null,
 ) {
-    val key: String get() = HomeRowKeys.custom(parentId, facet)
+    val key: String get() = HomeRowKeys.custom(parentId, facet, view)
 
-    /** 同一类的作品会越来越多，最近添加的在前；合集和文件夹按名称，和打开它时一样。 */
-    val sort: BrowseSort get() = if (facet != null) BrowseSort.DATE_ADDED else BrowseSort.NAME
+    /** 没选过时，同一类的作品会越来越多，最近添加的在前；合集和文件夹按名称，和打开它时一样。 */
+    val sort: BrowseSort get() = view?.sort ?: if (facet != null) BrowseSort.DATE_ADDED else BrowseSort.NAME
 
-    val filter: BrowseFilter get() = facet?.narrow(BrowseFilter()) ?: BrowseFilter()
+    val filter: BrowseFilter get() = (view?.filter ?: BrowseFilter()).let { facet?.narrow(it) ?: it }
 }
 
 /** 首页各行的键，首页和设置共用。 */
@@ -135,11 +144,13 @@ object HomeRowKeys {
     fun latest(libraryId: String): String = LATEST_PREFIX + libraryId
 
     /** 自己加的行，见 [CustomHomeRow]。 */
-    fun custom(parentId: String, facet: TitleFacet?): String {
-        if (facet == null) return CUSTOM_PREFIX + parentId
+    fun custom(parentId: String, facet: TitleFacet?, view: HomeRowView? = null): String {
+        // 同一个媒体库用不同的筛选可以加好几行：由选了什么算出来，加过的认得出
+        val chosen = if (view == null) "" else "~" + StoredJson.encodeToString(HomeRowView.serializer(), view).hashCode().toUInt().toString(16)
+        if (facet == null) return CUSTOM_PREFIX + parentId + chosen
         // 整个服务器上的一类没有 [parentId]，和某个媒体库里的同一类是两行
         val library = if (parentId.isEmpty()) "" else "@$parentId"
-        return "$CUSTOM_PREFIX${facet.kind.name.lowercase()}-${facet.id}$library"
+        return "$CUSTOM_PREFIX${facet.kind.name.lowercase()}-${facet.id}$library$chosen"
     }
 
     /** 默认顺序：继续观看、接下来、收藏、推荐，然后按服务器的顺序列出每个视频库最近添加的内容，最后是自己加的行。 */

@@ -550,7 +550,7 @@
     <string name="settings_home_layout">Home and sidebar</string>
     <string name="settings_home_layout_detail">Reorder the home rows and hide rows or libraries you don\'t use</string>
     <string name="home_layout_title">Home and sidebar</string>
-    <string name="home_layout_intro">Choose which rows the home page shows and in what order, and which libraries appear in the sidebar. To add a row, open a collection or a genre, tag or studio page and choose \"Add to home\". These settings apply to the current account only.</string>
+    <string name="home_layout_intro">Choose which rows the home page shows and in what order, and which libraries appear in the sidebar. To add a row, open a collection, a genre, tag or studio page, or a filtered or sorted library, and choose \"Add to home\". These settings apply to the current account only.</string>
     <string name="home_layout_rows">Home rows</string>
     <string name="home_layout_sidebar">Sidebar libraries</string>
     <string name="home_layout_row_continue_watching">Continue watching</string>
