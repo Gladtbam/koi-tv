@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import kotlin.math.abs
@@ -47,7 +48,7 @@ internal class SubtitleSync(
             else -> SubtitleAlignment.TooDifferent
         }
         playing.subtitleTimedByHand = true
-        stage.update { it.copy(subtitleAlignment = alignment) }
+        stage.update { it.copy(subtitleAlignment = alignment, subtitleOffer = null) }
         val changed = when {
             timing.driftPpm != 0 -> timing.copy(driftPpm = 0)
             fit is SubtitleTiming.Fit.Drift -> fit.timing
@@ -69,8 +70,8 @@ internal class SubtitleSync(
     /** 正在显示的这条外挂字幕不用对齐，下次播放也不再提示。 */
     fun keep() {
         val playing = stage.playing ?: return
-        playing.subtitleTimings.settle()
-        applyAndSave(playing)
+        val (key, settled) = playing.subtitleTimings.settle() ?: return
+        applicationScope.launch { memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, key, settled) }
     }
 
     /** 换了字幕：换成这条字幕自己的时间；前一条字幕手动对准的那一处不能和后一条的一起算。 */
@@ -98,16 +99,16 @@ internal class SubtitleSync(
         use(playing.subtitleTiming)
         stage.update { it.copy(subtitleOffer = null) }
         val aligned = playing.subtitleTimings.alignedKey
-        val own = playing.subtitleTimings.own
-        val delayMillis = playing.subtitleTiming.delayMillis
+        val timing = playing.subtitleTiming
+        val settled = playing.subtitleTimings.settled
         // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
         playing.subtitleSaveJobs[aligned]?.cancel()
         playing.subtitleSaveJobs[aligned] = applicationScope.launch {
             delay(SAVE_DELAY_MS)
-            if (aligned != null && own != null) {
-                memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, aligned, own)
+            if (aligned != null) {
+                memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, aligned, AlignedSubtitle(timing, settled))
             } else {
-                memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, delayMillis)
+                memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, timing.delayMillis)
             }
         }
     }

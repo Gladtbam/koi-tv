@@ -89,8 +89,11 @@ interface PlaybackMemoryRepository {
     suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle)
 }
 
-/** 一条外挂字幕单独错开多少。[settled] 是用户定下来的：不要对齐，或者对齐后又自己调过，以后不再提示。 */
-data class AlignedSubtitle(val timing: SubtitleTiming, val settled: Boolean = false)
+/**
+ * 一条外挂字幕单独错开多少，[timing] 为 null 时和别的字幕一样。
+ * [settled] 是用户定下来的：不要对齐，或者对齐后又自己调过，以后不再提示。
+ */
+data class AlignedSubtitle(val timing: SubtitleTiming?, val settled: Boolean = false)
 
 @Serializable
 internal data class PlaybackMemory(
@@ -148,7 +151,15 @@ internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
 internal data class RememberedDrift(val ppm: Int, val updatedAt: Long)
 
 @Serializable
-internal data class RememberedAlignment(val delayMillis: Long, val driftPpm: Int = 0, val updatedAt: Long, val settled: Boolean = false)
+internal data class RememberedAlignment(
+    /** 只是不要对齐、没有单独调过时为 null。 */
+    val delayMillis: Long? = null,
+    val driftPpm: Int = 0,
+    val settled: Boolean = false,
+    val updatedAt: Long,
+) {
+    fun toAligned() = AlignedSubtitle(delayMillis?.let { SubtitleTiming(it, driftPpm) }, settled)
+}
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件；每种最多留 [maxEntries] 条，多了丢掉最久没改的。 */
 internal class DataStorePlaybackMemoryRepository(
@@ -290,13 +301,14 @@ internal class DataStorePlaybackMemoryRepository(
         val prefix = delayKey(session, itemId, versionId) + "/"
         return dataStore.data.first().alignedSubtitles
             .filterKeys { it.startsWith(prefix) }
-            .entries.associate { (key, value) -> key.removePrefix(prefix) to AlignedSubtitle(SubtitleTiming(value.delayMillis, value.driftPpm), value.settled) }
+            .entries.associate { (key, value) -> key.removePrefix(prefix) to value.toAligned() }
     }
 
     override suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle) {
         val key = delayKey(session, itemId, versionId) + "/" + subtitle
         dataStore.updateData { memory ->
-            val remembered = RememberedAlignment(aligned.timing.delayMillis, aligned.timing.driftPpm, now(), aligned.settled)
+            val timing = aligned.timing
+            val remembered = RememberedAlignment(timing?.delayMillis, timing?.driftPpm ?: 0, aligned.settled, now())
             memory.copy(alignedSubtitles = (memory.alignedSubtitles + (key to remembered)).newest(maxEntries) { it.updatedAt })
         }
     }

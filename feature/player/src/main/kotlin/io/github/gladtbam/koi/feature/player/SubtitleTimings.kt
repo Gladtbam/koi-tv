@@ -26,14 +26,14 @@ internal class SubtitleTimings(
     /** 正在显示的这条字幕用的。 */
     val current: SubtitleTiming get() = own?.timing ?: shared
 
-    /** 正在显示的字幕单独对齐过时是它自己的，没有时为 null。 */
-    val own: AlignedSubtitle? get() = aligned[shown]
+    /** 正在显示的这条自己记着的，没有时为 null。 */
+    private val own: AlignedSubtitle? get() = aligned[shown]
 
     /** 正在显示的字幕的时间是用户自己定的，不再提示对齐。 */
-    val settled: Boolean get() = own?.settled ?: (shared.delayMillis != 0L)
+    val settled: Boolean get() = own?.settled == true || own?.timing == null && shared.delayMillis != 0L
 
     /** 正在显示的是单独对齐过的字幕时，存的时候用的键。 */
-    val alignedKey: String? get() = shown?.takeIf { it in aligned }
+    val alignedKey: String? get() = shown?.takeIf { own?.timing != null }
 
     /** 换成显示 [track]；关掉字幕时为 null。 */
     fun show(track: SubtitleTrack?) {
@@ -51,9 +51,12 @@ internal class SubtitleTimings(
         shown?.let { aligned[it] = AlignedSubtitle(timing) }
     }
 
-    /** 正在显示的这条就用现在的时间，不再提示对齐。 */
-    fun settle() {
-        shown?.let { aligned[it] = AlignedSubtitle(current, settled = true) }
+    /** 正在显示的这条不用对齐，以后不再提示；时间不变，没单独对齐过的仍然和别的字幕一起调。返回要存下的键和内容。 */
+    fun settle(): Pair<String, AlignedSubtitle>? {
+        val key = shown ?: return null
+        val settled = AlignedSubtitle(own?.timing, settled = true)
+        aligned[key] = settled
+        return key to settled
     }
 }
 

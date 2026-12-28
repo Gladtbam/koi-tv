@@ -62,6 +62,14 @@ class SubtitleComparisonTest {
     }
 
     @Test
+    fun `从中间开始播的，往回跳以后重新读前面的`() {
+        tracks["1:external"] = early.filter { it > 600_000 }.toLongArray()
+        repeat(3) { assertEquals(SubtitleTiming(1_500), comparison.fit("1:external", listOf("0:3"), 700_000L..1_200_000L)) }
+        tracks["1:external"] = early
+        assertEquals(SubtitleTiming(1_500), comparison.fit("1:external", listOf("0:3"), 0L..500_000L))
+    }
+
+    @Test
     fun `往回跳过时后面读过的句子不算`() {
         val cut = 700_000L
         tracks["0:3"] = lines.map { if (it < cut) it else it - 6_000 }.toLongArray()

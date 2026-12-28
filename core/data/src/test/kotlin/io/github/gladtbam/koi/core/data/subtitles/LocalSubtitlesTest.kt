@@ -75,6 +75,15 @@ class LocalSubtitlesTest {
     }
 
     @Test
+    fun `内嵌字体很大的 ASS 只改了后面的时间，序号也不一样`() = runTest {
+        fun withFonts(time: String) = ("[Script Info]\nScriptType: v4.00+\n\n[Fonts]\nfontname: a.ttf\n" + "!".repeat(600_000) +
+            "\n\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,$time,0:09:00.00,Default,字\n").toByteArray()
+        val wrong = subtitles.add(first, "a.ass", withFonts("0:00:01.00"))
+        subtitles.delete(first, wrong.id)
+        assertNotEquals(wrong.id, subtitles.add(first, "a.ass", withFonts("0:00:06.00")).id)
+    }
+
+    @Test
     fun `同名的换成新的`() = runTest {
         subtitles.add(first, "a.srt", srt.toByteArray())
         val newer = subtitles.add(first, "a.srt", srt.replace("这里", "那里").toByteArray())

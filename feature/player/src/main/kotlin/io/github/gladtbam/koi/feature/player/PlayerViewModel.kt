@@ -1326,7 +1326,7 @@ class PlayerViewModel @AssistedInject constructor(
         val playback = stage.playback.value ?: return
         val track = index?.let { trackMatch.subtitles[it] }?.takeIf { it.supported }
         playback.selectSecondarySubtitle(track)
-        stage.update { it.copy(selectedSecondarySubtitle = if (track != null) index else null) }
+        stage.update { it.copy(selectedSecondarySubtitle = if (track != null) index else null, subtitleOffer = null) }
     }
 
     private fun onPlaybackError(error: PlaybackException) {

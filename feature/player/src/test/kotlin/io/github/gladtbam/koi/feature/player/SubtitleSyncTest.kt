@@ -33,7 +33,7 @@ class SubtitleSyncTest {
             subtitle: String,
             aligned: AlignedSubtitle,
         ) {
-            saved += "对齐 $itemId ${subtitle.substringBefore('|')} ${aligned.timing.delayMillis}"
+            saved += "对齐 $itemId ${subtitle.substringBefore('|')} ${aligned.timing?.delayMillis}"
         }
     }
     private val stage = stage()

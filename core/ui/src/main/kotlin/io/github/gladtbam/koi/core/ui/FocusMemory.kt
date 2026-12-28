@@ -69,6 +69,9 @@ class FocusMemory internal constructor(
     /** 第一次恢复之前，焦点已经被移到了页面里的某个控件上（比如内容还在读时用户按了方向键）。 */
     internal var placedBeforeRestore = false
 
+    /** 焦点还在页面上：恢复过了，或者第一次恢复之前用户已经自己移到了页面里的某个控件上，都不去动它。 */
+    internal val keepsFocus: Boolean get() = containerHasFocus && (restored || placedBeforeRestore)
+
     /** 正在由 [restore] 放焦点，这时获得焦点不算用户移过去的。 */
     private var restoring = false
 
@@ -216,15 +219,13 @@ fun RestoreFocusEffect(
     val currentBeforeRestore by rememberUpdatedState(beforeRestore)
     val currentOnNotRestored by rememberUpdatedState(onNotRestored)
     LaunchedEffect(memory, key) {
-        // 焦点还在页面上：恢复过了，或者第一次恢复之前用户已经自己移到了页面里的某个控件上，都不去动它
-        if (memory.containerHasFocus && (memory.restored || memory.placedBeforeRestore)) {
-            memory.restored = true
-            return@LaunchedEffect
+        if (!memory.keepsFocus) {
+            currentBeforeRestore()
+            // 等一帧，让控件先排好版、挂上焦点请求器
+            withFrameNanos { }
+            // 准备的这一会儿里用户可能已经自己移了焦点
+            if (!memory.keepsFocus && !memory.restore()) currentOnNotRestored()
         }
-        currentBeforeRestore()
-        // 等一帧，让控件先排好版、挂上焦点请求器
-        withFrameNanos { }
-        if (!memory.restore()) currentOnNotRestored()
         memory.restored = true
     }
     val themeStyle = KoiTheme.style

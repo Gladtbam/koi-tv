@@ -108,11 +108,13 @@ class DataStorePlaybackMemoryRepositoryTest {
         val repository = repository(job)
         repository.rememberAlignedSubtitle(session(), "item", "v", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(2_300, 1_001)))
         repository.rememberAlignedSubtitle(session(), "item", "v", "4|srt|eng|", AlignedSubtitle(SubtitleTiming(-500), settled = true))
+        repository.rememberAlignedSubtitle(session(), "item", "v", "5|srt|jpn|", AlignedSubtitle(timing = null, settled = true))
         repository.rememberAlignedSubtitle(session(), "item", "v2", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(100)))
         assertEquals(
             mapOf(
                 "3|ass|chi|简/繁" to AlignedSubtitle(SubtitleTiming(2_300, 1_001)),
                 "4|srt|eng|" to AlignedSubtitle(SubtitleTiming(-500), settled = true),
+                "5|srt|jpn|" to AlignedSubtitle(timing = null, settled = true),
             ),
             repository.alignedSubtitles(session(), "item", "v"),
         )

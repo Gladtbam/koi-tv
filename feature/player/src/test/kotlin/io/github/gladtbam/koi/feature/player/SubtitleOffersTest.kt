@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.testing.unused
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,6 +23,7 @@ class SubtitleOffersTest {
     private var enabled = true
     private var position: Long? = 180_000
     private val saved = mutableListOf<Pair<String, AlignedSubtitle>>()
+    private val drifts = mutableListOf<Int>()
     private val memory = object : PlaybackMemoryRepository by unused() {
         override suspend fun rememberAlignedSubtitle(
             session: Session,
@@ -31,6 +33,10 @@ class SubtitleOffersTest {
             aligned: AlignedSubtitle,
         ) {
             saved += subtitle to aligned
+        }
+
+        override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) {
+            drifts += driftPpm
         }
 
         override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
@@ -110,9 +116,9 @@ class SubtitleOffersTest {
         val offers = offers()
         advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
         offers.dismiss()
-        advanceTimeBy(SubtitleSync.SAVE_DELAY_MS + 1)
+        runCurrent()
         val (key, kept) = saved.single()
-        assertEquals(AlignedSubtitle(SubtitleTiming(), settled = true), kept)
+        assertEquals(AlignedSubtitle(timing = null, settled = true), kept)
 
         val before = measures
         stage.playing = playing(episode("e1"), version, SubtitleTimings(aligned = mapOf(key to kept)))
@@ -120,6 +126,29 @@ class SubtitleOffersTest {
         advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 5)
         assertNull(offer)
         assertEquals(before, measures)
+    }
+
+    @Test
+    fun `不要对齐以后再校正越播越偏，仍然按剧记住`() = runTest {
+        val sync = sync()
+        val offers = offers(sync)
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        offers.dismiss()
+        sync.alignByHand(60_000)
+        sync.update { 1_000 }
+        sync.alignByHand(1_060_000)
+        runCurrent()
+        assertEquals(listOf(999), drifts)
+        assertEquals("别的字幕也一起", stage.ready?.subtitleTiming, stage.playing!!.subtitleTimings.shared)
+    }
+
+    @Test
+    fun `正在提示时自己对准了一处，提示收起`() = runTest {
+        val sync = sync()
+        offers(sync)
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        sync.alignByHand(60_000)
+        assertNull(offer)
     }
 
     @Test

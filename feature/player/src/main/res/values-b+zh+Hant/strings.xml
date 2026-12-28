@@ -227,7 +227,7 @@
     <string name="player_skipped_hint">按返回鍵復原</string>
     <string name="player_subtitles_early">字幕早了 %1$s 秒</string>
     <string name="player_subtitles_late">字幕晚了 %1$s 秒</string>
-    <string name="player_subtitles_align_hint">按確定鍵對齊</string>
+    <string name="player_subtitles_align_hint">按確定鍵對齊，按返回鍵不再提示</string>
     <string name="player_info">播放資訊</string>
     <string name="player_info_section_playback">播放</string>
     <string name="player_info_section_video">影片</string>

@@ -68,12 +68,24 @@ static look_t look_of(const style_t *style) {
     };
 }
 
+// strtod 还认 inf、nan 和以它们开头的词（比如 Information），libass 不认
+static bool is_number(const char *p) {
+    if (*p == '+' || *p == '-') p++;
+    return (*p >= '0' && *p <= '9') || *p == '.';
+}
+
 // 标签后面的数，可以写在括号里。没有数时返回 fallback
 static double tag_number(const char *p, double fallback) {
     while (*p == ' ' || *p == '(') p++;
+    if (!is_number(p)) return fallback;
     char *end;
     double value = strtod(p, &end);
-    return end == p || isnan(value) ? fallback : value;
+    return end == p ? fallback : value;
+}
+
+// 绘图级别，每高一级坐标小一半。坏数可能大得转不成整数，超过 30 时图形已经比一个像素还小
+static int drawing_level(const char *p, int fallback) {
+    return (int) fmin(fmax(tag_number(p, fallback), 0), 30);
 }
 
 // 绘图命令围住的范围，读到 end 或者结尾为止，和 area 里原来的合在一起取大的。坐标总是 x、y 交替
@@ -82,10 +94,10 @@ static void add_drawing(area_t *area, const char *p, const char *end, int level)
     double high[2] = {0, 0};
     int axis = 0;
     while (*p != '\0' && p < end) {
-        char *after;
-        double value = strtod(p, &after);
-        // 命令是单个字母；strtod 会把 n、i 开头的 nan、inf 也当作数
-        if (after == p || (*p >= 'a' && *p <= 'z')) {
+        char *after = (char *) p;
+        double value = is_number(p) ? strtod(p, &after) : 0;
+        // 命令是单个字母
+        if (after == p) {
             p++;
             continue;
         }
@@ -105,9 +117,7 @@ static void read_clip(const char *p, area_t *clip) {
     const char *shape = p + strcspn(p, "m)}");
     if (shape >= end) return;
     const char *comma = memchr(p, ',', (size_t) (shape - p));
-    // 坏数可能大得转不成整数，级别超过 30 时图形已经比一个像素还小
-    int level = comma == NULL ? 1 : (int) fmin(fmax(tag_number(p, 1), 1), 30);
-    add_drawing(clip, shape, end, level);
+    add_drawing(clip, shape, end, comma == NULL ? 1 : drawing_level(p, 1));
 }
 
 // \r 后面的样式名，没写或者没有这个样式时是这一句原来的
@@ -160,8 +170,9 @@ static const char *read_tags(const char *p, const track_t *track, const style_t 
             read_clip(tag + 4, &state->clip);
         } else if (starts_with(tag, "iclip")) {
             read_clip(tag + 5, &state->clip);
-        } else if (*tag == 'p' && tag[1] >= '0' && tag[1] <= '9') {
-            state->level = atoi(tag + 1);
+        } else if (*tag == 'p' && !(tag[1] >= 'a' && tag[1] <= 'z')) {
+            // \pos、\pbo 是别的标签；只写 \p 是回到文字
+            state->level = drawing_level(tag + 1, 0);
         } else if (*tag == 'r') {
             *look = look_of(find_style(track, tag + 1, base));
         } else if (*tag == 't' && tag[1 + strspn(tag + 1, " ")] == '(' && animation == 0) {
@@ -185,8 +196,10 @@ static double screens(const look_t *look, area_t size, area_t screen) {
     // 都换算成画面高度的几倍。描边的宽按画面的宽度换算，和字不一样
     double width = size.width * look->scale_x / screen.height + 2 * look->outline / screen.width * SCREEN_ASPECT;
     double height = (size.height * look->scale_y + 2 * look->outline) / screen.height;
-    double sheared_width = width + look->shear_x * height;
-    double sheared_height = height + look->shear_y * width;
+    // libass 把倾斜按宽高缩放的比例换算过再用
+    double ratio = look->scale_x > 0 && look->scale_y > 0 ? look->scale_x / look->scale_y : 1;
+    double sheared_width = width + look->shear_x * ratio * height;
+    double sheared_height = height + look->shear_y / ratio * width;
     // 又细又长的转过来以后，围住它的方块大得多
     double side = sheared_width + sheared_height;
     return (look->rotated ? side * side / 2 : sheared_width * sheared_height) / SCREEN_ASPECT;

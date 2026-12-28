@@ -8,11 +8,11 @@ import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
-import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.CRC32
+import java.util.zip.CheckedInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
@@ -149,11 +149,11 @@ class LocalSubtitles(
      * 都从 1 开始数的话，原来的时间会用到新的上。
      */
     private fun idFor(file: File, used: Set<Int>): Int {
-        val head = ByteArray(minOf(file.length(), ID_SAMPLE_BYTES).toInt())
-        DataInputStream(file.inputStream()).use { it.readFully(head) }
-        val hash = CRC32().apply {
-            update(head)
-            update(file.length().toString().toByteArray())
+        // 整个文件都要算：ASS 的内嵌字体排在对白前面，只改时间的话开头几 MB 和长度都不变
+        val hash = CRC32()
+        CheckedInputStream(file.inputStream(), hash).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (input.read(buffer) >= 0) Unit
         }
         var id = (hash.value % MAX_ID).toInt() + 1
         while (id in used) id = id % MAX_ID + 1
@@ -252,7 +252,6 @@ class LocalSubtitles(
         internal const val INDEX_BASE = -100
         private const val INDEX_MIN = -999
         private const val MAX_ID = INDEX_BASE - INDEX_MIN
-        private const val ID_SAMPLE_BYTES = 256L * 1024
 
         /** 是不是传来的字幕的序号。-1000 以下留给只有播放器读到的轨道。 */
         fun isLocal(trackIndex: Int): Boolean = trackIndex in INDEX_MIN until INDEX_BASE
