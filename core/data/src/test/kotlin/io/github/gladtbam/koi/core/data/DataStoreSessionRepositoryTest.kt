@@ -41,7 +41,7 @@ class DataStoreSessionRepositoryTest {
 
     private val headers = ServerRouteTable()
 
-    private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) = DataStoreSessionRepository(
+    private fun repository(scope: CoroutineScope, file: File = file(), headers: ServerRouteTable = this.headers) = SessionStores(
         DataStoreFactory.create(serializer = StoredSessionsSerializer, scope = scope, produceFile = { file }),
         headers,
     )
@@ -242,7 +242,7 @@ class DataStoreSessionRepositoryTest {
     private fun ServerRouteTable.sent(url: String) = URI(url).toURL().let { headersFor(it, it) }
 
     /** 在登录页填了 [entered] 再登录。 */
-    private suspend fun DataStoreSessionRepository.signIn(session: Session, vararg entered: ServerHeader) {
+    private suspend fun SessionStores.signIn(session: Session, vararg entered: ServerHeader) {
         entered.forEach(headers::put)
         headers.connectTo(session.server.baseUrl)
         setActive(session)

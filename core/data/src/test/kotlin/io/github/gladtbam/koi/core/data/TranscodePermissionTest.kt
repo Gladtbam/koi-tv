@@ -46,7 +46,7 @@ class TranscodePermissionTest {
 
     private val logged = mutableListOf<String>()
 
-    private fun TestScope.repository() = DataStoreSessionRepository(
+    private fun TestScope.repository() = SessionStores(
         DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
     )
 

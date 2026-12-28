@@ -42,20 +42,27 @@ internal object DataModule {
 
     @Provides
     @Singleton
-    internal fun dataStoreSessionRepository(@ApplicationContext context: Context, routes: ServerRouteTable): DataStoreSessionRepository =
-        DataStoreSessionRepository(context.jsonStore("sessions.json", StoredSessionsSerializer), routes)
+    internal fun sessionFile(@ApplicationContext context: Context, routes: ServerRouteTable): SessionFile =
+        SessionFile(context.jsonStore("sessions.json", StoredSessionsSerializer), routes)
 
     @Provides
-    internal fun sessionRepository(repository: DataStoreSessionRepository): SessionRepository = repository
+    @Singleton
+    internal fun sessionRepository(file: SessionFile): SessionRepository = DataStoreSessionRepository(file)
 
     @Provides
-    internal fun accountStore(repository: DataStoreSessionRepository): AccountStore = repository
+    @Singleton
+    internal fun accountStore(file: SessionFile): AccountStore = DataStoreAccountStore(file)
 
     @Provides
-    internal fun serverAddressStore(repository: DataStoreSessionRepository): ServerAddressStore = repository
+    @Singleton
+    internal fun serverAddressStore(file: SessionFile): ServerAddressStore = DataStoreServerAddressStore(file)
 
     @Provides
-    internal fun customHeaders(repository: DataStoreSessionRepository): CustomHeaders = repository
+    @Singleton
+    internal fun routeSettings(file: SessionFile): DataStoreRouteSettings = DataStoreRouteSettings(file)
+
+    @Provides
+    internal fun customHeaders(settings: DataStoreRouteSettings): CustomHeaders = settings
 
     @Provides
     internal fun serverRoutes(table: ServerRouteTable): ServerRoutes = table
@@ -67,7 +74,7 @@ internal object DataModule {
     internal fun loginProxy(table: ServerRouteTable): LoginProxy = table
 
     @Provides
-    internal fun serverProxies(repository: DataStoreSessionRepository): ServerProxies = repository
+    internal fun serverProxies(settings: DataStoreRouteSettings): ServerProxies = settings
 
     @Provides
     internal fun serverAddresses(addresses: DefaultServerAddresses): ServerAddresses = addresses

@@ -33,7 +33,7 @@ class AccountGateTest {
     private var clock = 0L
 
     private inner class Fixture(scope: TestScope) {
-        val sessions = DataStoreSessionRepository(
+        val sessions = SessionStores(
             DataStoreFactory.create(
                 serializer = StoredSessionsSerializer,
                 scope = scope.backgroundScope,

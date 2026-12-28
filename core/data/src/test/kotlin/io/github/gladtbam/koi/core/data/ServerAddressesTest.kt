@@ -76,15 +76,15 @@ class ServerAddressesTest {
     private val headers = ServerRouteTable()
     private val localNetwork = FakeLocalNetworkAccess()
 
-    private fun TestScope.repository() = DataStoreSessionRepository(
+    private fun TestScope.repository() = SessionStores(
         DataStoreFactory.create(StoredSessionsSerializer, scope = backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
         headers,
     )
 
-    private fun TestScope.addresses(repository: DataStoreSessionRepository) =
+    private fun TestScope.addresses(repository: SessionStores) =
         DefaultServerAddresses(repository, repository, network, certificates, { sent += it }, { currentTime }, {}, localNetwork, headers)
 
-    private suspend fun DataStoreSessionRepository.current() = activeSession.first()?.server?.baseUrl
+    private suspend fun SessionStores.current() = activeSession.first()?.server?.baseUrl
 
     @Test
     fun `只有一个地址时不去试`() = runTest {

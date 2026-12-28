@@ -4,13 +4,13 @@ import androidx.datastore.core.DataStoreFactory
 import io.github.gladtbam.koi.core.data.DataStoreFontRulesRepository
 import io.github.gladtbam.koi.core.data.DataStoreHomeLayoutRepository
 import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
-import io.github.gladtbam.koi.core.data.DataStoreSessionRepository
 import io.github.gladtbam.koi.core.data.FakePosterSize
 import io.github.gladtbam.koi.core.data.FakeTheme
 import io.github.gladtbam.koi.core.data.FakeTitleDisplay
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
+import io.github.gladtbam.koi.core.data.SessionStores
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
@@ -82,7 +82,7 @@ class SettingsTransferTest {
     /** 一台电视：自己的设置文件、登录的账号和主题。 */
     private inner class Tv(name: String, model: String = "Mi Box S") {
         private val dir = folder.newFolder(name)
-        val sessions = DataStoreSessionRepository(DataStoreFactory.create(StoredSessionsSerializer, scope = scope) { File(dir, "s") })
+        val sessions = SessionStores(DataStoreFactory.create(StoredSessionsSerializer, scope = scope) { File(dir, "s") })
         val playback = DataStorePlaybackSettingsRepository(DataStoreFactory.create(PlaybackSettingsSerializer, scope = scope) { File(dir, "p") })
         val layouts = DataStoreHomeLayoutRepository(DataStoreFactory.create(StoredHomeLayoutsSerializer, scope = scope) { File(dir, "h") })
         val fonts = DataStoreFontRulesRepository(DataStoreFactory.create(StoredFontRulesSerializer, scope = scope) { File(dir, "f") })

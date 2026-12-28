@@ -53,7 +53,7 @@ class AddressSpeedsTest {
     }
 
     private inner class Koi(scope: TestScope) {
-        val repository = DataStoreSessionRepository(
+        val repository = SessionStores(
             DataStoreFactory.create(StoredSessionsSerializer, scope = scope.backgroundScope, produceFile = { File(tmp.root, "sessions.json") }),
         )
         val addresses = DefaultServerAddresses(

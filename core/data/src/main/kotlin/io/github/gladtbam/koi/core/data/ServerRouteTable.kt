@@ -80,7 +80,7 @@ interface LoginProxy {
     fun setProxy(proxy: ServerProxy?)
 }
 
-/** 知道现在怎么连哪些地址：保存着的服务器由 [DataStoreSessionRepository] 放进来，正在添加的由登录页给出。 */
+/** 知道现在怎么连哪些地址：保存着的服务器由 [SessionFile] 放进来，正在添加的由登录页给出。 */
 @Singleton
 internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeaders, LoginProxy {
 
