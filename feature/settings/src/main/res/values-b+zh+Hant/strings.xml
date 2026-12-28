@@ -24,6 +24,11 @@
     <string name="settings_pin_repeat">再輸入一次</string>
     <string name="settings_pin_forgot">PIN 只在這台電視上使用。\n忘記時重新登入該帳號即可清除。</string>
     <string name="settings_pin_mismatch">兩次輸入不一致，請重新設定</string>
+    <!-- 设置锁：所有账号共用，和账号的 PIN 分开 -->
+    <string name="settings_lock">設定鎖</string>
+    <string name="settings_lock_detail">開啟設定、新增或登出帳號時需要輸入 4 位 PIN</string>
+    <string name="settings_lock_new">輸入新的 4 位 PIN</string>
+    <string name="settings_lock_forgot">和帳號的 PIN 分開，所有帳號共用。\n忘記時要清除 Koi 的資料，重新登入。</string>
     <string name="settings_ask_account">啟動時選擇帳號</string>
     <string name="settings_ask_account_detail">開啟 Koi 時先選擇誰在看</string>
     <string name="account_names_title">帳號名稱和順序</string>

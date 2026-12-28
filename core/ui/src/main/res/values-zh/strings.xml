@@ -37,6 +37,7 @@
 
     <!-- 账号 PIN -->
     <string name="ui_pin_title">输入“%1$s”的 PIN</string>
+    <string name="ui_settings_pin_title">输入设置锁的 PIN</string>
     <string name="ui_pin_wrong">PIN 不正确，请重试</string>
     <plurals name="ui_pin_blocked_seconds">
         <item quantity="other">PIN 多次输错，请 %1$d 秒后再试</item>

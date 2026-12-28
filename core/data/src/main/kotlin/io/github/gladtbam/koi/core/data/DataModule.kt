@@ -55,6 +55,13 @@ internal object DataModule {
 
     @Provides
     @Singleton
+    internal fun settingsPinStore(file: SessionFile): SettingsPinStore = DataStoreSettingsPinStore(file)
+
+    @Provides
+    internal fun settingsLock(lock: DefaultSettingsLock): SettingsLock = lock
+
+    @Provides
+    @Singleton
     internal fun serverAddressStore(file: SessionFile): ServerAddressStore = DataStoreServerAddressStore(file)
 
     @Provides

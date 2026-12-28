@@ -37,6 +37,7 @@
 
     <!-- 帳號 PIN -->
     <string name="ui_pin_title">輸入「%1$s」的 PIN</string>
+    <string name="ui_settings_pin_title">輸入設定鎖的 PIN</string>
     <string name="ui_pin_wrong">PIN 不正確，請重試</string>
     <plurals name="ui_pin_blocked_seconds">
         <item quantity="other">PIN 多次輸入錯誤，請 %1$d 秒後再試</item>

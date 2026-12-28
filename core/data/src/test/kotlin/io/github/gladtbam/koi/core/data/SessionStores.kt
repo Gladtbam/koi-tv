@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 internal class SessionStores private constructor(file: SessionFile) :
     SessionRepository by DataStoreSessionRepository(file),
     AccountStore by DataStoreAccountStore(file),
+    SettingsPinStore by DataStoreSettingsPinStore(file),
     ServerAddressStore by DataStoreServerAddressStore(file),
     CustomHeaders by DataStoreRouteSettings(file),
     ServerProxies by DataStoreRouteSettings(file) {

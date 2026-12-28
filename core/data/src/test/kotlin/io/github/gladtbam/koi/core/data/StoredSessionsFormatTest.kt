@@ -25,6 +25,7 @@ class StoredSessionsFormatTest {
           "activeKey": "s1/u1",
           "pins": {"s1/u1": {"salt": "ab", "hash": "cd"}},
           "askOnStart": false,
+          "settingsPin": {"salt": "ef", "hash": "01"},
           "requestHeaders": {
             "s1": {
               "headers": [{"name": "X-Key", "value": "v"}],
@@ -44,6 +45,7 @@ class StoredSessionsFormatTest {
         assertEquals(listOf("家里", "001122334455"), listOf(session.nickname, session.server.macAddress))
         assertTrue(session.server.parallelLoading && session.server.fastestAddress && !stored.askOnStart)
         assertEquals(StoredPin("ab", "cd"), stored.pins[session.key])
+        assertEquals(StoredPin("ef", "01"), stored.settingsPin)
         assertEquals(
             StoredHeaders(listOf(ServerHeader("X-Key", "v")), proxy = ServerProxy(ProxyType.SOCKS5, "10.0.0.2", 1080, "a", "b")),
             stored.requestHeaders["s1"],

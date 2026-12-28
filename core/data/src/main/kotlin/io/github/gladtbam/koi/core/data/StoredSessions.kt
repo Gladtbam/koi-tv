@@ -19,6 +19,8 @@ internal data class StoredSessions(
     /** 会话的 key 对应它的 PIN。 */
     val pins: Map<String, StoredPin> = emptyMap(),
     val askOnStart: Boolean = true,
+    /** 设置锁的 PIN，见 [SettingsLock]。 */
+    val settingsPin: StoredPin? = null,
     /**
      * 服务器 ID 对应用户给它填的请求头和代理。和令牌一样是秘密，所以不放进 [ServerInfo]：它会随页面的状态交给系统保存。
      */

@@ -104,6 +104,18 @@ fun EnterPinDialog(userName: String, onPin: suspend (String) -> PinCheck, onDism
     )
 }
 
+/** 设置上了锁，打开它之前输入 PIN。 */
+@Composable
+fun EnterSettingsPinDialog(onPin: suspend (String) -> PinCheck, onDismiss: () -> Unit) {
+    PinDialog(
+        title = stringResource(R.string.ui_settings_pin_title),
+        errorText = stringResource(R.string.ui_pin_wrong),
+        length = PIN_LENGTH,
+        onPin = onPin,
+        onDismiss = onDismiss,
+    )
+}
+
 /** 输入了几位就填几个点，不显示数字。 */
 @Composable
 private fun PinDots(entered: Int, length: Int) {

@@ -37,6 +37,7 @@
 
     <!-- Account PIN -->
     <string name="ui_pin_title">Enter the PIN for %1$s</string>
+    <string name="ui_settings_pin_title">Enter the settings lock PIN</string>
     <string name="ui_pin_wrong">Wrong PIN. Try again.</string>
     <plurals name="ui_pin_blocked_seconds">
         <item quantity="one">Wrong PIN too many times. Try again in %1$d second.</item>

@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** 打开 Koi 时进哪里。 */
 sealed interface AccountGateState {
@@ -122,7 +120,6 @@ internal class DefaultAccountGate(
     private var leftAt: Long? = null
 
     private val attempts = PinAttempts(elapsedMillis)
-    private val checking = Mutex()
 
     override val state: Flow<AccountGateState> = flow {
         if (entered.value == null) {
@@ -160,16 +157,7 @@ internal class DefaultAccountGate(
         return PinCheck.Right
     }
 
-    private suspend fun check(key: String, pin: String): PinCheck = checking.withLock {
-        val wait = attempts.waitMillis(key)
-        if (wait > 0) return PinCheck.Blocked(wait)
-        if (store.checkPin(key, pin)) {
-            attempts.forget(key)
-            return PinCheck.Right
-        }
-        attempts.missed(key)
-        attempts.waitMillis(key).let { if (it > 0) PinCheck.Blocked(it) else PinCheck.Wrong }
-    }
+    private suspend fun check(key: String, pin: String): PinCheck = attempts.check(key) { store.checkPin(key, pin) }
 
     private suspend fun admit(key: String) {
         val active = store.accounts.first().activeKey

@@ -135,6 +135,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             }
         }
     }
+    val settingsGuard = rememberSettingsGuard(backStack)
     // 导航里的媒体库整个应用共用一份，不跟着页面走
     val navigationViewModel: NavigationViewModel = hiltViewModel()
     val libraries by navigationViewModel.libraries.collectAsStateWithLifecycle()
@@ -181,7 +182,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                     TopLevel.Search -> backStack.openTopLevel(SearchKey)
                     TopLevel.Home -> backStack.openTopLevel(null)
                     TopLevel.History -> backStack.openTopLevel(WatchHistoryKey)
-                    TopLevel.Settings -> backStack.openTopLevel(SettingsKey)
+                    TopLevel.Settings -> settingsGuard.open { backStack.openTopLevel(SettingsKey) }
                     is TopLevel.Library -> libraries.firstOrNull { it.id == target.id }?.let { backStack.openLibrary(it) }
                 }
             },
@@ -229,13 +230,12 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             syncPlayPanelOpen = false
             accountPanelOpen = false
             cardMenu = null
-            backStack.openTopLevel(
-                when (page) {
-                    RemotePage.HOME -> null
-                    RemotePage.SEARCH -> SearchKey
-                    RemotePage.SETTINGS -> SettingsKey
-                },
-            )
+            settingsGuard.dismiss()
+            when (page) {
+                RemotePage.HOME -> backStack.openTopLevel(null)
+                RemotePage.SEARCH -> backStack.openTopLevel(SearchKey)
+                RemotePage.SETTINGS -> settingsGuard.open { backStack.openTopLevel(SettingsKey) }
+            }
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)
@@ -252,7 +252,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         transitionSpec = { pageTransition(animations) },
         popTransitionSpec = { pageTransition(animations) },
         entryProvider = entryProvider {
-            loginEntries(backStack, onSignedIn = ::leaveLogin)
+            loginEntries(backStack, onAddAccount = { settingsGuard.open { backStack.openOnce(ServerSelectKey) } }, onSignedIn = ::leaveLogin)
             entry<HomeKey> {
                 WithDrawer(TopLevel.Home) {
                     HomeScreen(
@@ -368,9 +368,13 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
 }
 
 /** 登录流程的几页。[onSignedIn] 给出登录的账号。 */
-private fun EntryProviderScope<NavKey>.loginEntries(backStack: MutableList<NavKey>, onSignedIn: (account: String) -> Unit) {
+private fun EntryProviderScope<NavKey>.loginEntries(
+    backStack: MutableList<NavKey>,
+    onAddAccount: () -> Unit,
+    onSignedIn: (account: String) -> Unit,
+) {
     entry<AccountChooserKey> {
-        AccountChooserScreen(onAddAccount = { backStack.openOnce(ServerSelectKey) })
+        AccountChooserScreen(onAddAccount = onAddAccount)
     }
     entry<ServerSelectKey> {
         ServerSelectScreen(

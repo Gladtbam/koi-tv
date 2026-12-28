@@ -98,6 +98,8 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
                 sessions = remaining,
                 activeKey = activeKey,
                 pins = stored.pins - key,
+                // 自己退出了最后一个账号：电视可能要给别人用，不能把人锁在设置外面
+                settingsPin = stored.settingsPin.takeIf { expired || remaining.isNotEmpty() },
                 expiredNames = when {
                     !expired -> stored.expiredNames - key
                     name == null -> stored.expiredNames

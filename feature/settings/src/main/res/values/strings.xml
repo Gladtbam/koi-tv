@@ -24,6 +24,11 @@
     <string name="settings_pin_repeat">Enter it again</string>
     <string name="settings_pin_forgot">The PIN is only used on this TV.\nIf you forget it, sign in to the account again to remove it.</string>
     <string name="settings_pin_mismatch">The PINs don\'t match. Please start again.</string>
+    <!-- 设置锁：所有账号共用，和账号的 PIN 分开 -->
+    <string name="settings_lock">Settings lock</string>
+    <string name="settings_lock_detail">Ask for a 4-digit PIN before opening settings, or adding or signing out an account</string>
+    <string name="settings_lock_new">Enter a new 4-digit PIN</string>
+    <string name="settings_lock_forgot">Shared by all accounts on this TV.\nIf you forget it, clear Koi\'s data and sign in again.</string>
     <string name="settings_ask_account">Choose account at startup</string>
     <string name="settings_ask_account_detail">Ask who\'s watching when Koi opens</string>
     <string name="account_names_title">Account names and order</string>

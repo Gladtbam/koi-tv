@@ -42,6 +42,7 @@ import io.github.gladtbam.koi.feature.settings.AskAccountRow
 import io.github.gladtbam.koi.feature.settings.PinLockRow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.feature.settings.SettingsLockRow
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalDialogs
 import io.github.gladtbam.koi.feature.settings.quickconnect.QuickConnectApprovalViewModel
@@ -53,7 +54,7 @@ import io.github.gladtbam.koi.feature.settings.sync.SettingsSyncViewModel
 import io.github.gladtbam.koi.feature.settings.sync.SyncStep
 import kotlinx.coroutines.delay
 
-/** “账号”：切换、添加和退出账号，PIN 锁，服务器地址、多连接加载，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
+/** “账号”：切换、添加和退出账号，PIN 锁和设置锁，服务器地址、多连接加载，几台电视之间同步设置，批准别的设备的快速连接，管理员还能扫描媒体库。 */
 @Composable
 internal fun AccountSettingsPage(
     viewModel: SettingsViewModel,
@@ -117,6 +118,7 @@ internal fun AccountSettingsPage(
                     modifier = Modifier.padding(top = 8.dp).restorableFocus(focusMemory, key = "pin"),
                 )
             }
+            item { SettingsLockRow(modifier = Modifier.restorableFocus(focusMemory, key = "settingsLock")) }
         }
         if (uiState.accounts.size > 1) {
             item {
