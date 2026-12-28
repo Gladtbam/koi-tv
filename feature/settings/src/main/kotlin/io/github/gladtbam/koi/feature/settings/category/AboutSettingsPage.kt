@@ -19,6 +19,7 @@ import io.github.gladtbam.koi.core.ui.rememberAppVersionText
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
+import io.github.gladtbam.koi.feature.settings.reset.ResetSettingsRow
 import io.github.gladtbam.koi.feature.settings.update.MirrorViewModel
 import io.github.gladtbam.koi.feature.settings.update.SettingsUpdateDialog
 import io.github.gladtbam.koi.feature.settings.update.UpdateActions
@@ -97,6 +98,7 @@ internal fun AboutSettingsPage(
                 )
             }
         }
+        item { ResetSettingsRow(Modifier.settingRow(focusMemory, "resetSettings")) }
         items(ABOUT_LINKS, key = { it.destination }) { link ->
             LinkSettingRow(
                 title = stringResource(link.title),

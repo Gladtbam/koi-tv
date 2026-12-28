@@ -7,6 +7,7 @@ import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.FakePosterSize
 import io.github.gladtbam.koi.core.data.FakeTheme
 import io.github.gladtbam.koi.core.data.FakeTitleDisplay
+import io.github.gladtbam.koi.core.data.FakeUiScale
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
@@ -14,7 +15,6 @@ import io.github.gladtbam.koi.core.data.SessionStores
 import io.github.gladtbam.koi.core.data.StoredFontRulesSerializer
 import io.github.gladtbam.koi.core.data.StoredHomeLayoutsSerializer
 import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
-import io.github.gladtbam.koi.core.data.UiScaleSetting
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.AudioDelays
@@ -40,7 +40,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -50,14 +49,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-
-private class FakeUiScale : UiScaleSetting {
-    override val scale = MutableStateFlow(UiScale.STANDARD)
-
-    override fun set(scale: UiScale) {
-        this.scale.value = scale
-    }
-}
 
 class SettingsTransferTest {
 

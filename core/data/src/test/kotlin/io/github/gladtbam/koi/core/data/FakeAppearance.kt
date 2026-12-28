@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.transfer.ThemeStore
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
+import io.github.gladtbam.koi.core.model.UiScale
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** 存在内存里的主题，只认得 [known]。 */
@@ -29,6 +30,11 @@ internal class FakeTheme(private val known: Set<String> = setOf("blue", "matcha"
     override fun setSwitching(switching: ThemeSwitching) {
         switchings.value = switching
     }
+
+    override fun reset() {
+        value = "blue"
+        switchings.value = ThemeSwitching()
+    }
 }
 
 internal class FakePosterSize : PosterSizeSetting {
@@ -44,5 +50,13 @@ internal class FakeTitleDisplay : TitleDisplaySetting {
 
     override fun set(display: TitleDisplay) {
         this.display.value = display
+    }
+}
+
+internal class FakeUiScale : UiScaleSetting {
+    override val scale = MutableStateFlow(UiScale.STANDARD)
+
+    override fun set(scale: UiScale) {
+        this.scale.value = scale
     }
 }

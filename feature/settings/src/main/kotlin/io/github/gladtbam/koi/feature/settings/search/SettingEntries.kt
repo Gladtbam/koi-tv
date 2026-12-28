@@ -181,4 +181,5 @@ private fun aboutEntries() = listOf(
     SettingEntry(SettingsCategory.ABOUT, "updateTest", R.string.settings_update_test_channel, R.string.settings_update_test_channel_detail, { it.updates }),
     SettingEntry(SettingsCategory.ABOUT, SettingsDestination.DOWNLOAD_MIRROR.name, R.string.settings_mirror, R.string.settings_mirror_off),
     SettingEntry(SettingsCategory.ABOUT, "errorReports", R.string.settings_error_reports, R.string.settings_error_reports_detail, { it.errorReports }),
+    SettingEntry(SettingsCategory.ABOUT, "resetSettings", R.string.settings_reset, R.string.settings_reset_detail),
 ) + ABOUT_LINKS.map { SettingEntry(SettingsCategory.ABOUT, it.destination.name, it.title, it.detail) }

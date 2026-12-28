@@ -55,6 +55,9 @@ interface ThemeStore {
 
     /** 换成 [switching]；这个版本认不出、不合适的几项不变。 */
     fun setSwitching(switching: ThemeSwitching)
+
+    /** 主题和怎么换都恢复默认。 */
+    fun reset()
 }
 
 /** 导入设置文件的结果。 */

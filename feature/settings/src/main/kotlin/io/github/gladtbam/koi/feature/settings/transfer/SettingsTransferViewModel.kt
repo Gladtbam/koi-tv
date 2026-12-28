@@ -70,6 +70,8 @@ internal object ThemeStoreModule {
         }
 
         override fun setSwitching(switching: ThemeSwitching) = KoiThemeSetting.update(context) { it.with(switching) }
+
+        override fun reset() = KoiThemeSetting.update(context) { KoiThemeSettings() }
     }
 }
 
