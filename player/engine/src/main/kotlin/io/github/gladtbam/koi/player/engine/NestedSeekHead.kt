@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import android.util.Log
 import androidx.media3.common.C
+import androidx.media3.common.ParserException
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.PositionHolder
@@ -190,6 +191,9 @@ internal class NestedSeekHeadExtractor(
     /** 跳过去之前读到的位置。 */
     private var resumePosition = 0L
 
+    /** 打开文件或者跳转以后，自己换过几次位置。 */
+    private var jumps = 0
+
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
         if (following && input.position == nested.position) {
             val cues = NestedSeekHead.readCuesPosition(input)
@@ -207,15 +211,34 @@ internal class NestedSeekHeadExtractor(
             return Extractor.RESULT_SEEK
         }
         val result = delegate.read(input, seekPosition)
-        if (result == Extractor.RESULT_SEEK && seekPosition.position == nested.position) {
+        if (result != Extractor.RESULT_SEEK) return result
+        if (seekPosition.position == nested.position) {
             following = true
             resumePosition = input.position
         }
+        checkJumps(input, seekPosition)
         return result
+    }
+
+    /**
+     * 正常的文件去读一次索引就回来。索引的位置写坏了时，Media3 每次跳过去都没读到，读到第一段画面又跳过去，
+     * 一直转圈，还不停地向服务器发请求。跳得太多就当作没有索引，从这里接着读；还在跳就当作文件坏了。
+     */
+    private fun checkJumps(input: ExtractorInput, seekPosition: PositionHolder) {
+        jumps++
+        if (jumps == MAX_JUMPS) {
+            Log.w(TAG, "The file keeps jumping back to look for its Cues, the file is not seekable")
+            following = false
+            onCuesNotFound()
+            seekPosition.position = input.position
+        } else if (jumps > 2 * MAX_JUMPS) {
+            throw ParserException.createForMalformedContainer("The file keeps jumping back", null)
+        }
     }
 
     override fun seek(position: Long, timeUs: Long) {
         following = false
+        jumps = 0
         delegate.seek(position, timeUs)
     }
 
@@ -226,5 +249,6 @@ internal class NestedSeekHeadExtractor(
 
     private companion object {
         const val TAG = "NestedSeekHeadExtractor"
+        const val MAX_JUMPS = 8
     }
 }

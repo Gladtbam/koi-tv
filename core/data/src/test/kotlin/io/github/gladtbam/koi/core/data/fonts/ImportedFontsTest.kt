@@ -69,6 +69,16 @@ class ImportedFontsTest {
     }
 
     @Test
+    fun `解出来的内容太多时后面的不再解`() {
+        val padded = testFont("A") + ByteArray(3_000)
+        val file = zip(Charsets.UTF_8, "a.ttf" to padded, "x/b.ttf" to testFont("B") + ByteArray(3_000), "c.ttf" to testFont("C"), "d.ttf" to testFont("D"))
+        val small = ImportedFonts(fontDir, File(folder.root, ".staging"), maxZipBytes = 4_000)
+        val report = small.import("pack.zip", file)
+        assertEquals(listOf("a.ttf", "b.ttf"), report.imported.map { it.fileName })
+        assertEquals(listOf(RejectedFont("c.ttf", FontRejection.TOO_LARGE)), report.rejected)
+    }
+
+    @Test
     fun `zip 字体包只取字体，GBK 编码的文件名也能读`() {
         val gbk = Charset.forName("GBK")
         val file = zip(

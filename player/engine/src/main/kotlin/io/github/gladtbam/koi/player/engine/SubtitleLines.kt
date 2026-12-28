@@ -65,25 +65,23 @@ internal class SubtitleLines private constructor(val starts: LongArray) {
 
 /** 从 libass 的字幕轨里取对白的时间。片子里的 ASS 边读边交给 libass，只取得到读过的部分；外挂的是整个文件。 */
 internal object AssDialogue {
-    private const val TAG = "AssDialogue"
-
-    private val lockField = try {
-        AssTrack::class.java.getDeclaredField("lock").apply { isAccessible = true }
-    } catch (e: ReflectiveOperationException) {
-        Log.w(TAG, "拿不到 libass 字幕轨的锁，不能按 ASS 字幕跳转", e)
-        null
-    }
-
-    fun lines(track: AssTrack): SubtitleLines? {
-        if (!KoiAssLibrary.loaded || lockField == null) return null
-        val values = (lockField.get(track) as ReentrantLock).withLock {
-            if (track.released) null else nativeLines(track.nativeAssTrack)
-        }
-        return values?.let(SubtitleLines::ofDialogue)
-    }
+    fun lines(track: AssTrack): SubtitleLines? = track.withNative(::nativeLines)?.let(SubtitleLines::ofDialogue)
 
     @JvmStatic
     private external fun nativeLines(track: Long): LongArray?
+}
+
+private val trackLock = try {
+    AssTrack::class.java.getDeclaredField("lock").apply { isAccessible = true }
+} catch (e: ReflectiveOperationException) {
+    Log.w("AssTrack", "拿不到 libass 字幕轨的锁，不能按 ASS 字幕跳转，也认不出坏字幕", e)
+    null
+}
+
+/** 拿着锁把字幕轨的指针交给 libkoiass.so 里的函数。已经释放，或者那个库没有加载时不执行，返回 null。 */
+internal fun <T> AssTrack.withNative(block: (Long) -> T): T? {
+    if (!KoiAssLibrary.loaded || trackLock == null) return null
+    return (trackLock.get(this) as ReentrantLock).withLock { if (released) null else block(nativeAssTrack) }
 }
 
 /**

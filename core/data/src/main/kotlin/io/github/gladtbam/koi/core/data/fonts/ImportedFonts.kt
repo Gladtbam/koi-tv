@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.fonts.FontDirs
 import io.github.gladtbam.koi.core.fonts.FontFace
 import io.github.gladtbam.koi.core.fonts.FontFileInfo
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -58,6 +59,7 @@ class ImportedFonts internal constructor(
     private val staging: File,
     /** 还能写多少字节。 */
     private val freeBytes: (File) -> Long = File::getUsableSpace,
+    private val maxZipBytes: Long = MAX_ZIP_BYTES,
 ) {
 
     @Inject
@@ -136,9 +138,11 @@ class ImportedFonts internal constructor(
         var report = FontImportReport(emptyList(), emptyList())
         var entries = 0
         ZipInputStream(file.inputStream().buffered(), charset).use { zip ->
+            val unzipped = CountingInputStream(zip)
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (++entries > MAX_ZIP_ENTRIES) break
+                if (unzipped.bytes > maxZipBytes) return report + rejected(baseName(entry.name), FontRejection.TOO_LARGE)
                 if (entry.isDirectory) continue
                 val path = entry.name.replace('\\', '/')
                 val name = path.substringAfterLast('/')
@@ -146,7 +150,7 @@ class ImportedFonts internal constructor(
                 if (path.startsWith("__MACOSX/") || name.startsWith(".")) continue
                 val extension = name.substringAfterLast('.', "").lowercase()
                 report += when (extension) {
-                    in FONT_EXTENSIONS -> importOne(name, zip, entry.size)
+                    in FONT_EXTENSIONS -> importOne(name, unzipped, entry.size)
                     in WEB_FONT_EXTENSIONS -> rejected(name, FontRejection.UNSUPPORTED_FORMAT)
                     // 说明文字、图片之类，不算导入失败
                     else -> continue
@@ -193,6 +197,15 @@ class ImportedFonts internal constructor(
             .first { !it.exists() || FontFileInfo.read(it)?.faces == info.faces }
     }
 
+    /** 数从压缩包里解出了多少字节。 */
+    private class CountingInputStream(input: InputStream) : FilterInputStream(input) {
+        var bytes = 0L
+            private set
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+            super.read(buffer, offset, length).also { if (it > 0) bytes += it }
+    }
+
     private fun rejected(name: String, reason: FontRejection) =
         FontImportReport(emptyList(), listOf(RejectedFont(name, reason)))
 
@@ -207,6 +220,9 @@ class ImportedFonts internal constructor(
 
         /** 防止损坏或恶意的压缩包。 */
         private const val MAX_ZIP_ENTRIES = 2_000
+
+        /** 一个压缩包里的字体解出来最多这么多，免得很小的坏文件解出几十 GB，写很久还伤闪存。 */
+        private const val MAX_ZIP_BYTES = 2L * 1024 * 1024 * 1024
 
         internal val FONT_EXTENSIONS = setOf("ttf", "otf", "ttc", "otc")
         internal val WEB_FONT_EXTENSIONS = setOf("woff", "woff2")

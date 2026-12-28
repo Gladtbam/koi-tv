@@ -32,6 +32,7 @@ import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
 import io.github.gladtbam.koi.core.model.UiScale
+import io.github.gladtbam.koi.core.testing.checkMangled
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -120,6 +122,27 @@ class SettingsTransferTest {
         posters.set(PosterSize.LARGE)
         uiScale.set(UiScale.EXTRA_LARGE)
         titles.set(TitleDisplay.ORIGINAL)
+    }
+
+    @Test(timeout = 60_000)
+    fun `设置文件坏了时要么说不是设置文件，要么导入的都在范围里`() {
+        val old = Tv("old")
+        val new = Tv("new")
+        val file = runBlocking {
+            old.customize()
+            new.sessions.setActive(xiaoming)
+            old.transfer.export()
+        }
+        checkMangled(listOf(file, file), rounds = 400) { bytes ->
+            runBlocking {
+                new.transfer.import(bytes)
+                val settings = new.playback.settings.first()
+                assertEquals(settings.coerced(), settings)
+            }
+        }
+        assertEquals(SettingsImport.NotSettings, runBlocking { new.transfer.import("[".repeat(200_000).toByteArray()) })
+        val deep = """{"app":"koi","format":1,"later":""" + """{"a":""".repeat(100_000)
+        assertEquals(SettingsImport.NotSettings, runBlocking { new.transfer.import(deep.toByteArray()) })
     }
 
     @Test

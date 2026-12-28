@@ -22,7 +22,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-触摸、鼠标和焦点的界面测试（`src/androidTest`）要在模拟器或电视上跑，CI 只编译不运行。改了这些地方，连上一台后跑：
+触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑，CI 只编译不运行。改了这些地方，连上一台后跑：
 
 ```bash
 ./gradlew connectedDebugAndroidTest

@@ -2,11 +2,13 @@ package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
+import androidx.media3.common.ParserException
 import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
+import io.github.gladtbam.koi.core.testing.unused
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -195,5 +197,35 @@ class NestedSeekHeadTest {
         assertEquals(Extractor.RESULT_CONTINUE, extractor.read(open(file, 200), holder))
         assertEquals(listOf(20L, 300L, 200L), inner.reads)
         assertEquals(listOf(200L), inner.seeks)
+    }
+
+    /** 每次读都要跳到 [target]。 */
+    private class JumpingExtractor(private val target: Long) : Extractor by unused() {
+        override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
+            seekPosition.position = target
+            return Extractor.RESULT_SEEK
+        }
+
+        override fun seek(position: Long, timeUs: Long) = Unit
+    }
+
+    @Test
+    fun `索引的位置写坏了、来回跳个没完时当作没有索引，还在跳就报错`() {
+        var notFound = 0
+        val extractor = NestedSeekHeadExtractor(JumpingExtractor(target = 300), nested) { notFound++ }
+        val file = file(seekHead(entry(MatroskaIds.CUES, 500)))
+        val holder = PositionHolder()
+        fun read(): Long = extractor.read(open(file, 20), holder).let { holder.position }
+
+        repeat(7) { assertEquals(300L, read()) }
+        assertEquals(0, notFound)
+        // 从现在的位置接着读
+        assertEquals(20L, read())
+        assertEquals(1, notFound)
+        assertThrows(ParserException::class.java) { repeat(20) { read() } }
+        // 用户跳转以后重新数
+        extractor.seek(0, 0)
+        assertEquals(300L, read())
+        assertEquals(1, notFound)
     }
 }

@@ -55,6 +55,8 @@ internal class AssPrerenderer(
     )
 
     private val config = renderConfig.prerender
+    private val primaryOversized = OversizedSubtitles()
+    private val secondaryOversized = OversizedSubtitles()
     private val lock = ReentrantLock()
     private val workAvailable = lock.newCondition()
 
@@ -273,6 +275,7 @@ internal class AssPrerenderer(
         }
         // 换字幕轨、视频尺寸变化时 libass-android 会自己改帧尺寸，所以每次都设一遍；尺寸没变时 libass 什么也不做
         setFrame(render, frameWidth, frameHeight)
+        primaryOversized.clear(assHandler.track)
         var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
         if (assFrame != null && assFrame.changed == 0 && libassLast == null) {
             // libass 说和上次一样，可上次的结果不在手上（中间关过字幕之类），让它整张重新出图
@@ -317,6 +320,7 @@ internal class AssPrerenderer(
             val videoSize = assHandler.videoSize
             if (videoSize.width > 0 && videoSize.height > 0) render.setStorageSize(videoSize.width, videoSize.height)
             setFrame(render, frameWidth, frameHeight)
+            secondaryOversized.clear(track)
             var assFrame = render.renderFrame(timeMs, texType, assHandler.videoColorSpace)
             if (assFrame != null && assFrame.changed == 0 && secondaryLast == null) {
                 invalidate(render, frameWidth, frameHeight)

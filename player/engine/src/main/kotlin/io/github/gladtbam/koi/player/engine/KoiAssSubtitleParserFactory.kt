@@ -37,7 +37,11 @@ internal class KoiAssSubtitleParserFactory(private val assHandler: AssHandler) :
     override fun getCueReplacementBehavior(format: Format): Int = defaults.getCueReplacementBehavior(format)
 
     override fun create(format: Format): SubtitleParser {
-        if (format.sampleMimeType != MimeTypes.TEXT_SSA) return defaults.create(format)
+        when (format.sampleMimeType) {
+            MimeTypes.TEXT_SSA -> Unit
+            MimeTypes.APPLICATION_PGS, MimeTypes.APPLICATION_VOBSUB, MimeTypes.APPLICATION_DVBSUBS -> return GuardedSubtitleParser(defaults.create(format))
+            else -> return defaults.create(format)
+        }
         // 几条外挂字幕会同时在不同的线程上读，而 libass-android 记轨道的表不能同时改
         val track = synchronized(assHandler) { assHandler.createTrack(format) }
         format.id?.let { id ->

@@ -26,5 +26,5 @@ dependencies {
     // 列表的回应只解析用到的字段，见 JellyfinDtos
     implementation(libs.kotlinx.serialization.json)
 
-    testImplementation(libs.junit)
+    testImplementation(projects.core.testing)
 }

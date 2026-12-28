@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.koi.android.library)
+    alias(libs.plugins.koi.android.uitest)
 }
 
 android {
@@ -33,5 +34,10 @@ dependencies {
     implementation(libs.ass.media)
     implementation(libs.ass.kt)
 
+    testImplementation(projects.core.testing)
     testImplementation(libs.junit)
+    androidTestImplementation(projects.core.testing)
+    // koi.android.uitest 带来的界面测试库要靠它们定版本，这个模块自己没有界面
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.activity.compose)
 }

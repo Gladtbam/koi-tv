@@ -6,30 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// 和 libass 0.17 的 ass_types.h 一致。这几个是公开的结构，只会在后面加新的成员
-typedef struct {
-    long long start;     // 毫秒
-    long long duration;  // 毫秒
-    int read_order;
-    int layer;
-    int style;
-    char *name;
-    int margin_left;
-    int margin_right;
-    int margin_vertical;
-    char *effect;
-    char *text;
-    void *render_private;
-} event_t;
-
-typedef struct {
-    int style_count;
-    int max_styles;
-    int event_count;
-    int max_events;
-    void *styles;
-    event_t *events;
-} track_t;
+#include "koi_ass_track.h"
 
 #define VALUES_PER_LINE 3
 #define FNV_OFFSET 0xcbf29ce484222325ULL

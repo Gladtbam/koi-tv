@@ -25,6 +25,9 @@ data class FontFileInfo(val faces: List<FontFace>) {
         /** 字体集最多读这么多个字形的名字，防止损坏的文件写了个很大的数。 */
         private const val MAX_FACES = 64
 
+        /** 一个字形的表最多这么多，正常的只有几十张。坏文件里能写到六万多，字体集里每个字形都要读一遍。 */
+        private const val MAX_TABLES = 512
+
         /** 名字表最多看这么多条记录。 */
         private const val MAX_NAME_RECORDS = 2_000
 
@@ -81,6 +84,7 @@ data class FontFileInfo(val faces: List<FontFace>) {
             file.seek(offset)
             if (!isFontHeader(file.readInt())) return null
             val tableCount = file.readUnsignedShort()
+            if (tableCount > MAX_TABLES) return null
             file.skipFully(6)
             var nameOffset = -1L
             repeat(tableCount) {
