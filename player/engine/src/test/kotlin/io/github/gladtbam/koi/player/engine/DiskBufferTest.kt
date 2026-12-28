@@ -218,10 +218,13 @@ class DiskBufferTest {
     @Test
     fun `下载时内存不够不会让应用崩溃，当作出错重试`() {
         val buffer = buffer()
+        // 先只能下到一半：机器忙时，下面还没说内存不够，后面的可能就已经下完了
+        breaksAt = 50_000
         buffer.check(0, 10)
         outOfMemory = true
         buffer.open(80_000)
         waitUntil("没有重试") { connections.count { it >= 80_000 } > 2 }
+        breaksAt = Long.MAX_VALUE
         outOfMemory = false
         buffer.check(80_000)
     }
