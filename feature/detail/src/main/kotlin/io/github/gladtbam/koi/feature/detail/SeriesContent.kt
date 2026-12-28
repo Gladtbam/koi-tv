@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -97,7 +99,10 @@ internal fun SeriesContent(
                             modifier = Modifier
                                 .focusRequester(playFocus)
                                 .restorableFocus(focusMemory, "play", isDefault = true),
-                        ) { Text(label) }
+                        ) {
+                            // 没有集号时用的是片名，可能是一整个文件名
+                            Text(label, modifier = Modifier.widthIn(max = 360.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     RewatchButton(
                         rewatching = state.rewatch != null,

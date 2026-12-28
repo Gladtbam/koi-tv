@@ -8,7 +8,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /** 一条字幕里每句开始的时间（毫秒，从小到大），用来跳到上一句、下一句。 */
-internal class SubtitleLines private constructor(private val starts: LongArray) {
+internal class SubtitleLines private constructor(val starts: LongArray) {
 
     /**
      * 重听时跳到哪：[positionMillis] 正在说的这句刚开始时是前一句，已经说了一会儿时是这句。

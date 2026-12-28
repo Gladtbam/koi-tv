@@ -10,13 +10,10 @@ import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.model.SoundOutput
 import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
-import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -44,6 +41,9 @@ internal class LiveSettings(
         private set
 
     private val audioSync = AudioSync(settings, applicationScope)
+
+    /** 字幕的时间。 */
+    val subtitles = SubtitleSync(stage, applicationScope, memory)
 
     /** 给新建的 [playback] 都设上，它要放音轨 [audio]、按 [method] 播放。 */
     fun applyTo(playback: KoiPlayback, playing: PlayingItem, audio: Int?, method: PlayMethod) {
@@ -99,67 +99,6 @@ internal class LiveSettings(
         audioSync.change(adjustments.audioDelays, soundOutput(), transform)?.let { adjust(adjustments.copy(audioDelays = it)) }
     }
 
-    /**
-     * 在当前的字幕延迟上改：正数让字幕晚出现，负数让字幕早出现，最多前后各 [MAX_SUBTITLE_DELAY_MS]。
-     * 校正越播越偏时算出的开头的延迟可能更多，这时从那里往回调，不一下子跳回上限。
-     * 按住方向键时按键来得比界面刷新快，所以由这里按最新的值算，不用界面上显示的。
-     * 马上生效，停下来一会儿后记下，下次播放这个文件照样用。
-     */
-    fun updateSubtitleDelay(transform: (Long) -> Long) {
-        val playing = stage.playing ?: return
-        val delay = playing.subtitleTiming.delayMillis
-        val limit = maxOf(MAX_SUBTITLE_DELAY_MS, abs(delay))
-        val value = transform(delay).coerceIn(-limit, limit)
-        if (value != delay) setSubtitleTiming(playing, playing.subtitleTiming.copy(delayMillis = value))
-    }
-
-    /**
-     * 字幕越播越偏时校正：在前面把字幕调准后按一次，往后播一段再调准后按一次，由两处算出快慢，这部剧以后都用它。
-     * 离第一处还太近时改用这里作为第一处；已经校正过时取消校正。[position] 是视频播到哪。
-     */
-    fun alignSubtitles(position: Long) {
-        val playing = stage.playing ?: return
-        val timing = playing.subtitleTiming
-        val here = SubtitleTiming.Aligned(position, timing.delayMillis)
-        val fit = playing.alignedSubtitles?.let { SubtitleTiming.fit(it, here) }
-        playing.alignedSubtitles = here.takeIf { timing.driftPpm == 0 && fit == null }
-        val alignment = when {
-            timing.driftPpm != 0 -> SubtitleAlignment.None
-            fit == null -> SubtitleAlignment.First(position)
-            fit is SubtitleTiming.Fit.Drift -> SubtitleAlignment.None
-            fit == SubtitleTiming.Fit.Same -> SubtitleAlignment.Same
-            else -> SubtitleAlignment.TooDifferent
-        }
-        stage.update { it.copy(subtitleAlignment = alignment) }
-        val changed = when {
-            timing.driftPpm != 0 -> timing.copy(driftPpm = 0)
-            fit is SubtitleTiming.Fit.Drift -> fit.timing
-            else -> return
-        }
-        setSubtitleTiming(playing, changed)
-        applicationScope.launch { memory.rememberSubtitleDrift(playing.session, playing.group, changed.driftPpm) }
-    }
-
-    /** 换了字幕：前一条字幕对准的那一处不能和后一条的一起算。 */
-    fun forgetAlignment() {
-        val playing = stage.playing ?: return
-        if (playing.alignedSubtitles == null) return
-        playing.alignedSubtitles = null
-        stage.update { it.copy(subtitleAlignment = SubtitleAlignment.None) }
-    }
-
-    private fun setSubtitleTiming(playing: PlayingItem, timing: SubtitleTiming) {
-        playing.subtitleTiming = timing
-        stage.playback.value?.subtitleTiming = timing
-        stage.update { it.copy(subtitleTiming = timing) }
-        // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
-        playing.subtitleDelaySaveJob?.cancel()
-        playing.subtitleDelaySaveJob = applicationScope.launch {
-            delay(DELAY_SAVE_DELAY_MS)
-            memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, timing.delayMillis)
-        }
-    }
-
     /** 换画面比例，这部剧以后都用它。 */
     override fun setPictureSize(size: PictureSize) {
         val playing = stage.playing ?: return
@@ -197,13 +136,5 @@ internal class LiveSettings(
         stage.playback.value?.volumeBoostDb = db
         stage.update { it.copy(volumeBoostDb = db) }
         applicationScope.launch { memory.rememberVolumeBoost(playing.session, playing.group, db) }
-    }
-
-    companion object {
-        /** 字幕延迟最多前后各调这么多；再多多半是字幕对应的不是这个版本。 */
-        const val MAX_SUBTITLE_DELAY_MS = 60_000L
-
-        /** 停止调整字幕时间这么久后才存下。 */
-        const val DELAY_SAVE_DELAY_MS = 1_000L
     }
 }

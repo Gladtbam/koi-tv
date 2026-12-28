@@ -82,6 +82,8 @@ data class PlaybackSettings(
     val resumeOnOpen: Boolean = false,
     /** 画面上下有黑边时，把对白放到下方的黑边里；带定位的招牌、特效字不动。 */
     val subtitlesInBlackBar: Boolean = false,
+    /** 外挂字幕和片子里的字幕时间对不上时提示调整。 */
+    val alignSubtitles: Boolean = true,
     /** 画面调暗到百分之几，字幕和控制栏一起，见 [PictureBrightness]。 */
     val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
     /** 统一各片音量：边播边量响度，把不同影片慢慢调到相近的音量。只对本机解码的音频有效。 */

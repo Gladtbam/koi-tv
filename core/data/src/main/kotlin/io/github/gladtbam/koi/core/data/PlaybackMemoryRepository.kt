@@ -6,6 +6,7 @@ import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VolumeBoost
 import kotlinx.coroutines.flow.first
@@ -75,11 +76,17 @@ interface PlaybackMemoryRepository {
     /** 记下字幕延迟；调回 0 就删掉这条。 */
     suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long)
 
-    /** [group] 的字幕越播越偏多少，见 [io.github.gladtbam.koi.core.model.SubtitleTiming.driftPpm]，没校正过是 0。 */
+    /** [group] 的字幕越播越偏多少，见 [SubtitleTiming.driftPpm]，没校正过是 0。 */
     suspend fun subtitleDriftPpm(session: Session, group: String): Int
 
     /** 记下字幕越播越偏多少；取消校正（0）就删掉这条。 */
     suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int)
+
+    /** 这个文件里单独对齐过的外挂字幕各错开多少，键是记下时给的 `subtitle`。 */
+    suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, SubtitleTiming>
+
+    /** 记下外挂字幕 [subtitle] 单独错开多少，别的字幕不受影响。 */
+    suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, timing: SubtitleTiming)
 }
 
 @Serializable
@@ -90,6 +97,8 @@ internal data class PlaybackMemory(
     val subtitleDelays: Map<String, RememberedDelay> = emptyMap(),
     /** 键和 [tracks] 一样：字幕按哪种帧率做的，一部剧各集一般都一样。 */
     val subtitleDrifts: Map<String, RememberedDrift> = emptyMap(),
+    /** 键是 [subtitleDelays] 的键后面加上是哪条字幕。 */
+    val alignedSubtitles: Map<String, RememberedAlignment> = emptyMap(),
     /** 键和 [tracks] 一样。 */
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
     /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
@@ -134,6 +143,9 @@ internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedDrift(val ppm: Int, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedAlignment(val delayMillis: Long, val driftPpm: Int = 0, val updatedAt: Long)
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件；每种最多留 [maxEntries] 条，多了丢掉最久没改的。 */
 internal class DataStorePlaybackMemoryRepository(
@@ -268,6 +280,21 @@ internal class DataStorePlaybackMemoryRepository(
                 (memory.subtitleDrifts + (key to RememberedDrift(driftPpm, now()))).newest(maxEntries) { it.updatedAt }
             }
             memory.copy(subtitleDrifts = drifts)
+        }
+    }
+
+    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, SubtitleTiming> {
+        val prefix = delayKey(session, itemId, versionId) + "/"
+        return dataStore.data.first().alignedSubtitles
+            .filterKeys { it.startsWith(prefix) }
+            .entries.associate { (key, value) -> key.removePrefix(prefix) to SubtitleTiming(value.delayMillis, value.driftPpm) }
+    }
+
+    override suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, timing: SubtitleTiming) {
+        val key = delayKey(session, itemId, versionId) + "/" + subtitle
+        dataStore.updateData { memory ->
+            val aligned = memory.alignedSubtitles + (key to RememberedAlignment(timing.delayMillis, timing.driftPpm, now()))
+            memory.copy(alignedSubtitles = aligned.newest(maxEntries) { it.updatedAt })
         }
     }
 

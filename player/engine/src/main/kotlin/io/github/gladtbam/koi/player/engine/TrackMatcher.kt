@@ -58,6 +58,9 @@ object TrackMatcher {
     /** 加进播放器的外挂字幕用这个 ID，[index] 是服务器的字幕序号。 */
     fun externalSubtitleId(index: Int): String = "$EXTERNAL_SUBTITLE_PREFIX$index"
 
+    /** 播放器里 ID 为 [formatId] 的字幕是我们加进去的外挂字幕，不是片子里的。 */
+    internal fun isExternal(formatId: String?): Boolean = externalIndex(formatId) != null
+
     /** 只有播放器读到的轨道的序号。服务器的序号不会是负数，这些序号不能发给服务器。 */
     fun playerOnlyIndex(groupIndex: Int): Int = PLAYER_ONLY_INDEX_BASE - groupIndex
 

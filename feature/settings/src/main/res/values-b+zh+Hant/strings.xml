@@ -240,6 +240,8 @@
     <string name="settings_languages_separator">、</string>
     <string name="settings_subtitles_in_black_bar">對白放進下方黑邊</string>
     <string name="settings_subtitles_in_black_bar_detail">畫面上下有黑邊時生效，招牌和特效字不動</string>
+    <string name="settings_align_subtitles">提示對齊外掛字幕</string>
+    <string name="settings_align_subtitles_detail">影片本身也有字幕時比較兩者的時間，外掛字幕對不上就在右下角提示，按確定鍵調整</string>
     <string name="settings_secondary_subtitle_position">第二條字幕位置</string>
     <string name="settings_secondary_subtitle_position_detail">在播放時的「字幕」面板中選擇第二條字幕後生效。ASS 字幕保留原有樣式，只調整上下位置</string>
     <string name="settings_subtitle_resolution">字幕算繪解析度</string>

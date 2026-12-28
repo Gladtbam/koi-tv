@@ -61,7 +61,6 @@ import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
-import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.Telemetry
 import io.github.gladtbam.koi.core.model.TelemetryConsent
 import io.github.gladtbam.koi.core.model.VideoDecoding
@@ -215,6 +214,8 @@ class PlayerViewModel @AssistedInject constructor(
         soundOutput = { playerFactory.soundOutput.value },
     )
     override val adjust: LiveAdjustments get() = live
+    private val offers = SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
+    override val subtitleOffers: SubtitleOfferActions get() = offers
 
     /** 睡眠定时，这次观看内有效，换集也不变。 */
     private val sleep = SleepCountdown(
@@ -791,7 +792,6 @@ class PlayerViewModel @AssistedInject constructor(
      */
     override fun setSleepTimer(option: SleepTimerOption) = sleep.set(option)
 
-    /** 睡眠定时快到时用户按了键：还有人在看，取消定时。 */
     override fun dismissSleepPrompt() = sleep.dismissPrompt()
 
     /** 睡眠定时到了：退出播放页，播放器放掉时照常报告进度。也离开一起看的组，不然组换下一集时又会打开播放页。 */
@@ -812,10 +812,10 @@ class PlayerViewModel @AssistedInject constructor(
         live.setPlaybackSpeed(speed)
     }
 
-    override fun updateSubtitleDelay(transform: (Long) -> Long) = live.updateSubtitleDelay(transform)
+    override fun updateSubtitleDelay(transform: (Long) -> Long) = live.subtitles.update(transform)
 
     override fun alignSubtitles() {
-        exoPlayer?.let { live.alignSubtitles(it.currentPosition) }
+        exoPlayer?.let { live.subtitles.alignByHand(it.currentPosition) }
     }
 
     override fun updateAudioDelay(transform: (Long) -> Long) = live.updateAudioDelay(transform)
@@ -1012,10 +1012,7 @@ class PlayerViewModel @AssistedInject constructor(
             stereoSide = previous?.stereoSide ?: playbackMemory.stereoSide(session, group),
             volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
             loudness = previous?.loudness ?: playbackMemory.loudness(session, group),
-            subtitleTiming = SubtitleTiming(
-                delayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
-                driftPpm = previous?.subtitleTiming?.driftPpm ?: playbackMemory.subtitleDriftPpm(session, group),
-            ),
+            subtitleTimings = playbackMemory.subtitleTimings(session, detail.item, version, previous, tracks.subtitle),
         )
         this.playing = playing
         wantedAudio = tracks.audio
@@ -1272,6 +1269,7 @@ class PlayerViewModel @AssistedInject constructor(
         // 跟着一起看的组时先不播放，缓冲好了等组让大家一起开始
         player.playWhenReady = !display.holding && !group.following && !startPaused
         stage.playback.value = playback
+        offers.start()
         showPlayPause()
         mediaSession?.player = player
     }
@@ -1306,7 +1304,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         val after = stage.ready
         val subtitleChanged = before?.selectedSubtitle != after?.selectedSubtitle
-        if (subtitleChanged) live.forgetAlignment()
+        if (subtitleChanged) live.subtitles.onSubtitleChanged()
         if (subtitleChanged || before?.selectedAudio != after?.selectedAudio) reporting.progress()
     }
 

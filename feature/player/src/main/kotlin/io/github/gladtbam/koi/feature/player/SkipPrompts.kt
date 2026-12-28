@@ -14,6 +14,8 @@ import androidx.media3.common.Player
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.SkipMode
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 /** 多久看一次播到了哪个可跳过的片段。 */
@@ -62,7 +64,7 @@ internal fun TrackSkipSegments(
     }
 }
 
-/** 右下角的跳过提示。[onTap] 是用鼠标或手指点了它：和按提示里写的那个键一样。 */
+/** 右下角的提示：跳过片段，或者对齐外挂字幕。[onTap] 是用鼠标或手指点了它：和按提示里写的那个键一样。 */
 @Composable
 internal fun BoxScope.SkipPrompts(state: PlayerUiState.Ready, overlays: PlayerOverlays, onTap: () -> Unit) {
     if (!overlays.covered && state.error == null) {
@@ -72,10 +74,21 @@ internal fun BoxScope.SkipPrompts(state: PlayerUiState.Ready, overlays: PlayerOv
             .pointerTap(onTap)
         val prompt = overlays.skipPrompt
         val autoSkipped = state.autoSkipped
+        val offer = state.subtitleOffer
         if (autoSkipped != null) {
             SkipPrompt(stringResource(autoSkipped.type.skippedLabelRes()), stringResource(R.string.player_skipped_hint), corner)
         } else if (prompt != null) {
             SkipPrompt(stringResource(prompt.type.skipLabelRes()), stringResource(R.string.player_skip_hint), corner)
+        } else if (offer != null) {
+            val text = if (offer.laterMillis > 0) R.string.player_subtitles_early else R.string.player_subtitles_late
+            SkipPrompt(
+                text = stringResource(text, tenths(offer.laterMillis)),
+                hint = stringResource(R.string.player_subtitles_align_hint),
+                modifier = corner,
+            )
         }
     }
 }
+
+/** 差多少秒，写到一位小数，不带正负号。 */
+private fun tenths(millis: Long): String = "%.1f".format(Locale.getDefault(), abs(millis) / 1_000f)

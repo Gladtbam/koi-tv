@@ -57,6 +57,7 @@ class SettingScopeTest {
         animations = false,
         backdropFollowsFocus = false,
         subtitlesInBlackBar = true,
+        alignSubtitles = false,
         volumeLeveling = true,
         nightMode = true,
         dialogueBoost = DialogueBoost.entries.last { it != DialogueBoost.OFF },

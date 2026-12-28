@@ -41,8 +41,8 @@ internal class PlayingItem(
     var volumeBoostDb: Int = 0,
     /** 量到的响度，按剧记住，换播放器时接着用，见 [loudnessFor]。没量过为 null。 */
     var loudness: Loudness? = null,
-    /** 字幕错开多少：延迟按文件记住，快慢按剧记住。换播放器（转码、换音轨）时照样设上。 */
-    var subtitleTiming: SubtitleTiming = SubtitleTiming(),
+    /** 各条字幕错开多少：延迟按文件记住，快慢按剧记住，单独对齐过的按文件和字幕记住。 */
+    val subtitleTimings: SubtitleTimings = SubtitleTimings(),
 ) {
     val id: String get() = item.id
 
@@ -63,11 +63,20 @@ internal class PlayingItem(
         return loudness
     }
 
+    /** 正在显示的字幕错开多少。换播放器（转码、换音轨）时照样设上。 */
+    val subtitleTiming: SubtitleTiming get() = subtitleTimings.current
+
+    /** 用户自己调过字幕的时间，不再提示对齐。 */
+    var subtitleTimedByHand = false
+
+    /** 还能提示几次外挂字幕对不上，见 [SubtitleOffers]。 */
+    var subtitleOffersLeft = SubtitleOffers.MAX_OFFERS
+
     /** 校正越播越偏的字幕时，已经对准的第一处。 */
     var alignedSubtitles: SubtitleTiming.Aligned? = null
 
-    /** 停下来一会儿后把调好的字幕延迟存下。 */
-    var subtitleDelaySaveJob: Job? = null
+    /** 停下来一会儿后把调好的字幕时间存下；单独对齐过的字幕（键见 [SubtitleTimings.alignedKey]）各存各的。 */
+    val subtitleSaveJobs = mutableMapOf<String?, Job>()
 
     /** 直接播放时解码出错，换成转码；这一集之后都转码，出错的那一路不再原样转发。 */
     var decodeFailure: DecodeFailure? = null

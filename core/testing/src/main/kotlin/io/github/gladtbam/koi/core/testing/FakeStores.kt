@@ -20,6 +20,7 @@ import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PictureSize
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,6 +97,14 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
     override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
     override suspend fun subtitleDriftPpm(session: Session, group: String): Int = 0
     override suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int) = Unit
+    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String) = emptyMap<String, SubtitleTiming>()
+    override suspend fun rememberAlignedSubtitle(
+        session: Session,
+        itemId: String,
+        versionId: String,
+        subtitle: String,
+        timing: SubtitleTiming,
+    ) = Unit
 }
 
 /** 存在内存里的首页布局。 */

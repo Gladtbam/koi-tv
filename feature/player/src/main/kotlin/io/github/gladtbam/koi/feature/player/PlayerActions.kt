@@ -36,10 +36,21 @@ interface LiveAdjustments {
     fun setPictureBrightness(percent: Int)
 }
 
+/** 右下角提示外挂字幕对不上时能做的，见 [SubtitleOffer]。 */
+interface SubtitleOfferActions {
+    /** 照着提示的调。 */
+    fun accept()
+
+    /** 不用调：这一集不再提。 */
+    fun dismiss()
+}
+
 /** 播放页上能做的操作，由 [PlayerViewModel] 执行。 */
 interface PlayerActions : PlaybackActions {
     /** 面板里改了马上生效的几项。 */
     val adjust: LiveAdjustments
+
+    val subtitleOffers: SubtitleOfferActions
 
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)

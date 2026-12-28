@@ -1,0 +1,153 @@
+package io.github.gladtbam.koi.feature.player
+
+import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.model.Session
+import io.github.gladtbam.koi.core.model.SubtitleTiming
+import io.github.gladtbam.koi.core.testing.unused
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SubtitleOffersTest {
+    private val version = mediaVersion(subtitles = listOf(subtitleTrack(3, "chi", external = true), subtitleTrack(1, "jpn")))
+    private val stage = stage(PlayerUiState.Ready(item = episode("e1"), selectedSubtitle = 3)).apply { playing = item("e1") }
+    private var measured: SubtitleTiming? = SubtitleTiming(delayMillis = 1_000)
+    private var measures = 0
+    private var enabled = true
+    private var position: Long? = 180_000
+    private val memory = object : PlaybackMemoryRepository by unused() {
+        override suspend fun rememberAlignedSubtitle(
+            session: Session,
+            itemId: String,
+            versionId: String,
+            subtitle: String,
+            timing: SubtitleTiming,
+        ) = Unit
+
+        override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
+    }
+
+    private fun TestScope.sync() = SubtitleSync(stage, backgroundScope, memory)
+
+    private fun TestScope.offers(sync: SubtitleSync = sync()) = SubtitleOffers(
+        stage,
+        backgroundScope,
+        sync,
+        enabled = { enabled },
+        measure = {
+            measures++
+            measured
+        },
+        positionMillis = { position },
+    ).also { it.start() }
+
+    private fun item(id: String) =
+        playing(episode(id), version).also { it.subtitleTimings.show(version.subtitleTracks.first()) }
+
+    private val offer get() = stage.ready?.subtitleOffer
+
+    @Test
+    fun `对不上时提示，过一会儿收起，按了确认就调好`() = runTest {
+        val offers = offers()
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        assertEquals(SubtitleOffer(SubtitleTiming(1_000), laterMillis = 1_000), offer)
+        advanceTimeBy(SubtitleOffers.SHOWN_MS)
+        assertNull(offer)
+
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS - SubtitleOffers.SHOWN_MS)
+        assertEquals(1_000L, offer?.laterMillis)
+        offers.accept()
+        assertNull(offer)
+        assertEquals(1_000L, stage.ready?.subtitleTiming?.delayMillis)
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 3)
+        assertNull("已经对上了", offer)
+    }
+
+    @Test
+    fun `差得很少、看不出来时不提示`() = runTest {
+        offers()
+        measured = SubtitleTiming(delayMillis = 300)
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        assertNull(offer)
+        measured = null
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 3)
+        assertNull(offer)
+    }
+
+    @Test
+    fun `返回键收起后这一集不再提，换一集再看`() = runTest {
+        val offers = offers()
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        offers.dismiss()
+        val before = measures
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 5)
+        assertNull(offer)
+        assertEquals("不用提时也不用算", before, measures)
+        stage.playing = item("e2")
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS)
+        assertEquals(1_000L, offer?.laterMillis)
+    }
+
+    @Test
+    fun `没人理时最多提几次`() = runTest {
+        offers()
+        var shown = 0
+        repeat(SubtitleOffers.MAX_OFFERS + 3) {
+            advanceTimeBy(SubtitleOffers.LATE_CHECK_MS + SubtitleOffers.SHOWN_MS)
+            shown = SubtitleOffers.MAX_OFFERS - stage.playing!!.subtitleOffersLeft
+        }
+        assertEquals(SubtitleOffers.MAX_OFFERS, shown)
+        assertNull(offer)
+    }
+
+    @Test
+    fun `自己调过字幕时间就不提示`() = runTest {
+        val sync = sync()
+        offers(sync)
+        sync.update { 200 }
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 3)
+        assertEquals(0, measures)
+    }
+
+    @Test
+    fun `正在提示时自己调了时间，提示马上收起`() = runTest {
+        val sync = sync()
+        offers(sync)
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        sync.update { it + 100 }
+        assertNull(offer)
+    }
+
+    @Test
+    fun `关掉设置、暂停着、看的是片子里的字幕、同时显示两条时都不看`() = runTest {
+        offers()
+        fun nothing(why: String) {
+            advanceTimeBy(SubtitleOffers.LATE_CHECK_MS)
+            assertEquals(why, 0, measures)
+        }
+        enabled = false
+        nothing("设置关着")
+        enabled = true
+        position = null
+        nothing("没在播")
+        position = 0
+        stage.update { it.copy(selectedSubtitle = 1) }
+        nothing("片子里的字幕")
+        stage.update { it.copy(selectedSubtitle = 3, selectedSecondarySubtitle = 1) }
+        nothing("两条字幕")
+    }
+
+    @Test
+    fun `越播越偏的字幕按播到的地方算差多少`() = runTest {
+        measured = SubtitleTiming(delayMillis = 0, driftPpm = 1_000)
+        position = 3_600_000
+        offers()
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        assertEquals(3_600L, offer?.laterMillis)
+    }
+}

@@ -45,6 +45,7 @@ class SyncedSettingsCodecTest {
             autoPlayCollection = true,
             pauseInfo = false,
             subtitlesInBlackBar = true,
+            alignSubtitles = false,
             languages = LanguagePreference(audio = "ja", subtitle = "zh-Hans", understood = setOf("zh", "en")),
             skipPreferences = SkipPreferences(intro = SkipMode.AUTO),
             seekSeconds = SeekSeconds(back = 5),

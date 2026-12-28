@@ -246,6 +246,8 @@
     <string name="settings_languages_separator">", "</string>
     <string name="settings_subtitles_in_black_bar">Place dialogue in the lower black bar</string>
     <string name="settings_subtitles_in_black_bar_detail">Used when there are black bars above and below the picture. Signs and effects stay in place</string>
+    <string name="settings_align_subtitles">Offer to align external subtitles</string>
+    <string name="settings_align_subtitles_detail">When the video has subtitles of its own, Koi compares the times. If an external subtitle is off, a hint appears in the lower right corner; press OK to fix it</string>
     <string name="settings_secondary_subtitle_position">Second subtitle position</string>
     <string name="settings_secondary_subtitle_position_detail">Used when you pick a second subtitle under Subtitles during playback. ASS subtitles keep their own style and only move up or down</string>
     <string name="settings_subtitle_resolution">Subtitle render resolution</string>

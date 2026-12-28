@@ -225,6 +225,9 @@
     <string name="player_skipped_preview">已跳过预告</string>
     <string name="player_skipped_commercial">已跳过广告</string>
     <string name="player_skipped_hint">按返回键撤销</string>
+    <string name="player_subtitles_early">字幕早了 %1$s 秒</string>
+    <string name="player_subtitles_late">字幕晚了 %1$s 秒</string>
+    <string name="player_subtitles_align_hint">按确认键对齐</string>
     <string name="player_info">播放信息</string>
     <string name="player_info_section_playback">播放</string>
     <string name="player_info_section_video">视频</string>

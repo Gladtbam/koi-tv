@@ -36,10 +36,13 @@ data class SubtitleTiming(val delayMillis: Long = 0, val driftPpm: Int = 0) {
         /** 23.976 帧和 25 帧差 4.3%，是最多的；比这还多说明有一处没对准。 */
         private const val MAX_PPM = 60_000
 
-        /** 常见的帧率混用时字幕会偏多少：23.976、24、25 帧两两之间，30 和 29.97 帧同 24 和 23.976 帧。 */
-        private val KNOWN_PPM: List<Int> = listOf(24_000.0 / 1_001, 24.0, 25.0).let { rates ->
+        /** 常见的帧率混用时字幕会偏多少：23.976、24、25 帧两两之间，30 和 29.97 帧同 24 和 23.976 帧。第一个是 0：帧率一样。 */
+        internal val KNOWN_PPM: List<Int> = listOf(24_000.0 / 1_001, 24.0, 25.0).let { rates ->
             rates.flatMap { subtitle -> rates.map { video -> ((1 - video / subtitle) * PPM).roundToInt() } }.distinct()
         }
+
+        /** 片子里的 [videoMillis] 换算成快慢差 [driftPpm] 的字幕里的时间，不算开头的延迟。 */
+        internal fun unstretch(videoMillis: Long, driftPpm: Int): Long = videoMillis * (PPM - driftPpm) / PPM
 
         /**
          * 按对准的两处算出整部片子的延迟和快慢。两处离得太近时返回 null。

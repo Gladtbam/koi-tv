@@ -94,6 +94,8 @@ sealed interface PlayerUiState {
         val subtitleTiming: SubtitleTiming = SubtitleTiming(),
         /** 校正越播越偏的字幕做到哪一步了。 */
         val subtitleAlignment: SubtitleAlignment = SubtitleAlignment.None,
+        /** 外挂字幕和片子里的字幕对不上，提示调整；没在提示时为 null。 */
+        val subtitleOffer: SubtitleOffer? = null,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
         /** 画面怎么放进屏幕，按剧记住。 */

@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.ServerInfo
 import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StereoSide
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -98,6 +99,21 @@ class DataStorePlaybackMemoryRepositoryTest {
         repository.rememberSubtitleDrift(session(), "series", 0)
         assertEquals(0, repository.subtitleDriftPpm(session(), "series"))
         assertEquals("{}", file().readText())
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun `单独对齐过的字幕按文件和字幕各记各的，名字里有斜杠也不混`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        repository.rememberAlignedSubtitle(session(), "item", "v", "3|ass|chi|简/繁", SubtitleTiming(2_300, 1_001))
+        repository.rememberAlignedSubtitle(session(), "item", "v", "4|srt|eng|", SubtitleTiming(-500))
+        repository.rememberAlignedSubtitle(session(), "item", "v2", "3|ass|chi|简/繁", SubtitleTiming(100))
+        assertEquals(
+            mapOf("3|ass|chi|简/繁" to SubtitleTiming(2_300, 1_001), "4|srt|eng|" to SubtitleTiming(-500)),
+            repository.alignedSubtitles(session(), "item", "v"),
+        )
+        assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))
         job.cancelAndJoin()
     }
 

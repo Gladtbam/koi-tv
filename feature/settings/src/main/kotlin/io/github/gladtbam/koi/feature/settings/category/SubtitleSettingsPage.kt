@@ -78,6 +78,15 @@ internal fun SubtitleSettingsPage(
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_align_subtitles),
+                detail = stringResource(R.string.settings_align_subtitles_detail),
+                checked = uiState.playback.alignSubtitles,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(alignSubtitles = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "alignSubtitles"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_secondary_subtitle_position),
                 options = SecondarySubtitlePosition.entries,

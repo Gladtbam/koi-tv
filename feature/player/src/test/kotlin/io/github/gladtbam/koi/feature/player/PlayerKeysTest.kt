@@ -8,6 +8,7 @@ import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.RemoteAction
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
+import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.testing.unused
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,15 @@ import org.junit.Test
 class PlayerKeysTest {
     private class Actions : PlayerActions by unused() {
         val log = mutableListOf<String>()
+        override val subtitleOffers = object : SubtitleOfferActions {
+            override fun accept() {
+                log += "align"
+            }
+
+            override fun dismiss() {
+                log += "dismiss"
+            }
+        }
         var inGroup = false
 
         override fun play() { log += "play" }
@@ -333,6 +343,24 @@ class PlayerKeysTest {
         assertNull(overlays.segment)
         press(OK)
         assertEquals(listOf("skip", "toggle"), actions.log)
+    }
+
+    @Test
+    fun `提示外挂字幕对不上时确认键对齐，返回键收起；和跳过提示一起时先跳过`() {
+        state = state.copy(subtitleOffer = SubtitleOffer(SubtitleTiming(delayMillis = 1_000), laterMillis = 1_000))
+        val opening = MediaSegment(SegmentType.INTRO, 0, 90_000)
+        overlays.segment = opening
+        overlays.skipPrompt = opening
+        press(OK)
+        press(OK)
+        assertEquals(listOf("skip", "align"), actions.log)
+        back()
+        assertEquals(listOf("skip", "align", "dismiss"), actions.log)
+        keys.onSkipPromptTap()
+        assertEquals("align", actions.log.last())
+        state = state.copy(subtitleOffer = null)
+        press(OK)
+        assertEquals("toggle", actions.log.last())
     }
 
     // ---- 任意键都收起的提示 ----

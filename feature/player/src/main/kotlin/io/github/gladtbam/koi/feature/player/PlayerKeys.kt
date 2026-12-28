@@ -58,11 +58,10 @@ internal class PlayerKeys(
     override fun onBoundKey(key: KeyInput): Boolean = onFrameStepKey(key) || onTimeKey(key) || super.onBoundKey(key)
 
     override fun onConfirm(key: KeyInput): Boolean {
-        val prompt = overlays.skipPrompt ?: return false
+        if (!showsPrompt) return false
         if (key.isFirstDown) {
             cancelPress()
-            actions.skip(prompt)
-            overlays.clearSegment()
+            acceptPrompt()
         }
         return true
     }
@@ -83,6 +82,7 @@ internal class PlayerKeys(
             overlays.controls -> overlays.controls = false
             state.autoSkipped != null -> actions.undoAutoSkip()
             overlays.skipPrompt != null -> overlays.skipPrompt = null
+            state.subtitleOffer != null -> actions.subtitleOffers.dismiss()
             overlays.exitArmed -> onExit()
             else -> overlays.exitArmed = true
         }
@@ -104,11 +104,20 @@ internal class PlayerKeys(
 
     /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的退回去。 */
     fun onSkipPromptTap() {
-        if (state().autoSkipped != null) {
-            actions.undoAutoSkip()
-        } else {
-            overlays.skipPrompt?.let(actions::skip)
+        if (state().autoSkipped != null) actions.undoAutoSkip() else acceptPrompt()
+    }
+
+    /** 右下角有按确认键的提示：跳过片段，或者对齐字幕。 */
+    private val showsPrompt: Boolean get() = overlays.skipPrompt != null || (state().subtitleOffer != null && state().autoSkipped == null)
+
+    /** 照右下角的提示做，两个都有时先跳过，画面上显示的也是它。 */
+    private fun acceptPrompt() {
+        val segment = overlays.skipPrompt
+        if (segment != null) {
+            actions.skip(segment)
             overlays.clearSegment()
+        } else {
+            actions.subtitleOffers.accept()
         }
     }
 
