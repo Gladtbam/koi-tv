@@ -1,6 +1,6 @@
 # Koi Privacy Policy
 
-Effective date: December 27, 2026
+Effective date: December 28, 2026
 
 Koi is a free, open-source Android TV player maintained by an individual developer. The source code is at https://github.com/Gladtbam/koi-tv. Koi needs no account, shows no ads, and never sells or shares any data. This policy explains what Koi stores on your TV, what it connects to, and what the optional error reports send.
 
@@ -30,7 +30,7 @@ Except for settings sync, described below, this data stays on your TV. It is exc
 
 ## Settings sync
 
-If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, poster size and title display are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
+If you turn on "Sync settings", your playback settings, subtitle style, remote keys, home layout, font substitution rules, theme, screen saver, poster size and title display are also stored on your Jellyfin or Emby server under your account, so that other TVs signed in to that account can use them. This is off by default. Passwords, tokens, PINs, server addresses and search history are never included. "Clear settings on the server" deletes the copy; signing out or uninstalling Koi does not.
 
 ## What Koi connects to
 
