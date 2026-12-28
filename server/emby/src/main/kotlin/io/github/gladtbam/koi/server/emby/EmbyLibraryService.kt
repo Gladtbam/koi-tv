@@ -162,11 +162,16 @@ internal class EmbyLibraryService @Inject constructor(
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
+        details: Boolean,
     ): ServerResult<ItemPage> = call(session, notFound = ServerError.ITEM_NOT_FOUND) {
         val result = items(
             session,
             "/Users/${urlEncode(session.userId)}/Items",
-            CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf("StartIndex" to startIndex, "Limit" to limit),
+            CARD_QUERY + browseQuery(parentId, kind, sort, filter) + mapOf(
+                "StartIndex" to startIndex,
+                "Limit" to limit,
+                "Fields" to if (details) "$CARD_FIELDS,Overview,CommunityRating,RecursiveItemCount" else CARD_FIELDS,
+            ),
         )
         ServerResult.Success(
             ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),

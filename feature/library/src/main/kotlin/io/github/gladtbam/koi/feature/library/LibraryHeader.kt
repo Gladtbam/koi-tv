@@ -30,6 +30,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -63,6 +64,8 @@ internal fun LibraryHeader(
     onHome: Boolean?,
     onToggleHomeRow: () -> Unit,
     onSelectSort: (BrowseSort) -> Unit,
+    layout: LibraryLayout,
+    onSelectLayout: (LibraryLayout) -> Unit,
     onOpenFilter: () -> Unit,
     onClearFilter: () -> Unit,
 ) {
@@ -121,6 +124,11 @@ internal fun LibraryHeader(
                     modifier = Modifier.restorableFocus(memory = focusMemory, key = "home-row"),
                 ) { Text(stringResource(if (onHome) R.string.library_on_home else R.string.library_add_to_home)) }
             }
+            FilterChip(
+                selected = layout == LibraryLayout.LIST,
+                onClick = { onSelectLayout(if (layout == LibraryLayout.LIST) LibraryLayout.POSTERS else LibraryLayout.LIST) },
+                modifier = Modifier.restorableFocus(memory = focusMemory, key = "layout"),
+            ) { Text(stringResource(R.string.library_list_view)) }
             var sortOpen by remember { mutableStateOf(false) }
             // 不是筛选条件，用没有选中状态的 AssistChip，读屏不会念“未选择”
             AssistChip(

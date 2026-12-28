@@ -76,6 +76,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
+        details: Boolean,
     ): ServerResult<ItemPage> {
         browsed += Triple(parentId, sort, filter)
         return pages[parentId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)

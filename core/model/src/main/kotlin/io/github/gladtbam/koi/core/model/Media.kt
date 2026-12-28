@@ -68,7 +68,11 @@ data class MediaItem(
     val lastEpisodeNumber: Int? = null,
     val productionYear: Int? = null,
     val runTimeMillis: Long? = null,
-    /** 简介。列表请求一般不带，只有单集列表会带上。 */
+    /** 观众评分，0 到 10。 */
+    val communityRating: Float? = null,
+    /** 剧集一共有多少集，只有列表视图会请求。 */
+    val episodeCount: Int? = null,
+    /** 简介。列表请求一般不带，只有单集列表和列表视图会带上。 */
     val overview: String? = null,
     /** 播放进度，0 到 1；没开始看时为 null。 */
     val progress: Float? = null,

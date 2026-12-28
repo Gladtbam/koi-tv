@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Surface
+import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
@@ -51,28 +51,6 @@ import kotlinx.coroutines.launch
 
 /** 跳转栏离屏幕右边的距离：在网格右边的安全边距里，和最后一列卡片隔开一点。 */
 private val JumpBarEndPadding = 16.dp
-
-/** 媒体库页上的操作，交给 [LibraryScreenContent]。 */
-@Stable
-internal class LibraryActions(
-    val onItemClick: (MediaItem) -> Unit,
-    val onItemMenu: (MediaItem) -> Unit,
-    val onOpenUpcoming: () -> Unit,
-    val onOpenFacets: () -> Unit,
-    val onToggleHomeRow: () -> Unit,
-    val onSelectSort: (BrowseSort) -> Unit,
-    val onSelectFilter: (BrowseFilter) -> Unit,
-    val onLoadFilterOptions: () -> Unit,
-    val onRetry: () -> Unit,
-    val onLoadMore: () -> Unit,
-    val onRetryLoadMore: () -> Unit,
-    val onLoadEarlier: () -> Unit,
-    val onRetryLoadEarlier: () -> Unit,
-    val onJump: (Char) -> Unit,
-    val onJumpFocused: () -> Unit,
-    /** 网格一行排得下几张卡片。 */
-    val onColumns: (Int) -> Unit,
-)
 
 /**
  * 媒体库页。顶部是标题、数量、排序和筛选（电影库和剧集库还有类型和制作公司总览，剧集库还有播出日历），下面是卡片网格，按名称排序时右边有字母跳转栏；
@@ -109,6 +87,7 @@ fun LibraryScreen(
             onOpenFacets = onOpenFacets,
             onToggleHomeRow = { viewModel.toggleHomeRow(title, landscape) },
             onSelectSort = viewModel::selectSort,
+            onSelectLayout = viewModel::selectLayout,
             onSelectFilter = viewModel::selectFilter,
             onLoadFilterOptions = viewModel::loadFilterOptions,
             onRetry = viewModel::retry,
@@ -150,8 +129,8 @@ internal fun LibraryScreenContent(
 ) {
     // 第一次进入时焦点在第一张卡片上；从详情页返回时回到原来那张卡片
     val focusMemory = rememberFocusMemory()
-    // 每种排序和筛选各记各的滚动位置：换了从头开始，从详情页返回时回到原来的位置
-    val gridState = key(uiState.sort, uiState.filter) { rememberLazyGridState() }
+    // 每种排序、筛选和布局各记各的滚动位置：换了从头开始，从详情页返回时回到原来的位置
+    val gridState = key(uiState.view) { rememberLazyGridState() }
     val content = uiState.content
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     val filterChipFocus = remember { FocusRequester() }
@@ -159,7 +138,7 @@ internal fun LibraryScreenContent(
     val gridFocus = remember { FocusRequester() }
     // 焦点所在的卡片，用来在跳转栏上标出当前字母
     // 换了排序或筛选，原来焦点所在的卡片不在这批内容里了，跳转栏先不高亮字母
-    var focusedItemId by remember(uiState.sort, uiState.filter) { mutableStateOf<String?>(null) }
+    var focusedItemId by remember(uiState.view) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val filterEmpty = content == LibraryContent.Empty && uiState.filter.isActive
     // 刚进来还在读的时候，页面上只有标题栏的按钮能拿焦点，系统会自动放上去，读完就不再去第一张卡片了
@@ -218,6 +197,8 @@ internal fun LibraryScreenContent(
                     onHome = onHome,
                     onToggleHomeRow = actions.onToggleHomeRow,
                     onSelectSort = actions.onSelectSort,
+                    layout = uiState.view.layout,
+                    onSelectLayout = actions.onSelectLayout,
                     onOpenFilter = {
                         filterOpen = true
                         actions.onLoadFilterOptions()
@@ -248,6 +229,7 @@ internal fun LibraryScreenContent(
                         ItemGrid(
                             content = content,
                             landscape = landscape,
+                            layout = uiState.view.layout,
                             cellMinWidth = posterSize.gridCellMinWidth(landscape),
                             gridState = gridState,
                             gridFocus = gridFocus,
@@ -306,30 +288,13 @@ private fun LibraryPreview() {
     KoiTheme {
         LibraryScreenContent(
             uiState = LibraryUiState(
-                filter = BrowseFilter(played = PlayedFilter.UNPLAYED),
+                view = LibraryView(filter = BrowseFilter(played = PlayedFilter.UNPLAYED)),
                 content = LibraryContent.Items(items = items, totalCount = 120, nextIndex = items.size),
             ),
             kind = BrowseKind.MOVIES,
             title = "电影",
             landscape = false,
-            actions = LibraryActions(
-                onItemClick = {},
-                onItemMenu = {},
-                onOpenUpcoming = {},
-                onOpenFacets = {},
-                onToggleHomeRow = {},
-                onSelectSort = {},
-                onSelectFilter = {},
-                onLoadFilterOptions = {},
-                onRetry = {},
-                onLoadMore = {},
-                onRetryLoadMore = {},
-                onLoadEarlier = {},
-                onRetryLoadEarlier = {},
-                onJump = {},
-                onJumpFocused = {},
-                onColumns = {},
-            ),
+            actions = LibraryActions.NONE,
         )
     }
 }

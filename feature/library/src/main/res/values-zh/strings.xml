@@ -60,6 +60,7 @@
     <string name="library_load_earlier_failed">前面的内容加载失败。</string>
     <!-- 类型和制作公司总览 -->
     <string name="library_facets">分类</string>
+    <string name="library_list_view">列表视图</string>
     <string name="library_facets_title">类型和制作公司</string>
     <string name="library_facets_genres">类型</string>
     <string name="library_facets_studios">制作公司</string>

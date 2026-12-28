@@ -128,6 +128,19 @@ class EmbyLibraryTest {
     }
 
     @Test
+    fun `列表视图另外要简介、评分和集数，海报墙不要`() = runBlocking {
+        for (details in listOf(false, true)) {
+            service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), startIndex = 60, limit = 60, details = details)
+        }
+
+        assertEquals(
+            listOf("ProductionYear,OriginalTitle", "ProductionYear,OriginalTitle,Overview,CommunityRating,RecursiveItemCount"),
+            requests.map { it.queryParameter("Fields") },
+        )
+        assertEquals(listOf("60", "60"), requests.map { it.queryParameter("StartIndex") })
+    }
+
+    @Test
     fun `选了首播季度时按首播日期筛选，不再按年份`() = runBlocking {
         val filter = BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER)
         service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.NAME, filter, startIndex = 0, limit = 60)

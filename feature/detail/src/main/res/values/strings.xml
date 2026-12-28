@@ -34,7 +34,6 @@
     <string name="detail_rewatch_failed">Couldn\'t load the first episode. Try again later.</string>
 
     <!-- Basic info -->
-    <string name="detail_rating">Rating %1$.1f</string>
     <string name="detail_critic_rating">Critics %1$d%%</string>
     <string name="detail_years_range">%1$d–%2$d</string>
     <string name="detail_continuing">Ongoing</string>

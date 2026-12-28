@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.HomeRowKeys
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
@@ -48,8 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class LibraryUiState(
-    val sort: BrowseSort = BrowseSort.NAME,
-    val filter: BrowseFilter = BrowseFilter(),
+    val view: LibraryView = LibraryView(),
     /** 能按哪些类型、年份等筛选。还没读到、读取失败或者这类媒体库没有这些条件时为 null。 */
     val filterOptions: FilterOptions? = null,
     /** 上一次没读到 [filterOptions]。 */
@@ -59,7 +59,10 @@ data class LibraryUiState(
     /** 字母跳转后要把焦点放上去的条目，焦点放好后清掉。 */
     val jumpFocus: JumpFocus? = null,
     val content: LibraryContent = LibraryContent.Loading,
-)
+) {
+    val sort: BrowseSort get() = view.sort
+    val filter: BrowseFilter get() = view.filter
+}
 
 /** 字母跳转后要获得焦点的条目。[serial] 每次跳转都不同，连着跳到同一项也会再放一次焦点。 */
 data class JumpFocus(val itemId: String, val serial: Int)
@@ -156,7 +159,7 @@ class LibraryViewModel @AssistedInject constructor(
     private var optionsJob: Job? = null
     private var jumpSerial = 0
 
-    /** 读出上次选的排序和筛选，开始读内容。 */
+    /** 读出上次选的排序、筛选和布局，开始读内容。 */
     private val restoring: Job
 
     init {
@@ -181,31 +184,29 @@ class LibraryViewModel @AssistedInject constructor(
         }
     }
 
-    fun selectSort(sort: BrowseSort) {
-        if (sort == _uiState.value.sort) return
-        _uiState.update { it.copy(sort = sort) }
-        rememberView()
+    fun selectSort(sort: BrowseSort) = select(_uiState.value.view.copy(sort = sort))
+
+    fun selectFilter(filter: BrowseFilter) = select(_uiState.value.view.copy(filter = filter))
+
+    /** 换成列表要重新读一遍：海报墙没有请求简介和集数。 */
+    fun selectLayout(layout: LibraryLayout) = select(_uiState.value.view.copy(layout = layout))
+
+    private fun select(view: LibraryView) {
+        if (view == _uiState.value.view) return
+        _uiState.update { it.copy(view = view) }
+        remember(view)
         load()
     }
 
-    fun selectFilter(filter: BrowseFilter) {
-        if (filter == _uiState.value.filter) return
-        _uiState.update { it.copy(filter = filter) }
-        rememberView()
-        load()
-    }
-
-    /** 用这个媒体库上次选的排序和筛选。看同类的页面（[facet]）每次都从默认的开始。 */
+    /** 用这个媒体库上次选的。看同类的页面（[facet]）布局跟着所在的媒体库，排序和筛选每次都从默认的开始。 */
     private suspend fun restoreView() {
-        if (facet != null) return
         val session = sessionRepository.activeSession.first() ?: return
         val view = libraryViews.view(session.key, parentId)
-        _uiState.update { it.copy(sort = view.sort, filter = view.filter) }
+        _uiState.update { it.copy(view = if (facet == null) view else LibraryView(layout = view.layout)) }
     }
 
-    private fun rememberView() {
+    private fun remember(view: LibraryView) {
         if (facet != null) return
-        val view = _uiState.value.run { LibraryView(sort, filter) }
         viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             // 选完马上离开页面也要存上
@@ -284,11 +285,10 @@ class LibraryViewModel @AssistedInject constructor(
         loadJob?.cancel()
         refreshAgain = null
         pageAfterRefresh = null
-        val sort = _uiState.value.sort
-        val filter = _uiState.value.filter
+        val view = _uiState.value.view
         launchLoad {
             val session = sessionRepository.activeSession.first() ?: return@launchLoad
-            when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
+            when (val result = browse(session, view, start, limit)) {
                 is ServerResult.Success -> {
                     // 跳转时服务器上的内容变少了、这一段是空的：从头再读
                     if (start > 0 && result.value.items.isEmpty()) {
@@ -315,13 +315,12 @@ class LibraryViewModel @AssistedInject constructor(
             if (refreshing) pageAfterRefresh = ::fetchNextPage
             return
         }
-        val sort = _uiState.value.sort
-        val filter = _uiState.value.filter
+        val view = _uiState.value.view
         val start = content.nextIndex
         updateItems { it.copy(loadingMore = true, loadMoreFailed = false) }
         launchLoad {
             val session = sessionRepository.activeSession.first() ?: return@launchLoad
-            when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, PAGE_SIZE)) {
+            when (val result = browse(session, view, start, PAGE_SIZE)) {
                 is ServerResult.Success -> _uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.append(result.value, start).orEmpty())
@@ -339,14 +338,13 @@ class LibraryViewModel @AssistedInject constructor(
             if (refreshing) pageAfterRefresh = ::fetchEarlierPage
             return
         }
-        val sort = _uiState.value.sort
-        val filter = _uiState.value.filter
+        val view = _uiState.value.view
         val start = maxOf(0, content.startIndex - wholeRows())
         val limit = content.startIndex - start
         updateItems { it.copy(loadingEarlier = true, loadEarlierFailed = false) }
         launchLoad {
             val session = sessionRepository.activeSession.first() ?: return@launchLoad
-            when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
+            when (val result = browse(session, view, start, limit)) {
                 is ServerResult.Success -> _uiState.update { state ->
                     val current = state.content as? LibraryContent.Items ?: return@update state
                     state.copy(content = current.prepend(result.value, start))
@@ -375,19 +373,18 @@ class LibraryViewModel @AssistedInject constructor(
         val shownCount = content.nextIndex - content.startIndex
         // 滚过很多页以后重新读一遍要请求上千项，自己没改什么时不值得
         if (fromServer && shownCount > MAX_REFRESH_ITEMS) return
-        val sort = _uiState.value.sort
-        val filter = _uiState.value.filter
+        val view = _uiState.value.view
         // 按看没看过、只看收藏筛选时，看完或取消收藏的可能不再符合条件，字母跳转的名单也要跟着更新
-        if (filter.played != PlayedFilter.ALL || filter.favoritesOnly) loadNames()
+        if (view.filter.played != PlayedFilter.ALL || view.filter.favoritesOnly) loadNames()
         launchLoad(quiet = true) {
             val session = sessionRepository.activeSession.first() ?: return@launchLoad
             val start = content.startIndex
             // 已经到底时多读一页：前面多了几部，最后几部（焦点可能就在上面）才不会被挤掉
             val limit = maxOf(shownCount + if (fromServer && !content.hasMore) PAGE_SIZE else 0, PAGE_SIZE)
-            when (val result = libraryService.browse(session, parentId, kind, sort, filter.withFacet(), start, limit)) {
+            when (val result = browse(session, view, start, limit)) {
                 is ServerResult.Success -> {
                     _uiState.update { state ->
-                        if (state.sort == sort && state.filter == filter && (state.content is LibraryContent.Items || state.content == LibraryContent.Empty)) {
+                        if (state.view == view && (state.content is LibraryContent.Items || state.content == LibraryContent.Empty)) {
                             state.copy(content = result.value.toContent(start))
                         } else {
                             state
@@ -427,21 +424,23 @@ class LibraryViewModel @AssistedInject constructor(
     /** 按名称排序时读全部名称，建字母跳转栏；读不到就不显示跳转栏，不影响浏览。 */
     private fun loadNames(after: Job? = null) {
         namesJob?.cancel()
-        val sort = _uiState.value.sort
-        val filter = _uiState.value.filter
-        if (sort != BrowseSort.NAME) return
+        val view = _uiState.value.view
+        if (view.sort != BrowseSort.NAME) return
         namesJob = viewModelScope.launch {
             after?.join()
             val session = sessionRepository.activeSession.first() ?: return@launch
-            val result = libraryService.browseNames(session, parentId, kind, sort, filter.withFacet())
+            val result = libraryService.browseNames(session, parentId, kind, view.sort, view.filter.withFacet())
             if (result !is ServerResult.Success) return@launch
             val names = result.value
             val index = jumpIndexBuilder.build(names).takeIf { names.size >= MIN_JUMP_ITEMS && it.targets.size >= 2 }
             _uiState.update { state ->
-                if (state.sort == sort && state.filter == filter) state.copy(jumpIndex = index) else state
+                if (state.view == view) state.copy(jumpIndex = index) else state
             }
         }
     }
+
+    private suspend fun browse(session: Session, view: LibraryView, start: Int, limit: Int): ServerResult<ItemPage> =
+        libraryService.browse(session, parentId, kind, view.sort, view.filter.withFacet(), start, limit, details = view.layout == LibraryLayout.LIST)
 
     private fun BrowseFilter.withFacet(): BrowseFilter = facet?.narrow(this) ?: this
 

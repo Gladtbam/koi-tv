@@ -61,6 +61,7 @@
     <string name="library_load_earlier_failed">Couldn\'t load earlier items.</string>
     <!-- 类型和制作公司总览 -->
     <string name="library_facets">Categories</string>
+    <string name="library_list_view">List view</string>
     <string name="library_facets_title">Categories</string>
     <string name="library_facets_genres">Genres</string>
     <string name="library_facets_studios">Studios</string>

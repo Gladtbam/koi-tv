@@ -10,6 +10,10 @@
     <string name="ui_specials">特別篇</string>
     <string name="ui_joined_with_dot">%1$s·%2$s</string>
     <string name="ui_played">已看</string>
+    <string name="ui_rating">評分 %1$.1f</string>
+    <plurals name="ui_episode_count">
+        <item quantity="other">%1$d 集</item>
+    </plurals>
     <string name="ui_new">新</string>
     <string name="ui_not_played">未看</string>
     <string name="ui_episode_missing">缺少</string>

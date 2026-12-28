@@ -56,6 +56,7 @@ class JellyfinRequestsTest {
                 browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(year = 2025, quarter = PremiereQuarter.WINTER), 0, 60)
             },
         )
+        add("browse 列表视图" to { browse(session, id(1), BrowseKind.TV_SHOWS, BrowseSort.NAME, BrowseFilter(), 60, 60, details = true) })
         add("browse 所有作品" to { browse(session, id(1), BrowseKind.ALL_TITLES, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browse 文件夹" to { browse(session, id(1), BrowseKind.FOLDER, BrowseSort.NAME, BrowseFilter(), 0, 60) })
         add("browseNames 电影 全部筛选" to { browseNames(session, id(1), BrowseKind.MOVIES, BrowseSort.NAME, everything) })

@@ -112,6 +112,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
+        details: Boolean,
     ): ServerResult<ItemPage> = error("搜索页用不到")
 
     override suspend fun latestItems(session: Session, library: MediaLibrary, limit: Int): ServerResult<List<MediaItem>> =

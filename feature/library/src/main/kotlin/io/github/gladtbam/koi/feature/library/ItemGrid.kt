@@ -35,10 +35,12 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
+import io.github.gladtbam.koi.core.ui.MediaRow
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.ThumbCard
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -48,6 +50,9 @@ import kotlinx.coroutines.launch
 /** 卡片之间的间距。海报 128dp 加 16dp 间距，1080p 电视上一行正好 6 张。 */
 private val CardGap = 16.dp
 
+/** 列表视图里两行之间的间距。 */
+private val RowGap = 4.dp
+
 /** 离最后一项（或第一项）还有这么多项时开始读下一页（或前一页），大约 3 行海报。 */
 private const val LOAD_AHEAD = 18
 
@@ -55,6 +60,7 @@ private const val LOAD_AHEAD = 18
 internal fun ItemGrid(
     content: LibraryContent.Items,
     landscape: Boolean,
+    layout: LibraryLayout,
     cellMinWidth: Dp,
     gridState: LazyGridState,
     gridFocus: FocusRequester,
@@ -118,8 +124,8 @@ internal fun ItemGrid(
     KeepFocusedInPlace(gridState, keys) { focusedItemId }
 
     LazyVerticalGrid(
-        // 按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
-        columns = GridCells.Adaptive(cellMinWidth),
+        // 海报按屏宽排：一行放得下几张就放几张，卡片再拉宽填满，右边不留一大块空白
+        columns = if (layout == LibraryLayout.LIST) GridCells.Fixed(1) else GridCells.Adaptive(cellMinWidth),
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
@@ -168,7 +174,7 @@ internal fun ItemGrid(
             bottom = KoiDimens.SafeAreaVertical,
         ),
         horizontalArrangement = Arrangement.spacedBy(CardGap),
-        verticalArrangement = Arrangement.spacedBy(CardGap),
+        verticalArrangement = Arrangement.spacedBy(if (layout == LibraryLayout.LIST) RowGap else CardGap),
     ) {
         if (content.showsEarlierRow) {
             item(key = EARLIER_KEY, span = { GridItemSpan(maxLineSpan) }) {
@@ -198,7 +204,15 @@ internal fun ItemGrid(
                         onItemFocused(item.id)
                     }
                 }
-            if (landscape) {
+            if (layout == LibraryLayout.LIST) {
+                MediaRow(
+                    item,
+                    landscape = landscape,
+                    onClick = { actions.onItemClick(item) },
+                    modifier = cardModifier,
+                    onLongClick = { actions.onItemMenu(item) },
+                )
+            } else if (landscape) {
                 ThumbCard(
                     item,
                     onClick = { actions.onItemClick(item) },

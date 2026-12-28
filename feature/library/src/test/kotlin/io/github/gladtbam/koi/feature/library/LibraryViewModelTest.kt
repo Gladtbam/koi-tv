@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.library
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
+import io.github.gladtbam.koi.core.data.LibraryLayout
 import io.github.gladtbam.koi.core.data.LibraryView
 import io.github.gladtbam.koi.core.data.LibraryViewRepository
 import io.github.gladtbam.koi.core.data.PlaybackEvents
@@ -103,6 +104,31 @@ class LibraryViewModelTest {
 
         again.selectFilter(BrowseFilter())
         assertEquals(LibraryView(BrowseSort.RATING), views.values.single())
+    }
+
+    @Test
+    fun `换成列表时从头重读，带上简介，下次进来还是列表`() = runTest {
+        service.items = movies(150)
+        val viewModel = viewModel()
+        viewModel.selectLayout(LibraryLayout.LIST)
+        viewModel.loadMore()
+        assertEquals(listOf(0 to false, 0 to true, 60 to true), service.requests.map { it.startIndex to it.details })
+        assertEquals(LibraryView(layout = LibraryLayout.LIST), views.values.single())
+
+        service.requests.clear()
+        assertEquals(LibraryLayout.LIST, viewModel().uiState.value.view.layout)
+        assertEquals(listOf(true), service.requests.map { it.details })
+        playbackEvents.onUserDataChanged("m1")
+        assertTrue(service.requests.all { it.details })
+
+        // 从这个媒体库打开的同类页面也用列表，在那里换不影响媒体库
+        val facet = viewModel(BrowseKind.ALL_TITLES, TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
+        assertEquals(LibraryLayout.LIST, facet.uiState.value.view.layout)
+        facet.selectLayout(LibraryLayout.POSTERS)
+        assertEquals(LibraryView(layout = LibraryLayout.LIST), views.values.single())
+
+        viewModel.selectLayout(LibraryLayout.POSTERS)
+        assertEquals(false, service.requests.last().details)
     }
 
     @Test

@@ -157,6 +157,8 @@ internal data class BaseItemDto(
     val locationType: String? = null,
     /** 文件夹（季）里有几项；请求时要在 Fields 里加 ChildCount。 */
     val childCount: Int? = null,
+    /** 剧集里一共有几集；请求时要在 Fields 里加 RecursiveItemCount。 */
+    val recursiveItemCount: Int? = null,
     val userData: UserDataDto? = null,
     val imageTags: Map<String, String>? = null,
     val backdropImageTags: List<String>? = null,

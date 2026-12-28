@@ -265,7 +265,7 @@ private fun CardWithCaption(
 
 /** 服务器图片；加载出来之前显示模糊预览，没有图片时显示标题文字。 */
 @Composable
-private fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifier = Modifier) {
+internal fun MediaImage(image: ItemImage?, fallbackText: String, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (image == null) {
             Text(
@@ -325,12 +325,12 @@ private fun Badge(
 
 /** 看了一部分时念看到了哪里。 */
 @Composable
-private fun progressText(item: MediaItem): String? =
+internal fun progressText(item: MediaItem): String? =
     item.progress?.let { stringResource(R.string.ui_spoken_progress, (it * 100).roundToInt()) }
 
 /** 卡片副标题：单集显示季和集（横版卡片再加集名），其他显示年份，设置里选了时再加原名。 */
 @Composable
-private fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
+internal fun MediaItem.cardSubtitle(includeEpisodeName: Boolean): String? {
     if (type != MediaType.EPISODE) return joinWithDot(listOfNotNull(productionYear?.toString(), addedOriginalTitle(this))).ifEmpty { null }
     val code = episodeCode(this)
     return when {

@@ -29,6 +29,7 @@ data class BrowseRequest(
     val startIndex: Int,
     val limit: Int,
     val filter: BrowseFilter = BrowseFilter(),
+    val details: Boolean = false,
 )
 
 /** 测试里的首字母：拉丁字母取大写，其他都归到 #，不用 ICU。 */
@@ -73,8 +74,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
+        details: Boolean,
     ): ServerResult<ItemPage> {
-        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter)
+        requests += BrowseRequest(parentId, kind, sort, startIndex, limit, filter, details)
         hold?.await()
         failures.removeFirstOrNull()?.let { return ServerResult.Failure(it) }
         val source = itemsFor(filter)

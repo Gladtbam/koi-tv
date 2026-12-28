@@ -184,12 +184,14 @@ internal class JellyfinLibraryService @Inject constructor(
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
+        details: Boolean,
     ): ServerResult<ItemPage> = callInFolder(session) { api ->
         val result = api.cards(
             session,
             "/Items",
             ITEMS_CARD_QUERY + browseQuery(parentId, kind, sort, filter) +
-                mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to true),
+                mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to true) +
+                if (details) mapOf("fields" to DETAIL_FIELDS) else emptyMap(),
         )
         ServerResult.Success(
             ItemPage(items = result.items.map { it.toMediaItem(session.server.baseUrl) }, totalCount = result.totalRecordCount),
@@ -753,6 +755,9 @@ internal class JellyfinLibraryService @Inject constructor(
 
         /** 同上，给 /Items 这几个接口用。 */
         val ITEMS_CARD_QUERY = CARD_QUERY + ("enableImages" to true)
+
+        /** 列表视图比卡片多要的字段，评分不用另外要。 */
+        val DETAIL_FIELDS = listOf(ItemFields.ORIGINAL_TITLE, ItemFields.OVERVIEW, ItemFields.RECURSIVE_ITEM_COUNT)
 
         /** 只要名称或者 ID，不要图片和观看记录。 */
         val NAMES_QUERY = mapOf("enableImages" to false, "enableUserData" to false, "enableTotalRecordCount" to false)

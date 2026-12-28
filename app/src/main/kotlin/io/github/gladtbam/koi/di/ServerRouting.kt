@@ -184,7 +184,8 @@ internal class RoutingMediaLibraryService @Inject constructor(
         filter: BrowseFilter,
         startIndex: Int,
         limit: Int,
-    ): ServerResult<ItemPage> = of(session).browse(session, parentId, kind, sort, filter, startIndex, limit)
+        details: Boolean,
+    ): ServerResult<ItemPage> = of(session).browse(session, parentId, kind, sort, filter, startIndex, limit, details)
 
     override suspend fun browseNames(
         session: Session,

@@ -17,9 +17,11 @@ class ServerItemsTest {
         screenshotPrimary: Boolean = type == MediaType.EPISODE,
         originalTitle: String? = null,
         lastNumber: Int? = null,
+        rating: Float? = null,
     ): MediaItem = mediaItem(
         id = "id", type = type, name = "译名", originalTitle = originalTitle, seriesId = "series", seriesName = null, seasonId = "season",
-        indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, overview = " ",
+        indexNumber = 3, indexNumberEnd = lastNumber, parentIndexNumber = 2, productionYear = null, runTimeTicks = null, communityRating = rating,
+        recursiveItemCount = 24, overview = " ",
         playbackPositionTicks = positionTicks, playedPercentage = playedPercentage, played = null, favorite = null,
         unplayedItemCount = 5, screenshotPrimary = screenshotPrimary,
     ) { image -> ItemImage(image.name, blurHash = null).takeIf { image in images } }
@@ -33,6 +35,15 @@ class ServerItemsTest {
         val movie = item(MediaType.MOVIE)
         assertEquals(listOf(null, null, null, null), listOf(movie.seasonNumber, movie.episodeNumber, movie.seasonId, movie.unplayedCount))
         assertNull(movie.overview)
+    }
+
+    @Test
+    fun `只有剧集带集数，没人评过分的不算`() {
+        assertEquals(24, item(MediaType.SERIES).episodeCount)
+        assertNull(item(MediaType.SEASON).episodeCount)
+        assertNull(item(MediaType.FOLDER).episodeCount)
+        assertEquals(8.1f, item(MediaType.MOVIE, rating = 8.1f).communityRating)
+        assertNull(item(MediaType.MOVIE, rating = 0f).communityRating)
     }
 
     @Test

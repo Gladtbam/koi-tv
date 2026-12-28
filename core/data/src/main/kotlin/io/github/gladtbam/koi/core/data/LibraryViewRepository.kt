@@ -7,15 +7,19 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
-/** 媒体库页上选的排序和筛选。 */
+/** 媒体库页怎么排：海报墙，或者一行一部、带简介的列表。 */
+enum class LibraryLayout { POSTERS, LIST }
+
+/** 媒体库页上选的排序、筛选和布局。 */
 @Serializable
 data class LibraryView(
     val sort: BrowseSort = BrowseSort.NAME,
     val filter: BrowseFilter = BrowseFilter(),
+    val layout: LibraryLayout = LibraryLayout.POSTERS,
 )
 
 /**
- * 每个账号在每个媒体库（也包括合集和文件夹）里上次选的排序和筛选，下次进去时照旧。
+ * 每个账号在每个媒体库（也包括合集和文件夹）里上次选的排序、筛选和布局，下次进去时照旧。
  *
  * 账号用 [io.github.gladtbam.koi.core.model.Session.key] 区分；没改过的是默认值。
  */

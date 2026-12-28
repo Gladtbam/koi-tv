@@ -27,6 +27,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaType
+import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TitleLogoImage
 import io.github.gladtbam.koi.core.ui.durationText
 import io.github.gladtbam.koi.core.ui.episodeCode
@@ -162,7 +163,7 @@ private fun metaLine(detail: ItemDetail): String? {
             item.runTimeMillis?.takeIf { item.type != MediaType.SERIES }?.let { durationText(it) }
         },
         detail.officialRating,
-        detail.communityRating?.let { stringResource(R.string.detail_rating, it) },
+        detail.communityRating?.let { stringResource(UiR.string.ui_rating, it) },
         detail.criticRating?.let { stringResource(R.string.detail_critic_rating, it.roundToInt()) },
         detail.genres.take(3).joinToString(" / ").ifEmpty { null },
     ).joinToString("·").ifEmpty { null }

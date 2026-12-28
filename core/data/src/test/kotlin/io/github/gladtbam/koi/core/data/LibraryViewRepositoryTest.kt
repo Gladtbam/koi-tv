@@ -49,7 +49,10 @@ class LibraryViewRepositoryTest {
     @Test
     fun `写进文件再读回来不变`() = runTest {
         val filter = BrowseFilter(status = SeriesStatus.ENDED, officialRating = "TV-14", hasSubtitles = false)
-        val stored = StoredLibraryViews().with("a", "lib-1", unplayed).with("a", "lib-2", LibraryView(filter = filter))
+        val stored = StoredLibraryViews()
+            .with("a", "lib-1", unplayed)
+            .with("a", "lib-2", LibraryView(filter = filter))
+            .with("a", "lib-3", LibraryView(layout = LibraryLayout.LIST))
         val bytes = ByteArrayOutputStream().also { StoredLibraryViewsSerializer.writeTo(stored, it) }.toByteArray()
         assertEquals(stored, StoredLibraryViewsSerializer.readFrom(ByteArrayInputStream(bytes)))
     }
