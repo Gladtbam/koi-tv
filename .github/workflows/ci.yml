@@ -76,9 +76,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      # 界面测试要在模拟器上跑，这里只编译，免得改了界面以后测试编译不过却没人发现
+      # 设备测试由下面的 device-tests 任务在模拟器上跑，这里不编译
       - name: 构建、单元测试与 Lint
-        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug compileDebugAndroidTestKotlin --console=plain
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain
       - name: 留存标准版
         run: |
           mkdir -p dist/standard
@@ -99,6 +99,46 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 1
+
+  # 触摸、焦点和损坏文件的测试要在真的安卓系统上跑：开一个 Android 12 的电视模拟器，跑各模块的 androidTest。
+  # 模拟器偶尔会出问题，所以签名和更新测试版都不等它；失败时先看报告，像是模拟器的问题就单独重跑这一个任务
+  device-tests:
+    name: 模拟器测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # 和平时开发用的模拟器是同一个系统；这个版本的电视镜像在 x86 上只有 32 位的
+      SYSTEM_IMAGE: system-images;android-31;android-tv;x86
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # 编译完再开模拟器，免得两个一起抢 CPU 和内存
+      - name: 编译测试安装包
+        run: ./gradlew assembleDebugAndroidTest -Pkoi.testAbi=x86 --console=plain
+      # GitHub 的 Linux 运行器支持硬件虚拟化，默认只有 root 能用
+      - name: 允许使用 KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: 启动模拟器
+        run: scripts/start-test-emulator.sh "$SYSTEM_IMAGE"
+      # 几个模块不能同时跑：它们共用一个屏幕，会互相抢焦点
+      - name: 运行设备测试
+        run: ./gradlew connectedDebugAndroidTest -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
+      - name: 留存测试报告
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-test-reports
+          path: |
+            */*/build/reports/androidTests/
+            ${{ runner.temp }}/emulator.log
+          retention-days: 7
 
   # 推送到 main 时为正式版签名。标准版和无遥测版各按 32 位、64 位和通用三种 APK 分别作为构建产物发布。
   # 签名密钥保存在 release 环境中，该环境只允许 main 分支和 v* 标签使用，PR 无法访问；

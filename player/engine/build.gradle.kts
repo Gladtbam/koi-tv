@@ -7,6 +7,8 @@ android {
     namespace = "io.github.gladtbam.koi.player.engine"
 
     armOnly()
+    // CI 的模拟器是 x86 的：跑设备测试时给 libass 加上它的 ABI。只有带上这个参数才加，安装包不受影响
+    providers.gradleProperty("koi.testAbi").orNull?.let { defaultConfig.ndk.abiFilters += it }
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
     }
