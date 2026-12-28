@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +39,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.fonts.BundledFonts
+import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.model.TextSubtitleColor
 import io.github.gladtbam.koi.core.model.TextSubtitleEdge
 import io.github.gladtbam.koi.core.model.TextSubtitleMargin
@@ -50,28 +50,33 @@ import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.SidePanelWidth
+import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
+import io.github.gladtbam.koi.core.ui.rememberSubtitleTypeface
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.screenWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
 
 /**
- * 设置里的文字字幕样式：左边一直显示预览，右边是字号、位置、描边和颜色四行。
+ * 设置里的文字字幕样式：左边一直显示预览，右边是字号、字体、粗细、位置、描边和颜色。
  * 按下一行从右侧弹出选项，选了马上在预览里看到，按返回键收起。
  */
 @Composable
 fun TextSubtitleStyleScreen(modifier: Modifier = Modifier, viewModel: TextSubtitleStyleViewModel = hiltViewModel()) {
     val style by viewModel.style.collectAsStateWithLifecycle()
-    TextSubtitleStyleContent(style = style, onChange = viewModel::update, onReset = viewModel::reset, modifier = modifier)
+    val fonts by viewModel.fonts.collectAsStateWithLifecycle()
+    TextSubtitleStyleContent(style, fonts, onChange = viewModel::update, onReset = viewModel::reset, modifier = modifier)
 }
 
 @Composable
 internal fun TextSubtitleStyleContent(
     style: TextSubtitleStyle,
+    /** 可以选的字体名；还没读出来时为 null。 */
+    fonts: List<String>?,
     onChange: ((TextSubtitleStyle) -> TextSubtitleStyle) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
@@ -125,6 +130,22 @@ internal fun TextSubtitleStyleContent(
                         isDefaultFocus = true,
                         onSelect = { size -> onChange { it.copy(size = size) } },
                     )
+                    item(key = "font") {
+                        FontRow(
+                            selected = style.font ?: SubstituteRules.NOTO_SANS_CJK,
+                            fonts = fonts,
+                            onSelect = { font -> onChange { it.copy(font = font.takeIf { it != SubstituteRules.NOTO_SANS_CJK }) } },
+                            modifier = Modifier.restorableFocus(focusMemory, key = "font"),
+                        )
+                    }
+                    item(key = "bold") {
+                        SwitchListItem(
+                            checked = style.bold,
+                            onClick = { onChange { it.copy(bold = !it.bold) } },
+                            modifier = Modifier.restorableFocus(focusMemory, key = "bold"),
+                            headlineContent = { Text(stringResource(R.string.text_subtitle_style_bold)) },
+                        )
+                    }
                     choiceRow(
                         title = R.string.text_subtitle_style_margin,
                         entries = TextSubtitleMargin.entries,
@@ -166,6 +187,29 @@ internal fun TextSubtitleStyleContent(
     }
 }
 
+/** 选字体。只有内置的可选时说明到哪里导入；选过的字体后来删了，说明现在用的是内置的。 */
+@Composable
+private fun FontRow(selected: String, fonts: List<String>?, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val missing = fonts != null && fonts.none { it.equals(selected, ignoreCase = true) }
+    ChoiceSettingRow(
+        title = stringResource(R.string.text_subtitle_style_font),
+        value = selected,
+        options = fonts ?: listOf(selected),
+        isSelected = { it.equals(selected, ignoreCase = true) },
+        label = { it },
+        onSelect = onSelect,
+        closeOnSelect = false,
+        dimBehind = false,
+        detail = when {
+            missing -> stringResource(R.string.text_subtitle_style_font_missing)
+            fonts?.size == 1 -> stringResource(R.string.text_subtitle_style_font_import)
+            else -> null
+        },
+        optionDetail = { if (it == SubstituteRules.NOTO_SANS_CJK) stringResource(R.string.fonts_source_bundled) else null },
+        modifier = modifier,
+    )
+}
+
 /** 一行：名字和当前值，按下从右侧弹出这一组选项。选了面板不收起、后面不变暗，左边的预览马上变。 */
 private fun <T : Enum<T>> LazyListScope.choiceRow(
     @StringRes title: Int,
@@ -200,8 +244,7 @@ private fun <T : Enum<T>> LazyListScope.choiceRow(
 @Composable
 private fun SubtitlePreview(style: TextSubtitleStyle, modifier: Modifier = Modifier) {
     val colors = KoiTheme.colors
-    val context = LocalContext.current
-    val typeface = remember(context) { BundledFonts.notoSansCjk(context) }
+    val typeface = rememberSubtitleTypeface(style, BundledFonts.defaultVariant())
     val sample = stringResource(R.string.text_subtitle_style_preview_sample)
     val cues = remember(sample) { listOf(Cue.Builder().setText(sample).build()) }
     val scheme = MaterialTheme.colorScheme
@@ -219,15 +262,19 @@ private fun SubtitlePreview(style: TextSubtitleStyle, modifier: Modifier = Modif
     }
 }
 
-/** 设置页里那一行的说明：当前的字号、位置、描边和颜色。 */
+/** 设置页里那一行的说明：当前的字号、位置、描边和颜色，换过的字体和加粗也写上。 */
 @Composable
-fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = stringResource(
-    R.string.text_subtitle_style_summary,
-    stringResource(sizeLabel(style.size)),
-    stringResource(marginLabel(style.margin)),
-    stringResource(edgeLabel(style.edge)),
-    stringResource(colorLabel(style.color)),
-)
+fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = listOfNotNull(
+    stringResource(
+        R.string.text_subtitle_style_summary,
+        stringResource(sizeLabel(style.size)),
+        stringResource(marginLabel(style.margin)),
+        stringResource(edgeLabel(style.edge)),
+        stringResource(colorLabel(style.color)),
+    ),
+    if (style.bold) stringResource(R.string.text_subtitle_style_bold) else null,
+    style.font,
+).joinToString(" · ")
 
 private fun sizeLabel(size: TextSubtitleSize): Int = when (size) {
     TextSubtitleSize.SMALL -> R.string.text_subtitle_size_small

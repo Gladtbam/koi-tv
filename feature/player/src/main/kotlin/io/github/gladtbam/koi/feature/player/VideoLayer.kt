@@ -47,6 +47,7 @@ import io.github.gladtbam.koi.core.model.SecondarySubtitlePosition
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.TextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
+import io.github.gladtbam.koi.core.ui.rememberSubtitleTypeface
 import io.github.gladtbam.koi.player.engine.KoiPlayback
 import io.github.gladtbam.koi.player.engine.SubtitleLayouts
 import io.github.gladtbam.koi.player.engine.SubtitlePlacement
@@ -108,11 +109,8 @@ internal fun BoxScope.VideoLayer(
         derivedStateOf { if (cues.isEmpty() && secondaryCues.isEmpty()) SubtitleLayouts.EMPTY else libassLayouts.value }
     }
     var screenSize by remember { mutableStateOf(IntSize.Zero) }
-    val context = LocalContext.current
-    // 和界面、ASS 缺字体时用的是同一个内置字体
-    val typeface = remember(subtitleVariant) {
-        BundledFonts.notoSansCjk(context, subtitleVariant ?: BundledFonts.defaultVariant())
-    }
+    // 没选别的字体时，和界面、ASS 缺字体时用的是同一个内置字体
+    val typeface = rememberSubtitleTypeface(look.textStyle, subtitleVariant ?: BundledFonts.defaultVariant())
     val aspect = presentationState.videoSizeDp?.let { if (it.height > 0) it.width / it.height else null }
     fun layoutOn(screen: IntSize) = PictureLayout.of(screen, aspect, look.pictureSize, look.subtitlesInBlackBar, bars)
     val picture = remember(screenSize, aspect, look, bars) { layoutOn(screenSize) }

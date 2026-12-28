@@ -11,6 +11,7 @@ android {
 dependencies {
     // 公开接口里用到这两个模块的类型
     api(projects.core.designsystem)
+    api(projects.core.fonts)
     api(projects.core.model)
 
     // 系统的权限询问

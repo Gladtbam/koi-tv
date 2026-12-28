@@ -7,46 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
-import java.io.DataOutputStream
 import java.io.File
 
 class FontFileInfoTest {
 
     @get:Rule
     val folder = TemporaryFolder()
-
-    /** 名字表里的一条：平台、语言、名字编号、文字。 */
-    private data class Name(val platform: Int, val language: Int, val nameId: Int, val text: String)
-
-    private fun win(language: Int, nameId: Int, text: String) = Name(3, language, nameId, text)
-
-    /** 只有名字表的最小字体，名字表从 [base] 偏移处开始算（字体集里每个字形的位置不同）。 */
-    private fun face(names: List<Name>, base: Int = 0, version: Int = 0x00010000): ByteArray {
-        val strings = names.map {
-            if (it.platform == 1) it.text.toByteArray(Charsets.ISO_8859_1) else it.text.toByteArray(Charsets.UTF_16BE)
-        }
-        val tableOffset = base + 12 + 16
-        val bytes = ByteArrayOutputStream()
-        DataOutputStream(bytes).run {
-            writeInt(version)
-            writeShort(1)
-            writeShort(0); writeShort(0); writeShort(0)
-            writeInt(0x6E616D65); writeInt(0); writeInt(tableOffset); writeInt(0)
-            writeShort(0)
-            writeShort(names.size)
-            writeShort(6 + 12 * names.size)
-            var offset = 0
-            names.forEachIndexed { i, name ->
-                writeShort(name.platform); writeShort(if (name.platform == 1) 0 else 1)
-                writeShort(name.language); writeShort(name.nameId)
-                writeShort(strings[i].size); writeShort(offset)
-                offset += strings[i].size
-            }
-            strings.forEach { write(it) }
-        }
-        return bytes.toByteArray()
-    }
 
     private fun write(bytes: ByteArray): File = folder.newFile().apply { writeBytes(bytes) }
 
@@ -75,19 +41,8 @@ class FontFileInfoTest {
 
     @Test
     fun `字体集里的每个字形都读出来`() {
-        val first = face(listOf(win(0x0409, 1, "Noto Sans CJK JP")), base = 20)
-        val second = face(listOf(win(0x0409, 1, "Noto Sans CJK SC")), base = 20 + first.size)
-        val bytes = ByteArrayOutputStream()
-        DataOutputStream(bytes).run {
-            writeInt(0x74746366)
-            writeInt(0x00010000)
-            writeInt(2)
-            writeInt(20)
-            writeInt(20 + first.size)
-            write(first)
-            write(second)
-        }
-        val faces = FontFileInfo.read(write(bytes.toByteArray()))!!.faces
+        val bytes = collection(listOf(win(0x0409, 1, "Noto Sans CJK JP")), listOf(win(0x0409, 1, "Noto Sans CJK SC")))
+        val faces = FontFileInfo.read(write(bytes))!!.faces
         assertEquals(listOf("Noto Sans CJK JP", "Noto Sans CJK SC"), faces.map { it.family })
     }
 

@@ -12,6 +12,9 @@ data class TextSubtitleStyle(
     val margin: TextSubtitleMargin = TextSubtitleMargin.STANDARD,
     val edge: TextSubtitleEdge = TextSubtitleEdge.OUTLINE,
     val color: TextSubtitleColor = TextSubtitleColor.WHITE,
+    /** 字体名；null 用内置的 Noto Sans CJK。这台电视上没有这个字体时也用内置的。 */
+    val font: String? = null,
+    val bold: Boolean = false,
 )
 
 /** 字号，[fraction] 是画面高度的比例。标准的和 Media3 的默认值一样。 */

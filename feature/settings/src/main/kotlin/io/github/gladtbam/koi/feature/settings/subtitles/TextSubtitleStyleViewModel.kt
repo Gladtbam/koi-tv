@@ -16,11 +16,15 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class TextSubtitleStyleViewModel @Inject constructor(
     private val playbackSettings: PlaybackSettingsRepository,
+    fontChoices: SubtitleFontChoices,
 ) : ViewModel() {
 
     val style: StateFlow<TextSubtitleStyle> = playbackSettings.settings
         .map { it.textSubtitleStyle }
         .stateIn(viewModelScope, SharingStarted.Eagerly, TextSubtitleStyle())
+
+    /** 可以选的字体，见 [SubtitleFontChoices]；还没读出来时为 null。 */
+    val fonts: StateFlow<List<String>?> = fontChoices.families.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun update(transform: (TextSubtitleStyle) -> TextSubtitleStyle) {
         viewModelScope.launch { playbackSettings.update { it.copy(textSubtitleStyle = transform(it.textSubtitleStyle)) } }
