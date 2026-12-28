@@ -17,6 +17,9 @@ internal class VolumeBooster {
     @Volatile
     var boostDb: Int = 0
 
+    /** 另外再调高（正）或调低（负）几分贝，见 [VolumeLeveler]。 */
+    var levelingDb: Float = 0f
+
     private var channels = 0
     private var blockFrames = 1
     private var release = 1f
@@ -74,7 +77,7 @@ internal class VolumeBooster {
         }
     }
 
-    private fun target(): Float = 10f.pow(boostDb / 20f)
+    private fun target(): Float = 10f.pow((boostDb + levelingDb) / 20f)
 
     /** 这一段最多乘几倍不超过上限。 */
     private fun allowedGain(samples: ShortArray, start: Int, end: Int): Float {
@@ -99,9 +102,16 @@ internal class VolumeBooster {
     }
 }
 
-/** 把 [VolumeBooster] 接进 Media3 的音频输出，放在最后。只处理解码出来的 PCM，直通给功放的杜比、DTS 不经过这里。 */
+/**
+ * 把 [VolumeLeveler] 和 [VolumeBooster] 接进 Media3 的音频输出，放在最后：先量响度，再把两样要调的一起乘上。
+ * 只处理解码出来的 PCM，直通给功放的杜比、DTS 不经过这里。
+ */
 internal class VolumeBoostAudioProcessor : Pcm16AudioProcessor() {
     private val booster = VolumeBooster()
+    val leveler = VolumeLeveler()
+
+    /** 已经出过声音。 */
+    private var started = false
 
     var boostDb: Int
         get() = booster.boostDb
@@ -111,9 +121,22 @@ internal class VolumeBoostAudioProcessor : Pcm16AudioProcessor() {
 
     override fun supports(channelCount: Int): Boolean = true
 
-    override fun configure(sampleRate: Int, channelCount: Int) = booster.configure(sampleRate, channelCount)
+    override fun configure(sampleRate: Int, channelCount: Int) {
+        leveler.configure(sampleRate, channelCount)
+        booster.configure(sampleRate, channelCount)
+    }
 
-    override fun process(samples: ShortArray, length: Int) = booster.process(samples, length)
+    override fun process(samples: ShortArray, length: Int) {
+        leveler.process(samples, length)
+        booster.levelingDb = leveler.gainDb
+        // 按记住的响度开始时，第一下就是调好的音量，不从原来的音量渐变过去
+        if (!started) booster.reset()
+        started = true
+        booster.process(samples, length)
+    }
 
-    override fun restart() = booster.reset()
+    override fun restart() {
+        leveler.onDiscontinuity()
+        booster.reset()
+    }
 }

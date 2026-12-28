@@ -1,5 +1,8 @@
 package io.github.gladtbam.koi.feature.player
 
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 /** 播放信息里的一行：左边说明，右边内容。[label] 为空时接着上一行。 */
 internal data class InfoRow(val label: String, val value: String)
 
@@ -13,6 +16,13 @@ internal object PlaybackInfoFormat {
         6 -> "5.1"
         8 -> "7.1"
         else -> null
+    }
+
+    /** 调高或调低几分贝，比如“+3.2 dB”“−4.0 dB”。 */
+    fun decibels(db: Float): String {
+        val tenths = (db * 10).roundToInt()
+        val sign = if (tenths > 0) "+" else if (tenths < 0) "\u2212" else ""
+        return "$sign${abs(tenths) / 10}.${abs(tenths) % 10} dB"
     }
 
     /**

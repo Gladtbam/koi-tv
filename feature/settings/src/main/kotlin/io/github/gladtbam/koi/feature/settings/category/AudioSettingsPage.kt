@@ -113,6 +113,15 @@ internal fun AudioSettingsPage(
         }
         item {
             SwitchSettingRow(
+                title = stringResource(R.string.settings_volume_leveling),
+                detail = stringResource(R.string.settings_volume_leveling_detail),
+                checked = uiState.playback.volumeLeveling,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(volumeLeveling = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "volumeLeveling"),
+            )
+        }
+        item {
+            SwitchSettingRow(
                 title = stringResource(R.string.settings_night_mode),
                 detail = stringResource(R.string.settings_night_mode_detail),
                 checked = uiState.playback.nightMode,

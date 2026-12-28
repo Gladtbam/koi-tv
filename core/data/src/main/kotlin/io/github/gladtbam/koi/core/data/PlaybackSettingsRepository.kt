@@ -84,6 +84,8 @@ data class PlaybackSettings(
     val subtitlesInBlackBar: Boolean = false,
     /** 画面调暗到百分之几，字幕和控制栏一起，见 [PictureBrightness]。 */
     val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
+    /** 统一各片音量：边播边量响度，把不同影片慢慢调到相近的音量。只对本机解码的音频有效。 */
+    val volumeLeveling: Boolean = false,
     /** 夜间模式：压低响的、抬高轻的，音量起伏变小。只对本机解码的音频有效，直通给功放的不受影响。 */
     val nightMode: Boolean = false,
     /** 对白增强，见 [DialogueBoost]。 */

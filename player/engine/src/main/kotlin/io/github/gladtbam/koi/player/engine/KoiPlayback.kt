@@ -80,11 +80,16 @@ class KoiPlayback internal constructor(
 
     private val decodeWatch = SoftwareDecodeWatch(player, onTooSlow = { onSoftwareDecodeTooSlow?.invoke(it) }).also { it.start() }
 
+    init {
+        player.addListener(AudioTrackChanges(audioEffects::relevel))
+    }
+
     /** 解码器、音频输出、丢帧、字幕渲染和替代字体，播放信息里显示。 */
     val diagnostics = PlaybackDiagnostics(
         player, assHandler, overlayStats, fontLog, deviceTier, dolbyDigital, hdrConverter, displayHdr,
         connections = { parallelLoading?.connections ?: 1 },
         storedMillis = { storedMillis },
+        leveledDb = { audioEffects.leveledDb },
     ) {
         primaryTracks(player.currentTracks)
     }
@@ -161,6 +166,7 @@ class KoiPlayback internal constructor(
 
     /** 换上设置里播放中也能改的几项。在主线程上调用，没变的不动。 */
     fun adjust(adjustments: PlaybackAdjustments) {
+        volumeLeveling = adjustments.volumeLeveling
         nightMode = adjustments.nightMode
         dialogueBoost = adjustments.dialogueBoost
         subtitleLook = adjustments.subtitleLook
@@ -250,6 +256,26 @@ class KoiPlayback internal constructor(
         set(value) {
             audioEffects.volumeBoostDb = value
         }
+
+    /**
+     * 统一各片音量，见 [VolumeLeveler]：边播边量响度，慢慢调到同一个水平，片内的强弱对比不变。
+     * 只对本机解码的音频有效，直通给功放的杜比、DTS 不受影响。
+     */
+    var volumeLeveling: Boolean
+        get() = audioEffects.volumeLeveling
+        private set(value) {
+            audioEffects.volumeLeveling = value
+        }
+
+    /** 这部片子或这部剧以前量到的响度（LUFS），没量过为 null。在开始播放前设，一开始就按它调。 */
+    var knownLoudness: Float?
+        get() = audioEffects.knownLoudness
+        set(value) {
+            audioEffects.knownLoudness = value
+        }
+
+    /** 这次量到的响度（LUFS）；没打开统一音量、直通、或者量得不够久时为 null。要在 [release] 之前取。 */
+    val measuredLoudness: Float? get() = audioEffects.measuredLoudness
 
     /**
      * 音画同步，按声音正在用的设备取值，直通给功放的音频也有效。

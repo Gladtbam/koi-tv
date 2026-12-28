@@ -34,6 +34,12 @@ interface PlaybackMemoryRepository {
     /** 记下画面比例；选回原比例就删掉这条。 */
     suspend fun rememberPictureSize(session: Session, group: String, size: PictureSize)
 
+    /** [group] 以前量到的响度（LUFS），没量过为 null。 */
+    suspend fun loudness(session: Session, group: String): Float?
+
+    /** 记下量到的响度，下次一开始就按它调音量。 */
+    suspend fun rememberLoudness(session: Session, group: String, lufs: Float)
+
     /** [group] 上调过的音量增强（分贝，见 [VolumeBoost]），没调过是 0。 */
     suspend fun volumeBoostDb(session: Session, group: String): Int
 
@@ -83,6 +89,8 @@ internal data class PlaybackMemory(
     val pictureSizes: Map<String, RememberedPictureSize> = emptyMap(),
     /** 键和 [tracks] 一样：声音偏小是片源的问题，一部剧各集一般都一样。 */
     val volumeBoosts: Map<String, RememberedVolumeBoost> = emptyMap(),
+    /** 键和 [tracks] 一样，统一各片音量用。 */
+    val loudness: Map<String, RememberedLoudness> = emptyMap(),
     /** 键和 [tracks] 一样：哪种语言在哪个声道，一部剧各集一般都一样。 */
     val stereoSides: Map<String, RememberedStereoSide> = emptyMap(),
     /** 键和 [tracks] 一样：设备解不好的多半是整部剧的编码方式，各集都一样。 */
@@ -103,6 +111,9 @@ internal data class RememberedPictureSize(
 
 @Serializable
 internal data class RememberedVolumeBoost(val db: Int, val updatedAt: Long)
+
+@Serializable
+internal data class RememberedLoudness(val lufs: Float, val updatedAt: Long)
 
 @Serializable
 internal data class RememberedStereoSide(val side: StereoSide = StereoSide.BOTH, val updatedAt: Long)
@@ -166,6 +177,14 @@ internal class DataStorePlaybackMemoryRepository(
             }
             memory.copy(volumeBoosts = boosts)
         }
+    }
+
+    override suspend fun loudness(session: Session, group: String): Float? =
+        dataStore.data.first().loudness[trackKey(session, group)]?.lufs
+
+    override suspend fun rememberLoudness(session: Session, group: String, lufs: Float) {
+        val entry = trackKey(session, group) to RememberedLoudness(lufs, now())
+        dataStore.updateData { memory -> memory.copy(loudness = (memory.loudness + entry).newest(maxEntries) { it.updatedAt }) }
     }
 
     override suspend fun stereoSide(session: Session, group: String): StereoSide =

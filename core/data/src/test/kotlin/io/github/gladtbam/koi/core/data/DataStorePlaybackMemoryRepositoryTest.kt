@@ -140,6 +140,19 @@ class DataStorePlaybackMemoryRepositoryTest {
     }
 
     @Test
+    fun `量到的响度按用户和剧分别记`() = runTest {
+        val job = Job()
+        val repository = repository(job)
+        assertNull(repository.loudness(session(), "series"))
+        repository.rememberLoudness(session(), "series", -18.5f)
+        repository.rememberLoudness(session(), "series", -19f)
+        assertEquals(-19f, repository.loudness(session(), "series"))
+        assertNull(repository.loudness(session(), "other"))
+        assertNull(repository.loudness(session(user = "u2"), "series"))
+        job.cancelAndJoin()
+    }
+
+    @Test
     fun `视频解码方式按用户和剧分别记，选回自动就删掉`() = runTest {
         val job = Job()
         val repository = repository(job)

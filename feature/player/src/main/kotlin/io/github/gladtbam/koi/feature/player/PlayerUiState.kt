@@ -115,6 +115,7 @@ sealed interface PlayerUiState {
         /** 画面调暗到百分之几，见 [PictureBrightness]。 */
         val pictureBrightnessPercent: Int = PictureBrightness.DEFAULT_PERCENT,
         /** 夜间模式开着，见设置里的同名开关。 */
+        val volumeLeveling: Boolean = false,
         override val nightMode: Boolean = false,
         /** 对白增强的档位，对所有视频都一样。 */
         val dialogueBoost: DialogueBoost = DialogueBoost.OFF,
@@ -148,6 +149,7 @@ sealed interface PlayerUiState {
         val remoteSubtitles: RemoteSubtitleSearch? = null,
     ) : PlayerUiState, PlaybackStatus {
         fun withAdjustments(adjustments: PlaybackAdjustments) = copy(
+            volumeLeveling = adjustments.volumeLeveling,
             nightMode = adjustments.nightMode,
             dialogueBoost = adjustments.dialogueBoost,
             subtitleLook = adjustments.subtitleLook,

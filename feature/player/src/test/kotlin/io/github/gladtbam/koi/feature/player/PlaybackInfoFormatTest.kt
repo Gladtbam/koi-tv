@@ -40,4 +40,11 @@ class PlaybackInfoFormatTest {
             report,
         )
     }
+
+    @Test
+    fun `分贝数带正负号，留一位小数`() {
+        assertEquals("+3.2 dB", PlaybackInfoFormat.decibels(3.21f))
+        assertEquals("\u22124.0 dB", PlaybackInfoFormat.decibels(-3.98f))
+        assertEquals("0.0 dB", PlaybackInfoFormat.decibels(-0.04f))
+    }
 }

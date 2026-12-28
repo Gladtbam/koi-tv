@@ -324,6 +324,7 @@ internal class PlaybackInfoText(private val resources: Resources, private val ap
             InfoRow(s(R.string.player_info_format), format),
             InfoRow(s(R.string.player_info_decoder), decoding),
             InfoRow(s(R.string.player_info_output), output),
+            audio.leveledDb?.let { InfoRow(s(R.string.player_info_leveling), PlaybackInfoFormat.decibels(it)) },
             state.audioDelayMillis.takeIf { it != 0L }?.let {
                 InfoRow(s(R.string.player_audio_sync), s(R.string.player_delay_value, formatAudioDelay(it)))
             },

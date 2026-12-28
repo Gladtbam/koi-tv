@@ -136,6 +136,9 @@
     <string name="player_dialogue_boost">Dialogue boost</string>
     <string name="player_dialogue_boost_hint">Left or right to adjust the center channel</string>
     <string name="player_dialogue_boost_passthrough">No effect: this track goes straight to the receiver</string>
+    <string name="player_volume_leveling">Volume leveling</string>
+    <string name="player_volume_leveling_hint">Brings different titles to a similar volume</string>
+    <string name="player_volume_leveling_passthrough">No effect: this track goes straight to the receiver</string>
     <string name="player_night_mode">Night mode</string>
     <string name="player_night_mode_hint">Lowers loud sounds and raises quiet ones</string>
     <string name="player_night_mode_passthrough">This track goes straight to the receiver, so night mode has no effect. Use the receiver\'s own setting</string>
@@ -241,6 +244,7 @@
     <string name="player_info_seconds">%1$d s</string>
     <string name="player_info_format">Format</string>
     <string name="player_info_decoder">Decoder</string>
+    <string name="player_info_leveling">Leveling</string>
     <string name="player_info_output">Output</string>
     <string name="player_info_dropped">Dropped frames</string>
     <string name="player_info_dropped_value">%1$d (shown: %2$d)</string>

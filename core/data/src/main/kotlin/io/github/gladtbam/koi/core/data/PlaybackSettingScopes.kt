@@ -58,6 +58,7 @@ internal enum class SettingScope(val section: String?) {
             "pcmChannels" to DEVICE,
             "audioDelayMillis" to DEVICE,
             "audioDelayByOutput" to DEVICE,
+            "volumeLeveling" to DEVICE,
             "nightMode" to DEVICE,
             "dialogueBoost" to DEVICE,
             // 多半用在专门看片的盒子上，别的电视不一定想这样

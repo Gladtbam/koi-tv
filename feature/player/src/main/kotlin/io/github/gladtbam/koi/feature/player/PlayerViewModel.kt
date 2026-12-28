@@ -299,6 +299,7 @@ class PlayerViewModel @AssistedInject constructor(
     private var preloadedVideo: PreloadedVideo? = null
 
     private val choices = TrackChoices(playbackMemory, localSubtitles, applicationScope)
+    private val records = PlaybackRecords(fontRules, playbackMemory, applicationScope)
 
     private val remoteSubtitles = RemoteSubtitleFetcher(
         viewModelScope,
@@ -1010,6 +1011,7 @@ class PlayerViewModel @AssistedInject constructor(
             videoDecoding = previous?.videoDecoding ?: playbackMemory.videoDecoding(session, group),
             stereoSide = previous?.stereoSide ?: playbackMemory.stereoSide(session, group),
             volumeBoostDb = previous?.volumeBoostDb ?: playbackMemory.volumeBoostDb(session, group),
+            loudness = previous?.loudness ?: playbackMemory.loudness(session, group),
             subtitleTiming = SubtitleTiming(
                 delayMillis = playbackMemory.subtitleDelayMillis(session, detail.item.id, version.id),
                 driftPpm = previous?.subtitleTiming?.driftPpm ?: playbackMemory.subtitleDriftPpm(session, group),
@@ -1413,23 +1415,14 @@ class PlayerViewModel @AssistedInject constructor(
         mediaSession?.release()
     }
 
-    /** 记下 [playback] 里找不到、用了替代字体的字体，设置的字幕字体页里可以给它们单独指定替代字体。不记录的播放不记：片名会留在那里。要在放掉播放器之前取。 */
-    private fun recordMissingFonts(playback: KoiPlayback) {
-        val account = playing?.session?.key ?: return
-        val item = stage.readyForCurrentItem?.takeIf { it.recorded }?.item ?: return
-        val names = playback.fontSubstitutions().filterNot { it.partial }.map { it.requested }
-        if (names.isEmpty()) return
-        // 和界面语言无关的写法：记下来以后，换了界面语言也照样显示
-        val title = item.seriesName?.let { "$it - ${item.name}" } ?: item.name
-        applicationScope.launch { fontRules.recordMissing(account, names, title) }
-    }
-
-    /** 放掉 [playback]，先记下它缺的字体、字幕有没有降级。 */
+    /** 放掉 [playback]，先记下它播放中发现的事（见 [PlaybackRecords]）、字幕有没有降级。 */
     private fun dispose(playback: KoiPlayback) {
         frameSteps.reset()
         playback.player.removeListener(listener)
         mediaSession?.player = null
-        recordMissingFonts(playback)
+        stage.readyForCurrentItem?.let { ready ->
+            playing?.let { records.keep(it, ready.recorded, playback.fontSubstitutions(), playback.measuredLoudness) }
+        }
         if (playback.diagnostics.snapshot().subtitleStruggled()) reportIssue(PlaybackIssueKind.SUBTITLE_DEGRADED)
         playback.release()
     }

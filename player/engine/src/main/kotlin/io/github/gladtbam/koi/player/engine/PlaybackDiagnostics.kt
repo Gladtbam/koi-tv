@@ -74,6 +74,8 @@ data class AudioDiagnostics(
     val decoding: AudioDecoding,
     /** 送给系统音频输出的格式；还没开始输出时为 null。 */
     val output: AudioOutput?,
+    /** 为了统一各片音量调了几分贝，没有起作用时为 null。 */
+    val leveledDb: Float? = null,
 )
 
 /** [encoding] 是 PCM 的位深或压缩音频的编码名。 */
@@ -124,6 +126,8 @@ class PlaybackDiagnostics internal constructor(
     /** 正在用几个连接读视频。 */
     private val connections: () -> Int,
     private val storedMillis: () -> Long,
+    /** 为了统一各片音量调了几分贝，没有起作用时为 null。 */
+    private val leveledDb: () -> Float?,
     /** 播放器当前的轨道，去掉了第二条字幕，见 [KoiTrackSelector.withoutSecondary]。 */
     private val currentTracks: () -> Tracks,
 ) {
@@ -237,6 +241,7 @@ class PlaybackDiagnostics internal constructor(
             sampleRate = format.sampleRate.takeIf { it > 0 },
             decoding = decoding,
             output = output,
+            leveledDb = leveledDb(),
         )
     }
 

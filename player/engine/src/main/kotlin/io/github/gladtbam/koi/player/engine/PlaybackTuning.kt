@@ -27,6 +27,7 @@ data class PlaybackTuning(
 
 /** 设置里播放中也能改的几项，创建播放器后换上，改了马上生效，见 [KoiPlayback.adjust]。 */
 data class PlaybackAdjustments(
+    val volumeLeveling: Boolean,
     val nightMode: Boolean,
     val dialogueBoost: DialogueBoost,
     val subtitleLook: SubtitleLook,

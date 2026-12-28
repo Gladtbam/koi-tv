@@ -16,6 +16,7 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
 )
 
 internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
+    volumeLeveling = volumeLeveling,
     nightMode = nightMode,
     dialogueBoost = dialogueBoost,
     subtitleLook = subtitleLook,

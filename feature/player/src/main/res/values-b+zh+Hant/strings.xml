@@ -135,6 +135,9 @@
     <string name="player_dialogue_boost">對白增強</string>
     <string name="player_dialogue_boost_hint">按左右鍵調整，抬高中置聲道的人聲</string>
     <string name="player_dialogue_boost_passthrough">這條音軌直接交給擴大機，對白增強不起作用</string>
+    <string name="player_volume_leveling">統一各片音量</string>
+    <string name="player_volume_leveling_hint">不同影片慢慢調到相近的音量</string>
+    <string name="player_volume_leveling_passthrough">這條音軌直接交給擴大機，統一音量不起作用</string>
     <string name="player_night_mode">夜間模式</string>
     <string name="player_night_mode_hint">壓低響的、抬高輕的，小音量也聽得清對白</string>
     <string name="player_night_mode_passthrough">這條音軌直接交給擴大機，夜間模式不起作用，請在擴大機上開啟</string>
@@ -236,6 +239,7 @@
     <string name="player_info_seconds">%1$d 秒</string>
     <string name="player_info_format">格式</string>
     <string name="player_info_decoder">解碼</string>
+    <string name="player_info_leveling">音量調整</string>
     <string name="player_info_output">輸出</string>
     <string name="player_info_dropped">掉格</string>
     <string name="player_info_dropped_value">%1$d 影格（已顯示 %2$d 影格）</string>

@@ -95,6 +95,7 @@ internal fun BoxScope.PlayerPanels(
         SidePanel.Audio -> AudioPanel(
             state = state,
             onSelect = actions::selectAudio,
+            onVolumeLevelingChange = actions.adjust::setVolumeLeveling,
             onNightModeChange = actions::setNightMode,
             onDialogueBoostChange = actions.adjust::setDialogueBoost,
             onStereoSideChange = actions.adjust::setStereoSide,

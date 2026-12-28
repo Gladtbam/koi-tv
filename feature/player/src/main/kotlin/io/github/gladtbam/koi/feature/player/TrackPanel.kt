@@ -205,18 +205,19 @@ internal fun SubtitlePanel(
     }
 }
 
-/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是声道、音量增强（按剧记住），和对所有视频都生效的音画同步、对白增强、夜间模式。 */
+/** 右侧的音轨面板。选了马上生效，面板不收起，返回键收起。最下面是声道、音量增强（按剧记住），和对所有视频都生效的音画同步、对白增强、统一各片音量、夜间模式。 */
 @Composable
 internal fun AudioPanel(
     state: PlayerUiState.Ready,
     onSelect: (Int) -> Unit,
+    onVolumeLevelingChange: (Boolean) -> Unit,
     onNightModeChange: (Boolean) -> Unit,
     onDialogueBoostChange: (DialogueBoost) -> Unit,
     onStereoSideChange: (StereoSide) -> Unit,
     onStepVolumeBoost: (Int) -> Unit,
     onResetVolumeBoost: () -> Unit,
     onAudioDelayChange: ((Long) -> Long) -> Unit,
-    /** 当前音轨直通给功放，音量增强、对白增强和夜间模式对它不起作用。 */
+    /** 当前音轨直通给功放，改声音的几项对它都不起作用。 */
     passthrough: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -314,7 +315,22 @@ internal fun AudioPanel(
                 )
             }
         }
-        item(key = "night-mode") { NightModeItem(state.nightMode, passthrough, onNightModeChange) }
+        item(key = "volume-leveling") {
+            AudioSwitchItem(
+                checked = state.volumeLeveling,
+                title = stringResource(R.string.player_volume_leveling),
+                hint = stringResource(if (passthrough) R.string.player_volume_leveling_passthrough else R.string.player_volume_leveling_hint),
+                onChange = onVolumeLevelingChange,
+            )
+        }
+        item(key = "night-mode") {
+            AudioSwitchItem(
+                checked = state.nightMode,
+                title = stringResource(R.string.player_night_mode),
+                hint = stringResource(if (passthrough) R.string.player_night_mode_passthrough else R.string.player_night_mode_hint),
+                onChange = onNightModeChange,
+            )
+        }
     }
 }
 
@@ -330,21 +346,14 @@ private fun stereoSideText(side: StereoSide): String = stringResource(
     },
 )
 
-/** 夜间模式的开关，按确认键切换，改了马上生效，也记进设置。 */
+/** 改声音的开关，按确认键切换，改了马上生效，也记进设置。 */
 @Composable
-private fun NightModeItem(enabled: Boolean, passthrough: Boolean, onChange: (Boolean) -> Unit) {
+private fun AudioSwitchItem(checked: Boolean, title: String, hint: String, onChange: (Boolean) -> Unit) {
     SwitchListItem(
-        checked = enabled,
-        onClick = { onChange(!enabled) },
-        headlineContent = {
-            Text(stringResource(R.string.player_night_mode), style = LocalTextStyle.current.withoutShadowOnDarkContent())
-        },
-        supportingContent = {
-            Text(
-                stringResource(if (passthrough) R.string.player_night_mode_passthrough else R.string.player_night_mode_hint),
-                style = LocalTextStyle.current.withoutShadowOnDarkContent(),
-            )
-        },
+        checked = checked,
+        onClick = { onChange(!checked) },
+        headlineContent = { Text(title, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
+        supportingContent = { Text(hint, style = LocalTextStyle.current.withoutShadowOnDarkContent()) },
     )
 }
 

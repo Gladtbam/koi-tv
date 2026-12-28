@@ -38,6 +38,8 @@ internal class PlayingItem(
     var stereoSide: StereoSide = StereoSide.BOTH,
     /** 音量增强的分贝数，按剧记住。 */
     var volumeBoostDb: Int = 0,
+    /** 量到的响度，按剧记住，换播放器时接着用，见 [KoiPlayback.knownLoudness]。没量过为 null。 */
+    var loudness: Float? = null,
     /** 字幕错开多少：延迟按文件记住，快慢按剧记住。换播放器（转码、换音轨）时照样设上。 */
     var subtitleTiming: SubtitleTiming = SubtitleTiming(),
 ) {

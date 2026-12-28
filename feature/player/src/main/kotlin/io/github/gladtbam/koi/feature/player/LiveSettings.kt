@@ -51,6 +51,7 @@ internal class LiveSettings(
         playback.adjust(adjustments)
         playback.stereoSide = playing.stereoSide
         playback.volumeBoostDb = playing.volumeBoostDb
+        playback.knownLoudness = playing.loudness
     }
 
     /** 开始跟着一起看的组：大家都按正常速度播。 */
@@ -80,6 +81,11 @@ internal class LiveSettings(
     /** 改对白增强的档位，记进设置，以后播放都按它。 */
     override fun setDialogueBoost(level: DialogueBoost) {
         scope.launch { settings.update { it.copy(dialogueBoost = level) } }
+    }
+
+    /** 开关统一各片音量，记进设置，以后播放都按它。 */
+    override fun setVolumeLeveling(enabled: Boolean) {
+        scope.launch { settings.update { it.copy(volumeLeveling = enabled) } }
     }
 
     /** 开关夜间模式，记进设置，以后播放都按它。 */

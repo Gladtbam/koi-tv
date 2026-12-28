@@ -58,6 +58,8 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
 
     val versions = mutableMapOf<String, VersionTraits>()
 
+    val loudness = mutableMapOf<String, Float>()
+
     override suspend fun version(session: Session, group: String) = versions["${session.key}/$group"]
 
     override suspend fun rememberVersion(session: Session, group: String, version: VersionTraits?) {
@@ -75,6 +77,11 @@ class FakePlaybackMemoryRepository : PlaybackMemoryRepository {
     }
 
     override suspend fun subtitleDelayMillis(session: Session, itemId: String, versionId: String) = 0L
+
+    override suspend fun loudness(session: Session, group: String): Float? = loudness["${session.key}/$group"]
+    override suspend fun rememberLoudness(session: Session, group: String, lufs: Float) {
+        loudness["${session.key}/$group"] = lufs
+    }
 
     override suspend fun volumeBoostDb(session: Session, group: String): Int = 0
     override suspend fun rememberVolumeBoost(session: Session, group: String, db: Int) = Unit

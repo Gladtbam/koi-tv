@@ -174,6 +174,7 @@ class SoundTestViewModel @Inject constructor(
     }
 
     private fun adjustments(delays: AudioDelays) = PlaybackAdjustments(
+        volumeLeveling = false,
         nightMode = false,
         dialogueBoost = DialogueBoost.OFF,
         subtitleLook = SubtitleLook(),

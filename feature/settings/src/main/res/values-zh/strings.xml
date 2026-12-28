@@ -162,6 +162,8 @@
     <string name="settings_playing_clock_hour_detail">每到整点，在右上角显示 10 秒</string>
     <string name="settings_playing_clock_always">一直显示</string>
     <string name="settings_playing_clock_always_detail">右上角半透明的小时钟</string>
+    <string name="settings_volume_leveling">统一各片音量</string>
+    <string name="settings_volume_leveling_detail">边播放边测量响度，把不同影片慢慢调到相近的音量，片内的强弱对比不变。直接交给功放的杜比、DTS 音频不受影响</string>
     <string name="settings_night_mode">夜间模式</string>
     <string name="settings_night_mode_detail">压低响的、抬高轻的，小音量时也听得清对白。直接交给功放的杜比、DTS 音频不受影响，请在功放上开启</string>
     <string name="settings_sound_test">声音测试</string>

@@ -27,6 +27,9 @@ interface LiveAdjustments {
 
     fun setVolumeBoost(db: Int)
 
+    /** 统一各片音量。 */
+    fun setVolumeLeveling(enabled: Boolean)
+
     fun setPictureSize(size: PictureSize)
 
     /** 画面调暗到 [percent]，见 [PictureBrightness]。 */
