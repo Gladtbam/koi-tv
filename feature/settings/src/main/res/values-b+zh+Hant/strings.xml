@@ -470,6 +470,7 @@
     <string name="settings_update_test_channel">接收測試版更新</string>
     <string name="settings_update_test_channel_detail">測試版是 main 分支每次改動後自動建置的版本，更新更快，但可能不穩定</string>
     <string name="settings_mirror">下載鏡像</string>
+    <string name="settings_mirror_detail">GitHub 很慢或連不上時使用</string>
     <string name="settings_mirror_off">GitHub 很慢或連不上時使用，未設定</string>
     <string name="settings_reset">恢復預設設定</string>
     <string name="settings_reset_detail">依類別或全部恢復，帳號、匯入的字型和觀看記錄不變</string>

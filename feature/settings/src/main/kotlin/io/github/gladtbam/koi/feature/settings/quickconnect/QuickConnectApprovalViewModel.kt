@@ -55,12 +55,12 @@ class QuickConnectApprovalViewModel @Inject constructor(
     private val authenticator: ServerAuthenticator,
 ) : ViewModel() {
 
-    /** 当前账号的服务器开着快速连接。每次打开“账号”页时问一次，问到之前和问不到时当作没开；Emby 没有。 */
+    /** 当前账号的服务器有没有开快速连接。每次打开“账号”页时问一次，问到之前是 null，问不到时当作没开；Emby 没有。 */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val available: StateFlow<Boolean> = sessions.activeSession
+    val available: StateFlow<Boolean?> = sessions.activeSession
         .distinctUntilChangedBy { session -> session?.let { it.key to it.server.baseUrl } }
         .mapLatest { session -> session != null && authenticator.isQuickConnectEnabled(session.server) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _step = MutableStateFlow<ApprovalStep?>(null)
 

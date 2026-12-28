@@ -85,6 +85,8 @@ internal fun AccountSettingsPage(
         focusMemory = focusMemory,
         modifier = modifier,
         focusKey = uiState.activeAccount?.key,
+        // 从搜索设置来的：那一行要问过服务器才有
+        rowPending = focusMemory.restoreKey == "quickConnect" && quickConnectAvailable == null,
         defaultRow = uiState.accounts.indexOfFirst { it.isActive }.coerceAtLeast(0),
     ) {
         items(uiState.accounts, key = { it.key }) { account ->
@@ -231,7 +233,7 @@ internal fun AccountSettingsPage(
                 }
             }
             // 要问过服务器才知道有没有，放在最后，出现时上面的行不动
-            if (quickConnectAvailable) {
+            if (quickConnectAvailable == true) {
                 item(key = "quickConnect") {
                     LinkSettingRow(
                         title = stringResource(R.string.settings_quick_connect),

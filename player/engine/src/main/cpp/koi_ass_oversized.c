@@ -22,16 +22,26 @@ typedef struct {
     double height;
 } area_t;
 
-// 一句里用到的最大的数，单位是脚本里的像素。标签可以改好几次，每样都取最大的
+// 画一段文字或图形时用到的数，单位是脚本里的像素
 typedef struct {
+    const style_t *style;  // 标签后面没写数时用它的
     double font_size;
     double scale_x;
     double scale_y;
     double outline;
-    area_t drawing;  // 还没乘缩放
+    double shear_x;
+    double shear_y;
+    bool rotated;
+} look_t;
+
+// 读到一句的哪里了
+typedef struct {
+    look_t look;
+    int level;  // 绘图级别，0 是文字
     area_t clip;
-    int characters;
-} extent_t;
+} state_t;
+
+static const style_t no_style;
 
 static bool starts_with(const char *text, const char *prefix) {
     return strncmp(text, prefix, strlen(prefix)) == 0;
@@ -42,11 +52,20 @@ static double larger(double current, double value) {
     return value > current ? value : current;
 }
 
-static void add_style(extent_t *extent, const style_t *style) {
-    extent->font_size = larger(extent->font_size, style->font_size);
-    extent->scale_x = larger(extent->scale_x, style->scale_x);
-    extent->scale_y = larger(extent->scale_y, style->scale_y);
-    extent->outline = larger(extent->outline, style->outline);
+// \t(...) 里的数是慢慢变过去的，中间画出来的可能比最后的大，取大的
+static void change(double *current, double value, bool animated) {
+    *current = animated ? larger(*current, value) : fabs(value);
+}
+
+static look_t look_of(const style_t *style) {
+    return (look_t) {
+        .style = style,
+        .font_size = fabs(style->font_size),
+        .scale_x = fabs(style->scale_x),
+        .scale_y = fabs(style->scale_y),
+        .outline = fabs(style->outline),
+        .rotated = style->angle != 0,
+    };
 }
 
 // 标签后面的数，可以写在括号里。没有数时返回 fallback
@@ -81,46 +100,72 @@ static void add_drawing(area_t *area, const char *p, const char *end, int level)
 }
 
 // clip( 或 iclip( 后面：四个数是矩形，不用画；带 m 的是图形，前面可以有缩放级别
-static void read_clip(const char *p, extent_t *extent) {
+static void read_clip(const char *p, area_t *clip) {
     const char *end = p + strcspn(p, ")}");
     const char *shape = p + strcspn(p, "m)}");
     if (shape >= end) return;
     const char *comma = memchr(p, ',', (size_t) (shape - p));
-    add_drawing(&extent->clip, shape, end, comma == NULL ? 1 : atoi(p));
+    // 坏数可能大得转不成整数，级别超过 30 时图形已经比一个像素还小
+    int level = comma == NULL ? 1 : (int) fmin(fmax(tag_number(p, 1), 1), 30);
+    add_drawing(clip, shape, end, level);
 }
 
-// 看一个 {...} 里的标签，返回 } 的位置。level 是绘图级别，0 是文字
-static const char *read_tags(const char *p, const track_t *track, extent_t *extent, int *level) {
+// \r 后面的样式名，没写或者没有这个样式时是这一句原来的
+static const style_t *find_style(const track_t *track, const char *name, const style_t *fallback) {
+    size_t length = strcspn(name, "\\})");
+    for (int i = track->style_count - 1; i >= 0; i--) {
+        const style_t *style = &track->styles[i];
+        if (style->name != NULL && strlen(style->name) == length && strncmp(style->name, name, length) == 0) return style;
+    }
+    return fallback;
+}
+
+// 看一个 {...} 里的标签，返回 } 的位置。base 是这一句的样式
+static const char *read_tags(const char *p, const track_t *track, const style_t *base, state_t *state) {
+    look_t *look = &state->look;
+    int depth = 0;
+    int animation = 0;  // \t( 是第几层括号，不在里面时是 0
     for (; *p != '\0' && *p != '}'; p++) {
+        if (*p == '(') depth++;
+        if (*p == ')') {
+            if (depth == animation) animation = 0;
+            if (depth > 0) depth--;
+        }
         if (*p != '\\') continue;
         const char *tag = p + 1;
         while (*tag == ' ') tag++;
+        const style_t *style = look->style;
+        bool animated = animation > 0;
         if (starts_with(tag, "fscx")) {
-            extent->scale_x = larger(extent->scale_x, tag_number(tag + 4, 0) / 100);
+            change(&look->scale_x, tag_number(tag + 4, style->scale_x * 100) / 100, animated);
         } else if (starts_with(tag, "fscy")) {
-            extent->scale_y = larger(extent->scale_y, tag_number(tag + 4, 0) / 100);
+            change(&look->scale_y, tag_number(tag + 4, style->scale_y * 100) / 100, animated);
         } else if (starts_with(tag, "fs") && tag[2] != 'p' && tag[2] != 'c') {
             const char *value = tag + 2 + strspn(tag + 2, " (");
             double number = tag_number(value, 0);
             // 带正负号的是在现在的字号上增减几成
-            bool relative = *value == '+' || *value == '-';
-            extent->font_size = larger(extent->font_size, relative ? extent->font_size * (1 + number / 10) : number);
+            if (*value == '+' || *value == '-') number = look->font_size * (1 + number / 10);
+            change(&look->font_size, number <= 0 ? style->font_size : number, animated);
+        } else if (starts_with(tag, "fax")) {
+            change(&look->shear_x, tag_number(tag + 3, 0), animated);
+        } else if (starts_with(tag, "fay")) {
+            change(&look->shear_y, tag_number(tag + 3, 0), animated);
+        } else if (starts_with(tag, "fr")) {
+            look->rotated = true;
         } else if (starts_with(tag, "bord")) {
-            extent->outline = larger(extent->outline, tag_number(tag + 4, 0));
+            change(&look->outline, tag_number(tag + 4, style->outline), animated);
         } else if (starts_with(tag, "xbord") || starts_with(tag, "ybord")) {
-            extent->outline = larger(extent->outline, tag_number(tag + 5, 0));
+            look->outline = larger(look->outline, tag_number(tag + 5, 0));
         } else if (starts_with(tag, "clip")) {
-            read_clip(tag + 4, extent);
+            read_clip(tag + 4, &state->clip);
         } else if (starts_with(tag, "iclip")) {
-            read_clip(tag + 5, extent);
+            read_clip(tag + 5, &state->clip);
         } else if (*tag == 'p' && tag[1] >= '0' && tag[1] <= '9') {
-            *level = atoi(tag + 1);
+            state->level = atoi(tag + 1);
         } else if (*tag == 'r') {
-            size_t length = strcspn(tag + 1, "\\})");
-            for (int i = 0; i < track->style_count; i++) {
-                const style_t *style = &track->styles[i];
-                if (style->name != NULL && strlen(style->name) == length && strncmp(style->name, tag + 1, length) == 0) add_style(extent, style);
-            }
+            *look = look_of(find_style(track, tag + 1, base));
+        } else if (*tag == 't' && tag[1 + strspn(tag + 1, " ")] == '(' && animation == 0) {
+            animation = depth + 1;
         }
     }
     return p;
@@ -135,38 +180,48 @@ static area_t screen_size(const track_t *track) {
     return screen;
 }
 
+// 画这么大的一块要多大的面积，是画面的几倍
+static double screens(const look_t *look, area_t size, area_t screen) {
+    // 都换算成画面高度的几倍。描边的宽按画面的宽度换算，和字不一样
+    double width = size.width * look->scale_x / screen.height + 2 * look->outline / screen.width * SCREEN_ASPECT;
+    double height = (size.height * look->scale_y + 2 * look->outline) / screen.height;
+    double sheared_width = width + look->shear_x * height;
+    double sheared_height = height + look->shear_y * width;
+    // 又细又长的转过来以后，围住它的方块大得多
+    double side = sheared_width + sheared_height;
+    return (look->rotated ? side * side / 2 : sheared_width * sheared_height) / SCREEN_ASPECT;
+}
+
 static bool is_oversized(const track_t *track, const event_t *event, area_t screen) {
-    extent_t extent = {0};
-    if (event->style >= 0 && event->style < track->style_count) add_style(&extent, &track->styles[event->style]);
-    int level = 0;
+    bool has_style = event->style >= 0 && event->style < track->style_count;
+    const style_t *style = has_style ? &track->styles[event->style] : &no_style;
+    state_t state = {.look = look_of(style)};
+    const char *last_close = strrchr(event->text, '}');
+    double total = 0;
+    int characters = 0;
     const char *p = event->text;
     while (*p != '\0') {
         // 没有配对的 } 时，libass 把 { 和后面的标签都当作文字画出来
-        if (*p == '{' && strchr(p, '}') != NULL) {
-            p = read_tags(p + 1, track, &extent, &level) + 1;
-        } else if (level > 0) {
+        if (*p == '{' && last_close != NULL && p < last_close) {
+            if (characters > 0) total += characters * screens(&state.look, (area_t) {state.look.font_size, state.look.font_size}, screen);
+            characters = 0;
+            p = read_tags(p + 1, track, style, &state) + 1;
+        } else if (state.level > 0) {
             const char *end = p + 1 + strcspn(p + 1, "{");
-            add_drawing(&extent.drawing, p, end, level);
+            area_t drawing = {0};
+            add_drawing(&drawing, p, end, state.level);
+            if (drawing.width > 0 || drawing.height > 0) total += screens(&state.look, drawing, screen);
             p = end;
         } else {
             // 数 UTF-8 的字，不数空白
-            if ((unsigned char) *p > ' ' && ((unsigned char) *p & 0xC0) != 0x80) extent.characters++;
+            if ((unsigned char) *p > ' ' && ((unsigned char) *p & 0xC0) != 0x80) characters++;
             p++;
         }
     }
-    // 下面都是画面的几倍。描边的宽按画面的宽度换算，和字不一样
-    double unit_x = extent.scale_x / (screen.height * SCREEN_ASPECT);
-    double unit_y = extent.scale_y / screen.height;
-    double outline_x = 2 * extent.outline / screen.width;
-    double outline_y = 2 * extent.outline / screen.height;
-    double text = (extent.font_size * unit_x + outline_x) * (extent.font_size * unit_y + outline_y) * extent.characters;
-    double drawing = 0;
-    if (extent.drawing.width > 0 || extent.drawing.height > 0) {
-        drawing = (extent.drawing.width * unit_x + outline_x) * (extent.drawing.height * unit_y + outline_y);
-    }
-    double clip = extent.clip.width / screen.width * (extent.clip.height / screen.height);
+    if (characters > 0) total += characters * screens(&state.look, (area_t) {state.look.font_size, state.look.font_size}, screen);
+    total += state.clip.width / screen.width * (state.clip.height / screen.height);
     // 坏数可能算成无穷大或者 NaN，都不算在范围里
-    return !(text + drawing + clip <= MAX_SCREENS);
+    return !(total <= MAX_SCREENS);
 }
 
 // 从第 from 句开始看，把太大的那几句的文字清空，返回看到了第几句。调用时要拿着这条字幕轨的锁

@@ -230,8 +230,9 @@ class KoiPlayback internal constructor(
         }
         val shown = ids(primaryTracks(player.currentTracks), true).firstOrNull()?.takeIf(TrackMatcher::isExternal) ?: return null
         val embedded = ids(player.currentTracks, false).filterNot(TrackMatcher::isExternal).ifEmpty { return null }
-        val from = player.currentPosition - SubtitleComparison.WINDOW_MS
-        return withContext(Dispatchers.Default) { comparison.fit(shown, embedded, from) }
+        // 往回跳过的话，后面还有读过的句子，不看
+        val window = player.currentPosition - SubtitleComparison.WINDOW_MS..player.bufferedPosition
+        return withContext(Dispatchers.Default) { comparison.fit(shown, embedded, window) }
     }
 
     /**

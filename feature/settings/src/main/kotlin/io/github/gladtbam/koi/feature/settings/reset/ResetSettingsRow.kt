@@ -32,9 +32,11 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.LinkSettingRow
 import javax.inject.Inject
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 恢复哪些：某一个分类，或者全部。 */
 enum class ResetScope(internal val groups: Set<SettingsGroup>, @param:StringRes internal val title: Int, @param:StringRes internal val detail: Int) {
@@ -56,7 +58,8 @@ class ResetSettingsViewModel @Inject constructor(private val settings: SettingsR
     fun reset(scope: ResetScope) {
         _done.value = null
         viewModelScope.launch {
-            settings.reset(scope.groups)
+            // 分几处保存：中途离开页面也要全部做完，不能只恢复一半
+            withContext(NonCancellable) { settings.reset(scope.groups) }
             _done.value = scope
         }
     }

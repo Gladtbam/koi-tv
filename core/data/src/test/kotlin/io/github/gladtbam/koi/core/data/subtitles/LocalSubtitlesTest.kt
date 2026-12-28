@@ -7,6 +7,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,8 +50,8 @@ class LocalSubtitlesTest {
     fun `序号是负数，不和服务器的、只有播放器读到的重复`() = runTest {
         val a = subtitles.add(first, "a.srt", srt.toByteArray())
         val b = subtitles.add(first, "b.sup", "PG12345".toByteArray())
-        assertEquals(listOf(-101, -102), listOf(a.trackIndex, b.trackIndex))
-        assertTrue(LocalSubtitles.isLocal(a.trackIndex))
+        assertNotEquals(a.trackIndex, b.trackIndex)
+        assertTrue(LocalSubtitles.isLocal(a.trackIndex) && LocalSubtitles.isLocal(b.trackIndex))
         assertEquals(a.id, LocalSubtitles.idOf(a.trackIndex))
         listOf(0, 3, -1, -1000, -1002).forEach { assertFalse(LocalSubtitles.isLocal(it)) }
 
@@ -61,6 +62,16 @@ class LocalSubtitlesTest {
         val once = version.withLocalSubtitles(listOf(a, b))
         assertEquals(listOf("srt", "pgssub"), once.subtitleTracks.map { it.codec })
         assertEquals(listOf(a.trackIndex), once.withLocalSubtitles(listOf(a)).subtitleTracks.map { it.index })
+    }
+
+    @Test
+    fun `删掉后再传同名的改好的，序号不一样；一样的文件传两次也不重复`() = runTest {
+        val wrong = subtitles.add(first, "a.srt", srt.toByteArray())
+        subtitles.delete(first, wrong.id)
+        val fixed = subtitles.add(first, "a.srt", srt.replace("这里", "那里").toByteArray())
+        assertNotEquals("按序号记下的时间不能用到新的上", wrong.id, fixed.id)
+        val copies = (1..5).map { subtitles.add(first, "$it.srt", srt.toByteArray()).id }
+        assertEquals(copies, copies.distinct())
     }
 
     @Test

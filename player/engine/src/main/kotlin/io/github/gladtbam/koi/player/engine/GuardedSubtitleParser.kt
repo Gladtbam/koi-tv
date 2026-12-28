@@ -14,7 +14,7 @@ import androidx.media3.extractor.text.SubtitleParser
  * 内存不够却当作读文件出错；片子里的字幕和视频一起读，坏一张图整部片就放不了。
  */
 @OptIn(UnstableApi::class)
-internal class GuardedSubtitleParser(private val delegate: SubtitleParser) : SubtitleParser by delegate {
+internal class GuardedSubtitleParser(private val delegate: SubtitleParser, private val isPgs: Boolean) : SubtitleParser by delegate {
 
     override fun parse(
         data: ByteArray,
@@ -24,7 +24,7 @@ internal class GuardedSubtitleParser(private val delegate: SubtitleParser) : Sub
         output: Consumer<CuesWithTiming>,
     ) {
         // 大得离谱但分得到内存的也不行，会挤掉视频的缓冲
-        if (!PgsImages.fit(data, offset, length)) return
+        if (isPgs && !PgsImages.fit(data, offset, length)) return
         try {
             delegate.parse(data, offset, length, outputOptions, output)
         } catch (e: OutOfMemoryError) {
@@ -50,7 +50,7 @@ internal object PgsImages {
     /** 4K 画面那么大。PGS 的画面最大 1920×1080，留些余地。 */
     private const val MAX_PIXELS = 3840 * 2160
 
-    /** [data] 里每一张图都在合理的大小以内。段的长度对不上时后面的不看了，Media3 也读到那里为止；不是 PGS 时一般就停在开头。 */
+    /** [data] 里每一张图都在合理的大小以内。段的长度对不上时后面的不看了，Media3 也读到那里为止。 */
     fun fit(data: ByteArray, offset: Int, length: Int): Boolean {
         val end = offset + length
         var position = offset

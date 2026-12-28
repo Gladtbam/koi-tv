@@ -4,6 +4,8 @@ import android.view.KeyEvent.KEYCODE_DPAD_DOWN
 import android.view.KeyEvent.KEYCODE_DPAD_LEFT
 import android.view.KeyEvent.KEYCODE_DPAD_RIGHT
 import android.view.KeyEvent.KEYCODE_DPAD_UP
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -14,9 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.uitest.KoiScreen
@@ -95,6 +101,23 @@ class FocusTest {
         screen.compose.runOnUiThread { start = "没有这一项" }
         screen.compose.waitForIdle()
         screen.assertFocused("第0项")
+    }
+
+    @Test
+    fun 指定的焦点在一组按钮里时_不会落到那一组默认的按钮上() {
+        screen.show {
+            val memory = rememberFocusMemory("退出账号")
+            val first = remember { FocusRequester() }
+            RestoreFocusEffect(memory, Unit)
+            Column {
+                Card(memory, "当前账号", isDefault = true)
+                Row(Modifier.focusRestorer(first).focusGroup()) {
+                    Box(Modifier.focusRequester(first)) { Card(memory, "添加账号") }
+                    Card(memory, "退出账号")
+                }
+            }
+        }
+        screen.assertFocused("退出账号")
     }
 
     @Test

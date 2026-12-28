@@ -104,7 +104,8 @@ private fun PackRow(
             .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
             .spokenNow(confirm)
-            .spokenWhenChanged(status?.let { spokenProgress(state::class, percent, it) }),
+            // 取消下载、删掉以后念“按确认键下载”
+            .spokenWhenChanged(spokenProgress(state::class, percent, status ?: stringResource(R.string.fonts_pack_download))),
         headlineContent = { Text(stringResource(packName(pack)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(detail) },
         trailingContent = {

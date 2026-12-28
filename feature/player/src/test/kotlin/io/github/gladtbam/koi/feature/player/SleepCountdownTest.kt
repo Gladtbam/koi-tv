@@ -63,10 +63,13 @@ class SleepCountdownTest {
 
     @Test
     fun `提示时声音每秒小一点，停止时不调回去`() = runTest {
-        countdown().set(SleepTimerOption.MIN_15)
+        val sleep = countdown()
+        sleep.set(SleepTimerOption.MIN_15)
         advanceTimeBy(15 * 60_000L - 60_000)
         assertEquals("还没提示时不动音量", emptyList<Float>(), volumes)
+        assertEquals(1f, sleep.volume)
         advanceUntilIdle()
+        assertEquals("停止以后再播放是原来的音量", 1f, sleep.volume)
         assertEquals(60, volumes.size)
         assertEquals(1f, volumes.first())
         assertEquals(volumes.sortedDescending(), volumes)
@@ -80,8 +83,10 @@ class SleepCountdownTest {
         sleep.set(SleepTimerOption.MIN_15)
         advanceTimeBy(15 * 60_000L - 10_000)
         assertTrue(volumes.last() < 0.05f)
+        assertEquals("这时换了播放器也从这个音量开始", volumes.last(), sleep.volume)
         sleep.dismissPrompt()
         assertEquals(1f, volumes.last())
+        assertEquals(1f, sleep.volume)
         val count = volumes.size
         advanceUntilIdle()
         assertEquals(count, volumes.size)

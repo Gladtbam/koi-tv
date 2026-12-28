@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTiming
@@ -30,9 +31,9 @@ class SubtitleSyncTest {
             itemId: String,
             versionId: String,
             subtitle: String,
-            timing: SubtitleTiming,
+            aligned: AlignedSubtitle,
         ) {
-            saved += "对齐 $itemId ${subtitle.substringBefore('|')} ${timing.delayMillis}"
+            saved += "对齐 $itemId ${subtitle.substringBefore('|')} ${aligned.timing.delayMillis}"
         }
     }
     private val stage = stage()

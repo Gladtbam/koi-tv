@@ -225,7 +225,7 @@ internal fun SidePanelHeader(title: String, description: String?) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             // 面板开着时会变的说明（移到了第几行）：选了以后焦点不动，要另外念
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).spokenWhenChanged(description),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).spokenChanges(description),
         )
     }
 }

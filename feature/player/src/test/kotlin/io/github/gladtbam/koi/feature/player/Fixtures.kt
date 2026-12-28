@@ -68,7 +68,11 @@ internal class FakeLibrary : MediaLibraryService by unused() {
     override suspend fun personItems(session: Session, personId: String, limit: Int) = personItems.invoke(personId)
 }
 
-internal fun playing(item: MediaItem = episode("e1"), version: MediaVersion = mediaVersion()) = PlayingItem(testSession, item, version)
+internal fun playing(
+    item: MediaItem = episode("e1"),
+    version: MediaVersion = mediaVersion(),
+    timings: SubtitleTimings = SubtitleTimings(),
+) = PlayingItem(testSession, item, version, subtitleTimings = timings)
 
 /** 正在播 e1 的播放页。 */
 internal fun stage(ready: PlayerUiState.Ready = PlayerUiState.Ready(item = episode("e1"))) = PlayerStage().apply {

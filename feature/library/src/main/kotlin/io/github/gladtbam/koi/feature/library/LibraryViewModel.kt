@@ -205,12 +205,12 @@ class LibraryViewModel @AssistedInject constructor(
         _uiState.update { it.copy(view = if (facet == null) view else LibraryView(layout = view.layout)) }
     }
 
-    private fun remember(view: LibraryView) {
-        if (facet != null) return
+    /** 看媒体库里某一类时不记；全部媒体库里的某一类（[parentId] 是空的）没有媒体库可跟，单独记布局。选完马上离开页面也要存上。 */
+    private fun remember(chosen: LibraryView) {
+        if (facet != null && parentId.isNotEmpty()) return
         viewModelScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
-            // 选完马上离开页面也要存上
-            withContext(NonCancellable) { libraryViews.remember(session.key, parentId, view) }
+            withContext(NonCancellable) { libraryViews.remember(session.key, parentId, if (facet == null) chosen else LibraryView(layout = chosen.layout)) }
         }
     }
 

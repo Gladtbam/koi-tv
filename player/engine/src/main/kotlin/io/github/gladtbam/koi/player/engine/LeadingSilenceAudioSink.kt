@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.extractor.Ac3Util
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -19,7 +20,7 @@ import java.nio.ByteOrder
  * 位置不会往回退，也不会报出片头之前的负数。
  *
  * 直通时静音也要是同一种格式的，功放才不用重新识别：杜比数字和杜比数字+ 用准备好的一帧静音（[silentFrame]），
- * DTS、TrueHD 没有，照旧直接播放。
+ * DTS、TrueHD 没有，照旧直接播放。杜比数字+ 的一帧也可以更短，和静音的一帧长短不同时也直接播放：音频输出按收到的第一帧算时间。
  */
 @OptIn(UnstableApi::class)
 internal class LeadingSilenceAudioSink(
@@ -47,7 +48,7 @@ internal class LeadingSilenceAudioSink(
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
         if (atStart) {
             atStart = false
-            silence = format?.let { silenceBefore(it, presentationTimeUs) }
+            silence = format?.let { silenceBefore(it, buffer, presentationTimeUs) }
             if (silence != null) startsAtUs = presentationTimeUs
         }
         val left = silence
@@ -96,9 +97,9 @@ internal class LeadingSilenceAudioSink(
         return true
     }
 
-    private fun silenceBefore(format: Format, timeUs: Long): Silence? {
+    private fun silenceBefore(format: Format, first: ByteBuffer, timeUs: Long): Silence? {
         if (silenceMillis <= 0 || format.sampleRate <= 0) return null
-        val piece = if (format.sampleMimeType == MimeTypes.AUDIO_RAW) pcm(format) else encoded(format)
+        val piece = if (format.sampleMimeType == MimeTypes.AUDIO_RAW) pcm(format) else encoded(format, first)
         if (piece == null) return null
         val (bytes, frames) = piece
         val pieceUs = frames * C.MICROS_PER_SECOND / format.sampleRate
@@ -116,10 +117,11 @@ internal class LeadingSilenceAudioSink(
         return ByteArray(frames * Util.getPcmFrameSize(format.pcmEncoding, format.channelCount)) to frames
     }
 
-    private fun encoded(format: Format): Pair<ByteArray, Int>? {
+    private fun encoded(format: Format, first: ByteBuffer): Pair<ByteArray, Int>? {
         val frame = SilentFrame.entries.firstOrNull {
             it.fits(format.sampleMimeType, format.sampleRate, surround = format.channelCount > 2)
         } ?: return null
+        if (first.remaining() < SYNC_HEADER_BYTES || Ac3Util.parseAc3SyncframeAudioSampleCount(first) != SilentFrame.SAMPLES) return null
         return silentFrame(frame) to SilentFrame.SAMPLES
     }
 
@@ -130,6 +132,9 @@ internal class LeadingSilenceAudioSink(
     private companion object {
         /** PCM 每次送 1/50 秒，各种采样率都是整数个采样。 */
         const val PCM_PIECES_PER_SECOND = 50
+
+        /** 一帧的开头读到这么多字节，就知道有多少个采样。 */
+        const val SYNC_HEADER_BYTES = 6
     }
 }
 

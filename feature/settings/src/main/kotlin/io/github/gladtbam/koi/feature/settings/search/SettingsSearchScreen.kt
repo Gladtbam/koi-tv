@@ -107,7 +107,7 @@ private fun settingsShown(
         themeMode = KoiThemeSetting.get(LocalContext.current).mode,
         severalAccounts = uiState.accounts.size > 1,
         administrator = uiState.activeAccount?.administrator == true,
-        quickConnect = quickConnectAvailable,
+        quickConnect = quickConnectAvailable == true,
         localNetworkBlocked = localNetworkBlocked,
         bufferSizes = device.bufferSizes.size > 1,
         updates = updates.status != UpdateStatus.Unavailable,

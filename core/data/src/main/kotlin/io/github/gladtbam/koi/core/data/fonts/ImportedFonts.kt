@@ -13,6 +13,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.charset.Charset
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -120,11 +121,11 @@ class ImportedFonts internal constructor(
 
     private fun importZip(name: String, file: File): FontImportReport =
         try {
-            importZip(file, Charsets.UTF_8)
+            importZip(name, file, Charsets.UTF_8)
         } catch (_: IllegalArgumentException) {
             // 中文系统上打的包，文件名常常是 GBK 编码，按 UTF-8 读会出错
             try {
-                importZip(file, Charset.forName("GBK"))
+                importZip(name, file, Charset.forName("GBK"))
             } catch (e: IllegalArgumentException) {
                 Log.w(TAG, "压缩包读不了：$name", e)
                 rejected(name, FontRejection.FAILED)
@@ -134,30 +135,37 @@ class ImportedFonts internal constructor(
             rejected(name, FontRejection.FAILED)
         }.let { if (it.imported.isEmpty() && it.rejected.isEmpty()) rejected(name, FontRejection.NOT_A_FONT) else it }
 
-    private fun importZip(file: File, charset: Charset): FontImportReport {
+    private fun importZip(packName: String, file: File, charset: Charset): FontImportReport {
         var report = FontImportReport(emptyList(), emptyList())
         var entries = 0
         ZipInputStream(file.inputStream().buffered(), charset).use { zip ->
             val unzipped = CountingInputStream(zip)
+            val skipped = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (++entries > MAX_ZIP_ENTRIES) break
-                if (unzipped.bytes > maxZipBytes) return report + rejected(baseName(entry.name), FontRejection.TOO_LARGE)
-                if (entry.isDirectory) continue
-                val path = entry.name.replace('\\', '/')
-                val name = path.substringAfterLast('/')
-                // macOS 打包时附带的资源文件
-                if (path.startsWith("__MACOSX/") || name.startsWith(".")) continue
-                val extension = name.substringAfterLast('.', "").lowercase()
-                report += when (extension) {
-                    in FONT_EXTENSIONS -> importOne(name, unzipped, entry.size)
-                    in WEB_FONT_EXTENSIONS -> rejected(name, FontRejection.UNSUPPORTED_FORMAT)
-                    // 说明文字、图片之类，不算导入失败
-                    else -> continue
-                }
+                importEntry(entry, unzipped)?.let { report += it }
+                // 没读完的、不是字体的也自己解完：留给 nextEntry 去跳过的话，解了多少就数不到了
+                while (unzipped.bytes <= maxZipBytes && unzipped.read(skipped) >= 0) Unit
+                if (unzipped.bytes > maxZipBytes) return report + rejected(packName, FontRejection.TOO_LARGE)
             }
         }
         return report
+    }
+
+    /** 压缩包里的一项。不是字体时返回 null。 */
+    private fun importEntry(entry: ZipEntry, input: InputStream): FontImportReport? {
+        if (entry.isDirectory) return null
+        val path = entry.name.replace('\\', '/')
+        val name = path.substringAfterLast('/')
+        // macOS 打包时附带的资源文件
+        if (path.startsWith("__MACOSX/") || name.startsWith(".")) return null
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            in FONT_EXTENSIONS -> importOne(name, input, entry.size)
+            in WEB_FONT_EXTENSIONS -> rejected(name, FontRejection.UNSUPPORTED_FORMAT)
+            // 说明文字、图片之类，不算导入失败
+            else -> null
+        }
     }
 
     /** [knownSize] 不知道时为 -1。不关闭 [input]。 */

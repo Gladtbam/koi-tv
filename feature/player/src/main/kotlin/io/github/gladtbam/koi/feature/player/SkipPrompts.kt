@@ -24,6 +24,9 @@ private const val SEGMENT_POLL_MS = 250L
 /** 进入片段后跳过提示显示多久。 */
 private const val SKIP_PROMPT_MS = 8_000L
 
+/** 对齐字幕的提示显示多久。 */
+private const val SUBTITLE_OFFER_MS = 10_000L
+
 /** 播到可以跳过的片段时在右下角提示，设置成自动跳过的直接跳。 */
 @Composable
 internal fun TrackSkipSegments(
@@ -61,6 +64,14 @@ internal fun TrackSkipSegments(
             delay(SKIP_PROMPT_MS)
             overlays.skipPrompt = null
         }
+    }
+    // 对齐字幕的提示一共只有几次：面板盖着、在提示跳过片头时看不到它，不算时间
+    val offer = state.subtitleOffer
+    val visible = !overlays.covered && overlays.skipPrompt == null && state.autoSkipped == null && state.error == null
+    LaunchedEffect(offer, visible) {
+        if (offer == null || !visible) return@LaunchedEffect
+        delay(SUBTITLE_OFFER_MS)
+        actions.subtitleOffers.expire()
     }
 }
 

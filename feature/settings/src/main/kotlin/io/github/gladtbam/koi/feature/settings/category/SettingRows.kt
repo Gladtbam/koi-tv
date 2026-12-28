@@ -12,7 +12,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,10 +37,12 @@ import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 一个分类的页面：标题下面是一行行设置。[focusKey] 变化时如果焦点不在页面上就再放一次焦点，比如账号读出来之后。
  * [defaultRow] 是进来时焦点所在的那一行（从 0 数起）：它可能排在屏幕外面，要先滚过去。
+ * [rowPending] 是要恢复焦点的那一行还不知道有没有，先等一等再找它，最多等 [ROW_WAIT_MS]。
  * [info] 是读屏接着标题念的内容：[InfoItem] 不能获得焦点，读屏念不到。[infoPending] 表示它还没算出来，
  * 要等它才念标题（标题出现后不能变，见 [announced]）；之后变了也不再念，从下一页返回时只念标题。
  */
@@ -49,14 +53,17 @@ internal fun SettingsPage(
     modifier: Modifier = Modifier,
     focusKey: Any? = Unit,
     defaultRow: Int = 0,
+    rowPending: Boolean = false,
     info: String? = null,
     infoPending: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val listState = rememberLazyListState()
+    val pending by rememberUpdatedState(rowPending)
     RestoreFocusEffect(focusMemory, focusKey) {
         // 从下一页返回时列表还在原来的位置，那一行已经排出来了；从搜索设置打开时要找一找
         if (focusMemory.restoreKey != null) {
+            withTimeoutOrNull(ROW_WAIT_MS) { snapshotFlow { pending }.first { !it } }
             listState.scrollToRestored(focusMemory)
             return@RestoreFocusEffect
         }
@@ -84,6 +91,8 @@ internal fun SettingsPage(
         }
     }
 }
+
+private const val ROW_WAIT_MS = 2_000L
 
 /** 一行设置的宽度和焦点记忆。每页第一行的 [isDefault] 是 true，进来时焦点在它上面。 */
 internal fun Modifier.settingRow(focusMemory: FocusMemory, key: String, isDefault: Boolean = false): Modifier =

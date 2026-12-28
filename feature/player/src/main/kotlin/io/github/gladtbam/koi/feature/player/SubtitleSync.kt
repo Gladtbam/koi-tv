@@ -63,7 +63,14 @@ internal class SubtitleSync(
     fun align(timing: SubtitleTiming) {
         val playing = stage.playing ?: return
         playing.subtitleTimings.align(timing)
-        change(playing, timing)
+        applyAndSave(playing)
+    }
+
+    /** 正在显示的这条外挂字幕不用对齐，下次播放也不再提示。 */
+    fun keep() {
+        val playing = stage.playing ?: return
+        playing.subtitleTimings.settle()
+        applyAndSave(playing)
     }
 
     /** 换了字幕：换成这条字幕自己的时间；前一条字幕手动对准的那一处不能和后一条的一起算。 */
@@ -84,17 +91,23 @@ internal class SubtitleSync(
 
     private fun change(playing: PlayingItem, timing: SubtitleTiming) {
         playing.subtitleTimings.change(timing)
-        use(timing)
+        applyAndSave(playing)
+    }
+
+    private fun applyAndSave(playing: PlayingItem) {
+        use(playing.subtitleTiming)
         stage.update { it.copy(subtitleOffer = null) }
         val aligned = playing.subtitleTimings.alignedKey
+        val own = playing.subtitleTimings.own
+        val delayMillis = playing.subtitleTiming.delayMillis
         // 连按调整时只在最后存一次；放在应用级作用域里，马上退出播放也能存上
         playing.subtitleSaveJobs[aligned]?.cancel()
         playing.subtitleSaveJobs[aligned] = applicationScope.launch {
             delay(SAVE_DELAY_MS)
-            if (aligned != null) {
-                memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, aligned, timing)
+            if (aligned != null && own != null) {
+                memory.rememberAlignedSubtitle(playing.session, playing.id, playing.version.id, aligned, own)
             } else {
-                memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, timing.delayMillis)
+                memory.rememberSubtitleDelay(playing.session, playing.id, playing.version.id, delayMillis)
             }
         }
     }

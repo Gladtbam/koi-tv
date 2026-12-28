@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,10 +34,12 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.R as UiR
+import io.github.gladtbam.koi.core.ui.StopSpeakingWhenGone
 import io.github.gladtbam.koi.core.ui.castSubtitle
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
+import io.github.gladtbam.koi.core.ui.stopSpeaking
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import io.github.gladtbam.koi.feature.player.FocusOnOpen
@@ -114,6 +117,7 @@ internal fun PersonWorksPanel(modifier: Modifier = Modifier, viewModel: AboutVie
     val focus = remember { FocusRequester() }
     FocusOnOpen(focus)
     val title = stringResource(R.string.player_about_works, person.name)
+    StopSpeakingWhenGone()
     PanelColumn(title, modifier) {
         item(key = "person") {
             PersonItem(person, onClick = {}, modifier = Modifier.focusRequester(focus))
@@ -171,8 +175,13 @@ private fun WorkItem(work: MediaItem, overview: Loadable<String>?, onClick: () -
         is Loadable.Loaded -> overview.value.ifEmpty { stringResource(R.string.player_about_no_overview) }
     }
     val supporting = listOfNotNull(joinWithDot(about).ifEmpty { null }, expanded).joinToString("\n")
+    val context = LocalContext.current
     ActionListItem(
-        onClick = onClick,
+        onClick = {
+            // 收起时不再接着念
+            if (expanded != null) stopSpeaking(context)
+            onClick()
+        },
         modifier = Modifier.spokenWhenChanged(expanded),
         leadingContent = { SmallPoster(work.poster) },
         headlineContent = { PanelText(workTitle(work), maxLines = 2) },

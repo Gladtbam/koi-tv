@@ -75,7 +75,15 @@ class ImportedFontsTest {
         val small = ImportedFonts(fontDir, File(folder.root, ".staging"), maxZipBytes = 4_000)
         val report = small.import("pack.zip", file)
         assertEquals(listOf("a.ttf", "b.ttf"), report.imported.map { it.fileName })
-        assertEquals(listOf(RejectedFont("c.ttf", FontRejection.TOO_LARGE)), report.rejected)
+        assertEquals(listOf(RejectedFont("pack.zip", FontRejection.TOO_LARGE)), report.rejected)
+    }
+
+    @Test
+    fun `压缩包里不是字体的内容也算进解出来的大小`() {
+        val file = zip(Charsets.UTF_8, "a.ttf" to testFont("A"), "说明.txt" to ByteArray(9_000), "b.ttf" to testFont("B"))
+        val report = ImportedFonts(fontDir, File(folder.root, ".staging"), maxZipBytes = 4_000).import("pack.zip", file)
+        assertEquals(listOf("a.ttf"), report.imported.map { it.fileName })
+        assertEquals(listOf(RejectedFont("pack.zip", FontRejection.TOO_LARGE)), report.rejected)
     }
 
     @Test

@@ -64,8 +64,8 @@ class LibraryViewModelTest {
         }
     }
 
-    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null) =
-        LibraryViewModel("lib-1", kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
+    private fun viewModel(kind: BrowseKind = BrowseKind.MOVIES, facet: TitleFacet? = null, parentId: String = "lib-1") =
+        LibraryViewModel(parentId, kind, facet, sessions, service, playbackEvents, DirectJumpIndexBuilder(), homeLayouts, libraryViews, posterSize)
             .also { showing(it.uiState) }
 
     private fun LibraryViewModel.items(): LibraryContent.Items = uiState.value.content as LibraryContent.Items
@@ -129,6 +129,17 @@ class LibraryViewModelTest {
 
         viewModel.selectLayout(LibraryLayout.POSTERS)
         assertEquals(false, service.requests.last().details)
+    }
+
+    @Test
+    fun `从详情页打开的同类页面不属于哪个媒体库，单独记住布局，不记排序`() = runTest {
+        val facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑")
+        val first = viewModel(BrowseKind.ALL_TITLES, facet, parentId = "")
+        first.selectSort(BrowseSort.YEAR)
+        assertEquals(LibraryView(), views.values.single())
+        first.selectLayout(LibraryLayout.LIST)
+        assertEquals(LibraryView(layout = LibraryLayout.LIST), viewModel(BrowseKind.ALL_TITLES, facet, parentId = "").uiState.value.view)
+        assertEquals(LibraryLayout.POSTERS, viewModel().uiState.value.view.layout)
     }
 
     @Test

@@ -15,9 +15,7 @@ import io.github.gladtbam.koi.feature.settings.xiaoming
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -46,9 +44,9 @@ class QuickConnectApprovalViewModelTest {
 
     @Test
     fun `服务器没开快速连接时没有这一项`() {
-        assertTrue(viewModel().available.value)
+        assertEquals(true, viewModel().available.value)
         server.enabled = false
-        assertFalse(viewModel().available.value)
+        assertEquals(false, viewModel().available.value)
     }
 
     @Test

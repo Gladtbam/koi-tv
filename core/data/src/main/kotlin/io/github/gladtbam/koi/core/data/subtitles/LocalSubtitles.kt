@@ -8,9 +8,11 @@ import io.github.gladtbam.koi.core.data.fonts.ImportedFonts
 import io.github.gladtbam.koi.core.model.ExternalSubtitle
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.SubtitleTrack
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.zip.CRC32
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.CoroutineContext
@@ -127,7 +129,7 @@ class LocalSubtitles(
             if (encoding != null) SubtitleText.writeUtf8(file, encoding, staged) else file.copyTo(staged, overwrite = true)
             val stored = read(folder)
             val replaced = stored.files.filter { it.name == name && it.format == format }
-            val entry = StoredSubtitle(id = (stored.files.maxOfOrNull { it.id } ?: 0) + 1, name = name, format = format)
+            val entry = StoredSubtitle(id = idFor(staged, stored.files.mapTo(mutableSetOf()) { it.id }), name = name, format = format)
             val target = File(folder, entry.fileName)
             if (!staged.renameTo(target)) return rejected(SubtitleRejection.FAILED)
             write(folder, StoredSubtitles(files = stored.files - replaced.toSet() + entry, selectedId = entry.id))
@@ -140,6 +142,22 @@ class LocalSubtitles(
             temp?.delete()
             deleteIfEmpty(folder)
         }
+    }
+
+    /**
+     * 新加的字幕用哪个序号：按内容来，用过的往后找。对齐过的时间跟着序号记，删掉一条、再传同名的改好的，
+     * 都从 1 开始数的话，原来的时间会用到新的上。
+     */
+    private fun idFor(file: File, used: Set<Int>): Int {
+        val head = ByteArray(minOf(file.length(), ID_SAMPLE_BYTES).toInt())
+        DataInputStream(file.inputStream()).use { it.readFully(head) }
+        val hash = CRC32().apply {
+            update(head)
+            update(file.length().toString().toByteArray())
+        }
+        var id = (hash.value % MAX_ID).toInt() + 1
+        while (id in used) id = id % MAX_ID + 1
+        return id
     }
 
     /** 记下这一集用的是哪条，[id] 为 null 表示用片子自己的字幕或者关了字幕。 */
@@ -233,6 +251,8 @@ class LocalSubtitles(
         /** 传来的字幕的序号从这里往下排，见 [LocalSubtitle.trackIndex]。 */
         internal const val INDEX_BASE = -100
         private const val INDEX_MIN = -999
+        private const val MAX_ID = INDEX_BASE - INDEX_MIN
+        private const val ID_SAMPLE_BYTES = 256L * 1024
 
         /** 是不是传来的字幕的序号。-1000 以下留给只有播放器读到的轨道。 */
         fun isLocal(trackIndex: Int): Boolean = trackIndex in INDEX_MIN until INDEX_BASE

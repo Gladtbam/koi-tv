@@ -106,11 +106,14 @@ class DataStorePlaybackMemoryRepositoryTest {
     fun `单独对齐过的字幕按文件和字幕各记各的，名字里有斜杠也不混`() = runTest {
         val job = Job()
         val repository = repository(job)
-        repository.rememberAlignedSubtitle(session(), "item", "v", "3|ass|chi|简/繁", SubtitleTiming(2_300, 1_001))
-        repository.rememberAlignedSubtitle(session(), "item", "v", "4|srt|eng|", SubtitleTiming(-500))
-        repository.rememberAlignedSubtitle(session(), "item", "v2", "3|ass|chi|简/繁", SubtitleTiming(100))
+        repository.rememberAlignedSubtitle(session(), "item", "v", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(2_300, 1_001)))
+        repository.rememberAlignedSubtitle(session(), "item", "v", "4|srt|eng|", AlignedSubtitle(SubtitleTiming(-500), settled = true))
+        repository.rememberAlignedSubtitle(session(), "item", "v2", "3|ass|chi|简/繁", AlignedSubtitle(SubtitleTiming(100)))
         assertEquals(
-            mapOf("3|ass|chi|简/繁" to SubtitleTiming(2_300, 1_001), "4|srt|eng|" to SubtitleTiming(-500)),
+            mapOf(
+                "3|ass|chi|简/繁" to AlignedSubtitle(SubtitleTiming(2_300, 1_001)),
+                "4|srt|eng|" to AlignedSubtitle(SubtitleTiming(-500), settled = true),
+            ),
             repository.alignedSubtitles(session(), "item", "v"),
         )
         assertEquals(0, repository.subtitleDelayMillis(session(), "item", "v"))

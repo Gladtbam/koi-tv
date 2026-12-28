@@ -43,6 +43,9 @@ interface SubtitleOfferActions {
 
     /** 不用调：这一集不再提。 */
     fun dismiss()
+
+    /** 显示了一会儿没人理，先收起。 */
+    fun expire()
 }
 
 /** 播放页上能做的操作，由 [PlayerViewModel] 执行。 */

@@ -13,7 +13,7 @@ data class SubtitleOffer(val timing: SubtitleTiming, val laterMillis: Long)
 
 /**
  * 播放外挂字幕时，拿片子里的内封字幕对一对时间，对不上就在右下角提示，按确认键调好。
- * 不自己动手：片子里的字幕也可能是错的。用户调过字幕时间、或者关掉过提示后，这一集不再提。
+ * 不自己动手：片子里的字幕也可能是错的。用户调过字幕时间、或者关掉过提示后，这一集不再提，下次播放也不提。
  */
 internal class SubtitleOffers(
     private val stage: PlayerStage,
@@ -25,7 +25,6 @@ internal class SubtitleOffers(
     private val positionMillis: () -> Long? = { stage.player?.takeIf { it.isPlaying }?.currentPosition },
 ) : SubtitleOfferActions {
     private var watching: Job? = null
-    private var hiding: Job? = null
 
     /** 有了新的播放器：从头开始，隔一会儿看一次。 */
     fun start() {
@@ -50,7 +49,10 @@ internal class SubtitleOffers(
     override fun dismiss() {
         stage.playing?.subtitleOffersLeft = 0
         hide()
+        sync.keep()
     }
+
+    override fun expire() = hide()
 
     /** 看出来了（不管对不对得上）时返回 true。 */
     private suspend fun check(): Boolean {
@@ -71,24 +73,16 @@ internal class SubtitleOffers(
         val ready = stage.ready ?: return null
         // 两条字幕一起显示时时间也一起调，对齐了这条，另一条就偏了
         if (ready.selectedSecondarySubtitle != null || ready.error != null || ready.subtitleOffer != null) return null
-        if (playing.subtitleTimedByHand || playing.subtitleOffersLeft <= 0) return null
+        if (playing.subtitleTimedByHand || playing.subtitleTimings.settled || playing.subtitleOffersLeft <= 0) return null
         return playing.version.subtitleTracks.firstOrNull { it.index == ready.selectedSubtitle }?.takeIf { it.isExternal }
     }
 
     private fun offer(playing: PlayingItem, offer: SubtitleOffer) {
         playing.subtitleOffersLeft--
         stage.update { it.copy(subtitleOffer = offer) }
-        hiding?.cancel()
-        hiding = scope.launch {
-            delay(SHOWN_MS)
-            stage.update { it.copy(subtitleOffer = null) }
-        }
     }
 
-    private fun hide() {
-        hiding?.cancel()
-        stage.update { it.copy(subtitleOffer = null) }
-    }
+    private fun hide() = stage.update { it.copy(subtitleOffer = null) }
 
     companion object {
         const val CHECK_MS = 20_000L
@@ -97,9 +91,6 @@ internal class SubtitleOffers(
 
         /** 差得比这少看不太出来，两条字幕打轴的习惯也会差这么多。 */
         const val MIN_OFF_MS = 400L
-
-        /** 提示显示多久。 */
-        const val SHOWN_MS = 10_000L
 
         /** 一集里最多提几次：没人理时过一会儿再提一次，片子中间换了剪辑时要再调。 */
         const val MAX_OFFERS = 3

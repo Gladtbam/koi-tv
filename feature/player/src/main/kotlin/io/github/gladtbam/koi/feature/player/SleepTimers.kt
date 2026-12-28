@@ -67,7 +67,7 @@ internal class SleepCountdown(
     private val scope: CoroutineScope,
     /** 定时变了，或者提示的秒数变了；不在提示时秒数为 null。 */
     private val onChange: (timer: SleepTimer?, promptSeconds: Int?) -> Unit,
-    /** 播放器的音量，1 是原来的。每秒设一次，中途换了播放器也跟得上。 */
+    /** 播放器的音量，1 是原来的。每秒设一次。 */
     private val setVolume: (Float) -> Unit,
     /** 到时间了，没人取消。 */
     private val onTimeUp: () -> Unit,
@@ -78,10 +78,14 @@ internal class SleepCountdown(
     private var job: Job? = null
     private var prompting = false
 
+    /** 现在的音量。中途换了集或者换了播放方式，新的播放器从这个音量开始，不会突然变响。 */
+    var volume = 1f
+        private set
+
     fun set(option: SleepTimerOption) {
         job?.cancel()
         job = null
-        if (prompting) setVolume(1f)
+        if (prompting) fadeTo(1f)
         prompting = false
         val minutes = option.minutes
         timer = when {
@@ -96,15 +100,21 @@ internal class SleepCountdown(
             prompting = true
             for (seconds in SleepTimers.PROMPT_SECONDS downTo 1) {
                 onChange(timer, seconds)
-                setVolume(SleepTimers.volume(seconds))
+                fadeTo(SleepTimers.volume(seconds))
                 delay(1_000)
             }
-            // 马上就要停了，不把音量调回去
+            // 马上就要停了，正在放的不调回原来的音量
             prompting = false
+            volume = 1f
             timer = null
             job = null
             onTimeUp()
         }
+    }
+
+    private fun fadeTo(volume: Float) {
+        this.volume = volume
+        setVolume(volume)
     }
 
     /** 正在提示时用户按了键：还有人在看，取消定时。没在提示时什么都不做。 */

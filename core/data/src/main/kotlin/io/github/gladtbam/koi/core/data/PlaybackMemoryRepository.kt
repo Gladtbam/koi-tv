@@ -83,11 +83,14 @@ interface PlaybackMemoryRepository {
     suspend fun rememberSubtitleDrift(session: Session, group: String, driftPpm: Int)
 
     /** 这个文件里单独对齐过的外挂字幕各错开多少，键是记下时给的 `subtitle`。 */
-    suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, SubtitleTiming>
+    suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, AlignedSubtitle>
 
     /** 记下外挂字幕 [subtitle] 单独错开多少，别的字幕不受影响。 */
-    suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, timing: SubtitleTiming)
+    suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle)
 }
+
+/** 一条外挂字幕单独错开多少。[settled] 是用户定下来的：不要对齐，或者对齐后又自己调过，以后不再提示。 */
+data class AlignedSubtitle(val timing: SubtitleTiming, val settled: Boolean = false)
 
 @Serializable
 internal data class PlaybackMemory(
@@ -145,7 +148,7 @@ internal data class RememberedDelay(val delayMillis: Long, val updatedAt: Long)
 internal data class RememberedDrift(val ppm: Int, val updatedAt: Long)
 
 @Serializable
-internal data class RememberedAlignment(val delayMillis: Long, val driftPpm: Int = 0, val updatedAt: Long)
+internal data class RememberedAlignment(val delayMillis: Long, val driftPpm: Int = 0, val updatedAt: Long, val settled: Boolean = false)
 
 /** 用 DataStore 存成应用私有目录里的 JSON 文件；每种最多留 [maxEntries] 条，多了丢掉最久没改的。 */
 internal class DataStorePlaybackMemoryRepository(
@@ -283,18 +286,18 @@ internal class DataStorePlaybackMemoryRepository(
         }
     }
 
-    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, SubtitleTiming> {
+    override suspend fun alignedSubtitles(session: Session, itemId: String, versionId: String): Map<String, AlignedSubtitle> {
         val prefix = delayKey(session, itemId, versionId) + "/"
         return dataStore.data.first().alignedSubtitles
             .filterKeys { it.startsWith(prefix) }
-            .entries.associate { (key, value) -> key.removePrefix(prefix) to SubtitleTiming(value.delayMillis, value.driftPpm) }
+            .entries.associate { (key, value) -> key.removePrefix(prefix) to AlignedSubtitle(SubtitleTiming(value.delayMillis, value.driftPpm), value.settled) }
     }
 
-    override suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, timing: SubtitleTiming) {
+    override suspend fun rememberAlignedSubtitle(session: Session, itemId: String, versionId: String, subtitle: String, aligned: AlignedSubtitle) {
         val key = delayKey(session, itemId, versionId) + "/" + subtitle
         dataStore.updateData { memory ->
-            val aligned = memory.alignedSubtitles + (key to RememberedAlignment(timing.delayMillis, timing.driftPpm, now()))
-            memory.copy(alignedSubtitles = aligned.newest(maxEntries) { it.updatedAt })
+            val remembered = RememberedAlignment(aligned.timing.delayMillis, aligned.timing.driftPpm, now(), aligned.settled)
+            memory.copy(alignedSubtitles = (memory.alignedSubtitles + (key to remembered)).newest(maxEntries) { it.updatedAt })
         }
     }
 

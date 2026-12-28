@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.SubtitleTiming
@@ -20,14 +21,17 @@ class SubtitleOffersTest {
     private var measures = 0
     private var enabled = true
     private var position: Long? = 180_000
+    private val saved = mutableListOf<Pair<String, AlignedSubtitle>>()
     private val memory = object : PlaybackMemoryRepository by unused() {
         override suspend fun rememberAlignedSubtitle(
             session: Session,
             itemId: String,
             versionId: String,
             subtitle: String,
-            timing: SubtitleTiming,
-        ) = Unit
+            aligned: AlignedSubtitle,
+        ) {
+            saved += subtitle to aligned
+        }
 
         override suspend fun rememberSubtitleDelay(session: Session, itemId: String, versionId: String, delayMillis: Long) = Unit
     }
@@ -56,10 +60,10 @@ class SubtitleOffersTest {
         val offers = offers()
         advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
         assertEquals(SubtitleOffer(SubtitleTiming(1_000), laterMillis = 1_000), offer)
-        advanceTimeBy(SubtitleOffers.SHOWN_MS)
+        offers.expire()
         assertNull(offer)
 
-        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS - SubtitleOffers.SHOWN_MS)
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS)
         assertEquals(1_000L, offer?.laterMillis)
         offers.accept()
         assertNull(offer)
@@ -94,11 +98,53 @@ class SubtitleOffersTest {
     }
 
     @Test
-    fun `没人理时最多提几次`() = runTest {
+    fun `提示还没人看到时不收起，也不算一次`() = runTest {
         offers()
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 5)
+        assertEquals(1_000L, offer?.laterMillis)
+        assertEquals(SubtitleOffers.MAX_OFFERS - 1, stage.playing!!.subtitleOffersLeft)
+    }
+
+    @Test
+    fun `不要对齐的字幕下次播放也不提，用现在的时间`() = runTest {
+        val offers = offers()
+        advanceTimeBy(SubtitleOffers.CHECK_MS + 1)
+        offers.dismiss()
+        advanceTimeBy(SubtitleSync.SAVE_DELAY_MS + 1)
+        val (key, kept) = saved.single()
+        assertEquals(AlignedSubtitle(SubtitleTiming(), settled = true), kept)
+
+        val before = measures
+        stage.playing = playing(episode("e1"), version, SubtitleTimings(aligned = mapOf(key to kept)))
+        stage.playing!!.subtitleTimings.show(version.subtitleTracks.first())
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 5)
+        assertNull(offer)
+        assertEquals(before, measures)
+    }
+
+    @Test
+    fun `上次手动调过时间的不提，按提示对齐过的接着看`() = runTest {
+        offers()
+        val track = version.subtitleTracks.first()
+        stage.playing = playing(episode("e1"), version, SubtitleTimings(shared = SubtitleTiming(300))).also { it.subtitleTimings.show(track) }
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS * 3)
+        assertNull(offer)
+        val timings = SubtitleTimings().apply {
+            show(track)
+            align(SubtitleTiming(5_000))
+        }
+        stage.playing = playing(episode("e1"), version, timings)
+        advanceTimeBy(SubtitleOffers.LATE_CHECK_MS)
+        assertEquals(-4_000L, offer?.laterMillis)
+    }
+
+    @Test
+    fun `没人理时最多提几次`() = runTest {
+        val offers = offers()
         var shown = 0
         repeat(SubtitleOffers.MAX_OFFERS + 3) {
-            advanceTimeBy(SubtitleOffers.LATE_CHECK_MS + SubtitleOffers.SHOWN_MS)
+            advanceTimeBy(SubtitleOffers.LATE_CHECK_MS)
+            offers.expire()
             shown = SubtitleOffers.MAX_OFFERS - stage.playing!!.subtitleOffersLeft
         }
         assertEquals(SubtitleOffers.MAX_OFFERS, shown)

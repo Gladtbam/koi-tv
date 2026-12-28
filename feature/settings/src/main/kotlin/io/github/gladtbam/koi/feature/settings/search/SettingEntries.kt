@@ -16,7 +16,7 @@ internal class SettingEntry(
     /** 那一行的焦点 key，见 `settingRow`。 */
     val row: String,
     @param:StringRes val title: Int,
-    /** 也用来找，比如搜“功放”找到“音频直通”。带参数的说明不放进来。 */
+    /** 也用来找，比如搜“功放”找到“音频直通”。带参数的说明、写着现在是什么状态的说明不放进来。 */
     @param:StringRes val detail: Int? = null,
     /** 那一行现在有没有。 */
     val shown: (SettingsShown) -> Boolean = { true },
@@ -113,7 +113,7 @@ private fun playbackEntries() = listOf(
 
 private fun audioEntries() = listOf(
     SettingEntry(SettingsCategory.AUDIO, "audioLanguage", R.string.settings_audio_language, R.string.settings_audio_language_detail),
-    SettingEntry(SettingsCategory.AUDIO, "passthrough", R.string.settings_passthrough, R.string.settings_passthrough_auto_detail, words = "AC-3 E-AC-3 DTS TrueHD"),
+    SettingEntry(SettingsCategory.AUDIO, "passthrough", R.string.settings_passthrough, R.string.settings_passthrough_description, words = "AC-3 E-AC-3 DTS-HD TrueHD"),
     SettingEntry(SettingsCategory.AUDIO, "dolbyDigitalOutput", R.string.settings_dolby_digital, R.string.settings_dolby_digital_detail),
     SettingEntry(SettingsCategory.AUDIO, "pcmChannels", R.string.settings_pcm_channels, R.string.settings_pcm_channels_detail),
     SettingEntry(SettingsCategory.AUDIO, "leadingSilence", R.string.settings_leading_silence, R.string.settings_leading_silence_detail),
@@ -179,7 +179,7 @@ private fun aboutEntries() = listOf(
     SettingEntry(SettingsCategory.ABOUT, "updateCheck", R.string.settings_update_check),
     SettingEntry(SettingsCategory.ABOUT, "updateAuto", R.string.settings_update_auto, R.string.settings_update_auto_detail, { it.updates }),
     SettingEntry(SettingsCategory.ABOUT, "updateTest", R.string.settings_update_test_channel, R.string.settings_update_test_channel_detail, { it.updates }),
-    SettingEntry(SettingsCategory.ABOUT, SettingsDestination.DOWNLOAD_MIRROR.name, R.string.settings_mirror, R.string.settings_mirror_off),
+    SettingEntry(SettingsCategory.ABOUT, SettingsDestination.DOWNLOAD_MIRROR.name, R.string.settings_mirror, R.string.settings_mirror_detail),
     SettingEntry(SettingsCategory.ABOUT, "errorReports", R.string.settings_error_reports, R.string.settings_error_reports_detail, { it.errorReports }),
     SettingEntry(SettingsCategory.ABOUT, "resetSettings", R.string.settings_reset, R.string.settings_reset_detail),
 ) + ABOUT_LINKS.map { SettingEntry(SettingsCategory.ABOUT, it.destination.name, it.title, it.detail) }

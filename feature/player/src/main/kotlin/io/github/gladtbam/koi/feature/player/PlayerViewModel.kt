@@ -1240,7 +1240,7 @@ class PlayerViewModel @AssistedInject constructor(
         // ASS 字幕缺字体时的字形在这里定，播放中换字幕不变
         val subtitleVariant = playing.version.subtitleTracks.firstOrNull { it.index == wantedSubtitle }?.cjkVariant()
         val playback = playerFactory.create(
-            tuning = tuning,
+            tuning = tuning.inGroup(group.following),
             serverUrl = playing.session.server.baseUrl,
             httpHeaders = source.headers,
             subtitleVariant = subtitleVariant,
@@ -1262,8 +1262,8 @@ class PlayerViewModel @AssistedInject constructor(
             applicationScope.launch { parallelLoading.set(playing.session.server, enabled = false) }
             notices.show(PlayerNotice.CONNECTIONS_REFUSED, NoticeBoard.LONG_NOTICE_MS)
         }
-        val player = playback.player
-        player.addListener(listener)
+        val player = playback.player.apply { addListener(listener) }
+        player.volume = sleep.volume
         player.setMediaItem(source.toMedia3Item(playing.id, playing.localSubtitles.files), positionMillis)
         player.prepare()
         group.onPlayerCreated()

@@ -480,6 +480,7 @@
     <string name="settings_update_test_channel">Receive test builds</string>
     <string name="settings_update_test_channel_detail">Test builds are made automatically after every change to the main branch. They arrive sooner but may be unstable</string>
     <string name="settings_mirror">Download mirror</string>
+    <string name="settings_mirror_detail">Used when GitHub is slow or unreachable</string>
     <string name="settings_mirror_off">Used when GitHub is slow or unreachable. Not set</string>
     <string name="settings_reset">Restore default settings</string>
     <string name="settings_reset_detail">One category or everything. Accounts, imported fonts and watch history stay</string>

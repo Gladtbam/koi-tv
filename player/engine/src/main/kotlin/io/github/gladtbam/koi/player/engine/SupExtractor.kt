@@ -38,7 +38,7 @@ internal class SupExtractor(
     private val header = ByteArray(SupFormat.HEADER_SIZE)
     private val assembler = SupDisplaySetAssembler()
     private val index = SupSeekIndex()
-    private val parser = GuardedSubtitleParser(PgsParser())
+    private val parser = GuardedSubtitleParser(PgsParser(), isPgs = true)
     private val cueEncoder = CueEncoder()
     private var trackOutput: TrackOutput? = null
 

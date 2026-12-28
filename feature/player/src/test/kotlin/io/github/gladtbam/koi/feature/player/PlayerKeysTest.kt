@@ -28,6 +28,8 @@ class PlayerKeysTest {
             override fun dismiss() {
                 log += "dismiss"
             }
+
+            override fun expire() = Unit
         }
         var inGroup = false
 

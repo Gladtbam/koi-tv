@@ -41,21 +41,29 @@ object SubtitleAligner {
      */
     fun fit(subtitle: LongArray, reference: LongArray): SubtitleTiming? {
         if (reference.size < MIN_LINES || subtitle.isEmpty()) return null
-        // 帧率一样的排在最前面，句数差不多时用它：片子的一小段里，差得很少的几种帧率分不出来
+        // 帧率一样的排在最前面，句数差不多时用它，哪怕它自己看不准：片子的一小段里，差得很少的几种帧率分不出来
         var best: Candidate? = null
+        var sameRate = 0
         for (drift in SubtitleTiming.KNOWN_PPM) {
-            val candidate = candidate(subtitle, LongArray(reference.size) { SubtitleTiming.unstretch(reference[it], drift) }, drift) ?: continue
-            if (best == null || candidate.matches > best.matches * CLEARLY_MORE) best = candidate
+            val candidate = candidate(subtitle, LongArray(reference.size) { SubtitleTiming.unstretch(reference[it], drift) }, drift)
+            if (drift == 0) sameRate = candidate.matches
+            val better = drift == 0 || candidate.beats(sameRate) && (best == null || candidate.beats(best.matches))
+            if (candidate.clear && better) best = candidate
         }
         return best?.let { SubtitleTiming(it.delay, it.drift) }
     }
 
     private const val CLEARLY_MORE = 1.15
+    private const val MORE_LINES = 5
 
-    private class Candidate(val delay: Long, val drift: Int, val matches: Int)
+    /** [clear] 是对得上的句数够多，而且明显比别的延迟多。 */
+    private class Candidate(val delay: Long, val drift: Int, val matches: Int, val clear: Boolean) {
+        /** 句子少时差两三句只是碰巧，比例和句数都要多。 */
+        fun beats(others: Int) = matches > others * CLEARLY_MORE && matches >= others + MORE_LINES
+    }
 
-    /** 按一种快慢，找出对得上的句数最多的延迟；没有哪个明显比别的多时返回 null。[reference] 已经换算成字幕的快慢。 */
-    private fun candidate(subtitle: LongArray, reference: LongArray, drift: Int): Candidate? {
+    /** 按一种快慢，找出对得上的句数最多的延迟。[reference] 已经换算成字幕的快慢。 */
+    private fun candidate(subtitle: LongArray, reference: LongArray, drift: Int): Candidate {
         val bins = IntArray(2 * MAX_DELAY_MS / BIN_MS + 1)
         for (start in reference) {
             var i = subtitle.firstAtLeast(start - MAX_DELAY_MS)
@@ -76,18 +84,17 @@ object SubtitleAligner {
         val center = counts.indices.filter { counts[it] == top }.let { it[it.size / 2] }
         val delay = (center * BIN_MS + TOLERANCE_MS - MAX_DELAY_MS).toLong()
         val other = counts.indices.maxOf { if (abs(it - center) * BIN_MS > OTHER_MS) counts[it] else 0 }
-        if (top < other * MIN_LEAD) return null
 
         val from = subtitle.firstAtLeast(reference.first() - delay - TOLERANCE_MS)
         val to = subtitle.firstAtLeast(reference.last() - delay + TOLERANCE_MS)
         val lines = minOf(reference.size, to - from)
         val chance = reference.size * minOf(1.0, (to - from) * 2.0 * TOLERANCE_MS / (reference.last() - reference.first()).coerceAtLeast(1))
-        if (top < MIN_MATCHES || top < lines * MIN_SHARE || top < chance + MIN_SIGMAS * sqrt(chance)) return null
+        val clear = top >= other * MIN_LEAD && top >= MIN_MATCHES && top >= lines * MIN_SHARE && top >= chance + MIN_SIGMAS * sqrt(chance)
 
         // 句子各自差多少，取中间的那个，不受碰巧对上的影响
         val exact = reference.map { start -> subtitle.differenceNearest(start, delay) }.filter { abs(it - delay) <= TOLERANCE_MS }.sorted()
         val median = if (exact.isEmpty()) delay else exact[exact.size / 2]
-        return Candidate(Math.floorDiv(median + STEP_MS / 2, STEP_MS) * STEP_MS, drift, top)
+        return Candidate(Math.floorDiv(median + STEP_MS / 2, STEP_MS) * STEP_MS, drift, top, clear)
     }
 
     /** 离 [start] − [delay] 最近的那句，和 [start] 差多少。 */

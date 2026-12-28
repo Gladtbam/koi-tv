@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.PlaybackSettings
+import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.player.engine.PlaybackAdjustments
 import io.github.gladtbam.koi.player.engine.PlaybackTuning
 
@@ -15,6 +16,9 @@ internal fun PlaybackSettings.toTuning() = PlaybackTuning(
     dolbyDigital = dolbyDigitalOutput,
     leadingSilence = leadingSilence,
 )
+
+/** 跟着一起看的组时不送开头的静音：送的时候画面停着等，会落在组后面，跳过去追上又要再送一次，没完没了。 */
+internal fun PlaybackTuning.inGroup(following: Boolean) = if (following) copy(leadingSilence = LeadingSilence.OFF) else this
 
 internal fun PlaybackSettings.toAdjustments() = PlaybackAdjustments(
     volumeLeveling = volumeLeveling,

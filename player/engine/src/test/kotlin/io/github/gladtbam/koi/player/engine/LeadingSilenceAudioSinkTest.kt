@@ -63,6 +63,11 @@ class LeadingSilenceAudioSinkTest {
         rewind()
     }
 
+    /** 杜比的一帧：[bsid] 大于 10 是杜比数字+，[blocks] 是 3 时一帧 1536 个采样，2、1、0 是 768、512、256 个。 */
+    private fun dolby(bsid: Int, blocks: Int = 3): ByteBuffer = sound().apply {
+        put(0, 0x0B).put(1, 0x77).put(4, (blocks shl 4).toByte()).put(5, (bsid shl 3).toByte())
+    }
+
     @Test
     fun `先送够静音再出声，时间接得上`() {
         val sink = sink()
@@ -129,20 +134,22 @@ class LeadingSilenceAudioSinkTest {
 
     @Test
     fun `直通时用同一种格式的静音帧，没有的格式照旧直接播`() {
-        fun play(format: Format): Int {
+        fun play(format: Format, first: ByteBuffer = sound()): Int {
             written.clear()
             asked.clear()
-            sink().apply { start(format) }.handleBuffer(sound(), START, 1)
+            sink().apply { start(format) }.handleBuffer(first, START, 1)
             return written.size - 1
         }
-        assertEquals(16, play(format(MimeTypes.AUDIO_AC3, 6)))
+        assertEquals(16, play(format(MimeTypes.AUDIO_AC3, 6), dolby(bsid = 8)))
         assertEquals(listOf(SilentFrame.AC3_SURROUND), asked)
         assertEquals("16 帧，每帧 32 毫秒", START - 512_000, written.first().timeUs)
-        play(format(MimeTypes.AUDIO_AC3, 2))
+        play(format(MimeTypes.AUDIO_AC3, 2), dolby(bsid = 8))
         assertEquals(listOf(SilentFrame.AC3_STEREO), asked)
-        play(format(MimeTypes.AUDIO_E_AC3_JOC, 12))
+        play(format(MimeTypes.AUDIO_E_AC3_JOC, 12), dolby(bsid = 16))
         assertEquals(listOf(SilentFrame.E_AC3_SURROUND), asked)
-        assertEquals(0, play(format(MimeTypes.AUDIO_E_AC3, 6, sampleRate = 44_100)))
+        for (blocks in 0..2) assertEquals("一帧比静音的短", 0, play(format(MimeTypes.AUDIO_E_AC3, 6), dolby(bsid = 16, blocks)))
+        assertEquals("第一段不完整", 0, play(format(MimeTypes.AUDIO_E_AC3, 6), sound(bytes = 4)))
+        assertEquals(0, play(format(MimeTypes.AUDIO_E_AC3, 6, sampleRate = 44_100), dolby(bsid = 16)))
         assertEquals(0, play(format(MimeTypes.AUDIO_DTS, 6)))
         assertEquals(0, play(format(MimeTypes.AUDIO_TRUEHD, 8)))
         position = START - 100

@@ -85,7 +85,8 @@ class FocusMemory internal constructor(
     fun restore(): Boolean {
         restoring = true
         try {
-            if (restoreKey != null && restoreRequester.tryRequestFocus()) return true
+            // 控件在一组用了 `focusRestorer` 的按钮里时，第一次只会进到那一组，焦点在它自己选的按钮上；已经在里面了，再要一次才到
+            if (restoreKey != null && restoreRequester.tryRequestFocus()) return restoreRequester.tryRequestFocus()
             return defaultRequester.tryRequestFocus()
         } finally {
             restoring = false

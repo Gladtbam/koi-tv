@@ -1,5 +1,6 @@
 package io.github.gladtbam.koi.feature.player
 
+import io.github.gladtbam.koi.core.data.AlignedSubtitle
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
 import io.github.gladtbam.koi.core.model.MediaItem
@@ -14,7 +15,7 @@ import io.github.gladtbam.koi.core.model.SubtitleTrack
  */
 internal class SubtitleTimings(
     shared: SubtitleTiming = SubtitleTiming(),
-    aligned: Map<String, SubtitleTiming> = emptyMap(),
+    aligned: Map<String, AlignedSubtitle> = emptyMap(),
     shown: SubtitleTrack? = null,
 ) {
     var shared: SubtitleTiming = shared
@@ -23,7 +24,13 @@ internal class SubtitleTimings(
     private var shown: String? = shown?.timingKey
 
     /** 正在显示的这条字幕用的。 */
-    val current: SubtitleTiming get() = aligned[shown] ?: shared
+    val current: SubtitleTiming get() = own?.timing ?: shared
+
+    /** 正在显示的字幕单独对齐过时是它自己的，没有时为 null。 */
+    val own: AlignedSubtitle? get() = aligned[shown]
+
+    /** 正在显示的字幕的时间是用户自己定的，不再提示对齐。 */
+    val settled: Boolean get() = own?.settled ?: (shared.delayMillis != 0L)
 
     /** 正在显示的是单独对齐过的字幕时，存的时候用的键。 */
     val alignedKey: String? get() = shown?.takeIf { it in aligned }
@@ -36,12 +43,17 @@ internal class SubtitleTimings(
     /** 手动改成 [timing]：正在显示的单独对齐过时只改它，否则所有字幕一起。 */
     fun change(timing: SubtitleTiming) {
         val key = alignedKey
-        if (key != null) aligned[key] = timing else shared = timing
+        if (key != null) aligned[key] = AlignedSubtitle(timing, settled = true) else shared = timing
     }
 
     /** 只把正在显示的这条对齐成 [timing]。没有显示字幕时不改。 */
     fun align(timing: SubtitleTiming) {
-        shown?.let { aligned[it] = timing }
+        shown?.let { aligned[it] = AlignedSubtitle(timing) }
+    }
+
+    /** 正在显示的这条就用现在的时间，不再提示对齐。 */
+    fun settle() {
+        shown?.let { aligned[it] = AlignedSubtitle(current, settled = true) }
     }
 }
 
