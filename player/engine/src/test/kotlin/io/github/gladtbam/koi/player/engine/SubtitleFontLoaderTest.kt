@@ -167,6 +167,50 @@ class SubtitleFontLoaderTest {
     }
 
     @Test
+    fun `正在等服务器回应的收不到中断，换播放器时断开它`() {
+        val started = CountDownLatch(1)
+        val disconnected = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        val waiting = object : SubtitleFontLoader.FontDownload {
+            override fun download(url: String, reserve: (bytes: Int?) -> Unit): ByteArray {
+                started.countDown()
+                while (disconnected.count > 0) runCatching { disconnected.await(5, TimeUnit.SECONDS) }
+                stopped.countDown()
+                throw IOException("断开了")
+            }
+
+            override fun cancel() = disconnected.countDown()
+        }
+        val loader = SubtitleFontLoader(listOf(font("a.ttf")), emptyList(), playbackFonts, HEAP, waiting)
+        loader.start()
+        started.await(5, TimeUnit.SECONDS)
+        loader.cancel()
+        assertTrue(stopped.await(5, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `上一个播放器留下的还没交完又换播放器，也不会丢`() {
+        val handing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = PlaybackFonts(
+            { _, _ ->
+                handing.countDown()
+                runCatching { release.await(5, TimeUnit.SECONDS) }
+            },
+            maxKeptBytes = 100,
+        )
+        val carried = listOf(LoadedFont("a.ttf", ByteArray(3)), LoadedFont("b.ttf", ByteArray(4)))
+        val loader = SubtitleFontLoader(listOf(font("a.ttf"), font("b.ttf")), carried, slow, HEAP) { _, _ ->
+            error("不该下载")
+        }
+        loader.start()
+        handing.await(5, TimeUnit.SECONDS)
+        loader.cancel()
+        release.countDown()
+        assertEquals(listOf("a.ttf", "b.ttf"), slow.snapshot().map { it.fileName })
+    }
+
+    @Test
     fun `同时在内存里的字体不超过上限，自己就放不下的跳过`() {
         val sizes = mapOf("a" to 6, "b" to 6, "c" to 3, "big" to 11, "d" to 10, "e" to 1).mapValues { it.value * 1024 }
         val held = AtomicInteger()

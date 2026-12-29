@@ -131,8 +131,7 @@ internal fun HomeScreenContent(
     onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
-    // 显示的内容换了一种、换了主题（页面重新挂上去，焦点会丢）时，在焦点丢掉之前看一眼它还在不在页面上
-    val takesFocus = remember(uiState.content::class, KoiTheme.style) { !pageFocus.left }
+    val takesFocus = pageFocus.takesFocus(uiState.content)
     // 简洁界面的侧栏里没有媒体库
     val simple = LocalInterfaceEffects.current.simple
     Surface(
@@ -175,20 +174,6 @@ internal fun HomeScreenContent(
                 takesFocus = takesFocus,
             )
         }
-    }
-}
-
-/** 首页上有没有焦点。不是界面状态，变了不用重组。 */
-private class PageFocus {
-    private var hasFocus = false
-    private var hadFocus = false
-
-    /** 正在加载、显示着错误时，用户已经移到左侧导航上了。这时换成别的内容，不能把焦点抢过来。 */
-    val left: Boolean get() = hadFocus && !hasFocus
-
-    fun onChanged(hasFocus: Boolean) {
-        this.hasFocus = hasFocus
-        hadFocus = hadFocus || hasFocus
     }
 }
 

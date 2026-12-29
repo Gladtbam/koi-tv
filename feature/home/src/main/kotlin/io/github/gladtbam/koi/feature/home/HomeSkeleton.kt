@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -88,6 +87,44 @@ private fun SkeletonRow(width: Dp, height: Dp) {
     }
 }
 
+/** 首页上有没有焦点。不是界面状态，变了不用重组。 */
+internal class PageFocus {
+    private var hasFocus = false
+
+    /** 用户已经移到左侧导航上了。 */
+    private var left = false
+
+    /** 正在换内容、换主题：有焦点的控件没了，不是用户移走的。 */
+    private var swapping = false
+
+    fun onChanged(hasFocus: Boolean) {
+        if (hasFocus) {
+            left = false
+        } else if (this.hasFocus) {
+            left = !swapping
+        }
+        this.hasFocus = hasFocus
+    }
+
+    /**
+     * 显示的内容换了一种（[content]）、换了主题（页面重新挂上去，焦点会丢）时，新的内容要不要去要焦点：
+     * 用户等的时候已经移到左侧导航上了，就不能抢过来。
+     */
+    @Composable
+    fun takesFocus(content: HomeContent): Boolean {
+        val theme = KoiTheme.style
+        val takesFocus = remember(content::class, theme) {
+            swapping = true
+            !left
+        }
+        LaunchedEffect(content::class, theme) {
+            withFrameNanos { }
+            swapping = false
+        }
+        return takesFocus
+    }
+}
+
 /**
  * 首页还在读取时焦点放在这里：不然看不出用户是还在等，还是已经移到左侧导航上了。
  *
@@ -107,13 +144,14 @@ internal fun LoadingFocus(content: HomeContent, takesFocus: Boolean) {
         withFrameNanos { }
         requester.tryRequestFocus()
     }
+    // 焦点移走以后就去掉，不然读屏会停在一个什么都没有的地方
+    if (!loading && !held) return
     val description = stringResource(UiR.string.ui_loading)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .focusRequester(requester)
             .onFocusChanged { focused = it.isFocused }
-            .focusProperties { canFocus = loading || held }
             .focusable()
             .then(if (loading) Modifier.spokenAs(description) else Modifier),
     )

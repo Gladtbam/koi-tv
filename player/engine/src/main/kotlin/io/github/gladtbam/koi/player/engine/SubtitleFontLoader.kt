@@ -4,11 +4,11 @@ import android.net.Uri
 import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.DataReader
-import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import io.github.gladtbam.koi.core.model.FontAttachment
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -42,6 +42,9 @@ internal class SubtitleFontLoader(
     fun interface FontDownload {
         /** 知道有多大以后、分配内存之前调用 [reserve]，不知道时给 null。 */
         fun download(url: String, reserve: (bytes: Int?) -> Unit): ByteArray
+
+        /** 断开正在下载的，在别的线程上调用。 */
+        fun cancel() = Unit
     }
 
     private val loaded = CountDownLatch(1)
@@ -63,6 +66,7 @@ internal class SubtitleFontLoader(
         fonts.forEachIndexed { index, font ->
             carriedByName[font.fileName]?.let(have::add) ?: missing.add(IndexedValue(index, font))
         }
+        have.forEach(playbackFonts::keep)
         if (have.isNotEmpty()) {
             Log.i(
                 TAG,
@@ -115,6 +119,8 @@ internal class SubtitleFontLoader(
     fun cancel() {
         cancelled = true
         threads.forEach(Thread::interrupt)
+        // 正在等服务器回应的收不到中断，要断开连接；断开时可能还要发数据，不能在主线程上
+        if (loaded.count > 0) Thread(download::cancel, "$THREAD_NAME-cancel").start()
     }
 
     private fun load(font: FontAttachment, index: Int) {
@@ -186,22 +192,31 @@ internal class SubtitleFontLoader(
             }
             return bytes
         }
+    }
+}
 
-        /** 用 [dataSourceFactory] 下载，请求时带上它的请求头（登录令牌）；不收比 [limit] 字节大的。 */
-        fun downloader(dataSourceFactory: DataSource.Factory, limit: Int) = FontDownload { url, reserve ->
-            val dataSource = dataSourceFactory.createDataSource()
+/** 从服务器下载，请求时带上 [sources] 的请求头（登录令牌）；不收比 [limit] 字节大的。 */
+internal class ServerFontDownload(private val sources: ServerHttpDataSource.Factory, private val limit: Int) :
+    SubtitleFontLoader.FontDownload {
+    private val active = ConcurrentHashMap.newKeySet<ServerHttpDataSource>()
+
+    override fun download(url: String, reserve: (bytes: Int?) -> Unit): ByteArray {
+        val source = sources.createDataSource(partialOnly = false)
+        active += source
+        try {
+            val length = source.open(DataSpec(Uri.parse(url)))
+            if (length > limit) throw IOException("$length 字节，太大")
+            val known = length.takeIf { it != C.LENGTH_UNSET.toLong() }?.toInt()
+            reserve(known)
+            return SubtitleFontLoader.readAtMost(source, limit, known)
+        } finally {
+            active -= source
             try {
-                val length = dataSource.open(DataSpec(Uri.parse(url)))
-                if (length > limit) throw IOException("$length 字节，太大")
-                val known = length.takeIf { it != C.LENGTH_UNSET.toLong() }?.toInt()
-                reserve(known)
-                readAtMost(dataSource, limit, known)
-            } finally {
-                try {
-                    dataSource.close()
-                } catch (_: IOException) {
-                }
+                source.close()
+            } catch (_: IOException) {
             }
         }
     }
+
+    override fun cancel() = active.forEach(ServerHttpDataSource::cancel)
 }

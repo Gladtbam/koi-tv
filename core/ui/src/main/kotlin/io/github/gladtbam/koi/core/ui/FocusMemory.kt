@@ -207,7 +207,7 @@ fun Modifier.refocusWhenGone(
  *
  * 换主题时整个页面重新挂到新的主题下，焦点会丢，也在这里放回刚才的控件：同步设置时主题可能在任何一页上变。
  *
- * [takesFocus] 为 false 时内容显示出来也不动焦点：用户等的时候已经自己移到页面外面（左侧导航）了。
+ * [takesFocus] 为 false 时内容显示出来、换了主题都不动焦点：用户已经自己移到页面外面（左侧导航）了。
  */
 @Composable
 fun RestoreFocusEffect(
@@ -235,6 +235,7 @@ fun RestoreFocusEffect(
     LaunchedEffect(themeStyle) {
         if (themeStyle == shownTheme) return@LaunchedEffect
         shownTheme = themeStyle
+        if (!takesFocus) return@LaunchedEffect
         withFrameNanos { }
         memory.refocus()
     }

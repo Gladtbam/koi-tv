@@ -120,11 +120,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      # 编译完再开模拟器，免得两个一起抢 CPU 和内存。正式版也编一份，下面打开它看看
+      # 编译完再开模拟器，免得两个一起抢 CPU 和内存
       - name: 编译测试安装包
         run: >-
-          ./gradlew assembleDebugAndroidTest :app:assembleE2e :app:assembleE2eAndroidTest :app:assembleRelease
+          ./gradlew assembleDebugAndroidTest :app:assembleE2e :app:assembleE2eAndroidTest
           -Pkoi.testAbi=x86 --console=plain
+      # 单独一步：错误报告的地址只给它，也给了测试安装包的话，下面跑测试时没有这个地址，又要重新编译
+      - name: 编译正式版
+        run: ./gradlew :app:assembleRelease -Pkoi.testAbi=x86 --console=plain
         env:
           # 谁也不收的地址：下面打开正式版时要把错误报告也打开，不能发到真的服务器上
           KOI_TELEMETRY_DSN: http://test@127.0.0.1/1
@@ -138,7 +141,7 @@ jobs:
         run: scripts/start-test-emulator.sh "$SYSTEM_IMAGE"
       # 设备测试跑的都是没有压缩的版本，正式版压缩后能不能打开要单独看
       - name: 打开正式版
-        run: scripts/smoke-test-release.sh app/build/outputs/apk/release/app-release-unsigned.apk
+        run: scripts/smoke-test-release.sh app/build/outputs/apk/release/app-release-unsigned.apk --error-reports
       # 几个模块不能同时跑：它们共用一个屏幕，会互相抢焦点。正式版打不开时这些也照样跑
       - name: 运行设备测试
         if: '!cancelled()'

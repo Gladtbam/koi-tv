@@ -111,6 +111,9 @@ class KoiScreen private constructor(
         compose.onNode(isFocused() and says(text)).assertExists("焦点不在“$text”上")
     }
 
+    fun hasFocus(text: String): Boolean =
+        compose.onAllNodes(isFocused() and says(text)).fetchSemanticsNodes().isNotEmpty()
+
     private fun says(text: String): SemanticsMatcher =
         hasText(text, substring = true) or hasContentDescription(text, substring = true)
 

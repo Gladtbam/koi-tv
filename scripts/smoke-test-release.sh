@@ -2,14 +2,15 @@
 # 把正式版安装包装到已经开着的模拟器上打开，确认第一页显示出来、没有崩溃。
 # 别的测试跑的都是没有压缩的版本：R8 压缩时多删了东西，编译和那些测试都发现不了，打开正式版才会崩溃。
 #
-# 安装包带着错误报告功能时（构建时给了 DSN），在说明页上打开它再继续：收集错误报告的库只在这时启动，
-# 压缩时也可能多删了它的东西。
+# 加上 --error-reports 时，在说明页上打开错误报告再继续：收集错误报告的库只在这时启动，压缩时也可能多删了
+# 它的东西。安装包要带着这个功能（构建时给了 DSN）。
 #
-# 用法：smoke-test-release.sh <未签名的 APK>
+# 用法：smoke-test-release.sh <未签名的 APK> [--error-reports]
 # 需要 ANDROID_HOME 和 JDK。用临时生成的密钥签名，测完卸载；设备上已经装着 Koi 正式版时不测，免得删掉它的数据。
 set -euo pipefail
 
 APK="$1"
+ERROR_REPORTS="${2:-}"
 PACKAGE=io.github.gladtbam.koi
 SHOW_TIMEOUT=90
 # 显示出来以后再看这么久：启动后过一会儿才做的事（连服务器、检查更新）也可能崩溃
@@ -73,7 +74,8 @@ wait_for() {
 
 # 有文字才算显示出来了：只看进程的话，停在空白页也算
 wait_for 'text="[^"]' "正式版打开 $SHOW_TIMEOUT 秒后还没有显示内容"
-if nodes | grep 'checkable="true"' > /dev/null; then
+if [ "$ERROR_REPORTS" = --error-reports ]; then
+    wait_for 'checkable="true"' "说明页上没有错误报告的开关"
     # 焦点在“继续”上，开关在它上面；从开关往下可能落在旁边的“使用条款”上，“继续”在最左边
     "$ADB" shell input keyevent DPAD_UP DPAD_CENTER
     wait_for 'checked="true"' "说明页上的错误报告没打开"

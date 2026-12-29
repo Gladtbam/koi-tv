@@ -317,9 +317,9 @@ class KoiPlayerFactory(
         val dataSource =
             (storage?.let { DiskBufferDataSource.Factory(serverSource, it) } ?: serverSource).withLocalFiles()
         // 服务器第一次取片子里的字幕、字体，要先读一遍整个文件才开始返回，等得久一些
-        val subtitleDataSource =
+        val attachmentSource =
             httpDataSource(serverUrl, httpHeaders, routes, SUBTITLE_READ_TIMEOUT_MS, refusesThisDevice = networkOnly)
-                .withLocalFiles()
+        val subtitleDataSource = attachmentSource.withLocalFiles()
         // 直接交给 libass，它自己有锁。经过 AssHandler 的话，建第一条字幕轨之前都先放在 Java 内存里，换播放内容时还会清掉
         val playbackFonts = PlaybackFonts(assHandler.ass::addFont, PlaybackFonts.maxKeptBytes(memoryClass))
         val fontHeapBytes = SubtitleFontLoader.heapBytes(memoryClass)
@@ -328,7 +328,7 @@ class KoiPlayerFactory(
             carriedFonts,
             playbackFonts,
             fontHeapBytes,
-            SubtitleFontLoader.downloader(subtitleDataSource, fontHeapBytes),
+            ServerFontDownload(attachmentSource, fontHeapBytes),
         ).also { it.start() }
         // MKV 里的 ASS 字幕和附件字体交给 libass，zlib 压缩的图形字幕先解压；外挂的 ASS 字幕也由 libass 解析，
         // 服务器返回的是 MKS 时连同里面的字体

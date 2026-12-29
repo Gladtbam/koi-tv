@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.PlayingElsewhere
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
@@ -213,6 +214,34 @@ class HomeFocusTest {
         screen.assertFocused("甲0")
         change { screen.theme = KoiThemeStyle.BLUE }
         screen.assertFocused("甲0")
+    }
+
+    @Test
+    fun 重试马上又失败_焦点还在重试上() {
+        failed = true
+        showWithSidebar()
+        screen.assertFocused(RETRY)
+        // 连接被拒绝时几毫秒就有结果：加载的那一页刚显示出来，还没来得及要焦点
+        val clock = screen.compose.mainClock
+        clock.autoAdvance = false
+        screen.compose.runOnUiThread { loading = true }
+        clock.advanceTimeByFrame()
+        screen.compose.runOnUiThread { loading = false }
+        clock.advanceTimeByFrame()
+        clock.autoAdvance = true
+        screen.compose.waitForIdle()
+        screen.assertFocused(RETRY)
+    }
+
+    @Test
+    fun 读到以后移到侧栏_换了主题不抢焦点() {
+        showWithSidebar()
+        screen.assertFocused("甲0")
+        change { sidebar.requestFocus() }
+        change { screen.theme = KoiThemeStyle.SKY }
+        SystemClock.sleep(300)
+        screen.compose.waitForIdle()
+        assertFalse("首页把焦点拿走了", screen.hasFocus("甲"))
     }
 
     private companion object {

@@ -20,13 +20,22 @@ class PlaybackFonts internal constructor(
     private var keptBytes = 0L
 
     /** 交给 libass，没超过上限时留下。可能在不同的线程上同时调用。 */
-    @Synchronized
     internal fun add(fileName: String, bytes: ByteArray) {
-        if (!handed.add(Triple(fileName, bytes.size, bytes.contentHashCode()))) return
-        addToLibass(fileName, bytes)
-        if (fileName in kept || keptBytes + bytes.size > maxKeptBytes) return
-        kept[fileName] = LoadedFont(fileName, bytes)
-        keptBytes += bytes.size
+        // 大的字体要算一会儿，不拿着锁算：主线程上的 [snapshot] 会等
+        val key = Triple(fileName, bytes.size, bytes.contentHashCode())
+        synchronized(this) {
+            if (!handed.add(key)) return
+            addToLibass(fileName, bytes)
+            keep(LoadedFont(fileName, bytes))
+        }
+    }
+
+    /** 只留下，不交给 libass：上一个播放器留下的，还没交完又换播放器时也不会丢。 */
+    @Synchronized
+    internal fun keep(font: LoadedFont) {
+        if (font.fileName in kept || keptBytes + font.size > maxKeptBytes) return
+        kept[font.fileName] = font
+        keptBytes += font.size
     }
 
     /** 交过并留下的字体，换播放器时交给新的。 */
