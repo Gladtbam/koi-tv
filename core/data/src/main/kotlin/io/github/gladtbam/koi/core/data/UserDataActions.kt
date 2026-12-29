@@ -5,9 +5,11 @@ import io.github.gladtbam.koi.core.model.MediaLibraryService
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.model.ServerResult
 import io.github.gladtbam.koi.core.model.Session
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -26,6 +28,9 @@ class UserDataActions @Inject constructor(
     private val events: PlaybackEvents,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
+    /** 各个条目正在存的，见 [save]。 */
+    private val saving = ConcurrentHashMap<String, Job>()
+
     fun setFavorite(itemId: String, favorite: Boolean, onFailed: (ServerError) -> Unit) =
         save(itemId, onFailed) { library.setFavorite(it, itemId, favorite) }
 
@@ -50,13 +55,16 @@ class UserDataActions @Inject constructor(
             if (it is ServerResult.Success) stoppedReports.forget(session, itemId)
         }
 
+    /** 同一个条目的一个接一个存：连着按两下收藏时，后按的要后送到，不然服务器上留下的是先按的那次。 */
     private fun save(
         itemId: String,
         onFailed: (ServerError) -> Unit,
         changedOnFailure: Boolean = false,
         block: suspend (Session) -> ServerResult<Unit>,
     ) {
-        scope.launch {
+        val previous = saving[itemId]
+        val job = scope.launch {
+            previous?.join()
             val session = sessions.activeSession.first() ?: return@launch
             events.whileChanging {
                 val error = (block(session) as? ServerResult.Failure)?.error
@@ -67,5 +75,7 @@ class UserDataActions @Inject constructor(
                 }
             }
         }
+        saving[itemId] = job
+        job.invokeOnCompletion { saving.remove(itemId, job) }
     }
 }

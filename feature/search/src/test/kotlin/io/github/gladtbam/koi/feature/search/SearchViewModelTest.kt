@@ -319,6 +319,13 @@ class SearchViewModelTest {
         playbackEvents.onUserDataChanged("86")
         runCurrent()
         assertEquals(mapOf(SearchCategory.SERIES to listOf("86")), viewModel.rows())
+
+        // 从服务器上删掉了
+        service.failures.clear()
+        service.results.clear()
+        playbackEvents.onUserDataChanged("86")
+        runCurrent()
+        assertEquals(SearchContent.NoResults, viewModel.uiState.value.content)
     }
 
     @Test

@@ -78,6 +78,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     val episodes = mutableMapOf<String, ServerResult<List<MediaItem>>>()
     val episodesRequested = mutableListOf<String>()
 
+    /** 不为空时等它完成才给出单集，模拟还在读。 */
+    var episodesGate: CompletableDeferred<Unit>? = null
+
     /** 整部剧缺失的集，以及请求过几次。 */
     var missing: ServerResult<List<MissingEpisode>> = ServerResult.Success(emptyList())
     var missingRequests = 0
@@ -124,6 +127,7 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
     override suspend fun seriesNextUp(session: Session, seriesId: String) = nextUp
     override suspend fun episodes(session: Session, seriesId: String, seasonId: String): ServerResult<List<MediaItem>> {
         episodesRequested += seasonId
+        episodesGate?.await()
         return episodes[seasonId] ?: ServerResult.Success(emptyList())
     }
 

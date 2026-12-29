@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,9 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +60,7 @@ import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.CardRow
 import io.github.gladtbam.koi.core.ui.FollowingBackdrop
 import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
 import io.github.gladtbam.koi.core.ui.PosterHeight
@@ -82,6 +86,7 @@ import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenTime
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -138,15 +143,25 @@ internal fun HomeScreenContent(
     onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
+    // 简洁界面的侧栏里没有媒体库
+    val simple = LocalInterfaceEffects.current.simple
     Surface(
         modifier = modifier.fillMaxSize().onFocusChanged {
-            pageFocus.hasFocus = it.hasFocus
+            pageFocus.onChanged(it.hasFocus)
         }.announced(stringResource(R.string.home_title)),
     ) {
         when (val content = uiState.content) {
             HomeContent.Loading -> HomeSkeleton(accountName = uiState.accountName, serverName = uiState.serverName)
-            HomeContent.NothingToShow -> StatusMessage(text = stringResource(R.string.home_nothing_to_show))
-            HomeContent.AllRowsHidden -> StatusMessage(text = stringResource(R.string.home_all_rows_hidden))
+            HomeContent.NothingToShow -> StatusMessage(
+                text = stringResource(
+                    if (simple) R.string.home_nothing_to_show_simple else R.string.home_nothing_to_show,
+                ),
+            )
+            HomeContent.AllRowsHidden -> StatusMessage(
+                text = stringResource(
+                    if (simple) R.string.home_all_rows_hidden_simple else R.string.home_all_rows_hidden,
+                ),
+            )
             HomeContent.Empty -> StatusMessage(
                 text = stringResource(R.string.home_empty),
                 primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
@@ -164,20 +179,24 @@ internal fun HomeScreenContent(
                 onOpenRow = onOpenRow,
                 elsewhere = elsewhere,
                 onTakeOver = onTakeOver,
-                takesFocus = remember { !pageFocus.leftError },
+                takesFocus = remember { !pageFocus.left },
             )
         }
-        SideEffect { pageFocus.showsError = uiState.content is HomeContent.Error }
     }
 }
 
-/** 首页上有没有焦点，刚才显示的是不是错误。不是界面状态，变了不用重组。 */
+/** 首页上有没有焦点。不是界面状态，变了不用重组。 */
 private class PageFocus {
-    var hasFocus = false
-    var showsError = false
+    private var hasFocus = false
+    private var hadFocus = false
 
-    /** 显示着错误，用户已经移到左侧导航上了。这时服务器恢复，在后台换成各行内容，不能把焦点抢过来。 */
-    val leftError: Boolean get() = showsError && !hasFocus
+    /** 正在加载，或者显示着错误时，用户已经移到左侧导航上了。这时换成各行内容，不能把焦点抢过来。 */
+    val left: Boolean get() = hadFocus && !hasFocus
+
+    fun onChanged(hasFocus: Boolean) {
+        this.hasFocus = hasFocus
+        hadFocus = hadFocus || hasFocus
+    }
 }
 
 @Composable
@@ -401,7 +420,16 @@ private const val BACKDROP_DIM = 0.45f
 /** 首页还在读取时的占位：和读完以后一样的排版，卡片的位置先放灰色块，换成真内容时页面不跳。 */
 @Composable
 private fun HomeSkeleton(accountName: String, serverName: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // 还没有卡片，焦点先放在这里：不然看不出用户是还在等，还是已经移到左侧导航上了
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        focus.tryRequestFocus()
+    }
+    Column(
+        modifier = Modifier.fillMaxSize().focusRequester(focus).focusable(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         HomeHeader(accountName = accountName, serverName = serverName)
         SkeletonRow(width = ThumbWidth, height = ThumbHeight)
         SkeletonRow(width = PosterWidth, height = PosterHeight)

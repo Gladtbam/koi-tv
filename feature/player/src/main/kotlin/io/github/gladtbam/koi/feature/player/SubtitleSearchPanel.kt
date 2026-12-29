@@ -95,7 +95,8 @@ internal fun SubtitleSearchPanel(
         }
         // 下载中照样能按（不变灰，免得焦点所在的一行失去焦点），播放页这时不接着下载别的
         if (phase !is RemoteSubtitlePhase.Searching && phase !is RemoteSubtitlePhase.SearchFailed) {
-            items(results, key = { "remote/${it.id}" }) { subtitle ->
+            // 几个字幕网站有时给出同一条，重复的会让列表崩溃
+            items(results.distinctBy { it.id }, key = { "remote/${it.id}" }) { subtitle ->
                 ResultItem(subtitle, locale = locale, onClick = { onDownload(subtitle) })
             }
         }

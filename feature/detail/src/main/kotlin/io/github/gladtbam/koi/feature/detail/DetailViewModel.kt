@@ -532,7 +532,7 @@ class DetailViewModel @AssistedInject constructor(
                     // 这一季的最后一集刚从服务器删掉，服务器不再列出这一季
                     refreshed.shownSeasons.none { it.id == selected } -> refreshed.shownSeasons.firstOrNull()
                         ?.let { selectSeason(it.id) }
-                    else -> loadEpisodes(seriesId, selected, quiet = true)
+                    else -> loadEpisodes(seriesId, selected)
                 }
                 loadMissingEpisodes(session, seriesId)
             }
@@ -649,8 +649,8 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
-    /** [quiet] 为 true 时读取失败保留原来的单集列表。 */
-    private fun loadEpisodes(seriesId: String, seasonId: String, quiet: Boolean = false) {
+    /** 已经列着单集时（后台刷新），读取失败就保留原来的；还在显示正在加载的，换成可以重试的提示。 */
+    private fun loadEpisodes(seriesId: String, seasonId: String) {
         episodesJob?.cancel()
         val shown = _uiState.value as? DetailUiState.Series
         if (shown != null && shown.missing.seasons.any { it.id == seasonId }) {
@@ -673,7 +673,8 @@ class DetailViewModel @AssistedInject constructor(
                         // 没有接下来该看的一集时，主按钮播放最先加载的那一季的第一集
                         playTarget = state.playTarget ?: result.value.firstOrNull(),
                     )
-                    is ServerResult.Failure -> if (quiet) state else state.copy(episodes = EpisodeList.Failed)
+                    is ServerResult.Failure ->
+                        if (state.episodes is EpisodeList.Loaded) state else state.copy(episodes = EpisodeList.Failed)
                 }
             }
         }

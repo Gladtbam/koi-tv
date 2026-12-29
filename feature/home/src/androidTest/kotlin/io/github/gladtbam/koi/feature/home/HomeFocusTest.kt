@@ -42,6 +42,7 @@ class HomeFocusTest {
         ),
     )
     private var elsewhere by mutableStateOf(emptyList<ElsewhereItem>())
+    private var loading by mutableStateOf(false)
     private val opened = mutableListOf<String>()
     private val taken = mutableListOf<String>()
 
@@ -50,7 +51,11 @@ class HomeFocusTest {
     @Composable
     private fun Content() {
         HomeScreenContent(
-            uiState = HomeUiState(accountName = "小明", serverName = "家里", content = HomeContent.Rows(rows)),
+            uiState = HomeUiState(
+                accountName = "小明",
+                serverName = "家里",
+                content = if (loading) HomeContent.Loading else HomeContent.Rows(rows),
+            ),
             onItemClick = { opened += it.id },
             onItemMenu = { item, _, inNextUp -> opened += "菜单${item.id}$inNextUp" },
             onOpenRow = {},
@@ -59,6 +64,15 @@ class HomeFocusTest {
             elsewhere = elsewhere,
             onTakeOver = { taken += it.sessionId },
         )
+    }
+
+    private val sidebar = FocusRequester()
+
+    private fun showWithSidebar() = screen.show {
+        Row {
+            Box(Modifier.size(80.dp).focusRequester(sidebar).focusable().semantics { contentDescription = "侧栏" })
+            Content()
+        }
     }
 
     private fun change(block: () -> Unit) {
@@ -118,13 +132,7 @@ class HomeFocusTest {
                 MediaItem(id = "丙", type = MediaType.MOVIE, name = "正在看的"),
             ),
         )
-        val sidebar = FocusRequester()
-        screen.show {
-            Row {
-                Box(Modifier.size(80.dp).focusRequester(sidebar).focusable().semantics { contentDescription = "侧栏" })
-                Content()
-            }
-        }
+        showWithSidebar()
         screen.press(KEYCODE_DPAD_UP)
         screen.assertFocused("正在看的")
         change { sidebar.requestFocus() }
@@ -132,5 +140,24 @@ class HomeFocusTest {
         SystemClock.sleep(300)
         screen.compose.waitForIdle()
         screen.assertFocused("侧栏")
+    }
+
+    @Test
+    fun 还在加载时移到侧栏_读到了也不抢焦点() {
+        loading = true
+        showWithSidebar()
+        change { sidebar.requestFocus() }
+        change { loading = false }
+        SystemClock.sleep(300)
+        screen.compose.waitForIdle()
+        screen.assertFocused("侧栏")
+    }
+
+    @Test
+    fun 一直等着的_读到了焦点在第一张上() {
+        loading = true
+        showWithSidebar()
+        change { loading = false }
+        screen.assertFocused("甲0")
     }
 }

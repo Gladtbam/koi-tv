@@ -37,7 +37,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -232,6 +234,12 @@ class HomeViewModelTest {
         playbackEvents.onUserDataChanged("a3")
         advanceUntilIdle()
         assertEquals(mapOf("resume" to listOf("b5", "a3")), shown())
+        // “接下来”一直读不到时，不能总是留着原来的，不再更新
+        service.resume = ServerResult.Success(listOf(half, item("c1", MediaType.EPISODE).copy(seriesId = "c")))
+        playbackEvents.onUserDataChanged("a3")
+        advanceUntilIdle()
+        assertEquals(setOf("a3", "c1"), shown()["resume"]?.toSet())
+        service.resume = ServerResult.Success(listOf(half))
         // 用户自己点刷新、又没读到“接下来”时，先显示读到的
         viewModel.refresh()
         advanceUntilIdle()
@@ -416,6 +424,40 @@ class HomeViewModelTest {
         viewModel.logout()
         assertEquals(listOf(testSession), signedOut)
         assertTrue(viewModel.uiState.value.loggingOut)
+    }
+
+    @Test
+    fun `自己加的行慢时等一小会儿，先显示其他行，读到了再补上`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        homeLayouts.update(testSession.key) {
+            it.withCustomRow(CustomHomeRow("box", "合集", BrowseKind.FOLDER))
+                .withCustomRow(CustomHomeRow("big", "很大的文件夹", BrowseKind.FOLDER))
+        }
+        for (id in listOf("box", "big")) {
+            service.pages[id] = ServerResult.Success(ItemPage(listOf(item("in $id")), totalCount = 1))
+        }
+        val gate = CompletableDeferred<Unit>()
+        service.browseGates["big"] = gate
+
+        val viewModel = viewModel()
+        assertEquals(HomeContent.Loading, viewModel.uiState.value.content)
+        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        assertEquals(setOf("resume", "custom-box"), viewModel.rows().map { it.key }.toSet())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(setOf("resume", "custom-box", "custom-big"), viewModel.rows().map { it.key }.toSet())
+
+        // 已经显示着的一起换，不会消失一下又出来
+        val again = CompletableDeferred<Unit>()
+        service.browseGates["big"] = again
+        service.resume = ServerResult.Success(listOf(item("r2", MediaType.EPISODE)))
+        playbackEvents.onUserDataChanged("r1")
+        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        fun first() = viewModel.rows().filterIsInstance<HomeRow.Items>().single { it.key == "resume" }.items.first().id
+        assertEquals("r1", first())
+        again.complete(Unit)
+        runCurrent()
+        assertEquals("r2", first())
     }
 
     @Test

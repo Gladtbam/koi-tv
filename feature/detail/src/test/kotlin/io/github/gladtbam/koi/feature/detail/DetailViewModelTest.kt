@@ -658,6 +658,21 @@ class DetailViewModelTest {
         assertEquals(EpisodeList.Loaded(listOf(episode("e1", "s1"))), viewModel.series().episodes)
     }
 
+    @Test
+    fun `单集还在读时被后台刷新打断，又没读到，显示失败可以重试，不一直转圈`() = runTest {
+        service.details["series"] = ServerResult.Success(detail(series))
+        service.seasons = ServerResult.Success(listOf(season("s1", 1)))
+        val slow = CompletableDeferred<Unit>()
+        service.episodesGate = slow
+        val viewModel = viewModel("series")
+        assertEquals(EpisodeList.Loading, viewModel.series().episodes)
+
+        service.episodesGate = null
+        service.episodes["s1"] = ServerResult.Failure(ServerError.UNREACHABLE)
+        playbackEvents.onUserDataChanged("series")
+        assertEquals(EpisodeList.Failed, viewModel.series().episodes)
+    }
+
     // ---- 重看 ----
 
     private fun watched(id: String, seasonId: String, number: Int) =

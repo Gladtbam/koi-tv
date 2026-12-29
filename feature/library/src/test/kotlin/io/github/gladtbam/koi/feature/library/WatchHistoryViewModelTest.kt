@@ -117,6 +117,23 @@ class WatchHistoryViewModelTest {
     }
 
     @Test
+    fun `翻得很远以后分几次重读`() = runTest {
+        for (start in 0 until 420 step PAGE_SIZE) {
+            service.history[start] = page(start + 1..start + PAGE_SIZE, next = start + PAGE_SIZE)
+        }
+        val viewModel = viewModel()
+        repeat(6) { viewModel.loadMore() }
+        assertEquals(420, viewModel.ids().size)
+
+        service.history[0] = page(2..300, next = 300)
+        service.history[300] = page(301..420, next = 420)
+        events.onUserDataChanged("e1")
+        assertEquals(listOf(0 to 300, 300 to 120), service.historyRequests.takeLast(2))
+        assertEquals("e2", viewModel.ids().first())
+        assertEquals(419, viewModel.ids().size)
+    }
+
+    @Test
     fun `标记为没看过后，从头重读到翻过的地方`() = runTest {
         service.history[0] = page(1..60, next = 60)
         service.history[60] = page(61..70, next = null)

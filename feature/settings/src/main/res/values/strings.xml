@@ -513,7 +513,7 @@
     <string name="settings_reset_all">Everything</string>
     <string name="settings_reset_confirm">Restore the defaults for \"%1$s\"?</string>
     <string name="settings_reset_confirm_all">Restore all default settings?</string>
-    <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, screen saver, start at boot, and this account\'s home rows and sidebar.</string>
+    <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, simple interface, screen saver, start at boot, and this account\'s home rows and sidebar.</string>
     <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR, picture brightness, night adjustments, clock and casting.</string>
     <string name="settings_reset_audio">Preferred audio language, passthrough, output channels, silence before sound starts, dialogue boost, volume leveling, night mode and audio sync.</string>
     <string name="settings_reset_subtitles">Preferred subtitle language, position, size, text style, resolution and font substitution rules.</string>

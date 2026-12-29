@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.WatchHistoryPage
 import javax.inject.Inject
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class HomeUiState(
     val accountName: String = "",
@@ -178,6 +180,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** 上一次读时，合成的那一行里哪几部分没读到，见 [mergedRow]。 */
+    private var missedBefore = emptySet<Int>()
+
     /**
      * [quiet] 为 true 时是后台刷新：页面照原样留着，读取失败也不变，不显示加载中和错误。
      * [keepSuggestions] 为 true 时“推荐”还是原来那一批。
@@ -223,8 +228,10 @@ class HomeViewModel @Inject constructor(
      * 读取首页内容，交给 [show]；令牌失效时删掉会话。
      *
      * [keepFailedRows] 为 true 时，这次没读到的行继续显示原来的内容。
-     * 推荐常常比其他行慢：不等它，先显示其他行，读到了再补上。首页上已经有这一行时才一起换，免得它消失一下又出来。
+     * 推荐常常比其他行慢：不等它，先显示其他行，读到了再补上；自己加的行只等一小会儿，同样再补上。
+     * 首页上已经有这一行时才一起换，免得它消失一下又出来。
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun load(
         session: Session,
         keepFailedRows: Boolean,
@@ -285,12 +292,15 @@ class HomeViewModel @Inject constructor(
         val following = nextUpCall?.await()
         val favorites = favoritesCall?.await()
         val latest = latestCalls.map { (library, call) -> library to call.await() }
-        val custom = customCalls.map { (row, call) -> row to call.await() }
+        // 自己加的行有的很慢（几千部的文件夹按评分排），不能因为它们整页都不显示
+        withTimeoutOrNull(CUSTOM_WAIT_MS) { customCalls.forEach { it.second.await() } }
+        customCalls.forEach { (row, call) -> if (row.key in shown) call.await() }
 
         // 自己加的行不算：合集后来不让这个账号看了，有的服务器回的也是“没登录”，不能因此退出账号
         val own = listOfNotNull(resume, following, favorites) + latest.map { it.second }
         if (own.any { it.isExpired }) {
             suggestionsCall?.cancel()
+            customCalls.forEach { it.second.cancel() }
             sessionRepository.expire(session)
             return@coroutineScope
         }
@@ -306,7 +316,9 @@ class HomeViewModel @Inject constructor(
         } else {
             resume
         }
-        val built = buildMap {
+
+        /** 到现在为止读到的各行。 */
+        fun built() = buildMap {
             putItemsRow(HomeRowKeys.CONTINUE_WATCHING, RowTitle.ContinueWatching, CardStyle.THUMB, continued, fallback)
             if (!merged) putItemsRow(HomeRowKeys.NEXT_UP, RowTitle.NextUp, CardStyle.THUMB, following, fallback)
             putItemsRow(HomeRowKeys.FAVORITES, RowTitle.Favorites, CardStyle.POSTER, favorites, fallback)
@@ -319,13 +331,20 @@ class HomeViewModel @Inject constructor(
                     fallback,
                 )
             }
-            for ((row, result) in custom) putCustomRow(row, result, fallback)
+            for ((row, call) in customCalls) if (call.isCompleted) putCustomRow(row, call.getCompleted(), fallback)
         }
         fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
 
-        if (!hasSuggestions && built.isNotEmpty() && suggestionsCall?.isActive == true) {
-            show(HomeContent.Rows(rows(built)))
+        fun showSoFar() {
+            val rows = rows(shown.filterKeys { it == HomeRowKeys.SUGGESTIONS } + built())
+            if (rows.isNotEmpty()) show(HomeContent.Rows(rows))
         }
+
+        if (customCalls.any { it.second.isActive }) {
+            showSoFar()
+            customCalls.forEach { it.second.await() }
+        }
+        if (!hasSuggestions && suggestionsCall?.isActive == true) showSoFar()
         val suggested = suggestionsCall?.await()
         if (suggested?.isExpired == true) {
             sessionRepository.expire(session)
@@ -333,7 +352,7 @@ class HomeViewModel @Inject constructor(
         }
         val rows =
             rows(
-                built + buildMap {
+                built() + buildMap {
                     putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback)
                 },
             )
@@ -352,7 +371,7 @@ class HomeViewModel @Inject constructor(
 
     /**
      * “继续观看”和“接下来”合成的一行。有一边、或者观看历史没读到时，原来有这一行（[hasOld]）就留着原来的，
-     * 没有就先显示读到的。
+     * 没有就先显示读到的。同一部分接着又没读到时不再留：服务器在这个接口上一直出错的话，这一行会从此不再更新。
      */
     private suspend fun mergedRow(
         session: Session,
@@ -361,9 +380,11 @@ class HomeViewModel @Inject constructor(
         history: ServerResult<WatchHistoryPage>?,
         hasOld: Boolean,
     ): ServerResult<List<MediaItem>>? {
-        val failed =
-            listOf(resume, following, history).filterIsInstance<ServerResult.Failure>().firstOrNull { it.failedForNow }
-        if (resume == null || (failed != null && hasOld)) return failed
+        val failed = listOf(resume, following, history).withIndex().filter { it.value.failedForNow }
+        val missed = failed.mapTo(mutableSetOf()) { it.index }
+        val keepsOld = hasOld && missed.isNotEmpty() && (resume.failedForNow || !missedBefore.containsAll(missed))
+        missedBefore = missed
+        if (resume == null || keepsOld) return failed.firstOrNull()?.value as? ServerResult.Failure
         return ServerResult.Success(
             nextUp.merge(
                 session = session,
@@ -421,16 +442,19 @@ class HomeViewModel @Inject constructor(
     private val LibraryType.latestStyle: CardStyle
         get() = if (prefersLandscapeCards) CardStyle.THUMB else CardStyle.POSTER
 
-    private companion object {
+    internal companion object {
         /** 首页布局停下来这么久没再改，才按新的布局重新读。 */
-        const val LAYOUT_SETTLE_MS = 500L
-        const val RESUME_LIMIT = 12
-        const val NEXT_UP_LIMIT = 12
+        private const val LAYOUT_SETTLE_MS = 500L
+        private const val RESUME_LIMIT = 12
+        private const val NEXT_UP_LIMIT = 12
 
         /** 合成一行时用来排先后的观看历史，够找到首页上那几部剧最近看过的一集就行。 */
-        const val HISTORY_LIMIT = 100
-        const val FAVORITES_LIMIT = 24
-        const val LATEST_LIMIT = 16
-        const val CUSTOM_LIMIT = 20
+        private const val HISTORY_LIMIT = 100
+        private const val FAVORITES_LIMIT = 24
+        private const val LATEST_LIMIT = 16
+        private const val CUSTOM_LIMIT = 20
+
+        /** 自己加的行最多比其他行多等这么久。 */
+        const val CUSTOM_WAIT_MS = 1_000L
     }
 }

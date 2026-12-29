@@ -64,7 +64,7 @@ With **Settings → Playback → Auto-play next movie in collection** on, when a
 
 ## Suggest what to watch next
 
-When a movie or the last episode of a series ends and nothing else is set to play, Koi opens **What to watch next**. It lists other titles in the same collection first, then titles the server considers similar, with the ones you haven't watched at the front. Select one to open its details page, or press Back to return to the page you came from. If there is nothing to list, you go straight back to the details page.
+When a movie or the last episode of a series ends and nothing else is set to play, Koi opens **What to watch next**. It lists other titles in the same collection first (in a large collection, only those released before and after it), then titles the server considers similar, with the ones you haven't watched at the front. Select one to open its details page, or press Back to return to the page you came from. If there is nothing to list, you go straight back to the details page.
 
 It doesn't appear when an episode ends and only **Auto-play next episode** is off. It also doesn't appear when you watch together, when the sleep timer stops playback, or with the [simple interface](./appearance.md#simple-interface). You can turn it off in **Settings → Playback → Suggest what to watch next**.
 

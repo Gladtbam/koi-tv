@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -53,7 +55,9 @@ fun NumberDialog(
                 .announced(title)
                 .spokenNow(note.takeIf { isError })
                 .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-                .padding(horizontal = 40.dp, vertical = 28.dp)
+                // 界面调到最大、标题又有两行时屏幕放不下：焦点移到最后一行时滚过去
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 40.dp, vertical = 24.dp)
                 .onPreviewKeyEvent { event ->
                     val keyCode = event.nativeKeyEvent.keyCode
                     val digit = digitOf(keyCode)
@@ -65,7 +69,7 @@ fun NumberDialog(
                     true
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // 对话框不在 Surface 里，文字颜色要自己给
             Text(

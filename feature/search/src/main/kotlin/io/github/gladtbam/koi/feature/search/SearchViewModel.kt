@@ -201,8 +201,11 @@ class SearchViewModel @Inject constructor(
         val found = search(session, before.query)
         if (found.failure == ServerError.SESSION_EXPIRED) {
             sessionRepository.expire(session)
-        } else if (found.rows.isNotEmpty()) {
-            _uiState.update { if (it.query == before.query) it.copy(content = shown.copy(rows = found.rows)) else it }
+        } else if (found.rows.isNotEmpty() || found.failure == null) {
+            // 搜到的都刚从服务器上删掉了，就一个也没有
+            val nothing = found.rows.isEmpty() && shown.people.isEmpty()
+            val content = if (nothing) SearchContent.NoResults else shown.copy(rows = found.rows)
+            _uiState.update { if (it.query == before.query) it.copy(content = content) else it }
         }
     }
 

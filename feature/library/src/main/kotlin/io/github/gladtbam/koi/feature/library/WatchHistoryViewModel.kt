@@ -127,9 +127,16 @@ class WatchHistoryViewModel @Inject constructor(
     private suspend fun refresh() {
         if (_uiState.value !is WatchHistoryUiState.Loaded) return
         val session = sessionRepository.activeSession.first() ?: return
-        val page = read(session, start = 0, limit = requested) ?: return
-        items = page.items
-        nextStart = page.nextStart
+        // 翻得很远以后要重读的可能有几千项，分几次要：一次全要，弱盒子内存不够，服务器也可能超时
+        val fresh = mutableListOf<WatchedItem>()
+        var next: Int? = 0
+        while (next != null && next < requested) {
+            val page = read(session, next, minOf(REFRESH_SIZE, requested - next)) ?: return
+            fresh += page.items
+            next = page.nextStart
+        }
+        items = fresh.distinctBy { it.item.id }
+        nextStart = next
         show()
     }
 
@@ -144,6 +151,9 @@ class WatchHistoryViewModel @Inject constructor(
 
     internal companion object {
         const val PAGE_SIZE = 60
+
+        /** 重读翻过的部分时一次要这么多。 */
+        const val REFRESH_SIZE = 300
 
         /** 一次至少多出这么多项，不够就接着读。 */
         const val MIN_NEW_ITEMS = 12

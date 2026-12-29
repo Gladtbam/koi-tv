@@ -503,7 +503,7 @@
     <string name="settings_reset_all">全部</string>
     <string name="settings_reset_confirm">將「%1$s」恢復為預設設定？</string>
     <string name="settings_reset_confirm_all">將全部設定恢復為預設？</string>
-    <string name="settings_reset_interface">包括主題、介面和海報大小、片名、動畫、螢幕保護程式、開機自動開啟，以及目前帳號的首頁和側邊欄。</string>
+    <string name="settings_reset_interface">包括主題、介面和海報大小、片名、動畫、簡潔介面、螢幕保護程式、開機自動開啟，以及目前帳號的首頁和側邊欄。</string>
     <string name="settings_reset_playback">包括影格率、自動播放、跳過片頭片尾、畫質、緩衝、HDR、畫面亮度、夜間自動調整、時鐘和投放。</string>
     <string name="settings_reset_audio">包括慣用音軌語言、直通、輸出聲道、開頭的靜音、對白增強、統一各片音量、夜間模式和影音同步。</string>
     <string name="settings_reset_subtitles">包括慣用字幕語言、位置、大小、文字字幕樣式、算繪解析度和字型替代規則。</string>

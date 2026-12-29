@@ -192,7 +192,8 @@ internal fun EpisodeRow(
             }
         }
     }
-    typing?.let { initial ->
+    // 输入时这一季的单集变少了（服务器上删了几集），不再分段，也就不用按集数找了
+    typing?.takeIf { ranges.ranges.isNotEmpty() }?.let { initial ->
         EpisodeNumberDialog(
             ranges = ranges,
             initial = initial,

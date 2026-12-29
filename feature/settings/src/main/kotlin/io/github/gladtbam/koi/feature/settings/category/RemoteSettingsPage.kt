@@ -23,6 +23,7 @@ import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.model.RemoteKeyHelp
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.RemoteKeyHelpCard
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.remoteKeyHelpSpeech
@@ -94,7 +95,9 @@ internal fun RemoteSettingsPage(
         }
     }
     if (helpOpen) {
-        KeyHelpDialog(RemoteKeyBindings.help(uiState.keyBindings), seekSeconds, onDismiss = { helpOpen = false })
+        // 简洁界面里有的操作不起作用，说明里也不列
+        val bindings = uiState.keyBindings.let { if (LocalInterfaceEffects.current.simple) it.simple() else it }
+        KeyHelpDialog(RemoteKeyBindings.help(bindings), seekSeconds, onDismiss = { helpOpen = false })
     }
 }
 

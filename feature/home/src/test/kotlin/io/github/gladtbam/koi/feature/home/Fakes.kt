@@ -83,12 +83,16 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
         details: Boolean,
     ): ServerResult<ItemPage> {
         browsed += Triple(parentId, sort, filter)
+        browseGates[parentId]?.await()
         return pages[parentId] ?: ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
     }
 
     /** 自己加的行：每个合集（同类的是空字符串）里的内容，和请求过的。 */
     val pages = mutableMapOf<String, ServerResult<ItemPage>>()
     val browsed = mutableListOf<Triple<String, BrowseSort, BrowseFilter>>()
+
+    /** 有的话等它完成才返回，模拟服务器读得慢。 */
+    val browseGates = mutableMapOf<String, CompletableDeferred<Unit>>()
 
     override suspend fun seasons(session: Session, seriesId: String): ServerResult<List<MediaItem>> = error("首页用不到")
     override suspend fun nextEpisode(session: Session, seriesId: String, episodeId: String): ServerResult<MediaItem?> =

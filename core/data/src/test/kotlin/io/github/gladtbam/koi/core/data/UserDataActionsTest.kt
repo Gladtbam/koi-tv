@@ -10,6 +10,7 @@ import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.FakeStoppedReports
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,13 +24,21 @@ class UserDataActionsTest {
     /** 每个条目存的结果，没列出的都成功。 */
     private val results = mutableMapOf<String, ServerError>()
 
+    /** 不为空时收藏等它完成才存，模拟网络慢。 */
+    private var gate: CompletableDeferred<Unit>? = null
+    private val saved = mutableListOf<Pair<String, Boolean>>()
+
     private val library = object : MediaLibraryService by unused() {
         private fun result(itemId: String) =
             results[itemId]?.let { ServerResult.Failure(it) } ?: ServerResult.Success(Unit)
 
         override suspend fun setPlayed(session: Session, itemId: String, played: Boolean) = result(itemId)
 
-        override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean) = result(itemId)
+        override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> {
+            gate?.await()
+            saved += itemId to favorite
+            return result(itemId)
+        }
 
         override suspend fun removeFromResume(session: Session, itemId: String) = result(itemId)
 
@@ -80,6 +89,21 @@ class UserDataActionsTest {
         actions.setFavorite("a", favorite = true, failures::add)
         assertTrue(stoppedReports.forgotten.isEmpty())
         assertEquals(listOf("a"), changed)
+    }
+
+    @Test
+    fun `连着按两下时一个接一个存，别的条目不用等`() {
+        val slow = CompletableDeferred<Unit>()
+        gate = slow
+        actions.setFavorite("a", favorite = true, failures::add)
+        gate = null
+        actions.setFavorite("a", favorite = false, failures::add)
+        actions.setFavorite("b", favorite = true, failures::add)
+        assertEquals(listOf("b" to true), saved)
+        slow.complete(Unit)
+        assertEquals(listOf("b" to true, "a" to true, "a" to false), saved)
+        actions.setFavorite("a", favorite = true, failures::add)
+        assertEquals("a" to true, saved.last())
     }
 
     @Test
