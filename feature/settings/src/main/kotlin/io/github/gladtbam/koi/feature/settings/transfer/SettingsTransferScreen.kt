@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -29,7 +28,6 @@ import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 
@@ -82,7 +80,7 @@ private fun ImportResult(result: SettingsImport) {
     val text = importText(result)
     Text(
         text = text,
-        modifier = Modifier.widthIn(max = ContentMaxWidth).spokenNow(text),
+        modifier = Modifier.spokenNow(text),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.secondary,
     )

@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.settings.fonts
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -28,7 +27,6 @@ import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenProgress
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
@@ -110,7 +108,6 @@ private fun PackRow(
             }
         },
         modifier = modifier
-            .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
             .spokenNow(confirm)
             // 取消下载、删掉以后念“按确认键下载”
@@ -252,7 +249,7 @@ private fun SubstituteRow(
         onSelect = onChoose,
         detail = detail,
         panelDescription = detail,
-        modifier = modifier.widthIn(max = ContentMaxWidth),
+        modifier = modifier,
     )
 }
 

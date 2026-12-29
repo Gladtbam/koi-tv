@@ -2,7 +2,6 @@ package io.github.gladtbam.koi.core.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,7 +18,7 @@ import androidx.tv.material3.Text
 fun LanAddress(urls: List<String>?, failed: Boolean, notAllowed: Boolean, hint: String, modifier: Modifier = Modifier) {
     ActionListItem(
         onClick = {},
-        modifier = modifier.widthIn(max = ContentMaxWidth),
+        modifier = modifier,
         headlineContent = {
             Column {
                 when {
@@ -41,5 +40,3 @@ fun LanAddress(urls: List<String>?, failed: Boolean, notAllowed: Boolean, hint: 
         },
     )
 }
-
-private val ContentMaxWidth = 720.dp

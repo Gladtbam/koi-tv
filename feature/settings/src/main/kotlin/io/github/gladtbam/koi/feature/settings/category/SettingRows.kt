@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,7 +33,6 @@ import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.scrollToRestored
 import io.github.gladtbam.koi.core.ui.spokenList
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -101,7 +99,7 @@ private const val ROW_WAIT_MS = 2_000L
 
 /** 一行设置的宽度和焦点记忆。每页第一行的 [isDefault] 是 true，进来时焦点在它上面。 */
 internal fun Modifier.settingRow(focusMemory: FocusMemory, key: String, isDefault: Boolean = false): Modifier =
-    widthIn(max = ContentMaxWidth).restorableFocus(focusMemory, key, isDefault)
+    restorableFocus(focusMemory, key, isDefault)
 
 /** 一个开关。整行可以按，右边的开关只显示状态。 */
 @Composable

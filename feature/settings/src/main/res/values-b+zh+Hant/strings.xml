@@ -20,7 +20,7 @@
     <string name="settings_subtitles_detail">慣用語言、樣式、字型</string>
     <string name="settings_remote">遙控器</string>
     <string name="settings_remote_detail">按鍵、快轉倒轉的秒數</string>
-    <string name="settings_about_detail">版本和更新、裝置能力、儲存空間、匯出和匯入設定、授權</string>
+    <string name="settings_about_detail">版本和更新、裝置能力、儲存空間、匯出和匯入、授權</string>
     <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">目前使用</string>
     <string name="settings_add_account">新增帳號</string>

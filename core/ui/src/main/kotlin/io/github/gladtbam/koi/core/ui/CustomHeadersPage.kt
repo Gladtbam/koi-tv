@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -99,13 +98,12 @@ fun CustomHeadersPage(
             state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } }
             Text(
                 text = intro,
-                modifier = Modifier.widthIn(max = ContentMaxWidth).padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyColumn(
                 modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
                     .fillMaxHeight()
                     .focusMemoryContainer(focusMemory),
                 contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
@@ -207,8 +205,6 @@ private fun HeaderEdit.text(): String = when (this) {
         HeaderProblem.TOO_MANY -> stringResource(R.string.ui_headers_error_too_many, HeaderRules.MAX_HEADERS)
     }
 }
-
-private val ContentMaxWidth = 720.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable

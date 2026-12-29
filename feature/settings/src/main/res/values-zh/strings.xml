@@ -20,7 +20,7 @@
     <string name="settings_subtitles_detail">首选语言、样式、字体</string>
     <string name="settings_remote">遥控器</string>
     <string name="settings_remote_detail">按键、快进快退的秒数</string>
-    <string name="settings_about_detail">版本和更新、设备能力、存储占用、导出和导入设置、许可</string>
+    <string name="settings_about_detail">版本和更新、设备能力、存储占用、导出和导入、许可</string>
     <string name="settings_about_new_version">有新版本 %1$s</string>
     <string name="settings_account_current">当前使用</string>
     <string name="settings_add_account">添加账号</string>

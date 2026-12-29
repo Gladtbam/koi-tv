@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -63,7 +62,6 @@ import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SectionTitle
@@ -155,7 +153,6 @@ internal fun FontsContent(
                 ActionListItem(
                     onClick = {},
                     modifier = Modifier
-                        .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = "bundled"),
                     headlineContent = { Text(stringResource(R.string.fonts_bundled_name)) },
                     supportingContent = { Text(stringResource(R.string.fonts_bundled_detail)) },
@@ -205,7 +202,6 @@ private fun ImportResult(report: FontImportReport) {
         Text(
             text = line,
             modifier = Modifier
-                .widthIn(max = ContentMaxWidth)
                 .padding(top = 8.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.secondary,
@@ -273,7 +269,6 @@ private fun ImportedFontRow(font: LocalFont, onDelete: () -> Unit, modifier: Mod
     ActionListItem(
         onClick = { if (confirming) onDelete() else confirming = true },
         modifier = modifier
-            .widthIn(max = ContentMaxWidth)
             .onFocusChanged { if (!it.isFocused) confirming = false }
             .spokenNow(confirm),
         headlineContent = { Text(text = faceName(font.faces), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -302,7 +297,7 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
     }
     val status = server.status
     item {
-        Column(modifier = Modifier.widthIn(max = ContentMaxWidth)) {
+        Column {
             Paragraph(serverSummary(server.serverName, status))
             status?.let { ServerNotes(it) }
         }
@@ -324,7 +319,6 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
             ActionListItem(
                 onClick = {},
                 modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
                     .restorableFocus(focusMemory, key = "server/${font.fileName}"),
                 headlineContent = { Text(text = faceName(font.faces), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 supportingContent = {

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -69,7 +67,6 @@ fun LicensesScreen(onOpen: (id: String) -> Unit, modifier: Modifier = Modifier) 
                 Text(
                     text = stringResource(R.string.licenses_intro),
                     modifier = Modifier
-                        .widthIn(max = ContentMaxWidth)
                         .padding(bottom = 16.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -79,7 +76,6 @@ fun LicensesScreen(onOpen: (id: String) -> Unit, modifier: Modifier = Modifier) 
                 ActionListItem(
                     onClick = { onOpen(entry.id) },
                     modifier = Modifier
-                        .widthIn(max = ContentMaxWidth)
                         .restorableFocus(focusMemory, key = entry.id, isDefault = entry === LicenseEntries.first()),
                     headlineContent = { Text(text = entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text(text = entry.license, maxLines = 1, overflow = TextOverflow.Ellipsis) },

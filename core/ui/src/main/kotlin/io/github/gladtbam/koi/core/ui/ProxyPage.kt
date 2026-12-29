@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -138,13 +137,12 @@ fun ProxyPage(
             state.result?.let { key(it) { Spacer(Modifier.spokenNow(it.text())) } }
             Text(
                 text = intro,
-                modifier = Modifier.widthIn(max = ContentMaxWidth).padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyColumn(
                 modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
                     .fillMaxHeight()
                     .focusMemoryContainer(focusMemory),
                 contentPadding = PaddingValues(top = 8.dp, bottom = KoiDimens.SafeAreaVertical),
@@ -258,8 +256,6 @@ private val ProxyType.label: String
         ProxyType.HTTP -> "HTTP"
         ProxyType.SOCKS5 -> "SOCKS5"
     }
-
-private val ContentMaxWidth = 720.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable

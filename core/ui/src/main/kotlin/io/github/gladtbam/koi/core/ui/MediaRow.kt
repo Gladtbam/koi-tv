@@ -45,8 +45,6 @@ fun MediaRow(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
-        // 右边挨着字母跳转栏
-        focusedScale = 1.02f,
         headlineContent = { Text(workTitle(item), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Column {

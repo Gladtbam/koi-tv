@@ -30,8 +30,6 @@ import androidx.tv.material3.Switch
 /**
  * 按下去做一件事的一行：打开面板、进下一页、切换开关。在几项里选一项的用 `ListItem` 或 [TrackListItem]。
  *
- * [focusedScale] 是获得焦点时放大多少，行很宽时要小一些，不然会盖住两边的内容。
- *
  * 外观和 `ListItem` 一样。`ListItem` 总带着选中状态，读屏每一行都会先念一句“未选择”，用在这里会让人误会。
  */
 @Composable
@@ -44,7 +42,6 @@ fun ActionListItem(
     leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    focusedScale: Float = 1.05f,
 ) {
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -69,7 +66,8 @@ fun ActionListItem(
             disabledContainerColor = Color.Transparent,
             disabledContentColor = colors.onSurface,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
+        // 很多行和屏幕一样宽，放大得多了文字会左右跳，还会盖住两边的内容
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
         Row(
             modifier = Modifier.defaultMinSize(minHeight = minHeight).padding(horizontal = 16.dp, vertical = 12.dp),

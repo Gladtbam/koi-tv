@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -46,7 +45,6 @@ internal fun SettingsListPage(
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .widthIn(max = ContentMaxWidth)
                     .fillMaxHeight()
                     .focusMemoryContainer(focusMemory)
                     .then(listModifier),
@@ -64,7 +62,6 @@ internal fun Paragraph(text: String) {
     Text(
         text = text,
         modifier = Modifier
-            .widthIn(max = ContentMaxWidth)
             .padding(vertical = 4.dp),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

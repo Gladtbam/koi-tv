@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -63,7 +62,6 @@ import io.github.gladtbam.koi.core.ui.returnFocusToLast
 import io.github.gladtbam.koi.core.ui.scrollToRestored
 import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
-import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsCategory
 import io.github.gladtbam.koi.feature.settings.SettingsViewModel
@@ -200,7 +198,7 @@ internal fun SettingsSearchContent(
                 items(results, key = { it.key }) { found ->
                     ActionListItem(
                         onClick = { onOpen(found.setting.entry.category, found.row) },
-                        modifier = Modifier.widthIn(max = ContentMaxWidth)
+                        modifier = Modifier
                             .restorableFocus(focusMemory, key = found.key),
                         headlineContent = { Text(found.setting.title) },
                         supportingContent = {

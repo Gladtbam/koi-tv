@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.settings
 
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +34,7 @@ internal fun PinLockRow(account: AccountItem, actions: AccountLockActions, modif
     SwitchListItem(
         checked = account.locked,
         onClick = { dialogOpen = true },
-        modifier = modifier.widthIn(max = ContentMaxWidth),
+        modifier = modifier,
         headlineContent = { Text(stringResource(R.string.settings_pin)) },
         supportingContent = { Text(stringResource(R.string.settings_pin_detail, account.name)) },
     )
@@ -69,7 +68,7 @@ internal fun SettingsLockRow(modifier: Modifier = Modifier, viewModel: SettingsL
     SwitchListItem(
         checked = enabled,
         onClick = { dialogOpen = true },
-        modifier = modifier.widthIn(max = ContentMaxWidth),
+        modifier = modifier,
         headlineContent = { Text(stringResource(R.string.settings_lock)) },
         supportingContent = { Text(stringResource(R.string.settings_lock_detail)) },
     )
@@ -99,7 +98,7 @@ internal fun AskAccountRow(enabled: Boolean, onChange: (Boolean) -> Unit, modifi
     SwitchListItem(
         checked = enabled,
         onClick = { onChange(!enabled) },
-        modifier = modifier.widthIn(max = ContentMaxWidth),
+        modifier = modifier,
         headlineContent = { Text(stringResource(R.string.settings_ask_account)) },
         supportingContent = { Text(stringResource(R.string.settings_ask_account_detail)) },
     )

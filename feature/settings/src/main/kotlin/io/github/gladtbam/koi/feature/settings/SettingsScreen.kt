@@ -1,28 +1,34 @@
 package io.github.gladtbam.koi.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.update.UpdateStatus
 import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
-import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -33,15 +39,10 @@ import io.github.gladtbam.koi.feature.settings.category.AboutSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.AccountSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.AudioSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.InterfaceSettingsPage
-import io.github.gladtbam.koi.feature.settings.category.LinkSettingRow
 import io.github.gladtbam.koi.feature.settings.category.PlaybackSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.RemoteSettingsPage
 import io.github.gladtbam.koi.feature.settings.category.SubtitleSettingsPage
-import io.github.gladtbam.koi.feature.settings.category.settingRow
 import kotlinx.coroutines.flow.first
-
-/** 一栏内容的最大宽度：电视上整行拉满太宽，眼睛要从左扫到右。 */
-internal val ContentMaxWidth = 720.dp
 
 /** 设置页：列出各个分类，按下打开。 */
 @Composable
@@ -67,7 +68,9 @@ private fun SettingsCategories(
     val focusMemory = rememberFocusMemory()
     RestoreFocusEffect(focusMemory, Unit)
     Surface(modifier = modifier.fillMaxSize().announced(stringResource(R.string.settings_title))) {
-        LazyColumn(
+        // 两列正好一屏放下全部分类，界面放大后才要往下滚
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
             // 从左侧导航回来时回到原来的分类
             modifier = Modifier
                 .focusMemoryContainer(focusMemory)
@@ -76,46 +79,69 @@ private fun SettingsCategories(
                 horizontal = KoiDimens.SafeAreaHorizontal,
                 vertical = KoiDimens.SafeAreaVertical,
             ),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(bottom = 16.dp),
                 )
             }
             item(key = "search") {
-                LinkSettingRow(
+                CategoryCard(
                     title = stringResource(R.string.settings_search),
                     detail = stringResource(R.string.settings_search_detail),
                     onClick = onSearch,
-                    modifier = Modifier.settingRow(focusMemory, "search"),
+                    modifier = Modifier.restorableFocus(focusMemory, "search"),
                 )
             }
             items(SettingsCategory.entries, key = { it.name }) { category ->
                 val (title, detail) = categoryText(category)
-                ActionListItem(
-                    onClick = { onOpen(category) },
-                    modifier = Modifier
-                        .widthIn(max = ContentMaxWidth)
-                        .restorableFocus(
-                            focusMemory,
-                            key = category.name,
-                            isDefault = category == SettingsCategory.entries.first(),
-                        ),
-                    headlineContent = { Text(stringResource(title)) },
-                    supportingContent = {
-                        Text(
-                            if (category == SettingsCategory.ABOUT && newVersion != null) {
-                                stringResource(R.string.settings_about_new_version, newVersion)
-                            } else {
-                                stringResource(detail)
-                            },
-                        )
+                CategoryCard(
+                    title = stringResource(title),
+                    detail = if (category == SettingsCategory.ABOUT && newVersion != null) {
+                        stringResource(R.string.settings_about_new_version, newVersion)
+                    } else {
+                        stringResource(detail)
                     },
+                    onClick = { onOpen(category) },
+                    modifier = Modifier.restorableFocus(
+                        focusMemory,
+                        key = category.name,
+                        isDefault = category == SettingsCategory.entries.first(),
+                    ),
                 )
             }
+        }
+    }
+}
+
+/** 一个分类。同一排的两张一样高，说明最多两行。 */
+@Composable
+private fun CategoryCard(title: String, detail: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = ClickableSurfaceDefaults.shape(MaterialTheme.shapes.medium),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+    ) {
+        Column(
+            modifier = Modifier.heightIn(min = 88.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = detail,
+                modifier = Modifier.alpha(0.8f),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

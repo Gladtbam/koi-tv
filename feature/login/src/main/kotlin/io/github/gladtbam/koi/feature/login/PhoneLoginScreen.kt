@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,7 +80,7 @@ internal fun PhoneLoginContent(page: LanPageState, uiState: PhoneLoginUiState, m
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(text = stringResource(R.string.login_phone_title), style = MaterialTheme.typography.headlineMedium)
-            LoginStatus(uiState, Modifier.widthIn(max = ContentMaxWidth).padding(bottom = 8.dp))
+            LoginStatus(uiState, Modifier.padding(bottom = 8.dp))
             LanAddress(
                 urls = page.addresses,
                 failed = page == LanPageState.Failed,
@@ -105,8 +104,6 @@ private fun LoginStatus(uiState: PhoneLoginUiState, modifier: Modifier = Modifie
     }
     HintText(status ?: stringResource(R.string.login_phone_intro), modifier.spokenNow(status))
 }
-
-private val ContentMaxWidth = 720.dp
 
 @Preview(device = "id:tv_1080p")
 @Composable
