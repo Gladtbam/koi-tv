@@ -108,9 +108,6 @@ data class RelatedItems(
     val similar: List<MediaItem> = emptyList(),
 )
 
-/** 条目所在的一个合集和合集里的其他条目，按年份从早到晚。 */
-data class CollectionRow(val collection: MediaItem, val items: List<MediaItem>)
-
 sealed interface EpisodeList {
     data object Loading : EpisodeList
     data object Failed : EpisodeList
@@ -130,7 +127,7 @@ class DetailViewModel @AssistedInject constructor(
     private val playbackEvents: PlaybackEvents,
     private val userData: UserDataActions,
     private val playbackPrefetch: PlaybackPrefetch,
-    private val collectionIndex: CollectionIndex,
+    private val relatedTitles: RelatedTitles,
     private val localSubtitles: LocalSubtitles,
     private val versionChooser: VersionChooser,
     private val rewatches: Rewatches,
@@ -432,7 +429,7 @@ class DetailViewModel @AssistedInject constructor(
             val shown = _related.value.similar.takeIf { keepSimilar && it.isNotEmpty() }
             val similar = async {
                 if (shown == null) {
-                    libraryService.similarItems(session, item.id, SIMILAR_LIMIT)
+                    relatedTitles.similar(session, item.id)
                 } else {
                     libraryService.itemsByIds(
                         session,
@@ -446,29 +443,11 @@ class DetailViewModel @AssistedInject constructor(
             _related.update { current ->
                 current.copy(
                     extras = extraItems ?: current.extras,
-                    similar = similarItems?.filter { it.type in OPENABLE_TYPES } ?: current.similar,
+                    similar = similarItems?.filter { it.type in RelatedTitles.OPENABLE_TYPES } ?: current.similar,
                 )
             }
-            val collections = collectionRows(session, item.id) ?: return@launch
+            val collections = relatedTitles.collections(session, item.id) ?: return@launch
             _related.update { it.copy(collections = collections) }
-        }
-    }
-
-    /** 每个包含它的合集一行，列出合集里的其他条目；合集的索引读不到时为 null。 */
-    private suspend fun collectionRows(session: Session, itemId: String): List<CollectionRow>? {
-        val containing = (collectionIndex.collectionsContaining(session, itemId) as? ServerResult.Success)?.value
-            ?: return null
-        return coroutineScope {
-            containing.take(MAX_COLLECTION_ROWS).map { contents ->
-                async {
-                    val others = contents.itemIds.filter { it != itemId }
-                    if (others.isEmpty()) return@async null
-                    (libraryService.itemsByIds(session, others) as? ServerResult.Success)?.value
-                        ?.filter { it.type in OPENABLE_TYPES }
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let { CollectionRow(contents.collection, it) }
-                }
-            }.awaitAll().filterNotNull()
         }
     }
 
@@ -729,14 +708,5 @@ class DetailViewModel @AssistedInject constructor(
 
         /** 有所属合集和相似条目的类型。单集和季跟着剧集，不单独列。 */
         val RELATED_TYPES = setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.VIDEO)
-
-        /** 能打开详情页的类型；文件夹之类的不放进卡片行。 */
-        val OPENABLE_TYPES =
-            setOf(MediaType.MOVIE, MediaType.SERIES, MediaType.SEASON, MediaType.EPISODE, MediaType.VIDEO)
-
-        const val SIMILAR_LIMIT = 16
-
-        /** 一部电影同时在好几个合集里时，最多列这么多个。 */
-        const val MAX_COLLECTION_ROWS = 3
     }
 }

@@ -229,4 +229,4 @@ private fun lifeLines(person: PersonDetail): List<String> {
 private const val OVERVIEW_LINES = 5
 
 /** 背景图再压暗的程度：上面有头像、简介和一排排卡片，要看得清。 */
-private const val BACKDROP_DIM = 0.55f
+internal const val BACKDROP_DIM = 0.55f

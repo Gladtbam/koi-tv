@@ -87,7 +87,7 @@ class DetailViewModelTest {
 
     private fun viewModel(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-        CollectionIndex(service, scope), localSubtitles, versionChooser, rewatches,
+        RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
     ).also { showing(it.uiState) }
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
@@ -486,7 +486,7 @@ class DetailViewModelTest {
         service.collections = ServerResult.Failure(ServerError.UNREACHABLE)
         val viewModel = DetailViewModel(
             "movie", sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
-            CollectionIndex(service, scope), localSubtitles, versionChooser, rewatches,
+            RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
         )
         assertEquals(754_000L, viewModel.playable().detail.item.resumePositionMillis)
         assertTrue(viewModel.related.value.collections.isEmpty())

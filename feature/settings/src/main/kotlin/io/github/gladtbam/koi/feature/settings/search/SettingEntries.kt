@@ -191,6 +191,12 @@ private fun playbackEntries(): List<SettingEntry> {
             R.string.settings_auto_play_collection,
             R.string.settings_auto_play_collection_detail,
         ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
+            "suggestAfterPlay",
+            R.string.settings_suggest_after_play,
+            R.string.settings_suggest_after_play_detail,
+        ),
         SettingEntry(SettingsCategory.PLAYBACK, "skipIntro", R.string.settings_skip_intro),
         SettingEntry(
             SettingsCategory.PLAYBACK,

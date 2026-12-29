@@ -137,6 +137,10 @@ data class ItemDetailKey(val itemId: String) : NavKey
 @Serializable
 data class PersonKey(val personId: String) : NavKey
 
+/** 放完电影或者整部剧 [titleId] 之后的“接着看什么”。 */
+@Serializable
+data class AfterPlayKey(val titleId: String, val name: String) : NavKey
+
 /**
  * 媒体库页：媒体库、合集或文件夹 [parentId] 里的内容。[landscape] 为 true 时用横版卡片。
  * [topLevel] 为 true 的是媒体库本身，页面左边有导航；合集、文件夹里面的下一层没有。

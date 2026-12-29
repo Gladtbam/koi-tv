@@ -102,6 +102,21 @@ class UpNextTest {
     }
 
     @Test
+    fun `没有下一集才算最后一集，关了自动播放或者没读到的不算`() = runTest {
+        settings = FakePlaybackSettingsRepository(PlaybackSettings(autoPlayNext = false))
+        suspend fun isLast(answer: ServerResult<MediaItem?>): Boolean {
+            library.nextEpisode = { answer }
+            val upNext = upNext(this)
+            upNext.find(testSession, episode("e1"))
+            assertNull(upNext.awaitAutoPlay())
+            return upNext.isLast
+        }
+        assertTrue(isLast(ServerResult.Success(null)))
+        assertFalse(isLast(ServerResult.Success(episode("e2"))))
+        assertFalse(isLast(ServerResult.Failure(ServerError.UNREACHABLE)))
+    }
+
+    @Test
     fun `剧集接着放下一集，设置里关了自动播放时只有按键才放`() = runTest {
         library.nextEpisode = { ServerResult.Success(episode("e2")) }
         val upNext = upNext(this)

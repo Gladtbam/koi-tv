@@ -73,7 +73,7 @@ internal class ItemSwitcher(
     private var failed = false
 
     /** 播完了、还没定接着放什么时，没有可放的就调它退出。 */
-    private var finish: (() -> Unit)? = null
+    private var finish: (suspend () -> Unit)? = null
 
     private var job: Job? = null
     private var reason = Reason.NEXT
@@ -211,7 +211,7 @@ internal class ItemSwitcher(
     }
 
     /** 播完了：该接着放下一项时换过去，否则 [finish]。 */
-    fun ended(finish: () -> Unit) {
+    fun ended(finish: suspend () -> Unit) {
         if (waitingFor == Reason.ENDED) return
         val next = nextToPlay()
         this.finish = finish

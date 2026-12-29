@@ -15,6 +15,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.AfterPlay
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.FontRulesRepository
@@ -115,6 +116,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val versionChooser: VersionChooser,
     private val itemPreparer: ItemPreparer,
     private val collectionIndex: CollectionIndex,
+    private val afterPlay: AfterPlay,
     private val keyHelp: PlayerKeyHelp,
     private val parallelLoading: ParallelLoadingSetting,
     playPlans: PlayPlans.Factory,
@@ -1090,7 +1092,10 @@ class PlayerViewModel @AssistedInject constructor(
             if (!moved) stage.ui.value = PlayerUiState.Finished
             return
         }
-        switcher.ended { stage.ui.value = PlayerUiState.Finished }
+        switcher.ended {
+            playing?.takeIf { upNext.isLast }?.let { afterPlay.onFinished(it.session, it.item) }
+            stage.ui.value = PlayerUiState.Finished
+        }
     }
 
     /** 新建播放器并开始加载，见 [SelectedTracks.want]。 */

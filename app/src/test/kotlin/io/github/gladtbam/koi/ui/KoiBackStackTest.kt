@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.ui
 
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.FinishedTitle
 import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
@@ -12,6 +13,7 @@ import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayedFilter
 import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
+import io.github.gladtbam.koi.navigation.AfterPlayKey
 import io.github.gladtbam.koi.navigation.FacetsKey
 import io.github.gladtbam.koi.navigation.HomeKey
 import io.github.gladtbam.koi.navigation.ItemDetailKey
@@ -34,6 +36,15 @@ class KoiBackStackTest {
         stack.openItem("other")
         stack.openPerson("actor")
         assertEquals(listOf(home, ItemDetailKey("movie"), PersonKey("actor")), stack)
+    }
+
+    @Test
+    fun `放完一部又放完一部，“接着看什么”只留最后一页`() {
+        stack.openItem("a")
+        stack.openAfterPlay(FinishedTitle("koi", "a", "甲"))
+        stack.openItem("b")
+        stack.openAfterPlay(FinishedTitle("koi", "b", "乙"))
+        assertEquals(listOf(home, ItemDetailKey("a"), ItemDetailKey("b"), AfterPlayKey("b", "乙")), stack)
     }
 
     @Test

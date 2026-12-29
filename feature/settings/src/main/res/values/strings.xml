@@ -151,6 +151,8 @@
     <string name="settings_auto_play_next_detail">When an episode ends, the next one starts right away. When off, playback stops at the end of the episode</string>
     <string name="settings_auto_play_collection">Auto-play next movie in collection</string>
     <string name="settings_auto_play_collection_detail">When a movie ends, the next one in its collection starts, in release order</string>
+    <string name="settings_suggest_after_play">Suggest what to watch next</string>
+    <string name="settings_suggest_after_play_detail">When a movie or the last episode of a show ends, list other titles in its collection and similar titles. When off, playback returns to the detail page</string>
     <string name="settings_skip_intro">Skip intro</string>
     <string name="settings_skip_outro">Skip credits</string>
     <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>

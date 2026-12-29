@@ -71,6 +71,8 @@
     <string name="detail_collection_row">合集：%1$s</string>
     <string name="detail_facets">类型、公司和标签</string>
     <string name="detail_similar">更多类似</string>
+    <string name="after_play_title">接着看什么</string>
+    <string name="after_play_finished">已播完：%1$s</string>
     <string name="detail_extras">预告片和花絮</string>
     <string name="detail_refresh">刷新资料</string>
     <string name="detail_refresh_fill">补全缺少的资料</string>

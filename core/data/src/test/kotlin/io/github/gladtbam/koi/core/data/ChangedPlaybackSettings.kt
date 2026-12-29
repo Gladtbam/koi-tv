@@ -39,6 +39,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     remoteLongPressBindings = mapOf(23 to "NIGHT_MODE"),
     autoPlayNext = false,
     autoPlayCollection = true,
+    suggestAfterPlay = false,
     showMissingEpisodes = true,
     pauseInfo = false,
     playingClock = PlayingClock.ALWAYS,

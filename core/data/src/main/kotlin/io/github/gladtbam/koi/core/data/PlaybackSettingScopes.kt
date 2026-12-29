@@ -26,6 +26,7 @@ internal enum class SettingScope(val section: String?) {
         val OF_PLAYBACK_SETTINGS: Map<String, SettingScope> = mapOf(
             "autoPlayNext" to PLAYBACK,
             "autoPlayCollection" to PLAYBACK,
+            "suggestAfterPlay" to PLAYBACK,
             "pauseInfo" to PLAYBACK,
             "playingClock" to PLAYBACK,
             "languages" to PLAYBACK,

@@ -3,6 +3,8 @@ package io.github.gladtbam.koi.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.gladtbam.koi.core.data.AfterPlay
+import io.github.gladtbam.koi.core.data.FinishedTitle
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
@@ -47,10 +49,14 @@ class NavigationViewModel @Inject constructor(
     private val readySession: ReadySession,
     playbackEvents: PlaybackEvents,
     remoteControl: RemoteControl,
+    afterPlay: AfterPlay,
 ) : ViewModel() {
 
     /** 手机上按了首页、搜索或设置。 */
     val openRequests: SharedFlow<RemotePage> = remoteControl.openRequests
+
+    /** 刚放完、没有接着自动播放的片子。 */
+    val finishedTitles: SharedFlow<FinishedTitle> = afterPlay.finished
 
     private val reloads = MutableStateFlow(0)
 

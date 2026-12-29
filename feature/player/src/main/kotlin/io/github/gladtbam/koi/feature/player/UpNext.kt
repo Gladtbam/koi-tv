@@ -55,6 +55,9 @@ internal class UpNext(
         private set
     private var job: Job? = null
 
+    /** 找过了，后面确实没有了。单集还有下一集、只是没打开自动播放时不算。等找完（[await]）再问。 */
+    val isLast: Boolean get() = item == null && !failed
+
     /** 播放队列里后面的是不是服务器自己加上的，见 [isRestOfSeries]。 */
     private var addedByServer: suspend () -> Boolean = { false }
 

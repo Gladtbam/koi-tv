@@ -68,6 +68,15 @@ internal fun PlaybackSettingsPage(
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_suggest_after_play),
+                detail = stringResource(R.string.settings_suggest_after_play_detail),
+                checked = uiState.playback.suggestAfterPlay,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(suggestAfterPlay = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "suggestAfterPlay"),
+            )
+        }
+        item {
             OptionSettingRow(
                 title = stringResource(R.string.settings_skip_intro),
                 options = SkipMode.entries,

@@ -70,6 +70,8 @@ data class PlaybackSettings(
     val autoPlayNext: Boolean = true,
     /** 电影播完后接着播同一个合集里的下一部。 */
     val autoPlayCollection: Boolean = false,
+    /** 电影或一部剧的最后一集播完后，列出同一合集的其他作品和相似的影片，见 [AfterPlay]。 */
+    val suggestAfterPlay: Boolean = true,
     /** 剧集的详情页列出服务器从资料里知道、但没有文件的单集。只改显示，不影响播放。 */
     val showMissingEpisodes: Boolean = false,
     /** 换页面、打开面板、显示图片时的过渡。只改界面，不影响播放。 */

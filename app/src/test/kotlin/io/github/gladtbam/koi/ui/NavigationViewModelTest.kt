@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.ui
 
 import io.github.gladtbam.koi.core.data.AccountGate
 import io.github.gladtbam.koi.core.data.AccountGateState
+import io.github.gladtbam.koi.core.data.AfterPlay
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
@@ -21,6 +22,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.testing.FakeHomeLayoutRepository
 import io.github.gladtbam.koi.core.testing.FakeLocalNetworkAccess
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
 import io.github.gladtbam.koi.core.testing.FakeServerProxies
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
 import io.github.gladtbam.koi.core.testing.unused
@@ -75,6 +77,7 @@ class NavigationViewModelTest {
             ready,
             playbackEvents,
             RemoteControl(ready, object : RemoteControlService by unused() {}),
+            AfterPlay(FakePlaybackSettingsRepository()),
         )
     }
 

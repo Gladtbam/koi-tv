@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.ui
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.navigation3.runtime.NavKey
 import io.github.gladtbam.koi.core.data.CustomHomeRow
+import io.github.gladtbam.koi.core.data.FinishedTitle
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibrary
@@ -12,6 +13,7 @@ import io.github.gladtbam.koi.core.model.browseKind
 import io.github.gladtbam.koi.feature.settings.SettingsDestination
 import io.github.gladtbam.koi.feature.settings.legal.LegalDocument
 import io.github.gladtbam.koi.navigation.AccountNamesKey
+import io.github.gladtbam.koi.navigation.AfterPlayKey
 import io.github.gladtbam.koi.navigation.ConnectionKey
 import io.github.gladtbam.koi.navigation.CustomHeadersKey
 import io.github.gladtbam.koi.navigation.DeviceCapabilitiesKey
@@ -102,6 +104,12 @@ internal fun MutableList<NavKey>.openMediaItem(item: MediaItem) {
     } else {
         openItem(item.id)
     }
+}
+
+/** 打开“接着看什么”。上一次的不留着：不然看几部就叠几页，要一页页返回。 */
+internal fun MutableList<NavKey>.openAfterPlay(finished: FinishedTitle) {
+    removeAll { it is AfterPlayKey }
+    openOnce(AfterPlayKey(finished.id, finished.name))
 }
 
 /** 媒体库页里点了一项：合集和文件夹进下一层媒体库页，卡片样式跟着上一层；其他的打开详情。 */
