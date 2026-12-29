@@ -61,6 +61,8 @@ internal fun ItemGrid(
     content: LibraryContent.Items,
     landscape: Boolean,
     layout: LibraryLayout,
+    /** 按片长排序时海报下面写片长。 */
+    showRuntime: Boolean,
     cellMinWidth: Dp,
     gridState: LazyGridState,
     gridFocus: FocusRequester,
@@ -232,6 +234,7 @@ internal fun ItemGrid(
                     onClick = { actions.onItemClick(item) },
                     modifier = cardModifier,
                     fillWidth = true,
+                    showRuntime = showRuntime,
                     onLongClick = { actions.onItemMenu(item) },
                 )
             }

@@ -394,6 +394,8 @@ internal class JellyfinLibraryService @Inject constructor(private val clients: J
             val played = if (kind == BrowseKind.TV_SHOWS) ItemSortBy.SERIES_DATE_PLAYED else ItemSortBy.DATE_PLAYED
             listOf(played, ItemSortBy.SORT_NAME) to listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
         }
+        BrowseSort.RUNTIME ->
+            listOf(ItemSortBy.RUNTIME, ItemSortBy.SORT_NAME) to listOf(SortOrder.ASCENDING, SortOrder.ASCENDING)
     }
 
     override suspend fun upcomingEpisodes(

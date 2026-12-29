@@ -351,6 +351,7 @@ internal class EmbyLibraryService @Inject constructor(private val http: EmbyHttp
             BrowseSort.YEAR -> "ProductionYear"
             BrowseSort.RATING -> "CommunityRating"
             BrowseSort.LAST_PLAYED -> if (series) "SeriesDatePlayed" else "DatePlayed"
+            BrowseSort.RUNTIME -> return "Runtime,SortName" to "Ascending,Ascending"
         }
         return "$field,SortName" to "Descending,Ascending"
     }

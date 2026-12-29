@@ -67,6 +67,8 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     isNew: Boolean = false,
+    /** 片名下面写片长，不写年份。 */
+    showRuntime: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
     CardWithCaption(
@@ -74,7 +76,8 @@ fun PosterCard(
         height = PosterHeight,
         fillWidth = fillWidth,
         title = workTitle(item),
-        subtitle = item.cardSubtitle(includeEpisodeName = false),
+        subtitle = item.runTimeMillis?.takeIf { showRuntime }?.let { durationText(it) }
+            ?: item.cardSubtitle(includeEpisodeName = false),
         state = spokenList(
             if (isNew) stringResource(R.string.ui_spoken_new) else null,
             item.unplayedCount?.takeIf {

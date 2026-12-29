@@ -138,8 +138,17 @@ class EmbyLibraryTest {
         )
         service.browse(session, "lib", BrowseKind.TV_SHOWS, BrowseSort.LAST_PLAYED, filter, startIndex = 0, limit = 60)
         service.browse(session, "lib", BrowseKind.MOVIES, BrowseSort.RATING, BrowseFilter(), startIndex = 0, limit = 60)
+        service.browse(
+            session,
+            "lib",
+            BrowseKind.MOVIES,
+            BrowseSort.RUNTIME,
+            BrowseFilter(),
+            startIndex = 0,
+            limit = 60,
+        )
 
-        val (filtered, plain) = requests
+        val (filtered, plain, shortest) = requests
         assertEquals(
             listOf("2023", "治愈|日常", "7", "true", "Ended", "TV-14", "false"),
             listOf("Years", "Tags", "StudioIds", "Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")
@@ -147,6 +156,9 @@ class EmbyLibraryTest {
         )
         assertEquals("SeriesDatePlayed,SortName", filtered.queryParameter("SortBy"))
         assertEquals("CommunityRating,SortName", plain.queryParameter("SortBy"))
+        assertEquals("Descending,Ascending", plain.queryParameter("SortOrder"))
+        assertEquals("Runtime,SortName", shortest.queryParameter("SortBy"))
+        assertEquals("Ascending,Ascending", shortest.queryParameter("SortOrder"))
         for (name in listOf("Is4K", "SeriesStatus", "OfficialRatings", "HasSubtitles")) {
             assertNull(plain.queryParameter(name))
         }

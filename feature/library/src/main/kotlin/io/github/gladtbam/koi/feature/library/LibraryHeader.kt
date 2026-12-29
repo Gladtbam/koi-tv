@@ -261,11 +261,14 @@ internal fun BrowseSort.label(kind: BrowseKind): Int = when (this) {
     BrowseSort.YEAR -> R.string.library_sort_year
     BrowseSort.RATING -> R.string.library_sort_rating
     BrowseSort.LAST_PLAYED -> R.string.library_sort_last_played
+    BrowseSort.RUNTIME -> R.string.library_sort_runtime
 }
 
-/** 可以选的排序。合集本身没有播放时间，电影和剧集混在一起时两者的播放时间记法不同，都不列“最近播放”。 */
+/** 可以选的排序。合集本身没有播放时间，电影和剧集混在一起时两者的播放时间记法不同，都不列“最近播放”。片长只有电影库里能比。 */
 private val BrowseKind.sorts: List<BrowseSort>
     get() = when (this) {
-        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES -> BrowseSort.entries - BrowseSort.LAST_PLAYED
-        BrowseKind.MOVIES, BrowseKind.TV_SHOWS, BrowseKind.FOLDER -> BrowseSort.entries
+        BrowseKind.MOVIES -> BrowseSort.entries
+        BrowseKind.TV_SHOWS, BrowseKind.FOLDER -> BrowseSort.entries - BrowseSort.RUNTIME
+        BrowseKind.COLLECTIONS, BrowseKind.ALL_TITLES ->
+            BrowseSort.entries - setOf(BrowseSort.LAST_PLAYED, BrowseSort.RUNTIME)
     }

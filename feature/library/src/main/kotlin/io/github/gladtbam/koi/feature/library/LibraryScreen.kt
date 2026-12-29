@@ -253,6 +253,7 @@ internal fun LibraryScreenContent(
                             content = content,
                             landscape = landscape,
                             layout = uiState.view.layout,
+                            showRuntime = uiState.sort == BrowseSort.RUNTIME,
                             cellMinWidth = posterSize.gridCellMinWidth(landscape),
                             gridState = gridState,
                             gridFocus = gridFocus,

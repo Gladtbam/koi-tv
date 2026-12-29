@@ -14,6 +14,7 @@
     <string name="library_sort_year">年份</string>
     <string name="library_sort_rating">评分</string>
     <string name="library_sort_last_played">最近播放</string>
+    <string name="library_sort_runtime">片长</string>
 
     <!-- 筛选 -->
     <string name="library_filter">筛选</string>

@@ -15,6 +15,7 @@
     <string name="library_sort_year">Year</string>
     <string name="library_sort_rating">Rating</string>
     <string name="library_sort_last_played">Last played</string>
+    <string name="library_sort_runtime">Length</string>
 
     <!-- Filters -->
     <string name="library_filter">Filter</string>
