@@ -1,5 +1,7 @@
 package io.github.gladtbam.koi.server.emby
 
+import io.github.gladtbam.koi.core.model.ServerResult
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -17,6 +19,7 @@ import okhttp3.ResponseBody.Companion.asResponseBody
 import okio.Buffer
 import okio.ForwardingSource
 import okio.buffer
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,7 +32,7 @@ class EmbyHttpCancelTest {
         override fun read(sink: Buffer, byteCount: Long): Long {
             reading.complete(Unit)
             cancelled.await(10, TimeUnit.SECONDS)
-            return -1
+            throw IOException("Canceled")
         }
     }
 
@@ -61,5 +64,18 @@ class EmbyHttpCancelTest {
             job.cancelAndJoin()
         }
         assertTrue(cancelled.await(0, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun `取消了的不当作连不上服务器`() = runBlocking {
+        val results = mutableListOf<ServerResult<String>>()
+        val job = launch(Dispatchers.Default) {
+            results += callEmby("test") { ServerResult.Success(http.get("https://nas/emby", "/Items", "t")) }
+        }
+        withTimeout(5_000) {
+            reading.await()
+            job.cancelAndJoin()
+        }
+        assertEquals(emptyList<ServerResult<String>>(), results)
     }
 }

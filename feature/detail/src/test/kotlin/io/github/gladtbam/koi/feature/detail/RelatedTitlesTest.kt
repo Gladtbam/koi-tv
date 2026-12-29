@@ -46,4 +46,11 @@ class RelatedTitlesTest {
         assertEquals((2..31).toList(), rows("m1").values.single())
         assertEquals((170..199).toList(), rows("m200").values.single())
     }
+
+    @Test
+    fun `只有它自己的合集不占位子`() = runTest {
+        val alone = listOf("A 单片", "B 标签", "C 导演").map { collection(it, 2..2) }
+        service.collections = ServerResult.Success(alone + collection("D 系列", 1..3))
+        assertEquals(mapOf("D 系列" to listOf(1, 3)), rows("m2"))
+    }
 }

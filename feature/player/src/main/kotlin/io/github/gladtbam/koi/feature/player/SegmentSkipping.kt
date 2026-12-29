@@ -21,8 +21,11 @@ internal class SegmentSkipping(
         /** 还不知道片长时为 null。 */
         val durationMillis: Long?
 
-        /** 跟着一起看的组。 */
-        val following: Boolean
+        /**
+         * 能不能自动跳过。跟着一起看的组时不能：跳转是整个组一起的，不能因为一个人的设置带着大家跳。
+         * 按了“上一集”还在找时也不能：马上要换走了，见 [ItemSwitcher.skippedToEnd]。
+         */
+        val mayAutoSkip: Boolean
 
         fun seekTo(positionMillis: Long)
 
@@ -67,15 +70,15 @@ internal class SegmentSkipping(
     }
 
     /**
-     * 按设置自动跳过 [segment]。跟着一起看的组时返回 false，改成提示：跳转是整个组一起的，
-     * 不能因为一个人的设置带着大家跳。没有播到 [segment] 里时也不跳，免得跳回前面去。
+     * 按设置自动跳过 [segment]。这时不能自动跳（见 [Host.mayAutoSkip]）的话返回 false，改成提示。
+     * 没有播到 [segment] 里时也不跳，免得跳回前面去。
      */
     override fun autoSkip(segment: MediaSegment): Boolean {
         val ready = stage.ready ?: return false
         val position = host.positionMillis ?: return false
         if (position !in segment.startMillis - AHEAD_MS until segment.endMillis) return false
         val playing = stage.playing
-        if (host.following || playing?.heard?.mayAutoSkip(segment) == false) return false
+        if (!host.mayAutoSkip || playing?.heard?.mayAutoSkip(segment) == false) return false
         skippedSound = playing?.heard?.segments?.get(segment)?.let { playing to it }
         val skipped = AutoSkipped(segment.type, ready.item.id, position, playing?.version?.id)
         showUndo(skipped)

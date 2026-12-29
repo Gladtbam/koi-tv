@@ -87,6 +87,9 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     /** 收藏和标记看过的结果，以及收到的请求：(条目, 新的值)。 */
     var userDataResult: ServerResult<Unit> = ServerResult.Success(Unit)
+
+    /** 不为空时存收藏、看过要等它完成，模拟网络慢。 */
+    var savingGate: CompletableDeferred<Unit>? = null
     val favoriteRequests = mutableListOf<Pair<String, Boolean>>()
     val playedRequests = mutableListOf<Pair<String, Boolean>>()
 
@@ -111,11 +114,13 @@ class FakeMediaLibraryService : MediaLibraryService by unused() {
 
     override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> {
         favoriteRequests += itemId to favorite
+        savingGate?.await()
         return userDataResult
     }
 
     override suspend fun setPlayed(session: Session, itemId: String, played: Boolean): ServerResult<Unit> {
         playedRequests += itemId to played
+        savingGate?.await()
         return userDataResult
     }
 

@@ -9,6 +9,9 @@ import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,6 +27,7 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.gladtbam.koi.core.designsystem.PointerRoot
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import org.junit.rules.TestRule
 
 /**
@@ -40,10 +44,13 @@ class KoiScreen private constructor(
 
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    /** 正在用的主题，显示着的时候也可以换：同步设置、到点切换时就是这样。 */
+    var theme by mutableStateOf(KoiThemeStyle.BLUE)
+
     fun show(content: @Composable () -> Unit) {
         // 上一个测试点过屏幕时系统还在触摸模式，那时按方向键的第一下只用来退出它
         instrumentation.setInTouchMode(false)
-        compose.setContent { KoiTheme { PointerRoot { content() } } }
+        compose.setContent { KoiTheme(theme) { PointerRoot { content() } } }
         awaitWindow()
     }
 

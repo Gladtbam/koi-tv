@@ -169,7 +169,7 @@ internal class PlayingItem(
     }
 }
 
-/** 用户选的画质 [quality] 和按网速选的画质 [auto]。 */
-internal class QualityChoice(val quality: StreamQuality?, val auto: StreamQuality?) {
-    val current: StreamQuality get() = auto ?: quality ?: StreamQuality.AUTO
+/** 用户选的画质 [quality] 和按网速选的画质 [auto]；[ignored] 是这一集暂时不管它们，见 [PlayingItem.originalOnly]。 */
+internal class QualityChoice(val quality: StreamQuality?, val auto: StreamQuality?, val ignored: Boolean = false) {
+    val current: StreamQuality get() = if (ignored) StreamQuality.AUTO else auto ?: quality ?: StreamQuality.AUTO
 }

@@ -240,8 +240,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     private var filmParts: FilmParts? by stage::filmParts
 
-    /** 睡眠定时选了“本集结束”，而且正在播的放完就算结束：分段影片要到最后一段。 */
-    private val endsHere: Boolean get() = sleep.endsWithEpisode && filmParts?.next(playing?.id.orEmpty()) == null
+    /** 睡眠定时选了“本集结束”，而且正在播的放完就算结束：分段影片要到最后一段；一起看时照组的列表放，不会自己接下一段。 */
+    private val endsHere: Boolean get() = sleep.endsWithEpisode && (group.following || !stage.hasNextPart)
 
     private val upNext = UpNext(viewModelScope, libraryService, playbackSettings, collectionIndex::nextMovie)
     private val nextItemPreparer = NextItemPreparer(
@@ -440,7 +440,7 @@ class PlayerViewModel @AssistedInject constructor(
         object : SegmentSkipping.Host {
             override val positionMillis get() = exoPlayer?.currentPosition
             override val durationMillis get() = exoPlayer?.duration?.takeIf { it != C.TIME_UNSET }
-            override val following get() = group.following
+            override val mayAutoSkip get() = !group.following && !switcher.isFindingPrevious
 
             override fun seekTo(positionMillis: Long) = this@PlayerViewModel.seekTo(positionMillis)
 

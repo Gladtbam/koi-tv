@@ -47,6 +47,13 @@ class SoundLossPauseTest {
     }
 
     @Test
+    fun `组里的人正暂停着、停在出错的提示上时关了电视，也离开组`() = runTest {
+        phase = PlayingPhase.STOPPED
+        soundLossPause().onLost(SoundLoss.SCREEN)
+        assertEquals(listOf("离开组"), done)
+    }
+
+    @Test
     fun `换集时断开，下一集停着开始，页面换好后才提示`() = runTest {
         phase = PlayingPhase.SWITCHING
         val soundLossPause = soundLossPause()

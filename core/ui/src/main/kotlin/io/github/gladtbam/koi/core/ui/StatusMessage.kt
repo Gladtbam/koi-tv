@@ -34,6 +34,7 @@ val LocalTrustedCertificates = compositionLocalOf { 0 }
 /**
  * 整页居中的提示，比如加载中、读取失败；有按钮时焦点放在第一个按钮上（只有第二个按钮时放在它上面）。
  * [loading] 是在加载：很快就好时读屏不念，免得打断页面的标题。
+ * [takesFocus] 为 false 时不去要焦点：用户已经自己移到页面外面（左侧导航）了。
  */
 @Composable
 fun StatusMessage(
@@ -42,12 +43,14 @@ fun StatusMessage(
     primaryAction: StatusAction? = null,
     secondaryAction: StatusAction? = null,
     loading: Boolean = false,
+    takesFocus: Boolean = true,
 ) {
     val primaryFocus = remember { FocusRequester() }
     val secondaryFocus = remember { FocusRequester() }
     if (primaryAction != null || secondaryAction != null) {
         // 同步来的、到点切换的主题可能在这时换上，页面重新挂上去，焦点会丢
         LaunchedEffect(KoiTheme.style) {
+            if (!takesFocus) return@LaunchedEffect
             // 等一帧，按钮排好版、挂上请求器再要焦点
             withFrameNanos { }
             if (!primaryFocus.tryRequestFocus()) secondaryFocus.tryRequestFocus()

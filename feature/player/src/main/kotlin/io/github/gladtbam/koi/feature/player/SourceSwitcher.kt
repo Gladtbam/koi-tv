@@ -172,6 +172,7 @@ internal class SourceSwitcher(
         playing.qualityBeforeSwitch?.let { before ->
             plans.quality = before.quality
             playing.autoQuality = before.auto
+            playing.ignoresQuality = before.ignored
         }
         playing.qualityBeforeSwitch = null
         playing.restoreDecoding()
@@ -245,15 +246,7 @@ internal class SourceSwitcher(
         val previous = plans.currentQuality
         // 上一次还没换好时，退回去要退到真正在播的画质
         val switchingFrom = playing.qualityBeforeSwitch
-        val before = switchingFrom
-            ?: if (playing.originalOnly) {
-                QualityChoice(null, null)
-            } else {
-                QualityChoice(
-                    plans.quality,
-                    playing.autoQuality,
-                )
-            }
+        val before = switchingFrom ?: QualityChoice(plans.quality, playing.autoQuality, playing.originalOnly)
         // 手动选了就不再按网速自动调整
         plans.qualityPicked = true
         playing.autoQuality = null

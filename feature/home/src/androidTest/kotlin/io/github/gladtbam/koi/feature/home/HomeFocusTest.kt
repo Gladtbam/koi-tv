@@ -16,12 +16,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.gladtbam.koi.core.designsystem.theme.KoiThemeStyle
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaType
 import io.github.gladtbam.koi.core.model.PlayingElsewhere
+import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -43,6 +46,8 @@ class HomeFocusTest {
     )
     private var elsewhere by mutableStateOf(emptyList<ElsewhereItem>())
     private var loading by mutableStateOf(false)
+    private var failed by mutableStateOf(false)
+    private var sidebarFocused = 0
     private val opened = mutableListOf<String>()
     private val taken = mutableListOf<String>()
 
@@ -54,7 +59,11 @@ class HomeFocusTest {
             uiState = HomeUiState(
                 accountName = "小明",
                 serverName = "家里",
-                content = if (loading) HomeContent.Loading else HomeContent.Rows(rows),
+                content = when {
+                    loading -> HomeContent.Loading
+                    failed -> HomeContent.Error(ServerError.UNREACHABLE)
+                    else -> HomeContent.Rows(rows)
+                },
             ),
             onItemClick = { opened += it.id },
             onItemMenu = { item, _, inNextUp -> opened += "菜单${item.id}$inNextUp" },
@@ -70,7 +79,10 @@ class HomeFocusTest {
 
     private fun showWithSidebar() = screen.show {
         Row {
-            Box(Modifier.size(80.dp).focusRequester(sidebar).focusable().semantics { contentDescription = "侧栏" })
+            Box(
+                Modifier.size(80.dp).focusRequester(sidebar).onFocusChanged { if (it.isFocused) sidebarFocused++ }
+                    .focusable().semantics { contentDescription = "侧栏" },
+            )
             Content()
         }
     }
@@ -154,10 +166,57 @@ class HomeFocusTest {
     }
 
     @Test
-    fun 一直等着的_读到了焦点在第一张上() {
+    fun 一直等着的_读到了焦点在第一张上_侧栏不闪一下() {
         loading = true
         showWithSidebar()
+        screen.assertFocused(LOADING)
+        val before = sidebarFocused
         change { loading = false }
         screen.assertFocused("甲0")
+        assertEquals("焦点不能先跳到侧栏再回来，侧栏会展开一下", before, sidebarFocused)
+    }
+
+    @Test
+    fun 还在加载时移到侧栏_读取失败也不抢焦点() {
+        loading = true
+        showWithSidebar()
+        change { sidebar.requestFocus() }
+        change {
+            failed = true
+            loading = false
+        }
+        SystemClock.sleep(300)
+        screen.compose.waitForIdle()
+        screen.assertFocused("侧栏")
+    }
+
+    @Test
+    fun 一直等着的_读取失败焦点在重试上_重试后接着等() {
+        loading = true
+        showWithSidebar()
+        change {
+            failed = true
+            loading = false
+        }
+        screen.assertFocused(RETRY)
+        change { loading = true }
+        screen.assertFocused(LOADING)
+    }
+
+    @Test
+    fun 加载时换了主题_焦点还在页面上_读到了到第一张() {
+        loading = true
+        showWithSidebar()
+        change { screen.theme = KoiThemeStyle.SKY }
+        screen.assertFocused(LOADING)
+        change { loading = false }
+        screen.assertFocused("甲0")
+        change { screen.theme = KoiThemeStyle.BLUE }
+        screen.assertFocused("甲0")
+    }
+
+    private companion object {
+        const val LOADING = "Loading"
+        const val RETRY = "Retry"
     }
 }

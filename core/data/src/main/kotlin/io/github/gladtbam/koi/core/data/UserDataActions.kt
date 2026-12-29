@@ -64,8 +64,9 @@ class UserDataActions @Inject constructor(
     ) {
         val previous = saving[itemId]
         val job = scope.launch {
-            previous?.join()
+            // 先看是哪个账号再等：等的时候可能换了账号，不能存到那个账号里去
             val session = sessions.activeSession.first() ?: return@launch
+            previous?.join()
             events.whileChanging {
                 val error = (block(session) as? ServerResult.Failure)?.error
                 if (error != null) onFailed(error)

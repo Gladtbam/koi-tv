@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -27,6 +28,7 @@ class UserDataActionsTest {
     /** 不为空时收藏等它完成才存，模拟网络慢。 */
     private var gate: CompletableDeferred<Unit>? = null
     private val saved = mutableListOf<Pair<String, Boolean>>()
+    private val savedBy = mutableListOf<String>()
 
     private val library = object : MediaLibraryService by unused() {
         private fun result(itemId: String) =
@@ -37,6 +39,7 @@ class UserDataActionsTest {
         override suspend fun setFavorite(session: Session, itemId: String, favorite: Boolean): ServerResult<Unit> {
             gate?.await()
             saved += itemId to favorite
+            savedBy += session.key
             return result(itemId)
         }
 
@@ -104,6 +107,17 @@ class UserDataActionsTest {
         assertEquals(listOf("b" to true, "a" to true, "a" to false), saved)
         actions.setFavorite("a", favorite = true, failures::add)
         assertEquals("a" to true, saved.last())
+    }
+
+    @Test
+    fun `排着队时换了账号，还是存到按的时候那个账号`() = runBlocking {
+        val slow = CompletableDeferred<Unit>()
+        gate = slow
+        actions.setFavorite("a", favorite = true, failures::add)
+        actions.setFavorite("a", favorite = false, failures::add)
+        sessions.setActive(testSession.copy(userId = "other"))
+        slow.complete(Unit)
+        assertEquals(listOf(testSession.key, testSession.key), savedBy)
     }
 
     @Test

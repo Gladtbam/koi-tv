@@ -21,6 +21,7 @@ import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.TrackPreference
 import io.github.gladtbam.koi.core.data.UserDataActions
 import io.github.gladtbam.koi.core.data.VersionChooser
+import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitle
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
 import io.github.gladtbam.koi.core.data.subtitles.withLocalSubtitles
@@ -39,82 +40,18 @@ import io.github.gladtbam.koi.core.model.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-sealed interface DetailUiState {
-    data object Loading : DetailUiState
-
-    data class Error(val error: ServerError) : DetailUiState
-
-    /** 电影、单集、视频：可以直接播放，可以选版本、音轨和字幕。 */
-    data class Playable(
-        val detail: ItemDetail,
-        val versionIndex: Int,
-        val audioIndex: Int?,
-        /** 选中的字幕；null 表示关闭字幕。 */
-        val subtitleIndex: Int?,
-    ) : DetailUiState {
-        val version: MediaVersion? get() = detail.versions.getOrNull(versionIndex)
-    }
-
-    /** 剧集：按季列出单集。从某一季进来的也显示成剧集，选中那一季。 */
-    data class Series(
-        val detail: ItemDetail,
-        /** 有文件的季。 */
-        val seasons: List<MediaItem>,
-        val selectedSeasonId: String?,
-        val episodes: EpisodeList,
-        /** 接下来该看的一集，没有时是第一集。 */
-        val playTarget: MediaItem?,
-        /** 没有文件的单集，设置里没打开时是空的。 */
-        val missing: MissingEpisodes = MissingEpisodes(),
-        /** 没在重看时为 null。 */
-        val rewatch: RewatchState? = null,
-    ) : DetailUiState {
-        /** 可以选的季：[seasons]，加上只有缺失单集的季。 */
-        val shownSeasons: List<MediaItem> = missing.seasonsWith(seasons)
-
-        /** 主按钮播放的那一集：在重看时是重看的下一集。 */
-        val mainEpisode: MediaItem? = rewatch?.next ?: playTarget
-
-        /** 没在重看时能不能开始重看。 */
-        val canRewatch: Boolean = isWatchedOnce(seasons, episodes)
-
-        /**
-         * 上面显示谁的简介：焦点在某一集 [episode] 上时是这一集的，没写的用它那一季的；在某一季 [season] 上时是这一季的；
-         * 都没有时是整部剧的。
-         */
-        fun shownOverview(episode: MediaItem?, season: MediaItem?): String? {
-            val shownSeason = season ?: episode?.let {
-                shownSeasons.takeIf { all -> all.size > 1 }?.firstOrNull { it.id == selectedSeasonId }
-            }
-            return episode?.overview ?: shownSeason?.overview ?: detail.overview
-        }
-    }
-}
-
-/** 详情页下面的预告片和花絮、所属合集和更多类似。读不到的部分为空，页面上就不显示。 */
-data class RelatedItems(
-    val extras: List<MediaItem> = emptyList(),
-    val collections: List<CollectionRow> = emptyList(),
-    val similar: List<MediaItem> = emptyList(),
-)
-
-sealed interface EpisodeList {
-    data object Loading : EpisodeList
-    data object Failed : EpisodeList
-
-    /** [items] 只有能播放的，缺失的集在 [DetailUiState.Series.missing] 里。 */
-    data class Loaded(val items: List<MediaItem>) : EpisodeList
-}
 
 @HiltViewModel(assistedFactory = DetailViewModel.Factory::class)
 class DetailViewModel @AssistedInject constructor(
@@ -172,6 +109,9 @@ class DetailViewModel @AssistedInject constructor(
     /** 正在存这一页选的音轨和字幕。 */
     private var saving: Job? = null
 
+    private val favoriteChanges = UnsavedChanges<Boolean>()
+    private val playedChanges = UnsavedChanges<Watched>()
+
     /** 用户在这一页自己选过版本。 */
     private var versionPicked = false
 
@@ -179,6 +119,12 @@ class DetailViewModel @AssistedInject constructor(
         load()
         viewModelScope.launch {
             playbackEvents.refreshOnChange(_uiState) { cause -> pageLoad.refresh { refreshQuietly(cause) } }
+        }
+        viewModelScope.launch {
+            // 从播放页回来：不等服务器就换成播放时选的音轨和字幕，不记录这次观看、连不上服务器时也一样
+            _uiState.subscriptionCount.map { it > 0 }.distinctUntilChanged().filter { it }.drop(1).collect {
+                sessionRepository.activeSession.first()?.let { reselectTracks(it) }
+            }
         }
     }
 
@@ -257,9 +203,10 @@ class DetailViewModel @AssistedInject constructor(
     fun toggleFavorite() {
         val item = currentItem() ?: return
         val favorite = !item.favorite
+        val savedOne = favoriteChanges.change(item.favorite, favorite)
         updateItem(item.id) { it.copy(favorite = favorite) }
         userData.setFavorite(item.id, favorite) { error ->
-            updateItem(item.id) { it.copy(favorite = !favorite) }
+            savedOne()?.let { saved -> updateItem(item.id) { it.copy(favorite = saved) } }
             onNotSaved(error)
         }
     }
@@ -269,9 +216,11 @@ class DetailViewModel @AssistedInject constructor(
         val state = _uiState.value as? DetailUiState.Playable ?: return
         val item = state.detail.item
         val played = !item.played
-        updateItem(item.id) { it.copy(played = played, progress = null, resumePositionMillis = null) }
+        val marked = item.copy(played = played, progress = null, resumePositionMillis = null)
+        val savedOne = playedChanges.change(item.watched(), marked.watched())
+        updateItem(item.id) { it.with(marked.watched()) }
         userData.setPlayed(item.id, played) { error ->
-            updateItem(item.id) { item }
+            savedOne()?.let { saved -> updateItem(item.id) { it.with(saved) } }
             onNotSaved(error)
         }
     }
@@ -471,19 +420,7 @@ class DetailViewModel @AssistedInject constructor(
                     return
                 }
                 val detail = (result as? ServerResult.Success)?.value ?: return
-                val (shown, localIndex) = detail.withLocalSubtitles(session)
-                saving?.join()
-                val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
-                // 刚才播放时换了音轨或字幕、传了或者删了字幕：照新的重新选，不然再播放时又变回原来的
-                val changed = preference != trackPreference || localIndex != localSubtitleIndex
-                trackPreference = preference
-                localSubtitleIndex = localIndex
-                val chosen = versionChooser.choose(session, shown)
-                updatePlayable { state ->
-                    val updated = state.withDetail(shown, chosen)
-                    if (!changed) return@updatePlayable updated
-                    updated.withVersion(shown, updated.version)
-                }
+                reselectTracks(session, detail)
                 playbackPrefetch.itemShown(session, detail)
             }
             is DetailUiState.Series -> {
@@ -540,11 +477,34 @@ class DetailViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * 刚才播放时换了音轨或字幕、传了或者删了字幕：照新的重新选，不然再播放时又变回原来的。没换过的不动。
+     * [fresh] 是从服务器新读到的详情，为 null 时还是现在的。
+     */
+    private suspend fun reselectTracks(session: Session, fresh: ItemDetail? = null) {
+        val item = (fresh ?: (_uiState.value as? DetailUiState.Playable)?.detail)?.item ?: return
+        val local = localSubtitles.load(SubtitleItem(session.server.id, item.id))
+        saving?.join()
+        val preference = playbackMemory.trackPreference(session, item.trackPreferenceGroup)
+        val changed = preference != trackPreference || local.selected?.trackIndex != localSubtitleIndex
+        trackPreference = preference
+        localSubtitleIndex = local.selected?.trackIndex
+        val chosen = fresh?.let { versionChooser.choose(session, it) }
+        updatePlayable { state ->
+            val detail = (fresh ?: state.detail).withLocalSubtitles(local.files)
+            val updated = state.withDetail(detail, chosen)
+            if (changed) updated.withVersion(detail, updated.version) else updated
+        }
+    }
+
     /** 各个版本里加上从手机传来的字幕，以及上次用的那条的序号。 */
     private suspend fun ItemDetail.withLocalSubtitles(session: Session): Pair<ItemDetail, Int?> {
         val local = localSubtitles.load(SubtitleItem(session.server.id, item.id))
-        return copy(versions = versions.map { it.withLocalSubtitles(local.files) }) to local.selected?.trackIndex
+        return withLocalSubtitles(local.files) to local.selected?.trackIndex
     }
+
+    private fun ItemDetail.withLocalSubtitles(files: List<LocalSubtitle>): ItemDetail =
+        copy(versions = versions.map { it.withLocalSubtitles(files) })
 
     /** 换成新读到的详情；原来选的版本还在就保留音轨和字幕的选择，不在了就换成 [chosen]。 */
     private fun DetailUiState.Playable.withDetail(detail: ItemDetail, chosen: MediaVersion?): DetailUiState.Playable {

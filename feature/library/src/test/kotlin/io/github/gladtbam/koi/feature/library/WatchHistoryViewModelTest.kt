@@ -125,12 +125,12 @@ class WatchHistoryViewModelTest {
         repeat(6) { viewModel.loadMore() }
         assertEquals(420, viewModel.ids().size)
 
-        service.history[0] = page(2..300, next = 300)
-        service.history[300] = page(301..420, next = 420)
+        service.history[0] = page(2..301, next = 300)
+        // 读完前一次以后，在别处又把 e2 标记为没看过：后面的往前挪了一项，302 挪到了前一次读过的位置上
+        service.history[290] = page(293..421, next = 420)
         events.onUserDataChanged("e1")
-        assertEquals(listOf(0 to 300, 300 to 120), service.historyRequests.takeLast(2))
-        assertEquals("e2", viewModel.ids().first())
-        assertEquals(419, viewModel.ids().size)
+        assertEquals(listOf(0 to 300, 290 to 130), service.historyRequests.takeLast(2))
+        assertEquals((2..421).map { "e$it" }, viewModel.ids())
     }
 
     @Test

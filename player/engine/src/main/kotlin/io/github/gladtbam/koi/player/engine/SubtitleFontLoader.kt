@@ -10,11 +10,12 @@ import io.github.gladtbam.koi.core.model.FontAttachment
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
 /**
@@ -44,7 +45,10 @@ internal class SubtitleFontLoader(
     }
 
     private val loaded = CountDownLatch(1)
-    private val awaited = AtomicBoolean()
+
+    /** 等到什么时候为止（[System.nanoTime]），第一条字幕来等时定下来。 */
+    private val waitUntil = AtomicReference<Long?>()
+    private val threads = CopyOnWriteArrayList<Thread>()
 
     @Volatile
     private var cancelled = false
@@ -54,35 +58,39 @@ internal class SubtitleFontLoader(
 
     fun start() {
         val carriedByName = carried.associateBy { it.fileName }
+        val have = mutableListOf<LoadedFont>()
         val missing = ConcurrentLinkedQueue<IndexedValue<FontAttachment>>()
         fonts.forEachIndexed { index, font ->
-            val have = font.fileName?.let(carriedByName::get)
-            if (have != null) playbackFonts.add(have.fileName, have.bytes) else missing += IndexedValue(index, font)
+            carriedByName[font.fileName]?.let(have::add) ?: missing.add(IndexedValue(index, font))
         }
-        if (carried.isNotEmpty() && fonts.isNotEmpty()) {
+        if (have.isNotEmpty()) {
             Log.i(
                 TAG,
-                "${fonts.size - missing.size} 个字体用上一个播放器的，下载 ${missing.size} 个",
+                "${have.size} 个字体用上一个播放器的，下载 ${missing.size} 个",
             )
         }
-        val workers = min(MAX_PARALLEL_DOWNLOADS, missing.size)
-        if (workers == 0) {
-            loaded.countDown()
-            return
+        // 要算校验值、再复制给 libass，字体多时弱盒子上要零点几秒：不在主线程上做
+        val handOver = { for (font in have) if (!cancelled) playbackFonts.add(font.fileName, font.bytes) }
+        val download = {
+            while (!cancelled) {
+                val (index, font) = missing.poll() ?: break
+                load(font, index)
+            }
         }
-        val running = AtomicInteger(workers)
-        repeat(workers) { worker ->
-            Thread({
+        val jobs = listOfNotNull(handOver.takeIf { have.isNotEmpty() }) +
+            List(min(MAX_PARALLEL_DOWNLOADS, missing.size)) { download }
+        if (jobs.isEmpty()) loaded.countDown()
+        val running = AtomicInteger(jobs.size)
+        jobs.forEachIndexed { index, job ->
+            threads += Thread({
                 try {
-                    while (!cancelled) {
-                        val (index, font) = missing.poll() ?: break
-                        load(font, index)
-                    }
+                    job()
                 } finally {
                     if (running.decrementAndGet() == 0) loaded.countDown()
                 }
-            }, "$THREAD_NAME-$worker").start()
+            }, "$THREAD_NAME-$index")
         }
+        threads.forEach(Thread::start)
     }
 
     /** 在读字幕的线程上调用。 */
@@ -91,16 +99,22 @@ internal class SubtitleFontLoader(
     }
 
     /**
-     * 等字体都交给 libass（下载失败的跳过），最多等 [timeoutMillis]，都交了返回 true。
-     * 已经等过一次（每条外挂字幕都会来等）就不再等：再等只会让换的那条字幕晚出来。
+     * 等字体都交给 libass（下载失败的跳过），都交了返回 true。
+     *
+     * 从第一条字幕来等时算起，总共最多等 [timeoutMillis]：每条外挂字幕都会来等，等的时候快进、关了字幕又打开，
+     * 还会中断了重新来，都接着等到那时为止。过了就不再等，再等只会让换的那条字幕晚出来。
      */
     internal fun awaitLoaded(timeoutMillis: Long): Boolean {
-        if (awaited.getAndSet(true)) return loaded.count == 0L
-        return loaded.await(timeoutMillis, TimeUnit.MILLISECONDS)
+        val now = System.nanoTime()
+        waitUntil.compareAndSet(null, now + TimeUnit.MILLISECONDS.toNanos(timeoutMillis))
+        val left = (waitUntil.get() ?: now) - now
+        return loaded.await(left.coerceAtLeast(0), TimeUnit.NANOSECONDS)
     }
 
+    /** 马上停下：换播放器时新的那个也要下载，内存放不下两边的。 */
     fun cancel() {
         cancelled = true
+        threads.forEach(Thread::interrupt)
     }
 
     private fun load(font: FontAttachment, index: Int) {
@@ -109,12 +123,14 @@ internal class SubtitleFontLoader(
             val bytes = download.download(font.url) { size ->
                 if (size != null && size > heapBytes) throw IOException("$size 字节，太大")
                 val wanted = size?.let { (it + KIB - 1) / KIB } ?: (heapBytes / KIB)
-                room.acquireUninterruptibly(wanted)
+                room.acquire(wanted)
                 reserved = wanted
             }
             if (!cancelled) playbackFonts.add(font.fileName ?: "font-$index", bytes)
         } catch (e: IOException) {
             Log.w(TAG, "字体 ${font.fileName} 下载失败", e)
+        } catch (_: InterruptedException) {
+            // 见 cancel
         } catch (e: OutOfMemoryError) {
             Log.w(TAG, "内存放不下字体 ${font.fileName}，跳过", e)
         } finally {

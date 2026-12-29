@@ -461,6 +461,28 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `有一行一直读不出来时，不挡着别的慢的行和推荐`() = runTest {
+        service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
+        homeLayouts.update(testSession.key) {
+            it.withCustomRow(CustomHomeRow("stuck", "读不出来", BrowseKind.FOLDER))
+                .withCustomRow(CustomHomeRow("slow", "慢", BrowseKind.FOLDER))
+        }
+        service.pages["slow"] = ServerResult.Success(ItemPage(listOf(item("in slow")), totalCount = 1))
+        service.suggestions = ServerResult.Success(listOf(item("g1")))
+        val slow = CompletableDeferred<Unit>()
+        service.browseGates["stuck"] = CompletableDeferred()
+        service.browseGates["slow"] = slow
+        service.suggestionsGate = slow
+
+        val viewModel = viewModel()
+        advanceTimeBy(HomeViewModel.CUSTOM_WAIT_MS + 1)
+        assertEquals(setOf("resume"), viewModel.rows().map { it.key }.toSet())
+        slow.complete(Unit)
+        runCurrent()
+        assertEquals(setOf("resume", "suggestions", "custom-slow"), viewModel.rows().map { it.key }.toSet())
+    }
+
+    @Test
     fun `推荐慢时先显示其他行，读到了再补上`() = runTest {
         service.resume = ServerResult.Success(listOf(item("r1", MediaType.EPISODE)))
         service.latest[movies.id] = ServerResult.Success(listOf(item("m1")))

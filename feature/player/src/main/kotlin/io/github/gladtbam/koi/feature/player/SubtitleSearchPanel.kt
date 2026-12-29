@@ -56,7 +56,8 @@ internal fun SubtitleSearchPanel(
     }
     val locale = LocalConfiguration.current.locales[0]
     val phase = search?.phase ?: RemoteSubtitlePhase.Searching
-    val results = search?.results.orEmpty()
+    // 有的服务器同一条会给两遍，列表里重复会崩溃
+    val results = remember(search?.results) { search?.results.orEmpty().distinctBy { it.id } }
     val found = if (phase == RemoteSubtitlePhase.Done && results.isNotEmpty()) {
         pluralStringResource(
             R.plurals.player_subtitle_found,
@@ -96,7 +97,7 @@ internal fun SubtitleSearchPanel(
         // 下载中照样能按（不变灰，免得焦点所在的一行失去焦点），播放页这时不接着下载别的
         if (phase !is RemoteSubtitlePhase.Searching && phase !is RemoteSubtitlePhase.SearchFailed) {
             // 几个字幕网站有时给出同一条，重复的会让列表崩溃
-            items(results.distinctBy { it.id }, key = { "remote/${it.id}" }) { subtitle ->
+            items(results, key = { "remote/${it.id}" }) { subtitle ->
                 ResultItem(subtitle, locale = locale, onClick = { onDownload(subtitle) })
             }
         }

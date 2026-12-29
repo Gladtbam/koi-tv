@@ -72,6 +72,10 @@ class EpisodeNumberTest {
         screen.compose.runOnUiThread { count = 20 }
         screen.compose.waitForIdle()
         screen.awaitWindow()
+        // 又能分段了，也不自己弹出来
+        screen.compose.runOnUiThread { count = 40 }
+        screen.compose.waitForIdle()
+        screen.awaitWindow()
         screen.press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(1, opened.size)
     }

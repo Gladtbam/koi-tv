@@ -339,7 +339,9 @@ class ItemSwitcherTest {
             val answer = CompletableDeferred<ServerResult<MediaItem?>>()
             library.previousEpisode = { answer.await() }
             start("e2")
+            assertFalse(switcher.isFindingPrevious)
             switcher.previous()
+            assertTrue(switcher.isFindingPrevious)
             switcher.skippedToEnd(otherwise = { log += "seek" }, onSwitched = {})
             switcher.ended { log += "finish" }
             expect()

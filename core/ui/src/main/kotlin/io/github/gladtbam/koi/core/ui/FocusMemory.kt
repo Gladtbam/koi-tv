@@ -206,6 +206,8 @@ fun Modifier.refocusWhenGone(
  * 记住的控件在滚动列表里、还没显示出来时请求不到焦点，[beforeRestore] 先把它滚到屏幕上。
  *
  * 换主题时整个页面重新挂到新的主题下，焦点会丢，也在这里放回刚才的控件：同步设置时主题可能在任何一页上变。
+ *
+ * [takesFocus] 为 false 时内容显示出来也不动焦点：用户等的时候已经自己移到页面外面（左侧导航）了。
  */
 @Composable
 fun RestoreFocusEffect(
@@ -213,12 +215,13 @@ fun RestoreFocusEffect(
     key: Any?,
     /** 记住的控件和默认控件都没能拿到焦点时（比如记住的卡片没了、默认的第一张又滚出了屏幕）调用。 */
     onNotRestored: () -> Unit = {},
+    takesFocus: Boolean = true,
     beforeRestore: suspend () -> Unit = {},
 ) {
     val currentBeforeRestore by rememberUpdatedState(beforeRestore)
     val currentOnNotRestored by rememberUpdatedState(onNotRestored)
     LaunchedEffect(memory, key) {
-        if (!memory.keepsFocus) {
+        if (takesFocus && !memory.keepsFocus) {
             currentBeforeRestore()
             // 等一帧，让控件先排好版、挂上焦点请求器
             withFrameNanos { }

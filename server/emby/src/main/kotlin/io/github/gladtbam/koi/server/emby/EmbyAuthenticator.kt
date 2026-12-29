@@ -53,7 +53,8 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
                 }
             }
             val deadline = System.nanoTime() + DISCOVERY_DURATION.inWholeNanoseconds
-            val seen = mutableSetOf<String>()
+            // 别的设备可以冒用服务器的 ID：同一个 ID 报了几个地址时都列出来，不能只留先到的
+            val seen = mutableSetOf<DiscoveredServer>()
             val buffer = ByteArray(RECEIVE_BUFFER_SIZE)
             while (System.nanoTime() < deadline) {
                 currentCoroutineContext().ensureActive()
@@ -64,7 +65,7 @@ internal class EmbyAuthenticator @Inject constructor(private val http: EmbyHttp)
                     continue
                 }
                 val reply = parseDiscoveryReply(String(packet.data, 0, packet.length, Charsets.UTF_8)) ?: continue
-                if (seen.add(reply.id)) emit(reply)
+                if (seen.add(reply)) emit(reply)
             }
         }
     }.catch { e ->

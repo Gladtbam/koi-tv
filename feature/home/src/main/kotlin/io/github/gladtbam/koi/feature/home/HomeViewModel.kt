@@ -1,6 +1,5 @@
 package io.github.gladtbam.koi.feature.home
 
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,71 +41,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-
-data class HomeUiState(
-    val accountName: String = "",
-    val serverName: String = "",
-    val content: HomeContent = HomeContent.Loading,
-    val loggingOut: Boolean = false,
-    /** 新入库的，只在 [HomeRow.Items.marksNew] 的行里标出来，见 [NewItems]。 */
-    val newItems: Set<String> = emptySet(),
-)
-
-sealed interface HomeContent {
-    data object Loading : HomeContent
-
-    /** 服务器上没有用户能访问的媒体库。 */
-    data object Empty : HomeContent
-
-    /** 有媒体库，但没有继续观看、接下来，也没有新添加的内容。媒体库从左侧导航打开。 */
-    data object NothingToShow : HomeContent
-
-    /** 首页的每一行都在设置里设成了不显示。 */
-    data object AllRowsHidden : HomeContent
-
-    data class Error(val error: ServerError) : HomeContent
-
-    data class Rows(val rows: List<HomeRow>) : HomeContent
-}
-
-/** 首页的一行。 */
-@Immutable
-sealed interface HomeRow {
-    /** 在列表里的唯一标识，用来保持滚动和焦点位置。 */
-    val key: String
-
-    data class Items(
-        override val key: String,
-        val title: RowTitle,
-        val style: CardStyle,
-        val items: List<MediaItem>,
-        /** 自己加的行没列完时是这一行，最后放一张“查看全部”。 */
-        val more: CustomHomeRow? = null,
-    ) : HomeRow {
-        /** 这一行要不要标出新入库的：收藏、推荐和自己加的行不是为了看有什么新的，不标。 */
-        val marksNew: Boolean get() = title == RowTitle.ContinueWatching || title == RowTitle.NextUp ||
-            title is RowTitle.Latest
-    }
-}
-
-sealed interface RowTitle {
-    data object ContinueWatching : RowTitle
-    data object NextUp : RowTitle
-    data object Favorites : RowTitle
-    data object Suggestions : RowTitle
-    data class Latest(val libraryName: String) : RowTitle
-    data class Custom(val name: String) : RowTitle
-}
-
-enum class CardStyle {
-    /** 竖版海报，2:3。 */
-    POSTER,
-
-    /** 横版缩略图，16:9。 */
-    THUMB,
-}
 
 /**
  * 首页按顺序显示：继续观看、接下来、收藏、推荐，每个视频库最近添加的内容，以及自己加的行（[CustomHomeRow]）。
@@ -332,6 +269,10 @@ class HomeViewModel @Inject constructor(
                 )
             }
             for ((row, call) in customCalls) if (call.isCompleted) putCustomRow(row, call.getCompleted(), fallback)
+            if (suggestionsCall?.isCompleted == true) {
+                val suggested = suggestionsCall.getCompleted()
+                putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback)
+            }
         }
         fun rows(built: Map<String, HomeRow>) = layout.order(defaultKeys).mapNotNull { built[it] }
 
@@ -340,22 +281,20 @@ class HomeViewModel @Inject constructor(
             if (rows.isNotEmpty()) show(HomeContent.Rows(rows))
         }
 
-        if (customCalls.any { it.second.isActive }) {
+        if (customCalls.any { it.second.isActive } ||
+            (!hasSuggestions && suggestionsCall?.isActive == true)
+        ) {
             showSoFar()
-            customCalls.forEach { it.second.await() }
         }
-        if (!hasSuggestions && suggestionsCall?.isActive == true) showSoFar()
+        // 读到一行补一行：有一行特别慢时不挡着别的
+        val late = (customCalls.map { it.second } + listOfNotNull(suggestionsCall)).filter { it.isActive }
+        late.map { call -> launch { call.join().also { showSoFar() } } }.joinAll()
         val suggested = suggestionsCall?.await()
         if (suggested?.isExpired == true) {
             sessionRepository.expire(session)
             return@coroutineScope
         }
-        val rows =
-            rows(
-                built() + buildMap {
-                    putItemsRow(HomeRowKeys.SUGGESTIONS, RowTitle.Suggestions, CardStyle.POSTER, suggested, fallback)
-                },
-            )
+        val rows = rows(built())
         show(
             when {
                 libraries.isEmpty() -> HomeContent.Empty

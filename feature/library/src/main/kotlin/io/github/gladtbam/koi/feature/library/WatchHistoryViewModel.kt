@@ -131,7 +131,9 @@ class WatchHistoryViewModel @Inject constructor(
         val fresh = mutableListOf<WatchedItem>()
         var next: Int? = 0
         while (next != null && next < requested) {
-            val page = read(session, next, minOf(REFRESH_SIZE, requested - next)) ?: return
+            // 读的时候前面少了几项（在别处标记为没看过）的话，后面的会往前挪：和上一次重叠一些，不漏掉
+            val start = (next - REFRESH_OVERLAP).coerceAtLeast(0)
+            val page = read(session, start, minOf(REFRESH_SIZE, requested - start)) ?: return
             fresh += page.items
             next = page.nextStart
         }
@@ -154,6 +156,9 @@ class WatchHistoryViewModel @Inject constructor(
 
         /** 重读翻过的部分时一次要这么多。 */
         const val REFRESH_SIZE = 300
+
+        /** 分几次重读时，后一次从前一次的末尾往前这么多项开始。 */
+        const val REFRESH_OVERLAP = 10
 
         /** 一次至少多出这么多项，不够就接着读。 */
         const val MIN_NEW_ITEMS = 12

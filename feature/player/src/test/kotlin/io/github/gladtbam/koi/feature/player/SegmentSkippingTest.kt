@@ -23,7 +23,7 @@ class SegmentSkippingTest {
     private val done = mutableListOf<String>()
     private var position: Long? = 60_000
     private var duration: Long? = 1_400_000
-    private var inGroup = false
+    private var mayAutoSkip = true
 
     /** 有没有接着放的。 */
     private var hasNext = true
@@ -31,7 +31,7 @@ class SegmentSkippingTest {
     private val host = object : SegmentSkipping.Host {
         override val positionMillis get() = position
         override val durationMillis get() = duration
-        override val following get() = inGroup
+        override val mayAutoSkip get() = this@SegmentSkippingTest.mayAutoSkip
 
         override fun seekTo(positionMillis: Long) {
             done += "跳到 $positionMillis"
@@ -189,11 +189,12 @@ class SegmentSkippingTest {
     }
 
     @Test
-    fun `跟着一起看的组、没有播放器时不自动跳`() = runTest {
+    fun `跟着一起看的组、马上要换走、没有播放器时不自动跳，也不提示撤销`() = runTest {
         val skipping = skipping()
-        inGroup = true
+        mayAutoSkip = false
         assertFalse(skipping.autoSkip(intro))
-        inGroup = false
+        assertNull(stage.ready?.autoSkipped)
+        mayAutoSkip = true
         position = null
         assertFalse(skipping.autoSkip(intro))
         skipping.skip(intro)

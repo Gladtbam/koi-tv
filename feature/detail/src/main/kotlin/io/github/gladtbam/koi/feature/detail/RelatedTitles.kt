@@ -31,10 +31,11 @@ class RelatedTitles @Inject constructor(
         val containing = (collectionIndex.collectionsContaining(session, itemId) as? ServerResult.Success)?.value
             ?: return null
         return coroutineScope {
-            containing.sortedBy { it.itemIds.size }.take(MAX_COLLECTION_ROWS).map { contents ->
+            // 只有它自己的合集不占位子：有的刮削工具给每一部都建一个
+            val withOthers = containing.filter { contents -> contents.itemIds.any { it != itemId } }
+            withOthers.sortedBy { it.itemIds.size }.take(MAX_COLLECTION_ROWS).map { contents ->
                 async {
                     val others = around(itemId, contents.itemIds)
-                    if (others.isEmpty()) return@async null
                     (libraryService.itemsByIds(session, others) as? ServerResult.Success)?.value
                         ?.filter { it.type in OPENABLE_TYPES }
                         ?.takeIf { it.isNotEmpty() }

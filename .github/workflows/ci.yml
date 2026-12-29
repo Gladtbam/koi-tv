@@ -125,6 +125,9 @@ jobs:
         run: >-
           ./gradlew assembleDebugAndroidTest :app:assembleE2e :app:assembleE2eAndroidTest :app:assembleRelease
           -Pkoi.testAbi=x86 --console=plain
+        env:
+          # 谁也不收的地址：下面打开正式版时要把错误报告也打开，不能发到真的服务器上
+          KOI_TELEMETRY_DSN: http://test@127.0.0.1/1
       # GitHub 的 Linux 运行器支持硬件虚拟化，默认只有 root 能用
       - name: 允许使用 KVM
         run: |

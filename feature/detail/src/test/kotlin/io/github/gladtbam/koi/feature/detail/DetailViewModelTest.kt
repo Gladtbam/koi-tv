@@ -36,7 +36,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -85,10 +90,19 @@ class DetailViewModelTest {
     private val rewatchStore = FakeRewatchRepository()
     private val rewatches = Rewatches(rewatchStore, sessions, service, playbackEvents, scope)
 
-    private fun viewModel(itemId: String) = DetailViewModel(
+    private fun viewModel(itemId: String) = hidden(itemId).also { showing(it.uiState) }
+
+    /** [shown] 为 false 时上面盖着别的页面。 */
+    private fun TestScope.viewModel(itemId: String, shown: Flow<Boolean>) = hidden(itemId).also { viewModel ->
+        backgroundScope.launch(Dispatchers.Unconfined) {
+            shown.collectLatest { if (it) viewModel.uiState.collect {} }
+        }
+    }
+
+    private fun hidden(itemId: String) = DetailViewModel(
         itemId, sessions, service, memory, settings, scope, playbackEvents, userData, prefetch,
         RelatedTitles(service, CollectionIndex(service, scope)), localSubtitles, versionChooser, rewatches,
-    ).also { showing(it.uiState) }
+    )
 
     private val movie = MediaItem(id = "movie", type = MediaType.MOVIE, name = "某部电影", resumePositionMillis = 754_000)
 
@@ -334,6 +348,37 @@ class DetailViewModelTest {
         assertEquals(2 to null, viewModel.playable().let { it.audioIndex to it.subtitleIndex })
         val request = viewModel.playRequest(fromStart = true)
         assertEquals(2 to PlaybackRequest.SUBTITLES_OFF, request?.let { it.audioStreamIndex to it.subtitleStreamIndex })
+    }
+
+    @Test
+    fun `不记录的播放里换了音轨，连不上服务器，回来后也照新的选`() = runTest {
+        val dual = version("4k", audio = listOf(audio(1), audio(2).copy(language = "eng")), defaultAudio = 1)
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
+        val shown = MutableStateFlow(true)
+        val viewModel = viewModel("movie", shown)
+        assertEquals(1, viewModel.playable().audioIndex)
+
+        shown.value = false
+        service.details["movie"] = ServerResult.Failure(ServerError.UNREACHABLE)
+        memory.rememberAudio(testSession, "movie", dual.audioTracks[1].traits())
+        assertEquals(1, viewModel.playable().audioIndex)
+        shown.value = true
+        assertEquals(2, viewModel.playRequest(fromStart = true)?.audioStreamIndex)
+    }
+
+    @Test
+    fun `连着按两下收藏、看过都没存上，回到最开始的样子`() = runTest {
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
+        val viewModel = viewModel("movie")
+        val before = viewModel.playable().detail.item
+        val gate = CompletableDeferred<Unit>()
+        service.savingGate = gate
+        service.userDataResult = ServerResult.Failure(ServerError.UNREACHABLE)
+        repeat(2) { viewModel.toggleFavorite() }
+        repeat(2) { viewModel.togglePlayed() }
+        gate.complete(Unit)
+        assertEquals(before, viewModel.playable().detail.item)
+        assertTrue(viewModel.actionFailed.value)
     }
 
     @Test

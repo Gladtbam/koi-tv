@@ -79,6 +79,9 @@ internal class ItemSwitcher(
     private var reason = Reason.NEXT
     private val waitingFor: Reason? get() = reason.takeIf { job?.isActive == true }
 
+    /** 按了“上一集”，还在找。 */
+    val isFindingPrevious: Boolean get() = waitingFor == Reason.PREVIOUS
+
     // ---- 播放页告诉这里现在怎样了 ----
 
     /** 开始加载别的了。 */

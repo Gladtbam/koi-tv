@@ -32,6 +32,9 @@ internal class PlayerStage {
     /** 正在播分段影片（CD1、CD2……）时，它的每一段。 */
     var filmParts: FilmParts? = null
 
+    /** 正在播分段影片，而且后面还有别的段。 */
+    val hasNextPart: Boolean get() = filmParts?.next(playing?.id.orEmpty()) != null
+
     /**
      * 最近一次播放中的界面状态。一集播完时界面先变成 [PlayerUiState.Finished]，之后才放掉播放器、报告播放结束，
      * 那时还要知道放的是哪一集、用的哪条音轨和字幕。

@@ -2,6 +2,9 @@
 # 把正式版安装包装到已经开着的模拟器上打开，确认第一页显示出来、没有崩溃。
 # 别的测试跑的都是没有压缩的版本：R8 压缩时多删了东西，编译和那些测试都发现不了，打开正式版才会崩溃。
 #
+# 安装包带着错误报告功能时（构建时给了 DSN），在说明页上打开它再继续：收集错误报告的库只在这时启动，
+# 压缩时也可能多删了它的东西。
+#
 # 用法：smoke-test-release.sh <未签名的 APK>
 # 需要 ANDROID_HOME 和 JDK。用临时生成的密钥签名，测完卸载；设备上已经装着 Koi 正式版时不测，免得删掉它的数据。
 set -euo pipefail
@@ -14,7 +17,7 @@ WATCH_SECONDS=15
 ADB="$ANDROID_HOME/platform-tools/adb"
 APKSIGNER=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
 
-if "$ADB" shell pm list packages "$PACKAGE" | tr -d '\r' | grep -qx "package:$PACKAGE"; then
+if "$ADB" shell pm list packages "$PACKAGE" | tr -d '\r' | grep -x "package:$PACKAGE" > /dev/null; then
     echo "设备上已经装着 $PACKAGE，先卸载再测" >&2
     exit 1
 fi
@@ -42,26 +45,41 @@ fail() {
     exit 1
 }
 
+# 下面都不用 grep -q：它找到就退出，前面的命令还在写时会被当成失败（pipefail）
+
 # 崩溃后进程没了，或者系统又把它启动起来，两种都要认出来
 check_alive() {
-    if "$ADB" logcat -d -v brief AndroidRuntime:E '*:S' | grep -q "Process: $PACKAGE"; then
+    if "$ADB" logcat -d -v brief AndroidRuntime:E '*:S' | grep "Process: $PACKAGE" > /dev/null; then
         fail "正式版崩溃了"
     fi
     [ -n "$("$ADB" shell pidof "$PACKAGE" | tr -d '\r')" ] || fail "正式版的进程没了"
 }
 
-# 界面上有 Koi 的文字才算显示出来了：只看进程的话，停在空白页也算
-shows_text() {
+# 界面上属于 Koi 的控件，一行一个
+nodes() {
     "$ADB" shell uiautomator dump /sdcard/koi-smoke.xml > /dev/null 2>&1 || return 1
-    "$ADB" shell cat /sdcard/koi-smoke.xml | tr '>' '\n' | grep "package=\"$PACKAGE\"" | grep -q 'text="[^"]'
+    "$ADB" shell cat /sdcard/koi-smoke.xml | tr '>' '\n' | grep "package=\"$PACKAGE\""
 }
 
-deadline=$((SECONDS + SHOW_TIMEOUT))
-until shows_text; do
-    check_alive
-    [ "$SECONDS" -lt "$deadline" ] || fail "正式版打开 $SHOW_TIMEOUT 秒后还没有显示内容"
-    sleep 1
-done
+# 等界面上有符合 $1 的控件，$2 是等不到时的说明
+wait_for() {
+    local deadline=$((SECONDS + SHOW_TIMEOUT))
+    until nodes | grep "$1" > /dev/null; do
+        check_alive
+        [ "$SECONDS" -lt "$deadline" ] || fail "$2"
+        sleep 1
+    done
+}
+
+# 有文字才算显示出来了：只看进程的话，停在空白页也算
+wait_for 'text="[^"]' "正式版打开 $SHOW_TIMEOUT 秒后还没有显示内容"
+if nodes | grep 'checkable="true"' > /dev/null; then
+    # 焦点在“继续”上，开关在它上面；从开关往下可能落在旁边的“使用条款”上，“继续”在最左边
+    "$ADB" shell input keyevent DPAD_UP DPAD_CENTER
+    wait_for 'checked="true"' "说明页上的错误报告没打开"
+    "$ADB" shell input keyevent DPAD_DOWN DPAD_LEFT DPAD_LEFT DPAD_CENTER
+    wait_for 'class="android.widget.EditText"' "看完说明页没有到登录页"
+fi
 "$ADB" shell rm -f /sdcard/koi-smoke.xml
 
 for _ in $(seq "$WATCH_SECONDS"); do

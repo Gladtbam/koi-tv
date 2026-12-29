@@ -1,7 +1,6 @@
 package io.github.gladtbam.koi.feature.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,17 +27,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,15 +56,11 @@ import io.github.gladtbam.koi.core.ui.KeepFocusedInPlace
 import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.MoreCard
 import io.github.gladtbam.koi.core.ui.PosterCard
-import io.github.gladtbam.koi.core.ui.PosterHeight
-import io.github.gladtbam.koi.core.ui.PosterWidth
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.StatusAction
 import io.github.gladtbam.koi.core.ui.StatusMessage
 import io.github.gladtbam.koi.core.ui.ThumbCard
-import io.github.gladtbam.koi.core.ui.ThumbHeight
-import io.github.gladtbam.koi.core.ui.ThumbWidth
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
@@ -86,7 +75,6 @@ import io.github.gladtbam.koi.core.ui.seriesTitle
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenTime
-import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.core.ui.workTitle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -143,6 +131,8 @@ internal fun HomeScreenContent(
     onTakeOver: (PlayingElsewhere) -> Unit = {},
 ) {
     val pageFocus = remember { PageFocus() }
+    // 显示的内容换了一种、换了主题（页面重新挂上去，焦点会丢）时，在焦点丢掉之前看一眼它还在不在页面上
+    val takesFocus = remember(uiState.content::class, KoiTheme.style) { !pageFocus.left }
     // 简洁界面的侧栏里没有媒体库
     val simple = LocalInterfaceEffects.current.simple
     Surface(
@@ -150,8 +140,9 @@ internal fun HomeScreenContent(
             pageFocus.onChanged(it.hasFocus)
         }.announced(stringResource(R.string.home_title)),
     ) {
+        LoadingFocus(uiState.content, takesFocus)
         when (val content = uiState.content) {
-            HomeContent.Loading -> HomeSkeleton(accountName = uiState.accountName, serverName = uiState.serverName)
+            HomeContent.Loading -> HomeSkeleton(uiState.accountName, uiState.serverName)
             HomeContent.NothingToShow -> StatusMessage(
                 text = stringResource(
                     if (simple) R.string.home_nothing_to_show_simple else R.string.home_nothing_to_show,
@@ -165,11 +156,13 @@ internal fun HomeScreenContent(
             HomeContent.Empty -> StatusMessage(
                 text = stringResource(R.string.home_empty),
                 primaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
+                takesFocus = takesFocus,
             )
             is HomeContent.Error -> StatusMessage(
                 text = stringResource(content.error.loadErrorMessage()),
                 primaryAction = StatusAction(stringResource(UiR.string.ui_retry), onRetry),
                 secondaryAction = StatusAction(stringResource(logoutLabel(uiState.loggingOut)), onLogout),
+                takesFocus = takesFocus,
             )
             is HomeContent.Rows -> HomeRows(
                 uiState = uiState,
@@ -179,7 +172,7 @@ internal fun HomeScreenContent(
                 onOpenRow = onOpenRow,
                 elsewhere = elsewhere,
                 onTakeOver = onTakeOver,
-                takesFocus = remember { !pageFocus.left },
+                takesFocus = takesFocus,
             )
         }
     }
@@ -190,7 +183,7 @@ private class PageFocus {
     private var hasFocus = false
     private var hadFocus = false
 
-    /** 正在加载，或者显示着错误时，用户已经移到左侧导航上了。这时换成各行内容，不能把焦点抢过来。 */
+    /** 正在加载、显示着错误时，用户已经移到左侧导航上了。这时换成别的内容，不能把焦点抢过来。 */
     val left: Boolean get() = hadFocus && !hasFocus
 
     fun onChanged(hasFocus: Boolean) {
@@ -216,28 +209,26 @@ private fun HomeRows(
     val listState = rememberLazyListState()
     val anchor = rememberListAnchor(listState)
     // 之后内容刷新时不再恢复：焦点可能已经移到左侧导航上了。焦点所在的卡片没了时见下面的 refocusWhenGone
-    if (takesFocus) {
-        RestoreFocusEffect(focusMemory, Unit) {
-            // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
-            val remembered = focusMemory.restoreKey
-            val gone = remembered != null && rows.none { row ->
-                row is HomeRow.Items &&
-                    (
-                        row.items.any { "${row.key}/${it.id}" == remembered } ||
-                            (row.more != null && "${row.key}/$MORE_KEY" == remembered)
-                        )
-            }
-            if (gone) {
-                listState.scrollBackTo(0, 0)
-                return@RestoreFocusEffect
-            }
-            val index = when (val key = anchor.entryKey) {
-                null -> -1
-                HEADER_KEY -> 0
-                else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + 1 }
-            }
-            listState.scrollBackTo(index, anchor.entryOffset)
+    RestoreFocusEffect(focusMemory, Unit, takesFocus = takesFocus) {
+        // 记住的卡片已经不在了（比如取消了收藏），焦点要放到第一张卡片上：先回到顶部，它才排得出来
+        val remembered = focusMemory.restoreKey
+        val gone = remembered != null && rows.none { row ->
+            row is HomeRow.Items &&
+                (
+                    row.items.any { "${row.key}/${it.id}" == remembered } ||
+                        (row.more != null && "${row.key}/$MORE_KEY" == remembered)
+                    )
         }
+        if (gone) {
+            listState.scrollBackTo(0, 0)
+            return@RestoreFocusEffect
+        }
+        val index = when (val key = anchor.entryKey) {
+            null -> -1
+            HEADER_KEY -> 0
+            else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + 1 }
+        }
+        listState.scrollBackTo(index, anchor.entryOffset)
     }
 
     // 背景跟着焦点所在的卡片换；焦点停稳了才换，快速划过时不加载中间那些图
@@ -417,56 +408,6 @@ internal data class FocusedCard(val rowKey: String, val rowIndex: Int, val itemI
 /** 首页背景图再压暗的程度：上面有一排排卡片标题，要看得清。 */
 private const val BACKDROP_DIM = 0.45f
 
-/** 首页还在读取时的占位：和读完以后一样的排版，卡片的位置先放灰色块，换成真内容时页面不跳。 */
-@Composable
-private fun HomeSkeleton(accountName: String, serverName: String) {
-    // 还没有卡片，焦点先放在这里：不然看不出用户是还在等，还是已经移到左侧导航上了
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        focus.tryRequestFocus()
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().focusRequester(focus).focusable(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        HomeHeader(accountName = accountName, serverName = serverName)
-        SkeletonRow(width = ThumbWidth, height = ThumbHeight)
-        SkeletonRow(width = PosterWidth, height = PosterHeight)
-        SkeletonRow(width = PosterWidth, height = PosterHeight)
-    }
-}
-
-@Composable
-private fun SkeletonRow(width: Dp, height: Dp) {
-    val color = MaterialTheme.colorScheme.surfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = KoiDimens.SafeAreaHorizontal)
-                .size(SkeletonTitleWidth, SkeletonTitleHeight)
-                .background(color, RoundedCornerShape(4.dp)),
-        )
-        // 和 CardRow 一样的边距和间隔。这一排按实际宽度排开（比屏幕宽），超出屏幕的部分裁掉
-        Box(modifier = Modifier.fillMaxWidth().clipToBounds()) {
-            Row(
-                modifier = Modifier
-                    .wrapContentWidth(Alignment.Start, unbounded = true)
-                    .padding(horizontal = KoiDimens.SafeAreaHorizontal, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                repeat(SKELETON_CARDS) {
-                    Box(modifier = Modifier.size(width, height).background(color, RoundedCornerShape(8.dp)))
-                }
-            }
-        }
-    }
-}
-
-private const val SKELETON_CARDS = 8
-private val SkeletonTitleWidth = 120.dp
-private val SkeletonTitleHeight = 18.dp
-
 /** 离开首页时列表最上面那一项的 key 和偏移，[entryKey] 是这次进入页面时读到的值。 */
 private class ListAnchor(val entryKey: String?, val entryOffset: Int)
 
@@ -509,7 +450,7 @@ private suspend fun LazyListState.scrollBackTo(index: Int, offset: Int) {
 private const val LAYOUT_WAIT_MS = 500L
 
 @Composable
-private fun HomeHeader(accountName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
+internal fun HomeHeader(accountName: String, serverName: String, trailing: @Composable () -> Unit = {}) {
     // 换账号、退出登录在设置页
     Row(
         modifier = Modifier

@@ -283,6 +283,14 @@ class EmbyLibraryTest {
             ServerResult.Failure(ServerError.SESSION_EXPIRED),
             service.filterOptions(session, "lib", BrowseKind.MOVIES),
         )
+        for (unsure in listOf(502, 503)) {
+            statuses["Endpoint"] = unsure
+            assertEquals(
+                "没法确认令牌还有没有效时不退出登录",
+                ServerResult.Failure(ServerError.UNREACHABLE),
+                service.filterOptions(session, "lib", BrowseKind.MOVIES),
+            )
+        }
         // 谁都能读的公开信息也不让，说明不是服务器回的
         statuses["Public"] = 401
         assertEquals(

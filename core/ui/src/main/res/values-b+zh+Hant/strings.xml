@@ -55,6 +55,7 @@
     </plurals>
 
     <!-- 讀取失敗 -->
+    <string name="ui_loading">正在載入…</string>
     <string name="ui_retry">重試</string>
     <string name="ui_error_unreachable">無法連線至伺服器。請檢查網路，並確認伺服器正在執行。</string>
     <string name="ui_error_secure_connection">安全連線失敗：伺服器的 HTTPS 憑證無法驗證。重新開啟 Koi 時可以選擇信任它。</string>

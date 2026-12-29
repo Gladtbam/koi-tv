@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -190,9 +191,16 @@ internal class EmbyHttp(
         what: String,
         token: String?,
     ): EmbyStatusException {
-        val refused = token != null && response.code == HTTP_UNAUTHORIZED &&
-            (refusedBeforeServer(baseUrl) || stillSignedIn(baseUrl, token))
-        val status = if (refused) HTTP_FORBIDDEN else response.code
+        val status = when {
+            token == null || response.code != HTTP_UNAUTHORIZED -> response.code
+            refusedBeforeServer(baseUrl) -> HTTP_FORBIDDEN
+            else -> when (stillSignedIn(baseUrl, token)) {
+                true -> HTTP_FORBIDDEN
+                false -> HTTP_UNAUTHORIZED
+                // 当作这次没连上：令牌真的失效了的话，下次请求时再退出
+                null -> throw IOException("$what → 401，没能确认令牌还有没有效")
+            }
+        }
         return EmbyStatusException(status, "$what → $status")
     }
 
@@ -206,12 +214,12 @@ internal class EmbyHttp(
         false
     }
 
-    /** 用 [token] 读一个只要登录了就能读的接口。连不上、没有这个接口时当作没有登录。 */
-    private suspend fun stillSignedIn(baseUrl: String, token: String): Boolean = try {
+    /** 用 [token] 读一个只要登录了就能读的接口。没有这个接口时当作没有登录；连不上、服务器出错时不知道，返回 null。 */
+    private suspend fun stillSignedIn(baseUrl: String, token: String): Boolean? = try {
         client.newCall(request(baseUrl, "GET", SIGNED_IN_ONLY, token, emptyMap(), body = null))
-            .answer { it.isSuccessful }
+            .answer { if (it.code >= SERVER_ERRORS) null else it.isSuccessful }
     } catch (_: IOException) {
-        false
+        null
     }
 
     private fun request(
@@ -241,6 +249,9 @@ internal class EmbyHttp(
 
         /** 登录了就能读的，和权限无关。 */
         private const val SIGNED_IN_ONLY = "/System/Endpoint"
+
+        /** 从这里起的状态码是服务器或者代理自己出了错。 */
+        private const val SERVER_ERRORS = 500
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
         /** 接口地址；值为 null 的参数不发送。 */
@@ -278,6 +289,10 @@ private suspend fun <T> Call.answer(read: suspend (Response) -> T): T = coroutin
     }
     try {
         response.use { read(it) }
+    } catch (e: IOException) {
+        // 是上面断开的：照取消算。不然调用方以为连不上服务器，页面已经在读别的了还会显示出错
+        ensureActive()
+        throw e
     } finally {
         watcher.cancel()
     }

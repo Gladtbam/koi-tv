@@ -44,8 +44,9 @@ internal class SoundLossPause(
 
     fun onLost(loss: SoundLoss) {
         val current = phase()
-        if (current == PlayingPhase.STOPPED) return
+        // 组里的人正暂停着、这台正停在出错的提示上时也要离开：不然别人接着看时，这台关着电视也跟着播
         if (loss == SoundLoss.SCREEN) leaveGroup()
+        if (current == PlayingPhase.STOPPED) return
         pause()
         if (current == PlayingPhase.SWITCHING) {
             pending = loss

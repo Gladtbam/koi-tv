@@ -53,7 +53,7 @@ class SubtitleFontLoaderTest {
 
         loader.start()
 
-        assertTrue(loader.awaitLoaded(0))
+        assertTrue(loader.awaitLoaded(5_000))
         assertEquals(listOf("a.ttf"), added)
     }
 
@@ -93,7 +93,7 @@ class SubtitleFontLoaderTest {
     }
 
     @Test
-    fun `已经有的马上交给 libass，等不到的到了再交，只等一次`() {
+    fun `已经有的先交给 libass，等不到的到了再交，过了时间不再等`() {
         val release = CountDownLatch(1)
         val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply { add("a.ttf", ByteArray(3)) }.snapshot()
         val loader =
@@ -103,8 +103,8 @@ class SubtitleFontLoaderTest {
             }
 
         loader.start()
+        assertFalse(loader.awaitLoaded(200))
         assertEquals(listOf("a.ttf"), added)
-        assertFalse(loader.awaitLoaded(50))
 
         release.countDown()
         // 已经等过一次（超时了）：换一条外挂字幕再来等时不再等，之后到的字体直接交给 libass
@@ -114,6 +114,56 @@ class SubtitleFontLoaderTest {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
         while (added.size < 2 && System.nanoTime() < deadline) Thread.sleep(10)
         assertEquals(listOf("a.ttf", "slow.ttf"), added)
+    }
+
+    @Test
+    fun `等的时候中断了重新来、几条字幕一起等，都等到字体来了为止`() {
+        val release = CountDownLatch(1)
+        val loader = SubtitleFontLoader(listOf(font("slow.ttf")), emptyList(), playbackFonts, HEAP) { _, _ ->
+            release.await(5, TimeUnit.SECONDS)
+            ByteArray(1)
+        }
+        loader.start()
+        // 快进时 Media3 中断正在读字幕的线程
+        val seeking = Thread { runCatching { loader.awaitLoaded(5_000) } }.apply { start() }
+        Thread.sleep(50)
+        seeking.interrupt()
+        seeking.join()
+
+        val results = Collections.synchronizedList(mutableListOf<Boolean>())
+        val subtitles = List(2) { Thread { results += loader.awaitLoaded(5_000) }.apply { start() } }
+        Thread.sleep(50)
+        assertEquals(emptyList<Boolean>(), results)
+        release.countDown()
+        subtitles.forEach { it.join(5_000) }
+        assertEquals(listOf(true, true), results)
+        assertEquals(listOf("slow.ttf"), added)
+    }
+
+    @Test
+    fun `换播放器时马上停下，不占着内存等`() {
+        val stopped = CountDownLatch(3)
+        val loader = SubtitleFontLoader(
+            (1..6).map { font("$it.ttf") },
+            emptyList(),
+            playbackFonts,
+            heapBytes = 10 * 1024,
+        ) { _, reserve ->
+            try {
+                // 一个在下载，另外两个在等地方
+                reserve(10 * 1024)
+                Thread.sleep(60_000)
+                ByteArray(1)
+            } finally {
+                stopped.countDown()
+            }
+        }
+        loader.start()
+        Thread.sleep(50)
+        loader.cancel()
+        assertTrue(stopped.await(5, TimeUnit.SECONDS))
+        assertTrue(loader.awaitLoaded(5_000))
+        assertEquals(emptyList<String>(), added)
     }
 
     @Test

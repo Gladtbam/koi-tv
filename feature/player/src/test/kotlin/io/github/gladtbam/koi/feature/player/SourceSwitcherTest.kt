@@ -206,6 +206,21 @@ class SourceSwitcherTest {
         assertTrue(ready.transcodeAllowed)
     }
 
+    @Test
+    fun `改用软解后换画质没换成，这一集还放原文件，之前选的画质下一集接着用`() = runTest {
+        val switcher = switcher()
+        plans.quality = StreamQuality.P1080_10M
+        playing.softwareFallback = true
+        playing.ignoresQuality = true
+        assertEquals(StreamQuality.AUTO, plans.currentQuality)
+        refuse(ServerError.UNREACHABLE)
+        switcher.selectQuality(StreamQuality.P720_3M)
+        expect("提示 SWITCH_FAILED")
+        assertEquals(StreamQuality.AUTO, ready.quality)
+        assertTrue(playing.originalOnly)
+        assertEquals(StreamQuality.P1080_10M, plans.quality)
+    }
+
     // ---- 音轨 ----
 
     @Test
