@@ -90,7 +90,7 @@ class LibraryViewModelTest {
         val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
         viewModel().run {
             selectSort(BrowseSort.RATING)
-            selectFilter(unplayed)
+            changeFilter { unplayed }
         }
         service.requests.clear()
         val again = viewModel()
@@ -103,7 +103,7 @@ class LibraryViewModelTest {
         facet.selectSort(BrowseSort.YEAR)
         assertEquals(1, views.size)
 
-        again.selectFilter(BrowseFilter())
+        again.changeFilter { BrowseFilter() }
         assertEquals(LibraryView(BrowseSort.RATING), views.values.single())
     }
 
@@ -146,15 +146,17 @@ class LibraryViewModelTest {
     @Test
     fun `选了筛选再加到首页，筛选也带过去，换一种筛选是另一行`() = runTest {
         val viewModel = viewModel(BrowseKind.TV_SHOWS)
-        viewModel.selectFilter(BrowseFilter(genreIds = setOf("g1", "g2")))
-        viewModel.toggleHomeRow("悬疑或推理", landscape = false)
+        viewModel.changeFilter { BrowseFilter(genreIds = setOf("g1", "g2")) }
+        viewModel.toggleHomeRow("悬疑或推理", "动画", landscape = false)
         assertTrue(viewModel.onHome.value)
         assertEquals(HomeRowView(filter = BrowseFilter(genreIds = setOf("g1", "g2"))), homeLayout.value.customRows.single().view)
 
         viewModel.selectSort(BrowseSort.RATING)
         assertFalse(viewModel.onHome.value)
-        viewModel.toggleHomeRow("按评分", landscape = false)
+        viewModel.toggleHomeRow("按评分", "动画", landscape = false)
         assertEquals(listOf("悬疑或推理", "按评分"), homeLayout.value.customRows.map { it.name })
+        // 打开这一行后又改了筛选时，标题从这个名字另外写
+        assertEquals(listOf("动画", "动画"), homeLayout.value.customRows.map { it.listName })
     }
 
     @Test
@@ -175,11 +177,11 @@ class LibraryViewModelTest {
         val viewModel = viewModel(BrowseKind.ALL_TITLES, facet)
         assertFalse(viewModel.onHome.value)
 
-        viewModel.toggleHomeRow("悬疑", landscape = false)
+        viewModel.toggleHomeRow("悬疑", "动画", landscape = false)
         assertTrue(viewModel.onHome.value)
         assertEquals(listOf(CustomHomeRow("lib-1", "悬疑", BrowseKind.ALL_TITLES, facet = facet)), homeLayout.value.customRows)
 
-        viewModel.toggleHomeRow("悬疑", landscape = false)
+        viewModel.toggleHomeRow("悬疑", "动画", landscape = false)
         assertFalse(viewModel.onHome.value)
         assertEquals(HomeLayout(), homeLayout.value)
     }
@@ -191,9 +193,9 @@ class LibraryViewModelTest {
         // 这一类不算用户选的筛选条件，“清除筛选”清不掉它
         assertFalse(viewModel.uiState.value.filter.isActive)
 
-        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
+        viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         viewModel.loadMore()
-        viewModel.selectFilter(BrowseFilter())
+        viewModel.changeFilter { BrowseFilter() }
 
         val base = BrowseFilter(studioIds = setOf("7"))
         val narrowed = base.copy(played = PlayedFilter.UNPLAYED)
@@ -354,7 +356,7 @@ class LibraryViewModelTest {
     @Test
     fun `打开着的空媒体库扫描到内容后显示出来，筛选后没有的不动`() = runTest {
         val viewModel = viewModel()
-        val filtered = viewModel().apply { selectFilter(BrowseFilter(favoritesOnly = true)) }
+        val filtered = viewModel().apply { changeFilter { BrowseFilter(favoritesOnly = true) } }
         service.items = movies(3)
         service.filtered[BrowseFilter(favoritesOnly = true)] = movies(1)
 
@@ -385,18 +387,18 @@ class LibraryViewModelTest {
         val viewModel = viewModel()
         viewModel.loadMore()
 
-        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
+        viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         val unplayed = BrowseFilter(played = PlayedFilter.UNPLAYED)
         assertEquals(unplayed, viewModel.uiState.value.filter)
         assertEquals(BrowseRequest("lib-1", BrowseKind.MOVIES, BrowseSort.NAME, 0, 60, unplayed), service.requests.last())
 
-        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
+        viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         assertEquals(3, service.requests.size)
 
-        viewModel.selectFilter(unplayed.copy(genreIds = setOf("g1"), year = 2023))
+        viewModel.changeFilter { unplayed.copy(genreIds = setOf("g1"), year = 2023) }
         assertEquals(BrowseFilter(PlayedFilter.UNPLAYED, setOf("g1"), year = 2023), service.requests.last().filter)
 
-        viewModel.selectFilter(BrowseFilter())
+        viewModel.changeFilter { BrowseFilter() }
         assertEquals(BrowseFilter(), service.requests.last().filter)
         assertEquals(5, service.requests.size)
     }
@@ -407,10 +409,10 @@ class LibraryViewModelTest {
         service.filtered[BrowseFilter(played = PlayedFilter.PLAYED)] = emptyList()
         val viewModel = viewModel()
 
-        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.PLAYED))
+        viewModel.changeFilter { BrowseFilter(played = PlayedFilter.PLAYED) }
         assertEquals(LibraryContent.Empty, viewModel.uiState.value.content)
 
-        viewModel.selectFilter(BrowseFilter())
+        viewModel.changeFilter { BrowseFilter() }
         assertEquals(10, viewModel.items().items.size)
     }
 
@@ -446,7 +448,7 @@ class LibraryViewModelTest {
         service.options = FilterOptions(genres = listOf(Genre("g1", "喜剧")), officialRatings = listOf("PG", "R"))
         val stale = BrowseFilter(played = PlayedFilter.UNPLAYED, officialRating = "PG-13")
         service.filtered[stale] = emptyList()
-        viewModel().selectFilter(stale)
+        viewModel().changeFilter { stale }
         val key = views.keys.single()
         assertEquals(stale, views.getValue(key).filter)
 
@@ -463,7 +465,7 @@ class LibraryViewModelTest {
         service.items = movies(3)
         service.options = FilterOptions(officialRatings = listOf("PG-13"), supportsSubtitles = true)
         val filter = BrowseFilter(officialRating = "PG-13", hasSubtitles = true)
-        viewModel().selectFilter(filter)
+        viewModel().changeFilter { filter }
         service.requests.clear()
 
         assertEquals(filter, viewModel().uiState.value.filter)
@@ -628,7 +630,7 @@ class LibraryViewModelTest {
         playbackEvents.onUserDataChanged("A1")
         assertEquals(1, service.nameRequests.size)
 
-        viewModel.selectFilter(BrowseFilter(played = PlayedFilter.UNPLAYED))
+        viewModel.changeFilter { BrowseFilter(played = PlayedFilter.UNPLAYED) }
         assertEquals(2, service.nameRequests.size)
         playbackEvents.onUserDataChanged("A1")
         assertEquals(3, service.nameRequests.size)

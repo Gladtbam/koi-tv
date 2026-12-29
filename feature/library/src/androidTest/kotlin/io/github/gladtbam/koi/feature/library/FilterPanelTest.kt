@@ -14,6 +14,7 @@ import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.model.BrowseFilter
 import io.github.gladtbam.koi.core.model.BrowseKind
 import io.github.gladtbam.koi.core.model.FilterOptions
+import io.github.gladtbam.koi.core.model.Genre
 import io.github.gladtbam.koi.core.ui.ActionListItem
 import io.github.gladtbam.koi.core.uitest.KoiScreen
 import org.junit.Assert.assertEquals
@@ -31,18 +32,22 @@ class FilterPanelTest {
     private var open by mutableStateOf(true)
     private val opened = mutableListOf<Int>()
 
+    /** 选了的，和面板上显示的：测试里让显示慢一步。 */
+    private var chosen = BrowseFilter()
+    private var shown by mutableStateOf(BrowseFilter())
+
     private fun show() = screen.show {
         Box(Modifier.fillMaxSize()) {
             Column { repeat(12) { ActionListItem(onClick = { opened += it }, headlineContent = { Text("卡片$it") }) } }
             if (open) {
                 FilterPanel(
                     kind = BrowseKind.MOVIES,
-                    filter = BrowseFilter(),
-                    options = FilterOptions(),
+                    filter = shown,
+                    options = FilterOptions(genres = listOf(Genre("1", "悬疑"), Genre("2", "推理"))),
                     failed = false,
                     fixed = null,
                     onRetry = {},
-                    onSelect = {},
+                    onChange = { chosen = it(chosen) },
                     onClose = { open = false },
                     modifier = Modifier.align(Alignment.TopEnd),
                 )
@@ -60,6 +65,15 @@ class FilterPanelTest {
         }
         assertTrue(open)
         assertEquals(emptyList<Int>(), opened)
+    }
+
+    @Test
+    fun 选几个类型时连按_显示还没跟上也不会漏掉前一个() {
+        show()
+        // 看没看过、收藏、类型
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+        screen.press(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(setOf("1", "2"), chosen.genreIds)
     }
 
     @Test

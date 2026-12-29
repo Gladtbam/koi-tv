@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
@@ -32,6 +33,8 @@ fun CardRow(
             text = title,
             modifier = Modifier.padding(start = startPadding, end = KoiDimens.SafeAreaHorizontal),
             style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         FocusRestoringRow(
             contentPadding = PaddingValues(start = startPadding, end = KoiDimens.SafeAreaHorizontal, top = 8.dp, bottom = 8.dp),

@@ -51,6 +51,7 @@ import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.rememberAppVersionText
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.player.engine.AudioDecoding
 import io.github.gladtbam.koi.player.engine.AudioDiagnostics
@@ -152,7 +153,7 @@ internal fun PlaybackInfoPanel(
             // 上传中也不禁用按钮：禁用后焦点会跑出浮层，重复按由 ViewModel 忽略
             Button(
                 onClick = { onUpload(text.report(state, itemName, diagnostics.snapshot(), screen)) },
-                modifier = Modifier.focusRequester(uploadFocus),
+                modifier = Modifier.focusRequester(uploadFocus).spokenWhenChanged(uploadStatus(state.diagnosticsUpload)),
             ) {
                 Text(stringResource(R.string.player_info_upload), style = LocalTextStyle.current.withoutShadowOnDarkContent())
             }

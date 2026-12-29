@@ -81,12 +81,14 @@ fun audioTrackText(track: AudioTrack): TrackText {
     val default = stringResource(R.string.ui_track_default)
     return TrackText(
         headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
-        supporting = listOfNotNull(
-            language.takeIf { track.title != null },
-            audioFormatLabel(track.codec, track.profile),
-            channelsLabel(track.channels),
-            default.takeIf { track.isDefault },
-        ).joinToString("·").ifEmpty { null },
+        supporting = joinWithDot(
+            listOfNotNull(
+                language.takeIf { track.title != null },
+                audioFormatLabel(track.codec, track.profile),
+                channelsLabel(track.channels),
+                default.takeIf { track.isDefault },
+            ),
+        ).ifEmpty { null },
     )
 }
 
@@ -99,14 +101,16 @@ fun subtitleTrackText(track: SubtitleTrack): TrackText {
     val hearingImpaired = stringResource(R.string.ui_track_hearing_impaired)
     return TrackText(
         headline = track.title ?: language ?: stringResource(R.string.ui_track_unknown_language),
-        supporting = listOfNotNull(
-            language.takeIf { track.title != null },
-            subtitleFormatLabel(track.codec),
-            default.takeIf { track.isDefault },
-            forced.takeIf { track.isForced },
-            external.takeIf { track.isExternal },
-            hearingImpaired.takeIf { track.isHearingImpaired },
-        ).joinToString("·").ifEmpty { null },
+        supporting = joinWithDot(
+            listOfNotNull(
+                language.takeIf { track.title != null },
+                subtitleFormatLabel(track.codec),
+                default.takeIf { track.isDefault },
+                forced.takeIf { track.isForced },
+                external.takeIf { track.isExternal },
+                hearingImpaired.takeIf { track.isHearingImpaired },
+            ),
+        ).ifEmpty { null },
     )
 }
 

@@ -32,7 +32,9 @@ import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.category.LinkSettingRow
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,18 +54,25 @@ enum class ResetScope(internal val groups: Set<SettingsGroup>, @param:StringRes 
 class ResetSettingsViewModel @Inject constructor(private val settings: SettingsReset) : ViewModel() {
     private val _done = MutableStateFlow<ResetScope?>(null)
 
-    /** 刚恢复了的。 */
+    /** 刚恢复了的，过一会儿就清掉：一直写着的话，换到别的行再回来又念一遍。 */
     val done: StateFlow<ResetScope?> = _done
+
+    private var resetting: Job? = null
 
     fun reset(scope: ResetScope) {
         _done.value = null
-        viewModelScope.launch {
+        resetting?.cancel()
+        resetting = viewModelScope.launch {
             // 分几处保存：中途离开页面也要全部做完，不能只恢复一半
             withContext(NonCancellable) { settings.reset(scope.groups) }
             _done.value = scope
+            delay(RESULT_SHOWN_MS)
+            _done.value = null
         }
     }
 }
+
+internal const val RESULT_SHOWN_MS = 10_000L
 
 /** “恢复默认设置”：先从右侧选恢复哪一类，再确认。 */
 @Composable

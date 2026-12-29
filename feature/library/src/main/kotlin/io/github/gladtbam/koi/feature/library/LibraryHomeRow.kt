@@ -1,6 +1,12 @@
 package io.github.gladtbam.koi.feature.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.HomeLayout
@@ -48,10 +54,11 @@ internal class LibraryHomeRow(
         view.map { HomeRowKeys.custom(parentId, facet, it.forHome) }.distinctUntilChanged(),
     ) { layout, key -> layout.hasCustomRow(key) }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    fun toggle(name: String, landscape: Boolean, view: LibraryView) {
+    /** [listName] 是没选筛选和排序时这一页的名字。 */
+    fun toggle(name: String, listName: String, landscape: Boolean, view: LibraryView) {
         scope.launch {
             val session = sessions.activeSession.first() ?: return@launch
-            val row = CustomHomeRow(parentId, name, kind, landscape, facet, view.forHome)
+            val row = CustomHomeRow(parentId, name, kind, landscape, facet, view.forHome, listName.takeIf { view.forHome != null })
             homeLayouts.update(session.key) { if (it.hasCustomRow(row.key)) it.withoutCustomRow(row.key) else it.withCustomRow(row) }
         }
     }
@@ -59,6 +66,33 @@ internal class LibraryHomeRow(
 
 /** 加到首页时带上的排序和筛选；都没选过时为 null。 */
 internal val LibraryView.forHome: HomeRowView? get() = HomeRowView(sort, filter).takeIf { it != HomeRowView() }
+
+/**
+ * “加到首页”这个按钮做的事。[title] 是页面上写的，[listName] 是没选筛选和排序时的名字：从首页的一行打开后又改了筛选的，
+ * 标题里写的还是原来的，要另外写。
+ */
+@Composable
+internal fun rememberToggleHomeRow(
+    uiState: LibraryUiState,
+    kind: BrowseKind,
+    title: String,
+    listName: String,
+    opened: HomeRowView?,
+    onHome: Boolean,
+    toggle: (name: String) -> Unit,
+): () -> Unit {
+    val name = if (opened != null && uiState.view.forHome == opened) title else homeRowName(listName, kind, uiState.view, uiState.filterOptions)
+    val named = uiState.filterOptions != null || uiState.filterOptionsFailed || uiState.filter.let { it.genreIds.isEmpty() && it.studioIds.isEmpty() }
+    val currentToggle by rememberUpdatedState { toggle(name) }
+    // 类型和制作公司的名字还没读到，标题写不出来：读到了再加
+    var waiting by remember { mutableStateOf(false) }
+    LaunchedEffect(waiting, named) {
+        if (!waiting || !named) return@LaunchedEffect
+        waiting = false
+        currentToggle()
+    }
+    return { if (named || onHome) currentToggle() else waiting = true }
+}
 
 /** 加到首页后的标题：这一页的名字，加上选了的筛选和排序，比如“动画 · 未看完 · 悬疑 · 排序：评分”。 */
 @Composable

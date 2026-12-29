@@ -112,6 +112,9 @@ class HomeLayoutTest {
         // 设成不显示的再加一次就重新显示，不会变成两行
         assertTrue(moved.withCustomRow(mystery).hasCustomRow("custom-genre-7"))
         assertEquals(2, moved.withCustomRow(mystery).customRows.size)
+        // 自己起的名字也还在
+        val renamed = moved.withCustomRowNamed("custom-genre-7", "周末看").withCustomRow(mystery)
+        assertEquals(listOf("周末看", "变形金刚（系列）"), renamed.customRows.map { it.name })
 
         val removed = moved.withoutCustomRow("custom-box").withoutCustomRow("custom-genre-7")
         assertEquals(emptyList<CustomHomeRow>(), removed.customRows)

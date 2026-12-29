@@ -171,11 +171,11 @@ class LibraryViewModel @AssistedInject constructor(
     fun retry() = load()
 
     /** 把现在列的这些加到首页成为一行，或者从首页去掉。[name] 是行的标题。 */
-    fun toggleHomeRow(name: String, landscape: Boolean) = homeRow.toggle(name, landscape, _uiState.value.view)
+    fun toggleHomeRow(name: String, listName: String, landscape: Boolean) = homeRow.toggle(name, listName, landscape, _uiState.value.view)
 
     fun selectSort(sort: BrowseSort) = select(_uiState.value.view.copy(sort = sort))
 
-    fun selectFilter(filter: BrowseFilter) = select(_uiState.value.view.copy(filter = filter))
+    fun changeFilter(change: (BrowseFilter) -> BrowseFilter) = _uiState.value.view.let { select(it.copy(filter = change(it.filter))) }
 
     /** 换成列表要重新读一遍：海报墙没有请求简介和集数。 */
     fun selectLayout(layout: LibraryLayout) = select(_uiState.value.view.copy(layout = layout))
@@ -431,7 +431,7 @@ class LibraryViewModel @AssistedInject constructor(
                 is ServerResult.Success -> {
                     restoring.join()
                     _uiState.update { it.copy(filterOptions = result.value) }
-                    selectFilter(result.value.withoutMissing(_uiState.value.filter, kind))
+                    changeFilter { result.value.withoutMissing(it, kind) }
                 }
             }
         }

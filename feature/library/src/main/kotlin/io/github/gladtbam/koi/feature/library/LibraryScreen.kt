@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -74,6 +75,8 @@ fun LibraryScreen(
     facet: TitleFacet? = null,
     /** 从首页的一行打开时，那一行的排序和筛选。 */
     opened: HomeRowView? = null,
+    /** 没选筛选和排序时这一页的名字；从首页的一行打开时，[title] 是那一行的标题。 */
+    listName: String = title,
     canAddToHome: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel<LibraryViewModel, LibraryViewModel.Factory>(
         creationCallback = { factory -> factory.create(parentId, kind, facet, opened) },
@@ -82,18 +85,19 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val posterSize by viewModel.posterSize.collectAsStateWithLifecycle()
     val onHome by viewModel.onHome.collectAsStateWithLifecycle()
-    // 从首页的一行打开的，标题里已经写了筛选
-    val rowName = if (opened != null) title else homeRowName(title, kind, uiState.view, uiState.filterOptions)
-    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets, rowName, landscape) {
+    val toggleHomeRow by rememberUpdatedState(
+        rememberToggleHomeRow(uiState, kind, title, listName, opened, onHome) { viewModel.toggleHomeRow(it, listName, landscape) },
+    )
+    val actions = remember(viewModel, onItemClick, onItemMenu, onOpenUpcoming, onOpenFacets) {
         LibraryActions(
             onItemClick = onItemClick,
             onItemMenu = onItemMenu,
             onOpenUpcoming = onOpenUpcoming,
             onOpenFacets = onOpenFacets,
-            onToggleHomeRow = { viewModel.toggleHomeRow(rowName, landscape) },
+            onToggleHomeRow = { toggleHomeRow() },
             onSelectSort = viewModel::selectSort,
             onSelectLayout = viewModel::selectLayout,
-            onSelectFilter = viewModel::selectFilter,
+            onChangeFilter = viewModel::changeFilter,
             onLoadFilterOptions = viewModel::loadFilterOptions,
             onRetry = viewModel::retry,
             onLoadMore = viewModel::loadMore,
@@ -214,7 +218,7 @@ internal fun LibraryScreenContent(
                     onClearFilter = {
                         // 按完这个按钮就没了，先把焦点交给筛选按钮
                         filterChipFocus.tryRequestFocus()
-                        actions.onSelectFilter(BrowseFilter())
+                        actions.onChangeFilter { BrowseFilter() }
                     },
                 )
                 when (content) {
@@ -223,7 +227,7 @@ internal fun LibraryScreenContent(
                         StatusMessage(
                             text = stringResource(R.string.library_filter_empty),
                             // 面板开着时不放按钮，免得按钮抢走面板里的焦点
-                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) { actions.onSelectFilter(BrowseFilter()) }
+                            primaryAction = StatusAction(stringResource(R.string.library_filter_clear)) { actions.onChangeFilter { BrowseFilter() } }
                                 .takeUnless { filterOpen },
                         )
                     } else {
@@ -269,7 +273,7 @@ internal fun LibraryScreenContent(
                     failed = uiState.filterOptionsFailed,
                     fixed = facet,
                     onRetry = actions.onLoadFilterOptions,
-                    onSelect = actions.onSelectFilter,
+                    onChange = actions.onChangeFilter,
                     onClose = ::closeFilter,
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )

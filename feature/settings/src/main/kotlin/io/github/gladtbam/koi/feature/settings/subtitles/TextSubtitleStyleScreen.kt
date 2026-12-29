@@ -54,6 +54,7 @@ import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.applyTextSubtitleStyle
 import io.github.gladtbam.koi.core.ui.focusMemoryContainer
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.rememberSubtitleTypeface
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -264,17 +265,16 @@ private fun SubtitlePreview(style: TextSubtitleStyle, modifier: Modifier = Modif
 
 /** 设置页里那一行的说明：当前的字号、位置、描边和颜色，换过的字体和加粗也写上。 */
 @Composable
-fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = listOfNotNull(
-    stringResource(
-        R.string.text_subtitle_style_summary,
+fun textSubtitleStyleSummary(style: TextSubtitleStyle): String = joinWithDot(
+    listOfNotNull(
         stringResource(sizeLabel(style.size)),
         stringResource(marginLabel(style.margin)),
         stringResource(edgeLabel(style.edge)),
         stringResource(colorLabel(style.color)),
+        if (style.bold) stringResource(R.string.text_subtitle_style_bold) else null,
+        style.font,
     ),
-    if (style.bold) stringResource(R.string.text_subtitle_style_bold) else null,
-    style.font,
-).joinToString(" · ")
+)
 
 private fun sizeLabel(size: TextSubtitleSize): Int = when (size) {
     TextSubtitleSize.SMALL -> R.string.text_subtitle_size_small

@@ -67,7 +67,7 @@ internal fun InfoSection(
     ) {
         // 单集上面一行是剧名和集号
         if (item.type == MediaType.EPISODE) {
-            val eyebrow = listOfNotNull(seriesTitle(item), episodeCode(item)).joinToString("·")
+            val eyebrow = joinWithDot(listOfNotNull(seriesTitle(item), episodeCode(item)))
             if (eyebrow.isNotEmpty()) {
                 Text(eyebrow, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -150,11 +150,11 @@ private fun metaLine(detail: ItemDetail): String? {
         premiere != null -> premiere
         year == null -> null
         item.type != MediaType.SERIES -> year.toString()
-        detail.continuing -> "$year·${stringResource(R.string.detail_continuing)}"
+        detail.continuing -> joinWithDot(listOf(year.toString(), stringResource(R.string.detail_continuing)))
         endYear != null && endYear != year -> stringResource(R.string.detail_years_range, year, endYear)
         else -> year.toString()
     }
-    return listOfNotNull(
+    val facts = listOfNotNull(
         years,
         // 分段影片这里的时长只是第一段的，写段数
         if (detail.partCount > 1) {
@@ -166,7 +166,8 @@ private fun metaLine(detail: ItemDetail): String? {
         detail.communityRating?.let { stringResource(UiR.string.ui_rating, it) },
         detail.criticRating?.let { stringResource(R.string.detail_critic_rating, it.roundToInt()) },
         detail.genres.take(3).joinToString(" / ").ifEmpty { null },
-    ).joinToString("·").ifEmpty { null }
+    )
+    return joinWithDot(facts).ifEmpty { null }
 }
 
 @Composable

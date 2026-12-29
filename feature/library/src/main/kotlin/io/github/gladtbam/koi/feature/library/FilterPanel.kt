@@ -58,7 +58,8 @@ internal fun FilterPanel(
     /** 这一页只列某一类时是哪一种，不能再按它筛选。 */
     fixed: TitleFacet.Kind?,
     onRetry: () -> Unit,
-    onSelect: (BrowseFilter) -> Unit,
+    /** 在现在的筛选上改：连按几下时，这里显示的可能还没跟上。 */
+    onChange: ((BrowseFilter) -> BrowseFilter) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +102,7 @@ internal fun FilterPanel(
                 options = PlayedFilter.entries,
                 selected = filter.played,
                 label = { stringResource(it.label(kind)) },
-                onSelect = { onSelect(filter.copy(played = it)) },
+                onSelect = { chosen -> onChange { it.copy(played = chosen) } },
                 modifier = Modifier.focusRequester(firstFocus),
             )
         }
@@ -111,7 +112,7 @@ internal fun FilterPanel(
                 options = listOf(false, true),
                 selected = filter.favoritesOnly,
                 label = { if (it) stringResource(R.string.library_filter_favorites_only) else all },
-                onSelect = { onSelect(filter.copy(favoritesOnly = it)) },
+                onSelect = { chosen -> onChange { it.copy(favoritesOnly = chosen) } },
             )
         }
         if (kind == BrowseKind.TV_SHOWS) {
@@ -121,7 +122,7 @@ internal fun FilterPanel(
                     options = listOf(null) + SeriesStatus.entries,
                     selected = filter.status,
                     label = { status -> status?.let { stringResource(it.label) } ?: all },
-                    onSelect = { onSelect(filter.copy(status = it)) },
+                    onSelect = { chosen -> onChange { it.copy(status = chosen) } },
                 )
             }
         }
@@ -152,7 +153,7 @@ internal fun FilterPanel(
         }
         if (options.genres.isNotEmpty() && fixed != TitleFacet.Kind.GENRE) {
             item(key = "genre") {
-                AnyOfRow(R.string.library_filter_genre, options.genres.map { it.id }, filter.genreIds, label = { options.genreName(it) }, onSelect = { onSelect(filter.copy(genreIds = it)) })
+                AnyOfRow(R.string.library_filter_genre, options.genres.map { it.id }, filter.genreIds, label = { options.genreName(it) }, onChange = { change -> onChange { it.copy(genreIds = change(it.genreIds)) } })
             }
         }
         if (options.years.isNotEmpty()) {
@@ -162,7 +163,7 @@ internal fun FilterPanel(
                     options = listOf(null) + options.years,
                     selected = filter.year,
                     label = { it?.toString() ?: all },
-                    onSelect = { onSelect(filter.withYear(it)) },
+                    onSelect = { year -> onChange { it.withYear(year) } },
                 )
             }
             if (kind == BrowseKind.TV_SHOWS && filter.year != null) {
@@ -172,19 +173,19 @@ internal fun FilterPanel(
                         options = listOf(null) + PremiereQuarter.entries,
                         selected = filter.quarter,
                         label = { quarter -> quarter?.let { stringResource(it.label) } ?: all },
-                        onSelect = { onSelect(filter.copy(quarter = it)) },
+                        onSelect = { chosen -> onChange { it.copy(quarter = chosen) } },
                     )
                 }
             }
         }
         if (options.tags.isNotEmpty() && fixed != TitleFacet.Kind.TAG) {
             item(key = "tag") {
-                AnyOfRow(R.string.library_filter_tag, options.tags, filter.tags, label = { it }, onSelect = { onSelect(filter.copy(tags = it)) })
+                AnyOfRow(R.string.library_filter_tag, options.tags, filter.tags, label = { it }, onChange = { change -> onChange { it.copy(tags = change(it.tags)) } })
             }
         }
         if (options.studios.isNotEmpty() && fixed != TitleFacet.Kind.STUDIO) {
             item(key = "studio") {
-                AnyOfRow(R.string.library_filter_studio, options.studios.map { it.id }, filter.studioIds, label = { options.studioName(it) }, onSelect = { onSelect(filter.copy(studioIds = it)) })
+                AnyOfRow(R.string.library_filter_studio, options.studios.map { it.id }, filter.studioIds, label = { options.studioName(it) }, onChange = { change -> onChange { it.copy(studioIds = change(it.studioIds)) } })
             }
         }
         if (options.officialRatings.isNotEmpty()) {
@@ -194,7 +195,7 @@ internal fun FilterPanel(
                     options = listOf(null) + options.officialRatings,
                     selected = filter.officialRating,
                     label = { it ?: all },
-                    onSelect = { onSelect(filter.copy(officialRating = it)) },
+                    onSelect = { chosen -> onChange { it.copy(officialRating = chosen) } },
                 )
             }
         }
@@ -205,7 +206,7 @@ internal fun FilterPanel(
                     options = listOf(null, true, false),
                     selected = filter.hasSubtitles,
                     label = { subtitles -> subtitles?.let { stringResource(subtitlesLabel(it)) } ?: all },
-                    onSelect = { onSelect(filter.copy(hasSubtitles = it)) },
+                    onSelect = { chosen -> onChange { it.copy(hasSubtitles = chosen) } },
                 )
             }
         }
@@ -216,7 +217,7 @@ internal fun FilterPanel(
                     options = listOf(false, true),
                     selected = filter.only4k,
                     label = { if (it) stringResource(R.string.library_filter_4k_only) else all },
-                    onSelect = { onSelect(filter.copy(only4k = it)) },
+                    onSelect = { chosen -> onChange { it.copy(only4k = chosen) } },
                 )
             }
         }
@@ -245,7 +246,7 @@ private fun <T> FilterRow(
 
 /** 可以选几个的条件：第一项是“全部”，选了它就都不选；选一个面板不收起，接着选别的。 */
 @Composable
-private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set<String>, label: (String) -> String?, onSelect: (Set<String>) -> Unit) {
+private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set<String>, label: (String) -> String?, onChange: ((Set<String>) -> Set<String>) -> Unit) {
     val all = stringResource(R.string.library_filter_all)
     ChoiceSettingRow(
         title = stringResource(title),
@@ -253,7 +254,7 @@ private fun AnyOfRow(@StringRes title: Int, options: List<String>, selected: Set
         options = listOf(null) + options,
         isSelected = { if (it == null) selected.isEmpty() else it in selected },
         label = { it?.let(label) ?: all },
-        onSelect = { onSelect(if (it == null) emptySet() else if (it in selected) selected - it else selected + it) },
+        onSelect = { id -> onChange { chosen -> if (id == null) emptySet() else if (id in chosen) chosen - id else chosen + id } },
         panelDescription = stringResource(R.string.library_filter_any_of),
         closeOnSelect = false,
         multiple = true,

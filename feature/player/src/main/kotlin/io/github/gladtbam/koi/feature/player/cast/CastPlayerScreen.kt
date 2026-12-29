@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.LocalContentColor
@@ -36,6 +37,7 @@ import io.github.gladtbam.koi.core.designsystem.pointerTap
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.TrackText
 import io.github.gladtbam.koi.core.ui.audioTrackText
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.subtitleTrackText
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
@@ -237,8 +239,9 @@ private data class SubtitleItem(val option: SubtitleOption?)
 private fun BoxScope.TrackPanels(state: CastUiState, panel: SidePanel?, actions: PlaybackActions) = OnVideoPanelTheme {
     val end = Modifier.align(Alignment.CenterEnd)
     val unavailable = stringResource(R.string.player_track_unavailable)
+    val resources = LocalResources.current
     fun supporting(text: TrackText, available: Boolean): String? =
-        listOfNotNull(text.supporting, unavailable.takeIf { !available }).joinToString("·").ifEmpty { null }
+        resources.joinWithDot(listOfNotNull(text.supporting, unavailable.takeIf { !available })).ifEmpty { null }
     when (panel) {
         SidePanel.Subtitles -> {
             val items = listOf(SubtitleItem(null)) + state.subtitleOptions.map(::SubtitleItem)

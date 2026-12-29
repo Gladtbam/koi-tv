@@ -60,7 +60,9 @@ import io.github.gladtbam.koi.core.ui.refocusWhenGone
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.core.ui.returnFocusOnEnter
+import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.feature.settings.ContentMaxWidth
 import io.github.gladtbam.koi.feature.settings.Paragraph
 import io.github.gladtbam.koi.feature.settings.R
@@ -163,35 +165,39 @@ internal fun FontsContent(
 private fun LazyListScope.uploadSection(upload: LanPageState, lastImport: FontImportReport?, focusMemory: FocusMemory) {
     item { SectionTitle(stringResource(R.string.fonts_upload)) }
     item {
+        // 在手机上传的时候焦点停在这里，收到了哪些由它念
+        val result = lastImport?.let { spokenList(*importLines(it).toTypedArray()) }
         LanAddress(
             urls = upload.addresses,
             failed = upload == LanPageState.Failed,
             notAllowed = upload == LanPageState.NotAllowed,
             hint = stringResource(R.string.fonts_upload_formats),
-            modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true),
+            modifier = Modifier.restorableFocus(focusMemory, key = "upload", isDefault = true).spokenWhenChanged(result),
         )
     }
     lastImport?.let { report -> item { ImportResult(report) } }
 }
 
 @Composable
-private fun ImportResult(report: FontImportReport) {
-    val lines = buildList {
-        if (report.imported.isNotEmpty()) {
-            add(stringResource(R.string.fonts_import_done, report.imported.size))
-        }
-        if (report.rejected.isNotEmpty()) {
-            add(
-                stringResource(
-                    R.string.fonts_import_rejected,
-                    report.rejected.size,
-                    report.rejected.map { rejectedText(it) }.joinToString(stringResource(R.string.fonts_list_separator)),
-                ),
-            )
-        }
-        if (isEmpty()) add(stringResource(R.string.fonts_import_nothing))
+private fun importLines(report: FontImportReport): List<String> = buildList {
+    if (report.imported.isNotEmpty()) {
+        add(stringResource(R.string.fonts_import_done, report.imported.size))
     }
-    lines.forEach { line ->
+    if (report.rejected.isNotEmpty()) {
+        add(
+            stringResource(
+                R.string.fonts_import_rejected,
+                report.rejected.size,
+                report.rejected.map { rejectedText(it) }.joinToString(stringResource(R.string.fonts_list_separator)),
+            ),
+        )
+    }
+    if (isEmpty()) add(stringResource(R.string.fonts_import_nothing))
+}
+
+@Composable
+private fun ImportResult(report: FontImportReport) {
+    importLines(report).forEach { line ->
         Text(
             text = line,
             modifier = Modifier
@@ -303,7 +309,8 @@ private fun LazyListScope.serverSection(server: ServerFonts?, focusMemory: Focus
             onClick = { if (status?.syncing != true) onSync() },
             modifier = Modifier
                 .padding(top = 8.dp)
-                .restorableFocus(focusMemory, key = "sync"),
+                .restorableFocus(focusMemory, key = "sync")
+                .spokenWhenChanged(serverSummary(server.serverName, status)),
         ) {
             Text(stringResource(if (status?.syncing == true) R.string.fonts_syncing else R.string.fonts_sync))
         }

@@ -290,7 +290,6 @@
     <string name="settings_text_subtitle_style">Text subtitle style</string>
     <string name="text_subtitle_style_title">Text subtitle style</string>
     <string name="text_subtitle_style_intro">Font, size, position, outline and color of SRT, WebVTT and other text subtitles. Takes effect the next time playback starts. ASS subtitles use their own style, and image subtitles such as PGS aren\'t affected. Where a subtitle sets its own color, size or position, that wins.</string>
-    <string name="text_subtitle_style_summary">%1$s · %2$s · %3$s · %4$s</string>
     <string name="text_subtitle_style_size">Size</string>
     <string name="text_subtitle_size_small">Small</string>
     <string name="text_subtitle_size_standard">Standard size</string>
@@ -501,8 +500,8 @@
     <string name="settings_reset_confirm">Restore the defaults for \"%1$s\"?</string>
     <string name="settings_reset_confirm_all">Restore all default settings?</string>
     <string name="settings_reset_interface">Theme, interface and poster size, titles, animations, screen saver, start at boot, and this account\'s home rows and sidebar.</string>
-    <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR and casting.</string>
-    <string name="settings_reset_audio">Preferred audio language, passthrough, output channels, dialogue boost, night mode and audio sync.</string>
+    <string name="settings_reset_playback">Frame rate, autoplay, skipping, quality, buffering, HDR, picture brightness, night adjustments, clock and casting.</string>
+    <string name="settings_reset_audio">Preferred audio language, passthrough, output channels, silence before sound starts, dialogue boost, volume leveling, night mode and audio sync.</string>
     <string name="settings_reset_subtitles">Preferred subtitle language, position, size, text style, resolution and font substitution rules.</string>
     <string name="settings_reset_remote">Key bindings and skip lengths.</string>
     <string name="settings_reset_all_detail">Everything under Interface, Playback, Audio, Subtitles and Remote.</string>

@@ -152,6 +152,8 @@ data class LibraryKey(
     val facet: TitleFacet? = null,
     /** 从首页的一行打开时，那一行的排序和筛选。 */
     val opened: HomeRowView? = null,
+    /** 从首页的一行打开时，没选排序和筛选的那一页的名字。 */
+    val listName: String? = null,
 ) : NavKey
 
 /** 观看历史。 */

@@ -283,7 +283,6 @@
     <string name="settings_text_subtitle_style">文字字幕样式</string>
     <string name="text_subtitle_style_title">文字字幕样式</string>
     <string name="text_subtitle_style_intro">设置 SRT、WebVTT 等文字字幕的字体、字号、位置、描边和颜色，下次开始播放时生效。ASS 字幕使用自带的样式，PGS 等图形字幕不受影响；字幕自身指定了颜色、字号或位置时，以字幕为准。</string>
-    <string name="text_subtitle_style_summary">%1$s · %2$s · %3$s · %4$s</string>
     <string name="text_subtitle_style_size">字号</string>
     <string name="text_subtitle_size_small">小字号</string>
     <string name="text_subtitle_size_standard">标准字号</string>
@@ -491,8 +490,8 @@
     <string name="settings_reset_confirm">将“%1$s”恢复为默认设置？</string>
     <string name="settings_reset_confirm_all">将全部设置恢复为默认？</string>
     <string name="settings_reset_interface">包括主题、界面和海报大小、片名、动画、屏保、开机自动打开，以及当前账号的首页和侧栏。</string>
-    <string name="settings_reset_playback">包括帧率、自动播放、跳过片头片尾、画质、缓冲、HDR 和投屏。</string>
-    <string name="settings_reset_audio">包括首选音轨语言、直通、输出声道、对白增强、夜间模式和音画同步。</string>
+    <string name="settings_reset_playback">包括帧率、自动播放、跳过片头片尾、画质、缓冲、HDR、画面亮度、夜间自动调整、时钟和投屏。</string>
+    <string name="settings_reset_audio">包括首选音轨语言、直通、输出声道、开头的静音、对白增强、统一各片音量、夜间模式和音画同步。</string>
     <string name="settings_reset_subtitles">包括首选字幕语言、位置、大小、文字字幕样式、渲染分辨率和字体替代规则。</string>
     <string name="settings_reset_remote">包括按键对应的操作和快进快退的秒数。</string>
     <string name="settings_reset_all_detail">包括界面、播放、音频、字幕和遥控器的全部设置。</string>

@@ -279,6 +279,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
                         landscape = key.landscape,
                         facet = key.facet,
                         opened = key.opened,
+                        listName = key.listName ?: key.name,
                         canAddToHome = !key.topLevel,
                         onItemClick = { backStack.openLibraryItem(key, it) },
                         onItemMenu = { openCardMenu(it) },

@@ -3,6 +3,7 @@ package io.github.gladtbam.koi.feature.login
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,8 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -182,39 +184,12 @@ internal fun ServerSelectContent(
                         }
                     }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = stringResource(R.string.login_manual_title),
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        // 多数人用不到，不占输入框下面的位置
-                        OutlinedButton(
-                            onClick = {
-                                editing = ConnectionOption.HEADERS
-                                onEditHeaders()
-                            },
-                            modifier = Modifier.focusRequester(headersFocus),
-                        ) {
-                            Text(
-                                text = if (headerCount == 0) {
-                                    stringResource(R.string.login_headers)
-                                } else {
-                                    stringResource(R.string.login_headers_count, headerCount)
-                                },
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                editing = ConnectionOption.PROXY
-                                onEditProxy()
-                            },
-                            modifier = Modifier.focusRequester(proxyFocus),
-                        ) {
-                            Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
-                        }
-                    }
+                // 界面调大后放不下时能往下滚
+                Column(
+                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(text = stringResource(R.string.login_manual_title), style = MaterialTheme.typography.titleMedium)
                     KoiTextField(
                         state = address,
                         label = stringResource(R.string.login_address_label),
@@ -245,6 +220,36 @@ internal fun ServerSelectContent(
                         )
                     }
                     uiState.error?.let { ErrorText(it) }
+                    // 多数人用不到，放在最下面，连不上的原因排在它们前面
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                editing = ConnectionOption.HEADERS
+                                onEditHeaders()
+                            },
+                            modifier = Modifier.focusRequester(headersFocus),
+                        ) {
+                            Text(
+                                text = if (headerCount == 0) {
+                                    stringResource(R.string.login_headers)
+                                } else {
+                                    stringResource(R.string.login_headers_count, headerCount)
+                                },
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                editing = ConnectionOption.PROXY
+                                onEditProxy()
+                            },
+                            modifier = Modifier.focusRequester(proxyFocus),
+                        ) {
+                            Text(stringResource(if (usesProxy) R.string.login_proxy_on else R.string.login_proxy))
+                        }
+                    }
                 }
             }
         }

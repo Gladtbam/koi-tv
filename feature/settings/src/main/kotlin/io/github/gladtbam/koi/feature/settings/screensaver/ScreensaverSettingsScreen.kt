@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.gladtbam.koi.core.data.ScreensaverSettings
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
+import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
 import io.github.gladtbam.koi.feature.settings.R
@@ -36,6 +37,7 @@ internal fun ScreensaverSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     val focusMemory = rememberFocusMemory()
+    RestoreFocusEffect(focusMemory, Unit)
     SettingsListPage(
         title = stringResource(R.string.settings_screensaver),
         intro = stringResource(R.string.settings_screensaver_detail),

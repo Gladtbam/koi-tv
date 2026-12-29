@@ -210,7 +210,7 @@
     <string name="settings_pcm_channels_stereo">立體聲</string>
     <string name="settings_pcm_channels_stereo_detail">不影響直通和轉為杜比數位的音訊</string>
     <string name="settings_leading_silence">開頭先送靜音</string>
-    <string name="settings_leading_silence_detail">開始播放或快進快退後，擴大機或聲霸聽不到開頭的聲音時，先送一段靜音再出聲。直通 DTS、TrueHD 時不起作用</string>
+    <string name="settings_leading_silence_detail">開始播放或快轉倒轉後，擴大機或聲霸聽不到開頭的聲音時，先送一段靜音再出聲。直通 DTS、TrueHD 時不起作用</string>
     <string name="settings_leading_silence_off">關閉</string>
     <string name="settings_leading_silence_half">0.5 秒</string>
     <string name="settings_leading_silence_one">1 秒</string>
@@ -283,7 +283,6 @@
     <string name="settings_text_subtitle_style">文字字幕樣式</string>
     <string name="text_subtitle_style_title">文字字幕樣式</string>
     <string name="text_subtitle_style_intro">設定 SRT、WebVTT 等文字字幕的字型、字級、位置、外框和顏色，下次開始播放時生效。ASS 字幕使用內建的樣式，PGS 等圖形字幕不受影響；字幕自身指定了顏色、字級或位置時，以字幕為準。</string>
-    <string name="text_subtitle_style_summary">%1$s · %2$s · %3$s · %4$s</string>
     <string name="text_subtitle_style_size">字級</string>
     <string name="text_subtitle_size_small">小字級</string>
     <string name="text_subtitle_size_standard">標準字級</string>
@@ -491,10 +490,10 @@
     <string name="settings_reset_confirm">將「%1$s」恢復為預設設定？</string>
     <string name="settings_reset_confirm_all">將全部設定恢復為預設？</string>
     <string name="settings_reset_interface">包括主題、介面和海報大小、片名、動畫、螢幕保護程式、開機自動開啟，以及目前帳號的首頁和側邊欄。</string>
-    <string name="settings_reset_playback">包括影格率、自動播放、跳過片頭片尾、畫質、緩衝、HDR 和投放。</string>
-    <string name="settings_reset_audio">包括慣用音軌語言、直通、輸出聲道、對白增強、夜間模式和影音同步。</string>
+    <string name="settings_reset_playback">包括影格率、自動播放、跳過片頭片尾、畫質、緩衝、HDR、畫面亮度、夜間自動調整、時鐘和投放。</string>
+    <string name="settings_reset_audio">包括慣用音軌語言、直通、輸出聲道、開頭的靜音、對白增強、統一各片音量、夜間模式和影音同步。</string>
     <string name="settings_reset_subtitles">包括慣用字幕語言、位置、大小、文字字幕樣式、算繪解析度和字型替代規則。</string>
-    <string name="settings_reset_remote">包括按鍵對應的操作和快進快退的秒數。</string>
+    <string name="settings_reset_remote">包括按鍵對應的操作和快轉倒轉的秒數。</string>
     <string name="settings_reset_all_detail">包括介面、播放、音訊、字幕和遙控器的全部設定。</string>
     <string name="settings_reset_note">帳號、匯入的字型、介面語言和觀看記錄不變。開啟同步設定時，其他電視也會跟著變。</string>
     <string name="settings_reset_do">恢復預設</string>

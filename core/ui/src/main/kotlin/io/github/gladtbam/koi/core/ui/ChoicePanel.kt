@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,8 +91,8 @@ fun <T> ChoiceSettingRow(
         modifier = modifier,
         enabled = enabled,
         headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = detail?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        trailingContent = { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = detail?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+        trailingContent = { Text(value, Modifier.atMostHalf(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
     )
     if (open) {
         ChoicePanel(
@@ -108,6 +109,12 @@ fun <T> ChoiceSettingRow(
             multiple = multiple,
         )
     }
+}
+
+/** 最多占这一行的一半：选了几个类型时名字很长，不能把标题挤没。 */
+private fun Modifier.atMostHalf(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth / 2))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /**

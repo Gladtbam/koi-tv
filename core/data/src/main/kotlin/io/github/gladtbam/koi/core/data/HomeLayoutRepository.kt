@@ -86,7 +86,7 @@ data class HomeLayout(
 
     /** 加上 [row]，排在最后；已经加过的只是重新显示。 */
     fun withCustomRow(row: CustomHomeRow): HomeLayout =
-        copy(customRows = customRows.filter { it.key != row.key } + row).withRowShown(row.key, true)
+        (if (customRows.any { it.key == row.key }) this else copy(customRows = customRows + row)).withRowShown(row.key, true)
 
     /** 给自己加的行 [key] 换个标题。 */
     fun withCustomRowNamed(key: String, name: String): HomeLayout =
@@ -128,6 +128,8 @@ data class CustomHomeRow(
     val landscape: Boolean = false,
     val facet: TitleFacet? = null,
     val view: HomeRowView? = null,
+    /** 有 [view] 时，没选排序和筛选的那一页叫什么：打开以后改了筛选，要用它另外写标题。 */
+    val listName: String? = null,
 ) {
     val key: String get() = HomeRowKeys.custom(parentId, facet, view)
 

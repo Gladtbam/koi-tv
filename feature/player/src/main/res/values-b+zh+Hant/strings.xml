@@ -371,6 +371,9 @@
     <string name="player_subtitle_not_appeared">字幕還沒有出現</string>
     <string name="player_subtitle_not_appeared_detail">伺服器已經儲存，但還沒更新完這個項目。稍後可以在字幕清單裡找到它。</string>
     <string name="player_subtitle_switch_failed">無法切換到新字幕</string>
+    <plurals name="player_subtitle_found">
+        <item quantity="other">找到 %1$d 條字幕</item>
+    </plurals>
     <plurals name="player_subtitle_downloads">
         <item quantity="other">%1$s 次下載</item>
     </plurals>

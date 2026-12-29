@@ -25,9 +25,14 @@ import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.RemoteSubtitle
 import io.github.gladtbam.koi.core.model.ServerError
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.LOADING_SPEECH_DELAY_MS
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.TrackListItem
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.loadErrorMessage
+import io.github.gladtbam.koi.core.ui.spokenList
+import io.github.gladtbam.koi.core.ui.spokenNow
+import io.github.gladtbam.koi.core.ui.spokenWhenChanged
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import java.text.NumberFormat
 import java.util.Locale
@@ -51,6 +56,8 @@ internal fun SubtitleSearchPanel(
     }
     val locale = LocalConfiguration.current.locales[0]
     val phase = search?.phase ?: RemoteSubtitlePhase.Searching
+    val results = search?.results.orEmpty()
+    val found = if (phase == RemoteSubtitlePhase.Done && results.isNotEmpty()) pluralStringResource(R.plurals.player_subtitle_found, results.size, results.size) else null
 
     PanelColumn(stringResource(R.string.player_subtitle_search_title), modifier) {
         item(key = "title") { SectionTitle(stringResource(R.string.player_subtitle_search_title)) }
@@ -61,13 +68,23 @@ internal fun SubtitleSearchPanel(
                 selected = false,
                 onClick = onPickLanguage,
                 showRadio = false,
-                modifier = Modifier.focusRequester(firstFocus),
+                // 焦点在这一行上等着，搜到了由它念
+                modifier = Modifier.focusRequester(firstFocus).spokenWhenChanged(found),
             )
         }
-        item(key = "status") { StatusRow(phase, search?.results.orEmpty().isEmpty(), onRetry) }
+        item(key = "status") {
+            StatusRow(
+                phase = phase,
+                noResults = results.isEmpty(),
+                onRetry = {
+                    // 重新搜时这一行就没了，先把焦点移走
+                    firstFocus.tryRequestFocus()
+                    onRetry()
+                },
+            ) }
         // 下载中照样能按（不变灰，免得焦点所在的一行失去焦点），播放页这时不接着下载别的
         if (phase !is RemoteSubtitlePhase.Searching && phase !is RemoteSubtitlePhase.SearchFailed) {
-            items(search?.results.orEmpty(), key = { "remote/${it.id}" }) { subtitle ->
+            items(results, key = { "remote/${it.id}" }) { subtitle ->
                 ResultItem(subtitle, locale = locale, onClick = { onDownload(subtitle) })
             }
         }
@@ -122,17 +139,19 @@ private fun StatusRow(phase: RemoteSubtitlePhase, noResults: Boolean, onRetry: (
         is RemoteSubtitlePhase.SwitchFailed ->
             stringResource(R.string.player_subtitle_switch_failed) to stringResource(phase.error.remoteSubtitleMessage())
     }
+    val spoken = Modifier.spokenNow(spokenList(headline, supporting), if (phase == RemoteSubtitlePhase.Searching) LOADING_SPEECH_DELAY_MS else 300)
     if (phase is RemoteSubtitlePhase.SearchFailed) {
         // 搜索失败时这一行可以按，重新搜
         ActionListItem(
             onClick = onRetry,
+            modifier = spoken,
             headlineContent = { PanelText(headline, maxLines = 2) },
             supportingContent = supporting?.let { { PanelText(it, maxLines = 3) } },
         )
     } else {
         // 其余的只是说明，焦点不停在这里；不用变灰的列表项，免得字太淡
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = spoken.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(text = headline, style = MaterialTheme.typography.titleMedium)
@@ -163,7 +182,7 @@ private fun ResultItem(subtitle: RemoteSubtitle, locale: Locale, onClick: () -> 
     ActionListItem(
         onClick = onClick,
         headlineContent = { PanelText(subtitle.name, maxLines = 2) },
-        supportingContent = details.takeIf { it.isNotEmpty() }?.let { { PanelText(it.joinToString("·"), maxLines = 1) } },
+        supportingContent = details.takeIf { it.isNotEmpty() }?.let { { PanelText(joinWithDot(it), maxLines = 2) } },
     )
 }
 

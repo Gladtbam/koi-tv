@@ -1,14 +1,9 @@
 package io.github.gladtbam.koi.feature.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -30,9 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
-import io.github.gladtbam.koi.core.designsystem.blocksPointer
 import io.github.gladtbam.koi.core.designsystem.pointerTap
-import io.github.gladtbam.koi.core.designsystem.theme.KoiDimens
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.DialogueBoost
@@ -42,14 +35,13 @@ import io.github.gladtbam.koi.core.model.StereoSide
 import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleTiming
 import io.github.gladtbam.koi.core.ui.ActionListItem
-import io.github.gladtbam.koi.core.ui.SidePanelWidth
 import io.github.gladtbam.koi.core.ui.SwitchListItem
 import io.github.gladtbam.koi.core.ui.TrackListItem
 import io.github.gladtbam.koi.core.ui.TrackText
-import io.github.gladtbam.koi.core.ui.announced
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.dialogueBoostText
 import io.github.gladtbam.koi.core.ui.isStyledSubtitle
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.positionText
 import io.github.gladtbam.koi.core.ui.spokenState
@@ -377,27 +369,6 @@ internal fun FocusOnOpen(selectedFocus: FocusRequester, firstFocus: FocusRequest
     }
 }
 
-/** 播放页右侧面板的外框，[title] 给读屏在打开时念，面板里的标题由 [content] 自己放。 */
-@Composable
-internal fun PanelColumn(
-    title: String,
-    modifier: Modifier,
-    state: LazyListState = rememberLazyListState(),
-    content: LazyListScope.() -> Unit,
-) {
-    LazyColumn(
-        state = state,
-        modifier = modifier
-            .fillMaxHeight()
-            .width(SidePanelWidth)
-            .announced(title)
-            .blocksPointer()
-            .background(KoiTheme.colors.playerSidePanel),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = KoiDimens.SafeAreaVertical),
-        content = content,
-    )
-}
-
 @Composable
 private fun OptionItem(
     text: TrackText,
@@ -411,11 +382,7 @@ private fun OptionItem(
 ) {
     TrackListItem(
         headline = text.headline,
-        supporting = if (available) {
-            listOfNotNull(text.supporting, noteLabel).joinToString("·").ifEmpty { null }
-        } else {
-            listOfNotNull(text.supporting, unavailableLabel).joinToString("·")
-        },
+        supporting = joinWithDot(listOfNotNull(text.supporting, if (available) noteLabel else unavailableLabel)).ifEmpty { null },
         selected = selected,
         onClick = onClick,
         enabled = available,

@@ -39,7 +39,7 @@ fun TrackListItem(
 ) {
     // 播放页面板上的字带阴影，获得焦点的一行变成浅底深字时去掉
     val headlineContent: @Composable () -> Unit = { ItemText(headline) }
-    val supportingContent: (@Composable () -> Unit)? = supporting?.let { { ItemText(it) } }
+    val supportingContent: (@Composable () -> Unit)? = supporting?.let { { ItemText(it, maxLines = 3) } }
     if (!showRadio) {
         ActionListItem(onClick, headlineContent, modifier, enabled, supportingContent)
         return
@@ -108,11 +108,11 @@ private fun TrackRadio(selected: Boolean, enabled: Boolean) {
 }
 
 @Composable
-private fun ItemText(text: String) {
+private fun ItemText(text: String, maxLines: Int = 1) {
     Text(
         text = text,
         style = LocalTextStyle.current.withoutShadowOnDarkContent(),
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

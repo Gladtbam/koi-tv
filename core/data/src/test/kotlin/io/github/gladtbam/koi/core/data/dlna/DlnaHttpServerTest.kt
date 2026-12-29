@@ -258,7 +258,7 @@ class DlnaHttpServerTest {
             socket.getOutputStream().write("GET /description.xml HTTP/1.1\r\n\r\n".toByteArray())
             socket.getInputStream().readBytes().toString(Charsets.UTF_8)
         }
-        assertTrue(answer.startsWith("HTTP/1.1 200 OK\r\n"))
+        assertTrue(answer, answer.startsWith("HTTP/1.1 200 OK\r\n"))
         assertTrue(answer.endsWith("</root>"))
         server.stop()
         assertNull(server.port)

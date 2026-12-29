@@ -30,6 +30,7 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.RestoreFocusEffect
 import io.github.gladtbam.koi.core.ui.rememberFocusMemory
 import io.github.gladtbam.koi.core.ui.restorableFocus
+import io.github.gladtbam.koi.core.ui.spokenNow
 import io.github.gladtbam.koi.core.ui.tryRequestFocus
 import io.github.gladtbam.koi.feature.settings.R
 import io.github.gladtbam.koi.feature.settings.SettingsListPage
@@ -94,8 +95,10 @@ internal fun ServerWakeContent(
         }
         state.result?.let { result ->
             item(key = "result") {
+                val text = stringResource(result.text())
                 Text(
-                    text = stringResource(result.text()),
+                    text = text,
+                    modifier = Modifier.spokenNow(text),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (result == ServerWakeResult.INVALID) {
                         MaterialTheme.colorScheme.error

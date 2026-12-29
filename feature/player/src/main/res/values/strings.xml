@@ -377,6 +377,10 @@
     <string name="player_subtitle_not_appeared">The subtitle hasn\'t appeared yet</string>
     <string name="player_subtitle_not_appeared_detail">The server saved it but hasn\'t finished updating this item. It will be in the subtitle list later.</string>
     <string name="player_subtitle_switch_failed">Couldn\'t switch to the new subtitle</string>
+    <plurals name="player_subtitle_found">
+        <item quantity="one">%1$d subtitle found</item>
+        <item quantity="other">%1$d subtitles found</item>
+    </plurals>
     <plurals name="player_subtitle_downloads">
         <item quantity="one">%1$s download</item>
         <item quantity="other">%1$s downloads</item>

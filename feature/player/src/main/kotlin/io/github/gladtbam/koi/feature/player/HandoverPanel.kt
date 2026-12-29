@@ -19,8 +19,10 @@ import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.designsystem.theme.withoutShadowOnDarkContent
 import io.github.gladtbam.koi.core.model.OtherDevice
 import io.github.gladtbam.koi.core.ui.ActionListItem
+import io.github.gladtbam.koi.core.ui.joinWithDot
 import io.github.gladtbam.koi.core.ui.spokenList
 import io.github.gladtbam.koi.core.ui.spokenWhenChanged
+import io.github.gladtbam.koi.core.ui.tryRequestFocus
 
 /** “在其他设备上继续看”：列出同一个账号开着的设备，选一台就从现在的位置在那里接着播。显示时一直找，新打开的也会出现。 */
 @Composable
@@ -35,7 +37,7 @@ internal fun HandoverPanel(handover: HandoverActions, recorded: Boolean, modifie
     FocusOnOpen(focus)
     val title = stringResource(R.string.player_handover)
     val status = if (devices.isEmpty()) statusText(state) else null
-    PanelColumn(title, modifier) {
+    PanelColumn(title, modifier, onFocusedRowGone = { focus.tryRequestFocus() }) {
         item(key = "title") { SectionTitle(title) }
         // 设备随时会出现、消失，焦点先放在这一行上
         item(key = "about") {
@@ -76,7 +78,7 @@ private fun DeviceItem(device: OtherDevice, moving: Boolean, onClick: () -> Unit
         onClick = onClick,
         modifier = Modifier.spokenWhenChanged(now.takeIf { moving }),
         headlineContent = { HandoverText(device.name) },
-        supportingContent = listOfNotNull(device.app, now).joinToString("·").ifEmpty { null }?.let { { HandoverText(it) } },
+        supportingContent = joinWithDot(listOfNotNull(device.app, now)).ifEmpty { null }?.let { { HandoverText(it) } },
     )
 }
 
