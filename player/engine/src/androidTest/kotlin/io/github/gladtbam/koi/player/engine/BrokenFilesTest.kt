@@ -184,7 +184,7 @@ class BrokenFilesTest {
 
     private fun playVideo(file: ByteArray): Output {
         val handler = libass.handler()
-        val fonts = PlaybackFonts(handler::addFont, maxKeptBytes = 1L shl 20)
+        val fonts = PlaybackFonts(handler.ass::addFont, maxKeptBytes = 1L shl 20)
         val factory = KoiMatroskaExtractor.extractorsFactory(KoiAssSubtitleParserFactory(handler), handler, fonts)
         return play(file, factory.createExtractors(Uri.EMPTY, emptyMap()))
     }

@@ -29,7 +29,10 @@ class SubtitleFontLoaderTest {
         }.snapshot()
         val downloaded = Collections.synchronizedList(mutableListOf<String>())
         val loader =
-            SubtitleFontLoader(listOf(font("a.ttf"), font("b.ttf"), font("c.ttf")), carried, playbackFonts) { url ->
+            SubtitleFontLoader(listOf(font("a.ttf"), font("b.ttf"), font("c.ttf")), carried, playbackFonts, HEAP) {
+                    url,
+                    _,
+                ->
                 downloaded += url
                 ByteArray(5)
             }
@@ -46,7 +49,7 @@ class SubtitleFontLoaderTest {
     @Test
     fun `都有了就不用等`() {
         val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply { add("a.ttf", ByteArray(3)) }.snapshot()
-        val loader = SubtitleFontLoader(listOf(font("a.ttf")), carried, playbackFonts) { error("不该下载") }
+        val loader = SubtitleFontLoader(listOf(font("a.ttf")), carried, playbackFonts, HEAP) { _, _ -> error("不该下载") }
 
         loader.start()
 
@@ -60,7 +63,7 @@ class SubtitleFontLoaderTest {
         val most = AtomicInteger()
         val allStarted = CountDownLatch(SubtitleFontLoader.MAX_PARALLEL_DOWNLOADS)
         val fonts = (1..6).map { font("$it.ttf") }
-        val loader = SubtitleFontLoader(fonts, emptyList(), playbackFonts) {
+        val loader = SubtitleFontLoader(fonts, emptyList(), playbackFonts, HEAP) { _, _ ->
             most.accumulateAndGet(running.incrementAndGet(), ::maxOf)
             allStarted.countDown()
             allStarted.await(5, TimeUnit.SECONDS)
@@ -77,10 +80,11 @@ class SubtitleFontLoaderTest {
 
     @Test
     fun `下载失败的跳过，其余照样交给 libass`() {
-        val loader = SubtitleFontLoader(listOf(font("bad.ttf"), font("good.ttf")), emptyList(), playbackFonts) { url ->
-            if (url.endsWith("bad.ttf")) throw IOException("404")
-            ByteArray(2)
-        }
+        val loader =
+            SubtitleFontLoader(listOf(font("bad.ttf"), font("good.ttf")), emptyList(), playbackFonts, HEAP) { url, _ ->
+                if (url.endsWith("bad.ttf")) throw IOException("404")
+                ByteArray(2)
+            }
 
         loader.start()
 
@@ -89,20 +93,18 @@ class SubtitleFontLoaderTest {
     }
 
     @Test
-    fun `字幕开始读时才交给 libass，之后到的直接交`() {
+    fun `已经有的马上交给 libass，等不到的到了再交，只等一次`() {
         val release = CountDownLatch(1)
         val carried = PlaybackFonts({ _, _ -> }, maxKeptBytes = 100).apply { add("a.ttf", ByteArray(3)) }.snapshot()
-        val loader = SubtitleFontLoader(listOf(font("a.ttf"), font("slow.ttf")), carried, playbackFonts) {
-            release.await(5, TimeUnit.SECONDS)
-            ByteArray(1)
-        }
+        val loader =
+            SubtitleFontLoader(listOf(font("a.ttf"), font("slow.ttf")), carried, playbackFonts, HEAP) { _, _ ->
+                release.await(5, TimeUnit.SECONDS)
+                ByteArray(1)
+            }
 
         loader.start()
-        // 播放器设置播放内容时 libass-android 会清掉提前收到的字体，所以开始读字幕之前一个都不交
-        assertEquals(emptyList<String>(), added)
-
-        assertFalse(loader.awaitLoaded(50))
         assertEquals(listOf("a.ttf"), added)
+        assertFalse(loader.awaitLoaded(50))
 
         release.countDown()
         // 已经等过一次（超时了）：换一条外挂字幕再来等时不再等，之后到的字体直接交给 libass
@@ -115,8 +117,43 @@ class SubtitleFontLoaderTest {
     }
 
     @Test
+    fun `同时在内存里的字体不超过上限，自己就放不下的跳过`() {
+        val sizes = mapOf("a" to 6, "b" to 6, "c" to 3, "big" to 11, "d" to 10, "e" to 1).mapValues { it.value * 1024 }
+        val held = AtomicInteger()
+        val most = AtomicInteger()
+        val fonts = PlaybackFonts(
+            { name, bytes ->
+                // 交给 libass 之前都占着
+                Thread.sleep(20)
+                held.addAndGet(-bytes.size)
+                added += name
+            },
+            maxKeptBytes = 0,
+        )
+        val loader = SubtitleFontLoader(
+            sizes.keys.map(::font),
+            emptyList(),
+            fonts,
+            heapBytes = 10 * 1024,
+        ) { url, reserve ->
+            val size = sizes.getValue(url.substringAfterLast('/'))
+            // 有的服务器不说有多大
+            reserve(size.takeIf { url.last() != 'e' })
+            most.accumulateAndGet(held.addAndGet(size), ::maxOf)
+            Thread.sleep(20)
+            ByteArray(size)
+        }
+
+        loader.start()
+
+        assertTrue(loader.awaitLoaded(5_000))
+        assertEquals(setOf("a", "b", "c", "d", "e"), added.toSet())
+        assertTrue("最多 ${most.get()}", most.get() <= 10 * 1024)
+    }
+
+    @Test
     fun `没有字体时马上完成`() {
-        val loader = SubtitleFontLoader(emptyList(), emptyList(), playbackFonts) { error("不该下载") }
+        val loader = SubtitleFontLoader(emptyList(), emptyList(), playbackFonts, HEAP) { _, _ -> error("不该下载") }
 
         loader.start()
 
@@ -124,16 +161,18 @@ class SubtitleFontLoaderTest {
     }
 
     @Test
-    fun `留下的字体有上限，同名的只留一份`() {
+    fun `同一个字体只交一次，留下的有上限`() {
         val fonts = PlaybackFonts({ name, _ -> added += name }, maxKeptBytes = 10)
 
         fonts.add("a.ttf", ByteArray(6))
+        // 回到文件开头，又读到一遍
         fonts.add("a.ttf", ByteArray(6))
         fonts.add("b.ttf", ByteArray(6))
         fonts.add("c.ttf", ByteArray(4))
+        // 名字一样、内容不同的是另一个
+        fonts.add("a.ttf", ByteArray(6) { 1 })
 
-        // 都交给了 libass
-        assertEquals(listOf("a.ttf", "a.ttf", "b.ttf", "c.ttf"), added)
+        assertEquals(listOf("a.ttf", "b.ttf", "c.ttf", "a.ttf"), added)
         // b 放不下，没留；c 还放得下
         assertEquals(listOf("a.ttf", "c.ttf"), fonts.snapshot().map { it.fileName })
     }
@@ -149,6 +188,10 @@ class SubtitleFontLoaderTest {
             }
         }
         assertEquals(200_000, SubtitleFontLoader.readAtMost(Endless(200_000), limit = 200_000).size)
+        assertEquals(150_000, SubtitleFontLoader.readAtMost(Endless(200_000), limit = 200_000, length = 150_000).size)
+        assertThrows(IOException::class.java) {
+            SubtitleFontLoader.readAtMost(Endless(1_000), limit = 200_000, length = 1_001)
+        }
         val huge = Endless(100_000_000)
         assertThrows(IOException::class.java) { SubtitleFontLoader.readAtMost(huge, limit = 200_000) }
         assertTrue(huge.given < 300_000)
@@ -161,5 +204,9 @@ class SubtitleFontLoaderTest {
         assertEquals(16 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 96))
         assertEquals(32 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 192))
         assertEquals(32 * mib, PlaybackFonts.maxKeptBytes(memoryClass = 512))
+    }
+
+    private companion object {
+        const val HEAP = 1024 * 1024
     }
 }

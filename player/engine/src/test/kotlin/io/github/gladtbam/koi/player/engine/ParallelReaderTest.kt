@@ -177,6 +177,17 @@ class ParallelReaderTest {
         assertTrue(alone.last() in 13_000L..16_000L)
     }
 
+    @Test(timeout = 10_000)
+    fun `分块时内存不够不会让应用崩溃，改用一个连接`() {
+        wanted = 4
+        breakAt = { position, length ->
+            if (position == 12_000L && length != null) throw OutOfMemoryError() else null
+        }
+        wantedAfterFailure = 1
+        assertArrayEquals(file, reader().readAll())
+        assertEquals(1, failures.size)
+    }
+
     @Test
     fun `改回一个连接也读不到时照常报错`() {
         wanted = 4
@@ -244,6 +255,18 @@ class ParallelReaderTest {
                 // 应用自己在小内存的设备上约 14 MB，别的设备上约 30 MB
                 val rest = memoryClass * MIB.toLong() - used
                 assertTrue("$tier $memoryClass: ${rest / MIB} MB", rest >= (if (memoryClass <= 64) 16 else 32) * MIB)
+            }
+        }
+    }
+
+    @Test
+    fun `服务器转码时，下载中的字体、播放缓冲和留着的字体加起来，不超过应用能用的内存`() {
+        for (tier in DeviceTier.entries) {
+            for (memoryClass in listOf(48, 64, 96, 128, 192, 256, 384, 512)) {
+                val used = SubtitleFontLoader.heapBytes(memoryClass) + PlaybackFonts.maxKeptBytes(memoryClass) +
+                    tier.totalBufferMegabytes(BufferSize.AUTO, memoryClass) * MIB
+                val rest = memoryClass * MIB.toLong() - used
+                assertTrue("$tier $memoryClass: ${rest / MIB} MB", rest >= (if (memoryClass <= 64) 16 else 24) * MIB)
             }
         }
     }

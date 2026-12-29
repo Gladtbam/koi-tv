@@ -156,13 +156,16 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
         val planes = buffer.yuvPlanes
         if (buffer.mode != C.VIDEO_OUTPUT_MODE_SURFACE_YUV || planes == null) return
         val startNs = System.nanoTime()
-        ensureSurface(frame.surface, buffer.frameWidth, buffer.frameHeight)
+        val sideways = FrameRotation.isSideways(buffer.rotationDegrees)
+        ensureSurface(
+            frame.surface,
+            width = if (sideways) buffer.frameHeight else buffer.frameWidth,
+            height = if (sideways) buffer.frameWidth else buffer.frameHeight,
+        )
         upload(buffer, planes)
         drawQuad(buffer)
         EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, frame.releaseTimeNs)
-        if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) {
-            throw GlUtil.GlException("eglSwapBuffers failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
-        }
+        if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) throw eglException("eglSwapBuffers")
         if (logStats) stats.record(System.nanoTime() - startNs, frame.releaseTimeNs - System.nanoTime())
     }
 
@@ -180,12 +183,15 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
             throw GlUtil.GlException("Failed to set the video buffer size to ${width}x$height")
         }
         eglSurface = GlUtil.createEglSurface(eglDisplay, surface, C.COLOR_TRANSFER_SDR, false)
-        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) throw eglException("eglMakeCurrent")
         bufferWidth = width
         bufferHeight = height
         if (program == null) initGl()
         GLES20.glViewport(0, 0, width, height)
     }
+
+    private fun eglException(call: String) =
+        GlUtil.GlException("$call failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
 
     private fun initGl() {
         program = GlProgram(VERTEX_SHADER, FRAGMENT_SHADER)
@@ -252,6 +258,8 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
         GLES20.glUniform1i(program.getUniformLocation("u_Y"), 0)
         GLES20.glUniform1i(program.getUniformLocation("u_U"), 1)
         GLES20.glUniform1i(program.getUniformLocation("u_V"), 2)
+        val rotation = FrameRotation.matrix(buffer.rotationDegrees)
+        GLES20.glUniformMatrix2fv(program.getUniformLocation("u_Rotation"), 1, false, rotation, 0)
         val conversion = buffer.conversion
         GLES20.glUniformMatrix3fv(program.getUniformLocation("u_Matrix"), 1, false, conversion.matrix, 0)
         GLES20.glUniform3fv(program.getUniformLocation("u_Offset"), 1, conversion.offset, 0)
@@ -368,6 +376,7 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
         // 直接用插值出的坐标取纹理精度才够，在片段着色器里再算会让 1080p 的取样偏掉一个像素
         val VERTEX_SHADER = """
             attribute vec2 a_Unit;
+            uniform mat2 u_Rotation;
             uniform vec2 u_ChromaScale;
             uniform vec2 u_ChromaOffset;
             varying vec2 v_Luma;
@@ -375,7 +384,7 @@ internal class VideoGlPresenter(private val logStats: Boolean) :
             void main() {
                 gl_Position = vec4(a_Unit * 2.0 - 1.0, 0.0, 1.0);
                 // 纹理的第一行是画面顶部，GL 的 y 轴朝上，翻过来
-                v_Luma = vec2(a_Unit.x, 1.0 - a_Unit.y);
+                v_Luma = u_Rotation * (vec2(a_Unit.x, 1.0 - a_Unit.y) - 0.5) + 0.5;
                 v_Chroma = v_Luma * u_ChromaScale + u_ChromaOffset;
             }
         """.trimIndent()

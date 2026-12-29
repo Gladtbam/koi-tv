@@ -271,8 +271,14 @@ class EmbyLibraryTest {
     }
 
     @Test
-    fun `前面的代理回 401 时不当成令牌失效`() = runBlocking {
+    fun `前面的代理回 401、或者只是没有权限时，不当成令牌失效`() = runBlocking {
         statuses["Genres"] = 401
+        assertEquals(
+            "登录了就能读的还读得到，说明令牌还有效",
+            ServerResult.Failure(ServerError.UNKNOWN),
+            service.filterOptions(session, "lib", BrowseKind.MOVIES),
+        )
+        statuses["Endpoint"] = 401
         assertEquals(
             ServerResult.Failure(ServerError.SESSION_EXPIRED),
             service.filterOptions(session, "lib", BrowseKind.MOVIES),

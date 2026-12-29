@@ -8,19 +8,21 @@ package io.github.gladtbam.koi.player.engine
  * 换播放器时直接交给新的，只下载缺的。
  *
  * 留着的字体占 Java 内存，最多留多少见 [maxKeptBytes]，再多的不留，换播放器时重新下载。
- * 同一个文件名只留一份：回到文件开头时 MKV 的附件会再读一遍。
+ * 同一个字体只交一次、只留一份：每次回到文件开头，MKV 的附件都会再读一遍，而 libass 收下的要到播放结束才释放。
  */
 class PlaybackFonts internal constructor(
     /** 交给 libass。 */
     private val addToLibass: (fileName: String, bytes: ByteArray) -> Unit,
     private val maxKeptBytes: Long,
 ) {
+    private val handed = HashSet<Triple<String, Int, Int>>()
     private val kept = LinkedHashMap<String, LoadedFont>()
     private var keptBytes = 0L
 
     /** 交给 libass，没超过上限时留下。可能在不同的线程上同时调用。 */
     @Synchronized
     internal fun add(fileName: String, bytes: ByteArray) {
+        if (!handed.add(Triple(fileName, bytes.size, bytes.contentHashCode()))) return
         addToLibass(fileName, bytes)
         if (fileName in kept || keptBytes + bytes.size > maxKeptBytes) return
         kept[fileName] = LoadedFont(fileName, bytes)
@@ -33,6 +35,7 @@ class PlaybackFonts internal constructor(
 
     @Synchronized
     internal fun clear() {
+        handed.clear()
         kept.clear()
         keptBytes = 0
     }

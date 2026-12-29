@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import androidx.media3.common.C
@@ -80,6 +81,7 @@ internal class AssOverlayRenderer(
 
     /** 出错后重建过几次。 */
     private var glRestarts = 0
+    private var lastGlRestartMs = 0L
 
     override fun start() {
         super.start()
@@ -145,10 +147,13 @@ internal class AssOverlayRenderer(
 
     /**
      * GL 出错（弱设备上显存一时不够、驱动丢了上下文）时全部重建再画，不然直到离开播放页都没有字幕。
-     * 一直出错就不再试，也不影响视频。
+     * 一直出错就不再试，也不影响视频。隔了很久才又出错的重新算次数。
      */
     private fun restartGl() {
         val h = handler
+        val nowMs = SystemClock.elapsedRealtime()
+        if (nowMs - lastGlRestartMs > GL_RESTART_RESET_MS) glRestarts = 0
+        lastGlRestartMs = nowMs
         if (h == null || ++glRestarts > MAX_GL_RESTARTS) {
             releaseInternal()
             return
@@ -199,8 +204,11 @@ internal class AssOverlayRenderer(
 
     private fun createEglSurface() {
         eglSurface = GlUtil.createEglSurface(eglDisplay, surface, C.COLOR_TRANSFER_SDR, false)
-        EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
+        if (!EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)) throw eglException("eglMakeCurrent")
     }
+
+    private fun eglException(call: String) =
+        GlUtil.GlException("$call failed: 0x${Integer.toHexString(EGL14.eglGetError())}")
 
     /**
      * 缓冲区还是旧尺寸时重建 EGL Surface。不重建的话，第一帧会画进尺寸改变之前就取出来的缓冲区，字偏了位、
@@ -288,7 +296,8 @@ internal class AssOverlayRenderer(
             eglSurface,
             if (request.fromVideo) request.releaseTimeNs else startNs,
         )
-        EGL14.eglSwapBuffers(eglDisplay, eglSurface)
+        // 没上屏（驱动丢了上下文等）时重建，见 restartGl。当作画好了的话，这句字幕不变就一直不出来
+        if (!EGL14.eglSwapBuffers(eglDisplay, eglSurface)) throw eglException("eglSwapBuffers")
         onScreen?.release()
         onScreen = frame
         onScreenBrightness = brightness
@@ -390,6 +399,7 @@ internal class AssOverlayRenderer(
         const val TAG = "KoiAssOverlay"
         const val MAX_GL_RESTARTS = 3
         const val GL_RESTART_DELAY_MS = 500L
+        const val GL_RESTART_RESET_MS = 5 * 60_000L
         const val MSG_INIT = 1
         const val MSG_DRAW = 2
         const val MSG_RESIZE = 3

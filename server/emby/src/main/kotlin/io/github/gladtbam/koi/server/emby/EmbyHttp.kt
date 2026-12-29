@@ -19,7 +19,11 @@ import javax.net.ssl.SSLException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -102,8 +106,8 @@ internal class EmbyHttp(
     /** 返回内容和服务器的时钟现在几点（Date 头）。 */
     suspend fun getDated(baseUrl: String, path: String, token: String?): Pair<String, String?> =
         withContext(Dispatchers.IO) {
-            client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null)).await()
-                .use { response ->
+            client.newCall(request(baseUrl, "GET", path, token, query = emptyMap(), body = null))
+                .answer { response ->
                     if (!response.isSuccessful) throw failure(response, baseUrl, "GET $path", token)
                     response.body.string() to response.header("Date")
                 }
@@ -111,8 +115,8 @@ internal class EmbyHttp(
 
     /** 不带令牌请求 [path]，返回跟着重定向最后到的地址和内容。 */
     suspend fun getFollowing(baseUrl: String, path: String): Pair<String, String> = withContext(Dispatchers.IO) {
-        client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null)).await()
-            .use { response ->
+        client.newCall(request(baseUrl, "GET", path, token = null, query = emptyMap(), body = null))
+            .answer { response ->
                 if (!response.isSuccessful) throw EmbyStatusException(response.code, "GET $path → ${response.code}")
                 response.request.url.toString() to response.body.string()
             }
@@ -156,7 +160,7 @@ internal class EmbyHttp(
     /** 读回应时还要从网络收数据，在 IO 线程上读：调用方常在主线程。 */
     suspend fun bytes(baseUrl: String, path: String, token: String?, query: Map<String, Any?> = emptyMap()): ByteArray =
         withContext(Dispatchers.IO) {
-            client.newCall(request(baseUrl, "GET", path, token, query, body = null)).await().use { response ->
+            client.newCall(request(baseUrl, "GET", path, token, query, body = null)).answer { response ->
                 if (!response.isSuccessful) throw failure(response, baseUrl, path, token)
                 response.body.bytes()
             }
@@ -170,20 +174,24 @@ internal class EmbyHttp(
         query: Map<String, Any?>,
         body: String?,
     ): String = withContext(Dispatchers.IO) {
-        client.newCall(request(baseUrl, method, path, token, query, body)).await().use { response ->
+        client.newCall(request(baseUrl, method, path, token, query, body)).answer { response ->
             if (!response.isSuccessful) throw failure(response, baseUrl, "$method $path", token)
             response.body.string()
         }
     }
 
-    /** 带着令牌的请求回了 401 时，先弄清是不是前面的代理拒绝的，是的话当作 403：401 会让账号退出登录。 */
+    /**
+     * 带着令牌的请求回了 401 时，先弄清是不是前面的代理拒绝的，或者令牌还有效、只是没有做这件事的权限。
+     * 这两种当作 403：401 会让账号退出登录。
+     */
     private suspend fun failure(
         response: Response,
         baseUrl: String,
         what: String,
         token: String?,
     ): EmbyStatusException {
-        val refused = token != null && response.code == HTTP_UNAUTHORIZED && refusedBeforeServer(baseUrl)
+        val refused = token != null && response.code == HTTP_UNAUTHORIZED &&
+            (refusedBeforeServer(baseUrl) || stillSignedIn(baseUrl, token))
         val status = if (refused) HTTP_FORBIDDEN else response.code
         return EmbyStatusException(status, "$what → $status")
     }
@@ -194,6 +202,14 @@ internal class EmbyHttp(
         false
     } catch (e: EmbyStatusException) {
         isRefusedBeforeServer(e.status)
+    } catch (_: IOException) {
+        false
+    }
+
+    /** 用 [token] 读一个只要登录了就能读的接口。连不上、没有这个接口时当作没有登录。 */
+    private suspend fun stillSignedIn(baseUrl: String, token: String): Boolean = try {
+        client.newCall(request(baseUrl, "GET", SIGNED_IN_ONLY, token, emptyMap(), body = null))
+            .answer { it.isSuccessful }
     } catch (_: IOException) {
         false
     }
@@ -222,6 +238,9 @@ internal class EmbyHttp(
 
         /** 谁都能读的服务器信息。 */
         const val PUBLIC_INFO = "/System/Info/Public"
+
+        /** 登录了就能读的，和权限无关。 */
+        private const val SIGNED_IN_ONLY = "/System/Endpoint"
         private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
         /** 接口地址；值为 null 的参数不发送。 */
@@ -246,7 +265,25 @@ internal class EmbyHttp(
     }
 }
 
-/** 等 OkHttp 的请求完成；协程取消时取消请求。 */
+/** 等 OkHttp 的请求有了回应，用 [read] 读它；协程取消时，不管在等还是正在读内容都马上断开。 */
+private suspend fun <T> Call.answer(read: suspend (Response) -> T): T = coroutineScope {
+    val response = await()
+    val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            // 已经读完的请求，取消它没有影响
+            this@answer.cancel()
+        }
+    }
+    try {
+        response.use { read(it) }
+    } finally {
+        watcher.cancel()
+    }
+}
+
+/** 等 OkHttp 的请求有回应；协程取消时取消请求。 */
 private suspend fun Call.await(): Response = suspendCancellableCoroutine { continuation ->
     continuation.invokeOnCancellation { cancel() }
     enqueue(

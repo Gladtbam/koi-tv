@@ -30,6 +30,9 @@ internal class FfmpegVideoOutputBuffer(owner: DecoderOutputBuffer.Owner<VideoDec
     /** 解出来的画面尺寸，纹理按它上传。[width] 换成了按像素宽高比算出的显示宽度，播放器按它报告画面大小。 */
     var frameWidth = 0
     var frameHeight = 0
+
+    /** 显示时顺时针转多少度，见 [FrameRotation]。[width] 和 [height] 已经是转过来的。 */
+    var rotationDegrees = 0
     var conversion = YuvColor.conversionOf(0, 0, 0, 0)
 
     /** 已经交给上屏线程，由它归还。 */
@@ -77,6 +80,7 @@ internal class FfmpegVideoDecoder(
     private val timestamps =
         FrameTimestamps(FrameTimestamps.isDecodeOrder(format.sampleMimeType, format.containerMimeType))
     private val containerPixelRatio = format.pixelWidthHeightRatio
+    private val rotationDegrees = format.rotationDegrees
 
     private val lock = ReentrantLock()
     private val stateChanged = lock.newCondition()
@@ -112,8 +116,7 @@ internal class FfmpegVideoDecoder(
     private var inputEnded = false
     private var outputEnded = false
 
-    /** 连着多少包是坏的、一帧也没解出来。 */
-    private var invalidInARow = 0
+    private val badPackets = BadPackets()
 
     @Volatile
     var outputMode = C.VIDEO_OUTPUT_MODE_NONE
@@ -288,7 +291,7 @@ internal class FfmpegVideoDecoder(
                     sendBlocked = false
                     inputEnded = false
                     outputEnded = false
-                    invalidInARow = 0
+                    badPackets.onFlush()
                 }
                 canReceive() -> output = availableOutputs.removeFirst()
                 else -> {
@@ -356,8 +359,10 @@ internal class FfmpegVideoDecoder(
                     onInvalidDataLocked()
                 }
                 else -> {
-                    exception = FfmpegVideoDecoderException("Failed to decode $codecName ($result)")
+                    skippedOutputCount++
                     availableInputs.addLast(input)
+                    // 结尾的空包没送进去的话，等不到最后几帧
+                    onErrorLocked(result, giveUp = input.isEndOfStream)
                 }
             }
         }
@@ -384,7 +389,7 @@ internal class FfmpegVideoDecoder(
             when (result) {
                 RESULT_OK -> {
                     sendBlocked = false
-                    invalidInARow = 0
+                    badPackets.onFrame()
                     if (skip) {
                         skippedOutputCount++
                         output.clear()
@@ -421,8 +426,11 @@ internal class FfmpegVideoDecoder(
                     availableOutputs.addLast(output)
                 }
                 else -> {
-                    exception = FfmpegVideoDecoderException("Failed to decode $codecName ($result)")
+                    sendBlocked = false
+                    skippedOutputCount++
+                    output.clear()
                     availableOutputs.addLast(output)
+                    onErrorLocked(result, giveUp = false)
                 }
             }
         }
@@ -431,8 +439,14 @@ internal class FfmpegVideoDecoder(
 
     /** 一直解不出一帧（比如画面大得超过 [MAX_PIXELS]，FFmpeg 不肯解）就不再等下去。 */
     private fun onInvalidDataLocked() {
-        if (++invalidInARow >= MAX_INVALID_IN_A_ROW && exception == null) {
-            exception = FfmpegVideoDecoderException("No frame decoded from $invalidInARow packets of $codecName")
+        if (badPackets.onInvalidData() && exception == null) {
+            exception = FfmpegVideoDecoderException("No frame decoded from many packets of $codecName")
+        }
+    }
+
+    private fun onErrorLocked(result: Int, giveUp: Boolean) {
+        if ((badPackets.onOtherError() || giveUp) && exception == null) {
+            exception = FfmpegVideoDecoderException("Failed to decode $codecName ($result)")
         }
     }
 
@@ -465,12 +479,16 @@ internal class FfmpegVideoDecoder(
             }
             nativeCopyFrame(nativeContext, checkNotNull(output.data), width, uvStride)
         }
-        output.width = YuvColor.displayWidth(
+        val displayWidth = YuvColor.displayWidth(
             width,
             containerPixelRatio,
             frameInfo[INFO_SAR_NUM],
             frameInfo[INFO_SAR_DEN],
         )
+        val sideways = FrameRotation.isSideways(rotationDegrees)
+        output.rotationDegrees = rotationDegrees
+        output.width = if (sideways) height else displayWidth
+        output.height = if (sideways) displayWidth else height
         return result
     }
 
@@ -525,9 +543,6 @@ internal class FfmpegVideoDecoder(
          * FFmpeg 会按实际大小占内存，一个 8K 的片子就要上 GB，系统会直接关掉 Koi。
          */
         private const val MAX_PIXELS = 4096L * 2304
-
-        /** 播放器从关键帧开始送，好的片子不会连着这么多包都解不出来。 */
-        private const val MAX_INVALID_IN_A_ROW = 240
 
         // 送完的包 FFmpeg 会自己复制，输入缓冲区很快就还回来，不用多
         private const val INPUT_BUFFER_COUNT = 8

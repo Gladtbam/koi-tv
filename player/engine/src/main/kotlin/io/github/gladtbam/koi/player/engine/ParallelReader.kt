@@ -244,6 +244,9 @@ internal class ParallelReader(
             } catch (e: RuntimeException) {
                 // 系统的网络库偶尔抛别的异常，不能让应用崩溃
                 fail(IOException(e))
+            } catch (e: OutOfMemoryError) {
+                // 每个连接自己也要一些内存。这里不是播放器的加载线程，没有人替它接住
+                fail(IOException(e))
             } finally {
                 lock.withLock { open-- }
             }

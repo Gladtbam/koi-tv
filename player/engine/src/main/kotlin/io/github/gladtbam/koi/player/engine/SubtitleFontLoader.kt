@@ -11,7 +11,9 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
 
@@ -19,35 +21,43 @@ import kotlin.math.min
  * 服务器转码时，片子里的字体不在流里，要单独交给 libass。
  *
  * 字体要在 libass 建第一条 ASS 字幕轨之前交进去：libass 选过一次字体后就记住结果，之后再来的字体用不上。
- * 所以字幕开始读之前先调用 [awaitLoaded] 等它们，到那时才一起交给 libass。不能早交：播放器设置播放内容时
- * libass-android 会清掉还没建字幕轨时收到的字体。
+ * 所以字幕开始读之前先调用 [awaitLoaded] 等它们。
  *
  * 换播放器之前的那个播放器交过的字体（[carried]）按文件名对上的直接用，其余的从服务器下载，几个一起下。
  * 服务器第一次取附件要先读一遍整个文件，可能要十几秒到一两分钟；等太久就不等了，字幕先用替代字体显示，
  * 之后下载完的字体马上交给 libass，还没选过字体的样式能用上。
+ *
+ * 下载中的字体放在 Java 内存里，和播放缓冲共用系统给应用的那一点：几个加起来不超过 [heapBytes]，
+ * 放不下的排队，自己就比它大的跳过。交给 libass 以后不再占。
  */
 internal class SubtitleFontLoader(
     private val fonts: List<FontAttachment>,
     private val carried: List<LoadedFont>,
     private val playbackFonts: PlaybackFonts,
-    /** 下载一个字体，在下载线程上调用；失败或者太大时抛出 [IOException]。 */
-    private val download: (url: String) -> ByteArray,
+    private val heapBytes: Int,
+    private val download: FontDownload,
 ) {
+    /** 下载一个字体，在下载线程上调用；失败或者太大时抛出 [IOException]。 */
+    fun interface FontDownload {
+        /** 知道有多大以后、分配内存之前调用 [reserve]，不知道时给 null。 */
+        fun download(url: String, reserve: (bytes: Int?) -> Unit): ByteArray
+    }
+
     private val loaded = CountDownLatch(1)
+    private val awaited = AtomicBoolean()
 
     @Volatile
     private var cancelled = false
 
-    /** 还没交给 libass 的字体；[delivering] 之后直接交。 */
-    private val waiting = ArrayList<Pair<String, ByteArray>>()
-    private var delivering = false
+    /** 还能放多少 KB 下载中的字体。先等的先给，大的不会一直轮不到。 */
+    private val room = Semaphore(heapBytes / KIB, true)
 
     fun start() {
         val carriedByName = carried.associateBy { it.fileName }
         val missing = ConcurrentLinkedQueue<IndexedValue<FontAttachment>>()
         fonts.forEachIndexed { index, font ->
             val have = font.fileName?.let(carriedByName::get)
-            if (have != null) receive(have.fileName, have.bytes) else missing += IndexedValue(index, font)
+            if (have != null) playbackFonts.add(have.fileName, have.bytes) else missing += IndexedValue(index, font)
         }
         if (carried.isNotEmpty() && fonts.isNotEmpty()) {
             Log.i(
@@ -81,27 +91,12 @@ internal class SubtitleFontLoader(
     }
 
     /**
-     * 等字体都准备好（下载失败的跳过），最多等 [timeoutMillis]，然后把准备好的交给 libass；之后到的直接交。
-     * 都准备好了返回 true。已经等过一次（每条外挂字幕都会来等）就不再等：之后到的字体本来就直接交给 libass，
-     * 再等只会让换的那条字幕晚出来。
+     * 等字体都交给 libass（下载失败的跳过），最多等 [timeoutMillis]，都交了返回 true。
+     * 已经等过一次（每条外挂字幕都会来等）就不再等：再等只会让换的那条字幕晚出来。
      */
     internal fun awaitLoaded(timeoutMillis: Long): Boolean {
-        synchronized(waiting) {
-            if (delivering) return loaded.count == 0L
-        }
-        val done = loaded.await(timeoutMillis, TimeUnit.MILLISECONDS)
-        synchronized(waiting) {
-            delivering = true
-            for ((name, bytes) in waiting) playbackFonts.add(name, bytes)
-            waiting.clear()
-        }
-        return done
-    }
-
-    private fun receive(fileName: String, bytes: ByteArray) {
-        synchronized(waiting) {
-            if (delivering) playbackFonts.add(fileName, bytes) else waiting += fileName to bytes
-        }
+        if (awaited.getAndSet(true)) return loaded.count == 0L
+        return loaded.await(timeoutMillis, TimeUnit.MILLISECONDS)
     }
 
     fun cancel() {
@@ -109,33 +104,54 @@ internal class SubtitleFontLoader(
     }
 
     private fun load(font: FontAttachment, index: Int) {
-        val bytes = try {
-            download(font.url)
+        var reserved = 0
+        try {
+            val bytes = download.download(font.url) { size ->
+                if (size != null && size > heapBytes) throw IOException("$size 字节，太大")
+                val wanted = size?.let { (it + KIB - 1) / KIB } ?: (heapBytes / KIB)
+                room.acquireUninterruptibly(wanted)
+                reserved = wanted
+            }
+            if (!cancelled) playbackFonts.add(font.fileName ?: "font-$index", bytes)
         } catch (e: IOException) {
             Log.w(TAG, "字体 ${font.fileName} 下载失败", e)
-            return
         } catch (e: OutOfMemoryError) {
             Log.w(TAG, "内存放不下字体 ${font.fileName}，跳过", e)
-            return
+        } finally {
+            room.release(reserved)
         }
-        if (!cancelled) receive(font.fileName ?: "font-$index", bytes)
     }
 
     companion object {
         private const val TAG = "SubtitleFontLoader"
         private const val THREAD_NAME = "Koi:SubtitleFonts"
         private const val TIMEOUT_MS = 60_000L
+        private const val KIB = 1024
+        private const val MIB = 1024 * 1024
 
         /** 服务器取附件时要读文件，同时下太多反而拖慢它；三个一起已经比一个一个下快很多。 */
         const val MAX_PARALLEL_DOWNLOADS = 3
 
         /** 完整的中日韩字体也就二三十 MB，再大多半不是字体。 */
-        internal const val MAX_FONT_BYTES = 64 * 1024 * 1024
+        internal const val MAX_FONT_BYTES = 64 * MIB
 
-        /** 读到结尾；超过 [limit] 字节时抛出 [IOException]，不接着往内存里放。服务器不一定给长度。 */
-        internal fun readAtMost(input: DataReader, limit: Int): ByteArray {
+        /**
+         * 系统给每个应用的 Java 内存上限是 [memoryClass]（MB）时，下载中的字体最多用多少。
+         * 尽量放得下一个完整的中日韩字体；一百多 MB 的设备上播放缓冲用得多，不跟着涨。
+         */
+        fun heapBytes(memoryClass: Int): Int {
+            val megabytes = maxOf(12, minOf(memoryClass / 4, 32), memoryClass / 6)
+            return (megabytes * MIB).coerceAtMost(MAX_FONT_BYTES)
+        }
+
+        /**
+         * 读到结尾；超过 [limit] 字节时抛出 [IOException]，不接着往内存里放。
+         * [length] 是服务器说的大小，知道时一次分配好，不用边读边换更大的；不一定给，这时是 null。
+         */
+        internal fun readAtMost(input: DataReader, limit: Int, length: Int? = null): ByteArray {
+            if (length != null) return readExactly(input, length)
             val output = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
+            val buffer = ByteArray(64 * KIB)
             while (true) {
                 val read = input.read(buffer, 0, buffer.size)
                 if (read == C.RESULT_END_OF_INPUT) return output.toByteArray()
@@ -144,13 +160,26 @@ internal class SubtitleFontLoader(
             }
         }
 
-        /** 用 [dataSourceFactory] 下载，请求时带上它的请求头（登录令牌）。 */
-        fun downloader(dataSourceFactory: DataSource.Factory): (String) -> ByteArray = { url ->
+        private fun readExactly(input: DataReader, length: Int): ByteArray {
+            val bytes = ByteArray(length)
+            var count = 0
+            while (count < length) {
+                val read = input.read(bytes, count, length - count)
+                if (read == C.RESULT_END_OF_INPUT) throw IOException("只有 $count 字节，应该有 $length")
+                count += read
+            }
+            return bytes
+        }
+
+        /** 用 [dataSourceFactory] 下载，请求时带上它的请求头（登录令牌）；不收比 [limit] 字节大的。 */
+        fun downloader(dataSourceFactory: DataSource.Factory, limit: Int) = FontDownload { url, reserve ->
             val dataSource = dataSourceFactory.createDataSource()
             try {
                 val length = dataSource.open(DataSpec(Uri.parse(url)))
-                if (length > MAX_FONT_BYTES) throw IOException("$length 字节，太大")
-                readAtMost(dataSource, MAX_FONT_BYTES)
+                if (length > limit) throw IOException("$length 字节，太大")
+                val known = length.takeIf { it != C.LENGTH_UNSET.toLong() }?.toInt()
+                reserve(known)
+                readAtMost(dataSource, limit, known)
             } finally {
                 try {
                     dataSource.close()
