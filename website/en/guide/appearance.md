@@ -1,5 +1,7 @@
 # Appearance and home page
 
+![Home page with Continue watching and Recently added](/screenshots/en/home.jpg)
+
 ## Interface language
 
 The interface is available in English, Simplified Chinese and Traditional Chinese (as used in Taiwan). By default it follows the system language: if the system is in Chinese, Koi uses Simplified or Traditional depending on the region, and for any other language it uses English. You can also choose one language in **Settings → Interface → Language**.
@@ -10,6 +12,8 @@ Set the theme in **Settings → Interface**. It changes right away, applies to K
 
 - **Dark theme**: Blue (default), Koi red, Matcha green, Lavender and Black. Black is meant for OLED TVs. On some LCD TVs the darkest parts may lose detail.
 - **Light theme**: Sky blue, Cream, Mint and Sakura. None of them has a pure white background, which would be glaring on a TV.
+
+![Home page with the Sky blue theme](/screenshots/en/light.jpg)
 
 **Light and dark themes** decides which one is used:
 

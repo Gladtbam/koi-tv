@@ -8,6 +8,15 @@
 
 > 项目仍在开发中，功能和界面可能还会调整。
 
+![播放画面：ASS 特效字幕](website/public/screenshots/zh/effects.jpg)
+
+| | |
+| --- | --- |
+| ![首页](website/public/screenshots/zh/home.jpg) | ![剧集页](website/public/screenshots/zh/series.jpg) |
+| ![控制栏](website/public/screenshots/zh/controls.jpg) | ![字幕面板](website/public/screenshots/zh/subtitles.jpg) |
+
+截图里的影片是 Blender 基金会的开源电影（CC BY），见[截图素材](https://gladtbam.github.io/koi-tv/credits)。
+
 ## 特点
 
 - **ASS 字幕**：由 libass 渲染，与视频逐帧同步，特效再复杂也不拖慢视频。支持内嵌、外挂和 MKS 字幕，以及 PGS、VobSub 图形字幕；缺字体时按风格替代。

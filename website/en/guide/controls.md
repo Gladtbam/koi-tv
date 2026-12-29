@@ -1,10 +1,14 @@
 # Remote and player controls
 
+![Player controls: title and time at the top, seek bar and buttons at the bottom](/screenshots/en/controls.jpg)
+
 ## Remote buttons
 
 The default buttons follow Kodi. Only the arrow buttons, OK, Menu and the media buttons on the remote do something. The arrow buttons and OK work this way only while the player controls are hidden. While the controls or a panel are open, they move the focus.
 
 The first time you play something, Koi pauses first and shows on the screen what each button does. Press any button to start playing. You can see this again later in **Settings → Remote → Button guide**. If you change what a button does, the guide changes with it.
+
+![The button guide shown the first time you play something](/screenshots/en/keys.jpg)
 
 | Button | Press | Long press |
 | --- | --- | --- |

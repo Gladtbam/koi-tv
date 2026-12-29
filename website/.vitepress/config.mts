@@ -48,8 +48,8 @@ const guide: { zh: string; en: string; pages: [slug: string, zh: string, en: str
 ]
 
 const texts = {
-  zh: { prefix: '', formats: '支持的格式', changelog: '版本历史', guide: '使用说明', privacy: '隐私政策', terms: '使用条款' },
-  en: { prefix: '/en', formats: 'Supported formats', changelog: 'Version history', guide: 'Guide', privacy: 'Privacy policy', terms: 'Terms of use' },
+  zh: { prefix: '', formats: '支持的格式', changelog: '版本历史', guide: '使用说明', privacy: '隐私政策', terms: '使用条款', credits: '截图素材' },
+  en: { prefix: '/en', formats: 'Supported formats', changelog: 'Version history', guide: 'Guide', privacy: 'Privacy policy', terms: 'Terms of use', credits: 'Screenshot credits' },
 }
 
 function theme(language: 'zh' | 'en'): DefaultTheme.Config {
@@ -75,6 +75,7 @@ function theme(language: 'zh' | 'en'): DefaultTheme.Config {
           { text: text.changelog, link: `${prefix}/changelog` },
           { text: text.privacy, link: `${prefix}/privacy` },
           { text: text.terms, link: `${prefix}/terms` },
+          { text: text.credits, link: `${prefix}/credits` },
         ],
       },
     ],
@@ -91,6 +92,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/koi-tv/logo.svg' }],
     ['meta', { name: 'theme-color', content: '#101216' }],
   ],
+  markdown: { image: { lazyLoading: true } },
   sitemap: { hostname: 'https://gladtbam.github.io/koi-tv/' },
   locales: {
     root: {

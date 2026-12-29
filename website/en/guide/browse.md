@@ -1,5 +1,7 @@
 # Browse and search
 
+![Show page with the resume button and the episodes](/screenshots/en/series.jpg)
+
 ## Card menu
 
 Hold OK on a card on the home page, in a library or in search results, or on an episode on a series page, to open a menu on the right:

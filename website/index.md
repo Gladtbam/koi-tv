@@ -42,4 +42,20 @@ features:
     details: 多个服务器、多个账号，可以分别上 PIN 锁；给老人和孩子的简洁界面；几台电视同步设置。
     link: /guide/accounts
     linkText: 账号和 PIN
+screenshot:
+  src: /screenshots/zh/effects.jpg
+  alt: 播放画面：ASS 特效字幕
 ---
+
+<h2 class="shots-title">看看界面</h2>
+
+<div class="shots">
+<figure><img src="/screenshots/zh/home.jpg" alt="首页" loading="lazy" width="1280" height="720"><figcaption>首页</figcaption></figure>
+<figure><img src="/screenshots/zh/series.jpg" alt="剧集页" loading="lazy" width="1280" height="720"><figcaption>剧集页</figcaption></figure>
+<figure><img src="/screenshots/zh/controls.jpg" alt="控制栏" loading="lazy" width="1280" height="720"><figcaption>控制栏</figcaption></figure>
+<figure><img src="/screenshots/zh/subtitles.jpg" alt="字幕面板" loading="lazy" width="1280" height="720"><figcaption>字幕面板</figcaption></figure>
+<figure><img src="/screenshots/zh/light.jpg" alt="浅色主题" loading="lazy" width="1280" height="720"><figcaption>浅色主题</figcaption></figure>
+<figure><img src="/screenshots/zh/settings.jpg" alt="设置" loading="lazy" width="1280" height="720"><figcaption>设置</figcaption></figure>
+</div>
+
+截图里的影片是 Blender 基金会的开源电影，播放画面上的字幕是为截图写的，见[截图素材](/credits)。

@@ -117,6 +117,7 @@ https://gladtbam.github.io/koi-tv/ 是给用户看的使用说明，源文件在
 - 简体中文在 `website/`，英文在 `website/en/`，两边的文件一一对应，**加了功能或改了行为时两种语言一起改**，和代码放在同一个提交里。英文里的按钮和设置名称要和应用的英文界面一样（`values/strings.xml`）。
 - 完成一个版本后，在两份 `changelog.md` 的最上面补一行。
 - 新加一页：两种语言各写一个文件，再加到 `website/.vitepress/config.mts` 的 `guide` 里，不然侧栏里没有。
+- 截图在 `website/public/screenshots/`，两种语言各一套，README 也用中文那套。只用可以公开使用的素材（来源写在 `credits.md`），不要截真实片库：海报有版权，还会露出服务器和账号。
 - 隐私政策和使用条款两页直接引用 `docs/legal` 里的文件，不要在网站里另写。
 - 不要放有版权的海报和剧照，也不要露出服务器地址和账号。
 

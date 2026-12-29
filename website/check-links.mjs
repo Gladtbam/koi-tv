@@ -1,4 +1,4 @@
-/** 构建后检查站内链接：页面和 # 后面的标题都要存在。VitePress 自己只查页面，不查标题。用法：npm run build && npm run check */
+/** 构建后检查站内链接和图片：页面、# 后面的标题、图片文件都要存在。VitePress 自己只查页面，不查标题。用法：npm run build && npm run check */
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
@@ -15,6 +15,9 @@ function pageOf(path) {
 
 const problems = []
 for (const [file, html] of read) {
+  for (const [, src] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) {
+    if (src.startsWith(base) && !existsSync(join(dist, decodeURIComponent(src.slice(base.length))))) problems.push(`${file}: 没有 ${src} 这张图`)
+  }
   for (const [, href] of html.matchAll(/<a [^>]*href="([^"]+)"/g)) {
     const url = new URL(href.replaceAll('&amp;', '&'), `https://site${base}${file.replace(/index\.html$/, '')}`)
     if (url.host !== 'site') continue
@@ -35,4 +38,4 @@ if (problems.length > 0) {
   console.error([...new Set(problems)].join('\n'))
   process.exit(1)
 }
-console.log(`${pages.length} 个页面的站内链接都有效`)
+console.log(`${pages.length} 个页面的站内链接和图片都有效`)

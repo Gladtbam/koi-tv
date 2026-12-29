@@ -42,4 +42,20 @@ features:
     details: Several servers and accounts, each with its own PIN if you like, a simple interface for parents and children, and settings shared between TVs.
     link: /en/guide/accounts
     linkText: Accounts and PINs
+screenshot:
+  src: /screenshots/en/effects.jpg
+  alt: Playback with ASS effects
 ---
+
+<h2 class="shots-title">What it looks like</h2>
+
+<div class="shots">
+<figure><img src="/screenshots/en/home.jpg" alt="Home page" loading="lazy" width="1280" height="720"><figcaption>Home page</figcaption></figure>
+<figure><img src="/screenshots/en/series.jpg" alt="Show page" loading="lazy" width="1280" height="720"><figcaption>Show page</figcaption></figure>
+<figure><img src="/screenshots/en/controls.jpg" alt="Player controls" loading="lazy" width="1280" height="720"><figcaption>Player controls</figcaption></figure>
+<figure><img src="/screenshots/en/subtitles.jpg" alt="Subtitle panel" loading="lazy" width="1280" height="720"><figcaption>Subtitle panel</figcaption></figure>
+<figure><img src="/screenshots/en/light.jpg" alt="A light theme" loading="lazy" width="1280" height="720"><figcaption>A light theme</figcaption></figure>
+<figure><img src="/screenshots/en/settings.jpg" alt="Settings" loading="lazy" width="1280" height="720"><figcaption>Settings</figcaption></figure>
+</div>
+
+The films in the screenshots are open movies by the Blender Foundation, and the subtitles over the film were written for the screenshots. See [screenshot credits](/en/credits).
