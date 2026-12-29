@@ -26,6 +26,8 @@ jobs:
       KOI_TELEMETRY_DSN: ${{ vars.KOI_TELEMETRY_DSN }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 下面要看标签在不在 main 上
       # 写入安装包，应用内更新时用来认出更旧的安装包
       - name: 读取提交时间
         run: echo "KOI_COMMIT_TIME=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
@@ -34,6 +36,13 @@ jobs:
           version_name=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
           if [ "v$version_name" != "$GITHUB_REF_NAME" ]; then
             echo "::error::标签 $GITHUB_REF_NAME 与 app/build.gradle.kts 中的 versionName（$version_name）不一致"
+            exit 1
+          fi
+      # 只发布 main 上有的提交：打在别的分支上的没有经过检查，以后也找不到对应的源码
+      - name: 校验标签在 main 上
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::标签 $GITHUB_REF_NAME 指向的提交不在 main 分支上"
             exit 1
           fi
       # 没配 DSN 时标准版不含错误报告，和无遥测版一样，发布说明要照实写
@@ -51,6 +60,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # 不看 CI 在这个提交上的结果：标签常和提交一起推送，那时 CI 还没跑完
+      - name: 单元测试与 Lint
+        run: ./gradlew testDebugUnitTest lintDebug --console=plain
       - name: 构建标准版
         run: |
           ./gradlew assembleRelease --console=plain

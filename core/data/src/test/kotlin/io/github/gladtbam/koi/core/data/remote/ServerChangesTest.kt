@@ -92,7 +92,7 @@ class ServerChangesTest {
         val remote = RemoteControl(ready, service)
         val libraries = MediaLibraries(library, backgroundScope) { currentTime }
         val index = CollectionIndex(library, backgroundScope) { currentTime }
-        ServerChanges(ready, remote, events, libraries, index) { currentTime }.start(backgroundScope)
+        ServerChanges(ready, remote, remote.hasPlayer, events, libraries, index) { currentTime }.start(backgroundScope)
         remote.start(backgroundScope)
         backgroundScope.launch {
             events.refreshes.collect { if (it == RefreshCause.SERVER_CHANGE) refreshes += currentTime }

@@ -31,7 +31,6 @@ import io.github.gladtbam.koi.core.model.ServerRoutes
 import io.github.gladtbam.koi.core.model.ServerTls
 import javax.inject.Singleton
 import javax.net.ssl.HttpsURLConnection
-import kotlinx.coroutines.flow.combine
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -103,7 +102,7 @@ internal object DataModule {
         addresses,
         authenticator,
         readySession.whileVisible,
-        isPlaying = combine(remoteControl.hasPlayer, castReceiver.isPlaying) { player, cast -> player || cast },
+        isPlaying = anyPlayback(remoteControl, castReceiver),
         now = System::currentTimeMillis,
         measure = { session ->
             estimator.latencyMillis(session)?.let { latency ->
@@ -242,12 +241,13 @@ internal object DataModule {
         service: ClientSettingsService,
         readySession: ReadySession,
         remoteControl: RemoteControl,
+        castReceiver: CastReceiver,
     ): SettingsSync = DefaultSettingsSync(
         MemoryFallbackDataStore(context.jsonStore("settings_sync.json", StoredSyncSerializer)),
         settings,
         service,
         readySession,
-        isPlaying = remoteControl.hasPlayer,
+        isPlaying = anyPlayback(remoteControl, castReceiver),
     )
 
     @Provides

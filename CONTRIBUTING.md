@@ -22,7 +22,7 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew testDebugUnitTest lintDebug
 ```
 
-触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），签名和更新测试版不等它；失败时先看上传的报告，像是模拟器出问题就单独重跑这个任务。改了这些地方，提交前自己也连上一台跑：
+触摸、鼠标和焦点的界面测试，还有损坏的视频和字幕文件的测试（`player:engine`），都在 `src/androidTest` 里，要在模拟器或电视上跑。CI 的“模拟器测试”任务会开一台 Android 12 的电视模拟器跑一遍（`scripts/start-test-emulator.sh`），还会打开一次压缩过的正式版，看它能不能显示第一页（`scripts/smoke-test-release.sh`），签名和更新测试版不等它；失败时先看上传的报告，像是模拟器出问题就单独重跑这个任务。改了这些地方，提交前自己也连上一台跑：
 
 ```bash
 ./gradlew connectedDebugAndroidTest --no-parallel
@@ -202,7 +202,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
 1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。
-2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.8.0"` 对应 `v0.8.0`，不一致时工作流直接失败。
+2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.8.0"` 对应 `v0.8.0`，不一致时工作流直接失败；标签指向的提交不在 `main` 上时也一样。
 
    ```bash
    git tag -s v0.8.0 -m "Koi v0.8.0"
@@ -212,7 +212,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
    git push origin v0.8.0
    ```
 
-3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。发布说明包括版本历史和使用说明的链接、安装包说明；没配仓库变量 `KOI_TELEMETRY_DSN` 时，工作流会给出警告，发布说明写明本版本的标准版尚未启用错误报告。检查无误后在 GitHub 上手动发布。
+3. 工作流先跑一遍单元测试和 Lint，再构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。发布说明包括版本历史和使用说明的链接、安装包说明；没配仓库变量 `KOI_TELEMETRY_DSN` 时，工作流会给出警告，发布说明写明本版本的标准版尚未启用错误报告。检查无误后在 GitHub 上手动发布。
 
 两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 

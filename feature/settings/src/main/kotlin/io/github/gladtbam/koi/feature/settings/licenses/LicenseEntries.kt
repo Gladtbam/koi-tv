@@ -166,6 +166,14 @@ internal val LicenseEntries: List<LicenseEntry> = listOf(
         note = R.string.licenses_note_standard_build,
     ),
     LicenseEntry(
+        id = "epitaph",
+        name = "Epitaph",
+        license = "MIT",
+        asset = "licenses/epitaph.txt",
+        source = "github.com/abovevacant/epitaph",
+        note = R.string.licenses_note_standard_build,
+    ),
+    LicenseEntry(
         id = "androidx",
         name = "AndroidX",
         license = "Apache-2.0",

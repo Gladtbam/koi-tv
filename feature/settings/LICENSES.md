@@ -23,6 +23,7 @@
 | `apache-2.0.txt` | Apache-2.0 的各个库、Material Symbols | Guava 33.4.0 jar 里的 `META-INF/LICENSE`，即 apache.org 的 LICENSE-2.0.txt |
 | `checker-qual.txt` | Checker Framework qualifiers | checker-qual 3.43.0 jar 里的 `META-INF/LICENSE.txt` |
 | `sentry-java.txt` | Sentry Java SDK（只在标准版中） | getsentry/sentry-java `LICENSE`，`8.69.1` |
+| `epitaph.txt` | Epitaph（读系统留下的崩溃记录，`sentry-android-core` 用它，只在标准版中） | abovevacant/epitaph `LICENSE`，`v0.2.0` |
 | `sentry-native.txt` | Sentry Native SDK（只在标准版中，`libsentry.so`） | getsentry/sentry-native `LICENSE`，`0.17.8` |
 | `mpack.txt` | MPack（编译在 `libsentry.so` 里） | getsentry/sentry-native `0.17.8` 的 `vendor/mpack.h` 开头的许可声明，只去掉了注释符号 |
 

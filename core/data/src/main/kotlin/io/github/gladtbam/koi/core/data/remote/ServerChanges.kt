@@ -5,6 +5,8 @@ import io.github.gladtbam.koi.core.data.CollectionIndex
 import io.github.gladtbam.koi.core.data.MediaLibraries
 import io.github.gladtbam.koi.core.data.PlaybackEvents
 import io.github.gladtbam.koi.core.data.ReadySession
+import io.github.gladtbam.koi.core.data.anyPlayback
+import io.github.gladtbam.koi.core.data.dlna.CastReceiver
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.model.ServerChange
 import io.github.gladtbam.koi.core.model.Session
@@ -12,6 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
 class ServerChanges internal constructor(
     private val readySession: ReadySession,
     private val remoteControl: RemoteControl,
+    private val isPlaying: Flow<Boolean>,
     private val events: PlaybackEvents,
     private val mediaLibraries: MediaLibraries,
     private val collectionIndex: CollectionIndex,
@@ -40,10 +44,19 @@ class ServerChanges internal constructor(
     constructor(
         readySession: ReadySession,
         remoteControl: RemoteControl,
+        castReceiver: CastReceiver,
         events: PlaybackEvents,
         mediaLibraries: MediaLibraries,
         collectionIndex: CollectionIndex,
-    ) : this(readySession, remoteControl, events, mediaLibraries, collectionIndex, SystemClock::elapsedRealtime)
+    ) : this(
+        readySession,
+        remoteControl,
+        anyPlayback(remoteControl, castReceiver),
+        events,
+        mediaLibraries,
+        collectionIndex,
+        SystemClock::elapsedRealtime,
+    )
 
     private val plan = MutableStateFlow(RefreshPlan())
 
@@ -55,7 +68,7 @@ class ServerChanges internal constructor(
         scope.launch { watchServer() }
         scope.launch { events.userDataChanged.collect { plan.update { it.onOwnChange(elapsedMillis()) } } }
         scope.launch {
-            combine(remoteControl.hasPlayer, events.changing) { playing, changing -> playing || changing }
+            combine(isPlaying, events.changing) { playing, changing -> playing || changing }
                 .distinctUntilChanged()
                 .collect { held -> plan.update { it.hold(held, elapsedMillis()) } }
         }
