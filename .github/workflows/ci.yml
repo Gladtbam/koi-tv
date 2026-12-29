@@ -109,7 +109,7 @@ jobs:
   device-tests:
     name: 模拟器测试
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       # 和平时开发用的模拟器是同一个系统；这个版本的电视镜像在 x86 上只有 32 位的
       SYSTEM_IMAGE: system-images;android-31;android-tv;x86
@@ -138,13 +138,14 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: 启动模拟器
+        id: emulator
         run: scripts/start-test-emulator.sh "$SYSTEM_IMAGE"
       # 设备测试跑的都是没有压缩的版本，正式版压缩后能不能打开要单独看
       - name: 打开正式版
         run: scripts/smoke-test-release.sh app/build/outputs/apk/release/app-release-unsigned.apk --error-reports
       # 几个模块不能同时跑：它们共用一个屏幕，会互相抢焦点。正式版打不开时这些也照样跑
       - name: 运行设备测试
-        if: '!cancelled()'
+        if: "!cancelled() && steps.emulator.outcome == 'success'"
         run: >-
           ./gradlew connectedDebugAndroidTest :app:connectedE2eAndroidTest
           -Pkoi.testAbi=x86 --no-parallel --continue --console=plain

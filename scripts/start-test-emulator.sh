@@ -9,6 +9,9 @@ IMAGE="$1"
 NAME=koi-test
 LOG="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/emulator.log"
 BOOT_TIMEOUT=300
+# 写明模拟器放在哪里：不写的话，新版 avdmanager 会放进 XDG_CONFIG_HOME（GitHub 的运行器设了它），别的工具找不到
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
 ADB="$ANDROID_HOME/platform-tools/adb"
 
@@ -17,7 +20,7 @@ yes | "$TOOLS/sdkmanager" --licenses > /dev/null || true
 "$TOOLS/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
 echo no | "$TOOLS/avdmanager" create avd --force --name "$NAME" --package "$IMAGE" --device tv_1080p
 # 默认的数据分区有 10 GB，CI 的磁盘不一定够；测试只装几个小安装包
-config="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$NAME.avd/config.ini"
+config="$ANDROID_AVD_HOME/$NAME.avd/config.ini"
 grep -v '^disk.dataPartition.size=' "$config" > "$config.new"
 echo "disk.dataPartition.size=2G" >> "$config.new"
 mv "$config.new" "$config"

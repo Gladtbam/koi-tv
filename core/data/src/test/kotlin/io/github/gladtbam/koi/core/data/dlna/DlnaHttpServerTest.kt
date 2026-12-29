@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.Socket
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -310,6 +311,12 @@ class DlnaHttpServerTest {
         assertTrue(answer.endsWith("</root>"))
         server.stop()
         assertNull(server.port)
-        assertTrue(runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isFailure)
+        // 正在等连接的线程放手之前，系统还会接一下连接，机器忙时要等一会儿
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (canConnect(port) && System.nanoTime() < deadline) Thread.sleep(10)
+        assertFalse(canConnect(port))
     }
+
+    private fun canConnect(port: Int): Boolean =
+        runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isSuccess
 }
