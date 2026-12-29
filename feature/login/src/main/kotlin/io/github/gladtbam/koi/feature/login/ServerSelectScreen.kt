@@ -89,6 +89,9 @@ fun ServerSelectScreen(
     uiState.untrusted?.let {
         CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
     }
+    uiState.newAddress?.let {
+        NewAddressDialog(it, found = true, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
+    }
 }
 
 @Composable
@@ -272,7 +275,7 @@ private fun DiscoveredServerList(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(servers, key = { _, server -> server.id }) { index, server ->
+        itemsIndexed(servers, key = { _, server -> "${server.id} ${server.address}" }) { index, server ->
             ActionListItem(
                 onClick = { onConnect(server) },
                 headlineContent = { Text(text = server.name) },

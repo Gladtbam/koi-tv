@@ -16,6 +16,7 @@ import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.ui.R as KeyHelpR
 import io.github.gladtbam.koi.feature.detail.R as DetailR
 import io.github.gladtbam.koi.feature.login.R as LoginR
+import io.github.gladtbam.koi.feature.login.ServerSelectScreen
 import io.github.gladtbam.koi.feature.settings.R as SettingsR
 import kotlinx.coroutines.runBlocking
 
@@ -49,13 +50,15 @@ internal class KoiUnderTest {
         launch()
         val signedIn = { viewer.labels().any { FakeEmbyServer.FILM_NAME in it } }
         val addressLabel = string(LoginR.string.login_address_label)
+        // 登录页的焦点先在地址栏上，局域网里找到服务器后在它上面
+        val onLoginPage = { viewer.focused().let { addressLabel in it || FakeEmbyServer.SERVER in it } }
         val noticeButton = string(SettingsR.string.startup_notice_continue)
         viewer.waitUntil("首页、说明或者登录页") {
-            signedIn() || viewer.focused().let { addressLabel in it || noticeButton in it }
+            signedIn() || onLoginPage() || noticeButton in viewer.focused()
         }
         if (noticeButton in viewer.focused()) {
             viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)
-            viewer.waitUntil("首页或者登录页") { signedIn() || addressLabel in viewer.focused() }
+            viewer.waitUntil("首页或者登录页") { signedIn() || onLoginPage() }
         }
         if (!signedIn()) signIn()
         viewer.waitUntil("首页", signedIn)
@@ -83,12 +86,20 @@ internal class KoiUnderTest {
         viewer.waitUntil("页面") { viewer.labels().isNotEmpty() }
     }
 
+    /** 显示选择服务器页，选局域网里找到的那台：地址没用过，停在问要不要添加的弹窗上。要先 [open]。 */
+    fun chooseFoundServer(onConnected: () -> Unit = {}) {
+        show { ServerSelectScreen({ onConnected() }, {}, {}, {}) }
+        viewer.waitUntil("局域网里的服务器") { viewer.click(FakeEmbyServer.SERVER) }
+        viewer.waitFor(string(LoginR.string.login_new_address_title))
+    }
+
     private fun launch() {
         scenario?.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
     private fun signIn() {
+        viewer.moveTo(string(LoginR.string.login_address_label), KeyEvent.KEYCODE_DPAD_RIGHT)
         viewer.type(FakeEmbyServer.ADDRESS)
         viewer.moveTo(string(LoginR.string.login_connect), KeyEvent.KEYCODE_DPAD_DOWN)
         viewer.press(KeyEvent.KEYCODE_DPAD_CENTER)

@@ -497,7 +497,7 @@ class LibraryViewModel @AssistedInject constructor(
 
     /** 令牌失效时退出登录，其他错误交给 [otherwise]。 */
     private suspend fun onFailure(session: Session, error: ServerError, otherwise: () -> Unit) {
-        if (error == ServerError.SESSION_EXPIRED) sessionRepository.expire(session.key) else otherwise()
+        if (error == ServerError.SESSION_EXPIRED) sessionRepository.expire(session) else otherwise()
     }
 
     private inline fun updateItems(transform: (LibraryContent.Items) -> LibraryContent.Items) {

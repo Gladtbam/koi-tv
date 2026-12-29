@@ -270,7 +270,7 @@ class HomeViewModel @Inject constructor(
                         customCalls.map { it.second }
                     ).forEach { it.cancel() }
                 if (result.error == ServerError.SESSION_EXPIRED) {
-                    sessionRepository.expire(session.key)
+                    sessionRepository.expire(session)
                 } else {
                     show(HomeContent.Error(result.error))
                 }
@@ -291,7 +291,7 @@ class HomeViewModel @Inject constructor(
         val own = listOfNotNull(resume, following, favorites) + latest.map { it.second }
         if (own.any { it.isExpired }) {
             suggestionsCall?.cancel()
-            sessionRepository.expire(session.key)
+            sessionRepository.expire(session)
             return@coroutineScope
         }
         val defaultKeys = layout.defaultKeys(libraries)
@@ -328,7 +328,7 @@ class HomeViewModel @Inject constructor(
         }
         val suggested = suggestionsCall?.await()
         if (suggested?.isExpired == true) {
-            sessionRepository.expire(session.key)
+            sessionRepository.expire(session)
             return@coroutineScope
         }
         val rows =

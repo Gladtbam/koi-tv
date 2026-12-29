@@ -53,6 +53,9 @@
     <string name="login_new_address_warning">If you didn\'t enter it, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts may be sent to this address.</string>
     <string name="login_new_address_add">Add and sign in</string>
     <string name="login_new_address_reject">Don\'t add</string>
+    <string name="login_new_address_found">This TV already has the server \"%1$s\", but hasn\'t used this address found on your local network:</string>
+    <string name="login_new_address_found_warning">If you aren\'t sure this is your server, don\'t add it. Once added, this server\'s request headers and the sign-in details of its accounts may be sent to this address.</string>
+    <string name="login_new_address_found_add">Add and continue</string>
 
     <!-- Errors -->
     <string name="login_error_invalid_address">That address doesn\'t look right. Enter something like 192.168.1.10:8096.</string>

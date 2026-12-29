@@ -39,6 +39,7 @@ class StoppedReportsTest {
     private val events = PlaybackEvents()
     private val sessions = MutableStateFlow(listOf(xiaoming, xiaohong))
     private val confirmed = MutableStateFlow(true)
+    private var serverAnswers = true
 
     @Test
     fun `报告成功后不留在电视上`() = runTest {
@@ -124,6 +125,36 @@ class StoppedReportsTest {
         started()
         runCurrent()
         assertTrue(service.sent.isEmpty())
+        assertTrue(store.stops.isEmpty())
+    }
+
+    @Test
+    fun `服务器正在重启、前面的代理回“没有”时先留着，等它起来再补报`() = runTest {
+        serverAnswers = false
+        service.stop = { ServerResult.Failure(ServerError.ITEM_NOT_FOUND) }
+        val reports = started()
+        reports.report(xiaoming, stopped("ep1", 60_000), STOPPED_AT)
+        service.played = { ServerResult.Failure(ServerError.NOT_ALLOWED) }
+        runCurrent()
+        assertEquals(listOf("ep1"), store.stops.map { it.itemId })
+
+        serverAnswers = true
+        service.sent.clear()
+        service.stop = { ServerResult.Success(Unit) }
+        service.played = { ServerResult.Success(null) }
+        advanceTimeBy(DefaultStoppedReports.FIRST_RETRY_MS + 1)
+        assertEquals(listOf("token-1 ep1 60000"), service.sent)
+        assertTrue(store.stops.isEmpty())
+    }
+
+    @Test
+    fun `电视的时钟没对过时存下的，对好时间后照样补报`() = runTest {
+        // 盒子断电后从 1970 年开始走
+        store.updateData { StoredStops(listOf(stored(xiaoming, "ep1", 60_000).copy(movedAtMillis = 3_600_000))) }
+        service.played = { ServerResult.Success(Instant.ofEpochMilli(STOPPED_AT - 1_000)) }
+        started()
+        runCurrent()
+        assertEquals(listOf("token-1 ep1 60000"), service.sent)
         assertTrue(store.stops.isEmpty())
     }
 
@@ -252,6 +283,7 @@ class StoppedReportsTest {
         val addresses = object : ServerAddresses by unused() {
             override suspend fun prepare(key: String, recheck: Boolean) = Unit
             override suspend fun confirm(server: ServerInfo) = confirmed.value
+            override suspend fun answers(server: ServerInfo) = serverAnswers
         }
         return DefaultStoppedReports(store, repository, ready, addresses, service, events, { STOPPED_AT }, {})
     }

@@ -4,6 +4,8 @@ import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -39,6 +41,19 @@ internal class FakeEmbyServer(private val film: ByteArray) {
                         // 播放器换位置、退出播放时会断开
                     }
                 }
+            }
+        }
+        thread(isDaemon = true, name = "fake-server-discovery", block = ::answerDiscovery)
+    }
+
+    /** 局域网里找服务器时，报出 [OTHER_ADDRESS]：和登录时填的不是同一个地址。 */
+    private fun answerDiscovery() {
+        val answer = """{"Address":"$OTHER_ADDRESS","Id":"koi-test","Name":"$SERVER"}""".encodeToByteArray()
+        DatagramSocket(DISCOVERY_PORT).use { socket ->
+            val question = DatagramPacket(ByteArray(64), 64)
+            while (true) {
+                socket.receive(question)
+                socket.send(DatagramPacket(answer, answer.size, question.socketAddress))
             }
         }
     }
@@ -125,10 +140,12 @@ internal class FakeEmbyServer(private val film: ByteArray) {
     companion object {
         /** 固定的：登录过一次以后，账号里存着这个地址。 */
         private const val PORT = 18_096
+        private const val DISCOVERY_PORT = 7359
         private const val BACKLOG = 50
         private const val CLOSE = "Connection: close\r\n\r\n"
 
         const val ADDRESS = "http://127.0.0.1:$PORT"
+        const val OTHER_ADDRESS = "http://localhost:$PORT"
         const val SERVER = "Koi test server"
         const val USER = "tester"
         const val PASSWORD = "test-password"

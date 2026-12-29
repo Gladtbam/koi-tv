@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
+import io.github.gladtbam.koi.core.model.PlayingClock
 import io.github.gladtbam.koi.core.model.PosterSize
 import io.github.gladtbam.koi.core.model.ServerHeader
 import io.github.gladtbam.koi.core.model.ServerInfo
@@ -205,6 +206,28 @@ class SettingsTransferTest {
         assertEquals(PosterSize.LARGE, new.posters.size.value)
         assertEquals(TitleDisplay.ORIGINAL, new.titles.display.value)
         assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)
+    }
+
+    @Test
+    fun `更旧的版本导出的文件里没有的设置，保持这台电视自己的`() = runTest {
+        val exported = Tv("old").apply { sessions.setActive(xiaoming) }.transfer.export().decodeToString()
+        // 那个版本还没有“播放时显示时钟”，也没有深浅主题切换
+        assertTrue("\"pauseInfo\"," in exported)
+        val older = exported.replace(Regex("\"playingClock\",\\s*"), "")
+            .replace(Regex("\"themeSwitching\": \\{[^}]*\\},?\\s*"), "")
+        assertFalse("playingClock" in older || "themeSwitching" in older)
+        val new = Tv("new").apply {
+            playback.update { it.copy(playingClock = PlayingClock.ALWAYS, pauseInfo = false) }
+            theme.switchings.value = ThemeSwitching("time", light = "mint", dayStartHour = 8)
+        }
+
+        new.transfer.import(older.encodeToByteArray())
+
+        val settings = new.playback.settings.first()
+        assertEquals(PlayingClock.ALWAYS, settings.playingClock)
+        assertEquals(PlaybackSettings().pauseInfo, settings.pauseInfo)
+        // 导入的是一直用同一套的主题，要看得到它；别的几项留着
+        assertEquals(ThemeSwitching("fixed", light = "mint", dayStartHour = 8), new.theme.switchings.value)
     }
 
     @Test

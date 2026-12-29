@@ -115,7 +115,7 @@ class WatchHistoryViewModel @Inject constructor(
             is ServerResult.Success -> result.value
             is ServerResult.Failure -> {
                 when {
-                    result.error == ServerError.SESSION_EXPIRED -> sessionRepository.expire(session.key)
+                    result.error == ServerError.SESSION_EXPIRED -> sessionRepository.expire(session)
                     items.isEmpty() && _uiState.value is WatchHistoryUiState.Loading ->
                         _uiState.value =
                             WatchHistoryUiState.Error(result.error)

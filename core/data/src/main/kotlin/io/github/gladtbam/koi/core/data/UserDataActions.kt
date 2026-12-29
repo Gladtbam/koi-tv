@@ -62,7 +62,7 @@ class UserDataActions @Inject constructor(
                 val error = (block(session) as? ServerResult.Failure)?.error
                 if (error != null) onFailed(error)
                 when {
-                    error == ServerError.SESSION_EXPIRED -> sessions.expire(session.key)
+                    error == ServerError.SESSION_EXPIRED -> sessions.expire(session)
                     error == null || changedOnFailure -> events.onUserDataChanged(itemId)
                 }
             }

@@ -4,6 +4,8 @@
 
 The first time you open Koi, it looks for Jellyfin and Emby servers on your local network. If it doesn't find yours (the server has discovery turned off, or it isn't on the same local network), enter the address on the right, for example `192.168.1.10:8096`, or a full address with `https://`. Emby needs version 4.8 or later.
 
+If the TV already has this server and the address found on your local network hasn't been used before, Koi shows the address first and adds it only after you confirm. Other devices on your local network can pretend to be your server, so if you aren't sure, choose **Don't add**.
+
 ### Local network permission on Android 17
 
 Since Android 17, an app needs your permission to connect to devices on the local network. Koi needs it to connect to a server at home, find servers, wake a server, let you sign in and send files with your phone, and receive casts. The first time Koi needs it, Koi explains why, and then the system asks. The system calls it **Nearby devices**, which means the devices on your local network.

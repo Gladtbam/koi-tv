@@ -112,10 +112,15 @@ class ServerAddressesTest {
         assertTrue(addresses.confirm(server))
         assertEquals(2, network.probed.size)
 
+        // 确认过之后服务器停了：现在去问的话要如实说没有回应
+        network.answers.clear()
+        assertFalse(addresses.answers(server))
+        assertEquals(3, network.probed.size)
+        assertTrue(addresses.confirm(server))
+
         addresses.setForeground(false)
         delay(ReadySession.AWAY_AFTER_MS)
         addresses.setForeground(true)
-        network.answers.clear()
         assertFalse(addresses.confirm(server))
     }
 

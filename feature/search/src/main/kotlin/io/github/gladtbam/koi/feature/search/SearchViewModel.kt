@@ -200,7 +200,7 @@ class SearchViewModel @Inject constructor(
         val session = sessionRepository.activeSession.first() ?: return
         val found = search(session, before.query)
         if (found.failure == ServerError.SESSION_EXPIRED) {
-            sessionRepository.expire(session.key)
+            sessionRepository.expire(session)
         } else if (found.rows.isNotEmpty()) {
             _uiState.update { if (it.query == before.query) it.copy(content = shown.copy(rows = found.rows)) else it }
         }
@@ -218,7 +218,7 @@ class SearchViewModel @Inject constructor(
             val matchingPeople = async { searchPeople(session, query) }
             val found = search(session, query)
             if (found.failure == ServerError.SESSION_EXPIRED) {
-                sessionRepository.expire(session.key)
+                sessionRepository.expire(session)
                 coroutineContext.cancelChildren()
                 return@coroutineScope
             }

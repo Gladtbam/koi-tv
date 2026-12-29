@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.gladtbam.koi.feature.detail.R as DetailR
+import io.github.gladtbam.koi.feature.login.R as LoginR
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +27,23 @@ class WholeFlowTest {
 
         viewer.leavePlayer(koi.string(DetailR.string.detail_play))
         viewer.waitUntil("停止播放的报告") { koi.server.stopped != null }
+    }
+
+    @Test
+    fun 局域网里的设备报的是已有的服务器_地址没用过时先问_不添加就留在这一页() {
+        koi.open()
+        val viewer = koi.viewer
+        var connected = false
+        koi.chooseFoundServer { connected = true }
+        assertTrue("没有写明是哪个地址", viewer.labels().any { FakeEmbyServer.OTHER_ADDRESS in it })
+
+        assertTrue(viewer.click(koi.string(LoginR.string.login_new_address_reject)))
+        viewer.waitFor(koi.string(LoginR.string.login_connect))
+        assertFalse(connected)
+
+        koi.chooseFoundServer { connected = true }
+        assertTrue(viewer.click(koi.string(LoginR.string.login_new_address_found_add)))
+        viewer.waitUntil("去登录") { connected }
     }
 
     /** 画面里接近 [color] 的占多少，隔几个像素看一个。 */

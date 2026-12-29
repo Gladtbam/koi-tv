@@ -53,6 +53,9 @@
     <string name="login_new_address_warning">如果不是你填寫的，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊可能會傳送到此位址。</string>
     <string name="login_new_address_add">新增並登入</string>
     <string name="login_new_address_reject">不新增</string>
+    <string name="login_new_address_found">電視上已有伺服器「%1$s」，但沒有使用過區域網路中找到的這個位址：</string>
+    <string name="login_new_address_found_warning">如果不確定這是你的伺服器，請不要新增。新增後，這台伺服器的請求標頭和各帳號的登入資訊可能會傳送到此位址。</string>
+    <string name="login_new_address_found_add">新增並繼續</string>
 
     <!-- 失敗原因 -->
     <string name="login_error_invalid_address">位址格式不正確，請輸入類似 192.168.1.10:8096 的位址。</string>

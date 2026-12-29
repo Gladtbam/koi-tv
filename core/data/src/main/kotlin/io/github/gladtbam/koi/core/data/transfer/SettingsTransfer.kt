@@ -131,6 +131,7 @@ class SettingsTransfer internal constructor(
             format = FORMAT,
             device = device,
             playback = playbackSettings.settings.first(),
+            playbackFields = SettingScope.OF_PLAYBACK_SETTINGS.keys,
             homeLayouts = layouts.mapValues { (_, layout) ->
                 layout.copy(customRows = layout.customRows.filter { it.isPlain })
             },
@@ -157,7 +158,7 @@ class SettingsTransfer internal constructor(
         if (!hasSpace()) return SettingsImport.Failed
 
         playbackSettings.update { current ->
-            current.importing(file.playback, sameModel = file.device == device).coerced()
+            current.importing(file.playback, sameModel = file.device == device, known = file.playbackFields).coerced()
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
         for ((hash, written) in file.homeLayouts) {
@@ -169,7 +170,8 @@ class SettingsTransfer internal constructor(
         }
         fontRules.replace(SubstituteRules(styles.toMap(), file.fontRules.fonts))
         theme.set(file.theme)
-        file.themeSwitching?.let(theme::setSwitching)
+        // v0.23 以前没有深浅切换，一直用同一套：不改回来的话，按时间切换着的电视上看不到导入的主题
+        theme.setSwitching(file.themeSwitching ?: theme.currentSwitching().copy(mode = ThemeSwitching().mode))
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
         UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
         TitleDisplay.entries.firstOrNull { it.name == file.titleDisplay }?.let(titleDisplay::set)
@@ -213,6 +215,8 @@ internal data class SettingsFile(
     val format: Int,
     val device: String = "",
     val playback: PlaybackSettings = PlaybackSettings(),
+    /** 导出的版本有哪几项播放设置：没写在 [playback] 里的是默认值，不在这里的是它还没有。v0.31 以前导出的文件没有这一项。 */
+    val playbackFields: Set<String> = emptySet(),
     /** 键是账号标识的 SHA-256。 */
     val homeLayouts: Map<String, HomeLayout> = emptyMap(),
     /** 有 v0.22 读不懂的行的账号，自己加的所有行；[homeLayouts] 里只有它读得懂的几行，见 [CustomHomeRow.isPlain]。 */

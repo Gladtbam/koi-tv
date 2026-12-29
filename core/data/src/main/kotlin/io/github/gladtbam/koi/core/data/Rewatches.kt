@@ -67,7 +67,7 @@ class Rewatches internal constructor(
         val first = when (val result = library.firstRegularEpisode(session, seriesId)) {
             is ServerResult.Success -> result.value ?: return ServerResult.Failure(ServerError.ITEM_NOT_FOUND)
             is ServerResult.Failure -> {
-                if (result.error == ServerError.SESSION_EXPIRED) sessions.expire(session.key)
+                if (result.error == ServerError.SESSION_EXPIRED) sessions.expire(session)
                 return result
             }
         }

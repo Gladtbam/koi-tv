@@ -115,7 +115,7 @@ class SettingsLockTest {
         lock.setPin("1234")
         stores.remove(hong.key, next = ming.key)
         assertTrue(lock.enabled.first())
-        stores.expire(ming.key)
+        stores.expire(ming)
         assertTrue(lock.enabled.first())
         stores.setActive(ming)
         stores.remove(ming.key, next = null)

@@ -108,7 +108,7 @@ class QuickConnectApprovalViewModel @Inject constructor(
                     )
                 }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
-                    sessions.expire(session.key)
+                    sessions.expire(session)
                     null
                 } else {
                     ApprovalStep.Failed(session, result.error)

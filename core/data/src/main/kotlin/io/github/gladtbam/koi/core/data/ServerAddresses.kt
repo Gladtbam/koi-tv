@@ -98,6 +98,9 @@ interface ServerAddresses {
      */
     suspend fun confirm(server: ServerInfo): Boolean
 
+    /** 现在去问一次，[server] 的地址上是不是它在回应，不看之前核对的结果。 */
+    suspend fun answers(server: ServerInfo): Boolean
+
     /** 上次选的时候几个地址都用不了的服务器的 ID。只有一个地址的服务器不在里面。 */
     val unusable: StateFlow<Set<String>>
 }
@@ -186,12 +189,14 @@ internal class DefaultServerAddresses(
     override suspend fun confirm(server: ServerInfo): Boolean {
         if (server.addresses.size >= 2) return isChecked(server)
         if (checked.value[server.id]?.address == server.baseUrl) return true
-        val found = withTimeoutOrNull(PROBE_TIMEOUT) {
-            authenticator.checkAddress(server, server.baseUrl)
-        } is AddressCheck.Found
+        val found = answers(server)
         if (found) checked.update { it + (server.id to Checked(server.baseUrl, elapsedMillis())) }
         return found
     }
+
+    override suspend fun answers(server: ServerInfo): Boolean = withTimeoutOrNull(PROBE_TIMEOUT) {
+        authenticator.checkAddress(server, server.baseUrl)
+    } is AddressCheck.Found
 
     override fun setForeground(visible: Boolean) {
         val away = leftAt?.let { elapsedMillis() - it }

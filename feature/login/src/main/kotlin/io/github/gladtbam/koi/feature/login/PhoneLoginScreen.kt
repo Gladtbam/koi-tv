@@ -58,7 +58,7 @@ fun PhoneLoginScreen(
         CertificateDialog(it, onTrust = viewModel::trustCertificate, onDismiss = viewModel::rejectCertificate)
     }
     uiState.newAddress?.let {
-        NewAddressDialog(it, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
+        NewAddressDialog(it, found = false, onAdd = viewModel::addAddress, onDismiss = viewModel::rejectAddress)
     }
 }
 

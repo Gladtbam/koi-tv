@@ -72,7 +72,7 @@ class UpcomingViewModel @AssistedInject constructor(
                     _uiState.value = UpcomingUiState.Loaded(today, upcomingDays(result.value, today))
                 }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
-                    sessionRepository.expire(session.key)
+                    sessionRepository.expire(session)
                 } else if (!quiet) {
                     _uiState.value = UpcomingUiState.Error(result.error)
                 }

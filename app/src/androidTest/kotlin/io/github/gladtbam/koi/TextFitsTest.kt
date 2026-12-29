@@ -58,6 +58,8 @@ class TextFitsTest(private val language: AppLanguage) {
             koi.show(page)
             look(name)
         }
+        koi.chooseFoundServer()
+        look("局域网里找到的地址")
         for (category in SettingsCategory.entries) {
             koi.show { SettingsCategoryScreen(category, row = null, onOpen = {}) }
             look(category.name)

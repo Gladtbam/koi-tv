@@ -58,7 +58,10 @@ class FakeSessionRepository(saved: List<Session>, active: Session?) : SessionRep
     override suspend fun switchTo(key: String) =
         state.update { (list, active) -> list to (if (list.any { it.key == key }) key else active) }
 
-    override suspend fun expire(key: String) = remove(key, next = null)
+    override suspend fun expire(session: Session) {
+        val saved = state.value.first.firstOrNull { it.key == session.key }
+        if (saved?.accessToken == session.accessToken) remove(session.key, next = null)
+    }
 
     override suspend fun update(key: String, transform: (Session) -> Session) =
         state.update { (list, active) -> list.map { if (it.key == key) transform(it) else it } to active }

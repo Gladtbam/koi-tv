@@ -50,7 +50,7 @@ class OtherAccountsTest {
         override suspend fun update(key: String, transform: (Session) -> Session) = error("用不到")
         override suspend fun move(key: String, offset: Int) = error("用不到")
         override suspend fun switchTo(key: String) = error("用不到")
-        override suspend fun expire(key: String) = error("用不到")
+        override suspend fun expire(session: Session) = error("用不到")
         override suspend fun remove(key: String, next: String?) = error("用不到")
     }
 
@@ -77,6 +77,7 @@ class OtherAccountsTest {
         override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) = error("用不到")
         override val checks: Flow<Any> = flowOf(Unit)
         override fun isChecked(server: ServerInfo) = error("用不到")
+        override suspend fun answers(server: ServerInfo) = error("用不到")
         override suspend fun confirm(server: ServerInfo) = server.id !in unchecked
         override val unusable: StateFlow<Set<String>> = MutableStateFlow(emptySet())
     }

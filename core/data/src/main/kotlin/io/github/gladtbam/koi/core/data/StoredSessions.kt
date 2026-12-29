@@ -27,11 +27,13 @@ internal data class StoredSessions(
     val requestHeaders: Map<String, StoredHeaders> = emptyMap(),
     /** 令牌失效、还没重新登录的账号，用户给它起的名字。 */
     val expiredNames: Map<String, String> = emptyMap(),
+    /** 服务器 ID 对应令牌失效后已经没有账号的服务器，见 [expire]。 */
+    val expiredServers: Map<String, ServerInfo> = emptyMap(),
     /** 服务器 ID 对应它的几个地址测出来的网速。 */
     val addressSpeeds: Map<String, MeasuredAddresses> = emptyMap(),
 )
 
-/** [addresses] 只在这台服务器上已经没有账号时才有：令牌失效后还没重新登录，要靠它认出是哪台服务器。 */
+/** [addresses] 是 v0.31 之前存的：令牌失效后还没重新登录时，靠它认出是哪台服务器。现在看 [StoredSessions.expiredServers]。 */
 @Serializable
 internal data class StoredHeaders(
     val headers: List<ServerHeader> = emptyList(),
@@ -73,13 +75,6 @@ internal fun Map<String, StoredHeaders>.withLogin(proxy: ServerProxy?): Map<Stri
 internal fun <T> Map<String, T>.forServers(sessions: List<Session>): Map<String, T> =
     filterKeys { serverId -> sessions.any { it.server.id == serverId } }
 
-/** 会话 [key] 就要删掉时，把它的服务器的地址和请求头记在一起。 */
-internal fun StoredSessions.headersWithAddresses(key: String): Map<String, StoredHeaders> {
-    val server = sessions.firstOrNull { it.key == key }?.server ?: return requestHeaders
-    val headers = requestHeaders[server.id] ?: return requestHeaders
-    return requestHeaders + (server.id to headers.copy(addresses = server.knownAddresses()))
-}
-
 private fun ServerInfo.knownAddresses(): List<String> = (allAddresses + baseUrl).distinct()
 
 /** 保存着的服务器的地址、请求头和代理。都没填的也要有，见 [ServerRoute]。 */
@@ -93,7 +88,7 @@ internal fun StoredSessions.serverRoutes(): List<ServerRouteTable.Known> {
             ServerRoute(addresses.mapNotNull { serverUrl(it) }, headers, requestHeaders[serverId]?.proxy),
         )
     }
-    val servers = sessions.groupBy({ it.server.id }, { it.server.knownAddresses() })
+    val servers = knownServers().groupBy({ it.id }, { it.knownAddresses() })
     return servers.map { (id, addresses) -> route(id, addresses.flatten().distinct()) } +
         (requestHeaders - servers.keys).map { (id, headers) -> route(id, headers.addresses) }
 }
@@ -105,8 +100,8 @@ internal fun StoredSessions.withServer(serverId: String, transform: (ServerInfo)
  * 登录时只知道用了哪个地址：这台服务器以前填过几个地址时沿用，这次的地址不在里面就加上。
  * 填过的 MAC 地址、打开过的多连接加载和自动用最快的地址也沿用。
  */
-internal fun ServerInfo.withKnownSettings(sessions: List<Session>): ServerInfo {
-    val known = sessions.map { it.server }.filter { it.id == id }
+internal fun ServerInfo.withKnownSettings(servers: List<ServerInfo>): ServerInfo {
+    val known = servers.filter { it.id == id }
     val knownAddresses = known.firstOrNull { it.addresses.isNotEmpty() }?.addresses
     return copy(
         addresses = if (addresses.isEmpty() && knownAddresses != null) {

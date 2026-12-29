@@ -1164,7 +1164,7 @@ class PlayerViewModel @AssistedInject constructor(
 
     /** 登录失效：删掉会话后退出播放，主页面会回到登录。 */
     private suspend fun expireSession(session: Session? = playing?.session) {
-        session?.let { sessionRepository.expire(it.key) }
+        session?.let { sessionRepository.expire(it) }
         stage.ui.value = PlayerUiState.Finished
     }
 

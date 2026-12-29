@@ -25,6 +25,7 @@ internal class FakeAddresses : ServerAddresses {
     override fun start(scope: CoroutineScope) = error("用不到")
     override suspend fun prepare(key: String, recheck: Boolean) = error("用不到")
     override suspend fun confirm(server: ServerInfo) = error("用不到")
+    override suspend fun answers(server: ServerInfo) = error("用不到")
     override suspend fun add(server: ServerInfo, address: String) = error("用不到")
     override suspend fun update(server: ServerInfo, transform: (List<String>) -> List<String>) = error("用不到")
 }

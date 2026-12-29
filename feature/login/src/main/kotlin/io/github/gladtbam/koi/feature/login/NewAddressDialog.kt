@@ -22,13 +22,19 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
 
-/** 手机提交的 [server] 电视上保存过，但没有用过这个地址时，问要不要添加。 */
+/** [server] 电视上保存过，但没有用过这个地址时，问要不要添加。地址是局域网里找到的（[found]），或者手机上提交的。 */
 @Composable
-internal fun NewAddressDialog(server: ServerInfo, onAdd: () -> Unit, onDismiss: () -> Unit) {
+internal fun NewAddressDialog(server: ServerInfo, found: Boolean, onAdd: () -> Unit, onDismiss: () -> Unit) {
     RefuseRemoteInput()
     val title = stringResource(R.string.login_new_address_title)
-    val body = stringResource(R.string.login_new_address_body, server.name)
-    val warning = stringResource(R.string.login_new_address_warning)
+    val body = stringResource(
+        if (found) R.string.login_new_address_found else R.string.login_new_address_body,
+        server.name,
+    )
+    val warning = stringResource(
+        if (found) R.string.login_new_address_found_warning else R.string.login_new_address_warning,
+    )
+    val addText = if (found) R.string.login_new_address_found_add else R.string.login_new_address_add
     PromptDialog(
         spoken = spokenList(title, body, server.baseUrl, warning),
         onDismiss = onDismiss,
@@ -50,7 +56,7 @@ internal fun NewAddressDialog(server: ServerInfo, onAdd: () -> Unit, onDismiss: 
             Button(onClick = onDismiss, modifier = Modifier.focusRequester(initialFocus)) {
                 Text(stringResource(R.string.login_new_address_reject))
             }
-            OutlinedButton(onClick = onAdd) { Text(stringResource(R.string.login_new_address_add)) }
+            OutlinedButton(onClick = onAdd) { Text(stringResource(addText)) }
         }
     }
 }
@@ -60,6 +66,7 @@ internal fun NewAddressDialog(server: ServerInfo, onAdd: () -> Unit, onDismiss: 
 private fun NewAddressDialogPreview() {
     KoiTheme {
         NewAddressDialog(
+            found = true,
             server = ServerInfo("id", "家里的 NAS", "10.11.0", ServerType.JELLYFIN, "https://nas.example.com:8920"),
             onAdd = {},
             onDismiss = {},

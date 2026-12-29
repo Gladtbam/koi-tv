@@ -35,6 +35,8 @@ data class ServerSelectUiState(
     val error: ServerError? = null,
     /** 电视验证不了服务器的证书，正在问用户信不信任。 */
     val untrusted: ServerCertificate? = null,
+    /** 选了局域网里找到的服务器，它报的是电视上已有的服务器，地址却没有用过，正在问要不要添加。 */
+    val newAddress: ServerInfo? = null,
     /** 连接成功的服务器。界面跳转到登录页后调用 [ServerSelectViewModel.onConnectedHandled] 清掉。 */
     val connectedServer: ServerInfo? = null,
 )
@@ -83,7 +85,8 @@ class ServerSelectViewModel @Inject constructor(
                 .onCompletion { _uiState.update { it.copy(searching = false) } }
                 .collect { server ->
                     _uiState.update { state ->
-                        if (state.discovered.any { it.id == server.id }) {
+                        // 同一个 ID 可能有别的设备冒充，地址不一样的都列出来
+                        if (state.discovered.any { it.id == server.id && it.address == server.address }) {
                             state
                         } else {
                             state.copy(discovered = state.discovered + server)
@@ -117,18 +120,26 @@ class ServerSelectViewModel @Inject constructor(
         if (connectJob?.isActive == true) return
         retry = { connect(server) }
         headers.connectWithout()
-        connectTo(server.address)
+        connectTo(server.address, found = true)
     }
 
-    private fun connectTo(address: String) {
+    /** [found]：地址是局域网里的设备报来的，不是用户填的，见 [LoginHeaders.isNewAddress]。 */
+    private fun connectTo(address: String, found: Boolean = false) {
         connectJob = viewModelScope.launch {
-            _uiState.update { it.copy(connecting = true, error = null, untrusted = null) }
+            _uiState.update { it.copy(connecting = true, error = null, untrusted = null, newAddress = null) }
             certificates.forgetRejected(address)
             localNetwork.request(address)
             when (val result = authenticator.connect(address)) {
                 is ServerResult.Success -> {
-                    headers.connected(result.value)
-                    _uiState.update { it.copy(connecting = false, connectedServer = result.value) }
+                    val server = result.value
+                    headers.connected(server)
+                    _uiState.update {
+                        if (found && headers.isNewAddress(server)) {
+                            it.copy(connecting = false, newAddress = server)
+                        } else {
+                            it.copy(connecting = false, connectedServer = server)
+                        }
+                    }
                 }
                 is ServerResult.Failure ->
                     _uiState.update {
@@ -147,6 +158,11 @@ class ServerSelectViewModel @Inject constructor(
     fun rejectCertificate() {
         _uiState.update { it.copy(untrusted = null) }
     }
+
+    /** 添加正在问的地址，接着去登录。 */
+    fun addAddress() = _uiState.update { it.copy(newAddress = null, connectedServer = it.newAddress) }
+
+    fun rejectAddress() = _uiState.update { it.copy(newAddress = null) }
 
     fun onConnectedHandled() {
         _uiState.update { it.copy(connectedServer = null) }

@@ -54,7 +54,8 @@ interface StoppedReports {
 /**
  * 每次都先存、报告成功再删：断网时一次请求要等很久才失败，这期间 Koi 可能已经被关掉。
  * 补报前先看服务器上这一条最后是什么时候播放的，比存下来的晚（在别的设备上接着看了）就不报，免得盖掉新的进度。
- * 电视时钟不准时可能判断错，最多是少补一次或者盖掉别处几分钟内的进度。
+ * 电视时钟不准时可能判断错，最多是少补一次或者盖掉别处几分钟内的进度。没有对过时的盒子时间停在很多年前，
+ * 这样存下的没法比较，直接补报，见 [CLOCK_SET_SINCE_MS]。
  *
  * 登录失效的账号先留着，重新登录后再补报；[KEEP_MS] 以后就不要了。
  *
@@ -124,7 +125,7 @@ internal class DefaultStoppedReports(
                 val result = playbackService.reportStopped(session, report)
                 // 没报成时也通知：播放中报告过进度，页面上的可能已经旧了
                 playbackEvents.onUserDataChanged(stop.itemId)
-                settle(stop, result)
+                settle(session, stop, result)
             }
         } finally {
             reporting.update { it - stop }
@@ -139,7 +140,7 @@ internal class DefaultStoppedReports(
 
     private suspend fun dropOld() {
         val oldest = nowMillis() - KEEP_MS
-        drop { it.movedAtMillis < oldest }
+        drop { it.movedAtMillis in CLOCK_SET_SINCE_MS..<oldest }
     }
 
     private suspend fun catchUp() {
@@ -174,7 +175,7 @@ internal class DefaultStoppedReports(
     private suspend fun catchUp(session: Session, stop: StoredStop): ServerError? {
         val result = when (val last = playbackService.lastPlayed(session, stop.itemId)) {
             is ServerResult.Failure -> last
-            is ServerResult.Success -> if (last.value?.isAfter(Instant.ofEpochMilli(stop.movedAtMillis)) == true) {
+            is ServerResult.Success -> if (last.value.isNewerThan(stop)) {
                 log("服务器上有更新的观看进度，不补报")
                 ServerResult.Success(Unit)
             } else {
@@ -185,13 +186,21 @@ internal class DefaultStoppedReports(
                 }
             }
         }
-        settle(stop, result)
-        return (result as? ServerResult.Failure)?.error
+        return settle(session, stop, result)
     }
 
-    /** 报成了，或者再试也没用时删掉。 */
-    private suspend fun settle(stop: StoredStop, result: ServerResult<*>) {
-        if (result is ServerResult.Success || (result as ServerResult.Failure).error in HOPELESS) drop { it == stop }
+    private fun Instant?.isNewerThan(stop: StoredStop): Boolean = this != null &&
+        stop.movedAtMillis >= CLOCK_SET_SINCE_MS && isAfter(Instant.ofEpochMilli(stop.movedAtMillis))
+
+    /**
+     * 报成了，或者再试也没用时删掉，返回没报成的原因。服务器正在重启时，前面的反向代理对什么请求都可能回“没有”，
+     * 所以先确认是服务器自己说的，不是的话当作连不上。
+     */
+    private suspend fun settle(session: Session, stop: StoredStop, result: ServerResult<*>): ServerError? {
+        val error = (result as? ServerResult.Failure)?.error
+        if (error in HOPELESS && !addresses.answers(session.server)) return ServerError.UNREACHABLE
+        if (error == null || error in HOPELESS) drop { it == stop }
+        return error
     }
 
     private suspend fun drop(unwanted: (StoredStop) -> Boolean) {
@@ -219,6 +228,9 @@ internal class DefaultStoppedReports(
 
         /** 一直没报成的最多留 30 天。 */
         const val KEEP_MS = 30 * 24 * 60 * 60_000L
+
+        /** 2025 年 1 月 1 日。比它早的时刻说明电视的时钟没有对过时：那时还没有 Koi。 */
+        const val CLOCK_SET_SINCE_MS = 1_735_689_600_000L
 
         /** 再试也没用的错误：条目已经从服务器上删了，或者账号看不到它了。 */
         private val HOPELESS = setOf(ServerError.ITEM_NOT_FOUND, ServerError.NOT_ALLOWED)

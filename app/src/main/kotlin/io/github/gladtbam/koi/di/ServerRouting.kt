@@ -103,11 +103,11 @@ private fun <T> Map<String, Provider<T>>.of(type: ServerType): T =
 internal class RoutingServerAuthenticator @Inject constructor(
     private val servers: Map<String, @JvmSuppressWildcards Provider<ServerAuthenticator>>,
 ) : ServerAuthenticator {
-    /** 同时在局域网里找 Jellyfin 和 Emby；同一台服务器可能两种广播都回应，只列一次。 */
+    /** 同时在局域网里找 Jellyfin 和 Emby；同一台服务器可能两种广播都回应，只列一次。地址不同的都列出来，由登录页分辨。 */
     override fun discoverLocalServers(): Flow<DiscoveredServer> = flow {
-        val seen = mutableSetOf<String>()
+        val seen = mutableSetOf<Pair<String, String>>()
         merge(*ServerType.entries.map { servers.of(it).discoverLocalServers() }.toTypedArray())
-            .collect { if (seen.add(it.id)) emit(it) }
+            .collect { if (seen.add(it.id to it.address)) emit(it) }
     }
 
     override suspend fun connect(address: String): ServerResult<ServerInfo> {

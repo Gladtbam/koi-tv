@@ -97,7 +97,7 @@ class FallbackFontsTest {
         override val sessions: Flow<List<Session>> = flowOf(emptyList())
         override suspend fun setActive(session: Session) = Unit
         override suspend fun switchTo(key: String) = Unit
-        override suspend fun expire(key: String) = Unit
+        override suspend fun expire(session: Session) = Unit
         override suspend fun update(key: String, transform: (Session) -> Session) = Unit
         override suspend fun move(key: String, offset: Int) = Unit
 

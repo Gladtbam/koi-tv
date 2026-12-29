@@ -160,7 +160,7 @@ class AccountGateTest {
         assertEquals(AccountGateState.Entered(hong.key), gate.state.first())
         assertEquals(emptySet<String>(), gate.settings.first().locked)
 
-        fixture.sessions.expire(hong.key)
+        fixture.sessions.expire(hong.copy(accessToken = "t3"))
         assertEquals(AccountGateState.Choosing, gate.state.first())
     }
 

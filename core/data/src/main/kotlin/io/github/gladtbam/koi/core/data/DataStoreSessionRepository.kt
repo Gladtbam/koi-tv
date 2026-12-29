@@ -28,7 +28,7 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
                 syncPlay = session.syncPlay ?: previous?.syncPlay,
                 administrator = session.administrator || previous?.administrator == true,
                 nickname = previous?.nickname ?: stored.expiredNames[session.key],
-                server = session.server.withKnownSettings(stored.sessions),
+                server = session.server.withKnownSettings(stored.knownServers()),
             )
             val sessions = if (previous == null) {
                 stored.sessions + saved
@@ -40,6 +40,7 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
                 activeKey = session.key,
                 pins = stored.pins - session.key,
                 expiredNames = stored.expiredNames - session.key,
+                expiredServers = emptyMap(),
                 requestHeaders = settingsAfterLogin(session.server, stored).let { settings ->
                     stored.requestHeaders.forServers(sessions).withLogin(settings[session.server.id]?.proxy) + settings
                 },
@@ -88,38 +89,24 @@ internal class DataStoreSessionRepository(private val file: SessionFile) : Sessi
         }
     }
 
-    /** 令牌失效后多半会马上重新登录：服务器的请求头很长，留着不用再填一遍；给账号起的名字也留着。 */
-    override suspend fun expire(key: String) = remove(key, next = null, expired = true)
+    override suspend fun expire(session: Session) = file.update { it.expire(session) }
 
-    override suspend fun remove(key: String, next: String?) = remove(key, next, expired = false)
-
-    private suspend fun remove(key: String, next: String?, expired: Boolean) {
-        file.update { stored ->
-            val remaining = stored.sessions.filterNot { it.key == key }
-            val name = stored.sessions.firstOrNull { it.key == key }?.nickname
-            val activeKey = when {
+    override suspend fun remove(key: String, next: String?) = file.update { stored ->
+        val remaining = stored.sessions.filterNot { it.key == key }
+        stored.copy(
+            sessions = remaining,
+            activeKey = when {
                 stored.activeKey != key -> stored.activeKey
                 remaining.any { it.key == next } -> next
                 else -> null
-            }
-            stored.copy(
-                sessions = remaining,
-                activeKey = activeKey,
-                pins = stored.pins - key,
-                // 自己退出了最后一个账号：电视可能要给别人用，不能把人锁在设置外面
-                settingsPin = stored.settingsPin.takeIf { expired || remaining.isNotEmpty() },
-                expiredNames = when {
-                    !expired -> stored.expiredNames - key
-                    name == null -> stored.expiredNames
-                    else -> stored.expiredNames + (key to name)
-                },
-                requestHeaders = if (expired) {
-                    stored.headersWithAddresses(key)
-                } else {
-                    stored.requestHeaders.forServers(remaining)
-                },
-                addressSpeeds = stored.addressSpeeds.forServers(remaining),
-            )
-        }
+            },
+            pins = stored.pins - key,
+            // 自己退出了最后一个账号：电视可能要给别人用，不能把人锁在设置外面
+            settingsPin = stored.settingsPin.takeIf { remaining.isNotEmpty() },
+            expiredNames = stored.expiredNames - key,
+            requestHeaders = stored.requestHeaders.forServers(remaining),
+            expiredServers = stored.expiredServers.forServers(remaining),
+            addressSpeeds = stored.addressSpeeds.forServers(remaining),
+        )
     }
 }

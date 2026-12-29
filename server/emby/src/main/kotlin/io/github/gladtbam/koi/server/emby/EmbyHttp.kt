@@ -41,16 +41,26 @@ import okhttp3.WebSocketListener
  */
 class EmbyClientInfo(val clientName: String, val clientVersion: String, val deviceId: String, val deviceName: String) {
     companion object {
+        private const val TAG = "EmbyClientInfo"
         private const val DEVICE_ID_FILE = "emby-device-id"
 
         fun create(context: Context, clientName: String, clientVersion: String): EmbyClientInfo {
-            val file = File(context.noBackupFilesDir, DEVICE_ID_FILE)
-            val deviceId = file.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
-                ?: UUID.randomUUID().toString().replace("-", "").also { file.writeText(it) }
+            val deviceId = deviceId(File(context.noBackupFilesDir, DEVICE_ID_FILE))
             val deviceName = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
                 ?.takeIf { it.isNotBlank() }
                 ?: Build.MODEL
             return EmbyClientInfo(clientName, clientVersion, deviceId, deviceName)
+        }
+
+        /** 存在 [file] 里的设备 ID，没有时新生成一个存进去。读不出、存不下时（多半是存储空间满了）这次先用新的，不能打不开 Koi。 */
+        internal fun deviceId(file: File): String {
+            val new = UUID.randomUUID().toString().replace("-", "")
+            return try {
+                file.takeIf { it.exists() }?.readText()?.trim()?.ifEmpty { null } ?: new.also(file::writeText)
+            } catch (e: IOException) {
+                Log.w(TAG, "设备 ID 没存下", e)
+                new
+            }
         }
     }
 }

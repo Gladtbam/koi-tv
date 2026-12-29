@@ -464,7 +464,7 @@ class DetailViewModel @AssistedInject constructor(
             is DetailUiState.Playable -> {
                 val result = libraryService.itemDetail(session, current.detail.item.id)
                 if (result.isSessionExpired()) {
-                    sessionRepository.expire(session.key)
+                    sessionRepository.expire(session)
                     return
                 }
                 val detail = (result as? ServerResult.Success)?.value ?: return
@@ -491,7 +491,7 @@ class DetailViewModel @AssistedInject constructor(
                 val seasonsResult = parts.seasons
                 val nextUp = parts.nextUp
                 if (listOf(detailResult, seasonsResult, nextUp).any { it.isSessionExpired() }) {
-                    sessionRepository.expire(session.key)
+                    sessionRepository.expire(session)
                     return
                 }
                 val detail = (detailResult as? ServerResult.Success)?.value
@@ -578,7 +578,7 @@ class DetailViewModel @AssistedInject constructor(
         val seriesId = detail.item.id
         val parts = readSeries(session, seriesId)
         if (parts.nextUp.isSessionExpired()) {
-            sessionRepository.expire(session.key)
+            sessionRepository.expire(session)
             return
         }
         val seasons = parts.seasons.orFail(session) ?: return
@@ -656,7 +656,7 @@ class DetailViewModel @AssistedInject constructor(
             val session = sessionRepository.activeSession.first() ?: return@launch
             val result = libraryService.episodes(session, seriesId, seasonId)
             if (result.isSessionExpired()) {
-                sessionRepository.expire(session.key)
+                sessionRepository.expire(session)
                 return@launch
             }
             _uiState.update { state ->
@@ -678,7 +678,7 @@ class DetailViewModel @AssistedInject constructor(
         is ServerResult.Success -> value
         is ServerResult.Failure -> {
             if (error == ServerError.SESSION_EXPIRED) {
-                sessionRepository.expire(session.key)
+                sessionRepository.expire(session)
             } else {
                 _uiState.value = DetailUiState.Error(error)
             }

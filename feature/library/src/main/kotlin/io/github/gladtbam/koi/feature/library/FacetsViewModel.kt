@@ -83,7 +83,7 @@ class FacetsViewModel @AssistedInject constructor(
                     _uiState.value = FacetsUiState.Loaded(genres, studios)
                 }
                 is ServerResult.Failure -> if (result.error == ServerError.SESSION_EXPIRED) {
-                    sessionRepository.expire(session.key)
+                    sessionRepository.expire(session)
                 } else if (!quiet) {
                     _uiState.value = FacetsUiState.Error(result.error)
                 }

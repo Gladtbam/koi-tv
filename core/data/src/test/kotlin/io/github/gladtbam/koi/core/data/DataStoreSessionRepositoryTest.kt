@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -68,7 +69,7 @@ class DataStoreSessionRepositoryTest {
         assertEquals(renewed, repository.activeSession.first())
 
         // 旧令牌不能留在文件里
-        repository.expire(renewed.key)
+        repository.expire(renewed)
         assertNull(repository.activeSession.first())
     }
 
@@ -76,7 +77,7 @@ class DataStoreSessionRepositoryTest {
     fun `退出登录后当前会话为空`() = runTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
-        repository.expire(session.key)
+        repository.expire(session)
         assertNull(repository.activeSession.first())
     }
 
@@ -142,7 +143,7 @@ class DataStoreSessionRepositoryTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
         repository.setActive(other)
-        repository.expire(other.key)
+        repository.expire(other)
         assertNull(repository.activeSession.first())
         assertEquals(listOf(session), repository.sessions.first())
     }
@@ -152,7 +153,7 @@ class DataStoreSessionRepositoryTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
         repository.setActive(other)
-        repository.expire(session.key)
+        repository.expire(session)
         assertEquals(other, repository.activeSession.first())
         assertEquals(listOf(other), repository.sessions.first())
     }
@@ -213,12 +214,12 @@ class DataStoreSessionRepositoryTest {
         val repository = repository(backgroundScope)
         repository.setActive(session)
         repository.update(session.key) { it.copy(nickname = "爸妈") }
-        repository.expire(session.key)
+        repository.expire(session)
         repository.setActive(session)
         assertEquals("爸妈", repository.activeSession.first()?.nickname)
 
         // 正在退出时令牌又失效了，后面那次删除也要清掉名字
-        repository.expire(session.key)
+        repository.expire(session)
         repository.remove(session.key)
         repository.setActive(session)
         assertNull(repository.activeSession.first()?.nickname)
@@ -282,7 +283,7 @@ class DataStoreSessionRepositoryTest {
     fun `令牌失效后重新登录不用再填，退出登录时一起删掉`() = runTest {
         val repository = repository(backgroundScope)
         repository.signIn(session, key)
-        repository.expire(session.key)
+        repository.expire(session)
         // 登录页要先连上服务器
         assertEquals(listOf(key), headers.sent(homeUrl))
         repository.signIn(session)
@@ -308,7 +309,7 @@ class DataStoreSessionRepositoryTest {
     fun `登录别的服务器时，删掉已经没有账号的服务器的请求头`() = runTest {
         val repository = repository(backgroundScope)
         repository.signIn(session, key)
-        repository.expire(session.key)
+        repository.expire(session)
         repository.signIn(session.copy(server = server.copy(id = "server-2", baseUrl = "http://friend:8096")))
         assertEquals(emptyList<ServerHeader>(), headers.sent(homeUrl))
         assertEquals(emptyList<ServerHeader>(), headers.sent("http://friend:8096"))
@@ -396,7 +397,7 @@ class DataStoreSessionRepositoryTest {
         assertEquals(session, repository.activeSession.first())
         assertEquals(proxy, reopened.proxy("$homeUrl/Items"))
 
-        repository.expire(session.key)
+        repository.expire(session)
         assertEquals(proxy, reopened.proxy(homeUrl))
         repository.setActive(session)
         assertEquals(proxy, repository.proxy("server-1").first())
@@ -445,5 +446,57 @@ class DataStoreSessionRepositoryTest {
         // 没有这台服务器时什么也不做
         repository.setProxy("nobody", proxy)
         assertNull(repository.proxy("nobody").first())
+    }
+
+    @Test
+    fun `最后一个账号的令牌失效后重新登录，服务器的几个地址和其他设置还在`() = runTest {
+        val repository = repository(backgroundScope)
+        val outside = "https://nas.example.com"
+        repository.setActive(
+            session.copy(
+                server = server.copy(
+                    addresses = listOf(homeUrl, outside),
+                    macAddress = "00:11:22:33:44:55",
+                    parallelLoading = true,
+                    fastestAddress = true,
+                ),
+            ),
+        )
+        repository.expire(repository.activeSession.first()!!)
+        assertEquals(emptyList<Session>(), repository.sessions.first())
+        // 还没重新登录时也认得这台服务器，别的地址自称是它时要问
+        assertFalse(headers.isNewAddress(server.copy(baseUrl = outside)))
+        assertTrue(headers.isNewAddress(server.copy(baseUrl = "http://192.168.1.66:8096")))
+
+        repository.setActive(session.copy(accessToken = "token-9"))
+        val restored = repository.activeSession.first()!!.server
+        assertEquals(listOf(homeUrl, outside), restored.addresses)
+        assertEquals("00:11:22:33:44:55", restored.macAddress)
+        assertTrue(restored.parallelLoading)
+        assertTrue(restored.fastestAddress)
+
+        // 自己退出的就不留了
+        repository.remove(session.key)
+        repository.setActive(session)
+        assertEquals(session.server, repository.activeSession.first()?.server)
+    }
+
+    @Test
+    fun `登录别的服务器时，不再留着令牌失效的那台服务器`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session.copy(server = server.copy(macAddress = "00:11:22:33:44:55")))
+        repository.expire(session)
+        repository.setActive(session.copy(server = server.copy(id = "server-2", baseUrl = "http://friend:8096")))
+        assertFalse("00:11:22:33:44:55" in file().readText())
+    }
+
+    @Test
+    fun `已经重新登录后，旧令牌的请求才回来说失效，不删新的`() = runTest {
+        val repository = repository(backgroundScope)
+        repository.setActive(session)
+        val renewed = session.copy(accessToken = "token-9")
+        repository.setActive(renewed)
+        repository.expire(session)
+        assertEquals(renewed, repository.activeSession.first())
     }
 }

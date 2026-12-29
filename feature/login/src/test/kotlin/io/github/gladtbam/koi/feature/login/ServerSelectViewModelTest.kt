@@ -180,4 +180,39 @@ class ServerSelectViewModelTest {
         ViewModelStore().apply { put("select", viewModel) }.clear()
         assertEquals(emptyList<ServerHeader>(), headers.entered)
     }
+
+    @Test
+    fun `局域网里找到的服务器报的是已有的服务器、地址却没用过时，先问要不要添加`() = runTest {
+        headers.newAddresses += testServer.baseUrl
+        val viewModel = ServerSelectViewModel(authenticator, certificates, headers, proxy, localNetwork)
+        viewModel.connect(nas)
+        assertEquals(testServer, viewModel.uiState.value.newAddress)
+        assertNull(viewModel.uiState.value.connectedServer)
+
+        viewModel.rejectAddress()
+        assertNull(viewModel.uiState.value.newAddress)
+        assertNull(viewModel.uiState.value.connectedServer)
+
+        viewModel.connect(nas)
+        viewModel.addAddress()
+        assertNull(viewModel.uiState.value.newAddress)
+        assertEquals(testServer, viewModel.uiState.value.connectedServer)
+    }
+
+    @Test
+    fun `地址是自己输入的不用问`() = runTest {
+        headers.newAddresses += testServer.baseUrl
+        val viewModel = ServerSelectViewModel(authenticator, certificates, headers, proxy, localNetwork)
+        viewModel.connect("192.168.1.10")
+        assertNull(viewModel.uiState.value.newAddress)
+        assertEquals(testServer, viewModel.uiState.value.connectedServer)
+    }
+
+    @Test
+    fun `别的设备冒充同一台服务器时，两个地址都列出来`() = runTest {
+        val fake = nas.copy(address = "http://192.168.1.66:8096")
+        authenticator.discovered = flowOf(fake, nas, fake)
+        val viewModel = ServerSelectViewModel(authenticator, certificates, headers, proxy, localNetwork)
+        assertEquals(listOf(fake, nas), viewModel.uiState.value.discovered)
+    }
 }
