@@ -44,6 +44,7 @@ import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.LibraryType
 import io.github.gladtbam.koi.core.model.MediaLibrary
 import io.github.gladtbam.koi.core.ui.AccountAvatar
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.notSpoken
 import io.github.gladtbam.koi.core.ui.spokenAs
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -67,6 +68,7 @@ sealed interface TopLevel {
  * 带左侧导航的页面：账号、搜索、首页、观看历史、媒体库和设置。
  *
  * 收起时只有一列图标，焦点移进来时展开并盖在页面上（页面不重新排版，低端设备上不卡）。
+ * 简洁界面只有搜索、首页和设置。
  * 焦点移进来时先落在当前页面那一项上；在当前页面那一项上按确认键，焦点回到页面上原来的控件。
  */
 @Composable
@@ -85,6 +87,8 @@ fun KoiDrawerScaffold(
     inSyncPlayGroup: Boolean = false,
     onOpenSyncPlay: () -> Unit = {},
 ) {
+    // 简洁界面留着设置：要在那里才能关掉它
+    val simple = LocalInterfaceEffects.current.simple
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val selectedItem = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -114,7 +118,7 @@ fun KoiDrawerScaffold(
                     fun Modifier.selectedFocus(isSelected: Boolean) =
                         if (isSelected) focusRequester(selectedItem) else this
 
-                    if (account != null) AccountItem(account = account, onClick = onSwitchAccount)
+                    if (account != null && !simple) AccountItem(account = account, onClick = onSwitchAccount)
                     DrawerItem(
                         icon = KoiIcons.Search,
                         label = stringResource(R.string.nav_search),
@@ -129,14 +133,16 @@ fun KoiDrawerScaffold(
                         onClick = { select(TopLevel.Home) },
                         modifier = Modifier.selectedFocus(selected == TopLevel.Home),
                     )
-                    DrawerItem(
-                        icon = KoiIcons.History,
-                        label = stringResource(R.string.nav_history),
-                        selected = selected == TopLevel.History,
-                        onClick = { select(TopLevel.History) },
-                        modifier = Modifier.selectedFocus(selected == TopLevel.History),
-                    )
-                    libraries.forEach { library ->
+                    if (!simple) {
+                        DrawerItem(
+                            icon = KoiIcons.History,
+                            label = stringResource(R.string.nav_history),
+                            selected = selected == TopLevel.History,
+                            onClick = { select(TopLevel.History) },
+                            modifier = Modifier.selectedFocus(selected == TopLevel.History),
+                        )
+                    }
+                    libraries.takeUnless { simple }.orEmpty().forEach { library ->
                         // 在后台刷新后多了、少了一个媒体库时，焦点还在原来那个上
                         key(library.id) {
                             val isSelected = selected == TopLevel.Library(library.id)
@@ -149,7 +155,7 @@ fun KoiDrawerScaffold(
                             )
                         }
                     }
-                    if (syncPlayLabel != null) {
+                    if (syncPlayLabel != null && !simple) {
                         DrawerItem(
                             icon = KoiIcons.Group,
                             label = syncPlayLabel,

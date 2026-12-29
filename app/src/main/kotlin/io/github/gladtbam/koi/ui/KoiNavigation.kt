@@ -161,6 +161,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     // 按住确认键打开的卡片菜单，首页、媒体库和搜索共用
     val cardMenuViewModel: CardMenuViewModel = hiltViewModel()
     var cardMenu by remember(root) { mutableStateOf<CardMenuTarget?>(null) }
+    val effects = LocalInterfaceEffects.current
     fun openCardMenu(
         item: MediaItem,
         inResumeRow: Boolean = false,
@@ -169,7 +170,7 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
     ) {
         val rewatching = item.id in cardMenuViewModel.rewatchedEpisodes.value
         cardMenu = CardMenuTarget(item, inResumeRow, inNextUp, inHistory, rewatching)
-            .takeIf { it.actions().isNotEmpty() }
+            .takeIf { !effects.simple && it.actions().isNotEmpty() }
     }
     // 在一起看的组里时让整个组一起播，组开始播时应用会打开播放页。组里各人的进度都要报给服务器，不能不记录
     val recordedInGroup = stringResource(R.string.syncplay_always_recorded)
@@ -254,7 +255,6 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
         }
     }
     ExitPrompt(atRoot = backStack.size <= 1)
-    val animations = LocalInterfaceEffects.current.animations
     NavDisplay(
         backStack = backStack,
         // 卡顿时连按的几次返回会在同一帧里处理，这时页面还没更新，会多弹一次；第一页不能弹掉，NavDisplay 会崩溃
@@ -264,8 +264,8 @@ internal fun KoiNavigation(root: NavKey, onCertificateTrusted: () -> Unit, promp
             rememberViewModelStoreNavEntryDecorator(),
             remember { leavingPageHiddenFromScreenReader() },
         ),
-        transitionSpec = { pageTransition(animations) },
-        popTransitionSpec = { pageTransition(animations) },
+        transitionSpec = { pageTransition(effects.animations) },
+        popTransitionSpec = { pageTransition(effects.animations) },
         entryProvider = entryProvider {
             loginEntries(
                 backStack,

@@ -74,6 +74,8 @@ data class PlaybackSettings(
     val showMissingEpisodes: Boolean = false,
     /** 换页面、打开面板、显示图片时的过渡。只改界面，不影响播放。 */
     val animations: Boolean = true,
+    /** 简洁界面：给老人和孩子用，只留最常用的按钮。 */
+    val simpleInterface: Boolean = false,
     /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
     val backdropFollowsFocus: Boolean = true,
     /** 暂停一会儿后把画面压暗，显示片名和简介。 */

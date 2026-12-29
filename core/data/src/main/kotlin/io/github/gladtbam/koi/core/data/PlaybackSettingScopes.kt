@@ -72,6 +72,7 @@ internal enum class SettingScope(val section: String?) {
             "resumeOnOpen" to DEVICE,
             // 关不关看设备快慢
             "animations" to DEVICE,
+            "simpleInterface" to DEVICE,
             "backdropFollowsFocus" to DEVICE,
             // 打开后局域网里的设备都能投，不能因为另一台电视打开了就跟着打开
             "castReceiver" to THIS_TV,

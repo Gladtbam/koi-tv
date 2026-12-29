@@ -88,7 +88,8 @@ class PlayerActivity : ComponentActivity() {
         // 把内存留给视频。还显示在浏览页上的图片不受影响，其余的回去后从存储里重新读
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyPlayerWindowBackground(this)
-        val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
+        val effects =
+            settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface) }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
                 PointerRoot {

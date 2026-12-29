@@ -46,6 +46,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     resumeOnOpen = true,
     screensaver = ScreensaverSettings(slideSeconds = 60, showTitle = false, showClock = false),
     animations = false,
+    simpleInterface = true,
     backdropFollowsFocus = false,
     subtitlesInBlackBar = true,
     alignSubtitles = false,

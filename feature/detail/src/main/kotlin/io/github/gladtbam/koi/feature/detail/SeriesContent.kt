@@ -35,6 +35,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.FocusMemory
 import io.github.gladtbam.koi.core.ui.FocusRestoringRow
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.R as UiR
 import io.github.gladtbam.koi.core.ui.episodeCode
 import io.github.gladtbam.koi.core.ui.restorableFocus
@@ -64,6 +65,8 @@ internal fun SeriesContent(
     val detail = state.detail
     val target = state.mainEpisode
     val listState = rememberLazyListState()
+    // 简洁界面只留播放和选集
+    val simple = LocalInterfaceEffects.current.simple
     val playFocus = remember { FocusRequester() }
     // 焦点在某一集上时，上面的简介换成这一集的；离开单集那一排时换回剧集的
     var focusedEpisode by remember { mutableStateOf<MediaItem?>(null) }
@@ -109,29 +112,33 @@ internal fun SeriesContent(
                             )
                         }
                     }
-                    RewatchButton(
-                        rewatching = state.rewatch != null,
-                        canRewatch = state.canRewatch,
-                        playFocus = playFocus,
-                        onStart = onStartRewatch,
-                        onStop = onStopRewatch,
-                        modifier = Modifier.restorableFocus(focusMemory, "rewatch"),
-                    )
                     // 没有播放按钮、没有季可选、读出来也没有单集时，焦点默认放在收藏上
-                    FavoriteButton(
-                        favorite = detail.item.favorite,
-                        onToggle = onToggleFavorite,
-                        focusMemory = focusMemory,
-                        isDefault = target == null && state.shownSeasons.size <= 1 && loaded != null && !hasEpisodes,
-                    )
-                    MarkPlayedButton(
-                        series = detail.item,
-                        // 只有一季时标记整部剧就够了。只有缺失单集的季没有东西可标
-                        season = state.seasons.takeIf { it.size > 1 }?.firstOrNull { it.id == state.selectedSeasonId },
-                        onSetPlayed = onSetPlayed,
-                        focusMemory = focusMemory,
-                    )
-                    RefreshMetadataButton(detail.item, Modifier.restorableFocus(focusMemory, "refresh"))
+                    val favoriteFirst =
+                        target == null && state.shownSeasons.size <= 1 && loaded != null && !hasEpisodes
+                    if (!simple) {
+                        RewatchButton(
+                            rewatching = state.rewatch != null,
+                            canRewatch = state.canRewatch,
+                            playFocus = playFocus,
+                            onStart = onStartRewatch,
+                            onStop = onStopRewatch,
+                            modifier = Modifier.restorableFocus(focusMemory, "rewatch"),
+                        )
+                    }
+                    if (!simple || favoriteFirst) {
+                        FavoriteButton(detail.item.favorite, onToggleFavorite, focusMemory, isDefault = favoriteFirst)
+                    }
+                    if (!simple) {
+                        MarkPlayedButton(
+                            series = detail.item,
+                            // 只有一季时标记整部剧就够了。只有缺失单集的季没有东西可标
+                            season = state.seasons.takeIf { it.size > 1 }
+                                ?.firstOrNull { it.id == state.selectedSeasonId },
+                            onSetPlayed = onSetPlayed,
+                            focusMemory = focusMemory,
+                        )
+                        RefreshMetadataButton(detail.item, Modifier.restorableFocus(focusMemory, "refresh"))
+                    }
                 }
             }
             // 只有一季时不用选季
@@ -181,7 +188,9 @@ internal fun SeriesContent(
                     onEpisodeFocused = { focusedEpisode = it },
                 )
             }
-            relatedSections(detail, related, focusMemory, onOpenItem, onOpenPerson, onOpenFacet, onPlayExtra)
+            if (!simple) {
+                relatedSections(detail, related, focusMemory, onOpenItem, onOpenPerson, onOpenFacet, onPlayExtra)
+            }
         }
     }
 }

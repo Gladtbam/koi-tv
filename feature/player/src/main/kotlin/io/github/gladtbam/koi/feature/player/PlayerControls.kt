@@ -78,6 +78,7 @@ import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.SeekSeconds
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.TrickplayInfo
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.NetworkImage
 import io.github.gladtbam.koi.core.ui.clockFormat
 import io.github.gladtbam.koi.core.ui.isScreenReaderOn
@@ -152,6 +153,7 @@ internal fun PlayerControls(
 ) {
     val progress = rememberOsdProgress(player, scrubber.target, storedMillis)
     val item = state.item
+    val simple = LocalInterfaceEffects.current.simple
     // 从进度条按下键先到播放暂停
     val playFocus = remember { FocusRequester() }
     val buttonsFocus = remember { FocusRequester() }
@@ -164,8 +166,8 @@ internal fun PlayerControls(
     }
     val currentEpisode = remember(episodes, item.id) { episodes.indexOfFirst { it.id == item.id }.coerceAtLeast(0) }
     val rows = buildList {
-        if (state.chapters.isNotEmpty()) add(OsdRow.CHAPTERS)
-        if (episodes.size > 1) add(OsdRow.EPISODES)
+        if (state.chapters.isNotEmpty() && !simple) add(OsdRow.CHAPTERS)
+        if (episodes.size > 1 && !simple) add(OsdRow.EPISODES)
     }
     val chapterFocus = remember(currentChapter) { OsdRowFocus(currentChapter) }
     val episodeFocus = remember(currentEpisode) { OsdRowFocus(currentEpisode) }
@@ -213,8 +215,10 @@ internal fun PlayerControls(
                     )
                     val canGoPrevious = item.canGoPrevious || state.queuedPrevious
                     val canGoNext = item.canGoNext || state.queuedNext
-                    val buttonCount = OSD_FIXED_BUTTONS + (if (canGoPrevious) 1 else 0) + (if (canGoNext) 1 else 0) +
-                        (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
+                    val buttonCount =
+                        (if (simple) SIMPLE_FIXED_BUTTONS else OSD_FIXED_BUTTONS) + (if (canGoPrevious) 1 else 0) +
+                            (if (canGoNext) 1 else 0) +
+                            (if (state.qualityOptions.size > 1) 1 else 0) + (if (state.chapters.isNotEmpty()) 1 else 0)
                     val buttonScale = osdButtonScale(screenWidth() - KoiDimens.SafeAreaHorizontal * 2, buttonCount)
                     // 按钮名字不占高度，按钮按中线对齐，大小不同也在一条线上
                     CompositionLocalProvider(LocalOsdButtonScale provides buttonScale) {
@@ -246,7 +250,14 @@ internal fun PlayerControls(
                                 }
                                 OsdButton(KoiIcons.SkipPrevious, stringResource(label), onPreviousEpisode)
                             }
-                            TransportButtons(state.wantsToPlay, seekSeconds, playFocus, onSeekBy, onTogglePlay, onStop)
+                            TransportButtons(
+                                state.wantsToPlay,
+                                seekSeconds,
+                                playFocus,
+                                onSeekBy,
+                                onTogglePlay,
+                                onStop.takeUnless { simple },
+                            )
                             if (canGoNext) {
                                 val label = when {
                                     item.part?.let { it.number < it.count } == true -> R.string.player_next_part
@@ -255,60 +266,15 @@ internal fun PlayerControls(
                                 }
                                 OsdButton(KoiIcons.SkipNext, stringResource(label), onNextEpisode)
                             }
-                            Spacer(modifier = Modifier.weight(1f))
-                            OsdButton(
-                                KoiIcons.Subtitles,
-                                stringResource(R.string.player_subtitles),
-                                { onOpenPanel(SidePanel.Subtitles) },
-                            )
-                            OsdButton(
-                                KoiIcons.VolumeUp,
-                                stringResource(R.string.player_audio),
-                                { onOpenPanel(SidePanel.Audio) },
-                            )
-                            if (state.qualityOptions.size > 1) {
-                                OsdButton(
-                                    KoiIcons.HighQuality,
-                                    stringResource(R.string.player_quality),
-                                    { onOpenPanel(SidePanel.Quality) },
+                            if (!simple) {
+                                Spacer(modifier = Modifier.weight(1f))
+                                PanelButtons(
+                                    state,
+                                    onOpenPanel,
+                                    onOpenInfo,
+                                    onOpenChapters = { onRowChange(OsdRow.CHAPTERS) },
                                 )
                             }
-                            OsdButton(
-                                KoiIcons.AspectRatio,
-                                stringResource(R.string.player_picture),
-                                { onOpenPanel(SidePanel.Picture) },
-                            )
-                            OsdButton(
-                                KoiIcons.Speed,
-                                stringResource(R.string.player_speed),
-                                { onOpenPanel(SidePanel.Speed) },
-                            )
-                            OsdButton(
-                                KoiIcons.Bedtime,
-                                stringResource(R.string.player_sleep_timer),
-                                { onOpenPanel(SidePanel.SleepTimer) },
-                            )
-                            OsdButton(
-                                label = stringResource(R.string.player_jump_to_time),
-                                onClick = { onOpenPanel(SidePanel.JumpToTime) },
-                                // 数字比图标更看得出是输入时间
-                                content = { iconSize, _ ->
-                                    IconNumber(JUMP_ICON_TEXT, fontSize = iconSize * JUMP_TEXT_SCALE)
-                                },
-                            )
-                            if (state.chapters.isNotEmpty()) {
-                                OsdButton(
-                                    KoiIcons.Toc,
-                                    stringResource(R.string.player_chapters),
-                                    { onRowChange(OsdRow.CHAPTERS) },
-                                )
-                            }
-                            OsdButton(KoiIcons.Info, stringResource(R.string.player_info), onOpenInfo)
-                            OsdButton(
-                                KoiIcons.MoreHoriz,
-                                stringResource(R.string.player_more),
-                                { onOpenPanel(SidePanel.More) },
-                            )
                         }
                     }
                 },
@@ -386,9 +352,8 @@ internal fun Clock(remainingMillis: Long?, speed: Float, sleepTimer: SleepTimer?
 /** 一直都有的按钮：后退、播放暂停、停止、前进，字幕、音轨、画面比例、速度、睡眠定时、跳到指定时间、播放信息、更多。 */
 private const val OSD_FIXED_BUTTONS = 12
 
-/** “跳到指定时间”按钮上的字。 */
-private const val JUMP_ICON_TEXT = "0:00"
-private const val JUMP_TEXT_SCALE = 0.58f
+/** 简洁界面里一直都有的：后退、播放暂停、前进。 */
+private const val SIMPLE_FIXED_BUTTONS = 3
 
 /** [count] 个按钮和它们之间的间隔排进 [available] 要缩小到几成，放得下时不变。左右两组中间也算一个间隔。 */
 internal fun osdButtonScale(available: Dp, count: Int): Float {
@@ -423,7 +388,7 @@ internal fun OsdButton(
  * [content] 的参数是图标的大小和有没有焦点。
  */
 @Composable
-private fun OsdButton(
+internal fun OsdButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -461,7 +426,7 @@ private fun OsdButton(
 
 /** 按钮上当图标用的数字，大小跟着图标走，不受系统字号影响。 */
 @Composable
-private fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier) {
+internal fun IconNumber(text: String, fontSize: Dp, modifier: Modifier = Modifier) {
     val scaled = with(LocalDensity.current) { fontSize.toSp() }
     Text(
         text = text,

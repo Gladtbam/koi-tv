@@ -53,6 +53,7 @@ internal val GROUP_OF_PLAYBACK_SETTINGS: Map<String, SettingsGroup?> = mapOf(
     "resumeOnOpen" to SettingsGroup.INTERFACE,
     "screensaver" to SettingsGroup.INTERFACE,
     "animations" to SettingsGroup.INTERFACE,
+    "simpleInterface" to SettingsGroup.INTERFACE,
     "backdropFollowsFocus" to SettingsGroup.INTERFACE,
     "autoFrameRate" to SettingsGroup.PLAYBACK,
     "matchResolution" to SettingsGroup.PLAYBACK,

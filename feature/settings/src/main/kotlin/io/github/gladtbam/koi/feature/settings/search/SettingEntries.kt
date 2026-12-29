@@ -115,6 +115,12 @@ private fun interfaceEntries(): List<SettingEntry> {
         SettingEntry(SettingsCategory.INTERFACE, "titleDisplay", R.string.settings_title_display),
         SettingEntry(
             SettingsCategory.INTERFACE,
+            "simpleInterface",
+            R.string.settings_simple_interface,
+            R.string.settings_simple_interface_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.INTERFACE,
             "animations",
             R.string.settings_animations,
             R.string.settings_animations_detail,

@@ -103,7 +103,9 @@
     <string name="settings_title_display_original_detail">沒有原名的仍顯示譯名</string>
     <string name="settings_title_display_both">譯名和原名</string>
     <string name="settings_title_display_both_detail">原名寫在卡片的第二行，單集的卡片只顯示譯名</string>
+    <string name="settings_simple_interface">簡潔介面</string>
     <string name="settings_animations">動畫效果</string>
+    <string name="settings_simple_interface_detail">適合長輩和孩子使用。側邊欄只保留搜尋、首頁和設定，詳細資料頁只保留播放和選集，控制列只保留播放、快轉/倒轉、上一集和下一集</string>
     <string name="settings_animations_detail">關閉後切換頁面、開啟面板、顯示圖片時沒有過場</string>
     <string name="settings_backdrop">瀏覽時顯示背景圖</string>
     <string name="settings_backdrop_detail">首頁、媒體庫等頁面的背景圖跟著選取的內容變化</string>

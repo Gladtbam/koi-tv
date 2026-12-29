@@ -71,7 +71,8 @@ class MainActivity : ComponentActivity() {
         }
         hideSystemBars()
         KoiThemeSetting.applyWindowBackground(this)
-        val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
+        val effects =
+            settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface) }
         setContent {
             val style = savedKoiThemeStyle()
             LaunchedEffect(style) { onThemeShown(style) }

@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.ui.Backdrop
 import io.github.gladtbam.koi.core.ui.ChoiceSettingRow
 import io.github.gladtbam.koi.core.ui.FocusMemory
+import io.github.gladtbam.koi.core.ui.LocalInterfaceEffects
 import io.github.gladtbam.koi.core.ui.audioFormatLabel
 import io.github.gladtbam.koi.core.ui.audioTrackText
 import io.github.gladtbam.koi.core.ui.channelsLabel
@@ -67,6 +68,8 @@ internal fun PlayableContent(
     val version = state.version
     val playFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
+    // 简洁界面只留播放和去整部剧选集
+    val simple = LocalInterfaceEffects.current.simple
     Box(modifier = Modifier.fillMaxSize()) {
         Backdrop(detail.backdrop)
         DetailList(listState) {
@@ -111,23 +114,24 @@ internal fun PlayableContent(
                         ) { Text(stringResource(R.string.detail_go_to_series)) }
                     }
                     // 没有能播放的版本、也不是单集时，焦点默认放在收藏上，不然整页没有焦点
-                    FavoriteButton(
-                        favorite = item.favorite,
-                        onToggle = onToggleFavorite,
-                        focusMemory = focusMemory,
-                        isDefault = version == null && !(item.type == MediaType.EPISODE && seriesId != null),
-                    )
-                    PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
-                    if (version != null) {
-                        Button(
-                            onClick = onPlayUnrecorded,
-                            modifier = Modifier.restorableFocus(focusMemory, "unrecorded"),
-                        ) { Text(stringResource(R.string.detail_play_unrecorded)) }
+                    val favoriteFirst = version == null && !(item.type == MediaType.EPISODE && seriesId != null)
+                    if (!simple || favoriteFirst) {
+                        FavoriteButton(item.favorite, onToggleFavorite, focusMemory, isDefault = favoriteFirst)
                     }
-                    RefreshMetadataButton(item, Modifier.restorableFocus(focusMemory, "refresh"))
-                    DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
+                    if (!simple) {
+                        PlayedButton(item, onTogglePlayed, onMarkPlayedUpTo, focusMemory)
+                        if (version != null) {
+                            Button(
+                                onClick = onPlayUnrecorded,
+                                modifier = Modifier.restorableFocus(focusMemory, "unrecorded"),
+                            ) { Text(stringResource(R.string.detail_play_unrecorded)) }
+                        }
+                        RefreshMetadataButton(item, Modifier.restorableFocus(focusMemory, "refresh"))
+                        DeleteButton(detail, onDeleted, Modifier.restorableFocus(focusMemory, "delete"))
+                    }
                 }
             }
+            if (simple) return@DetailList
             if (version != null) {
                 trackRows(state, version, focusMemory, onSelectVersion, onSelectAudio, onSelectSubtitle)
             }

@@ -54,7 +54,8 @@ class CastActivity : ComponentActivity() {
         // 把内存留给视频，和普通播放页一样
         if (deviceTier == DeviceTier.LOW) SingletonImageLoader.get(this).memoryCache?.clear()
         KoiThemeSetting.applyPlayerWindowBackground(this)
-        val effects = settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus) }
+        val effects =
+            settings.settings.map { InterfaceEffects(it.animations, it.backdropFollowsFocus, it.simpleInterface) }
         setContent {
             KoiTheme(style = savedPlayerThemeStyle()) {
                 PointerRoot {

@@ -10,13 +10,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
 
-/** 弱设备上可以关掉的效果，在设置的“界面”里选。 */
+/** 设置的“界面”里选的、每个页面都要照着做的几项。 */
 @Immutable
 data class InterfaceEffects(
     /** 换页面、打开面板、显示图片时的过渡。 */
     val animations: Boolean = true,
     /** 首页、媒体库这些页面的背景图，跟着焦点所在的卡片换。 */
     val backdropFollowsFocus: Boolean = true,
+    /** 简洁界面：侧栏、详情页和控制栏只留最常用的，按住卡片也不打开菜单。 */
+    val simple: Boolean = false,
 )
 
 val LocalInterfaceEffects = staticCompositionLocalOf { InterfaceEffects() }
