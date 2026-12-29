@@ -1,0 +1,50 @@
+{
+    "sessions": [
+        {
+            "server": {
+                "id": "x",
+                "name": "x",
+                "version": "x",
+                "type": "EMBY",
+                "baseUrl": "x",
+                "addresses": [
+                    "x"
+                ],
+                "macAddress": "x"
+            },
+            "userId": "x",
+            "userName": "x",
+            "accessToken": "x",
+            "permissions": {
+                "remux": true,
+                "videoTranscoding": true,
+                "audioTranscoding": true,
+                "remoteSubtitles": true
+            },
+            "avatarPath": "x",
+            "syncPlay": "CREATE_AND_JOIN",
+            "administrator": true
+        }
+    ],
+    "activeKey": "x",
+    "pins": {
+        "x": {
+            "salt": "x",
+            "hash": "x"
+        }
+    },
+    "askOnStart": true,
+    "requestHeaders": {
+        "x": {
+            "headers": [
+                {
+                    "name": "x",
+                    "value": "x"
+                }
+            ],
+            "addresses": [
+                "x"
+            ]
+        }
+    }
+}

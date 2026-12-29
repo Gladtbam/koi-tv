@@ -103,7 +103,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # 触摸、焦点和损坏文件的测试要在真的安卓系统上跑：开一个 Android 12 的电视模拟器，跑各模块的 androidTest。
+  # 触摸、焦点、损坏文件的测试，还有连着假服务器把整个应用走一遍的测试，都要在真的安卓系统上跑：
+  # 开一个 Android 12 的电视模拟器，跑各模块的 androidTest。
   # 模拟器偶尔会出问题，所以签名和更新测试版都不等它；失败时先看报告，像是模拟器的问题就单独重跑这一个任务
   device-tests:
     name: 模拟器测试
@@ -121,7 +122,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       # 编译完再开模拟器，免得两个一起抢 CPU 和内存
       - name: 编译测试安装包
-        run: ./gradlew assembleDebugAndroidTest -Pkoi.testAbi=x86 --console=plain
+        run: >-
+          ./gradlew assembleDebugAndroidTest :app:assembleE2e :app:assembleE2eAndroidTest
+          -Pkoi.testAbi=x86 --console=plain
       # GitHub 的 Linux 运行器支持硬件虚拟化，默认只有 root 能用
       - name: 允许使用 KVM
         run: |
@@ -132,13 +135,16 @@ jobs:
         run: scripts/start-test-emulator.sh "$SYSTEM_IMAGE"
       # 几个模块不能同时跑：它们共用一个屏幕，会互相抢焦点
       - name: 运行设备测试
-        run: ./gradlew connectedDebugAndroidTest -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
+        run: >-
+          ./gradlew connectedDebugAndroidTest :app:connectedE2eAndroidTest
+          -Pkoi.testAbi=x86 --no-parallel --continue --console=plain
       - name: 留存测试报告
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: device-test-reports
           path: |
+            */build/reports/androidTests/
             */*/build/reports/androidTests/
             ${{ runner.temp }}/emulator.log
           retention-days: 7

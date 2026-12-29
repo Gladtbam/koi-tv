@@ -44,10 +44,7 @@ internal fun CommonExtension.configureKoiAndroid() {
     lint.error += KoiBuild.TRANSLATION_CHECKS
 }
 
-/**
- * 只有加了 koi.android.uitest 的模块才有界面测试。别的模块不建测试安装包，尤其是 app：
- * connectedDebugAndroidTest 跑完会卸载被测的应用，连同那台设备上 Koi 的登录信息和设置。
- */
+/** 只有加了 koi.android.uitest 的模块才有界面测试，别的模块不建测试安装包。 */
 internal fun Project.uiTestsOnlyWhereWritten(components: AndroidComponentsExtension<*, *, *>) {
     components.beforeVariants { variant ->
         if (!pluginManager.hasPlugin("koi.android.uitest")) {

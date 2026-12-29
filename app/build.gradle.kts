@@ -1,15 +1,20 @@
 import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.variant.HostTestBuilder
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.koi.android.application)
     alias(libs.plugins.koi.android.compose)
+    alias(libs.plugins.koi.android.uitest)
     alias(libs.plugins.koi.hilt)
     alias(libs.plugins.kotlin.serialization)
 }
 
 /** 打包的 ABI 和它在 versionCode 个位上的编号：armeabi-v7a 是 1，arm64-v8a 是 2。 */
 val KOI_ABIS = KoiAbis.ALL.withIndex().associate { (index, abi) -> abi to index + 1 }
+
+/** 设备测试的模拟器用的 ABI，比如 CI 上的 x86；这时只打一个包，不按 ABI 分。正式的安装包不要带这个属性。 */
+val testAbi: String? = providers.gradleProperty("koi.testAbi").orNull
 
 /**
  * 由 versionName 算出 versionCode：主.次.修订 → (主 × 10000 + 次 × 100 + 修订) × 10，
@@ -136,7 +141,7 @@ android {
 
         // 依赖里有 x86 的原生库（libass），电视盒子用不到，不打包
         ndk {
-            abiFilters += KOI_ABIS.keys
+            abiFilters += testAbi?.let(::setOf) ?: KOI_ABIS.keys
         }
     }
 
@@ -144,7 +149,7 @@ android {
     // 32 位（armeabi-v7a）、64 位（arm64-v8a），再加一个两者都含的通用包
     splits {
         abi {
-            isEnable = true
+            isEnable = testAbi == null
             reset()
             include(*KOI_ABIS.keys.toTypedArray())
             isUniversalApk = true
@@ -189,12 +194,24 @@ android {
             if (releaseSigning != null) signingConfig = signingConfigs.getByName("release")
             buildConfigField("String", "UPDATE_API", "\"$releaseUpdateApi\"")
         }
+        // 整个应用一起测的（src/androidTest）装的是单独的一份：跑完会卸载被测的应用，连同登录信息和设置，
+        // 不能是平时用的调试版
+        create("e2e") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".e2e"
+            matchingFallbacks += "debug"
+        }
     }
+    testBuildType = "e2e"
 }
 
 // 每个 ABI 的包 versionCode 个位不同：通用包为 0，32 位为 1，64 位为 2。
 // 同一版本里 64 位最高，装了 32 位或通用包的设备可以直接覆盖安装 64 位的包
 androidComponents {
+    // 单元测试照样跑在调试版上：默认只给 testBuildType 建
+    beforeVariants { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = variant.buildType == "debug"
+    }
     onVariants { variant ->
         val baseVersionCode = checkNotNull(android.defaultConfig.versionCode)
         variant.outputs.forEach { output ->

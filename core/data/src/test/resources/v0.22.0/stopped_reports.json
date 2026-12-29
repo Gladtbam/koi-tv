@@ -1,0 +1,15 @@
+{
+    "stops": [
+        {
+            "accountKey": "x",
+            "itemId": "x",
+            "mediaSourceId": "x",
+            "playSessionId": "x",
+            "positionMillis": 7,
+            "movedAtMillis": 7,
+            "parentIds": [
+                "x"
+            ]
+        }
+    ]
+}

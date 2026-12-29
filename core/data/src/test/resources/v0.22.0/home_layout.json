@@ -1,0 +1,29 @@
+{
+    "accounts": {
+        "x": {
+            "rowOrder": [
+                "x"
+            ],
+            "hiddenRows": [
+                "x"
+            ],
+            "hiddenLibraries": [
+                "x"
+            ],
+            "customRows": [
+                {
+                    "parentId": "x",
+                    "name": "x",
+                    "kind": "ALL_TITLES",
+                    "landscape": true,
+                    "facet": {
+                        "kind": "TAG",
+                        "id": "x",
+                        "name": "x"
+                    }
+                }
+            ],
+            "mergeNextUp": true
+        }
+    }
+}

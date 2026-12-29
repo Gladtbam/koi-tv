@@ -1,0 +1,67 @@
+{
+    "autoFrameRate": true,
+    "matchResolution": true,
+    "defaultQuality": "P480_1M5",
+    "lowerQualityOnSlowNetwork": true,
+    "bufferSize": "MAX",
+    "secondarySubtitlePosition": "TOP",
+    "textSubtitleStyle": {
+        "size": "EXTRA_LARGE",
+        "margin": "HIGH",
+        "edge": "NONE",
+        "color": "YELLOW"
+    },
+    "subtitleLook": {
+        "assSizePercent": 7,
+        "brightnessPercent": 7
+    },
+    "subtitleResolution": "P2160",
+    "slowSoftwareDecoding": [
+        "x"
+    ],
+    "hdrVideo": "SDR_ON_SERVER",
+    "remoteKeyBindings": {
+        "7": "x"
+    },
+    "remoteLongPressBindings": {
+        "7": "x"
+    },
+    "autoPlayNext": true,
+    "autoPlayCollection": true,
+    "showMissingEpisodes": true,
+    "pauseInfo": true,
+    "castReceiver": true,
+    "subtitlesInBlackBar": true,
+    "nightMode": true,
+    "dialogueBoost": "HIGH",
+    "audioPassthrough": {
+        "mode": "CUSTOM",
+        "ac3": true,
+        "eAc3": true,
+        "dts": true,
+        "dtsHd": true,
+        "trueHd": true
+    },
+    "dolbyDigitalOutput": true,
+    "pcmChannels": "SURROUND_5_1",
+    "audioDelayMillis": 7,
+    "languages": {
+        "audio": "x",
+        "subtitle": "x",
+        "hideOtherSubtitles": true,
+        "understood": [
+            "x"
+        ]
+    },
+    "skipPreferences": {
+        "intro": "NEVER",
+        "outro": "NEVER",
+        "preview": "NEVER"
+    },
+    "seekSeconds": {
+        "back": 7,
+        "forward": 7,
+        "step": 7
+    },
+    "resumeRewindSeconds": 7
+}

@@ -80,8 +80,8 @@ fun NumberDialog(
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                // 一行和两行时数字盘的位置一样
                 minLines = 2,
-                maxLines = 2,
             )
             NumberPad(onDigit = onDigit, onDelete = onDelete, firstFocus = firstFocus, confirm = confirm)
         }
