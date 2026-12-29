@@ -13,7 +13,7 @@ import kotlin.math.min
  * 量得越久越准：刚开始时按上次记住的 [known]，没有时先不动，响的较快压下来，轻的多量一会儿再抬高
  * （开头多半比正片轻，抬早了正片会太响）。开头也可能是很响的片头，还说不准时最多压 [EARLY_LOWER]。
  *
- * 量的是片源本来的声音，在各种处理之前（[LoudnessAudioProcessor]），记下的响度和开没开夜间模式、对白增强无关；
+ * 量的是片源本来的声音，在各种处理之前（[SourceSoundAudioProcessor]），记下的响度和开没开夜间模式、对白增强无关；
  * 调整在最后由 [VolumeBooster] 去乘，和音量增强一起压住峰值。
  *
  * 在播放线程上用；[enabled]、[known]、[startOver] 可以在别的线程上改，[current]、[adjustDb] 可以在别的线程上读。
@@ -155,41 +155,6 @@ internal class VolumeLeveler {
 
         /** 量了不到这么久，当作还没开始。 */
         private const val STARTED_SECONDS = 5f
-    }
-}
-
-/** 处理链的第一个：把片源本来的声音交给 [leveler] 量，声音不变。 */
-internal class LoudnessAudioProcessor(
-    private val leveler: VolumeLeveler,
-    private val foldLoss: (channels: Int) -> Float,
-) : Pcm16AudioProcessor() {
-    private var sampleRate = 0
-    private var channels = 0
-
-    /** 每次跳转、换输出设备后重新问，用到时才问。 */
-    private var foldLossDb: Float? = null
-
-    override fun supports(channelCount: Int): Boolean = true
-
-    override fun configure(sampleRate: Int, channelCount: Int) {
-        this.sampleRate = sampleRate
-        channels = channelCount
-        restart()
-    }
-
-    override fun process(samples: ShortArray, length: Int) {
-        val loss = if (leveler.enabled) foldLossDb ?: foldLoss(channels).also { foldLossDb = it } else 0f
-        leveler.measure(samples, length, sampleRate, channels, loss)
-    }
-
-    override fun restart() {
-        foldLossDb = null
-        leveler.onDiscontinuity()
-    }
-
-    override fun onReset() {
-        super.onReset()
-        leveler.idle()
     }
 }
 

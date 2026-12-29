@@ -148,6 +148,8 @@
     <string name="settings_skip_outro">跳过片尾</string>
     <string name="settings_skip_outro_detail">片尾之后没有内容时，开启了自动播放下一集则直接播放下一集，否则结束播放</string>
     <string name="settings_skip_preview">跳过预告和回顾</string>
+    <string name="settings_recognize_openings">自动识别片头片尾</string>
+    <string name="settings_recognize_openings_detail">服务器没有片头片尾数据时，比较同一部剧各集的声音来识别，看过两集后开始提示跳过。对直接交给功放的音频无效</string>
     <string name="settings_skip_ask">提示</string>
     <string name="settings_skip_ask_detail">出现提示后，按确认键跳过</string>
     <string name="settings_skip_auto">自动跳过</string>

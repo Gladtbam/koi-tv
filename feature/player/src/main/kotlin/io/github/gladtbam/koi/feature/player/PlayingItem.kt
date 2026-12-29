@@ -53,18 +53,21 @@ internal class PlayingItem(
         private set
 
     /** 上一个播放器放的是哪条音轨、怎么播的。 */
-    private var heard: Pair<Int?, PlayMethod>? = null
+    private var played: Pair<Int?, PlayMethod>? = null
 
     /** 新的播放器放音轨 [audio]、按 [method] 播放，声音大概有多响。和上一个播放器放的不一样时，量到的只作参考。 */
     fun loudnessFor(audio: Int?, method: PlayMethod): Loudness? {
         val now = audio to method
-        if (heard != null && heard != now) loudness = loudness?.unsure()
-        heard = now
+        if (played != null && played != now) loudness = loudness?.unsure()
+        played = now
         return loudness
     }
 
     /** 正在显示的字幕错开多少。换播放器（转码、换音轨）时照样设上。 */
     val subtitleTiming: SubtitleTiming get() = subtitleTimings.current
+
+    /** 自己听片头片尾时记下的，见 [OpeningFinder]；服务器有数据、不用听时为 null。换播放器时接着用。 */
+    var heard: HeardEpisode? = null
 
     /** 用户自己调过字幕的时间，不再提示对齐。 */
     var subtitleTimedByHand = false

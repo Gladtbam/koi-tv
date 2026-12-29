@@ -12,7 +12,7 @@ internal class SegmentSkipping(
     private val stage: PlayerStage,
     private val scope: CoroutineScope,
     private val host: Host,
-) {
+) : SkipActions {
     interface Host {
         /** 没有播放器时为 null。 */
         val positionMillis: Long?
@@ -54,24 +54,26 @@ internal class SegmentSkipping(
      * 跳过 [segment]：跳到它结束的地方。片段一直到片尾时（片尾曲、预告），设置里开着自动播放下一集、
      * 也有下一集时直接播下一集，否则跳到片尾，当作播完了。
      */
-    fun skip(segment: MediaSegment) = skip(segment, undo = null)
+    override fun skip(segment: MediaSegment) {
+        stage.playing?.heard?.onSkipped(segment)
+        skip(segment, undo = null)
+    }
 
     /**
      * 按设置自动跳过 [segment]。跟着一起看的组时返回 false，改成提示：跳转是整个组一起的，
      * 不能因为一个人的设置带着大家跳。
      */
-    fun autoSkip(segment: MediaSegment): Boolean {
+    override fun autoSkip(segment: MediaSegment): Boolean {
         val ready = stage.ready ?: return false
         val position = host.positionMillis ?: return false
-        if (host.following) return false
+        if (host.following || stage.playing?.heard?.mayAutoSkip(segment) == false) return false
         val skipped = AutoSkipped(segment.type, ready.item.id, position)
         showUndo(skipped)
         skip(segment, undo = skipped)
         return true
     }
 
-    /** 撤销刚才的自动跳过，回到跳过前的位置；已经换到下一集时换回来。 */
-    fun undo() {
+    override fun undo() {
         val skipped = stage.ready?.autoSkipped ?: return
         hintJob?.cancel()
         stage.update { it.copy(autoSkipped = null) }

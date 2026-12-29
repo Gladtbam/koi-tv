@@ -59,6 +59,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     audioDelayByOutput = mapOf("ARC" to -50L),
     languages = LanguagePreference(audio = "ja"),
     skipPreferences = SkipPreferences(intro = SkipMode.AUTO),
+    recognizeOpenings = false,
     seekSeconds = SeekSeconds(back = 5),
     resumeRewindSeconds = 10,
 )

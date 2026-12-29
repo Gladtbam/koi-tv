@@ -113,6 +113,8 @@ data class PlaybackSettings(
     val languages: LanguagePreference = LanguagePreference(),
     /** 片头、片尾、预告怎么跳过。 */
     val skipPreferences: SkipPreferences = SkipPreferences(),
+    /** 服务器没有片头片尾的数据时，比较同一部剧各集的声音自己认。只对本机解码的音频有效。 */
+    val recognizeOpenings: Boolean = true,
     /** 快退、快进一次走几秒。 */
     val seekSeconds: SeekSeconds = SeekSeconds(),
     /** 从上次的位置接着播，或者暂停很久后继续时，往回退几秒；0 表示不退。 */

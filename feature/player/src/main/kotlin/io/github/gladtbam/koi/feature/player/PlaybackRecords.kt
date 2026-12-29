@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
+import io.github.gladtbam.koi.core.data.SeriesSoundsRepository
 import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.player.engine.FontSubstitution
@@ -9,13 +10,16 @@ import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** 放掉一个播放器时，把它播放中发现的事记下来：缺的字体、这部剧有多响。不记录的播放不写进存储。 */
+/** 放掉一个播放器时，把它播放中发现的事记下来：缺的字体、这部剧有多响、片头片尾的声音。不记录的播放不写进存储。 */
 internal class PlaybackRecords(
     private val fontRules: FontRulesRepository,
     private val memory: PlaybackMemoryRepository,
+    sounds: SeriesSoundsRepository,
     /** 应用级的：退出播放页以后也要写完。 */
     private val applicationScope: CoroutineScope,
 ) {
+    private val learning = SeriesSoundLearning(sounds, applicationScope)
+
     /**
      * [playing] 的播放器要放掉了，[recorded] 是这次播放记不记录。
      *
@@ -25,6 +29,7 @@ internal class PlaybackRecords(
     fun keep(playing: PlayingItem, recorded: Boolean, fonts: List<FontSubstitution>, loudness: Loudness?) {
         if (loudness != null) playing.loudness = loudness
         if (!recorded) return
+        learning.keep(playing)
         val item = playing.item
         val names = fonts.filterNot { it.partial }.map { it.requested }
         val remembered = loudness?.takeIf { it.isTypicalOf(item) }

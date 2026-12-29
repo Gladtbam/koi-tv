@@ -70,6 +70,7 @@ internal class ItemExtras(
             val server = detail.segments
                 ?: (playbackService.mediaSegments(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
             if (server.isEmpty()) return@launch
+            stage.playing?.heard?.sound?.stop()
             stage.update {
                 it.copy(skipSegments = SkipSegments.resolve(server, detail.chapters, detail.item.runTimeMillis))
             }

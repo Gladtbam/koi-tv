@@ -195,6 +195,12 @@ private fun playbackEntries(): List<SettingEntry> {
         SettingEntry(SettingsCategory.PLAYBACK, "skipPreview", R.string.settings_skip_preview),
         SettingEntry(
             SettingsCategory.PLAYBACK,
+            "recognizeOpenings",
+            R.string.settings_recognize_openings,
+            R.string.settings_recognize_openings_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
             "resumeRewind",
             R.string.settings_resume_rewind,
             R.string.settings_resume_rewind_description,

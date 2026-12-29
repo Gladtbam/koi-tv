@@ -30,6 +30,7 @@ internal class DefaultSignOut @Inject constructor(
     private val droppedSeries: DroppedSeriesRepository,
     private val libraryVisits: LibraryVisitRepository,
     private val playbackMemory: PlaybackMemoryRepository,
+    private val seriesSounds: SeriesSoundsRepository,
     private val settingsSync: SettingsSync,
 ) : SignOut {
 
@@ -43,6 +44,7 @@ internal class DefaultSignOut @Inject constructor(
         droppedSeries.clear(session.key)
         libraryVisits.clear(session.key)
         playbackMemory.clearLoudness(session.key)
+        seriesSounds.clear(session.key)
         val next = sessions.sessions.first().firstOrNull { it.key != session.key }?.key
         settingsSync.forget(session.key, isLast = next == null)
         // 会话一删，退出按钮所在的页面马上关闭，所以放在最后

@@ -153,6 +153,8 @@
     <string name="settings_skip_outro">Skip credits</string>
     <string name="settings_skip_outro_detail">When nothing follows the credits, the next episode starts right away if auto-play is on; otherwise playback ends</string>
     <string name="settings_skip_preview">Skip previews and recaps</string>
+    <string name="settings_recognize_openings">Recognize intros and credits</string>
+    <string name="settings_recognize_openings_detail">When the server has no intro or credits data, compare the sound of a show\'s episodes and offer to skip after you have watched two. Not for audio passed through to a receiver</string>
     <string name="settings_skip_ask">Ask</string>
     <string name="settings_skip_ask_detail">Shows a prompt; press OK to skip</string>
     <string name="settings_skip_auto">Skip automatically</string>

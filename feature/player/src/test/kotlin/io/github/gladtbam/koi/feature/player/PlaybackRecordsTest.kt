@@ -4,6 +4,7 @@ import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.model.Loudness
 import io.github.gladtbam.koi.core.model.PlayMethod
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
+import io.github.gladtbam.koi.core.testing.FakeSeriesSoundsRepository
 import io.github.gladtbam.koi.core.testing.unused
 import io.github.gladtbam.koi.player.engine.FontSubstitution
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +31,9 @@ class PlaybackRecordsTest {
     private fun font(name: String, partial: Boolean = false) =
         FontSubstitution(name, listOf("Noto"), partial, missingGlyphs = 0)
 
-    private fun TestScope.records() = PlaybackRecords(fontRules, memory, this)
+    private val sounds = FakeSeriesSoundsRepository()
+
+    private fun TestScope.records() = PlaybackRecords(fontRules, memory, sounds, this)
 
     @Test
     fun `记下找不到的字体和量到的响度`() = runTest {

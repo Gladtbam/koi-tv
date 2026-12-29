@@ -26,6 +26,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.PlayerKeyHelp
 import io.github.gladtbam.koi.core.data.RemoteKeyBindings
+import io.github.gladtbam.koi.core.data.SeriesSoundsRepository
 import io.github.gladtbam.koi.core.data.SessionRepository
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.cjkVariant
@@ -45,7 +46,6 @@ import io.github.gladtbam.koi.core.model.FilmParts
 import io.github.gladtbam.koi.core.model.ItemDetail
 import io.github.gladtbam.koi.core.model.MediaItem
 import io.github.gladtbam.koi.core.model.MediaLibraryService
-import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.MediaVersion
 import io.github.gladtbam.koi.core.model.PlaybackIssueKind
 import io.github.gladtbam.koi.core.model.PlaybackRequest
@@ -105,6 +105,7 @@ class PlayerViewModel @AssistedInject constructor(
     private val playerFactory: KoiPlayerFactory,
     private val playbackSettings: PlaybackSettingsRepository,
     private val playbackMemory: PlaybackMemoryRepository,
+    seriesSounds: SeriesSoundsRepository,
     private val remoteControl: RemoteControl,
     private val playbackPrefetch: PlaybackPrefetch,
     private val fontRules: FontRulesRepository,
@@ -297,7 +298,7 @@ class PlayerViewModel @AssistedInject constructor(
     private var preloadedVideo: PreloadedVideo? = null
 
     private val choices = TrackChoices(playbackMemory, localSubtitles, applicationScope)
-    private val records = PlaybackRecords(fontRules, playbackMemory, applicationScope)
+    private val records = PlaybackRecords(fontRules, playbackMemory, seriesSounds, applicationScope)
 
     private val tracks: SelectedTracks = SelectedTracks(
         stage,
@@ -423,8 +424,8 @@ class PlayerViewModel @AssistedInject constructor(
 
     private val extras = ItemExtras(stage, viewModelScope, playbackService, libraryService)
 
-    /** 跳过片头、片尾。 */
-    private val skipping = SegmentSkipping(
+    override val skipping: SkipActions get() = skips
+    private val skips = SegmentSkipping(
         stage,
         viewModelScope,
         object : SegmentSkipping.Host {
@@ -449,6 +450,10 @@ class PlayerViewModel @AssistedInject constructor(
             override fun undoSkip(request: PlaybackRequest) = switcher.undoSkip(request)
         },
     )
+
+    private val openings = OpeningFinder(stage, viewModelScope, seriesSounds) {
+        if (exoPlayer?.isPlaying == true) skips.autoSkip(it)
+    }
 
     /** 解不了视频时换一种方式接着播。 */
     private val rescue = DecodeRescue(
@@ -510,7 +515,7 @@ class PlayerViewModel @AssistedInject constructor(
             when (playbackState) {
                 Player.STATE_READY -> if (reporting.onReady()) {
                     notices.onStarted()
-                    skipping.onStarted()
+                    skips.onStarted()
                 }
                 Player.STATE_ENDED -> onEnded()
                 Player.STATE_BUFFERING, Player.STATE_IDLE -> Unit
@@ -854,7 +859,7 @@ class PlayerViewModel @AssistedInject constructor(
         rescue.cancel()
         remoteSubtitles.clear()
         nextItemPreparer.cancel()
-        skipping.onLoading()
+        skips.onLoading()
         stage.ui.value = PlayerUiState.Loading
         loadJob = viewModelScope.launch {
             val session = sessionRepository.activeSession.first()
@@ -952,6 +957,7 @@ class PlayerViewModel @AssistedInject constructor(
             return
         }
         useSource(choice)
+        openings.listen(playing, detail, settings)
         extras.loadThumbnails(session, playing.id, version)
         val displayTarget = DisplaySwitching.targetFor(version, settings, plans.currentQuality)
         val switchDisplay = display.prepare(displayTarget)
@@ -1043,8 +1049,6 @@ class PlayerViewModel @AssistedInject constructor(
         if (switchDisplay) display.begin(displayTarget)
     }
 
-    override fun skip(segment: MediaSegment) = skipping.skip(segment)
-
     /**
      * 跳到上一句或下一句（[next]）字幕。上一句没读到时（刚从中间开始播）后退几秒，一样能重听；
      * 没有下一句时提示。
@@ -1062,10 +1066,6 @@ class PlayerViewModel @AssistedInject constructor(
             }
         }
     }
-
-    override fun autoSkip(segment: MediaSegment): Boolean = skipping.autoSkip(segment)
-
-    override fun undoAutoSkip() = skipping.undo()
 
     override suspend fun thumbnail(thumbnailIndex: Int): ImageBitmap? = extras.thumbnail(thumbnailIndex)
 

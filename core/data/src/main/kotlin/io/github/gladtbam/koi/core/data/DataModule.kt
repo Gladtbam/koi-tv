@@ -129,6 +129,10 @@ internal object DataModule {
     internal fun signOut(signOut: DefaultSignOut): SignOut = signOut
 
     @Provides
+    @Singleton
+    internal fun seriesSounds(sounds: FileSeriesSoundsRepository): SeriesSoundsRepository = sounds
+
+    @Provides
     internal fun otherAccounts(accounts: DefaultOtherAccounts): OtherAccounts = accounts
 
     @Provides

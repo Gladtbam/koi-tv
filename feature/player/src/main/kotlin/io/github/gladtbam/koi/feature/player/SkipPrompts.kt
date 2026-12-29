@@ -52,7 +52,7 @@ internal fun TrackSkipSegments(
             val skipped =
                 playing && segment != null && scrubber.target == null &&
                     skipPreferences.modeOf(segment.type) == SkipMode.AUTO &&
-                    SkipSegments.reachedByPlaying(segment, previous, position) && actions.autoSkip(segment)
+                    SkipSegments.reachedByPlaying(segment, previous, position) && actions.skipping.autoSkip(segment)
             overlays.segment = segment.takeUnless { skipped }
             if (playing) previous = position
             delay(SEGMENT_POLL_MS)

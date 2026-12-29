@@ -63,6 +63,7 @@ internal class LiveSettings(
         playback.stereoSide = playing.stereoSide
         playback.volumeBoostDb = playing.volumeBoostDb
         playback.knownLoudness = playing.loudnessFor(audio, method)
+        playback.episodeSound = playing.heard?.sound
     }
 
     /** 开始跟着一起看的组：大家都按正常速度播。 */

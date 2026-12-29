@@ -308,6 +308,13 @@ class KoiPlayback internal constructor(
             audioEffects.knownLoudness = value
         }
 
+    /** 边播边记这一集的声音，认出片头片尾，见 [EpisodeSound]。在开始播放前设，换播放器时把同一个交给新的。 */
+    var episodeSound: EpisodeSound?
+        get() = audioEffects.episodeSound
+        set(value) {
+            audioEffects.episodeSound = value
+        }
+
     /** 到现在为止认为有多响；没打开统一音量、直通时为 null。要在 [release] 之前取。 */
     val measuredLoudness: Loudness? get() = audioEffects.measuredLoudness
 

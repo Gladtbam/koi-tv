@@ -80,7 +80,7 @@ internal class PlayerKeys(
             scrubber.target != null -> scrubber.cancel()
             overlays.controls && overlays.row != null -> overlays.row = null
             overlays.controls -> overlays.controls = false
-            state.autoSkipped != null -> actions.undoAutoSkip()
+            state.autoSkipped != null -> actions.skipping.undo()
             overlays.skipPrompt != null -> overlays.skipPrompt = null
             state.subtitleOffer != null -> actions.subtitleOffers.dismiss()
             overlays.exitArmed -> onExit()
@@ -104,7 +104,7 @@ internal class PlayerKeys(
 
     /** 用鼠标或手指点了右下角的提示：没跳过的跳过，已经自动跳过的退回去。 */
     fun onSkipPromptTap() {
-        if (state().autoSkipped != null) actions.undoAutoSkip() else acceptPrompt()
+        if (state().autoSkipped != null) actions.skipping.undo() else acceptPrompt()
     }
 
     /** 右下角有按确认键的提示：跳过片段，或者对齐字幕。 */
@@ -115,7 +115,7 @@ internal class PlayerKeys(
     private fun acceptPrompt() {
         val segment = overlays.skipPrompt
         if (segment != null) {
-            actions.skip(segment)
+            actions.skipping.skip(segment)
             overlays.clearSegment()
         } else {
             actions.subtitleOffers.accept()

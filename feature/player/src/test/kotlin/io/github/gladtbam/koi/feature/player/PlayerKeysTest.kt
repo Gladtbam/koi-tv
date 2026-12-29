@@ -45,11 +45,13 @@ class PlayerKeysTest {
         override fun seekTo(positionMillis: Long) {
             log += "seek $positionMillis"
         }
-        override fun skip(segment: MediaSegment) {
-            log += "skip"
-        }
-        override fun undoAutoSkip() {
-            log += "undo"
+        override val skipping = object : SkipActions by unused() {
+            override fun skip(segment: MediaSegment) {
+                log += "skip"
+            }
+            override fun undo() {
+                log += "undo"
+            }
         }
         override fun dismissSleepPrompt() {
             log += "awake"

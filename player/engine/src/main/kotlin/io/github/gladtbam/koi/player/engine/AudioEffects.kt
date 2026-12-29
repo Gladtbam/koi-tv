@@ -23,8 +23,13 @@ internal class AudioEffects(
     outputChannels: () -> Int = { Int.MAX_VALUE },
 ) {
     private val leveler = VolumeLeveler()
-    val pcm = Chain(leveler, maxPcmChannels) { foldLossDb(it, maxPcmChannels, Build.VERSION.SDK_INT, outputChannels) }
-    val dolbyDigital = Chain(leveler)
+
+    /** 边播边记这一集的声音，见 [EpisodeSound]。开始播放之前设。 */
+    @Volatile
+    var episodeSound: EpisodeSound? = null
+
+    val pcm = Chain(maxPcmChannels) { foldLossDb(it, maxPcmChannels, Build.VERSION.SDK_INT, outputChannels) }
+    val dolbyDigital = Chain()
     private val chains = listOf(pcm, dolbyDigital)
 
     var stereoSide: StereoSide = StereoSide.BOTH
@@ -66,17 +71,17 @@ internal class AudioEffects(
     /** 换了音轨：重新量。 */
     fun relevel() = leveler.startOver()
 
-    class Chain(leveler: VolumeLeveler, maxChannels: Int? = null, foldLoss: (channels: Int) -> Float = { 0f }) {
-        private val loudness = LoudnessAudioProcessor(leveler, foldLoss)
+    inner class Chain(maxChannels: Int? = null, foldLoss: (channels: Int) -> Float = { 0f }) {
+        private val sourceSound = SourceSoundAudioProcessor(leveler, foldLoss) { episodeSound }
         internal val stereoSide = StereoSideAudioProcessor()
         internal val dialogueBoost = DialogueBoostAudioProcessor()
         internal val nightMode = NightModeAudioProcessor()
         internal val volumeBoost = VolumeBoostAudioProcessor(leveler)
 
-        // 响度量的是片源本来的声音，在最前；对白增强和夜间模式要抬高中置声道，在混之前做；调音量要压住混完以后的峰值，在最后
+        // 响度和指纹都要片源本来的声音，在最前；对白增强和夜间模式要抬高中置声道，在混之前做；调音量要压住混完以后的峰值，在最后
         val processors: List<AudioProcessor> =
             listOfNotNull(
-                loudness,
+                sourceSound,
                 stereoSide,
                 dialogueBoost,
                 nightMode,

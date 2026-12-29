@@ -105,6 +105,15 @@ internal fun PlaybackSettingsPage(
             )
         }
         item {
+            SwitchSettingRow(
+                title = stringResource(R.string.settings_recognize_openings),
+                detail = stringResource(R.string.settings_recognize_openings_detail),
+                checked = uiState.playback.recognizeOpenings,
+                onChange = { enabled -> viewModel.updatePlayback { it.copy(recognizeOpenings = enabled) } },
+                modifier = Modifier.settingRow(focusMemory, "recognizeOpenings"),
+            )
+        }
+        item {
             SecondsSettingRow(
                 title = stringResource(R.string.settings_resume_rewind),
                 seconds = uiState.playback.resumeRewindSeconds,

@@ -76,6 +76,11 @@ class SignOutTest {
                 calls += "clear loudness $accountKey"
             }
         },
+        seriesSounds = object : SeriesSoundsRepository by unused() {
+            override suspend fun clear(accountKey: String) {
+                calls += "clear sounds $accountKey"
+            }
+        },
         settingsSync = object : SettingsSync by unused() {
             override suspend fun forget(accountKey: String, isLast: Boolean) {
                 calls += "forget sync $accountKey last $isLast"
@@ -97,6 +102,7 @@ class SignOutTest {
                 "clear dropped $key",
                 "clear visits $key",
                 "clear loudness $key",
+                "clear sounds $key",
                 "forget sync $key last false",
                 "leave $key next ${xiaoming.key}",
             ),

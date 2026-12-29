@@ -2,9 +2,11 @@ package io.github.gladtbam.koi.feature.player
 
 import io.github.gladtbam.koi.core.model.MediaSegment
 import io.github.gladtbam.koi.core.model.PlaybackRequest
+import io.github.gladtbam.koi.core.model.RepeatedSound
 import io.github.gladtbam.koi.core.model.SegmentType
 import io.github.gladtbam.koi.core.model.SkipMode
 import io.github.gladtbam.koi.core.model.SkipPreferences
+import io.github.gladtbam.koi.player.engine.EpisodeSound
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -68,6 +70,21 @@ class SegmentSkippingTest {
         hasNext = false
         skipping.skip(outro)
         assertEquals(listOf("下一集", "跳到 1400000"), done)
+    }
+
+    @Test
+    fun `听出来的片段没确认过时不自动跳，按提示跳过后算确认`() = runTest {
+        val sound = RepeatedSound(IntArray(160) { it + 1 })
+        val episode = HeardEpisode(EpisodeSound(1_400_000) {})
+        episode.segments[intro] = sound
+        stage.playing!!.heard = episode
+        val skipping = skipping()
+        assertFalse(skipping.autoSkip(intro))
+        assertTrue(done.isEmpty())
+        skipping.skip(intro)
+        assertEquals(setOf(sound), episode.result("e1").skipped)
+        episode.segments[intro] = sound.confirm()
+        assertTrue(skipping.autoSkip(intro))
     }
 
     @Test

@@ -57,6 +57,9 @@ interface PlayerActions : PlaybackActions {
 
     val handover: HandoverActions
 
+    /** 跳过片头、片尾。 */
+    val skipping: SkipActions
+
     /** 跳到上一句或下一句（[next]）字幕。 */
     fun seekToSubtitleLine(next: Boolean)
 
@@ -86,13 +89,6 @@ interface PlayerActions : PlaybackActions {
 
     /** 播“本季剧集”里选的一集。 */
     fun playSeasonEpisode(episode: MediaItem)
-
-    fun skip(segment: MediaSegment)
-
-    /** 按设置自动跳过 [segment]；现在不能跳时返回 false，改成提示。 */
-    fun autoSkip(segment: MediaSegment): Boolean
-
-    fun undoAutoSkip()
 
     fun selectSecondarySubtitle(index: Int?)
 
@@ -136,4 +132,16 @@ interface PlayerActions : PlaybackActions {
 
     /** 第 [thumbnailIndex] 张拖动预览缩略图；没有或者取不到时为 null。 */
     suspend fun thumbnail(thumbnailIndex: Int): ImageBitmap?
+}
+
+/** 跳过片头、片尾这些片段。 */
+interface SkipActions {
+    /** 按提示跳过 [segment]。 */
+    fun skip(segment: MediaSegment)
+
+    /** 按设置自动跳过 [segment]；现在不能跳时返回 false，改成提示。 */
+    fun autoSkip(segment: MediaSegment): Boolean
+
+    /** 撤销刚才的自动跳过，回到跳过前的位置；已经换到下一集时换回来。 */
+    fun undo()
 }

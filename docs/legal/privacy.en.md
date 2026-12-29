@@ -1,6 +1,6 @@
 # Koi Privacy Policy
 
-Effective date: December 28, 2026
+Effective date: December 29, 2026
 
 Koi is a free, open-source Android TV player maintained by an individual developer. The source code is at https://github.com/Gladtbam/koi-tv. Koi needs no account, shows no ads, and never sells or shares any data. This policy explains what Koi stores on your TV, what it connects to, and what the optional error reports send.
 
@@ -20,6 +20,7 @@ Koi is a free, open-source Android TV player maintained by an individual develop
 - The address, user name and password of the proxy you set for a server: the user name and password are sent only to that proxy, and the password is never shown again in the interface. Deleted and kept on the same terms as custom request headers.
 - When each account last opened Koi the past few times, and when the newest item in the library at that time was added: used to mark newly added titles, and deleted when you sign out of the account.
 - The loudness measured for each series or movie while "Volume leveling" is on: deleted when you sign out of the account.
+- Data describing the sound of each series' intros and credits while "Recognize intros and credits" is on: it can't be turned back into sound, and is deleted when you sign out of the account or when the system clears the cache.
 - The series each account is rewatching, and the ones no longer listed in Next up: deleted when you sign out of the account.
 - Video downloaded ahead during playback when "Buffer to storage" is on: off by default. It only takes up storage while that video is playing and is removed as soon as you leave playback.
 - Screenshots you take during playback: deleted automatically after 7 days. You can also delete them in Settings → About → Storage.
