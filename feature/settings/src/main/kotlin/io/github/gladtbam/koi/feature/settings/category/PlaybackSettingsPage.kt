@@ -161,6 +161,19 @@ internal fun PlaybackSettingsPage(
             )
         }
         item {
+            val same = stringResource(R.string.settings_away_quality_same)
+            ChoiceSettingRow(
+                title = stringResource(R.string.settings_away_quality),
+                value = uiState.playback.awayQuality?.let { streamQualityText(it) } ?: same,
+                options = listOf(null) + StreamQuality.entries,
+                isSelected = { it == uiState.playback.awayQuality },
+                label = { quality -> quality?.let { streamQualityText(it) } ?: same },
+                onSelect = { quality -> viewModel.updatePlayback { it.copy(awayQuality = quality) } },
+                panelDescription = stringResource(R.string.settings_away_quality_detail),
+                modifier = Modifier.settingRow(focusMemory, "awayQuality"),
+            )
+        }
+        item {
             SwitchSettingRow(
                 title = stringResource(R.string.settings_lower_quality_on_slow_network),
                 detail = stringResource(R.string.settings_lower_quality_on_slow_network_detail),

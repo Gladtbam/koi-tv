@@ -22,6 +22,7 @@ import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.core.testing.unused
 import java.time.Instant
@@ -59,12 +60,12 @@ class ItemPreparerTest {
             library,
             VersionChooser(
                 memory,
-                settings,
+                settings.forServers(),
                 { _, _, _ -> VersionSupport(direct = true, reencodes = false, losesHdr = false) },
                 RecentBandwidth { null },
             ),
             uploaded,
-            settings,
+            settings.forServers(),
             memory,
             object : FontRulesRepository by unused() {
                 override val rules = flowOf(this@ItemPreparerTest.rules)
@@ -83,7 +84,7 @@ class ItemPreparerTest {
         testSession,
         detail,
         request,
-        PlayPlans(stage, this, settings, memory, RecentBandwidth { null }, { null }, {}),
+        PlayPlans(stage, this, settings.forServers(), memory, RecentBandwidth { null }, { null }, {}),
         TrackChoices(memory, uploaded, this),
         previous,
     )

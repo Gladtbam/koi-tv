@@ -218,6 +218,8 @@
     <string name="settings_leading_silence_one">1 秒</string>
     <string name="settings_leading_silence_two">2 秒</string>
     <string name="settings_default_quality">默认画质</string>
+    <string name="settings_away_quality">外网默认画质</string>
+    <string name="settings_away_quality_same">和默认画质相同</string>
     <string name="settings_hdr_video">HDR 视频</string>
     <string name="settings_hdr_video_detail">由系统把 HDR 转为 SDR 时，部分设备画面发灰，可以改为在本机或服务器上转换。解码器无法转换时交给服务器，账号没有视频转码权限则原样播放</string>
     <string name="hdr_video_auto">自动</string>
@@ -286,7 +288,8 @@
     <string name="secondary_position_below_detail">第二条显示在最下方，第一条移到其上方</string>
     <string name="secondary_position_top">画面顶部</string>
     <string name="secondary_position_top_detail">第二条的对白移到画面顶部</string>
-    <string name="settings_default_quality_detail">开始播放时使用的画质，播放中可在“画质”中更改。原文件超过所选画质时由服务器转码，适合网络较慢或在外观看时使用</string>
+    <string name="settings_default_quality_detail">开始播放时使用的画质，播放中可在“画质”中更改。原文件超过所选画质时由服务器转码，适合网络较慢时使用</string>
+    <string name="settings_away_quality_detail">通过外网地址或代理连接服务器时，开始播放使用的画质，适合在外观看。连接局域网地址时仍使用“默认画质”</string>
     <string name="settings_text_subtitle_style">文字字幕样式</string>
     <string name="text_subtitle_style_title">文字字幕样式</string>
     <string name="text_subtitle_style_intro">设置 SRT、WebVTT 等文字字幕的字体、字号、位置、描边和颜色，下次开始播放时生效。ASS 字幕使用自带的样式，PGS 等图形字幕不受影响；字幕自身指定了颜色、字号或位置时，以字幕为准。</string>

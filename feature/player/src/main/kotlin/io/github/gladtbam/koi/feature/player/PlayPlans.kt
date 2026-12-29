@@ -3,8 +3,8 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.data.ApplicationScope
 import io.github.gladtbam.koi.core.data.BandwidthEstimator
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
-import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.RecentBandwidth
+import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
 import io.github.gladtbam.koi.core.data.TranscodePermission
 import io.github.gladtbam.koi.core.data.preferredAudio
 import io.github.gladtbam.koi.core.data.trackPreferenceGroup
@@ -19,7 +19,6 @@ import io.github.gladtbam.koi.core.model.allowsServerStream
 import io.github.gladtbam.koi.core.model.qualityOptions
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -29,14 +28,14 @@ import kotlinx.coroutines.launch
 class PlayPlans internal constructor(
     private val stage: PlayerStage,
     private val applicationScope: CoroutineScope,
-    private val settings: PlaybackSettingsRepository,
+    private val settings: ServerPlaybackSettings,
     private val memory: PlaybackMemoryRepository,
     private val recentBandwidth: RecentBandwidth,
     private val estimateBandwidth: suspend (Session) -> Bandwidth?,
     private val rememberDenied: suspend (Session) -> Unit,
 ) {
     class Factory @Inject constructor(
-        private val settings: PlaybackSettingsRepository,
+        private val settings: ServerPlaybackSettings,
         private val memory: PlaybackMemoryRepository,
         private val bandwidth: BandwidthEstimator,
         private val permission: TranscodePermission,
@@ -95,7 +94,7 @@ class PlayPlans internal constructor(
 
     /** 到服务器的网速，条件见 [AutoQuality.shouldMeasure]。正在播放时（[whilePlaying]）只用量过的：再去量会和播放抢网速。 */
     suspend fun measureBandwidth(session: Session, whilePlaying: Boolean = false): Bandwidth? {
-        if (!AutoQuality.shouldMeasure(settings.settings.first(), quality, qualityPicked, canTranscodeVideo)) {
+        if (!AutoQuality.shouldMeasure(settings.of(session), quality, qualityPicked, canTranscodeVideo)) {
             return null
         }
         return if (whilePlaying) recentBandwidth.recent(session) else estimateBandwidth(session)
@@ -117,7 +116,7 @@ class PlayPlans internal constructor(
         },
         loweredForBandwidth = playing.autoQuality != null,
         decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
-        hdrMode = settings.settings.first().hdrVideo,
+        hdrMode = settings.of(playing.session).hdrVideo,
         permissions = permissions,
         serverRefused = playing.serverRefused,
         failure = playing.decodeFailure,
@@ -125,7 +124,7 @@ class PlayPlans internal constructor(
 
     /** 接下来播 [detail] 的 [version] 时会怎么播，和真的开始播放时一样选。 */
     internal suspend fun ahead(session: Session, detail: ItemDetail, version: MediaVersion): PlayPlan {
-        val settings = settings.settings.first()
+        val settings = settings.of(session)
         val group = detail.item.trackPreferenceGroup
         val lowered = AutoQuality.choose(version, measureBandwidth(session, whilePlaying = true), canTranscodeVideo)
         return PlayPlan(

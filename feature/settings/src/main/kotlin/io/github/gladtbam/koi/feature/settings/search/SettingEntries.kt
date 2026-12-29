@@ -258,6 +258,12 @@ private fun playbackEntries(): List<SettingEntry> {
         ),
         SettingEntry(
             SettingsCategory.PLAYBACK,
+            "awayQuality",
+            R.string.settings_away_quality,
+            R.string.settings_away_quality_detail,
+        ),
+        SettingEntry(
+            SettingsCategory.PLAYBACK,
             "lowerQualityOnSlowNetwork",
             R.string.settings_lower_quality_on_slow_network,
             R.string.settings_lower_quality_on_slow_network_detail,

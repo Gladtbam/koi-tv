@@ -13,8 +13,9 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VersionSupport
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.model.VideoStream
+import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.unused
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -82,16 +83,14 @@ class VersionChooserTest {
                 "token",
             )
         var bandwidth: Bandwidth? = null
-        val settings = MutableStateFlow(PlaybackSettings())
+        val settings = FakePlaybackSettingsRepository()
         val chooser = VersionChooser(
             playbackMemory = object : PlaybackMemoryRepository by unused() {
                 override suspend fun version(session: Session, group: String): VersionTraits? = null
                 override suspend fun trackPreference(session: Session, group: String): TrackPreference? = null
                 override suspend fun videoDecoding(session: Session, group: String) = VideoDecoding.AUTO
             },
-            playbackSettings = object : PlaybackSettingsRepository by unused() {
-                override val settings = settings
-            },
+            playbackSettings = settings.forServers(),
             support = { version, _, conditions -> if (conditions.quality.fits(version)) direct else transcode },
             bandwidth = { bandwidth },
         )
@@ -104,7 +103,7 @@ class VersionChooserTest {
         assertEquals(large, chooser.choose(session, detail))
         // 不按网速降画质
         bandwidth = Bandwidth(30_000_000)
-        settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
+        settings.settings.value = PlaybackSettings(lowerQualityOnSlowNetwork = false)
         assertEquals(large, chooser.choose(session, detail))
     }
 

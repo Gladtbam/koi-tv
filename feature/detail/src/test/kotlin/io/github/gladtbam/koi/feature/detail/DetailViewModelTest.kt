@@ -27,6 +27,7 @@ import io.github.gladtbam.koi.core.testing.FakeRewatchRepository
 import io.github.gladtbam.koi.core.testing.FakeSessionRepository
 import io.github.gladtbam.koi.core.testing.FakeStoppedReports
 import io.github.gladtbam.koi.core.testing.MainDispatcherRule
+import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.showing
 import io.github.gladtbam.koi.core.testing.testSession
 import java.io.File
@@ -67,7 +68,7 @@ class DetailViewModelTest {
     private var directVersions = setOf("4k", "1080p")
     private val versionChooser = VersionChooser(
         memory,
-        settings,
+        settings.forServers(),
         { version, _, _ ->
             VersionSupport(
                 direct = version.id in directVersions,

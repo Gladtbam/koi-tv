@@ -23,6 +23,7 @@ internal val CHANGED_PLAYBACK_SETTINGS = PlaybackSettings(
     autoFrameRate = false,
     matchResolution = true,
     defaultQuality = StreamQuality.entries.last(),
+    awayQuality = StreamQuality.entries.last(),
     lowerQualityOnSlowNetwork = false,
     bufferSize = BufferSize.MAX,
     bufferToStorage = true,

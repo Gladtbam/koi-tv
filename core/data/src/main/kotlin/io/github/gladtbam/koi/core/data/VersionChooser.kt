@@ -53,7 +53,7 @@ internal fun VersionTraits.findIn(versions: List<MediaVersion>): MediaVersion? {
  */
 class VersionChooser @Inject constructor(
     private val playbackMemory: PlaybackMemoryRepository,
-    private val playbackSettings: PlaybackSettingsRepository,
+    private val playbackSettings: ServerPlaybackSettings,
     private val support: VersionSupportCheck,
     private val bandwidth: RecentBandwidth,
 ) {
@@ -88,7 +88,7 @@ class VersionChooser @Inject constructor(
         quality: StreamQuality? = null,
         qualityPicked: Boolean = false,
     ): MediaVersion {
-        val settings = playbackSettings.settings.first()
+        val settings = playbackSettings.of(session)
         val group = detail.item.trackPreferenceGroup
         val preferences = listOfNotNull(playbackMemory.trackPreference(session, group))
         val transcodes = session.permissions.allowsServerStream(reencodeVideo = true)

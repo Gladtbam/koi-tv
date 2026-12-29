@@ -12,6 +12,7 @@ import io.github.gladtbam.koi.core.model.ServerType
 import io.github.gladtbam.koi.core.model.Session
 import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.forServers
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.TestScope
@@ -64,7 +65,8 @@ class PlaybackPrefetchTest {
         log = {},
     )
 
-    private fun prefetch(scope: CoroutineScope) = DefaultPlaybackPrefetch(estimator, settings, scope) { clock }
+    private fun prefetch(scope: CoroutineScope) =
+        DefaultPlaybackPrefetch(estimator, settings.forServers(), scope) { clock }
 
     private fun TestScope.measuredAfterShowing(session: Session, detail: ItemDetail): Boolean {
         prefetch(this).itemShown(session, detail)

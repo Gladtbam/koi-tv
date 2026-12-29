@@ -13,6 +13,7 @@ import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
 import io.github.gladtbam.koi.core.data.Rewatch
 import io.github.gladtbam.koi.core.data.RewatchRepository
+import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
 import io.github.gladtbam.koi.core.data.StoppedReports
 import io.github.gladtbam.koi.core.data.SubtitleTrackTraits
 import io.github.gladtbam.koi.core.data.TrackPreference
@@ -36,6 +37,9 @@ class FakePlaybackSettingsRepository(initial: PlaybackSettings = PlaybackSetting
 
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) = settings.update(transform)
 }
+
+/** 按服务器读这份设置；[away] 为 true 时当作都连的外网地址。 */
+fun PlaybackSettingsRepository.forServers(away: Boolean = false) = ServerPlaybackSettings(this) { away }
 
 /** 存在内存里的播放记忆，键和真实实现一样按用户和剧集分开。 */
 class FakePlaybackMemoryRepository : PlaybackMemoryRepository {

@@ -9,6 +9,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import io.github.gladtbam.koi.player.engine.PlayerTrack
@@ -99,7 +100,7 @@ class SourceSwitcherTest {
         plans = PlayPlans(
             stage,
             backgroundScope,
-            FakePlaybackSettingsRepository(),
+            FakePlaybackSettingsRepository().forServers(),
             memory,
             RecentBandwidth { null },
             { null },

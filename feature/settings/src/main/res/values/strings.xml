@@ -223,6 +223,8 @@
     <string name="settings_leading_silence_one">1 second</string>
     <string name="settings_leading_silence_two">2 seconds</string>
     <string name="settings_default_quality">Default quality</string>
+    <string name="settings_away_quality">Default quality on external addresses</string>
+    <string name="settings_away_quality_same">Same as default quality</string>
     <string name="settings_hdr_video">HDR video</string>
     <string name="settings_hdr_video_detail">When the system converts HDR to SDR, the picture looks washed out on some devices. If so, convert it on this device or on the server. If the decoder can\'t convert it, the server does; without permission to transcode video, it plays as is</string>
     <string name="hdr_video_auto">Automatic</string>
@@ -293,7 +295,8 @@
     <string name="secondary_position_below_detail">The second subtitle goes at the bottom and the first moves above it</string>
     <string name="secondary_position_top">Top of the screen</string>
     <string name="secondary_position_top_detail">The second subtitle\'s dialogue moves to the top of the screen</string>
-    <string name="settings_default_quality_detail">The quality playback starts with. You can change it under Quality during playback. When the original file is higher than the chosen quality, the server transcodes it. Useful on slow networks or when watching away from home</string>
+    <string name="settings_default_quality_detail">The quality playback starts with. You can change it under Quality during playback. When the original file is higher than the chosen quality, the server transcodes it. Useful on slow networks</string>
+    <string name="settings_away_quality_detail">The quality playback starts with when Koi reaches the server through an external address or a proxy, for example away from home. On the local network, Default quality is used</string>
     <string name="settings_text_subtitle_style">Text subtitle style</string>
     <string name="text_subtitle_style_title">Text subtitle style</string>
     <string name="text_subtitle_style_intro">Font, size, position, outline and color of SRT, WebVTT and other text subtitles. Takes effect the next time playback starts. ASS subtitles use their own style, and image subtitles such as PGS aren\'t affected. Where a subtitle sets its own color, size or position, that wins.</string>

@@ -7,7 +7,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** 详情页显示条目时先把播放要用的准备好，按播放后少等一会儿。 */
@@ -29,7 +28,7 @@ interface PlaybackPrefetch {
 @Singleton
 internal class DefaultPlaybackPrefetch(
     private val bandwidthEstimator: BandwidthEstimator,
-    private val playbackSettings: PlaybackSettingsRepository,
+    private val playbackSettings: ServerPlaybackSettings,
     private val scope: CoroutineScope,
     private val now: () -> Long,
 ) : PlaybackPrefetch {
@@ -37,7 +36,7 @@ internal class DefaultPlaybackPrefetch(
     @Inject
     constructor(
         bandwidthEstimator: BandwidthEstimator,
-        playbackSettings: PlaybackSettingsRepository,
+        playbackSettings: ServerPlaybackSettings,
         @ApplicationScope scope: CoroutineScope,
     ) : this(bandwidthEstimator, playbackSettings, scope, { System.nanoTime() / 1_000_000 })
 
@@ -57,7 +56,7 @@ internal class DefaultPlaybackPrefetch(
         // 连着翻几个详情页时只量一次；量过的结果用一阵子（见 BandwidthEstimator.CACHE_MS），不会重复量
         measuring?.takeIf { it.isActive }?.let { return it }
         return scope.launch {
-            val settings = playbackSettings.settings.first()
+            val settings = playbackSettings.of(session)
             if (!settings.measuresBandwidth(
                     chosen = null,
                     picked = false,

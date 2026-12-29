@@ -11,6 +11,7 @@ import io.github.gladtbam.koi.core.model.StreamQuality
 import io.github.gladtbam.koi.core.model.VideoDecoding
 import io.github.gladtbam.koi.core.testing.FakePlaybackMemoryRepository
 import io.github.gladtbam.koi.core.testing.FakePlaybackSettingsRepository
+import io.github.gladtbam.koi.core.testing.forServers
 import io.github.gladtbam.koi.core.testing.testSession
 import io.github.gladtbam.koi.player.engine.DecodeFailure
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,8 +34,15 @@ class PlayPlansTest {
     private val measured = Bandwidth(total = 50_000_000)
     private val recent = Bandwidth(total = 5_000_000)
 
-    private fun TestScope.plans() =
-        PlayPlans(stage, this, settings, memory, RecentBandwidth { recent }, { measured }, { denied += it })
+    private fun TestScope.plans() = PlayPlans(
+        stage,
+        this,
+        settings.forServers(),
+        memory,
+        RecentBandwidth { recent },
+        { measured },
+        { denied += it },
+    )
 
     private fun session(permissions: PlaybackPermissions?) = testSession.copy(permissions = permissions)
 
@@ -116,7 +124,8 @@ class PlayPlansTest {
     fun `几个连接一起才读得过来时，请服务器转的流按一个连接的网速选画质`() = runTest {
         val playing = playing(version = mediaVersion().copy(bitrate = 15_000_000)).also { stage.playing = it }
         val bandwidth = Bandwidth(total = 50_000_000, single = 8_000_000)
-        val plans = PlayPlans(stage, this, settings, memory, RecentBandwidth { bandwidth }, { bandwidth }, {})
+        val plans =
+            PlayPlans(stage, this, settings.forServers(), memory, RecentBandwidth { bandwidth }, { bandwidth }, {})
         plans.quality = StreamQuality.AUTO
         plans.of(playing, 1).let {
             assertEquals(StreamQuality.AUTO, it.quality)

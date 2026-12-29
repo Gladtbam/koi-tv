@@ -3,7 +3,7 @@ package io.github.gladtbam.koi.feature.player
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.PlaybackMemoryRepository
 import io.github.gladtbam.koi.core.data.PlaybackSettings
-import io.github.gladtbam.koi.core.data.PlaybackSettingsRepository
+import io.github.gladtbam.koi.core.data.ServerPlaybackSettings
 import io.github.gladtbam.koi.core.data.VersionChooser
 import io.github.gladtbam.koi.core.data.subtitles.LocalSubtitles
 import io.github.gladtbam.koi.core.data.subtitles.SubtitleItem
@@ -33,7 +33,7 @@ class ItemPreparer @Inject constructor(
     private val library: MediaLibraryService,
     private val versionChooser: VersionChooser,
     private val localSubtitles: LocalSubtitles,
-    private val settings: PlaybackSettingsRepository,
+    private val settings: ServerPlaybackSettings,
     private val memory: PlaybackMemoryRepository,
     private val fontRules: FontRulesRepository,
 ) {
@@ -60,7 +60,7 @@ class ItemPreparer @Inject constructor(
         val rules = fontRules.rules.first()
         choices.awaitSaved()
         val group = detail.item.trackPreferenceGroup
-        val settings = settings.settings.first()
+        val settings = settings.of(session)
         val tracks = StartingTracks.choose(
             request,
             version,

@@ -33,6 +33,8 @@ data class PlaybackSettings(
     val matchResolution: Boolean = false,
     /** 开始播放时用的画质，播放中还可以换。 */
     val defaultQuality: StreamQuality = StreamQuality.AUTO,
+    /** 连的是服务器的外网地址时，代替 [defaultQuality]；null 表示两边一样。见 [ServerPlaybackSettings]。 */
+    val awayQuality: StreamQuality? = null,
     /**
      * 画质是原画时，开始播放前测一下到服务器的网速，原文件码率超出时改用转码的较低画质。
      * 播放中手动选了画质就不再自动调整。

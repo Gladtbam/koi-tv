@@ -45,6 +45,7 @@ internal enum class SettingScope(val section: String?) {
             "remoteLongPressBindings" to REMOTE,
             // 网速
             "defaultQuality" to DEVICE,
+            "awayQuality" to DEVICE,
             "lowerQualityOnSlowNetwork" to DEVICE,
             // 屏幕
             "autoFrameRate" to DEVICE,
