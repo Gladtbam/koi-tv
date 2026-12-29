@@ -1,0 +1,62 @@
+name: 网站
+
+# 用 website/ 里的源文件生成 https://gladtbam.github.io/koi-tv/ 。隐私政策和使用条款引用 docs/legal 里的文件，改了也要重新生成。
+# 仓库设置里 Pages 的来源要选“GitHub Actions”。
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', 'docs/legal/**', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['website/**', 'docs/legal/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  # 正在发布的不取消
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 构建并检查
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 页面下方的更新时间取自提交记录
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: 安装 VitePress
+        run: npm ci --ignore-scripts
+      - name: 生成网页
+        run: npm run build
+      - name: 检查站内链接
+        run: npm run check
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: website/.vitepress/dist
+
+  deploy:
+    name: 发布到 GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

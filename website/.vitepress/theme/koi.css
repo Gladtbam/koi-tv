@@ -1,0 +1,27 @@
+/* 颜色取自启动图标：近黑的底色、米白、丹顶红。浅色下的红压深一些，正文里的链接看得清 */
+:root {
+  --vp-c-brand-1: #b8301b;
+  --vp-c-brand-2: #cf3a23;
+  --vp-c-brand-3: #cf3a23;
+  --vp-c-brand-soft: rgba(232, 69, 44, 0.12);
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+  --vp-font-family-base: Inter, system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+}
+
+.dark {
+  --vp-c-bg: #101216;
+  --vp-c-bg-alt: #0b0d10;
+  --vp-c-bg-elv: #181b21;
+  --vp-c-bg-soft: #181b21;
+  --vp-c-brand-1: #ff8a73;
+  --vp-c-brand-2: #e8452c;
+  --vp-c-brand-3: #c63a22;
+  --vp-c-brand-soft: rgba(232, 69, 44, 0.18);
+}
+
+/* 说明里的表格多半是长句子，不要挤成一条 */
+.vp-doc table { display: table; width: 100%; }
+.vp-doc td:first-child { white-space: nowrap; }
+@media (max-width: 640px) {
+  .vp-doc td:first-child { white-space: normal; min-width: 5em; }
+}

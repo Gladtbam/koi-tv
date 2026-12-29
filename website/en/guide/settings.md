@@ -1,0 +1,40 @@
+# Managing settings
+
+## Search settings
+
+In **Search settings** on the first page of settings, type a few letters to list matching settings. Press OK to go straight to one, and Back to return to the results. You can type words from the name or the description. When the interface is in Chinese, you can also type pinyin initials, for example "yjms" for 夜间模式 (night mode).
+
+## Restore default settings
+
+In **Settings → About → Restore default settings** you can restore one category (**Interface**, **Playback**, **Audio**, **Subtitles** or **Remote**) or **Everything**. Koi asks you to confirm first, and you can only confirm with the TV's remote, not with a phone remote.
+
+- Accounts, PINs, server addresses, imported fonts, the interface language, rows you added to the home page and your watch history don't change. Neither do the audio track and subtitles remembered for each series.
+- The home page and sidebar are restored only for the current account.
+- If settings are synced, your other TVs change too.
+
+## Export and import settings
+
+When you get a new TV or reinstall Koi, you can take your settings with you:
+
+1. On the old TV, open **Settings → About → Export and import settings**. Scan the QR code with a phone on the same local network, or open the address shown on a computer, and download the settings file.
+2. On the new TV, sign in to the accounts you want to use, open the same page, and choose the file on the web page to import it.
+
+The file contains playback settings, the text subtitle style, remote keys, the home page and sidebar layout, font substitution rules, the theme, the screen saver, how titles are shown, and the poster and interface size. Importing replaces these settings on the TV. It doesn't contain accounts, server addresses, PINs, imported font files or subtitles added from a phone. Fonts have to be uploaded separately.
+
+- The home page and sidebar layout belongs to an account. If an account isn't signed in on the new TV, its layout isn't imported. Sign in to it and import the file again.
+- Settings that depend on the device are only imported between TVs of the same model. On a different model, the new TV keeps its own: quality, refresh rate and resolution switching, HDR, buffering, subtitle render resolution, sound output (passthrough, AC-3, number of channels, audio sync, night mode and dialogue boost) and decoding records.
+- **Receive DLNA casts** has to be turned on separately on each TV.
+
+## Sync settings between TVs
+
+If several TVs at home are signed in to the same account, turn on **Settings → Accounts → Sync settings** on each of them. Playback settings, subtitle style, remote keys, home page layout, font substitution rules, theme, screen saver, how titles are shown and poster size then stay the same everywhere. When you change something on one TV, the others follow. Off by default.
+
+- The settings are stored on the server under this account, and the server administrator can see them. They don't include passwords, tokens, PINs, server addresses or search history.
+- Settings that depend on the device are not synced, and each TV uses its own. Examples are quality, picture, sound output, buffer size, interface size and casting.
+- If the server already has settings when you turn this on, Koi asks whether to keep the server's or this TV's.
+- Settings don't change while something is playing. They change after you leave playback.
+- **Clear settings on the server** deletes the copy on the server and turns off sync on every TV. The settings on the TVs are kept.
+
+## Storage
+
+**Settings → About → Storage** lists the space Koi uses and the free space on the TV. You can clear the image cache, imported fonts, downloaded font packs, fallback fonts synced from Jellyfin, subtitles added from a phone, and screenshots separately: select one and press OK twice. Images are downloaded again as you browse, and fallback fonts are synced again the next time Koi opens. You can download font packs again in **Settings → Subtitles → Subtitle fonts**. Imported fonts and subtitles added from a phone have to be uploaded again after you clear them.

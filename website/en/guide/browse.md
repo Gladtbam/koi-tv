@@ -1,0 +1,118 @@
+# Browse and search
+
+## Card menu
+
+Hold OK on a card on the home page, in a library or in search results, or on an episode on a series page, to open a menu on the right:
+
+- Resume from where you left off, or play from the start. You can also [play without saving progress](./playback.md#play-without-saving-progress)
+- Mark as watched or unwatched. On the card of a series, this marks every episode
+- Mark this and all earlier episodes as watched. This is useful for a series you started somewhere else and continue in Koi. Earlier seasons count too, specials don't
+- Add to or remove from favorites
+- Go to the series an episode belongs to
+- **Stop listing this show**: only on cards in **Next up**. For a series you gave up after a few episodes. The home page no longer lists its next episode. If you watch the series again later, also on a phone, it comes back by itself. This is remembered only on this TV and separately for each account
+- Remove from **Continue watching**. On Emby the title is only no longer listed, and its progress is kept. Jellyfin has no such feature, so the progress is cleared as well, and the menu says so
+
+## Mark for new titles
+
+In **Next up** and **Recently added** on the home page, movies and series added since you last opened Koi have **New** in the corner of the card. The mark disappears after you watch the title, or after three days. It is worked out separately for each account, and nothing is marked the first time you use Koi.
+
+## Continue from another device
+
+When the same account is playing something on a phone, a computer or another TV, the top right corner of the home page shows the title, the name of the device and the current position. Press Up from the first row to move to it, then press OK. The TV continues from that position, and the other device stops. Up to two devices are shown.
+
+If the other device doesn't support remote control, Koi can't stop it, and you have to stop it there yourself. On a phone, playback has to be in the Jellyfin or Emby app or web page, connected to the same server.
+
+## Filter and sort
+
+At the top right of a library you find **Sort by** and **Filter**:
+
+- **Sort by**: name, date added (in series libraries this is **Recently updated**, by when new episodes were added), year, rating or last played. Movie libraries can also be sorted by length, shortest first. The length is then shown below each poster, and movies whose length the server doesn't know come first. When series are sorted by **Last played**, only episodes you finished count.
+- **Filter**: watched status, favorites, genre, year, tag, studio, parental rating, show status (series libraries), subtitles (with or without) and resolution (4K only). You can use several at once, and **Clear filters** shows everything again. For genre, studio and tag you can pick several values, and titles that match any one of them are listed, for example "Suspense" or "Mystery". A filter isn't listed if the server has no information for it. For example, a library without any tags has no **Tag**. Series libraries on Emby can't be filtered by 4K and subtitles, because this information is stored only for episodes.
+
+Each library, collection and folder remembers the sorting and filters you chose last and uses them the next time you open it, separately for each account. While a filter is on, there is also a **Clear filters** button next to it. Press it once to show everything again. Lists opened from a genre, studio or tag on a details page are not remembered and always start with the defaults.
+
+After you choose a year in a series library, you can also choose the premiere quarter (Jan–Mar, Apr–Jun, Jul–Sep or Oct–Dec), for example new anime from Oct–Dec 2025. Some series start a few days early, so each quarter begins around the 21st of the month before.
+
+After you choose filters or sorting, **Add to home** appears to the right of the title. Press it to turn this selection into a row on the home page, for example "anime from January 2026, not finished, by rating". Its content follows the server. You can add several rows with different filters for the same library, and rename the rows in **Settings → Interface → Home and sidebar**.
+
+When there are many options (studios, for example), press Left or Right to move 10 rows at a time. When a library is sorted by name, you can jump to a first letter on the right.
+
+## List view
+
+When you turn on **List view** to the right of the library title, the posters change to one title per line: the poster on the left, and the year, rating, number of episodes and two lines of the overview on the right. You can choose something without opening each details page. Press it again to go back to posters. This is remembered for each library and separately for each account. Lists opened from a library's categories follow that library, and lists of similar titles opened from a details page are remembered on their own.
+
+## Browse similar titles
+
+At the bottom of the details page of a movie or series there is a row called **Genres, studios & tags**. Press one of them to list all movies and series of that kind on the server. You can also sort them and filter them by watched status and favorites. For a kind you watch often, press **Add to home** in the top right corner to make it a row on the home page.
+
+## Genres and studios
+
+**Categories** at the top right of movie and series libraries lists all genres and studios in that library and how many titles each has. You can sort them by count or name. Choose one to list only its titles in this library. You can sort and filter them further, or press **Add to home** to make them a row on the home page.
+
+## Calendar of upcoming episodes
+
+**Upcoming** in series libraries lists the episodes that air in the next 30 days, by date. Those marked **In library** can be watched already, and selecting one opens the episode. Selecting one that hasn't aired yet opens its series page. The dates come from the server's metadata. If the server has no information about a series' unaired episodes, they aren't in the calendar either.
+
+## Search
+
+The search page has a keyboard with letters and digits on the left. Choose keys with the arrow buttons, and results appear on the right as you type. Chinese titles of movies and series can be found by their pinyin initials, for example "ygrj". To type Chinese characters, move to the search box above the keyboard and press OK to open the system keyboard. The number buttons on the remote and an external keyboard can type directly.
+
+You can also find people such as actors and directors. They are listed in a row of their own, and selecting one opens that person's page.
+
+While the search box is empty, a QR code is shown on the right. Scan it with a phone on the same local network (or open the address next to it in a browser) to type on your phone. Results appear on the TV as you type. The web page stops working when you leave the search page, and you can go on using it when you come back.
+
+If you are signed in to several servers, Koi searches all of them. Results from other servers come last, and each row shows the server's name. When you select one, Koi switches to the account on that server and opens it. Accounts with a PIN are left out. If you have several accounts on the same server, only the current one is searched.
+
+## Watch history
+
+**History** in the sidebar lists the movies and episodes the current account has watched or started, by day, most recent first. The list comes from the server, so what you watched on a phone or on the web is included. Press OK to open the details. Hold OK to open a menu where you can play from the start or mark as unwatched, which removes the title from the list. Titles you opened and left almost right away aren't listed.
+
+## Titles and logos
+
+In **Settings → Interface → Titles** you choose whether cards and details pages show the localized title (default), the original title or both. Titles without an original title still show the localized one. When both are shown, the original title is on the second line of the card, and episode cards show only the localized title. Sorting and the letter index still use the names on the server, and search finds both localized and original titles. All accounts share this setting.
+
+If the server has a logo for a movie or series, its details page and the screen saver show it instead of the title in large text, with the title in small text below. If there is no logo, or its colors are too close to the background of the theme to be readable, the title is shown as text.
+
+## File details
+
+The details pages of movies and episodes have **File details**. It lists the container, size and bitrate of each version and the specifications of its video, audio and subtitles.
+
+## Overview of each season
+
+When you move to a season, the overview above changes to the one for that season. When you move to an episode, it shows the one for that episode. If the server has no overview for the season, the one for the whole series is shown.
+
+## Seasons with many episodes
+
+When a season has more than 30 episodes, there is a row of ranges above them (for example 1–30, 31–60). Select one to jump to that part. You can also choose **Episode number**, or press the number buttons on the remote while on an episode, and enter the number to jump to. When you open a series page, it starts at the episode you should watch next.
+
+## Missing episodes
+
+When you turn on **Settings → Interface → Show missing episodes**, series pages also list episodes that have no file on the server, marked **Missing**, and episodes that haven't aired, marked **Not aired yet**. Neither can be played. Off by default. The information comes from the server's metadata. If the server has no record of these episodes, they aren't shown.
+
+## Watch a series again
+
+When you have finished a series, its details page has **Rewatch**. It starts from the first episode, and after each episode **Next up** on the home page lists the next one. The watched marks and dates on the server don't change. Which series you are rewatching is remembered only on this TV, and your phone doesn't show it. When you have watched everything again or press **Stop rewatching**, everything is as it was before. Specials don't count.
+
+## Pages update by themselves
+
+When you mark something as watched or as a favorite on your phone, or when new titles are added on the server, the page open on the TV updates by itself and the focus stays where it is. Pages don't update during playback. They update after you leave it.
+
+## Delete titles from the server
+
+If your account is allowed to delete media on the server, the details pages of movies, episodes and videos also have a **Delete** button. It deletes the files on the server. Nobody can watch them anymore, and they can't be recovered, so you have to confirm twice. The focus starts on **Cancel** each time, so pressing OK repeatedly doesn't delete anything.
+
+- **Emby**: the first confirmation lists the files and folders that will be deleted.
+- **Jellyfin**: the server doesn't provide this list. For an episode, only its own file and the subtitles and images of the same name are deleted. If a movie has its own folder, the whole folder is deleted, including any other versions, subtitles and extras in it.
+
+If you don't see the **Delete** button, allow this account to delete media in the server's user settings. If you see **Not deleted**, the server most likely has no write permission for the files.
+
+## Scan libraries and refresh metadata
+
+Available when your account is a server administrator:
+
+- **Scan libraries**: in **Settings → Accounts**. The server looks for new, changed and deleted files. The scan runs on the server, and you can go on using the TV.
+- **Refresh metadata**: on details pages. The server gets the information about this title again. **Add missing metadata** doesn't change what is already there. **Replace all metadata** overwrites changes made by hand and can't be undone, so you have to confirm once more. Neither changes existing images.
+
+## Exit Koi
+
+When you press Back on the home page or on the page where you choose an account, Koi asks first. Press OK to exit, or Back again to stay.

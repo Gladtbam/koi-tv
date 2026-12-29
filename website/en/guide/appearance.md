@@ -1,0 +1,80 @@
+# Appearance and home page
+
+## Interface language
+
+The interface is available in English, Simplified Chinese and Traditional Chinese (as used in Taiwan). By default it follows the system language: if the system is in Chinese, Koi uses Simplified or Traditional depending on the region, and for any other language it uses English. You can also choose one language in **Settings → Interface → Language**.
+
+## Theme
+
+Set the theme in **Settings → Interface**. It changes right away, applies to Koi on the whole TV and is shared by all accounts:
+
+- **Dark theme**: Blue (default), Koi red, Matcha green, Lavender and Black. Black is meant for OLED TVs. On some LCD TVs the darkest parts may lose detail.
+- **Light theme**: Sky blue, Cream, Mint and Sakura. None of them has a pure white background, which would be glaring on a TV.
+
+**Light and dark themes** decides which one is used:
+
+- **Always the same theme** (default): always uses the one chosen under **Theme**.
+- **By time of day**: uses the **Light theme** during the day and the **Dark theme** the rest of the time. Day is from 7:00 to 19:00 by default, and you can change both times. If something is playing when the time comes, the theme changes after you leave playback.
+- **Follow system**: follows the dark mode of the TV system. Many TVs have no switch for it, so the theme never changes there.
+
+The playback page, casting and the screen saver always use a dark theme. Subtitle colors are not affected by the theme.
+
+## Interface size
+
+In **Settings → Interface → Interface size** you can choose Small, Standard (default), Large or Extra large. Text, buttons and cards all change size, so choose a larger one if you sit far away or find the text hard to read. Subtitles during playback are not affected. All accounts share this setting.
+
+## Poster size
+
+In **Settings → Interface → Poster size** you choose how large the posters in libraries are: Small, Medium (default) or Large. With the Standard interface size, that is about 8, 6 or 5 per row. Small shows more at once, and large is easy to see from far away. All accounts share this setting.
+
+## Animations and background pictures
+
+If moving around feels slow on a weaker box, you can turn these off in **Settings → Interface**:
+
+- **Animations**: when off, there are no transitions when you change pages, open panels or when images appear.
+- **Background pictures while browsing**: when off, the background on the home page, in libraries and on similar pages no longer changes with the selected title, and fewer large images are downloaded. Details pages still show their background picture.
+
+Both are on by default. They apply only to this device and are not synced between TVs.
+
+## Home page and sidebar
+
+In **Settings → Interface → Home and sidebar** you arrange the home page and sidebar of the current account:
+
+- **Home rows**: **Continue watching**, **Next up**, **Favorites**, **Suggestions** and **Recently added** for each library. Press a row, then choose **Hide from home**, **Move up**, **Move down**, **Move to top** or **Move to bottom** on the right. The panel stays open, so you can move a row several times. Koi doesn't load hidden rows from the server, so the home page opens faster on weaker boxes. Libraries newly added on the server come last.
+- **Combine "Continue watching" and "Next up"**: shows both in one row, most recently watched first. If you stopped partway through an episode of a series and it is the one you watched last, the next episode of that series isn't listed. Off by default.
+- **Suggestions**: movies and series suggested by the server. Titles you have watched are left out, and the server decides what to suggest. The same suggestions stay for 6 hours, or until you open Koi again.
+- **Rows you added**: press **Add to home** in the top right corner of a list of similar titles (opened from a genre, studio or tag on a details page), a collection, a folder, or a library page where you have chosen filters or sorting. The page then becomes a row on the home page. Press it again to remove the row. If you chose filters and sorting, the row uses them. If not, similar titles are sorted by when they were added and collections by name. If not everything fits, the last card is **See all**. Here you can change the order of these rows like any other, and also **Rename** them or **Remove from home**.
+- **Sidebar libraries**: press OK to show or hide a library in the navigation on the left.
+- **Reset to default**: shows every row and library in the default order. Rows you added are kept.
+
+## Screen saver
+
+When the TV is idle, the screen saver shows background pictures from your libraries one after another. First choose Koi in the TV's own **Settings → Device Preferences → Screen saver**. Some TVs and boxes don't have this item in their system, and the screen saver can't be used there. In **Settings → Interface → Screen saver** you can preview it and change it:
+
+- **Change the picture every**: 10 seconds, 20 seconds (default), 30 seconds, 1 minute or 5 minutes.
+- **Show the title** and **Show the clock**: you can turn them off separately. When there is no picture to show, the clock is always shown.
+- **Libraries to take pictures from**: libraries you turn off don't appear in the screen saver. This is remembered for each account. If all of them are off, only the clock is shown.
+
+If the account has a PIN that hasn't been entered yet, the screen saver shows only the clock.
+
+## Open Koi when the TV starts
+
+Turn on **Settings → Interface → Open Koi when the TV starts** to go straight to Koi when the TV or box is powered on. This suits a box you only use for watching. Off by default.
+
+- On Android 10 and later, you first have to allow **Display over other apps** for Koi. When you turn on the switch, Koi takes you to that page in the system settings. Koi only uses this permission to open when the TV starts. Some boxes don't have this page in their system settings, and this feature can't be used there.
+- Koi only opens when the device is powered on. Many TVs really go into standby when you turn them off, and waking from standby doesn't count.
+- The network may not be ready right after the device starts. Koi waits up to 20 seconds before it connects to the server.
+
+## Simple interface
+
+For older people and children. After you turn on **Settings → Interface → Simple interface**:
+
+- The sidebar has only Search, Home and Settings. While you are watching together, it also has **Watch together**, so you can leave.
+- Details pages have only play, play from start and the episode list. Holding OK on a card doesn't open the menu.
+- The player controls have only play, seek, previous episode and next episode. Holding Up or Down no longer switches the audio track or subtitles.
+
+You turn it off in settings as well. To keep others from turning it off, you can also turn on the settings lock, see [Settings lock](./accounts.md#settings-lock). Off by default, and only for this TV.
+
+## Screen reader
+
+When TalkBack is on in the TV system, Koi reads out the focused card, button, switch or progress bar, and the title or content of pages, panels and messages when they appear. During playback, the player controls stay for 20 seconds before they hide, and the page with the title and overview isn't shown when you pause. Turn on TalkBack in the TV's own **Settings → Device Preferences → Accessibility**. Some boxes don't have this item in their system.

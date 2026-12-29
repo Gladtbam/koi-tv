@@ -108,8 +108,29 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ## 计划和问题
 
 - 今后的计划和已知问题都记在 [Issues](https://github.com/Gladtbam/koi-tv/issues) 里，计划按优先级排在 [Koi 路线图](https://github.com/users/Gladtbam/projects/2) 看板上，新开的 Issue 也加到看板里。
-- 已完成的版本内容见 Wiki 的[版本历史](https://github.com/Gladtbam/koi-tv/wiki/版本历史)。新版本发布后，在那一页补上这个版本的内容。
-- 面向用户的功能说明写在 [Wiki](https://github.com/Gladtbam/koi-tv/wiki) 里；README 只写面向用户的概要，开发相关的内容写在本文件。
+- 面向用户的功能说明写在[网站](#网站)上，README 只写概要，开发相关的内容写在本文件。
+
+## 网站
+
+https://gladtbam.github.io/koi-tv/ 是给用户看的使用说明，源文件在 `website/`，用 [VitePress](https://vitepress.dev) 生成。推送到 `main` 后由 `.github/workflows/website.yml` 构建并发布到 GitHub Pages，PR 里只构建和检查。
+
+- 简体中文在 `website/`，英文在 `website/en/`，两边的文件一一对应，**加了功能或改了行为时两种语言一起改**，和代码放在同一个提交里。英文里的按钮和设置名称要和应用的英文界面一样（`values/strings.xml`）。
+- 完成一个版本后，在两份 `changelog.md` 的最上面补一行。
+- 新加一页：两种语言各写一个文件，再加到 `website/.vitepress/config.mts` 的 `guide` 里，不然侧栏里没有。
+- 隐私政策和使用条款两页直接引用 `docs/legal` 里的文件，不要在网站里另写。
+- 不要放有版权的海报和剧照，也不要露出服务器地址和账号。
+
+本地预览和检查（需要 Node.js 20 以上）：
+
+```bash
+cd website
+npm ci --ignore-scripts
+npm run dev     # 边改边看
+npm run build   # 有指向不存在页面的链接时会失败
+npm run check   # 构建后再查链接里 # 后面的标题
+```
+
+VitePress 1.x 自带的 Vite 5 有已知漏洞，`package.json` 的 `overrides` 把它换成了 Vite 6。升级 VitePress 时用 `npm audit` 看还需不需要。
 
 ## 正式版签名
 
@@ -180,7 +201,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
 
 正式发版由 `.github/workflows/release.yml` 完成，推送 `v*` 标签时触发：
 
-1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在 Wiki 的“版本历史”页加上这个版本的一行。发布说明不列提交，只链接到这一页。
+1. 在 `app/build.gradle.kts` 里改好 `versionName`，提交到 `main`；在网站的两份 `changelog.md` 里加上这个版本的一行（见[网站](#网站)）。发布说明不列提交，只链接到这一页。
 2. 打标签并推送，标签必须是 `v` 加上 `versionName`，比如 `versionName = "0.8.0"` 对应 `v0.8.0`，不一致时工作流直接失败。
 
    ```bash
@@ -191,7 +212,7 @@ GlitchTip 上要把报告的保存期设为 90 天，和[隐私政策](docs/lega
    git push origin v0.8.0
    ```
 
-3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。发布说明包括版本历史和 Wiki 的链接、安装包说明；没配仓库变量 `KOI_TELEMETRY_DSN` 时，工作流会给出警告，发布说明写明本版本的标准版尚未启用错误报告。检查无误后在 GitHub 上手动发布。
+3. 工作流构建标准版和无遥测版、签名、校验签名证书指纹，然后创建 Release 草稿，附上 `koi-0.8.0-armeabi-v7a.apk`、`koi-0.8.0-arm64-v8a.apk`、`koi-0.8.0-universal.apk`、对应的三个 `koi-0.8.0-no-telemetry-*.apk`、它们的 `SHA256SUMS` 和 FFmpeg 源代码。发布说明包括版本历史和使用说明的链接、安装包说明；没配仓库变量 `KOI_TELEMETRY_DSN` 时，工作流会给出警告，发布说明写明本版本的标准版尚未启用错误报告。检查无误后在 GitHub 上手动发布。
 
 两条线都是先由 Gradle 构建未签名的 APK，再在单独的任务里用 apksigner 签名（`.github/actions/sign-apk`），签名密钥不经过 Gradle。密钥存在仓库的 `release` 环境里，这个环境只允许 `main` 分支和 `v*` 标签使用：
 

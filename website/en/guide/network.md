@@ -1,0 +1,37 @@
+# Network and buffering
+
+## When the network drops
+
+If the network drops during playback, the part that is already buffered plays on. Then Koi shows "Connection lost. Reconnecting…", and once the network is back, it continues from the same position. You don't have to open the video again. An error page appears only if the picture has stopped and Koi still can't connect after 3 minutes. You can then try again yourself.
+
+If the server can't be reached when you stop playing, your position is first stored on the TV and sent once the connection is back. If the server already has newer progress (for example, because you watched on your phone afterward), it isn't overwritten.
+
+When playback stops to buffer for more than 1 second, the middle of the screen shows the progress and the network speed, for example "Buffering 60% · 3.2 MB/s". If the speed stays at 0, the server or the network is most likely down.
+
+If your network speed varies and playback often stops to buffer, choose a larger value in **Settings → Playback → Buffer size**. The available sizes depend on the device's memory, and each one shows how much memory it uses.
+
+Koi keeps a short stretch of what you have already watched in memory. When you go back ten seconds or so, it plays right away without buffering again. For videos with a very high bitrate, TV boxes with little memory keep less.
+
+## Buffer to storage
+
+The buffer in memory holds only a few dozen MB, which lasts just a few seconds in a 4K video with a high bitrate. With **Settings → Playback → Buffer to storage** on, Koi downloads the next few minutes of video to storage in advance, also while paused. If your network speed varies, you can pause for a while and watch once enough is stored. Going back or jumping to a part that is already downloaded doesn't need a wait either. It is off by default.
+
+- It uses up to half of the free space (after setting aside 1 GB), and no more than 4 GB. The text under the switch shows the most it can use on this device. With too little space, it isn't available.
+- It is only used when the original file plays directly, not for video transcoded by the server.
+- It is cleared as soon as you stop playing. It adds to the writes on the storage chip, so leave it off if your network is fast enough.
+- The playback info shows how much more is in storage.
+
+## Loading over several connections
+
+When the server is on the internet, one connection often can't use the full bandwidth, and 4K videos with a high bitrate stop to buffer. With **Settings → Accounts → Load with several connections** on, Koi reads the same video over several connections at once when the download can't keep up with playback. It uses up to 4 (3 on weaker devices) and goes back to one when enough is buffered. It only applies to the server you are using now, and it is off by default.
+
+- **Don't turn it on if the server isn't your own.** Public and paid servers often limit the number of connections and may block your account for this.
+- If the server refuses several connections, Koi goes back to one right away, turns this setting off and tells you.
+- It is only used when the original file plays directly. Video transcoded by the server still uses one connection, and so does video that the server redirects to another site (such as cloud storage).
+- The playback info shows how many connections are in use. With this on, **Connection and speed test** also tests with several connections.
+
+## Connection and speed test
+
+**Settings → Accounts → Connection and speed test** shows the server address in use, the latency and the measured network speed. It also shows whether that speed is enough to play common 1080p and 4K originals directly.
+
+The test downloads random data from the server's speed test endpoint for up to 2 seconds. It doesn't play or read any of your videos. The results allow a margin of 30%: **May stutter** means the speed is enough on average but the margin is too small. Bitrates vary from title to title, so take the results as a guide. The test measures the speed between the TV and the server. If the server itself is slow to read files (for example, because the media is on cloud storage), the test can't show that. If [Load with several connections](#loading-over-several-connections) is on for the server, the test downloads over several connections at once.

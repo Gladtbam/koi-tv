@@ -1,0 +1,17 @@
+{
+  "private": true,
+  "description": "Koi 的网站：https://gladtbam.github.io/koi-tv/",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "check": "node check-links.mjs"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "6.4.6"
+  }
+}
