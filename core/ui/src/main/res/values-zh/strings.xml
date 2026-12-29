@@ -183,6 +183,7 @@
     <string name="ui_remote_action_speed_panel">播放速度面板</string>
     <string name="ui_remote_action_picture_panel">画面面板</string>
     <string name="ui_remote_action_sleep_timer_panel">睡眠定时面板</string>
+    <string name="ui_remote_action_fast_while_held">按住 2 倍速播放</string>
     <string name="ui_remote_action_toggle_night_mode">开关夜间模式</string>
     <string name="ui_remote_action_screenshot">截图</string>
     <string name="ui_remote_action_child_lock">开启童锁</string>

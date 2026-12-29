@@ -320,7 +320,7 @@ private fun PlaybackContent(
         if (!overlays.info &&
             (
                 overlays.exitArmed || overlays.frameStep || groupWaiting || noAudioNotice || notice != null ||
-                    keyFeedback != null
+                    keyFeedback != null || state.playingFast
                 )
         ) {
             Hints(overlays) {
@@ -332,6 +332,7 @@ private fun PlaybackContent(
                 if (groupWaiting) PlayerHint(stringResource(R.string.player_group_waiting))
                 if (noAudioNotice) PlayerHint(stringResource(R.string.player_no_audio))
                 if (notice != null) PlayerHint(noticeText(notice, state))
+                if (state.playingFast) PlayerHint(stringResource(R.string.player_fast_while_held))
                 if (keyFeedback != null) {
                     PlayerHint(keyFeedbackText(keyFeedback, state, state.subtitleTiming.delayMillis))
                 }

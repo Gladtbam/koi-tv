@@ -57,6 +57,8 @@ interface PlayerActions : PlaybackActions {
 
     val handover: HandoverActions
 
+    val speed: SpeedActions
+
     /** 跳过片头、片尾。 */
     val skipping: SkipActions
 
@@ -111,8 +113,6 @@ interface PlayerActions : PlaybackActions {
     fun updateAudioDelay(transform: (Long) -> Long)
 
     fun selectQuality(quality: StreamQuality)
-
-    fun setPlaybackSpeed(speed: Float)
 
     fun selectVideoDecoding(decoding: VideoDecoding)
 

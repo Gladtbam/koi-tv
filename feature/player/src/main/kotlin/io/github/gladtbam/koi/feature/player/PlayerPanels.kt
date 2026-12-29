@@ -125,7 +125,7 @@ internal fun BoxScope.PlayerPanels(
             onSelectDecoding = actions::selectVideoDecoding,
             modifier = end,
         )
-        SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions::setPlaybackSpeed, modifier = end)
+        SidePanel.Speed -> SpeedPanel(speed = state.playbackSpeed, onSelect = actions.speed::set, modifier = end)
         SidePanel.SleepTimer -> SleepTimerPanel(
             timer = state.sleepTimer,
             onSelect = actions::setSleepTimer,

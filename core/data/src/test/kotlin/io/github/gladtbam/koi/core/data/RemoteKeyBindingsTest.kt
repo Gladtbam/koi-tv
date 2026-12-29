@@ -78,7 +78,9 @@ class RemoteKeyBindingsTest {
             RemoteKeyBindings.withLongPressAction(long, listOf(KeyEvent.KEYCODE_DPAD_UP), RemoteAction.NEXT_AUDIO),
         )
         assertTrue(RemoteAction.NONE in RemoteKeyBindings.longPressActionsFor(KeyEvent.KEYCODE_DPAD_CENTER))
-        for (hold in RemoteKeyBindings.HOLD_ACTIONS) {
+        // 按住加速可以：长按之后不松开就一直加速
+        assertTrue(RemoteAction.FAST_WHILE_HELD in RemoteKeyBindings.longPressActionsFor(KeyEvent.KEYCODE_DPAD_CENTER))
+        for (hold in RemoteKeyBindings.HOLD_ACTIONS - RemoteAction.FAST_WHILE_HELD) {
             assertFalse(hold in RemoteKeyBindings.longPressActionsFor(KeyEvent.KEYCODE_MENU))
         }
         val bindings = RemoteKeyBindings.resolveAll(emptyMap(), long)

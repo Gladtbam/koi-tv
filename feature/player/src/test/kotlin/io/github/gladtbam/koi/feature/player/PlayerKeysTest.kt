@@ -33,6 +33,12 @@ class PlayerKeysTest {
         }
         var inGroup = false
 
+        override val speed = object : SpeedActions by unused() {
+            override fun holdFast(held: Boolean) {
+                log += if (held) "fast" else "normal"
+            }
+        }
+
         override fun play() {
             log += "play"
         }
@@ -127,6 +133,41 @@ class PlayerKeysTest {
     }
 
     private fun back() = press(KeyEvent.KEYCODE_BACK)
+
+    @Test
+    fun `按住加速，松开恢复，按一下和长按都能绑`() {
+        state = state.copy(wantsToPlay = true)
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.FAST_WHILE_HELD)
+        assertTrue(down(KeyEvent.KEYCODE_PROG_RED))
+        assertTrue(down(KeyEvent.KEYCODE_PROG_RED, repeat = 1))
+        assertEquals(listOf("fast"), actions.log)
+        up(KeyEvent.KEYCODE_PROG_RED)
+        assertEquals(listOf("fast", "normal"), actions.log)
+
+        actions.log.clear()
+        bindings = bindings.copy(longPress = bindings.longPress + (OK to RemoteAction.FAST_WHILE_HELD))
+        press(OK)
+        assertEquals("按一下还是播放/暂停", listOf("toggle"), actions.log)
+        actions.log.clear()
+        overlays.controls = false
+        assertTrue(hold(OK))
+        assertEquals(listOf("fast", "normal"), actions.log)
+    }
+
+    @Test
+    fun `加速时又按别的键就恢复，暂停着、逐帧看时不加速`() {
+        state = state.copy(wantsToPlay = true)
+        bind(KeyEvent.KEYCODE_PROG_RED, RemoteAction.FAST_WHILE_HELD)
+        down(KeyEvent.KEYCODE_PROG_RED)
+        press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        up(KeyEvent.KEYCODE_PROG_RED)
+        assertEquals(listOf("fast", "normal", "pause"), actions.log)
+
+        actions.log.clear()
+        state = state.copy(wantsToPlay = false)
+        assertFalse(press(KeyEvent.KEYCODE_PROG_RED))
+        assertEquals(emptyList<String>(), actions.log)
+    }
 
     private fun bind(keyCode: Int, action: RemoteAction) {
         bindings = bindings.copy(press = bindings.press + (keyCode to action), longPress = bindings.longPress - keyCode)

@@ -70,18 +70,13 @@ class LiveSettingsTest {
     }
 
     @Test
-    fun `夜间模式改的是设置，速度只在这次观看内有效`() = runTest {
+    fun `夜间模式、统一音量改的是设置`() = runTest {
         val live = live()
         live.setNightMode(true)
         live.setVolumeLeveling(true)
-        live.setPlaybackSpeed(1.5f)
         advanceUntilIdle()
         assertTrue(settings.current.nightMode)
         assertTrue(settings.current.volumeLeveling)
-        assertEquals(1.5f, live.playbackSpeed)
-        assertEquals(1.5f, stage.ready?.playbackSpeed)
-        live.resetSpeed()
-        assertEquals(1f, live.playbackSpeed)
     }
 
     @Test

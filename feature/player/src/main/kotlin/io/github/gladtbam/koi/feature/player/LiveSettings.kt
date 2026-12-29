@@ -32,13 +32,6 @@ internal class LiveSettings(
     /** 播放中到了（true）或过了夜里那段时间，画面或声音跟着变了。 */
     private val onNightChanged: (began: Boolean) -> Unit = {},
 ) : LiveAdjustments {
-    /**
-     * 播放速度，这次观看内一直用：自动播下一集、换画质、改由服务器转码时照样设上；退出播放页后回到 1。
-     * 跟着一起看的组时固定为 1。
-     */
-    var playbackSpeed = 1f
-        private set
-
     /** 夜间模式、对白增强这些跟着设置走：面板里切换时改的也是设置，改了马上生效，见 [adjust]。 */
     var adjustments = PlaybackSettings().toAdjustments()
         private set
@@ -58,23 +51,11 @@ internal class LiveSettings(
     /** 给新建的 [playback] 都设上，它要放音轨 [audio]、按 [method] 播放。 */
     fun applyTo(playback: KoiPlayback, playing: PlayingItem, audio: Int?, method: PlayMethod) {
         playback.setSubtitleTimings(playing.subtitleTiming, playing.subtitleTimings.second)
-        playback.playbackSpeed = playbackSpeed
         playback.adjust(adjustments)
         playback.stereoSide = playing.stereoSide
         playback.volumeBoostDb = playing.volumeBoostDb
         playback.knownLoudness = playing.loudnessFor(audio, method)
         playback.episodeSound = playing.heard?.sound
-    }
-
-    /** 开始跟着一起看的组：大家都按正常速度播。 */
-    fun resetSpeed() {
-        playbackSpeed = 1f
-    }
-
-    fun setPlaybackSpeed(speed: Float) {
-        playbackSpeed = speed
-        stage.playback.value?.playbackSpeed = speed
-        stage.update { it.copy(playbackSpeed = speed) }
     }
 
     /** 换成 [now]，是 [NightTime] 给的：设置变了，或者到了、过了夜里那段时间。 */

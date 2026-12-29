@@ -26,9 +26,17 @@ internal class PlayerKeys(
     private val onTimeTyped: () -> Unit,
 ) : PlaybackKeys(state, bindings, seekSeconds, player, actions, overlays, scrubber, onExit, onFeedback) {
 
+    /** 正按着它加速播放。 */
+    private var fastKey: Int? = null
+
     override fun onPreviewKey(key: KeyInput): Boolean {
         val state = state()
         val keyCode = key.keyCode
+        // 松开了，或者又按了别的键：不再加速。这个键照常往下处理
+        if (fastKey != null && (key.isFirstDown || (!key.down && RemoteKeyBindings.canonical(keyCode) == fastKey))) {
+            fastKey = null
+            actions.speed.holdFast(false)
+        }
         return when {
             // 睡眠定时快到时按任意键都是“还在看”：取消定时，这个键不再做别的，松开时也收掉
             // 播放出错时不显示提示，按键照常
@@ -181,6 +189,7 @@ internal class PlayerKeys(
             RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
             RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,
             -> state.selectedSubtitle != null
+            RemoteAction.FAST_WHILE_HELD -> state.wantsToPlay && !overlays.frameStep
             RemoteAction.NONE -> false
             else -> true
         }
@@ -228,6 +237,10 @@ internal class PlayerKeys(
                 // 不打开控制栏，免得挡住要看的字幕
                 scrubber.cancel()
                 actions.seekToSubtitleLine(next = action == RemoteAction.NEXT_SUBTITLE_LINE)
+            }
+            RemoteAction.FAST_WHILE_HELD -> {
+                fastKey = keyCode
+                actions.speed.holdFast(true)
             }
             RemoteAction.SCREENSHOT -> onScreenshot()
             RemoteAction.CHILD_LOCK -> actions.lockForChild()

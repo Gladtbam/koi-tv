@@ -50,7 +50,8 @@ internal class CastKeys(
         RemoteAction.QUALITY_PANEL,
         // 投屏的播放页没做这些
         RemoteAction.JUMP_TO_TIME, RemoteAction.FRAME_BACK, RemoteAction.FRAME_FORWARD,
-        RemoteAction.SPEED_PANEL, RemoteAction.PICTURE_SIZE_PANEL, RemoteAction.SLEEP_TIMER_PANEL,
+        RemoteAction.SPEED_PANEL, RemoteAction.FAST_WHILE_HELD,
+        RemoteAction.PICTURE_SIZE_PANEL, RemoteAction.SLEEP_TIMER_PANEL,
         RemoteAction.PLAYBACK_INFO, RemoteAction.SCREENSHOT, RemoteAction.CHILD_LOCK,
         RemoteAction.SUBTITLE_EARLIER, RemoteAction.SUBTITLE_LATER,
         RemoteAction.PREVIOUS_SUBTITLE_LINE, RemoteAction.NEXT_SUBTITLE_LINE,

@@ -220,6 +220,9 @@ class PlayerViewModel @AssistedInject constructor(
         },
     )
     override val adjust: LiveAdjustments get() = live
+    override val speed: SpeedActions get() = speedControl
+    private val speedControl =
+        SpeedControl(stage, { group.following }, { notices.show(PlayerNotice.SPEED_LOCKED_IN_GROUP) })
     private val offers =
         SubtitleOffers(stage, viewModelScope, live.subtitles, { playbackSettings.settings.first().alignSubtitles })
     override val subtitleOffers: SubtitleOfferActions get() = offers
@@ -781,15 +784,6 @@ class PlayerViewModel @AssistedInject constructor(
 
     override fun setNightMode(enabled: Boolean) = live.setNightMode(enabled)
 
-    /** 改播放速度，1 是正常速度。跟着一起看的组时不能改，提示一下。 */
-    override fun setPlaybackSpeed(speed: Float) {
-        if (group.following) {
-            notices.show(PlayerNotice.SPEED_LOCKED_IN_GROUP)
-            return
-        }
-        live.setPlaybackSpeed(speed)
-    }
-
     override fun updateSubtitleDelay(transform: (Long) -> Long) = live.subtitles.update(transform)
 
     override fun alignSubtitles() {
@@ -852,7 +846,7 @@ class PlayerViewModel @AssistedInject constructor(
         reporting.recorded = target.recorded
         switcher.onLoading()
         // 一起看时大家都按正常速度播
-        if (group.beginLoad(target.itemId)) live.resetSpeed()
+        if (group.beginLoad(target.itemId)) speedControl.reset()
         // 换播放方式的都停下，包括还在判断的：[playing] 加载好之前还是上一集，不停的话上一集又会播起来
         loadJob?.cancel()
         sourceSwitcher.cancel()
@@ -979,7 +973,7 @@ class PlayerViewModel @AssistedInject constructor(
             trickplay = extras.trickplay,
             queuedPrevious = queue.hasPrevious,
             queuedNext = queue.hasNext,
-            playbackSpeed = live.playbackSpeed,
+            playbackSpeed = speedControl.chosen,
             pictureBrightnessPercent = live.pictureBrightnessPercent,
             nightAdjusted = night.active,
             softwareDecoding = softwareDecoding,
@@ -1127,6 +1121,7 @@ class PlayerViewModel @AssistedInject constructor(
         )
         preloadedVideo = null
         live.applyTo(playback, playing, tracks.audio, source.method)
+        speedControl.applyTo(playback)
         playback.secondarySubtitlePosition = secondaryPosition
         playback.onSoftwareDecodeTooSlow = rescue::onSoftwareTooSlow
         playback.onConnectionsRefused = {

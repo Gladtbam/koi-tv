@@ -98,6 +98,8 @@ sealed interface PlayerUiState {
         val subtitleOffer: SubtitleOffer? = null,
         /** 实际的播放速度，1 是正常速度。 */
         val playbackSpeed: Float = 1f,
+        /** 正按着键加速。音轨只能直通时变不了速，见 [playingFast]。 */
+        val fastWhileHeld: Boolean = false,
         /** 画面怎么放进屏幕，按剧记住。 */
         val pictureSize: PictureSize = PictureSize.ORIGINAL,
         /** 选的视频解码方式，按剧记住。这一集用不了时按自动，见 [selectedDecoding]。 */
@@ -161,6 +163,9 @@ sealed interface PlayerUiState {
             subtitleLook = adjustments.subtitleLook,
             audioDelays = adjustments.audioDelays,
         )
+
+        /** 正按着键加速，而且真的快了。 */
+        val playingFast: Boolean get() = fastWhileHeld && playbackSpeed >= SpeedControl.HELD_SPEED
 
         /** 正在用的设备的音画同步，正数让声音晚出现。 */
         val audioDelayMillis: Long get() = audioDelays.of(soundOutput)

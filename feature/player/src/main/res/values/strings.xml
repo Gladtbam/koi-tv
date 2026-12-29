@@ -142,6 +142,7 @@
     <string name="player_night_mode">Night mode</string>
     <string name="player_night_mode_hint">Lowers loud sounds and raises quiet ones</string>
     <string name="player_night_mode_passthrough">This track goes straight to the receiver, so night mode has no effect. Use the receiver\'s own setting</string>
+    <string name="player_fast_while_held">2x speed</string>
     <string name="player_key_night_mode_on">Night mode on</string>
     <string name="player_key_night_mode_off">Night mode off</string>
     <string name="player_night_hint">Night hours: applies to this viewing only</string>

@@ -57,6 +57,9 @@ enum class RemoteAction {
     /** 跳到下一句字幕。 */
     NEXT_SUBTITLE_LINE,
 
+    /** 按住时加速播放，松开恢复原来的速度。 */
+    FAST_WHILE_HELD,
+
     /** 打开或关掉夜间模式。 */
     TOGGLE_NIGHT_MODE,
 

@@ -67,7 +67,7 @@ class SettingsLockTest {
         assertTrue(lock.locked.first())
         assertEquals(PinCheck.Right, lock.unlock("1234"))
         assertFalse(lock.locked.first())
-        assertFalse(File(tmp.root, "sessions.json").readText().contains("1234"))
+        assertFalse(withoutHashes(File(tmp.root, "sessions.json").readText()).contains("1234"))
     }
 
     @Test

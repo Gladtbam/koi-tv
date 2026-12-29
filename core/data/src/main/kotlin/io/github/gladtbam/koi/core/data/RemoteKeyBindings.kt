@@ -49,7 +49,7 @@ object RemoteKeyBindings {
     /** 主键盘区的 0–9。小键盘的数字按 [canonical] 当作它们。 */
     val DIGIT_KEYS: List<Int> = (KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9).toList()
 
-    /** 按住时连续执行的操作。按一下是这些操作的键没有长按。 */
+    /** 按住时才有用的操作：连续执行，或者一直到松开。按一下是这些操作的键没有长按。 */
     val HOLD_ACTIONS: Set<RemoteAction> = setOf(
         RemoteAction.SCRUB_BACK,
         RemoteAction.SCRUB_FORWARD,
@@ -57,6 +57,7 @@ object RemoteKeyBindings {
         RemoteAction.FRAME_FORWARD,
         RemoteAction.SUBTITLE_EARLIER,
         RemoteAction.SUBTITLE_LATER,
+        RemoteAction.FAST_WHILE_HELD,
     )
 
     /** 按一下的默认对应。确认键照 Koi 原来的习惯是播放/暂停（Kodi 是打开控制栏，放在了长按）。 */
@@ -186,9 +187,13 @@ object RemoteKeyBindings {
         }
     }
 
-    /** [keyCode] 长按能选的操作：没有按住连续执行的操作，数字键才有“跳到几成”，都能设成无操作。 */
+    /**
+     * [keyCode] 长按能选的操作：没有按住连续执行的操作（按住加速可以，长按之后不松开就一直加速），
+     * 数字键才有“跳到几成”，都能设成无操作。
+     */
     fun longPressActionsFor(keyCode: Int): List<RemoteAction> = RemoteAction.entries.filter { action ->
         when (action) {
+            RemoteAction.FAST_WHILE_HELD -> true
             in HOLD_ACTIONS -> false
             RemoteAction.JUMP_BY_DIGIT -> canonical(keyCode) in DIGIT_KEYS
             else -> true

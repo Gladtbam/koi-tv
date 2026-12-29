@@ -97,7 +97,7 @@ class AccountGateTest {
         assertEquals(PinCheck.Right, gate.enter(ming.key, "1234"))
         assertEquals(AccountGateState.Entered(ming.key), gate.state.first())
         assertTrue(gate.isOpen(ming.key))
-        assertFalse(File(tmp.root, "sessions.json").readText().contains("1234"))
+        assertFalse(withoutHashes(File(tmp.root, "sessions.json").readText()).contains("1234"))
     }
 
     @Test
