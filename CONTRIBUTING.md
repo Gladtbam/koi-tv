@@ -34,6 +34,24 @@ FFmpeg 的版本和开启的解码器都写在这个脚本里。
 ./gradlew assembleRelease
 ```
 
+## 代码格式
+
+格式由工具统一，提交前运行：
+
+```bash
+./gradlew format
+```
+
+- Kotlin 用 [ktlint](https://ktlint.github.io/ktlint/latest/)，规则写在 `.editorconfig` 里，和 Android Studio 自带的格式化基本一致：4 空格缩进，一行最多 120 列，多行参数末尾加逗号，导入按字母顺序。
+- C 和 C++ 用 NDK 自带的 clang-format，规则写在 `.clang-format` 里。从 Media3 搬来的 `ffmpeg_jni.cc` 和 `androidx.media3` 包里的 Java 文件保持原样，方便和上游对照。
+- 太长的行有的工具不会拆（长字符串、嵌套很深的调用），会报出文件和行号，手动换行。
+- 只检查、不修改用 `./gradlew formatCheck`，只看上次检查以后改过的文件。本地的 `pre-commit` 钩子（启用方法见下文“自动检查”）和 CI 都跑它。
+- 全仓库统一格式的那次提交记在 `.git-blame-ignore-revs` 里，GitHub 上看逐行作者时会自动跳过它。本地也要跳过的话执行一次：
+
+  ```bash
+  git config blame.ignoreRevsFile .git-blame-ignore-revs
+  ```
+
 ## 模块
 
 | 模块 | 内容 |
@@ -325,12 +343,12 @@ feat(jellyfin)!: 移除旧版登录方式
 
 ### 自动检查
 
-- **本地**：克隆后执行一次下面的命令，`commit-msg` 钩子会在每次提交时检查。
+- **本地**：克隆后执行一次下面的命令，每次提交时 `commit-msg` 钩子检查提交信息，`pre-commit` 钩子检查代码格式。
 
   ```bash
   git config core.hooksPath .githooks
   ```
 
-- **CI**：Pull Request 中的每个提交都会用同一个脚本（`scripts/check-commit-msg.sh`）检查。
+- **CI**：Pull Request 中的每个提交都会用同一个脚本（`scripts/check-commit-msg.sh`）检查；代码格式用同一个 `formatCheck` 检查。
 
 Git 自动生成的 `Merge …`、`Revert "…"` 以及 `fixup!`/`squash!` 临时提交不做检查。

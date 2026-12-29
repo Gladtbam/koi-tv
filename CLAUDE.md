@@ -12,6 +12,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 
 - 构建：`./gradlew assembleDebug`
 - 测试与检查：`./gradlew testDebugUnitTest lintDebug`
+- 代码格式：`./gradlew format` 修正，`./gradlew formatCheck` 检查（提交前的钩子和 CI 都跑它），规则在 `.editorconfig` 和 `.clang-format`
 
 ## 结构
 

@@ -76,6 +76,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # 不符合时在这里就停下，不用等到构建完
+      - name: 检查代码格式
+        run: ./gradlew formatCheck --console=plain
       # 设备测试由下面的 device-tests 任务在模拟器上跑，这里不编译
       - name: 构建、单元测试与 Lint
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --console=plain

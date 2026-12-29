@@ -1,0 +1,11 @@
+#!/bin/sh
+# 提交前检查代码格式，和 CI 用的是同一个命令。这次提交里没有 Kotlin、C、C++ 和格式规则时不检查。
+# 启用方式和 commit-msg 相同。急着提交时可以用 git commit --no-verify 跳过，CI 会再查一遍。
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git diff --cached --name-only --diff-filter=ACMR |
+    grep -qE '\.(kts?|c|cc|h)$|(^|/)\.(editorconfig|clang-format(-ignore)?)$' || exit 0
+if ! [ -x "$JAVA_HOME/bin/java" ] && ! java -version > /dev/null 2>&1; then
+    echo "没有找到 JDK，这次不检查代码格式：设置 JAVA_HOME 后才会检查，CI 会再查一遍" >&2
+    exit 0
+fi
+exec ./gradlew formatCheck --quiet --console=plain
