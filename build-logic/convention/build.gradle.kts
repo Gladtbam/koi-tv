@@ -30,6 +30,10 @@ gradlePlugin {
             id = libs.plugins.koi.jvm.library.get().pluginId
             implementationClass = "KoiJvmLibraryPlugin"
         }
+        register("format") {
+            id = libs.plugins.koi.format.get().pluginId
+            implementationClass = "KoiFormatPlugin"
+        }
         register("hilt") {
             id = libs.plugins.koi.hilt.get().pluginId
             implementationClass = "KoiHiltPlugin"

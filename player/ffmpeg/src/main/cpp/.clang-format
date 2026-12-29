@@ -1,0 +1,6 @@
+# 和从 Media3 搬来的 ffmpeg_jni.cc 保持同样的写法
+BasedOnStyle: InheritParentConfig
+PointerAlignment: Left
+AllowShortCaseLabelsOnASingleLine: true
+SpaceBeforeCpp11BracedList: false
+ContinuationIndentWidth: 8

@@ -47,6 +47,9 @@ junit = "4.13.2"
 # 错误报告：只发往开发者自己部署的 GlitchTip，见 core/telemetry
 sentry = "8.69.1"
 
+# 代码格式，只在开发和 CI 里用，不进安装包
+ktlint = "2.0.0"
+
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
@@ -94,6 +97,7 @@ sentry-android-core = { module = "io.sentry:sentry-android-core", version.ref = 
 sentry-android-ndk = { module = "io.sentry:sentry-android-ndk", version.ref = "sentry" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+ktlint-cli = { module = "io.github.ktlint.core:ktlint-cli", version.ref = "ktlint" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 # 仅供 build-logic 编译约定插件使用
@@ -117,3 +121,4 @@ koi-android-compose = { id = "koi.android.compose" }
 koi-android-uitest = { id = "koi.android.uitest" }
 koi-jvm-library = { id = "koi.jvm.library" }
 koi-hilt = { id = "koi.hilt" }
+koi-format = { id = "koi.format" }

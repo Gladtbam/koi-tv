@@ -18,6 +18,18 @@ trim_trailing_whitespace = false
 max_line_length = 120
 ij_kotlin_allow_trailing_comma = true
 ij_kotlin_allow_trailing_comma_on_call_site = true
+ij_kotlin_imports_layout = *
+ij_kotlin_line_break_after_multiline_when_entry = false
+# ktlint 的规则，见 build-logic 的 KoiFormatPlugin
+ktlint_code_style = intellij_idea
+ktlint_ignore_back_ticked_identifier = true
+# 只管格式，不管取名
+ktlint_standard_function-naming = disabled
+ktlint_standard_property-naming = disabled
+ktlint_standard_backing-property-naming = disabled
+ktlint_standard_filename = disabled
+# 调用 Java 方法时用 /* 参数名= */ 说明参数
+ktlint_standard_comment-wrapping = disabled
 
 [*.bat]
 end_of_line = crlf

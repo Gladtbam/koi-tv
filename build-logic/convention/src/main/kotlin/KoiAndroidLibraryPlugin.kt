@@ -11,7 +11,10 @@ class KoiAndroidLibraryPlugin : Plugin<Project> {
             extensions.configure<LibraryExtension> {
                 configureKoiAndroid()
             }
-            extensions.configure<LibraryAndroidComponentsExtension> { uiTestsOnlyWhereWritten(this) }
+            extensions.configure<LibraryAndroidComponentsExtension> {
+                uiTestsOnlyWhereWritten(this)
+                formatNativeCode(this)
+            }
             addSecurityConstraints()
         }
     }
