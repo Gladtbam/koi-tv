@@ -25,6 +25,7 @@ import androidx.tv.material3.Text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.gladtbam.koi.core.data.SettingsGroup
 import io.github.gladtbam.koi.core.data.SettingsReset
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.ui.ChoicePanel
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -112,6 +113,7 @@ internal fun ResetSettingsRow(modifier: Modifier = Modifier, viewModel: ResetSet
 
 @Composable
 private fun ConfirmReset(scope: ResetScope, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    RefuseRemoteInput()
     val title = if (scope == ResetScope.ALL) {
         stringResource(R.string.settings_reset_confirm_all)
     } else {

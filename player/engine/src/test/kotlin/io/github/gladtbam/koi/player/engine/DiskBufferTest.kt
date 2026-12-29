@@ -2,6 +2,7 @@ package io.github.gladtbam.koi.player.engine
 
 import androidx.media3.common.C
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -289,21 +290,22 @@ class DiskBufferTest {
     }
 
     @Test
-    fun `读的时候可以中断，之后还能用`() {
+    fun `等下载的时候可以中断，之后还能用`() {
         val buffer = buffer()
-        breaksAt = 5_000
-        buffer.check(0, 4_900)
-        val started = CountDownLatch(1)
-        val reader = Thread {
-            started.countDown()
-            runCatching { while (true) buffer.read(ByteArray(1000), 0, 1000) }
+        val gate = CountDownLatch(1).also { stall = it }
+        assertEquals(file.size.toLong(), buffer.open(0))
+        var error: Throwable? = null
+        val reader = Thread { error = runCatching { buffer.read(ByteArray(10), 0, 10) }.exceptionOrNull() }
+        try {
+            reader.start()
+            waitUntil("没有等着") { reader.state == Thread.State.WAITING }
+            reader.interrupt()
+            reader.join(5000)
+        } finally {
+            stall = null
+            gate.countDown()
         }
-        reader.start()
-        started.await()
-        reader.interrupt()
-        reader.join(5000)
-        assertTrue("没有停下来", !reader.isAlive)
-        breaksAt = Long.MAX_VALUE
+        assertTrue("中断后得到的是 $error", error is InterruptedIOException)
         buffer.check(4_000)
     }
 

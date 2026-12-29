@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.Text
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.icons.KoiIcon
 import io.github.gladtbam.koi.core.icons.KoiIcons
 import io.github.gladtbam.koi.core.model.PinCheck
@@ -302,6 +303,8 @@ private fun AccountActions(
 ) {
     val addAccount = remember { FocusRequester() }
     var confirming by remember { mutableStateOf(false) }
+    // 最后这一下只能用电视的遥控器按，手机遥控不行
+    if (confirming) RefuseRemoteInput()
     val confirm = if (confirming) stringResource(R.string.settings_sign_out_confirm) else null
     LaunchedEffect(confirming) {
         if (confirming) {

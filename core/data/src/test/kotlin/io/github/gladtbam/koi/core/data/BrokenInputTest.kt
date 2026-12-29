@@ -28,6 +28,7 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
+import java.lang.management.ManagementFactory
 import java.net.InetAddress
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -138,9 +139,8 @@ class BrokenInputTest {
             "<a b='" + "<".repeat(size) + "'/>",
         )
         for (xml in hard) {
-            val started = System.nanoTime()
-            XmlReader.parse(xml)?.find("nothing")
-            assertTrue(xml.take(20), System.nanoTime() - started < 1_000_000_000)
+            val millis = cpuMillis { XmlReader.parse(xml)?.find("nothing") }
+            assertTrue("${xml.take(20)} 用了 $millis 毫秒", millis < 1_000)
         }
     }
 
@@ -189,10 +189,16 @@ class BrokenInputTest {
             write(font, 28, font.size - 28)
         }
         val file = folder.newFile().apply { writeBytes(bytes.toByteArray()) }
-        val started = System.nanoTime()
-        FontFileInfo.read(file)
-        val millis = (System.nanoTime() - started) / 1_000_000
+        val millis = cpuMillis { FontFileInfo.read(file) }
         assertTrue("用了 $millis 毫秒", millis < 500)
+    }
+
+    /** 这个线程自己用了多久：几个模块的测试同时跑时，等别人的时间不算。 */
+    private fun cpuMillis(block: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean()
+        val started = threads.currentThreadCpuTime
+        block()
+        return (threads.currentThreadCpuTime - started) / 1_000_000
     }
 
     private fun collection(faces: Int): ByteArray {

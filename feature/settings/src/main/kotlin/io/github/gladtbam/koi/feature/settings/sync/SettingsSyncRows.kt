@@ -21,6 +21,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import io.github.gladtbam.koi.core.data.sync.SettingsSide
 import io.github.gladtbam.koi.core.data.sync.SyncStatus
+import io.github.gladtbam.koi.core.designsystem.RefuseRemoteInput
 import io.github.gladtbam.koi.core.designsystem.theme.KoiTheme
 import io.github.gladtbam.koi.core.ui.PromptDialog
 import io.github.gladtbam.koi.core.ui.spokenList
@@ -59,6 +60,8 @@ internal fun SettingsSyncRow(
 @Composable
 internal fun ClearSyncedSettingsRow(uiState: SettingsSyncUiState, onClear: () -> Unit, modifier: Modifier = Modifier) {
     var confirming by remember { mutableStateOf(false) }
+    // 最后这一下只能用电视的遥控器按，手机遥控不行
+    if (confirming) RefuseRemoteInput()
     val progress = when {
         confirming -> stringResource(R.string.storage_confirm)
         uiState.step == SyncStep.CLEARING -> stringResource(R.string.storage_clearing)

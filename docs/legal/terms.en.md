@@ -1,6 +1,6 @@
 # Koi Terms of Use
 
-Effective date: December 20, 2026
+Effective date: December 28, 2026
 
 These terms describe the rights and responsibilities that come with using Koi. Koi is released under the license below, and running Koi does not require accepting any additional conditions.
 
@@ -14,7 +14,7 @@ Koi is provided free of charge and "as is", without warranty of any kind, expres
 
 ## Your content
 
-Koi is only a player. It does not provide, host or recommend any audio or video content. Everything Koi plays comes from the Jellyfin or Emby servers you connect to. You are responsible for making sure you have the right to access and play that content, and for following your server administrator's rules and the laws where you live.
+Koi is only a player. It does not provide, host or recommend any audio or video content. What Koi plays comes from the Jellyfin or Emby servers you connect to, or from videos that devices on your local network cast to the TV. You are responsible for making sure you have the right to access and play that content, and for following your server administrator's rules and the laws where you live.
 
 ## Third-party components and trademarks
 
