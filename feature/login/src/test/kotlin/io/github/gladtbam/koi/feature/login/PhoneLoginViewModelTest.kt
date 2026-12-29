@@ -56,6 +56,7 @@ class PhoneLoginViewModelTest {
         val result = server.signIn?.invoke(form)
         assertEquals(PhoneLoginResult.SignedIn("小明", "家里的 NAS"), result)
         assertEquals(listOf("192.168.1.10"), authenticator.connectedAddresses)
+        assertEquals(listOf(testServer.baseUrl), headers.connected)
         assertEquals(testSession, sessions.active)
         assertEquals(testSession.key, viewModel.uiState.value.savedAccount)
     }

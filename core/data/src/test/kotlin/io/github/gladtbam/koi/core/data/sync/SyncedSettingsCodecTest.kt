@@ -88,6 +88,18 @@ class SyncedSettingsCodecTest {
         assertEquals(setOf("filtered"), written.keys)
     }
 
+    @Test
+    fun `一个媒体库里的一类，旧版本读不懂，键不对的行不显示`() {
+        val inLibrary = CustomHomeRow("lib-1", "动画", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画"))
+        val whole = inLibrary.copy(parentId = "", kind = BrowseKind.ALL_TITLES)
+        val rows = codec.encode(SyncedSettings(home = HomeLayout(customRows = listOf(inLibrary, whole)))).getValue("home").jsonObject.getValue("customRows").jsonObject
+        assertEquals(listOf(true, false), listOf(inLibrary, whole).map { "filtered" in rows.getValue(it.key).jsonObject })
+
+        // 更新的版本另有内容、键也不同的行：显示出来删不掉
+        val content = JsonObject(mapOf("home" to JsonObject(mapOf("customRows" to JsonObject(rows.mapKeys { if (it.key == whole.key) it.key + "~new" else it.key })))))
+        assertEquals(listOf(inLibrary), codec.decode(content, SyncedSettings()).home.customRows)
+    }
+
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
     @Test
@@ -129,7 +141,7 @@ class SyncedSettingsCodecTest {
             {"playback":{"autoPlayNext":"也许","seekSeconds":[1],"resumeRewindSeconds":5,"skipPreferences":{"intro":"BY_VOICE","outro":"AUTO"},"later":1},
              "subtitles":{"subtitleLook":{"assSizePercent":9000,"brightnessPercent":50}},
              "remote":[],
-             "home":{"hiddenRows":7,"mergeNextUp":true,"customRows":{"a":{"parentId":"p","name":"新的","kind":"HOLOGRAM"},"b":{"parentId":"q","name":"旧的","kind":"${BrowseKind.entries.first()}"}}},
+             "home":{"hiddenRows":7,"mergeNextUp":true,"customRows":{"custom-p":{"parentId":"p","name":"新的","kind":"HOLOGRAM"},"custom-q":{"parentId":"q","name":"旧的","kind":"${BrowseKind.entries.first()}"}}},
              "fonts":{"styles":{"KAI":"楷体","NEON":"x","SANS":1},"fonts":"?"},
              "appearance":{"theme":"rainbow","themeMode":"moon","lightTheme":"","darkTheme":"rainbow","dayStartHour":99,"dayEndHour":21,"posterSize":"HUGE","titleDisplay":"LATIN"}}
             """,
@@ -139,8 +151,8 @@ class SyncedSettingsCodecTest {
             assertEquals(false, autoPlayNext)
             assertEquals(customized.playback.seekSeconds, seekSeconds)
             assertEquals(5, resumeRewindSeconds)
-            // 新版本才有的选项用默认的，和存在电视上的文件一样
-            assertEquals(SkipPreferences(intro = SkipMode.ASK, outro = SkipMode.AUTO), skipPreferences)
+            // 新版本才有的选项不能当成默认的
+            assertEquals(SkipPreferences(intro = SkipMode.AUTO, outro = SkipMode.AUTO), skipPreferences)
             // 超出范围的收回来
             assertEquals(SubtitleLook(assSizePercent = 200, brightnessPercent = 50), subtitleLook)
             assertEquals(customized.playback.remoteKeyBindings, remoteKeyBindings)

@@ -82,6 +82,19 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun `移动一行时，这台电视上现在没有的行还在原来的地方`() {
+        val layout = HomeLayout(rowOrder = listOf("custom-newer", "latest-b", "latest-hidden", "custom-newest", "resume", "next-up"))
+        val moved = layout.withRowMoved("resume", defaults, 0)
+        assertEquals(
+            listOf("custom-newer", "resume", "latest-b", "latest-hidden", "custom-newest", "next-up", "favorites", "suggestions", "latest-a"),
+            moved.rowOrder,
+        )
+        assertEquals(listOf("resume", "latest-b", "next-up", "favorites", "suggestions", "latest-a"), moved.order(defaults))
+        // 自己去掉的不留
+        assertFalse("resume" in moved.withoutCustomRow("resume").rowOrder)
+    }
+
+    @Test
     fun `自己加的行排在最后，可以调顺序，去掉后不留设置`() {
         val mystery = CustomHomeRow("", "悬疑", BrowseKind.ALL_TITLES, facet = TitleFacet(TitleFacet.Kind.GENRE, "7", "悬疑"))
         val series = CustomHomeRow("box", "变形金刚（系列）", BrowseKind.FOLDER)
@@ -174,11 +187,10 @@ class HomeLayoutTest {
     }
 
     @Test
-    fun `导入的布局里重复的行去掉，自己加的行有上限`() {
-        fun row(id: String) = CustomHomeRow(parentId = id, name = id, kind = BrowseKind.entries.first())
-        val layout = HomeLayout(customRows = List(3) { row("a") } + (1..80).map { row("$it") }).coerced()
-        assertEquals(50, layout.customRows.size)
-        assertEquals(1, layout.customRows.count { it.parentId == "a" })
+    fun `导入的布局里重复的行去掉，多得离谱时有上限，自己加几十行都留着`() {
+        fun rows(count: Int) = (1..count).map { CustomHomeRow("box-$it", "$it", BrowseKind.FOLDER) }
+        assertEquals(rows(80), HomeLayout(customRows = rows(80) + rows(1)).coerced().customRows)
+        assertEquals(500, HomeLayout(customRows = rows(9_000)).coerced().customRows.size)
         assertEquals(listOf("b", "a"), HomeLayout(rowOrder = listOf("b", "b")).order(listOf("a", "a", "b")))
     }
 

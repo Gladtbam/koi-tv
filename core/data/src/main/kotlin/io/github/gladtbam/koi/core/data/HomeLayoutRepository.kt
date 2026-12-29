@@ -70,6 +70,10 @@ data class HomeLayout(
         current.add(target.coerceIn(0, current.size), key)
         // 合成一行时顺序里没有“接下来”，给它留好位置：以后分开时还跟在“继续观看”后面
         if (mergeNextUp) current.add(current.indexOf(HomeRowKeys.CONTINUE_WATCHING) + 1, HomeRowKeys.NEXT_UP)
+        // 原来的顺序里、这台电视上现在没有的行（别的版本加的、暂时看不到的媒体库）还跟在它前面那行后面，不丢掉
+        rowOrder.forEachIndexed { index, absent ->
+            if (absent !in current) current.add(if (index == 0) 0 else current.indexOf(rowOrder[index - 1]) + 1, absent)
+        }
         return copy(rowOrder = current)
     }
 
@@ -95,7 +99,7 @@ data class HomeLayout(
     /** 各行的顺序和显示、侧栏的媒体库都恢复默认，自己加的行和屏保的留着。 */
     fun reset(): HomeLayout = HomeLayout(customRows = customRows, screensaverExcluded = screensaverExcluded)
 
-    /** 导入的文件可能被改过：去掉重复的行，自己加的行最多 50 个。 */
+    /** 导入的文件可能被改过：去掉重复的行，自己加的行也不能多得离谱。 */
     fun coerced(): HomeLayout = copy(customRows = customRows.distinctBy { it.key }.take(MAX_CUSTOM_ROWS))
 
     fun isLibraryShown(id: String): Boolean = id !in hiddenLibraries
@@ -104,8 +108,8 @@ data class HomeLayout(
         copy(hiddenLibraries = if (shown) hiddenLibraries - id else hiddenLibraries + id)
 }
 
-/** 每一行打开首页时都要请求一次服务器。 */
-private const val MAX_CUSTOM_ROWS = 50
+/** 每一行打开首页时都要请求一次服务器。自己一行一行加的到不了这么多，不用另外限制。 */
+private const val MAX_CUSTOM_ROWS = 500
 
 /** 在媒体库页上选好的排序和筛选，加到首页的行照着它列。 */
 @Serializable
@@ -126,6 +130,12 @@ data class CustomHomeRow(
     val view: HomeRowView? = null,
 ) {
     val key: String get() = HomeRowKeys.custom(parentId, facet, view)
+
+    /**
+     * v0.22 读得懂。读不懂的行存到服务器上、写进导出的文件时要分开放：旧版本忽略不认识的几项，会把它当成
+     * 整个媒体库的一行，或者用另一个键，删不掉。
+     */
+    val isPlain: Boolean get() = view == null && (facet == null || parentId.isEmpty())
 
     /** 没选过时，同一类的作品会越来越多，最近添加的在前；合集和文件夹按名称，和打开它时一样。 */
     val sort: BrowseSort get() = view?.sort ?: if (facet != null) BrowseSort.DATE_ADDED else BrowseSort.NAME

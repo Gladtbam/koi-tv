@@ -1,6 +1,7 @@
 package io.github.gladtbam.koi.core.data.transfer
 
 import androidx.datastore.core.DataStoreFactory
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.DataStoreFontRulesRepository
 import io.github.gladtbam.koi.core.data.DataStoreHomeLayoutRepository
 import io.github.gladtbam.koi.core.data.DataStorePlaybackSettingsRepository
@@ -9,6 +10,7 @@ import io.github.gladtbam.koi.core.data.FakeTheme
 import io.github.gladtbam.koi.core.data.FakeTitleDisplay
 import io.github.gladtbam.koi.core.data.FakeUiScale
 import io.github.gladtbam.koi.core.data.HomeLayout
+import io.github.gladtbam.koi.core.data.HomeRowView
 import io.github.gladtbam.koi.core.data.PlaybackSettings
 import io.github.gladtbam.koi.core.data.PlaybackSettingsSerializer
 import io.github.gladtbam.koi.core.data.SessionStores
@@ -18,6 +20,9 @@ import io.github.gladtbam.koi.core.data.StoredSessionsSerializer
 import io.github.gladtbam.koi.core.fonts.SubstituteRules
 import io.github.gladtbam.koi.core.fonts.SubtitleFontStyle
 import io.github.gladtbam.koi.core.model.AudioDelays
+import io.github.gladtbam.koi.core.model.BrowseFilter
+import io.github.gladtbam.koi.core.model.BrowseKind
+import io.github.gladtbam.koi.core.model.BrowseSort
 import io.github.gladtbam.koi.core.model.BufferSize
 import io.github.gladtbam.koi.core.model.LeadingSilence
 import io.github.gladtbam.koi.core.model.PcmChannels
@@ -31,6 +36,7 @@ import io.github.gladtbam.koi.core.model.SubtitleLook
 import io.github.gladtbam.koi.core.model.SubtitleResolution
 import io.github.gladtbam.koi.core.model.ThemeSwitching
 import io.github.gladtbam.koi.core.model.TitleDisplay
+import io.github.gladtbam.koi.core.model.TitleFacet
 import io.github.gladtbam.koi.core.model.UiScale
 import io.github.gladtbam.koi.core.testing.checkMangled
 import java.io.ByteArrayInputStream
@@ -44,6 +50,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -178,6 +188,28 @@ class SettingsTransferTest {
         assertEquals(PosterSize.LARGE, new.posters.size.value)
         assertEquals(TitleDisplay.ORIGINAL, new.titles.display.value)
         assertEquals(UiScale.EXTRA_LARGE, new.uiScale.scale.value)
+    }
+
+    @Test
+    fun `旧版本读不懂的首页行另外写，新版本照原来的顺序导入`() = runTest {
+        val rows = listOf(
+            CustomHomeRow("lib", "没看过的", BrowseKind.TV_SHOWS, view = HomeRowView(BrowseSort.RATING, BrowseFilter(genreIds = setOf("1", "2")))),
+            CustomHomeRow("box", "合集", BrowseKind.FOLDER),
+            CustomHomeRow("lib", "动画", BrowseKind.TV_SHOWS, facet = TitleFacet(TitleFacet.Kind.GENRE, "g1", "动画")),
+        )
+        val old = Tv("old").apply {
+            sessions.setActive(xiaoming)
+            layouts.update(xiaoming.key) { HomeLayout(customRows = rows) }
+        }
+        val exported = old.transfer.export()
+        // v0.22 只读 homeLayouts
+        val layouts = Json.parseToJsonElement(exported.decodeToString()).jsonObject.getValue("homeLayouts").jsonObject.values.single().jsonObject
+        assertEquals(listOf("合集"), layouts.getValue("customRows").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content })
+
+        val new = Tv("new").apply { sessions.setActive(xiaoming) }
+        assertEquals(SettingsImport.Done(skippedHomeLayouts = 0), new.transfer.import(exported))
+        assertEquals(rows, new.layouts.layout(xiaoming.key).first().customRows)
+        assertEquals(SettingsImport.Done(skippedHomeLayouts = 1), Tv("other").transfer.import(exported))
     }
 
     @Test

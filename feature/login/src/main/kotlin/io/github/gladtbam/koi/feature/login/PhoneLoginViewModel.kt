@@ -156,7 +156,7 @@ class PhoneLoginViewModel @AssistedInject constructor(
     private suspend fun login(form: PhoneLoginForm, address: String, onSaved: (PhoneLoginResult) -> Unit): PhoneLoginResult {
         certificates.forgetRejected(address)
         val server = when (val connected = authenticator.connect(address)) {
-            is ServerResult.Success -> connected.value
+            is ServerResult.Success -> connected.value.also(headers::connected)
             is ServerResult.Failure -> return if (certificates.rejectedAt(address) != null) {
                 PhoneLoginResult.AskingCertificate
             } else {

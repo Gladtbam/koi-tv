@@ -140,6 +140,23 @@ class ServerRouteTableTest {
     }
 
     @Test
+    fun `连接时转到了别的主机，登录也走填的代理，请求头不跟过去`() {
+        headers.setProxy(proxy)
+        headers.put(key)
+        headers.connectTo("https://nas.example.com")
+        val moved = server("https://media.example.net")
+        headers.connected(moved)
+        assertEquals(proxy, proxy("https://media.example.net"))
+        assertEquals(proxy, headers.enteredProxy(moved))
+        assertEquals(emptyList<ServerHeader>(), headers.sentTo(moved))
+        assertNull(headers.entered(moved))
+        // 没填代理的不会多出来
+        headers.connectWithout()
+        headers.connected(moved)
+        assertNull(proxy("https://media.example.net"))
+    }
+
+    @Test
     fun `给服务器添加地址时也走它的代理，添加的是局域网地址就不走`() = runTest {
         val route = ServerRoute(listOf(URI("https://nas.example.com").toURL()), emptyList(), proxy)
         headers.store(listOf(ServerRouteTable.Known("server-1", route)))

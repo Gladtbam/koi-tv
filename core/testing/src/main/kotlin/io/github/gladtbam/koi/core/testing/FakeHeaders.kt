@@ -39,6 +39,13 @@ class FakeLoginHeaders : LoginHeaders {
         return if (entered.isEmpty() || "://" in address) address else "https://$address"
     }
 
+    /** 连上的服务器的地址。 */
+    val connected = mutableListOf<String>()
+
+    override fun connected(server: ServerInfo) {
+        connected += server.baseUrl
+    }
+
     override fun isFor(address: String): Boolean {
         val (to, headers) = sentTo.lastOrNull() ?: return false
         return headers.isNotEmpty() && isSameServer(serverUrl(to ?: return false) ?: return false, serverUrl(address) ?: return false)

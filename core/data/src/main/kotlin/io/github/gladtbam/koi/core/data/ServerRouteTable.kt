@@ -49,6 +49,12 @@ interface LoginHeaders {
      */
     fun connectTo(address: String): String
 
+    /**
+     * 连上了，之后登录、存下的地址是 [server] 的。它可能从填的地址转到了别的主机：登录也走填的代理，请求头不跟过去，
+     * 只发给填的地址。
+     */
+    fun connected(server: ServerInfo)
+
     /** 填的请求头是不是正在发给 [address]，见 [connectTo]。 */
     fun isFor(address: String): Boolean
 
@@ -131,6 +137,11 @@ internal class ServerRouteTable @Inject constructor() : ServerRoutes, LoginHeade
         if (headers.isEmpty()) return address.also { connectWithout(address) }
         connecting(serverUrl(address), headers, _proxy.value)
         return if ("://" in address) address else "https://${address.trim()}"
+    }
+
+    override fun connected(server: ServerInfo) = change {
+        val url = serverUrl(server.baseUrl)
+        if (url != null) connectingProxy = connectingProxy?.let { ConnectingProxy(url.host, it.proxy) }
     }
 
     override fun isFor(address: String): Boolean = serverUrl(address)?.let { url -> synchronized(lock) { connecting?.isServer(url) } } ?: false

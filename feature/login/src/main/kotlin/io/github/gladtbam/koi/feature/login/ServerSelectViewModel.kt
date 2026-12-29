@@ -125,8 +125,10 @@ class ServerSelectViewModel @Inject constructor(
             certificates.forgetRejected(address)
             localNetwork.request(address)
             when (val result = authenticator.connect(address)) {
-                is ServerResult.Success ->
+                is ServerResult.Success -> {
+                    headers.connected(result.value)
                     _uiState.update { it.copy(connecting = false, connectedServer = result.value) }
+                }
                 is ServerResult.Failure ->
                     _uiState.update {
                         it.copy(connecting = false, error = result.error, untrusted = certificates.rejectedAt(address))

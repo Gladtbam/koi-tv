@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.gladtbam.koi.core.data.CustomHomeRow
 import io.github.gladtbam.koi.core.data.FontRulesRepository
 import io.github.gladtbam.koi.core.data.HomeLayout
 import io.github.gladtbam.koi.core.data.HomeLayoutRepository
@@ -123,13 +124,15 @@ class SettingsTransfer internal constructor(
 
     suspend fun export(): ByteArray {
         val rules = fontRules.rules.first()
+        // 没改过的也写上，导入时才知道要改回默认
+        val layouts = sessions.sessions.first().associate { hash(it.key) to homeLayouts.layout(it.key).first() }
         val file = SettingsFile(
             app = APP,
             format = FORMAT,
             device = device,
             playback = playbackSettings.settings.first(),
-            // 没改过的也写上，导入时才知道要改回默认
-            homeLayouts = sessions.sessions.first().associate { hash(it.key) to homeLayouts.layout(it.key).first() },
+            homeLayouts = layouts.mapValues { (_, layout) -> layout.copy(customRows = layout.customRows.filter { it.isPlain }) },
+            homeRows = layouts.mapValues { (_, layout) -> layout.customRows }.filterValues { rows -> rows.any { !it.isPlain } },
             fontRules = SettingsFile.FontRules(rules.styles.mapKeys { (style, _) -> style.name }, rules.fonts),
             theme = theme.current(),
             themeSwitching = theme.currentSwitching(),
@@ -151,7 +154,10 @@ class SettingsTransfer internal constructor(
             current.importing(file.playback, sameModel = file.device == device).coerced()
         }
         val accounts = sessions.sessions.first().associate { hash(it.key) to it.key }
-        for ((hash, layout) in file.homeLayouts) accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }
+        for ((hash, written) in file.homeLayouts) {
+            val layout = written.copy(customRows = file.homeRows[hash] ?: written.customRows)
+            accounts[hash]?.let { key -> homeLayouts.update(key) { layout.coerced() } }
+        }
         val styles = file.fontRules.styles.mapNotNull { (name, family) ->
             SubtitleFontStyle.entries.firstOrNull { it.name == name }?.let { it to family }
         }
@@ -161,7 +167,7 @@ class SettingsTransfer internal constructor(
         PosterSize.entries.firstOrNull { it.name == file.posterSize }?.let(posterSize::set)
         UiScale.entries.firstOrNull { it.name == file.uiScale }?.let(uiScale::set)
         TitleDisplay.entries.firstOrNull { it.name == file.titleDisplay }?.let(titleDisplay::set)
-        return SettingsImport.Done(file.homeLayouts.count { (hash, layout) -> hash !in accounts && layout != HomeLayout() })
+        return SettingsImport.Done(file.homeLayouts.count { (hash, layout) -> hash !in accounts && (layout != HomeLayout() || hash in file.homeRows) })
     }
 
     private fun <T> decode(serializer: KSerializer<T>, bytes: ByteArray): T? = try {
@@ -197,6 +203,8 @@ internal data class SettingsFile(
     val playback: PlaybackSettings = PlaybackSettings(),
     /** 键是账号标识的 SHA-256。 */
     val homeLayouts: Map<String, HomeLayout> = emptyMap(),
+    /** 有 v0.22 读不懂的行的账号，自己加的所有行；[homeLayouts] 里只有它读得懂的几行，见 [CustomHomeRow.isPlain]。 */
+    val homeRows: Map<String, List<CustomHomeRow>> = emptyMap(),
     val fontRules: FontRules = FontRules(),
     val theme: String = "",
     val themeSwitching: ThemeSwitching? = null,

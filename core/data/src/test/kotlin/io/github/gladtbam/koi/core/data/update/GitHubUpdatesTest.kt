@@ -222,7 +222,7 @@ class GitHubUpdatesTest {
     @Test
     fun `CI 构建默认收测试版，按提交先后判断`() = runTest {
         val own = "fedcba9876543210fedcba9876543210fedcba98"
-        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit"
+        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit?per_page=1&page=2"
         val http = FakeHttp(
             texts = mutableMapOf(
                 "$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit),
@@ -251,7 +251,7 @@ class GitHubUpdatesTest {
             texts = mutableMapOf(
                 "$api/releases/latest" to releaseJson("v0.8.0", "koi-0.8.0-arm64-v8a.apk"),
                 "$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit),
-                "$api/compare/v0.8.0...$ciCommit" to """{"status":"ahead"}""",
+                "$api/compare/v0.8.0...$ciCommit?per_page=1&page=2" to """{"status":"ahead"}""",
             ),
         )
         val prefs = FakePrefs()
@@ -523,7 +523,7 @@ class GitHubUpdatesTest {
     fun `镜像说没有这次比较，或者返回网页时算连不上，不当成有新版本`() = runTest {
         val mirror = "https://gh.example.com"
         val own = "fedcba9876543210fedcba9876543210fedcba98"
-        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit"
+        val compareUrl = "$api/compare/${own.take(7)}...$ciCommit?per_page=1&page=2"
         val http = FakeHttp(
             texts = mutableMapOf("$api/releases/tags/ci" to releaseJson("ci", "koi-ci-0.9.0-arm64-v8a.apk", target = ciCommit)),
             failing = mutableSetOf(compareUrl),

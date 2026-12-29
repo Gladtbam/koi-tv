@@ -215,11 +215,13 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `只改了侧栏时首页不重新读，连着改几次只读一遍`() = runTest {
+    fun `只改了侧栏、屏保时首页不重新读，连着改几次只读一遍`() = runTest {
         viewModel()
         val before = service.favoritesRequested
 
         homeLayouts.update(testSession.key) { it.withLibraryShown(movies.id, false) }
+        advanceUntilIdle()
+        homeLayouts.update(testSession.key) { it.copy(screensaverExcluded = setOf(movies.id)) }
         advanceUntilIdle()
         assertEquals(before, service.favoritesRequested)
 

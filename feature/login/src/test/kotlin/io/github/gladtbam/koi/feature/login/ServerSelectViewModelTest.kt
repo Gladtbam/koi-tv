@@ -78,6 +78,8 @@ class ServerSelectViewModelTest {
 
         assertEquals(listOf("192.168.1.10"), authenticator.connectedAddresses)
         assertEquals(testServer, viewModel.uiState.value.connectedServer)
+        // 可能转到了别的地址，登录也要走填的代理
+        assertEquals(listOf(testServer.baseUrl), headers.connected)
         viewModel.onConnectedHandled()
         assertNull(viewModel.uiState.value.connectedServer)
     }

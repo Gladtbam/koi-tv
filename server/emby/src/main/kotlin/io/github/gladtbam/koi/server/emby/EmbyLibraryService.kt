@@ -589,9 +589,8 @@ internal class EmbyLibraryService @Inject constructor(
                     "PersonIds" to personId,
                     "Recursive" to true,
                     "IncludeItemTypes" to "Movie,Series,Episode,Video,MusicVideo",
-                    // Emby 只能整体指定一个排序方向，年份相同时也按首播日期、名称从后往前
                     "SortBy" to "ProductionYear,PremiereDate,SortName",
-                    "SortOrder" to "Descending",
+                    "SortOrder" to "Descending,Descending,Ascending",
                     "Limit" to limit,
                     "EnableTotalRecordCount" to false,
                 ),

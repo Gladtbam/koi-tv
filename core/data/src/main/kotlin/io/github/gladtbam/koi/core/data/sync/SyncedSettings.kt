@@ -86,15 +86,16 @@ internal class SyncedSettingsCodec(
         )
         val rows = layout.customRows.associate { row ->
             val written = SyncJson.encodeToJsonElement(CustomHomeRow.serializer(), row)
-            // 带筛选的多包一层：旧版本不认识筛选，读得懂的话会当成整个媒体库的一行，再把筛选弄丢
-            row.key to if (row.view == null) written else JsonObject(mapOf(FILTERED_ROW to written))
+            // 旧版本读不懂的多包一层，它就不会当成别的一行
+            row.key to if (row.isPlain) written else JsonObject(mapOf(NEWER_ROW to written))
         }
         return JsonObject(SyncJson.encodeToJsonElement(HomeLayout.serializer(), sorted).jsonObject + (CUSTOM_ROWS to JsonObject(rows)))
     }
 
     private fun decodeHome(content: JsonObject, onto: HomeLayout): HomeLayout {
-        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.values?.mapNotNull {
-            decodeOrNull(CustomHomeRow.serializer(), (it as? JsonObject)?.get(FILTERED_ROW) ?: it)
+        val rows = (content[CUSTOM_ROWS] as? JsonObject)?.mapNotNull { (key, row) ->
+            // 键对不上的，是别的版本写的、有这个版本不认识的内容：显示出来也不对，还删不掉
+            decodeOrNull(CustomHomeRow.serializer(), (row as? JsonObject)?.get(NEWER_ROW) ?: row)?.takeIf { it.key == key }
         }
         return decodeFields(HomeLayout.serializer(), onto, content - CUSTOM_ROWS).copy(customRows = rows ?: onto.customRows).coerced()
     }
@@ -135,17 +136,22 @@ internal class SyncedSettingsCodec(
         dayEndHour = appearance[DAY_END].hour() ?: onto.dayEndHour,
     )
 
-    /** 把 [onto] 的几个字段换成 [changes]，读不懂的字段不换。 */
+    /** 把 [onto] 的几个字段换成 [changes]，读不懂的字段不换。一个字段里有几个小项的，只是读不懂的那几个小项不换。 */
     private fun <T> decodeFields(serializer: KSerializer<T>, onto: T, changes: Map<String, JsonElement>): T {
         var fields = SyncJson.encodeToJsonElement(serializer, onto).jsonObject
         decodeOrNull(serializer, JsonObject(fields + changes))?.let { return it }
         var result = onto
-        for (change in changes) {
-            val next = JsonObject(fields + change.toPair())
-            decodeOrNull(serializer, next)?.let {
-                fields = next
-                result = it
-            }
+        fun tryPut(key: String, value: JsonElement): Boolean {
+            val next = JsonObject(fields + (key to value))
+            result = decodeOrNull(serializer, next) ?: return false
+            fields = next
+            return true
+        }
+        val defaults = SyncJson.encodeToJsonElement(serializer, SyncJson.decodeFromString(serializer, "{}")).jsonObject
+        for ((key, value) in changes) {
+            // 默认是空的，是映射表，整张换，见 [SettingsMerge]
+            if (tryPut(key, value) || value !is JsonObject || (defaults[key] as? JsonObject).isNullOrEmpty()) continue
+            for (part in value) tryPut(key, JsonObject(fields.getValue(key).jsonObject + part.toPair()))
         }
         return result
     }
@@ -177,7 +183,8 @@ internal class SyncedSettingsCodec(
 
         val SECTIONS: Set<String> = PLAYBACK_SECTIONS.keys + setOf(HOME, FONTS, APPEARANCE)
 
-        private const val FILTERED_ROW = "filtered"
+        /** 名字是最早只有带筛选的行时起的。 */
+        private const val NEWER_ROW = "filtered"
         private const val CUSTOM_ROWS = "customRows"
         private const val FONT_STYLES = "styles"
         private const val FONT_NAMES = "fonts"
@@ -190,6 +197,10 @@ internal class SyncedSettingsCodec(
         private const val POSTER_SIZE = "posterSize"
         private const val TITLE_DISPLAY = "titleDisplay"
 
-        private val SyncJson = Json(StoredJson) { encodeDefaults = true }
+        /** 不认识的选项不能当成默认值：要留着电视上的，见 [decode]。 */
+        private val SyncJson = Json(StoredJson) {
+            encodeDefaults = true
+            coerceInputValues = false
+        }
     }
 }

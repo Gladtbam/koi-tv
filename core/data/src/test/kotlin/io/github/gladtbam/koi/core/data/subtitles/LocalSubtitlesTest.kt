@@ -114,6 +114,18 @@ class LocalSubtitlesTest {
         assertTrue(root.listFiles().orEmpty().isEmpty())
     }
 
+    @Test(timeout = 30_000)
+    fun `一集里的序号都用完时不再收，不会一直找下去`() {
+        val folderName = subtitles.add(first, "0.srt", srt.toByteArray()).let { root.list()!!.single() }
+        // 一条一条传太慢，直接写清单
+        val used = (1..899).joinToString(",") { "{\"id\":$it,\"name\":\"第 $it 条\",\"format\":\"srt\"}" }
+        val list = File(root, folderName).listFiles()!!.single { it.extension == "json" }
+        list.writeText("{\"files\":[$used]}")
+        val rejected = store().import(first, "新的.srt", file(srt.toByteArray()))
+        assertEquals(SubtitleImport.Rejected("新的.srt", SubtitleRejection.FAILED), rejected)
+        assertTrue(store().import(second, "新的.srt", file(srt.toByteArray())) is SubtitleImport.Added)
+    }
+
     @Test
     fun `删除和选择`() = runTest {
         val a = subtitles.add(first, "a.srt", srt.toByteArray())

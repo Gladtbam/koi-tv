@@ -279,10 +279,11 @@ class GitHubUpdates internal constructor(
 
     /**
      * 问 GitHub [head] 是否在 [base] 之后。GitHub 不认识 [base] 时（比如正式版的版本标签已删除）
-     * 无从比较，当作新版本。
+     * 无从比较，当作新版本。回答里默认带着两者之间的每个提交和文件，隔得久了有好几 MB；从第二页看起、每页一个提交，
+     * 就只有十几 KB。
      */
     private fun isAhead(api: String, base: String, head: String): Boolean {
-        val comparison = read("$api/compare/$base...$head") { body, _ -> GitHubJson.decodeFromString(GitHubComparison.serializer(), body) }
+        val comparison = read("$api/compare/$base...$head?per_page=1&page=2") { body, _ -> GitHubJson.decodeFromString(GitHubComparison.serializer(), body) }
         return comparison == null || comparison.status == "ahead"
     }
 

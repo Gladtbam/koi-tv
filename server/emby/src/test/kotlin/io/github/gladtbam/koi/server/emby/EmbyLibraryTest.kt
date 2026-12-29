@@ -237,6 +237,14 @@ class EmbyLibraryTest {
     }
 
     @Test
+    fun `某人参与过的，年份新的在前，同一年的按名称从前往后`() = runBlocking {
+        service.personItems(session, "p1", limit = 100)
+        val request = requests.single()
+        val orders = request.queryParameter("SortBy")!!.split(",").zip(request.queryParameter("SortOrder")!!.split(","))
+        assertEquals(listOf("ProductionYear" to "Descending", "PremiereDate" to "Descending", "SortName" to "Ascending"), orders)
+    }
+
+    @Test
     fun `观看历史请求最后播放的时间，没放过的不列`() = runBlocking {
         val page = (service.watchHistory(session, startIndex = 0, limit = 60) as ServerResult.Success).value
 

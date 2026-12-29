@@ -309,7 +309,9 @@ class SyncRulesTest {
         // 新版本的电视写过
         server.edit("playback") { it + ("spokenChapters" to JsonPrimitive(true)) + ("skipPreferences" to JsonObject(mapOf("intro" to JsonPrimitive("BY_VOICE"), "recap" to JsonPrimitive("AUTO")))) }
         server.edit("home") { home ->
-            home + ("customRows" to JsonObject(mapOf("custom-new" to JsonObject(mapOf("kind" to JsonPrimitive("HOLOGRAM"))))))
+            // 一行读不懂，一行读得懂但另有这个版本不认识的内容，所以键不同
+            val newer = Json.parseToJsonElement("""{"parentId":"q","name":"更新的","kind":"FOLDER","later":1}""")
+            home + ("customRows" to JsonObject(mapOf("custom-new" to JsonObject(mapOf("kind" to JsonPrimitive("HOLOGRAM"))), "custom-q~later" to newer)))
         }
         server.edit("appearance") { it + ("theme" to JsonPrimitive("rainbow")) }
         server.edit("orchestra") { mapOf("size" to JsonPrimitive(80)) }
@@ -318,6 +320,7 @@ class SyncRulesTest {
         living.sync()
         assertEquals(SkipMode.ASK, living.settings.playback.skipPreferences.intro)
         assertEquals("blue", living.settings.theme)
+        assertEquals(emptyList<CustomHomeRow>(), living.settings.home.customRows)
         assertFalse(living.hasChanges)
 
         // 旧版本改同一组里的别的
@@ -331,7 +334,7 @@ class SyncRulesTest {
             Json.parseToJsonElement("""{"intro":"BY_VOICE","recap":"AUTO","outro":"NEVER","preview":"ASK"}"""),
             playback["skipPreferences"],
         )
-        assertEquals(setOf("custom-new", row("动画").key), server.section("home").getValue("customRows").jsonObject.keys)
+        assertEquals(setOf("custom-new", "custom-q~later", row("动画").key), server.section("home").getValue("customRows").jsonObject.keys)
         assertEquals(JsonPrimitive("rainbow"), server.section("appearance")["theme"])
         assertEquals(orchestra, server.values["koi.orchestra"])
 

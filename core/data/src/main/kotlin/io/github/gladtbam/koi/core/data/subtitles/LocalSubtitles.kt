@@ -128,6 +128,8 @@ class LocalSubtitles(
             val format = if (sup) "sup" else encoding?.head?.let(SubtitleText::formatOf) ?: return rejected(SubtitleRejection.NOT_A_SUBTITLE)
             if (encoding != null) SubtitleText.writeUtf8(file, encoding, staged) else file.copyTo(staged, overwrite = true)
             val stored = read(folder)
+            // 每个序号都用上了，要先删掉一些
+            if (stored.files.size >= MAX_ID) return rejected(SubtitleRejection.FAILED)
             val replaced = stored.files.filter { it.name == name && it.format == format }
             val entry = StoredSubtitle(id = idFor(staged, stored.files.mapTo(mutableSetOf()) { it.id }), name = name, format = format)
             val target = File(folder, entry.fileName)
