@@ -405,11 +405,11 @@ internal fun transcodePlaybackInfo(
             if (allowFmp4) hlsProfile("mp4", request, request.fmp4AudioCodecs) else null,
         ),
         containerProfiles = emptyList(),
-        // 转出来的 H.264 不超过设备解码器的尺寸
-        codecProfiles = listOf(
+        // 转出来的视频不超过设备解码器的尺寸
+        codecProfiles = listOf("h264", "hevc").map { codec ->
             CodecProfile(
                 type = CodecType.VIDEO,
-                codec = "h264",
+                codec = codec,
                 conditions = listOf(
                     ProfileCondition(
                         condition = ProfileConditionType.LESS_THAN_EQUAL,
@@ -425,8 +425,8 @@ internal fun transcodePlaybackInfo(
                     ),
                 ),
                 applyConditions = emptyList(),
-            ),
-        ),
+            )
+        },
         subtitleProfiles = emptyList(),
     )
     return PlaybackInfoDto(

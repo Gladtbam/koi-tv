@@ -57,7 +57,7 @@ internal class DecodeRescue(
         checkJob?.cancel()
     }
 
-    /** 直接播放解码出错。 */
+    /** 解码出错。服务器转出来的 HEVC、原样复制的视频解不了时，也请它重新转成 H.264 试一次。 */
     fun onFailure(failure: DecodeFailure, errorCode: Int) {
         val playing = stage.playing ?: return
         when {
@@ -65,8 +65,9 @@ internal class DecodeRescue(
             host.switching && (playing.decodeFailure != null || playing.softwareFallback) ->
                 errorWhileSwitching =
                     errorCode
+            playing.decodeFailure == null && !playing.serverRefused && (failure.video || !host.isServerStream) ->
+                askServer(playing, failure, errorCode)
             host.isServerStream -> host.showError(errorCode)
-            playing.decodeFailure == null && !playing.serverRefused -> askServer(playing, failure, errorCode)
             else -> trySoftware(playing, failure, errorCode)
         }
     }

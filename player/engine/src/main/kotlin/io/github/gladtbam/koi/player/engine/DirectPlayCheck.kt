@@ -70,7 +70,13 @@ interface DecoderSupport {
     /** [codec] 用服务器的写法，比如 aac、truehd、pcm_s24le。 */
     fun canDecodeAudio(codec: String?): Boolean
 
-    /** 转出来的 H.264 最大能多大，用设备的 H.264 解码器的能力。 */
+    /**
+     * 降低 [video] 的画质时，可以让服务器转成 HEVC：同样的码率比 H.264 清楚。只有设备能硬解时才行。
+     * HDR 的不要：服务器转 HEVC 时可能保留 HDR，颜色对不对说不准。
+     */
+    fun prefersHevc(video: VideoStream): Boolean = false
+
+    /** 转出来的视频最大能多大，用设备的 H.264 解码器的能力。 */
     val maxTranscodeWidth: Int
     val maxTranscodeHeight: Int
 }
@@ -124,7 +130,8 @@ object DirectPlayCheck {
 
     /**
      * 告诉服务器设备能播什么。视频、音频设备能解就原样转发（只换容器），解不了才转码：
-     * 视频转成 H.264，所有设备都能硬解；音频超过两声道时转成 AC-3，保留环绕声，FFmpeg 解起来也不费力。
+     * 视频转成 H.264，所有设备都能硬解；只是为了降低画质、设备又能硬解 HEVC 时先要 HEVC，服务器不允许用它编码时
+     * 会用排在后面的 H.264。音频超过两声道时转成 AC-3，保留环绕声，FFmpeg 解起来也不费力。
      * 外挂音轨也一样：服务器把它和视频合成一路流，设备能解、分段也装得下（见 TranscodeRequest.tsAudioCodecs）
      * 就原样放进去。
      *
@@ -165,12 +172,11 @@ object DirectPlayCheck {
         )
         return TranscodeRequest(
             audioIndex = audioIndex,
-            videoCodecs = (
-                listOf(TRANSCODE_VIDEO_CODEC) + listOfNotNull(
-                    video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT),
-                )
-                )
-                .distinct(),
+            videoCodecs = listOfNotNull(
+                HEVC.takeIf { video != null && !failedVideo && !quality.fits(version) && support.prefersHevc(video) },
+                TRANSCODE_VIDEO_CODEC,
+                video?.codec?.takeIf { videoCopy }?.lowercase(Locale.ROOT),
+            ).distinct(),
             audioCodecs = (audioTargets + listOfNotNull(audioCodec?.takeIf { audioCopy })).distinct(),
             maxWidth = maxOf(width, copied?.width ?: 0),
             maxHeight = maxOf(height, copied?.height ?: 0),
@@ -208,6 +214,7 @@ object DirectPlayCheck {
     )
 
     private const val TRANSCODE_VIDEO_CODEC = "h264"
+    private const val HEVC = "hevc"
     private val STEREO_AUDIO_CODECS = listOf("aac", "mp3", "ac3", "eac3", "opus", "flac")
     private val SURROUND_AUDIO_CODECS = listOf("ac3", "eac3", "aac", "opus", "flac")
 
@@ -267,11 +274,16 @@ internal class SoftwareOnlyDecoderSupport(
     override fun canDecodeVideo(video: VideoStream): Boolean = ability(video) == DecodingAbility.OK
 
     override fun softwareTooSlow(video: VideoStream): Boolean = ability(video) == DecodingAbility.TOO_SLOW
+
+    override fun prefersHevc(video: VideoStream): Boolean = false
 }
 
 /** 视频一律交给服务器转码，见 [VideoDecoding.SERVER]。 */
 internal class ServerOnlyDecoderSupport(private val base: DecoderSupport) : DecoderSupport by base {
     override fun canDecodeVideo(video: VideoStream): Boolean = false
+
+    // 选这个多半是因为硬解花屏，HEVC 可能一样花
+    override fun prefersHevc(video: VideoStream): Boolean = false
 
     // 设备本来就解不了时按原来的原因说
     override fun leftToServer(video: VideoStream): Boolean = base.canDecodeVideo(video)

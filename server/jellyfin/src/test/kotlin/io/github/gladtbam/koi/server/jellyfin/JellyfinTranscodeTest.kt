@@ -151,9 +151,12 @@ class JellyfinTranscodeTest {
         val (dtsTs, dtsFmp4) = checkNotNull(dts.deviceProfile).transcodingProfiles
         assertEquals("aac", dtsTs.audioCodec)
         assertEquals("aac,dts", dtsFmp4.audioCodec)
-        val limits = checkNotNull(dto.deviceProfile).codecProfiles.single().conditions.orEmpty()
-        assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)
-        assertEquals("1080", limits.single { it.property == ProfileConditionValue.HEIGHT }.value)
+        val profiles = checkNotNull(dto.deviceProfile).codecProfiles
+        assertEquals(listOf("h264", "hevc"), profiles.map { it.codec })
+        for (limits in profiles.map { it.conditions.orEmpty() }) {
+            assertEquals("1920", limits.single { it.property == ProfileConditionValue.WIDTH }.value)
+            assertEquals("1080", limits.single { it.property == ProfileConditionValue.HEIGHT }.value)
+        }
     }
 
     @Test

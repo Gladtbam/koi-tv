@@ -152,6 +152,18 @@ internal class DeviceDecoderSupport(
         return DecoderKind.FFMPEG.takeIf { canDecodeVideo(video) }
     }
 
+    /**
+     * 服务器转出来的都是 8 位的，但 Jellyfin 的播放列表里照片源写：片源是 10 位的就写成 10 位，
+     * 解码器不支持 10 位时 Media3 不会用它，所以跟着片源要求。
+     */
+    override fun prefersHevc(video: VideoStream): Boolean {
+        if (video.dynamicRange != DynamicRange.SDR) return false
+        val profiles = if ((video.bitDepth ?: 8) > 8) HEVC_MAIN_10 else emptySet()
+        val frameRate = video.frameRate?.toDouble()?.takeIf { it > 0 } ?: DEFAULT_FRAME_RATE
+        return decoders(MimeTypes.VIDEO_H265)
+            .any { !it.softwareOnly && it.canDecode(profiles, maxTranscodeWidth, maxTranscodeHeight, frameRate) }
+    }
+
     override fun canDecodeAudio(codec: String?): Boolean {
         val name = codec?.lowercase(Locale.ROOT) ?: return false
         if (name in RAW_PCM) return true
@@ -163,7 +175,7 @@ internal class DeviceDecoderSupport(
     override val maxTranscodeHeight: Int get() = transcodeSize.second
 
     /**
-     * 转出来的 H.264 封顶 1080p：转 4K 很吃服务器，中低端盒子接的大多也是 1080p 电视。
+     * 转出来的视频封顶 1080p：转 4K 很吃服务器，中低端盒子接的大多也是 1080p 电视。
      * 极少数只能硬解 720p 的设备再降到 720p。
      */
     private val transcodeSize: Pair<Int, Int> by lazy {

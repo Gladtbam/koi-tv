@@ -219,6 +219,30 @@ class DirectPlayCheckTest {
     }
 
     @Test
+    fun `只是降低画质、设备能硬解 HEVC 时先要 HEVC`() {
+        val hevc = object : DecoderSupport by support {
+            override fun prefersHevc(video: VideoStream) = video.dynamicRange == DynamicRange.SDR
+        }
+        fun codecs(
+            version: MediaVersion = version(videoCodec = "h264", bitrate = 12_000_000),
+            support: DecoderSupport = hevc,
+            quality: StreamQuality = StreamQuality.P720_3M,
+            failedVideo: Boolean = false,
+        ) = DirectPlayCheck.transcodeRequest(version, 1, support, failedVideo, quality = quality).videoCodecs
+
+        assertEquals(listOf("hevc", "h264"), codecs())
+        assertEquals(listOf("hevc", "h264"), codecs(version(videoCodec = "hevc", bitrate = 12_000_000)))
+        assertEquals("片源设备解不了，转出来的可以", listOf("hevc", "h264"), codecs(version(videoCodec = "vc1")))
+        assertEquals("设备不能硬解 HEVC", listOf("h264"), codecs(support = support))
+        assertEquals("不用重新编码", listOf("h264"), codecs(quality = StreamQuality.AUTO))
+        assertEquals("刚才解不了", listOf("h264"), codecs(failedVideo = true))
+        val server = ServerOnlyDecoderSupport(hevc)
+        assertEquals("用户选了服务器转码：多半是硬解有毛病", listOf("h264"), codecs(support = server))
+        val software = SoftwareOnlyDecoderSupport(hevc) { DecodingAbility.OK }
+        assertEquals("用户选了软解", listOf("h264"), codecs(support = software))
+    }
+
+    @Test
     fun `视频原样转发时上限容得下原文件，要重新编码时不提高`() {
         val remux =
             version(bitrate = 28_000_000, width = 3840, height = 2160, audio = listOf(audio(1, "ac3", external = true)))

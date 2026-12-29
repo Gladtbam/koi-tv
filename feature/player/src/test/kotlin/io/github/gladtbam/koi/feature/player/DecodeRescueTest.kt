@@ -101,12 +101,20 @@ class DecodeRescueTest {
     }
 
     @Test
-    fun `服务器转出来的也解不了就报错，正在换时不重复换`() = runTest {
+    fun `服务器转出来的视频解不了时请它换一种编码，还不行就报错`() = runTest {
         host.isServerStream = true
-        rescue().onFailure(videoFailed, 4003)
-        assertEquals(listOf("报错 4003"), done)
+        rescue().onFailure(audioFailed, 5001)
+        assertEquals(listOf("报错 5001"), done)
         done.clear()
-        host.isServerStream = false
+        rescue().onFailure(videoFailed, 4003)
+        assertEquals(askedServer, done)
+        assertEquals(videoFailed, playing.decodeFailure)
+        rescue().onFailure(videoFailed, 4003)
+        assertEquals(askedServer + "报错 4003", done)
+    }
+
+    @Test
+    fun `正在换时不重复换`() = runTest {
         rescue().onFailure(videoFailed, 4003)
         host.switching = true
         rescue().onFailure(videoFailed, 4003)

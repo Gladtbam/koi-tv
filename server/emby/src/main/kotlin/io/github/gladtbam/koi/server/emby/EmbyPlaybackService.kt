@@ -344,17 +344,17 @@ internal fun transcodePlaybackInfo(
                 copyTimestamps = false,
             ),
         ),
-        // 转出来的 H.264 不超过设备解码器的尺寸
-        codecProfiles = listOf(
+        // 转出来的视频不超过设备解码器的尺寸
+        codecProfiles = listOf("h264", "hevc").map { codec ->
             CodecProfileDto(
                 type = "Video",
-                codec = "h264",
+                codec = codec,
                 conditions = listOf(
                     ProfileConditionDto("LessThanEqual", "Width", request.maxWidth.toString(), isRequired = false),
                     ProfileConditionDto("LessThanEqual", "Height", request.maxHeight.toString(), isRequired = false),
                 ),
-            ),
-        ),
+            )
+        },
     )
     return PlaybackInfoRequestDto(
         userId = userId,
