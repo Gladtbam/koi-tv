@@ -62,6 +62,21 @@ class PlayPlansTest {
     }
 
     @Test
+    fun `服务器帮不上忙改用软解时放原文件，软解跟不上再请服务器时照选的画质`() = runTest {
+        val plans = plans()
+        plans.quality = StreamQuality.P720_3M
+        playing.autoQuality = StreamQuality.P1080_10M
+        playing.softwareFallback = true
+        playing.ignoresQuality = true
+        assertEquals(StreamQuality.AUTO, plans.of(playing, audioIndex = null).quality)
+        assertFalse(plans.loweredForBandwidth)
+
+        playing.decodeFailure = DecodeFailure(video = true, audio = false, tooSlow = true)
+        assertEquals(StreamQuality.P1080_10M, plans.of(playing, audioIndex = null).quality)
+        assertTrue(plans.loweredForBandwidth)
+    }
+
+    @Test
     fun `服务器连流都不肯给过，换一集读到的旧权限不算数`() = runTest {
         val plans = plans()
         plans.useAccount(session(PlaybackPermissions.ALL))

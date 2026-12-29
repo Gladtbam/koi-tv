@@ -87,7 +87,8 @@ class ItemPreparer @Inject constructor(
 
     /**
      * 要播的 [detail] 是分段影片时读好它的每一段，记在 [stage] 里。返回实际该播的：接着上次看时，上次可能看到了后面的某一段。
-     * 读不到时只放第一段。一起看时（[inGroup]）照组的播放列表放，不管分段。
+     * 读不到时只放第一段。一起看时（[inGroup]）照组的播放列表放，只在报告进度时用到分段：
+     * 放完第一段不算看完整部片。
      */
     internal suspend fun findParts(
         stage: PlayerStage,
@@ -96,13 +97,13 @@ class ItemPreparer @Inject constructor(
         request: PlaybackRequest,
         inGroup: Boolean,
     ): PlaybackRequest {
-        if (!inGroup && stage.filmParts?.contains(detail.item.id) == true) return request
+        if (stage.filmParts?.contains(detail.item.id) == true) return request
         stage.filmParts = null
-        if (inGroup || detail.partCount <= 1) return request
+        if (detail.partCount <= 1) return request
         val others = (library.additionalParts(session, detail.item.id) as? ServerResult.Success)?.value.orEmpty()
         if (others.isEmpty()) return request
         val parts = FilmParts(detail, others)
         stage.filmParts = parts
-        return parts.resume(request)
+        return if (inGroup) request else parts.resume(request)
     }
 }

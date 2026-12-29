@@ -164,6 +164,26 @@ class UpNextTest {
     }
 
     @Test
+    fun `开始播放时没问到，要用的时候再问一次`() = runTest {
+        library.nextEpisode = { ServerResult.Failure(ServerError.UNREACHABLE) }
+        val upNext = upNext(this)
+        upNext.find(testSession, episode("e1"))
+        advanceUntilIdle()
+        assertTrue(upNext.failed)
+
+        library.nextEpisode = { ServerResult.Success(episode("e2")) }
+        assertEquals("e2", upNext.awaitAutoPlay()?.id)
+        assertFalse(upNext.failed)
+        // 已经换成别的了，不再问原来那一集的
+        library.nextEpisode = { ServerResult.Failure(ServerError.UNREACHABLE) }
+        upNext.find(testSession, episode("e1"))
+        advanceUntilIdle()
+        upNext.clear()
+        library.nextEpisode = { ServerResult.Success(episode("e2")) }
+        assertNull(upNext.await())
+    }
+
+    @Test
     fun `上一集还没找完就换了，用新的那次的结果`() = runTest {
         val slow = CompletableDeferred<ServerResult<MediaItem?>>()
         library.nextEpisode = { slow.await() }

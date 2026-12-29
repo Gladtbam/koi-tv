@@ -169,6 +169,9 @@ class DetailViewModel @AssistedInject constructor(
     /** 从手机传来的字幕里上次用的那条的序号；用的是片子自己的字幕时为 null。 */
     private var localSubtitleIndex: Int? = null
 
+    /** 正在存这一页选的音轨和字幕。 */
+    private var saving: Job? = null
+
     /** 用户在这一页自己选过版本。 */
     private var versionPicked = false
 
@@ -227,7 +230,7 @@ class DetailViewModel @AssistedInject constructor(
     /** 在应用级作用域里存，选完马上离开页面也能存上。 */
     private fun remember(state: DetailUiState.Playable, save: suspend (Session, String) -> Unit) {
         val group = state.detail.item.trackPreferenceGroup
-        applicationScope.launch {
+        saving = applicationScope.launch {
             val session = sessionRepository.activeSession.first() ?: return@launch
             save(session, group)
         }
@@ -452,7 +455,7 @@ class DetailViewModel @AssistedInject constructor(
     }
 
     /**
-     * 播放结束后、服务器上有变化时在后台刷新：不显示加载中，保留当前选的版本、音轨、字幕和季；
+     * 播放结束后、服务器上有变化时在后台刷新：不显示加载中，保留当前选的版本和季，播放时没换过的话还有音轨、字幕；
      * 读取失败就保留现在的内容。
      */
     private suspend fun refreshQuietly(cause: RefreshCause) {
@@ -469,14 +472,17 @@ class DetailViewModel @AssistedInject constructor(
                 }
                 val detail = (result as? ServerResult.Success)?.value ?: return
                 val (shown, localIndex) = detail.withLocalSubtitles(session)
-                // 刚才播放时传了字幕、删了字幕或者换了别的字幕
-                val changed = localIndex != localSubtitleIndex
+                saving?.join()
+                val preference = playbackMemory.trackPreference(session, detail.item.trackPreferenceGroup)
+                // 刚才播放时换了音轨或字幕、传了或者删了字幕：照新的重新选，不然再播放时又变回原来的
+                val changed = preference != trackPreference || localIndex != localSubtitleIndex
+                trackPreference = preference
                 localSubtitleIndex = localIndex
                 val chosen = versionChooser.choose(session, shown)
                 updatePlayable { state ->
                     val updated = state.withDetail(shown, chosen)
                     if (!changed) return@updatePlayable updated
-                    updated.copy(subtitleIndex = automaticSubtitle(updated.version, updated.audioIndex))
+                    updated.withVersion(shown, updated.version)
                 }
                 playbackPrefetch.itemShown(session, detail)
             }

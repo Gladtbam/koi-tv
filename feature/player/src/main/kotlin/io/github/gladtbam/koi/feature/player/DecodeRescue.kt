@@ -154,6 +154,7 @@ internal class DecodeRescue(
                 return@launch
             }
             playing.decodeFailure = null
+            playing.ignoresQuality = true
             host.switchSource(host.currentAudio()) { host.showError(errorCode) }
         }
     }

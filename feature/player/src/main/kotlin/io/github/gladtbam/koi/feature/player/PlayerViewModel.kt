@@ -337,7 +337,10 @@ class PlayerViewModel @AssistedInject constructor(
         viewModelScope,
         playbackService,
         telemetry,
-        stopPlayer = { exoPlayer?.takeIf { it.playbackState != Player.STATE_IDLE }?.stop() },
+        stopPlayer = {
+            exoPlayer?.takeIf { it.playbackState != Player.STATE_IDLE }?.stop()
+            group.onFailed()
+        },
         expireSession = ::expireSession,
     )
 
@@ -624,12 +627,7 @@ class PlayerViewModel @AssistedInject constructor(
         }
         viewModelScope.launch {
             // 出错了要能按“重试”“返回”，播放结束了锁也跟着没了
-            stage.ui.collect { state ->
-                val stopped =
-                    state is PlayerUiState.Failed || state == PlayerUiState.Finished ||
-                        (state as? PlayerUiState.Ready)?.error != null
-                if (stopped) childLock.unlock()
-            }
+            stage.ui.collect { if (it.isStopped) childLock.unlock() }
         }
         viewModelScope.launch {
             // 出错时不提示：错误页自己会说
@@ -910,6 +908,7 @@ class PlayerViewModel @AssistedInject constructor(
         val canSkip = !group.following && !(error is PlayerError.Load && error.error.isTemporary)
         if (canSkip && switcher.skipUnplayable()) return
         switcher.onFailed()
+        group.onFailed()
         stage.ui.value = PlayerUiState.Failed(error)
     }
 
@@ -1087,8 +1086,8 @@ class PlayerViewModel @AssistedInject constructor(
             stopForSleep()
             return
         }
-        // 跟着一起看的组：组的播放列表还有下一项就让组换过去（每个人都会发，服务器只换一次），没有就退出
-        group.next()?.let { moved ->
+        // 跟着一起看的组：组的播放列表还有下一项就让组换过去，没有就退出
+        group.ended()?.let { moved ->
             if (!moved) stage.ui.value = PlayerUiState.Finished
             return
         }

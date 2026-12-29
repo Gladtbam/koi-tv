@@ -11,7 +11,7 @@ import io.github.gladtbam.koi.player.engine.TrackMatcher
  * 正在播的音轨和字幕。界面上用服务器的序号，这里对应到播放器里的轨道。
  *
  * 新的播放器读出文件里的轨道之前没法选，先记下想要哪条（[want]），读出来（[onTracks]）再设上；
- * 这之前 [audio]、[subtitle]、[secondary] 就是想要的那条。只在主线程上用。
+ * 这之前 [audio]、[subtitle]、[secondary] 就是想要的那条，这时选的字幕也先记下。只在主线程上用。
  */
 internal class SelectedTracks(
     private val stage: PlayerStage,
@@ -123,14 +123,15 @@ internal class SelectedTracks(
     /** 用户选了字幕，按剧记下。[index] 为 null 时关闭字幕。关掉字幕、或者换成了第二条那条时，第二条也关掉。 */
     fun selectSubtitle(index: Int?) {
         stage.playing?.let { choices.subtitle(it, index) }
-        applySubtitle(index)
-        val secondary = stage.ready?.selectedSecondarySubtitle
+        val secondary = secondary
+        showSubtitle(index)
         if (secondary != null && (index == null || index == secondary)) selectSecondary(null)
     }
 
     /** 用户选了同时显示的第二条字幕，按剧记下。[index] 为 null 时只显示一条。 */
     fun selectSecondary(index: Int?) {
         stage.playing?.let { choices.secondarySubtitle(it, index) }
+        wanted = wanted.copy(secondary = index)
         applySecondary(index)
     }
 

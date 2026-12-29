@@ -314,6 +314,29 @@ class DetailViewModelTest {
     }
 
     @Test
+    fun `播放时换了音轨和字幕，回来后照新的选，没换过的不动`() = runTest {
+        val dual = version(
+            "4k",
+            audio = listOf(audio(1), audio(2).copy(language = "eng")),
+            defaultAudio = 1,
+            subtitles = listOf(subtitle(3), subtitle(4)),
+        )
+        service.details["movie"] = ServerResult.Success(detail(movie, listOf(dual)))
+        val viewModel = viewModel("movie")
+        // 两条字幕一样，只有这一页知道选的是第二条
+        viewModel.selectSubtitle(4)
+        playbackEvents.onUserDataChanged("movie")
+        assertEquals(1 to 4, viewModel.playable().let { it.audioIndex to it.subtitleIndex })
+
+        memory.rememberAudio(testSession, "movie", dual.audioTracks[1].traits())
+        memory.rememberSubtitle(testSession, "movie", null)
+        playbackEvents.onUserDataChanged("movie")
+        assertEquals(2 to null, viewModel.playable().let { it.audioIndex to it.subtitleIndex })
+        val request = viewModel.playRequest(fromStart = true)
+        assertEquals(2 to PlaybackRequest.SUBTITLES_OFF, request?.let { it.audioStreamIndex to it.subtitleStreamIndex })
+    }
+
+    @Test
     fun `显示条目后让播放先准备好`() = runTest {
         service.details["movie"] = ServerResult.Success(detail(movie, listOf(version("4k"))))
         viewModel("movie")

@@ -364,7 +364,13 @@ internal fun selectedAudio(match: TrackMatch): Int? = match.audio.entries.firstO
 internal fun selectedSubtitle(match: TrackMatch): Int? = match.subtitles.entries.firstOrNull { it.value.selected }?.key
 
 /** 自动跳过的片段：撤销时回到 [itemId] 这一集的 [positionMillis]。跳过片尾后可能已经在播下一集了。 */
-data class AutoSkipped(val type: SegmentType, val itemId: String, val positionMillis: Long)
+data class AutoSkipped(
+    val type: SegmentType,
+    val itemId: String,
+    val positionMillis: Long,
+    /** 放的是哪个版本，撤销时还放它。 */
+    val versionId: String? = null,
+)
 
 /** 播放页顶部的提示。 */
 enum class PlayerNotice {

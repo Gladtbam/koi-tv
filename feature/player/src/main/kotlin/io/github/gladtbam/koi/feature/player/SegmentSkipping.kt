@@ -77,7 +77,7 @@ internal class SegmentSkipping(
         val playing = stage.playing
         if (host.following || playing?.heard?.mayAutoSkip(segment) == false) return false
         skippedSound = playing?.heard?.segments?.get(segment)?.let { playing to it }
-        val skipped = AutoSkipped(segment.type, ready.item.id, position)
+        val skipped = AutoSkipped(segment.type, ready.item.id, position, playing?.version?.id)
         showUndo(skipped)
         skip(segment, undo = skipped)
         return true
@@ -98,6 +98,7 @@ internal class SegmentSkipping(
             host.undoSkip(
                 PlaybackRequest(
                     itemId = skipped.itemId,
+                    mediaSourceId = skipped.versionId,
                     startPositionMillis = skipped.positionMillis,
                     exactPosition = true,
                 ),

@@ -8,6 +8,14 @@ import io.github.gladtbam.koi.player.engine.KoiPlayback
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
+/** 停在出错的提示上，或者已经结束了，不会自己再播起来。 */
+internal val PlayerUiState.isStopped: Boolean
+    get() = when (this) {
+        PlayerUiState.Loading -> false
+        is PlayerUiState.Ready -> error != null
+        is PlayerUiState.Failed, PlayerUiState.Finished -> true
+    }
+
 /** 播放页现在的情况，由播放页的各个部分共用：界面状态、正在用的播放器、正在播的条目。只在主线程上用。 */
 internal class PlayerStage {
     val ui = MutableStateFlow<PlayerUiState>(PlayerUiState.Loading)

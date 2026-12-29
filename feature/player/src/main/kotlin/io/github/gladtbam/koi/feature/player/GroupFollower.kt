@@ -38,6 +38,9 @@ internal object GroupSync {
 
     const val DRIFT_CHECK_INTERVAL_MS = 1_500L
 
+    /** 播完后让组换到下一项，这么久还没换就当作换不了。 */
+    const val NEXT_TIMEOUT_MS = 10_000L
+
     /** 开始播放：[seekTo] 不为 null 时先跳过去，过 [playAfterMillis] 再播放。 */
     data class UnpausePlan(val seekTo: Long?, val playAfterMillis: Long)
 
@@ -86,7 +89,7 @@ internal class GroupFollower(
     private val player: () -> Player?,
     /** 换成播组的另一项：不播放，加载好了等组的指令。 */
     private val load: (PlaybackRequest) -> Unit,
-    /** 组让大家停止播放。 */
+    /** 组让大家停止播放，或者播完了却换不到下一项。 */
     private val finish: () -> Unit,
     /** 屏幕正在换显示模式，黑着：这时还不算准备好，不然组一开始，这台电视上看不到开头。换好后要再调一次 [onReady]。 */
     private val isScreenBlank: () -> Boolean = { false },
@@ -105,10 +108,14 @@ internal class GroupFollower(
     private var lastCommand: SyncPlayCommand? = null
     private var commandJob: Job? = null
     private var bufferingJob: Job? = null
+    private var endedJob: Job? = null
 
     /** 播放器下次缓冲好时告诉组“准备好了”：刚加载、换了播放方式、组让跳转之后。 */
     private var awaitingReady = false
     private var reportedBuffering = false
+
+    /** 放不了，告诉过组不用等这台设备。 */
+    private var gaveUp = false
     private var lastCorrectionAt = Long.MIN_VALUE / 2
 
     override val following: Boolean get() = item != null && syncPlay.state.value is SyncPlayState.InGroup
@@ -142,8 +149,10 @@ internal class GroupFollower(
         pendingItem = null
         commandJob?.cancel()
         bufferingJob?.cancel()
+        endedJob?.cancel()
         lastCommand = null
         reportedBuffering = false
+        gaveUp = false
         val wasFollowing = following
         item = groupItem
         awaitingReady = groupItem != null
@@ -158,7 +167,17 @@ internal class GroupFollower(
 
     /** 播放器换了一个（换播放方式、重试）：缓冲好后重新告诉组，组会让它跟上。 */
     fun onPlayerCreated() {
-        if (following) awaitingReady = true
+        if (!following) return
+        awaitingReady = true
+        if (gaveUp) syncPlay.setIgnoreWait(false)
+        gaveUp = false
+    }
+
+    /** 放不了，停在错误页上：组不用等这台设备。重试、组换到别的时再跟上。 */
+    fun onFailed() {
+        if (!following || gaveUp) return
+        gaveUp = true
+        syncPlay.setIgnoreWait(true)
     }
 
     fun onReady() {
@@ -216,6 +235,23 @@ internal class GroupFollower(
     fun next(): Boolean? = if (following) syncPlay.next() else null
 
     fun previous(): Boolean? = if (following) syncPlay.previous() else null
+
+    /**
+     * 这一项播完了：同 [next]，每个人都会发，服务器只换一次。发了却没有换（断了网、服务器没理）时，
+     * 过一会儿 [finish]，不一直停在最后一帧。
+     */
+    fun ended(): Boolean? {
+        val moved = next()
+        if (moved == true) {
+            val ended = player()
+            endedJob?.cancel()
+            endedJob = scope.launch {
+                delay(GroupSync.NEXT_TIMEOUT_MS)
+                if (player() === ended && ended?.playbackState == Player.STATE_ENDED) finish()
+            }
+        }
+        return moved
+    }
 
     /** 跟着组时让整个组从 [request] 开始播，返回 true；不跟着组时返回 false，由播放页自己换。 */
     fun playItem(request: PlaybackRequest): Boolean = following && syncPlay.playInGroup(request)

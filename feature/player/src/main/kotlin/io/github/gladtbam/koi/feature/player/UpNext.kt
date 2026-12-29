@@ -55,6 +55,9 @@ internal class UpNext(
         private set
     private var job: Job? = null
 
+    /** 再找一次，见 [await]；不用找时为 null。 */
+    private var look: (() -> Unit)? = null
+
     /** 找过了，后面确实没有了。单集还有下一集、只是没打开自动播放时不算。等找完（[await]）再问。 */
     val isLast: Boolean get() = item == null && !failed
 
@@ -66,38 +69,44 @@ internal class UpNext(
      * 找不到（出错、令牌失效）时当作没有，播完就退出；令牌失效由播放请求去发现。
      */
     fun find(session: Session, current: MediaItem, nextPart: MediaItem? = null, queued: List<String> = emptyList()) {
-        job?.cancel()
-        job = null
+        clear()
         item = nextPart?.let { NextItem(it, NextKind.PART) }
             ?: queued.firstOrNull()?.let { NextItem(PlaybackRequest(itemId = it, resume = true), NextKind.QUEUE) }
-        failed = false
         addedByServer = { isRestOfSeries(session, current, queued) }
         if (item != null) return
         val seriesId = current.seriesId
         val currentId = current.part?.filmId ?: current.id
         if (current.type != MediaType.MOVIE && (current.type != MediaType.EPISODE || seriesId == null)) return
-        job = scope.launch {
-            val result = when {
-                seriesId != null -> library.nextEpisode(session, seriesId, currentId)
-                settings.settings.first().autoPlayCollection -> nextMovie(session, currentId)
-                else -> return@launch
+        look = {
+            failed = false
+            job = scope.launch {
+                val result = when {
+                    seriesId != null -> library.nextEpisode(session, seriesId, currentId)
+                    settings.settings.first().autoPlayCollection -> nextMovie(session, currentId)
+                    else -> return@launch
+                }
+                item = (result as? ServerResult.Success)?.value
+                    ?.let { NextItem(it, if (seriesId != null) NextKind.EPISODE else NextKind.MOVIE) }
+                failed = result is ServerResult.Failure
             }
-            item = (result as? ServerResult.Success)?.value
-                ?.let { NextItem(it, if (seriesId != null) NextKind.EPISODE else NextKind.MOVIE) }
-            failed = result is ServerResult.Failure
-        }
+        }.also { it() }
     }
 
     /** 正在换成别的，原来那一个的下一项不算数了。 */
     fun clear() {
         job?.cancel()
         job = null
+        look = null
         item = null
         failed = false
     }
 
-    /** 等找完；片子很短或者服务器慢时，播完了可能还没找到。等的时候又重新找了（往队列里加了片子），就等新的。 */
+    /**
+     * 等找完；片子很短或者服务器慢时，播完了可能还没找到。等的时候又重新找了（往队列里加了片子），就等新的。
+     * 开始播放时没问到的，这时再问一次：那会儿可能只是断了一下网，不能因此整集都没有下一项。
+     */
     suspend fun await(): NextItem? {
+        if (failed) look?.invoke()
         while (true) {
             val job = job ?: return item
             job.join()

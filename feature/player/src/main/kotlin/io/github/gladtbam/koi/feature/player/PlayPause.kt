@@ -57,7 +57,7 @@ internal class PlayPause(
         get() = playingPhase(
             player(),
             wantsToPlay || heldForNow || group.waiting.value,
-            failed = stage.ready?.error != null,
+            failed = stage.ui.value.isStopped,
         )
 
     /** 新的播放器能不能马上开始播放：跟着一起看的组时先不播，缓冲好了等组让大家一起开始。 */

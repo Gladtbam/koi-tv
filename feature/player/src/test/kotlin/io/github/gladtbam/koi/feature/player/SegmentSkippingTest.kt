@@ -47,7 +47,8 @@ class SegmentSkippingTest {
         }
 
         override fun undoSkip(request: PlaybackRequest) {
-            done += "换回 ${request.itemId} ${request.startPositionMillis} ${request.exactPosition}"
+            done +=
+                "换回 ${request.itemId} ${request.mediaSourceId} ${request.startPositionMillis} ${request.exactPosition}"
         }
 
         override fun onWrongSound(playing: PlayingItem, sound: RepeatedSound) {
@@ -174,7 +175,7 @@ class SegmentSkippingTest {
         skipping.onStarted()
         assertEquals(undo, stage.ready?.autoSkipped)
         skipping.undo()
-        assertEquals("换回 e1 1300000 true", done.last())
+        assertEquals("换回 e1 v 1300000 true", done.last())
     }
 
     @Test

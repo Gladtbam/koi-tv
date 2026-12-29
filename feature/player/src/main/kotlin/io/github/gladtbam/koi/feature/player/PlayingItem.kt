@@ -87,6 +87,12 @@ internal class PlayingItem(
     /** 硬解出过错，服务器又帮不上忙：这一集改用 FFmpeg 软解。 */
     var softwareFallback = false
 
+    /** 见 [originalOnly]。用户再选画质时照选的来。 */
+    var ignoresQuality = false
+
+    /** 服务器帮不上忙、改用软解了：只能放原文件，选的画质、按网速降的画质都要服务器转，不管它们。 */
+    val originalOnly: Boolean get() = ignoresQuality && softwareFallback && decodeFailure == null
+
     /** 跟不上时能不能用几个连接读视频；服务器拒绝过以后，这一集里不再试。 */
     var parallelLoading = session.server.parallelLoading
 

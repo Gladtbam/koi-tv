@@ -139,7 +139,14 @@ internal class SourceSwitcher(
                     playing.qualityBeforeSwitch = null
                     playing.decodingChanged()
                     if (choice.reason != null) playing.forgetTranscodeError()
-                    stage.update { it.copy(error = null, serverStream = choice.serverStream) }
+                    stage.update {
+                        it.copy(
+                            error = null,
+                            serverStream = choice.serverStream,
+                            quality = plans.currentQuality,
+                            autoQuality = plans.loweredForBandwidth,
+                        )
+                    }
                     request = null
                     next.onSuccess()
                 }
@@ -173,7 +180,7 @@ internal class SourceSwitcher(
                 isBuffering = isBuffering,
                 videoDecoding = playing.videoDecoding,
                 quality = plans.currentQuality,
-                autoQuality = playing.autoQuality != null,
+                autoQuality = plans.loweredForBandwidth,
                 audioOptions = audioOptions(
                     playing.version,
                     host.trackMatch,
@@ -238,10 +245,19 @@ internal class SourceSwitcher(
         val previous = plans.currentQuality
         // 上一次还没换好时，退回去要退到真正在播的画质
         val switchingFrom = playing.qualityBeforeSwitch
-        val before = switchingFrom ?: QualityChoice(plans.quality, playing.autoQuality)
+        val before = switchingFrom
+            ?: if (playing.originalOnly) {
+                QualityChoice(null, null)
+            } else {
+                QualityChoice(
+                    plans.quality,
+                    playing.autoQuality,
+                )
+            }
         // 手动选了就不再按网速自动调整
         plans.qualityPicked = true
         playing.autoQuality = null
+        playing.ignoresQuality = false
         notices.whenStarted = null
         plans.quality = quality
         stage.update { it.copy(quality = quality, autoQuality = false) }

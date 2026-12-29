@@ -149,6 +149,15 @@ class PlayPauseTest {
     }
 
     @Test
+    fun `加载不了、停在错误页上时算停着，断开耳机后重试照样播`() {
+        player = null
+        stage.ui.value = PlayerUiState.Failed(PlayerError.NoMedia)
+        assertEquals(PlayingPhase.STOPPED, playPause.phase)
+        stage.ui.value = PlayerUiState.Loading
+        assertEquals(PlayingPhase.SWITCHING, playPause.phase)
+    }
+
+    @Test
     fun `组在等别人缓冲时也算在播`() {
         player!!.wants = false
         assertEquals(PlayingPhase.STOPPED, playPause.phase)

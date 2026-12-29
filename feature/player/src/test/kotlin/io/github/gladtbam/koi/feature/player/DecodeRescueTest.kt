@@ -75,8 +75,9 @@ class DecodeRescueTest {
         failSwitch()
         advanceUntilIdle()
         assertEquals(askedServer + triedSoftware, done)
-        // 软解时不再当作设备解不了
+        // 软解时不再当作设备解不了，选的较低画质也不管：那要服务器转
         assertNull(playing.decodeFailure)
+        assertTrue(playing.originalOnly)
         failSwitch()
         assertEquals("报错 4003", done.last())
     }

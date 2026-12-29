@@ -207,12 +207,20 @@ internal class ItemSwitcher(
     /** 没有可换的，提示一下。这时已经播完了的话，接着照播完处理，不会停在最后一帧。 */
     private fun notSwitched(notice: PlayerNotice) {
         host.showNotice(notice)
-        finish?.let(::ended)
+        finish?.let(::playNextOr)
     }
 
     /** 播完了：该接着放下一项时换过去，否则 [finish]。 */
     fun ended(finish: suspend () -> Unit) {
-        if (waitingFor == Reason.ENDED) return
+        when (waitingFor) {
+            Reason.ENDED -> Unit
+            // 快播完时按了“上一集”，还在找：等它找到换过去，没有的话再照播完处理，见 [notSwitched]
+            Reason.PREVIOUS -> this.finish = finish
+            else -> playNextOr(finish)
+        }
+    }
+
+    private fun playNextOr(finish: suspend () -> Unit) {
         val next = nextToPlay()
         this.finish = finish
         launch(Reason.ENDED) { next()?.let { play(it) } ?: finish() }
@@ -223,7 +231,8 @@ internal class ItemSwitcher(
      * 换过去以后可以 [undoSkip]。
      */
     fun skippedToEnd(otherwise: () -> Unit, onSwitched: () -> Unit) {
-        if (waitingFor == Reason.SKIPPED) return
+        // 按了“上一集”还在找时，等它换过去
+        if (waitingFor == Reason.SKIPPED || waitingFor == Reason.PREVIOUS) return
         val nextToPlay = nextToPlay()
         launch(Reason.SKIPPED) {
             val next = nextToPlay()

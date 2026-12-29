@@ -72,14 +72,14 @@ class PlayPlans internal constructor(
         get() = stage.playing?.serverRefused != true && permissions.allowsServerStream(reencodeVideo = false)
 
     val currentQuality: StreamQuality
-        get() = if (canTranscodeVideo == false) {
+        get() = if (canTranscodeVideo == false || stage.playing?.originalOnly == true) {
             StreamQuality.AUTO
         } else {
-            QualityChoice(
-                quality,
-                stage.playing?.autoQuality,
-            ).current
+            QualityChoice(quality, stage.playing?.autoQuality).current
         }
+
+    /** 现在的画质是按网速降下来的。 */
+    val loweredForBandwidth: Boolean get() = stage.playing?.let { it.autoQuality != null && !it.originalOnly } == true
 
     fun qualityOptions(version: MediaVersion): List<StreamQuality> =
         if (canTranscodeVideo == false) emptyList() else version.qualityOptions()
@@ -117,7 +117,7 @@ class PlayPlans internal constructor(
                 canTranscodeVideo,
             )
         },
-        loweredForBandwidth = playing.autoQuality != null,
+        loweredForBandwidth = loweredForBandwidth,
         decoding = if (playing.softwareFallback) VideoDecoding.SOFTWARE else playing.videoDecoding,
         hdrMode = settings.hdrVideo(),
         permissions = permissions,

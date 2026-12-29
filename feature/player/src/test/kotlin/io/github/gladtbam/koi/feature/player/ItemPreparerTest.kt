@@ -162,12 +162,12 @@ class ItemPreparerTest {
     }
 
     @Test
-    fun `一起看、不分段、读不到时只放第一段`() = runTest {
+    fun `一起看、不分段、读不到时放要的那一段`() = runTest {
         library.parts = ServerResult.Success(listOf(second))
         val request = PlaybackRequest("m", startPositionMillis = 1_000)
-        find(film, request)
+        // 一起看时照组的来，但要知道后面还有：放完第一段不能报成整部片看完了
         assertEquals(request, find(film, request, inGroup = true))
-        assertNull(stage.filmParts)
+        assertEquals(53_400L, stage.filmParts?.reportedPosition("m", 60_000, 60_000))
 
         find(film, request)
         assertEquals("e1", find(itemDetail(episode("e1")), PlaybackRequest("e1")).itemId)

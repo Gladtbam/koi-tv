@@ -112,6 +112,25 @@ class SelectedTracksTest {
     }
 
     @Test
+    fun `新的播放器还没读出轨道时选的字幕先记下，读出来时用它`() = runTest {
+        val selected = selected()
+        selected.want(audio = 1, subtitle = 3, secondary = 4)
+        selected.onNewPlayer()
+        selected.selectSubtitle(4)
+        assertEquals(listOf(4, null), listOf(selected.subtitle, selected.secondary))
+        selected.selectSecondary(3)
+        done.clear()
+        selected.report(0)
+        assertEquals(listOf("音轨 jpn", "字幕 eng", "第二条 chi", "音轨变了"), done)
+
+        selected.onNewPlayer()
+        selected.selectSubtitle(null)
+        done.clear()
+        selected.report(0)
+        assertEquals(listOf("音轨 jpn", "字幕 null", "第二条 null"), done)
+    }
+
+    @Test
     fun `想要的字幕显示不了时关掉，不换成别的`() = runTest {
         val selected = selected()
         selected.want(audio = null, subtitle = 5, secondary = 5)
